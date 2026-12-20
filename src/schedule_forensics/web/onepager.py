@@ -70,8 +70,11 @@ from schedule_forensics.web.onepager_common import (
     PAGE_GENERATOR,
     cached_layout,
     dates_at_the_bar,
+    hand_mark,
+    lane_choices,
     link_key,
     snapshot,
+    timeline_doc,
     timeline_source,
 )
 from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
@@ -147,10 +150,12 @@ def onepager_title(st: SessionState) -> str:
 def onepager_view(st: SessionState) -> tuple[OnePagerDoc | None, list[str]]:
     """``(doc, omitted)``: the session's list scoped to its date window (ADR-0527) — the slide,
     the PowerPoint, the takeaway, ▦ DATA and ⤓ EXCEL all read THIS — and one sentence per item
-    the window left off. Without a window, the list itself and nothing omitted."""
-    if st.onepager is None:
+    the window left off. Without a window, the list itself and nothing omitted. The list is the
+    Timeline as DRAWN (:func:`timeline_doc`): with the items added by hand (LODESTAR 2.8)."""
+    doc = timeline_doc(st)
+    if doc is None:
         return None, []
-    return windowed_doc(st.onepager, st.onepager_window)
+    return windowed_doc(doc, st.onepager_window)
 
 
 def risks_view(st: SessionState, window: Window | None) -> tuple[list[OnePagerRisk], list[str]]:
@@ -175,7 +180,12 @@ def linkable_items(st: SessionState) -> list[tuple[str, str, int | None]]:
     """``(key, label, sheet row)`` for every item ON THE SLIDE — what a logic link may join, in
     sheet order."""
     view, _omitted = onepager_view(st)
-    return [(it.key, item_label(it), it.row) for it in view.items] if view is not None else []
+    # an item added by hand stands on no sheet row (LODESTAR 2.8, item 8)
+    return (
+        [(it.key, item_label(it), None if it.manual else it.row) for it in view.items]
+        if view is not None
+        else []
+    )
 
 
 def linkable_lanes(st: SessionState) -> dict[str, str]:
@@ -197,14 +207,15 @@ def linkable_places(st: SessionState) -> dict[str, str]:
         return {}
     # a Timeline of several schedules: one Unique ID may stand in two files (LODESTAR 2.7, item 9)
     return {
-        it.key: said.at(it.row, it.uid) + (f" · {it.file}" if it.file else "") for it in view.items
+        it.key: said.where(it) + (f" · {it.file}" if it.file and not it.manual else "")
+        for it in view.items
     }
 
 
 def link_idents(st: SessionState) -> dict[str, tuple[str, ...]]:
     """Every item of the list by key -> its identity (:func:`item_ident`) — what a logic link
-    stores, and re-binds by when the list is uploaded again."""
-    doc = st.onepager
+    stores, and re-binds by when the list is uploaded again — the items added by hand too."""
+    doc = timeline_doc(st)
     if doc is None:
         return {}
     return {it.key: item_ident(it.lane, it.name, it.start, it.finish) for it in doc.items}
@@ -214,7 +225,7 @@ def _link_context(st: SessionState) -> tuple[dict[str, str], dict[str, str]]:
     """``(names, absent)`` for the router: every item of the list by key, and the TRUE reason
     each link end not on the slide is missing — the date window hides it, its item is gone, or
     its name now matches other copies (:func:`gone_reason`)."""
-    full, (view, _omitted) = st.onepager, onepager_view(st)
+    full, (view, _omitted) = timeline_doc(st), onepager_view(st)
     if full is None or view is None:
         return {}, {}
     names = {it.key: item_label(it) for it in full.items}
@@ -250,6 +261,9 @@ def onepager_layout(
         made,
         link_key(snap.onepager_links),
         snap.onepager_risks,
+        snap.onepager_lane_colours,
+        snap.onepager_manual,
+        snap.onepager_manual_mark,
     )
     return cached_layout(st, "onepager", key, lambda: _onepager_layout(snap, today, made))
 
@@ -273,6 +287,8 @@ def _onepager_layout(
         risk_impacts=impacts,
         derived=doc.derived,
         extra_fields=doc.extra_fields,
+        lane_colours=lane_choices(st),
+        hand_mark=hand_mark(st),
     )
     return build_layout(
         doc.items,
@@ -288,6 +304,8 @@ def _onepager_layout(
         risk_impacts=impacts,
         derived=doc.derived,
         extra_fields=doc.extra_fields,
+        lane_colours=lane_choices(st),
+        hand_mark=hand_mark(st),
     )
 
 
@@ -313,6 +331,9 @@ def _cached_deck(st: SessionState, today: dt.date, prepared: dt.date | None = No
         made,
         link_key(snap.onepager_links),
         snap.onepager_risks,
+        snap.onepager_lane_colours,
+        snap.onepager_manual,
+        snap.onepager_manual_mark,
     )
     return cached_layout(st, "onepager-deck", key, lambda: _onepager_deck(snap, today, made))
 
@@ -343,6 +364,8 @@ def _deck_inputs(
         "risk_impacts": risk_impacts(risks),
         "derived": doc.derived,
         "extra_fields": doc.extra_fields,
+        "lane_colours": lane_choices(st),
+        "hand_mark": hand_mark(st),
     }
 
 

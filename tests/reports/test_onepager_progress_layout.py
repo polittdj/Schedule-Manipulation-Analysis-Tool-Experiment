@@ -251,11 +251,19 @@ def test_added_2_5_is_the_four_new_fields_of_both_placed_items_after_2_4s() -> N
     assert op.ADDED_2_5 == op.ADDED_2_5_ITEMS
     for cls in (op.Placed, oc.PlacedCompare):
         names = [f.name for f in fields(cls)]
+        if cls is op.Placed:
+            # MOVED BY NAME (LODESTAR 2.8, build 3, item 8): the Timeline's item gained its two
+            # (``ADDED_2_8_ITEMS``: ``manual``, ``dashed``) LAST, after 2.5's four; the compared
+            # row gained none. Was: 2.5's four were the Placed's last.
+            assert names[-2:] == list(op.ADDED_2_8_ITEMS) == ["manual", "dashed"]
+            names = names[:-2]
         assert names[-4:] == list(op.ADDED_2_5_ITEMS), cls
         assert names[-14:-4] == list(op.ADDED_2_4_ITEMS), cls
     # MOVED BY NAME (LODESTAR 2.7, build 2, item 9): the item's last field is now ``file`` (the
     # task's schedule on a Timeline of several); ``done_part`` stands right before it
-    assert [f.name for f in fields(op.OnePagerItem)][-2:] == ["done_part", "file"]
+    # MOVED BY NAME again (LODESTAR 2.8, build 3, item 8): ``manual`` (an item added by hand) is
+    # last now, ``file`` right before it. Was: ``[-2:] == ["done_part", "file"]``
+    assert [f.name for f in fields(op.OnePagerItem)][-3:] == ["done_part", "file", "manual"]
     assert [f.name for f in fields(oc.CompareRow)][-2:] == ["current_percent", "current_done_part"]
 
 

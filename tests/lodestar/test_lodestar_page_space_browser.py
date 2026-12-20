@@ -21,7 +21,7 @@ advance extent, its baseline, its size), and the oracle judges THOSE boxes.
 * **The switch is the whole slide** (flag G20, LODESTAR 2.4): a slide laid out with the dates in
   its labels (``DATE_RUNS = False``) is painted as main painted it, colour included — no item
   group carries ``--bar-ink`` and every text inside a bar keeps 2.2's ``--accent-contrast`` in
-  each view and in print; with the switch on, each takes its hue's ``--viz-N-contrast`` (G19).
+  each view and in print; with the switch on, each takes its hue's ``--lane-N-contrast`` (G19).
 
 Every load-bearing check has a ``test_mutation_*`` twin that breaks the product the browser
 runs (the served script or sheet rewritten in the server's asset table, in memory — never on
@@ -350,16 +350,18 @@ _TOKEN = r"""(v) => { const svg = document.querySelector('#lsSlide svg');
   r.setAttribute('fill', v); svg.appendChild(r); const c = getComputedStyle(r).fill; r.remove();
   return c; }"""
 
-#: The design's order of the six hues (the legend chip's and the exporters' LANE_PALETTE's): a
-#: swimlane of colour ``c`` is ``--viz-_PAL[c % 6]``, its finished tone ``--viz-_PAL[c % 6]-done``
-#: — its COLOUR, never its place on the slide (F-2; D2p-v2-r1's surviving mutant R2 took the
-#: place).
-_PAL = (3, 1, 2, 5, 4, 6)
+#: A swimlane of colour ``c`` is ``--lane-{c % 10 + 1}``, its finished tone
+#: ``--lane-{c % 10 + 1}-done`` — its COLOUR, never its place on the slide (F-2; D2p-v2-r1's
+#: surviving mutant R2 took the place). LODESTAR 2.8 (item 11) made it the exporters' own
+#: LANE_PALETTE index. WAS (to 2.7): ``--viz-_PAL[c % 6]`` with ``_PAL = (3, 1, 2, 5, 4, 6)``, and
+#: this comment called that six-hue order "the exporters' LANE_PALETTE's" — wrong: only colour 0
+#: was of the same family as the export's.
+_LANES = 10
 
 
 def _tone(layout: dict[str, Any], p: dict[str, Any]) -> str:
     """The ``fill`` a shaded item's span must name: its swimlane COLOUR's ``-done`` tone."""
-    return f"var(--viz-{_PAL[layout['lanes'][p['lane']]['color'] % 6]}-done)"
+    return f"var(--lane-{layout['lanes'][p['lane']]['color'] % _LANES + 1}-done)"
 
 
 def _place_is_not_colour(layout: dict[str, Any], p: dict[str, Any]) -> bool:
@@ -1022,9 +1024,9 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
 # ── the switch is the whole slide: inside-bar inks with it off and on (flags G19, G20) ─────────
 
 #: Every item group's style and every text inside a bar, as computed: its ink, 2.2's ink there
-#: (the view's ``--accent-contrast``) and the ink its hue's token gives (``--viz-N-contrast``,
-#: the hue read off its bar's ``var(--viz-N)`` fill) — the tokens resolved by probes painted in
-#: them.
+#: (the view's ``--accent-contrast``) and the ink its hue's token gives (``--lane-N-contrast``,
+#: the hue read off its bar's ``var(--lane-N)`` fill; ``--viz-N`` until LODESTAR 2.8, item 11) —
+#: the tokens resolved by probes painted in them.
 _INSIDE_INKS = r"""() => {
   const svg = document.querySelector('#lsSlide svg');
   const ink = v => { const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -1036,9 +1038,9 @@ _INSIDE_INKS = r"""() => {
       .map(g => g.getAttribute('style')),
     inside: [...svg.querySelectorAll('text.is-in')].map(t => {
       const bar = t.parentNode.querySelector('rect.lss-glyph');
-      const hue = /--viz-(\d+)\)/.exec(bar ? bar.getAttribute('fill') || '' : '');
+      const hue = /--lane-(\d+)\)/.exec(bar ? bar.getAttribute('fill') || '' : '');
       return {text: t.textContent, ink: getComputedStyle(t).fill, main: main,
-              token: hue ? ink('var(--viz-' + hue[1] + '-contrast)') : null};
+              token: hue ? ink('var(--lane-' + hue[1] + '-contrast)') : null};
     }),
   };
 }"""
@@ -1093,7 +1095,7 @@ def test_a_text_inside_a_bar_follows_the_switch_its_slide_was_laid_out_under(
     """G20 with G19, in each view (and print): switched OFF, the slide is main's — no item group
     carries ``--bar-ink`` and every text inside a bar keeps 2.2's ``--accent-contrast`` (in
     Bright and print that is WHITE, where G19 sets black); switched ON, every text inside a bar
-    is in its hue's ``--viz-N-contrast``. (The whole-slide proof against the pristine checkout —
+    is in its hue's ``--lane-N-contrast``. (The whole-slide proof against the pristine checkout —
     every element's attributes and computed styles, 48 slides, eight views and print — is in the
     build's notes.)"""
     found = _inside_inks(browser, monkeypatch, view, switched_on)
@@ -1101,7 +1103,14 @@ def test_a_text_inside_a_bar_follows_the_switch_its_slide_was_laid_out_under(
         assert len(got["inside"]) >= 2, f"{where}: the pair sets texts inside bars"
         assert _ink_switch_problems(got, switched_on, where) == []
     if switched_on and view == "bright":  # G19 moves Bright's inside ink: white -> black
-        assert {t["ink"] for t in found["bright"]["inside"]} == {"rgb(0, 0, 0)"}
+        # MOVED BY NAME (LODESTAR 2.8, item 11 — the page paints the exporters' ten colours):
+        # WAS ``== {"rgb(0, 0, 0)"}`` (black on all six --viz hues). On the ten --lane hues G19
+        # gives black on Orange, Gold and Teal (lanes 2, 5, 6) and white on the rest (the token
+        # table, test_lodestar_lane_tokens.py) — the pair's slide has bars of both kinds
+        assert {t["ink"] for t in found["bright"]["inside"]} == {
+            "rgb(0, 0, 0)",
+            "rgb(255, 255, 255)",
+        }
         assert {t["main"] for t in found["bright"]["inside"]} == {"rgb(255, 255, 255)"}
 
 
@@ -1111,8 +1120,9 @@ def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
 ) -> None:
     """MUTATION: the painter as it was before G20 — ``--bar-ink`` on every item group, the
     layout's ``date_runs`` unread (the served script rewritten in memory). With the switch off
-    the same check names every group's style in each view and, in Bright and print, the names
-    inside bars set in G19's black instead of main's white."""
+    the same check names every group's style in each view and the names inside bars set in a
+    G19 ink that is not main's (since LODESTAR 2.8, in the dark views too: the white of the darker
+    lane hues; in Bright and print the black of the lighter ones)."""
     patch = {
         _SLIDE_JS: (
             'style: L.date_runs ? "--bar-ink:" + laneInk(L, p.lane) : null',
@@ -1123,7 +1133,10 @@ def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
     for where, got in found.items():
         problems = _ink_switch_problems(got, False, where)
         assert any(
-            p.startswith(f"{where}: a group carries '--bar-ink:var(--viz-") for p in problems
+            p.startswith(f"{where}: a group carries '--bar-ink:var(--lane-") for p in problems
         )
         recoloured = [p for p in problems if "inside its bar in" in p]
-        assert bool(recoloured) is (where in ("bright", "print")), (where, recoloured)
+        # MOVED BY NAME (LODESTAR 2.8, item 11): WAS ``is (where in ("bright", "print"))`` — the
+        # six --viz hues took the dark views' own dark ink; the ten --lane hues take WHITE on the
+        # darker ones in the dark views too (G19), so the mutant recolours there as well
+        assert recoloured, (where, recoloured)

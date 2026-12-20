@@ -576,7 +576,12 @@ class OnePagerItem:
     Timeline drawn from SEVERAL schedules shows it (``Schedule.mpp``, a second file of the same
     name ``Schedule.mpp (2)``) — set only on such a Timeline's merged document, ``""`` on every
     other item, so a one-file document is what it was. It goes in the tables and the Excel
-    export, never on a bar's label."""
+    export, never on a bar's label.
+
+    ``manual`` (LODESTAR 2.8, build 3, item 8): an item ADDED BY HAND on the Timeline — no file
+    holds it: its key is ``m{n}`` (:func:`hand_key`), its Unique ID empty, its ``file``
+    :data:`HAND_FILE`, its ``row`` 0 (no sheet has it). ``False`` on every item of a file, so
+    such an item is what it was — and prints as it did."""
 
     lane: str
     name: str
@@ -592,6 +597,7 @@ class OnePagerItem:
     slack_days: Decimal | None = None
     done_part: float | None = None
     file: str = ""
+    manual: bool = False
 
     @property
     def milestone(self) -> bool:
@@ -696,6 +702,42 @@ OLDER_LAYOUT_NOTE = (
 )
 
 
+# ── items added by hand (LODESTAR 2.8, build 3, item 8 — the Timeline only) ─────────────────
+
+#: ``OnePagerDoc.derived`` of a Timeline that holds ONLY items added by hand (:func:`with_hand`).
+HAND_DERIVED = "hand"
+#: What the Schedule column of every table says of an item added by hand — its ``file``.
+HAND_FILE = "Added by hand"
+#: The legend's words for the mark a hand item is drawn with (default words, the operator's).
+HAND_LEGEND = "Added by hand (dashed outline)"
+#: The most items one Timeline holds by hand, and the longest name or new swimlane name typed.
+MAX_HAND = 50
+HAND_NAME_MAX = 120
+#: A hand item's key: ``m`` and a whole number from 1 — a form no other key takes: a list's and
+#: a schedule's keys are 16 lowercase hex digits (:func:`item_keys`, :func:`name_keys`), a part's
+#: ``s{ordinal}.`` and such a key (``web.lodestar_schedule.part_key``); ``m`` is no hex digit.
+HAND_KEY_RE = re.compile(r"m[1-9][0-9]*")
+
+
+def hand_key(n: int) -> str:
+    """The key of the ``n``-th item added by hand: ``m{n}``."""
+    return f"m{n}"
+
+
+def with_hand(doc: OnePagerDoc | None, hand: Sequence[OnePagerItem]) -> OnePagerDoc | None:
+    """The Timeline as it is DRAWN (LODESTAR 2.8, item 8): ``doc`` — the document derived from
+    the list or schedules, never holding a hand item — with the items added by hand AFTER its own
+    (a new swimlane lands last: swimlanes are drawn in the order first seen). ``doc`` itself, the
+    same object, when there is none — a Timeline without hand items is what it was. With no
+    ``doc``, the hand items alone make a document of their own (:data:`HAND_DERIVED`: no rows, no
+    source); ``None`` with neither."""
+    if not hand:
+        return doc
+    if doc is None:
+        return OnePagerDoc("", "", tuple(hand), (), (), derived=HAND_DERIVED)
+    return replace(doc, items=(*doc.items, *hand))
+
+
 def layout_notes(doc: OnePagerDoc) -> list[str]:
     """The sentence stating how the sheet's layout was read, when there is one."""
     return [doc.layout_note] if doc.layout_note else []
@@ -767,6 +809,11 @@ class Words:
     def at(self, row: int, uid: str) -> str:
         """Where one item stands: ``row 12`` — a schedule's task, ``Unique ID 152`` (G48)."""
         return f"Unique ID {uid}" if self.schedule else f"row {row}"
+
+    def where(self, item: OnePagerItem) -> str:
+        """Where ``item`` stands (:meth:`at`) — an item added by hand stands on no row and has no
+        Unique ID: ``added by hand`` (LODESTAR 2.8, item 8)."""
+        return "added by hand" if item.manual else self.at(item.row, item.uid)
 
     def ats(self, items: Sequence[OnePagerItem]) -> str:
         """Where several stand, in one phrase: ``rows 4, 9`` — ``Unique IDs 152, 160``."""
@@ -877,6 +924,7 @@ def key_aliases(items: Sequence[OnePagerItem]) -> dict[str, str]:
     its Unique-ID column (every LODESTAR 2.1 slide). A logic link made then finds its item by
     this alias (:func:`~schedule_forensics.reports.onepager_links.rebind`), whatever has
     happened to the item's dates since. A name key that is some item's own key is never an alias."""
+    items = [it for it in items if not it.manual]  # a hand item answers to its own key alone
     live = {it.key for it in items}
     return {
         old: it.key
@@ -1634,6 +1682,21 @@ CHAR_W = 0.52  # the pre-ADR-0545 flat advance (kept for :func:`text_w`; no widt
 #: :data:`CHAR_W` painted 15% wider than its box (ADR-0544).
 MONO_CHAR_W = 0.6
 LANE_COLORS = 10  # the size of the ``--lane-N`` token set / the .pptx print palette
+#: The swimlane colours by NAME (LODESTAR 2.8, item 11), in colour-index order — index ``c`` is
+#: ``reports.pptx.LANE_PALETTE[c]`` in the exports and ``--lane-{c + 1}`` on LODESTAR's page. The
+#: analyst chooses a lane's colour by one of these names; the record carries the name.
+LANE_COLOUR_NAMES: tuple[str, ...] = (
+    "Blue",
+    "Orange",
+    "Green",
+    "Purple",
+    "Gold",
+    "Teal",
+    "Rose",
+    "Olive",
+    "Steel",
+    "Brown",
+)
 
 # ── the FULL-PAGE FILL (ADR-0540) ─────────────────────────────────────────────────────────
 
@@ -1718,6 +1781,10 @@ ADDED_2_4: tuple[str, ...] = (*ADDED_2_4_ITEMS, *ADDED_2_4_SLIDE)
 ADDED_2_5_ITEMS: tuple[str, ...] = ("progress", "progress_x", "slack", "done_part")
 #: EVERY key LODESTAR 2.5 adds to a layout.
 ADDED_2_5: tuple[str, ...] = ADDED_2_5_ITEMS
+#: The fields LODESTAR 2.8 adds to a Timeline's ITEMS (:class:`Placed`; item 8): ``manual`` and
+#: ``dashed``, each ``False`` but on an item added by hand — and :func:`layout_json` writes each
+#: ONLY where it is ``True``, so a layout without a hand item is key for key the one before.
+ADDED_2_8_ITEMS: tuple[str, ...] = ("manual", "dashed")
 
 
 def date_runs_on() -> bool:
@@ -1872,6 +1939,23 @@ def mono_width(text: str, pt: float, char_w: float = MONO_CHAR_W) -> float:
 
 def _lane_key(name: str) -> str:
     return re.sub(r"\s+", "", name).casefold()
+
+
+def colour_key(name: str) -> str:
+    """A swimlane's identity for a CHOSEN colour (LODESTAR 2.8, item 11): its name with every
+    whitespace removed, casefolded — the key under which the slide merges spellings of one lane
+    (:func:`_lane_key`), so a choice follows its lane on either page and through a re-map."""
+    return _lane_key(name)
+
+
+def lane_colour(choices: Mapping[str, int] | None, key: str, default: int) -> int:
+    """The colour index a swimlane is drawn in: the analyst's choice for its ``key`` when there is
+    one and it names a colour (``0`` to ``LANE_COLORS - 1``), else ``default`` — its first-seen
+    position modulo :data:`LANE_COLORS`, so a session with no choice draws what it always drew."""
+    got = choices.get(key) if choices else None
+    if isinstance(got, int) and not isinstance(got, bool) and 0 <= got < LANE_COLORS:
+        return got
+    return default
 
 
 def _fit_chars(word: str, width: float, measure: Callable[[str], float]) -> int:
@@ -3135,6 +3219,12 @@ class Placed:
     progress_x: float | None = None
     slack: str = ""
     done_part: float | None = None
+    #: LODESTAR 2.8 (:data:`ADDED_2_8_ITEMS`, item 8) — ``manual``: an item ADDED BY HAND (always
+    #: said — a deck's alt text carries it whatever the mark); ``dashed``: drawn with the mark, a
+    #: dashed outline (the analyst's switch on). Both ``False`` on every other item, and then
+    #: absent from :func:`layout_json`.
+    manual: bool = False
+    dashed: bool = False
 
 
 class _Dated(Protocol):
@@ -4011,6 +4101,9 @@ class _Scene:
     #: position's DECK swimlane (its first-seen index over the whole list; the old seam's own)
     pick: _Pick | None = None
     index: list[int] = field(default_factory=list)
+    #: each lane position's COLOUR (LODESTAR 2.8, item 11): the analyst's choice for its name,
+    #: else its deck index modulo :data:`LANE_COLORS` — what the lane and its chip are drawn in
+    colours: list[int] = field(default_factory=list)
 
 
 def build_layout(
@@ -4027,6 +4120,8 @@ def build_layout(
     risk_impacts: Mapping[str, str] | None = None,
     derived: str = "",
     extra_fields: Sequence[tuple[str, str]] = (),
+    lane_colours: Mapping[str, int] | None = None,
+    hand_mark: bool = True,
 ) -> Layout:
     """Place every item on the slide. Raises ``ValueError`` with nothing to place.
 
@@ -4094,6 +4189,8 @@ def build_layout(
         risk_impacts,
         derived,
         extra_fields,
+        lane_colours,
+        hand_mark,
     )
     return settle_capacity(e.total, e.scene, e.draw)
 
@@ -4112,6 +4209,8 @@ def _timeline(
     risk_impacts: Mapping[str, str] | None = None,
     derived: str = "",
     extra_fields: Sequence[tuple[str, str]] = (),
+    lane_colours: Mapping[str, int] | None = None,
+    hand_mark: bool = True,
 ) -> _Engine[_Scene, Layout]:
     """:func:`build_layout`'s list made ready to lay out — its ``scene`` and ``draw`` (the old
     seam's two, byte for byte on ``scene(k, …)``) and the DECK's units (:func:`build_deck`)."""
@@ -4248,6 +4347,14 @@ def _timeline(
                 )
         if pick is None:
             index = list(range(len(lane_names)))
+        # each lane's colour: the analyst's choice for its name (item 11), else its index's
+        keys = [
+            _lane_key(deck_names[d]) if pick is not None else _lane_key(lane_names[li])
+            for li, d in enumerate(index)
+        ]
+        colours = [
+            lane_colour(lane_colours, key, index[li] % LANE_COLORS) for li, key in enumerate(keys)
+        ]
         # the far risks: judged over the list's OWN span — on a deck's page the WHOLE list's
         span = shown if pick is None else all_items
         if risks_in and span:
@@ -4276,6 +4383,9 @@ def _timeline(
         head: list[tuple[str, str, int]] = [
             ("activity", "Activity (start \u2013 finish)", -1),
             ("milestone", "Milestone (date)", -1),
+            # an item added by hand (LODESTAR 2.8, item 8): ONE entry for the dashed outline,
+            # while the analyst's mark is on and this page draws such an item
+            *([("manual", HAND_LEGEND, -1)] if hand_mark and any(i.manual for i in shown) else []),
             *(
                 [("done", complete_legend(status_label([status_column])), -1)]
                 if any(item_done(i) is not None for i in seq)
@@ -4290,11 +4400,7 @@ def _timeline(
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
-        chips = [
-            ("lane", name, index[li] % LANE_COLORS)
-            for li, name in enumerate(lane_names)
-            if with_chips
-        ]
+        chips = [("lane", name, colours[li]) for li, name in enumerate(lane_names) if with_chips]
         handed = links if pick is None else pick.links
         reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if handed else []), *chips]
         legend_pt, legend_y0 = legend_zone(reserve, X1)
@@ -4427,6 +4533,7 @@ def _timeline(
             rows_at,
             pick,
             index,
+            colours,
         )
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> Layout:
@@ -4446,7 +4553,7 @@ def _timeline(
         # on a deck's page nothing is "left off": an item not on it is on another page
         late = all_items[len(sc.shown) :] if pick is None else []
         gone = [
-            *(f"{i.lane} · {i.name} ({item_when(i)}, {spoken.at(i.row, i.uid)})" for i in late),
+            *(f"{i.lane} · {i.name} ({item_when(i)}, {spoken.where(i)})" for i in late),
             *(
                 f"risk: {r.lane} · {r.name} ({mdy(r.date)}, row {r.row})"
                 for r in (all_risks[len(sc.risks) :] if pick is None else [])
@@ -4478,7 +4585,7 @@ def _timeline(
                     y,
                     y + h,
                     frame.rows[li],
-                    sc.index[li] % LANE_COLORS,
+                    sc.colours[li],
                     sc.merged.get(li, []),
                 )
             )
@@ -4529,6 +4636,8 @@ def _timeline(
                         ),
                         progress_x=shaded,
                         done_part=part,
+                        manual=it.manual,
+                        dashed=it.manual and hand_mark,
                     )
                 )
             y += h + LANE_GAP
@@ -4661,6 +4770,8 @@ def build_deck(
     risk_impacts: Mapping[str, str] | None = None,
     derived: str = "",
     extra_fields: Sequence[tuple[str, str]] = (),
+    lane_colours: Mapping[str, int] | None = None,
+    hand_mark: bool = True,
 ) -> Deck:
     """THE PAGES of a One-Pager (LODESTAR 2.5, stage P — PLAN-R 1.2): :func:`build_layout`'s
     parameters exactly. ONE PAGE FIRST — the old slide itself wherever it fits at 5.0 pt or more
@@ -4681,6 +4792,8 @@ def build_deck(
             risk_impacts,
             derived,
             extra_fields,
+            lane_colours,
+            hand_mark,
         )
     )
 
@@ -4700,6 +4813,8 @@ def deck_trial(
     risk_impacts: Mapping[str, str] | None = None,
     derived: str = "",
     extra_fields: Sequence[tuple[str, str]] = (),
+    lane_colours: Mapping[str, int] | None = None,
+    hand_mark: bool = True,
 ) -> Callable[[Sequence[str]], bool]:
     """``deck``'s OWN one-page trial (:func:`pager_trial`) — ``deck`` built by :func:`build_deck`
     from these same parameters."""
@@ -4718,6 +4833,8 @@ def deck_trial(
             risk_impacts,
             derived,
             extra_fields,
+            lane_colours,
+            hand_mark,
         ),
         deck,
     )
@@ -4837,8 +4954,15 @@ def _logic(
 
 
 def layout_json(layout: Layout) -> dict[str, Any]:
-    """The layout as the JSON the page hands ``onepager.js`` (dataclasses -> plain dicts)."""
-    return asdict(layout)
+    """The layout as the JSON the page hands ``onepager.js`` (dataclasses -> plain dicts) — an
+    item's :data:`ADDED_2_8_ITEMS` written only where set (a painter reads a missing one as
+    ``false``), so a slide without a hand item is the JSON it always was."""
+    out = asdict(layout)
+    for item in out["items"]:
+        for name in ADDED_2_8_ITEMS:
+            if not item.get(name):
+                item.pop(name, None)
+    return out
 
 
 def subtitle_for(
@@ -4881,7 +5005,7 @@ def windowed_doc(doc: OnePagerDoc, window: Window | None) -> tuple[OnePagerDoc, 
     # a Timeline drawn from several schedules names each task's file too (item 9): one Unique ID
     # may stand in two of them
     return replace(doc, items=tuple(kept)), [
-        f"{i.lane} · {i.name} ({item_when(i)}, {said.at(i.row, i.uid)}"
+        f"{i.lane} · {i.name} ({item_when(i)}, {said.where(i)}"
         + (f", {i.file})" if i.file else ")")
         for i in omitted
     ]
@@ -4925,7 +5049,8 @@ def onepager_tableset(
             "Milestone" if it.milestone else "Activity",
             it.start.isoformat(),
             it.finish.isoformat(),
-            *((it.row,) if sheet_row else ()),
+            # an item added by hand stands on no row of any sheet (LODESTAR 2.8, item 8)
+            *((None if it.manual else it.row,) if sheet_row else ()),
             *((it.uid or None,) if ids else ()),
             *extras(it),
             *(() if ids else (None,)),

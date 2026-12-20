@@ -23,7 +23,7 @@
 // its finish date are texts of their own (`start_*` / `finish_*`), drawn where the layout put
 // them — beside the bar in the label's ink and halo, or inside it at that end — and the label is
 // then the name alone. Every text INSIDE a bar (a date or the name) is set in that bar's contrast
-// ink (flags G9, G19): the item's group carries `--bar-ink`, the view's `--viz-N-contrast` token of
+// ink (flags G9, G19): the item's group carries `--bar-ink`, the view's `--lane-N-contrast` token of
 // its hue (lodestar_tokens.css), and the sheet reads it — ONLY while the layout says the dates are
 // at the bar (`date_runs`, flag G20): with the switch off the group carries no style and the sheet
 // falls back to 2.2's inside ink, so the slide is main's, colour included.
@@ -32,7 +32,7 @@
 // a bar's FINISHED part is the layout's `progress_x` — read, never computed here from a percent, a
 // done part or a date (LAW 2: no `progress_x`, nothing drawn). Right after the bar (so the bar stays
 // the item's first shape) come two COPIES of it, each clipped to a band: the SPAN, `x0 .. progress_x`
-// in the hue's `--viz-N-done` tone, and — only where the part stops short of the bar's end — the
+// in the hue's `--lane-N-done` tone, and — only where the part stops short of the bar's end — the
 // MARK, its last point (`max(x0, progress_x − 1) .. progress_x`) in the bar's inside ink. Both carry
 // the bar's own class and transform origin, so they grow with it on the reveal. A Compare row's
 // driving-slack run (`slack`) follows its label's last line in the neutral ink, as text only. The
@@ -48,7 +48,7 @@
 (function () {
   "use strict";
   var NS = "http://www.w3.org/2000/svg", D = document;
-  var PAL = [3, 1, 2, 5, 4, 6]; // swimlane colour c → --viz-PAL[c mod 6] (the design's order)
+  var LANES = 10; // swimlane colour c → --lane-(c mod 10 + 1): the exporters' LANE_PALETTE[c] (2.8)
   // every paint's own clip ids: K pages, a repaint and a print of every page never share one
   var serial = 0;
 
@@ -63,19 +63,23 @@
   // a risk's glyph (ADR-0544): a triangle pointing UP, its apex at the row's top, never a diamond
   function triangle(x, y, h) { return x + "," + (y - h) + " " + (x + h) + "," + (y + h) + " " + (x - h) + "," + (y + h); }
   function riskClass(p) { return "is-risk-" + (p.prob || "unknown"); }
-  // a swimlane's hue: the N of --viz-N — from the lane's `color`, the number its legend chip and
+  // a swimlane's hue: the N of --lane-N — from the lane's `color`, the number its legend chip and
   // the exporters' LANE_PALETTE read (F-2, LODESTAR 2.5: the index runs on past ten swimlanes and
-  // across a deck's pages, the colour does not); a layout older than `color` keeps the index
+  // across a deck's pages, the colour does not); a layout older than `color` keeps the index.
+  // LODESTAR 2.8 (item 11): the SAME colour the PowerPoint and the PDF paint — --lane-N is
+  // LANE_PALETTE[N - 1] in Bright and print, a lighter shade of that hue in the dark views — and
+  // the analyst's choice of a lane's colour arrives as its `color`, so nothing here knows of it
+  function laneNo(c) { return ((c % LANES) + LANES) % LANES + 1; }
   function laneHue(L, laneIdx) {
     var ln = L.lanes[laneIdx];
     var i = ln && typeof ln.color === "number" ? ln.color : ln && typeof ln.index === "number" ? ln.index : laneIdx;
-    return PAL[((i % 6) + 6) % 6];
+    return laneNo(i);
   }
-  function laneColor(L, laneIdx) { return "var(--viz-" + laneHue(L, laneIdx) + ")"; }
+  function laneColor(L, laneIdx) { return "var(--lane-" + laneHue(L, laneIdx) + ")"; }
   // the ink of a text set INSIDE a bar of that hue (flag G19): of the view's dark label ink, white
   // and its darkest ink (--ink-darkest: black in a light view), the one with the highest contrast
   // against the bar — chosen per hue and view in lodestar_tokens.css, never here
-  function laneInk(L, laneIdx) { return "var(--viz-" + laneHue(L, laneIdx) + "-contrast)"; }
+  function laneInk(L, laneIdx) { return "var(--lane-" + laneHue(L, laneIdx) + "-contrast)"; }
   function slug(s) { return String(s || "").replace(/ /g, "-"); }
 
   // ── item extents (what the hit area, the rings and the router's crossings all read) ──
@@ -149,7 +153,7 @@
   function finishedPart(g, clip, id, p, box, hue, origin) {
     var px = p.progress_x;
     if (px === null || px === undefined) return;
-    g.appendChild(clipped(clip, id, box, p.x0, px, { fill: "var(--viz-" + hue + "-done)", class: "lss-glyph lss-done-span", style: origin }));
+    g.appendChild(clipped(clip, id, box, p.x0, px, { fill: "var(--lane-" + hue + "-done)", class: "lss-glyph lss-done-span", style: origin }));
     if (px < p.x1) g.appendChild(clipped(clip, id + "-m", box, Math.max(p.x0, px - 1), px, { class: "lss-glyph lss-done-mark", style: origin }));
   }
 
@@ -216,6 +220,10 @@
     (L.legend || []).forEach(function (e) {
       var g = el("g", { class: "lss-legend", "data-kind": e.kind }), cy = e.y - 2.5;
       if (e.kind === "activity") g.appendChild(el("rect", { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1, class: "lss-legend-sym" }));
+      else if (e.kind === "manual") { // added by hand (LODESTAR 2.8, item 8): the bar, outlined dashed
+        g.appendChild(el("rect", { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1, class: "lss-legend-sym" }));
+        g.appendChild(el("rect", { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1, class: "lss-hand" }));
+      }
       else if (e.kind === "milestone") g.appendChild(el("polygon", { points: diamond(e.x + 5, cy, 3.5), class: "lss-legend-sym" }));
       else if (e.kind === "done") doneBadge(g, e.x + 5, cy, 3);
       else if (e.kind === "today") g.appendChild(el("line", { x1: e.x + 5, y1: cy - 4, x2: e.x + 5, y2: cy + 4, class: "lss-legend-dd" }));
@@ -226,8 +234,8 @@
       else if (e.kind === "progress") {
         // the activity box in the first swimlane hue, its left 6 pt that hue's finished tone; no mark
         var box = { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1 };
-        g.appendChild(el("rect", { x: box.x, y: box.y, width: 10, height: 5, rx: 1, fill: "var(--viz-" + PAL[0] + ")", class: "lss-legend-done" }));
-        g.appendChild(clipped(clip, sid + "-legend", box, e.x, e.x + 6, { fill: "var(--viz-" + PAL[0] + "-done)", class: "lss-legend-done" }));
+        g.appendChild(el("rect", { x: box.x, y: box.y, width: 10, height: 5, rx: 1, fill: "var(--lane-1)", class: "lss-legend-done" }));
+        g.appendChild(clipped(clip, sid + "-legend", box, e.x, e.x + 6, { fill: "var(--lane-1-done)", class: "lss-legend-done" }));
       } else if (e.kind === "slack") {
         // the run's own two letters, centred in the symbol's 10 x 7 cell at the legend's size
         g.appendChild(el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds", "font-size": L.legend_pt }, "DS"));
@@ -237,7 +245,7 @@
         g.appendChild(el("line", { x1: e.x, y1: cy, x2: e.x + 7.4, y2: cy, class: "lss-legend-linkline" }));
         g.appendChild(el("polygon", { points: (e.x + 10) + "," + cy + " " + (e.x + 7.4) + "," + (cy - 1.3) + " " + (e.x + 7.4) + "," + (cy + 1.3), class: "lss-head" }));
       } else {
-        g.appendChild(el("rect", { x: e.x, y: cy - 3, width: 10, height: 6, rx: 1, fill: "var(--viz-" + PAL[((e.color % 6) + 6) % 6] + ")" }));
+        g.appendChild(el("rect", { x: e.x, y: cy - 3, width: 10, height: 6, rx: 1, fill: "var(--lane-" + laneNo(e.color) + ")" }));
       }
       // the entry's cell: from its text's start to the next entry's symbol (``w`` is the whole entry)
       fits.push([g.appendChild(el("text", { x: e.x + 13, y: e.y, class: "lss-legend-text", "font-size": L.legend_pt }, e.label)), e.w - 13, 1]);
@@ -353,11 +361,15 @@
       if (p.x0 !== null && p.x0 !== undefined) {
         var origin = "transform-origin:" + p.x0 + "px " + p.y + "px;--d:" + (p.lane * 70 + 60) + "ms";
         if (risk) g.appendChild(el("polygon", { points: triangle(p.x0, p.y, (p.ms || L.ms) / 2), class: "lss-glyph lss-risk " + riskClass(p), style: origin }));
-        else if (p.milestone) g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), fill: c, class: "lss-glyph", style: origin }));
-        else {
+        else if (p.milestone) {
+          g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), fill: c, class: "lss-glyph", style: origin }));
+          // an item ADDED BY HAND, its mark on (LODESTAR 2.8, item 8): a dashed outline over it
+          if (p.dashed) g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), class: "lss-hand", style: origin }));
+        } else {
           var box = { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2 };
           g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, fill: c, class: "lss-glyph", style: origin }));
           finishedPart(g, clip, sid + "-" + i, p, box, laneHue(L, p.lane), origin);
+          if (p.dashed) g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, class: "lss-hand", style: origin }));
         }
       }
       if (p.done && p.done_x !== null && p.done_x !== undefined) doneBadge(g, p.done_x, p.y, p.done_r);

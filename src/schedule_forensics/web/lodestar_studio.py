@@ -39,18 +39,24 @@ from typing import Any
 
 from schedule_forensics.lodestar import mpp_bridge
 from schedule_forensics.reports.onepager import (
+    CONTINUED,
     EXCEL_WORDS,
     FROM_SCHEDULE,
+    HAND_NAME_MAX,
+    LANE_COLORS,
+    LANE_COLOUR_NAMES,
     Deck,
     Layout,
     OnePagerDoc,
     OnePagerItem,
     Words,
+    colour_key,
     deck_lanes,
     deck_link_notes,
     deck_links,
     deck_notes,
     item_done,
+    item_when,
     layout_json,
     mdy,
     nothing_drawn,
@@ -144,8 +150,11 @@ from schedule_forensics.web.onepager_common import (
     basis_words,
     compare_source,
     data_date_basis,
+    hand_mark,
+    lane_choices,
     page_status_date,
     status_words,
+    timeline_doc,
     timeline_source,
     uid_card,
 )
@@ -637,8 +646,9 @@ def _headed_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
 
 
 def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
-    """The Timeline page's model — the sentences the v1 page body says, in the same words."""
-    doc = st.onepager
+    """The Timeline page's model — the sentences the v1 page body says, in the same words. The
+    Timeline is the one DRAWN: with the items added by hand (LODESTAR 2.8, item 8)."""
+    doc = timeline_doc(st)
     chosen = st.onepager_today is not None
     win = st.onepager_window
     deck = onepager_deck(st, today, made)
@@ -1456,7 +1466,7 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
         + _td(i.start.isoformat(), True)
         + _td(i.finish.isoformat(), True)
         + _td(_yes(item_done(i)))
-        + (_td(i.row, True) if sheet else "")
+        + (_td("—" if i.manual else i.row, True) if sheet else "")
         + "".join(_td(v) for v in _extras(i, fields))
         # the FILE each task came from — per task on a Timeline of several schedules (item 9)
         + _td(i.file or view.source)
@@ -2226,8 +2236,167 @@ def _two_lists_section(st: OnePagerSession) -> str:
     )
 
 
-def _shape_section(model: PageModel) -> str:
-    """2 · Shape the slide — the title (commits on blur / Enter) and the date window."""
+def drawn_lanes(deck: Deck | None) -> list[tuple[str, int]]:
+    """Every swimlane the deck draws, once, in deck order: ``(name, default colour)`` — its
+    FIRST spelling (a later page's part without :data:`~.onepager.CONTINUED`) and the colour it
+    draws in when none is chosen, its deck index modulo :data:`~.onepager.LANE_COLORS`."""
+    seen: dict[int, str] = {}
+    for page in deck.pages if deck is not None else ():
+        for lane in page.lanes:
+            if lane.index not in seen:
+                seen[lane.index] = lane.name.removesuffix(CONTINUED)
+    return [(name, index % LANE_COLORS) for index, name in sorted(seen.items())]
+
+
+def _colours_form(st: OnePagerSession, model: PageModel) -> str:
+    """The swimlane colours (LODESTAR 2.8, item 11): one list of the ten named colours per
+    swimlane drawn — "Default (…)" is no choice, the colour its place gives it — Apply (with
+    scripting off; a choice commits at once with it on), and "Default colours", which clears
+    every choice on both pages. A plain form: it works with scripting off."""
+    lanes = drawn_lanes(model.deck)
+    if not lanes:
+        return ""
+    base = PAGES[model.page][0]
+    chosen = lane_choices(st)
+    rows = "".join(
+        f'<input type=hidden name=lane{n} value="{_e(name)}">'
+        + select_html(
+            f"colour{n}",
+            [("", f"Default ({LANE_COLOUR_NAMES[default]})")] + [(c, c) for c in LANE_COLOUR_NAMES],
+            value=(
+                LANE_COLOUR_NAMES[chosen[colour_key(name)]] if colour_key(name) in chosen else ""
+            ),
+            label=name,
+            sid=f"lsColour{n}",
+            attrs=" data-ls-auto data-no-i18n",
+        )
+        for n, (name, default) in enumerate(lanes, start=1)
+    )
+    return (
+        f'<form action="{base}/colours" method=post class=ls-form id=lsColours>'
+        "<div class=ls-fine>Swimlane colours — the same on both pages and in every export.</div>"
+        + rows
+        + "<div class=ls-row>"
+        + button(
+            "Apply colours",
+            variant="secondary",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=apply data-ls-nojs",
+        )
+        + button(
+            "Default colours",
+            variant="ghost",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=default",
+        )
+        + "</div></form>"
+    )
+
+
+def _manual_section(st: OnePagerSession, model: PageModel) -> str:
+    """Items added by hand (LODESTAR 2.8, item 8) — the Timeline's only: a plain form to add a
+    task or a milestone (its name, its kind, its dates, a swimlane the slide draws or a new one,
+    drawn last), each one held listed with its own Remove, "Remove all added by hand", and the
+    switch of the mark (a dashed outline and one legend entry). Every one a plain form: it works
+    with scripting off, and lands back here (``#lsManual``)."""
+    hand = tuple(getattr(st, "onepager_manual", ()) or ())
+    lanes = [name for name, _colour in drawn_lanes(model.deck)]
+    add = (
+        '<form action="/onepager/manual" method=post class=ls-form id=lsManual>'
+        "<input type=hidden name=action value=add>"
+        "<div class=ls-fine>Add a task or a milestone by hand — the slide re-flows to hold "
+        "it, and marks it as added by hand.</div>"
+        + input_html(
+            "name",
+            label="Name",
+            sid="lsHandName",
+            attrs=(
+                f" maxlength={HAND_NAME_MAX} autocomplete=off spellcheck=false"
+                " writingsuggestions=false"
+            ),
+        )
+        + select_html(
+            "kind",
+            [("task", "Task"), ("milestone", "Milestone")],
+            value="task",
+            label="Kind",
+            sid="lsHandKind",
+        )
+        + "<div class=ls-grid2>"
+        + input_html("start", label="Start", kind="date", sid="lsHandStart", mono=True)
+        + input_html("finish", label="Finish (a task)", kind="date", sid="lsHandFinish", mono=True)
+        + "</div>"
+        + (
+            select_html(
+                "lane",
+                [("", "New swimlane (below)")] + [(name, name) for name in lanes],
+                label="Swimlane",
+                sid="lsHandLane",
+                attrs=" data-no-i18n",
+            )
+            if lanes
+            else ""
+        )
+        + input_html(
+            "newlane",
+            label="New swimlane — drawn last",
+            sid="lsHandNewLane",
+            attrs=(
+                f" maxlength={HAND_NAME_MAX} autocomplete=off spellcheck=false"
+                " writingsuggestions=false"
+            ),
+        )
+        + "<div class=ls-row>"
+        + button("Add", variant="secondary", size="sm", kind="submit")
+        + "</div></form>"
+    )
+    held = "".join(
+        '<li class=ls-hand-item><form action="/onepager/manual" method=post class=ls-inline>'
+        f"<input type=hidden name=action value=remove><input type=hidden name=key value={it.key}>"
+        f"<span data-no-i18n>{_e(it.lane)} · {_e(it.name)} ({_e(item_when(it))})</span>"
+        + icon_button("x", f"Remove the item added by hand {it.name}", kind="submit")
+        + "</form></li>"
+        for it in hand
+    )
+    listed = (
+        f"<ul class=ls-hand-list>{held}</ul>"
+        '<form action="/onepager/manual" method=post class=ls-inline>'
+        + button(
+            "Remove all added by hand",
+            variant="ghost",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=clear",
+        )
+        + "</form>"
+        if hand
+        else ""
+    )
+    shown = hand_mark(st)
+    mark = (
+        '<form action="/onepager/manual" method=post class=ls-form id=lsHandMark>'
+        "<input type=hidden name=action value=mark>"
+        f"<div class=ls-fine>The added-by-hand mark is {'shown' if shown else 'hidden'} on the "
+        "slide, the PowerPoint and the PDF; the export's record, the DATA table and Excel always "
+        "mark these items.</div>"
+        + button(
+            "Hide the mark" if shown else "Show the mark",
+            variant="ghost",
+            size="sm",
+            kind="submit",
+            attrs=f" name=mark value={'off' if shown else 'on'}",
+        )
+        + "</form>"
+    )
+    count = str(len(hand)) if hand else ""
+    return _sec("Added by hand", add + listed + mark, count=count, attrs=" id=lsHand")
+
+
+def _shape_section(st: OnePagerSession, model: PageModel) -> str:
+    """2 · Shape the slide — the title (commits on blur / Enter), the date window and, since
+    LODESTAR 2.8 (item 11), the swimlane colours."""
     base = PAGES[model.page][0]
     win = model.window
     title = (
@@ -2283,7 +2452,7 @@ def _shape_section(model: PageModel) -> str:
         + clear
         + "</div></form>"
     )
-    return _sec("2 · Shape the slide", title + window)
+    return _sec("2 · Shape the slide", title + window + _colours_form(st, model))
 
 
 def _links_section(st: OnePagerSession, model: PageModel) -> str:
@@ -3132,9 +3301,11 @@ def rail_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     parts.append(_two_lists_section(st) if model.page == "compare" else _list_section(st))
     if model.page == "compare":
         parts.append(_slack_section(st))
+    else:
+        parts.append(_manual_section(st, model))  # LODESTAR 2.8, item 8: the Timeline only
     parts.append(_risks_section(st, model.page))
     if model.kind in ("slide", "window"):
-        parts.append(_shape_section(model))
+        parts.append(_shape_section(st, model))
     if model.kind == "slide":
         parts.append(_links_section(st, model))
         parts.append(_export_section(model))
@@ -3326,7 +3497,7 @@ def studio_state(
         else None,
         "scrub": scrub,
         "loaded": {
-            "timeline": st.onepager is not None,
+            "timeline": timeline_doc(st) is not None,
             "prior": st.onepager_prior is not None,
             "current": st.onepager_current is not None,
             "risks": st.onepager_risks is not None,

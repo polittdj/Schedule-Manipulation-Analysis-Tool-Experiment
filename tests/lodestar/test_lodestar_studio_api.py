@@ -91,6 +91,11 @@ OWNED = (
     "onepager_compare_window",
     "onepager_compare_links",
     "onepager_risks",
+    # LODESTAR 2.8 (item 11): the swimlane colours the analyst chose
+    "onepager_lane_colours",
+    # LODESTAR 2.8 (item 8): the items added by hand and the switch of their mark
+    "onepager_manual",
+    "onepager_manual_mark",
     "unclassified",
 )
 

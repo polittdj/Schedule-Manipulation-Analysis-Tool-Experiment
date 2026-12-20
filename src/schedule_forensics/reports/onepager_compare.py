@@ -129,6 +129,7 @@ from schedule_forensics.reports.onepager import (
     _Pick,
     _Unit,
     _window_notes,
+    colour_key,
     complete_legend,
     date_fields,
     date_runs_on,
@@ -142,6 +143,7 @@ from schedule_forensics.reports.onepager import (
     label_box,
     label_drop,
     label_width,
+    lane_colour,
     layout_notes,
     left_off_note,
     left_off_subtitle,
@@ -1627,6 +1629,8 @@ class _Scene:
     #: position's DECK swimlane (its first-seen index over the whole comparison)
     pick: _Pick | None = None
     index: list[int] = field(default_factory=list)
+    #: each lane position's COLOUR (LODESTAR 2.8, item 11), as the Timeline's
+    colours: list[int] = field(default_factory=list)
 
 
 def current_part(r: CompareRow, schedule: bool) -> float | None:
@@ -1696,6 +1700,7 @@ def build_compare_layout(
     risks: Sequence[RiskLike] = (),
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
+    lane_colours: Mapping[str, int] | None = None,
 ) -> CompareLayout:
     """Place every compared row on the slide. Raises ``ValueError`` with nothing to place.
 
@@ -1726,7 +1731,9 @@ def build_compare_layout(
     its swimlane's counts, worst slip and changes for the comparison given, the rows left off
     included (they are left off in sheet order, so the worst slip can be one of them), and the
     note that counts the rows left off says so (:data:`SUMMARY_COUNTS_ALL`)."""
-    e = _compare(doc, today, title, subtitle, window, links, absent, risks, risk_impacts, full)
+    e = _compare(
+        doc, today, title, subtitle, window, links, absent, risks, risk_impacts, full, lane_colours
+    )
     # the whole list when the slide holds it; else the legend's swimlane chips give way before
     # a row does; else the last rows are left off, by name — the Timeline's own decision
     return settle_capacity(e.total, e.scene, e.draw)
@@ -1743,6 +1750,7 @@ def _compare(
     risks: Sequence[RiskLike] = (),
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
+    lane_colours: Mapping[str, int] | None = None,
 ) -> _Engine[_Scene, CompareLayout]:
     """:func:`build_compare_layout`'s comparison made ready to lay out — its ``scene`` and
     ``draw`` (the old seam's two, byte for byte on ``scene(k, …)``) and the DECK's units
@@ -1933,6 +1941,14 @@ def _compare(
                 )
         if pick is None:
             index = list(range(len(lane_names)))
+        # each lane's colour: the analyst's choice for its name (item 11), else its index's
+        keys = [
+            colour_key(deck_names[d]) if pick is not None else colour_key(lane_names[li])
+            for li, d in enumerate(index)
+        ]
+        colours = [
+            lane_colour(lane_colours, key, index[li] % LANE_COLORS) for li, key in enumerate(keys)
+        ]
         if window is not None:
             cut = [r for r in rows if any(a < window[0] or b > window[1] for a, b in _row_spans(r))]
             if cut:
@@ -1968,11 +1984,7 @@ def _compare(
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
-        chips = [
-            ("lane", name, index[li] % LANE_COLORS)
-            for li, name in enumerate(lane_names)
-            if with_chips
-        ]
+        chips = [("lane", name, colours[li]) for li, name in enumerate(lane_names) if with_chips]
         handed = links if pick is None else pick.links
         reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if handed else []), *chips]
         legend_pt, legend_y0 = legend_zone(reserve, SUMMARY_X1)
@@ -2173,6 +2185,7 @@ def _compare(
             rows_at,
             pick,
             index,
+            colours,
         )
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> CompareLayout:
@@ -2249,7 +2262,7 @@ def _compare(
                     y,
                     y + h,
                     frame.rows[li],
-                    sc.index[li] % LANE_COLORS,
+                    sc.colours[li],
                     sc.merged.get(li, []),
                 )
             )
@@ -2475,6 +2488,7 @@ def build_compare_deck(
     risks: Sequence[RiskLike] = (),
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
+    lane_colours: Mapping[str, int] | None = None,
 ) -> Deck:
     """THE PAGES of a comparison (LODESTAR 2.5, stage P): :func:`build_compare_layout`'s
     parameters exactly, laid out as :func:`~.onepager.build_deck` lays a list — one page first
@@ -2482,7 +2496,19 @@ def build_compare_deck(
     size that keeps them, every compared row drawn ONCE, every part of a split swimlane with
     the SWIMLANE's change summary. Raises ``ValueError`` with nothing to place."""
     return paginate(
-        _compare(doc, today, title, subtitle, window, links, absent, risks, risk_impacts, full)
+        _compare(
+            doc,
+            today,
+            title,
+            subtitle,
+            window,
+            links,
+            absent,
+            risks,
+            risk_impacts,
+            full,
+            lane_colours,
+        )
     )
 
 
@@ -2498,11 +2524,24 @@ def compare_deck_trial(
     risks: Sequence[RiskLike] = (),
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
+    lane_colours: Mapping[str, int] | None = None,
 ) -> Callable[[Sequence[str]], bool]:
     """``deck``'s OWN one-page trial (:func:`~.onepager.pager_trial`) — ``deck`` built by
     :func:`build_compare_deck` from these same parameters."""
     return pager_trial(
-        _compare(doc, today, title, subtitle, window, links, absent, risks, risk_impacts, full),
+        _compare(
+            doc,
+            today,
+            title,
+            subtitle,
+            window,
+            links,
+            absent,
+            risks,
+            risk_impacts,
+            full,
+            lane_colours,
+        ),
         deck,
     )
 

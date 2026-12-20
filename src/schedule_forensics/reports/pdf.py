@@ -73,6 +73,7 @@ from schedule_forensics.reports.pptx import (
     _DONE,
     _DUP,
     _GRID,
+    _HAND_LINE,
     _INK,
     _LINE,
     _LINK,
@@ -101,6 +102,7 @@ from schedule_forensics.reports.pptx import (
     cross_slide_notes,
     date_run_blocks,
     footer_boxes,
+    hand_line,
     header_blocks,
     inside_ink,
     label_block,
@@ -1202,7 +1204,7 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
                 ms,
                 hue,
                 prst="diamond",
-                line=_WHITE,
+                **hand_line(p),
                 name=f"Milestone: {p.name}",
             )
         else:
@@ -1213,7 +1215,7 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
                 lay.bar_h,
                 hue,
                 prst="roundRect",
-                line=_WHITE,
+                **hand_line(p),
                 name=f"Activity: {p.name}",
             )
             _finished_part(pg, lay, p, lay.lanes[p.lane].color)
@@ -1233,6 +1235,10 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
             pg.shape(e.x, cy - 2.5, 10, 5, _SYMBOL, prst="roundRect", name="Legend: activity")
         elif e.kind == "milestone":
             pg.shape(e.x + 1.5, cy - 3.5, 7, 7, _SYMBOL, prst="diamond", name="Legend: milestone")
+        elif e.kind == "manual":  # added by hand (LODESTAR 2.8, item 8): the bar, dashed outline
+            pg.shape(
+                e.x, cy - 2.5, 10, 5, _SYMBOL, prst="roundRect", **_HAND_LINE, name="Legend: hand"
+            )
         else:
             _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color, pt=lp)
         pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")

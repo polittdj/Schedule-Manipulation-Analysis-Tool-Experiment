@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable, Sequence
-from dataclasses import astuple, dataclass, fields
+from dataclasses import MISSING, astuple, dataclass, fields
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager as _layout
-from schedule_forensics.reports.onepager import OnePagerDoc
+from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem
 from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.session_payload import status_slot
 from schedule_forensics.reports.session_payload import status_unrecorded as status_unrecorded
@@ -120,14 +120,20 @@ def timeline_source(doc: OnePagerDoc, made: dt.date, generator: str) -> str:
     it for its own sink.
 
     A Timeline drawn from SEVERAL schedules (LODESTAR 2.7, item 9) names every file —
-    ``Sources: a.mpp + b.mpp`` — each name within its share of :data:`SOURCE_NAMES_CHARS`."""
+    ``Sources: a.mpp + b.mpp`` — each name within its share of :data:`SOURCE_NAMES_CHARS`.
+
+    Items ADDED BY HAND (LODESTAR 2.8, item 8) are counted, and said: ``7 items (1 added by
+    hand)``; a Timeline of hand items alone names its source ``Added by hand``. A slide with none
+    says what it always said."""
+    hand = sum(1 for it in doc.items if it.manual)
+    count = f"{len(doc.items)} items" + (f" ({hand} added by hand)" if hand else "")
     if len(doc.files) >= 2:
         return (
-            f"Sources: {_source_names(doc.files)} · {len(doc.items)} items · generated "
+            f"Sources: {_source_names(doc.files)} · {count} · generated "
             f"{made.isoformat()} by {generator}"
         )
     return (
-        f"Source: {doc.source} · {len(doc.items)} items · generated {made.isoformat()} "
+        f"Source: {doc.source or _layout.HAND_FILE} · {count} · generated {made.isoformat()} "
         f"by {generator}"
     )
 
@@ -201,6 +207,19 @@ class OnePagerSession(Protocol):
     #: the operator's risk register (ADR-0544) — ONE for both pages, drawn on whichever slide is
     #: shown; ``None`` is no register loaded (risks are an option, never a requirement)
     onepager_risks: RiskDoc | None
+    #: the analyst's swimlane colours (LODESTAR 2.8, item 11) — ONE setting for both pages:
+    #: ``(lane key, colour index)`` pairs sorted by key, each key the lane name's
+    #: :func:`~.reports.onepager.colour_key`; ``()`` is no choice (every lane its first-seen
+    #: position's colour).
+    #: Polaris² never sets it; a restored record may (:mod:`~.reports.session_payload`).
+    onepager_lane_colours: tuple[tuple[str, int], ...]
+    #: the items ADDED BY HAND on the Timeline (LODESTAR 2.8, item 8): kept APART from the
+    #: derived document ``onepager`` — which no derivation then loses them from — and drawn after
+    #: its items (:func:`timeline_doc`); ``()`` is none. Polaris² never sets it.
+    onepager_manual: tuple[OnePagerItem, ...]
+    #: whether a hand item is drawn with its mark, a dashed outline and one legend entry
+    #: (LODESTAR 2.8, item 8; ``True`` by default). The record marks hand items whatever it says.
+    onepager_manual_mark: bool
 
 
 @dataclass
@@ -236,11 +255,43 @@ class OnePagerSnapshot:
     onepager_compare_links_is_error: bool
     onepager_cache: dict[str, tuple[Any, Any]]
     onepager_risks: RiskDoc | None
+    #: LODESTAR 2.8 (item 11) — the one field with a default: a session object written before it
+    #: (a test's minimal session, F-7) reads as "no colour chosen"
+    onepager_lane_colours: tuple[tuple[str, int], ...] = ()
+    #: LODESTAR 2.8 (item 8) — defaulted for the same reason: no hand item, the mark on
+    onepager_manual: tuple[OnePagerItem, ...] = ()
+    onepager_manual_mark: bool = True
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:
-    """``st``'s One-Pager attributes at this instant (:class:`OnePagerSnapshot`)."""
-    return OnePagerSnapshot(**{f.name: getattr(st, f.name) for f in fields(OnePagerSnapshot)})
+    """``st``'s One-Pager attributes at this instant (:class:`OnePagerSnapshot`) — a field with a
+    default (``onepager_lane_colours``) taken as that default where ``st`` has none."""
+    return OnePagerSnapshot(
+        **{
+            f.name: getattr(st, f.name) if f.default is MISSING else getattr(st, f.name, f.default)
+            for f in fields(OnePagerSnapshot)
+        }
+    )
+
+
+def lane_choices(st: Any) -> dict[str, int]:
+    """The session's swimlane colour choices (:attr:`OnePagerSession.onepager_lane_colours`) as
+    the layout reads them, ``{lane key: colour index}`` — ``{}`` when none is chosen."""
+    return dict(getattr(st, "onepager_lane_colours", ()) or ())
+
+
+def timeline_doc(st: Any) -> OnePagerDoc | None:
+    """The Timeline as it is DRAWN (LODESTAR 2.8, item 8): the derived document ``st.onepager``
+    with the items added by hand after its own (:func:`~.reports.onepager.with_hand`) — what the
+    slide, the tables, the logic links and every export read. A derivation reads
+    ``st.onepager`` itself: it never sees a hand item."""
+    return _layout.with_hand(st.onepager, tuple(getattr(st, "onepager_manual", ()) or ()))
+
+
+def hand_mark(st: Any) -> bool:
+    """Whether the session draws its hand items with their mark (:attr:`OnePagerSession.
+    onepager_manual_mark`) — ``True`` where it says nothing."""
+    return bool(getattr(st, "onepager_manual_mark", True))
 
 
 def link_key(links: Sequence[Link]) -> tuple[tuple[Any, ...], ...]:

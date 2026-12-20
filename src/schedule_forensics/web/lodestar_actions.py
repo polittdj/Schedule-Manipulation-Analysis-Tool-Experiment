@@ -33,24 +33,39 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from schedule_forensics.reports.onepager import OnePagerDoc, key_aliases
+from schedule_forensics.reports.onepager import (
+    HAND_KEY_RE,
+    HAND_NAME_MAX,
+    LANE_COLOUR_NAMES,
+    MAX_HAND,
+    OUTSIDE_DRAWN,
+    OnePagerDoc,
+    can_draw,
+    colour_key,
+    hand_key,
+    key_aliases,
+    parse_date,
+)
 from schedule_forensics.reports.onepager_compare import same_slack_day
 from schedule_forensics.reports.onepager_links import rebind
 from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
+from schedule_forensics.reports.session_payload import MAX_COLOURS, hand_item, page_lanes
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_schedule
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_history import History, capture
 from schedule_forensics.web.onepager import TEMPLATE_HEADER, TEMPLATE_ROWS, link_idents
-from schedule_forensics.web.onepager_common import OnePagerSession
+from schedule_forensics.web.onepager_common import OnePagerSession, timeline_doc
 from schedule_forensics.web.onepager_compare import compare_link_idents
 
 #: The studio's two pages, by the name its API uses.
 PAGES: tuple[str, str] = ("timeline", "compare")
 #: What :func:`perform` accepts (``upload`` is a file — a list, the risk register or an export to
 #: restore, by its ``kind`` field; the rest are small JSON / form bodies; ``risks`` clears the
-#: register, ADR-0544; ``mapping``, ``target`` and ``slack`` are a schedule's, LODESTAR 2.5).
+#: register, ADR-0544; ``mapping``, ``target`` and ``slack`` are a schedule's, LODESTAR 2.5;
+#: ``colours`` the swimlane colours, LODESTAR 2.8, item 11; ``manual`` the items added by hand on
+#: the Timeline and the switch of their mark, LODESTAR 2.8, item 8).
 ACTIONS: frozenset[str] = frozenset(
     {
         "upload",
@@ -67,6 +82,8 @@ ACTIONS: frozenset[str] = frozenset(
         "target",
         "slack",
         "parts",
+        "colours",
+        "manual",
     }
 )
 #: An upload's kinds: a One-Pager list (the default), the risk register, an export to restore.
@@ -350,6 +367,10 @@ def perform(
         return _slack(st, history, page, params, before)
     if action == "parts":
         return _parts(st, history, page, params, before)
+    if action == "colours":
+        return _colours(st, history, page, params, before)
+    if action == "manual":
+        return _manual(st, history, page, params, before)
     if action == "marking":
         want = (get("marking") or "").strip().lower()
         if want not in ("cui", "unclassified"):
@@ -447,6 +468,10 @@ def _schedule_loaded(
         mine = _fields_of(st.onepager)
         taken = lodestar_schedule.reuse_mapping(read, mine)
         doc = lodestar_schedule.document(read, taken, source=source, digest=sign)
+        if st.onepager is not None:
+            # it REPLACES a list: the items added by hand went with it (LODESTAR 2.8, item 8);
+            # a Timeline of hand items alone keeps them
+            actions.drop_hand(st)
         st.onepager = doc
         _no_parts(st)  # a schedule dropped on the list slot REPLACES what the Timeline draws
         st.onepager_title = ""
@@ -991,6 +1016,221 @@ def st_unclassified(st: object) -> bool:
 
 def set_unclassified(st: object, value: bool) -> None:
     st.unclassified = value  # type: ignore[attr-defined]
+
+
+# ── the swimlane colours (LODESTAR 2.8, item 11) ──────────────────────────────────────────────
+
+#: What the colours action says — default words, the operator's to change.
+_COLOURS_ACTION = (
+    "Say whether to apply the swimlane colours or go back to the defaults. Nothing changed."
+)
+_COLOURS_NONE = "Choose a colour for a swimlane. Nothing changed."
+_COLOURS_TOAST = "Swimlane colours applied — on both pages, and in every PowerPoint and PDF."
+_COLOURS_DEFAULT_TOAST = "Every swimlane is back to its default colour, on both pages."
+
+
+def _colours(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``colours``: the swimlane colours, ONE setting for both pages (LODESTAR 2.8, item 11).
+    ``action=default`` clears every choice. ``action=apply`` (the default) takes ``lane1`` /
+    ``colour1``, ``lane2`` / ``colour2`` … — a swimlane of THIS page by name and one of the ten
+    colour names, or ``""``: no choice, the colour its place gives it. Every pair is judged before
+    any is taken: a swimlane this page does not draw, or a colour that is not one of the ten, is
+    refused by name and nothing changes. A choice is keyed by the lane's name
+    (:func:`~.reports.onepager.colour_key`), so it follows the swimlane through a re-map and onto
+    the other page. One step of the log; a no-op is none."""
+    get = params.get
+    verb = (get("action") or "apply").strip().lower()
+    if verb == "default":
+        st.onepager_lane_colours = ()
+        return _logged(
+            history, "Swimlane colours back to default", before, st, toast=_COLOURS_DEFAULT_TOAST
+        )
+    if verb != "apply":
+        return _warn(st, page, _COLOURS_ACTION)
+    docs = (st.onepager_prior, st.onepager_current) if page == "compare" else (timeline_doc(st),)
+    lanes = page_lanes(docs, st.onepager_risks)
+    pairs: list[tuple[str, str]] = []
+    for n in range(1, MAX_COLOURS + 1):
+        lane = get(f"lane{n}")
+        if lane is None:
+            break
+        pairs.append((lane, (get(f"colour{n}") or "").strip()))
+    if not pairs:
+        return _warn(st, page, _COLOURS_NONE)
+    chosen = dict(st.onepager_lane_colours)
+    for lane, colour in pairs:
+        if colour_key(lane) not in lanes:
+            return _warn(
+                st, page, f"The swimlane “{lane[:60]}” is not on this slide. Nothing changed."
+            )
+        if colour and colour not in LANE_COLOUR_NAMES:
+            return _warn(
+                st,
+                page,
+                f"“{colour[:20]}” is not one of the swimlane colours: "
+                f"{', '.join(LANE_COLOUR_NAMES)}. Nothing changed.",
+            )
+    for lane, colour in pairs:
+        if colour:
+            chosen[colour_key(lane)] = LANE_COLOUR_NAMES.index(colour)
+        else:
+            chosen.pop(colour_key(lane), None)
+    st.onepager_lane_colours = tuple(sorted(chosen.items()))
+    return _logged(history, "Swimlane colours changed", before, st, toast=_COLOURS_TOAST)
+
+
+# ── items added by hand (LODESTAR 2.8, item 8 — the Timeline only) ─────────────────────────────
+
+#: What the manual action says — default words, the operator's to change. Every refusal ends
+#: "Nothing changed."; none echoes more of what was typed than the 60 characters a name shows.
+_HAND_COMPARE = (
+    "Items are added by hand on the Timeline only — a Compare slide compares two files. "
+    "Nothing changed."
+)
+_HAND_VERB = (
+    "Say whether to add, remove or clear items added by hand, or switch their mark. "
+    "Nothing changed."
+)
+_HAND_FULL = f"A Timeline holds at most {MAX_HAND} items added by hand. Nothing changed."
+_HAND_NAME = "Name the item. Nothing changed."
+_HAND_LONG = f"An item's name is at most {HAND_NAME_MAX} characters. Nothing changed."
+_HAND_KIND = "Say whether the item is a task or a milestone. Nothing changed."
+_HAND_LANE = "Choose a swimlane, or name a new one. Nothing changed."
+_HAND_LANE_LONG = f"A swimlane's name is at most {HAND_NAME_MAX} characters. Nothing changed."
+_HAND_NO_START = "Give the start date. Nothing changed."
+_HAND_NO_FINISH = (
+    "Give the finish date — a task runs from its start to its finish. Nothing changed."
+)
+_HAND_ONE_DAY = "A milestone falls on one date: give the start date only. Nothing changed."
+_HAND_BACKWARDS = "The finish date is before the start date. Nothing changed."
+_HAND_UNDRAWN = f"Not added: {OUTSIDE_DRAWN}. Nothing changed."
+_HAND_GONE = "That item added by hand is not on the Timeline. Nothing changed."
+_HAND_NONE = "There is no item added by hand. Nothing changed."
+_HAND_MARK = "Say whether to show the added-by-hand mark: on or off. Nothing changed."
+_HAND_ADDED = (
+    "Added by hand — drawn on the Timeline with a dashed outline while the mark is on, and "
+    "always marked as added by hand in the export's record, the DATA table and Excel."
+)
+
+
+def _manual(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``manual``: the items ADDED BY HAND on the Timeline (LODESTAR 2.8, item 8). ``action=add``
+    (the default) takes ``name`` (at most :data:`~.onepager.HAND_NAME_MAX` characters, stripped,
+    never empty), ``kind`` (``task`` or ``milestone``), ``start`` and — for a task — ``finish``,
+    each read by the data date's own reader (:func:`~.onepager.parse_date`), and the swimlane:
+    ``newlane`` (a new one, at most :data:`~.onepager.HAND_NAME_MAX` characters, drawn last) or
+    ``lane`` (one the Timeline draws, by name). At most :data:`~.onepager.MAX_HAND`. The item is
+    keyed ``m{n}`` (one more than the highest held), no Unique ID, ``Added by hand`` its file.
+    ``action=remove`` takes ``key`` and drops that item AND every logic link naming it (it never
+    comes back under that key); ``action=clear`` drops every one and their links; ``action=mark``
+    takes ``mark`` ``on`` / ``off``. Every refusal names why and ends "Nothing changed."; one
+    step of the log each; a no-op is none. Held apart from the list (``onepager_manual``), so no
+    re-derivation of the list loses them."""
+    if page == "compare":
+        return _warn(st, page, _HAND_COMPARE)
+    get = params.get
+    verb = (get("action") or "add").strip().lower()
+    hand = tuple(st.onepager_manual)
+    if verb == "mark":
+        want = (get("mark") or "").strip().lower()
+        if want not in ("on", "off"):
+            return _warn(st, page, _HAND_MARK)
+        st.onepager_manual_mark = want == "on"
+        word = "shown" if want == "on" else "hidden"
+        toast = (
+            f"The added-by-hand mark is {word} on the slide, the PowerPoint and the PDF. The "
+            "export's record, the DATA table and Excel mark the items whatever it says."
+        )
+        return _logged(history, f"Added-by-hand mark {word}", before, st, toast=toast)
+    if verb == "clear":
+        if not hand:
+            return _warn(st, page, _HAND_NONE)
+        _drop_hand_items(st, {it.key for it in hand})
+        return _logged(history, "Items added by hand cleared", before, st)
+    if verb == "remove":
+        key = (get("key") or "").strip()
+        if key not in {it.key for it in hand}:
+            return _warn(st, page, _HAND_GONE)
+        _drop_hand_items(st, {key})
+        return _logged(history, "Item added by hand removed", before, st)
+    if verb != "add":
+        return _warn(st, page, _HAND_VERB)
+    if len(hand) >= MAX_HAND:
+        return _warn(st, page, _HAND_FULL)
+    name = (get("name") or "").strip()
+    if not name:
+        return _warn(st, page, _HAND_NAME)
+    if len(name) > HAND_NAME_MAX:
+        return _warn(st, page, _HAND_LONG)
+    kind = (get("kind") or "").strip().lower()
+    if kind not in ("task", "milestone"):
+        return _warn(st, page, _HAND_KIND)
+    start_text, finish_text = (get("start") or "").strip(), (get("finish") or "").strip()
+    if not start_text:
+        return _warn(st, page, _HAND_NO_START)
+    if kind == "task" and not finish_text:
+        return _warn(st, page, _HAND_NO_FINISH)
+    if (
+        kind == "milestone"
+        and finish_text
+        and parse_date(finish_text[:40]) != parse_date(start_text[:40])
+    ):
+        return _warn(st, page, _HAND_ONE_DAY)
+    first = parse_date(start_text[:40])
+    if first is None:
+        return _warn(st, page, f"Start date “{start_text[:40]}” not read. Nothing changed.")
+    start = first[0]
+    finish = start
+    if kind == "task":
+        last = parse_date(finish_text[:40])
+        if last is None:
+            return _warn(st, page, f"Finish date “{finish_text[:40]}” not read. Nothing changed.")
+        finish = last[1]
+    if not can_draw(start, finish):
+        return _warn(st, page, _HAND_UNDRAWN)
+    if finish < start:
+        return _warn(st, page, _HAND_BACKWARDS)
+    new_lane = (get("newlane") or "").strip()
+    if new_lane:
+        if len(new_lane) > HAND_NAME_MAX:
+            return _warn(st, page, _HAND_LANE_LONG)
+        lane = new_lane
+    else:
+        chosen = (get("lane") or "").strip()
+        drawn = page_lanes((timeline_doc(st),), st.onepager_risks)
+        if not chosen:
+            return _warn(st, page, _HAND_LANE)
+        if colour_key(chosen) not in drawn:
+            return _warn(
+                st, page, f"The swimlane “{chosen[:60]}” is not on this slide. Nothing changed."
+            )
+        lane = drawn[colour_key(chosen)]  # its FIRST spelling: the band it joins
+    n = 1 + max((int(it.key[1:]) for it in hand if HAND_KEY_RE.fullmatch(it.key)), default=0)
+    item = hand_item(hand_key(n), lane, name, kind, start, finish)
+    st.onepager_manual = (*hand, item)
+    return _logged(history, "Item added by hand", before, st, toast=_HAND_ADDED)
+
+
+def _drop_hand_items(st: OnePagerSession, keys: set[str]) -> None:
+    """The hand items keyed ``keys`` go, and every logic link that names one of them: a removed
+    hand item never comes back under its key, so a link left behind could only ever attach to a
+    later item that took the key."""
+    st.onepager_manual = tuple(it for it in st.onepager_manual if it.key not in keys)
+    st.onepager_links = tuple(
+        ln for ln in st.onepager_links if ln.pred not in keys and ln.succ not in keys
+    )
 
 
 def _tell(st: OnePagerSession, page: str, msg: str) -> None:
