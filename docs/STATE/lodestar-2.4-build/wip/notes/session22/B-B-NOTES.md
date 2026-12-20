@@ -297,3 +297,16 @@ below. Logs `b3s2-logs/mut5_<name>.log`.
 | the required-field rule inverted | the side panel empty while required, the example once satisfied | 82: `test_the_side_panel_holds_only_required_fields` (12), `test_every_id_of_the_old_header_and_rail_survives_once` (5), `test_every_landing_fragment…` (2), `test_render_the_slide_takes_the_width_the_side_panel_left` (8), `test_the_keyboard_follows_a_card_that_leaves_the_side_panel` (2), hygiene (7 browser, 2 not), `test_lodestar_schedule_page` (39), `test_lodestar_server` (4), `test_lodestar_studio_api::test_with_scripting_off_the_pages_own_forms_do_the_whole_job` |
 Also proven: keepPane-before-focus, landFocus and tourReveal removed → red by name (above); the
 menu-over-pane stacking removed → red by name.
+
+### Teeth of the render-verify tests (geometry mutants, same scratch mechanism, menus tests only)
+- print rule `.ls-bar{display:none}` removed → red: `test_render_print_hides_the_bar_and_keeps_both_marking_bars` ×2,
+  `test_lodestar_menus.py::test_an_empty_side_panel_is_hidden_and_the_bar_is_not_printed`.
+- a pane put off the right edge (`left:1100px`) → red: the scripting-on render test ×8 and the tour ×2;
+  the NO-SCRIPT render test first SURVIVED (the landing scrolled `#lsRoot` 100 px to show the pane —
+  measured) → strengthened (no box holding the pane may be scrolled) → red ×8, green as built.
+- the marking bars' lift removed AND a pane raised over the top marking bar (`top:-100px`) → red by
+  name in `test_render_an_open_menu_or_pane_never_hides_a_marking_bar…` (11 panes: the top bar's left
+  points under the pane); the SAME raised pane WITH the lift → green (the lift is what holds LAW 1
+  there). The lift alone removed, panes where they are, is an EQUIVALENT mutant at every viewport:
+  a pane's `max-height: calc(100vh - 200px)` keeps it ≥ 70 px above the bottom bar and its top is
+  under the menu bar.
