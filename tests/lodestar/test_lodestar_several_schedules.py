@@ -11,7 +11,9 @@ a bar's label; at most six schedules (lead ruling A188).
 THE FIXTURES are TRACKED, non-CUI schedules — ``tests/fixtures/test_projects`` TP1 to TP4 — with
 the one thing none of them carries added IN MEMORY by :func:`fielded`: a ``Text1`` swimlane field
 and a ``Flag1`` include flag (and, on request, a ``Text2`` "Phase" column), so a Timeline can draw
-them. Two versions of TP4 share every Unique ID: the duplicate-UID case the operator names.
+them. Two versions of TP4 share every Unique ID: the duplicate-UID case the operator names. The
+negative check draws TP5 and three golden schedules (``tests/fixtures/golden``) the same way,
+their own custom fields taken out first (:data:`GOLDEN`).
 
 Every guard here was seen RED first on the mutant its docstring names (a scratch copy of the tree,
 never this one): the builder's notes for stage 2 keep the runs.
@@ -21,6 +23,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import gzip
 import hashlib
 import html
 import io
@@ -58,6 +61,27 @@ def _ext(fid: int, value: str) -> str:
     return f"<ExtendedAttribute><FieldID>{fid}</FieldID><Value>{value}</Value></ExtendedAttribute>"
 
 
+#: TRACKED golden schedules the negative check draws too (``tests/fixtures/golden``): their own
+#: custom fields are taken out in memory (:func:`_fixture_xml`), so :func:`fielded` adds the
+#: same three as to a TP file.
+GOLDEN = {
+    "Hard_File.mspdi.xml": ROOT / "tests/fixtures/golden/fuse_hardfile/Hard_File.mspdi.xml.gz",
+    "EVM1.mspdi.xml": ROOT / "tests/fixtures/golden/evm/EVM1.mspdi.xml",
+    "Project5.mspdi.xml": ROOT / "tests/fixtures/golden/project2_5/Project5.mspdi.xml",
+}
+
+
+def _fixture_xml(name: str) -> str:
+    """A tracked schedule's MS Project XML: a TP file as it is; a golden one (:data:`GOLDEN`)
+    without its custom fields — their definitions and every task's values."""
+    if name not in GOLDEN:
+        return (TP / name).read_text(encoding="utf-8")
+    path = GOLDEN[name]
+    raw = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
+    xml = re.sub(r"<ExtendedAttribute>.*?</ExtendedAttribute>", "", raw.decode("utf-8"), flags=re.S)
+    return re.sub(r"<ExtendedAttributes>\s*</ExtendedAttributes>", "", xml)
+
+
 def fielded(
     name: str,
     lanes: tuple[str, ...] = ("Site", "Power", "Cooling"),
@@ -71,7 +95,7 @@ def fielded(
     """A tracked TP schedule with a swimlane field (``Text1``, each task's lane by its Unique ID
     in turn), an include flag (``Flag1``, every task flagged) and, with ``phase``, a ``Text2``
     column — added in memory; ``status=False`` takes its status date out."""
-    xml = (TP / name).read_text(encoding="utf-8")
+    xml = _fixture_xml(name)
     defs = ""
     if lane:
         defs += (
@@ -588,6 +612,11 @@ def test_one_file_writes_format_4_byte_for_byte() -> None:
 #: — the archive first on ``sys.path`` (``schedule_forensics`` loaded from inside it; its
 #: ``FORMATS`` printed as (1, 2, 4)), each export dropped on 2.6.0's restore door: no label, this
 #: sentence, nothing put on the Timeline. Stage 2's notes keep the script and its run.
+#: RE-DERIVED 2026-12-20 by the relaunched builder B3 (the first container, and its notes, were
+#: lost): the same archive (same sha256), its ``schedule_forensics`` loaded from inside it under
+#: ``python -I`` (FORMATS (1, 2, 4)), ``lodestar_actions.perform(..., "upload", kind "restore")``
+#: on this tree's ``several(V1, V2)`` exports — these three sentences, no label, no Timeline —
+#: and on its ONE-file exports of V1: "Restored from …", 15 items, on all three carriers.
 REFUSED_BY_2_6_0 = {
     kind: (
         f"Nothing restored from export.{kind}: the record is format 5; this program reads "
@@ -881,6 +910,37 @@ BASE_ONE_FILE: dict[str, dict[str, str]] = {
         "record": "d0318855736180ae",
         "state": "953027e3aa3541dc",
     },
+    # ADDED 2026-12-20 by builder B3 (the relaunch): one more TP file and three golden ones, their
+    # custom fields replaced in memory (:func:`_fixture_xml`) — derived the same way, on a
+    # ``git archive ffdc0a2`` of ``src`` (TP1 to TP4 above were re-derived there too: identical)
+    "TP5_LongSpan_Synthetic.xml": {
+        "pptx": "da4cc347d6b105fc",
+        "pdf": "62805e70f4126bdc",
+        "xlsx": "2f123935386aa954",
+        "record": "6dc8d15083346d5b",
+        "state": "aa401a6d74cbb7c5",
+    },
+    "Hard_File.mspdi.xml": {
+        "pptx": "015cb5095fed321d",
+        "pdf": "5ec93f673f689e06",
+        "xlsx": "1857992b6fe30790",
+        "record": "6c059a985d727bd3",
+        "state": "f6fcebdff0d4b847",
+    },
+    "EVM1.mspdi.xml": {
+        "pptx": "a41bb2c89449b913",
+        "pdf": "5d6d1ad8953a472d",
+        "xlsx": "884b5b2c0c542ea2",
+        "record": "6ef9be79808fee92",
+        "state": "977635a0754c8b35",
+    },
+    "Project5.mspdi.xml": {
+        "pptx": "daf03f7dca7de38e",
+        "pdf": "481e83fafcb49f6d",
+        "xlsx": "66e4628e5e2f97cd",
+        "record": "530e84dbe6ecff8b",
+        "state": "9463a2edb6f5a5e7",
+    },
 }
 
 
@@ -916,12 +976,14 @@ ONE_FILES = (
     "TP2_Bridge_4x10_Calendar.xml",
     "TP3_Outage_DCMA_Seeded.xml",
     V1,
+    "TP5_LongSpan_Synthetic.xml",
+    *GOLDEN,
 )
 
 
 @pytest.mark.parametrize("name", ONE_FILES)
 def test_a_one_file_timeline_is_byte_for_byte_the_base_trees(name: str) -> None:
-    """The NEGATIVE check: a one-file Timeline of four tracked schedules writes the PowerPoint,
+    """The NEGATIVE check: a one-file Timeline of eight tracked schedules writes the PowerPoint,
     the PDF, the workbook, the record and the studio state the base tree wrote, byte for byte
     (:data:`BASE_ONE_FILE`). Seen red on ``merge`` keying ONE part behind its ordinal (no
     one-part short cut, ``part_key`` prefixing ordinal 1) — through the path that removes the
