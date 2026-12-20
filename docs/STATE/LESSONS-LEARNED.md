@@ -457,6 +457,9 @@ those fixed defects in earlier "closed" fixes:
   only. CI then found `test_monolith_split_contract`'s markup census red: a docstring quoting `"<a> + <b> is a schedule"`
   matched its `<a\b` pattern. The fix was to reword the docstring, not to list a non-view module as a view. **Lesson:**
   any `src/web` edit runs `tests/web/test_monolith_split_contract.py`, which costs 1 s.
+* **The kickoff prompt carries a version line deep in its body.** The close-out refreshed the card at its top but missed
+  ":870 Highest ADR 0577. Version 1.0.322.". CI's `test_a0923_doc_014` caught it. **Lesson:** at a close-out, run
+  `tests/audit/test_audit_20260923_doc.py` with `tests/test_state_docs.py` before pushing.
 * **A checklist line is a claim too.** The test-2 checklist first named `Hard_File_updated3.mpp` for the Stop-date
   wording. Run through the test pyz's own intake, it showed nothing; the 24-hour file (UID 267) did. Run every line of a
   hand-over checklist on the build you hand over.
