@@ -673,7 +673,10 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
         if doc is not None and words(doc.derived).schedule:
             # a schedule that draws no task yet: what was read and what to choose — never
             # "no list loaded", which would be false (CONTRACT G30)
-            head, line = timeline_waits(doc)
+            several = len(doc.files) >= 2  # item 9: the merged document (verify F8)
+            head, line = timeline_waits(
+                doc, tuple(part.doc for part in timeline_parts(st)) if several else ()
+            )
             return PageModel(
                 "timeline",
                 "unusable",
@@ -682,7 +685,14 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
                 notices=notices,
                 window=win,
                 title=title,
-                cards=((_CARD_IDS["list"], "Choose this schedule's fields"),),
+                cards=(
+                    (
+                        _CARD_IDS["list"],
+                        "Choose these schedules' fields"
+                        if several
+                        else "Choose this schedule's fields",
+                    ),
+                ),
             )
         return PageModel(
             "timeline",

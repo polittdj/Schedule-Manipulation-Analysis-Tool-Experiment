@@ -456,10 +456,31 @@ def slot_line(doc: OnePagerDoc) -> str:
     )
 
 
-def timeline_waits(doc: OnePagerDoc) -> tuple[str, str]:
+def timeline_waits(doc: OnePagerDoc, parts: Sequence[OnePagerDoc] = ()) -> tuple[str, str]:
     """``(takeaway, its line)`` — plain text — of a schedule's document that draws no task: why,
     in the document's own words (what to choose, that no task is flagged, or that every flagged
-    task is left out), and what was read — never that no list is loaded: one is."""
+    task is left out), and what was read — never that no list is loaded: one is.
+
+    On a Timeline of SEVERAL schedules (``doc.files``: two or more; ``parts`` their documents,
+    in order) it names every file and says how many schedules — and, while each part holds its
+    schedule, how many tasks they have between them — never "<a> + <b> is a schedule" (verify
+    F8: the merged document holds no schedule of its own)."""
+    if len(doc.files) >= 2:
+        names = list(doc.files)
+        series = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+        held = [part.schedule for part in parts]
+        tasks = (
+            sum(len(schedule.tasks) for schedule in held if schedule is not None)
+            if held and all(schedule is not None for schedule in held)
+            else None
+        )
+        count = "" if tasks is None else f" of {tasks:,} task{'' if tasks == 1 else 's'}"
+        return (
+            nothing_drawn(doc),
+            f"{series} are {len(names)} schedules{count}. The slide draws the tasks the shared "
+            "include flag marks in every file, each in the swimlane the shared swimlane field "
+            "names, with the start and finish dates its schedule stores.",
+        )
     read = (
         f"{doc.source} is a schedule"
         if doc.schedule is None

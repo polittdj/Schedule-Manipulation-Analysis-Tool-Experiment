@@ -482,6 +482,58 @@ def test_a_file_with_no_status_date_gives_the_computers_date_and_the_page_says_s
     )
 
 
+def _page_text(st: LodestarState) -> str:
+    regions = studio_state(st, st.history, "timeline", TODAY, TODAY)["regions"]
+    text = " ".join(str(v) for v in regions.values())
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+
+
+def _unflagged(name: str) -> bytes:
+    return fielded(name).replace(
+        f"<FieldID>{FLAG1}</FieldID><Value>1</Value>".encode(),
+        f"<FieldID>{FLAG1}</FieldID><Value>0</Value>".encode(),
+    )
+
+
+def test_a_several_schedule_timeline_that_draws_nothing_says_so_in_the_plural() -> None:
+    """Verify F8: TP4 v1 and v2 with no task flagged. The page never calls "v1.xml + v2.xml"
+    "a schedule": it names both files, says they are 2 schedules, and keeps their task count (16
+    each); its card asks for these schedules' fields. Red on 2c8b219 ("... + ... is a schedule",
+    no count, "Choose this schedule's fields")."""
+    st = LodestarState()
+    drop(st, V1, _unflagged(V1))
+    act(st, "mapping", lane=LANE, include=FLAG)
+    drop(st, V2, _unflagged(V2), add=True)
+    assert st.onepager is not None and not st.onepager.items
+    page = _page_text(st)
+    assert "is a schedule" not in page, page
+    assert f"{V1} and {V2} are 2 schedules of 32 tasks. The slide draws the tasks" in page, page
+    assert "Choose these schedules' fields" in page and "Choose this schedule's" not in page
+
+
+def test_a_restored_several_schedule_record_says_the_record_lacks_the_status_dates() -> None:
+    """Verify F9: v1 and v2 (each file records a status date), a data date typed, exported to
+    Excel, restored, then cleared. The record holds no status date (it carries only the date the
+    slide drew), so the page says what the one-file page says — the RESTORED FILE does not
+    record them, and the schedules themselves are needed — never that no status date is recorded
+    for the named files, which do record one. Red on 2c8b219."""
+    st = several(V1, V2)
+    act(st, "today", today="2026-05-15")
+    back, _got = _restore(_exports(st)["xlsx"], "xlsx")
+    act(back, "today", action="clear")
+    assert back.onepager_msg == (
+        "Data date cleared — the red line is drawn at the computer's date: the restored file "
+        f"does not record the status dates of {V1} and {V2}. Load the schedules themselves to "
+        "use them."
+    )
+    page = _page_text(back)
+    assert "no status date is recorded for" not in page, page
+    assert (
+        f"(the computer's date: the restored file does not record the status dates of {V1} and "
+        f"{V2})"
+    ) in page, page
+
+
 # ── the source line ─────────────────────────────────────────────────────────────────────────────
 
 
