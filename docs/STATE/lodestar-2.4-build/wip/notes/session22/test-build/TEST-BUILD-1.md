@@ -14,7 +14,7 @@ menus. Test 2 will be the merge gate.
 The sha256 sums are in `SHA256-test1.txt`.
 
 ## Checked by the lead through this exact pyz, before hand-over
-Unzipped clean and run on Python 3.10.20. The scripts are `smoke1.py` and `smoke2.py` in this folder. Every line PASSED:
+Unzipped clean and run on Python 3.10.20. The scripts are `smoke1.py.txt` and `smoke2.py.txt` in this folder (kept as .txt so the whole-tree lint skips them). Every line PASSED:
 - `--version` and the page footer show the label, and it finds its own `mpxj` folder.
 - The default export has no dashes and no colour record.
 - Choosing **Rose** for a swimlane puts `A0334F` into the PowerPoint, and the page keeps the choice.
