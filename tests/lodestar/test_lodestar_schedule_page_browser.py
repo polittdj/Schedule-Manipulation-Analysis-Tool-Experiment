@@ -692,10 +692,11 @@ def test_a_schedule_session_with_scripting_on_is_one_page_load(
 #: anchor MOVED BY NAME (LODESTAR 2.7, build 2, item 9): the live verbs gained ``parts`` (remove
 #: a schedule from a Timeline of several), which stays live here — only the three are taken out.
 #: MOVED BY NAME again (LODESTAR 2.8, build 3, item 11): the live verbs gained ``colours`` (the
-#: swimlane colours), which stays live here too.
+#: swimlane colours), which stays live here too. And again (item 8): ``manual`` (the items added
+#: by hand), live here too.
 _NO_SCHEDULE_VERBS = (
-    "risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1 };",
-    "risks: 1, parts: 1, colours: 1 };",
+    "risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, manual: 1 };",
+    "risks: 1, parts: 1, colours: 1, manual: 1 };",
 )
 
 
