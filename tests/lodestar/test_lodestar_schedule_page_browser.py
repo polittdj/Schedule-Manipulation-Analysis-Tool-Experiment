@@ -347,7 +347,7 @@ def test_print_shows_no_page_only_name(browser: Any, scope: Scope, script: bool)
         # walk is made with NO pane shown and then with EACH pane shown by its fragment (what
         # its menu entry does), on the screen and under print alike; the words are the union.
         # Was: one walk, every name in the always-shown rail
-        panes = [""] + pg.eval_on_selector_all("#lsBar .ls-pane", "ns => ns.map(n => n.id)")
+        panes = ["", *pg.eval_on_selector_all("#lsBar .ls-pane", "ns => ns.map(n => n.id)")]
         screen_seen: set[str] = set()
         printed_seen: set[str] = set()
         for ident in panes:

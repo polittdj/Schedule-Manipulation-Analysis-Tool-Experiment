@@ -39,8 +39,7 @@ def reveal(page: Any, selector: str, *, settle: bool = True) -> None:
     wait would outlast the hold, and the choice would no longer be made while the call is out."""
     if settle:
         page.wait_for_function(
-            "() => !window.LSStudio"
-            " || (!LSStudio.view.busy && !(LSStudio.view.queue || []).length)"
+            "() => !window.LSStudio || (!LSStudio.view.busy && !(LSStudio.view.queue || []).length)"
         )
     host = page.evaluate(_HOST, selector)
     assert host is not None, f"no {selector} on the page"
