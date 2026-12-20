@@ -657,6 +657,29 @@ def test_a_page_with_no_merge_refuses_a_format_5_record() -> None:
         sp.restore_payload(LodestarState(), payload, schedule_sentences=ls.schedule_sentences)
 
 
+def test_a_deck_that_lost_its_record_comes_back_as_one_list_and_says_what_it_lost() -> None:
+    """A deck of a Timeline of several schedules re-saved without its record: one Unique ID may
+    stand in two files and no shape says which, so its Title marks no schedule and gives no fact
+    by Unique ID — its shapes rebuild ONE list of the merged slide (every item, no parts), and
+    the restore says the files and the fields were in the record it lost. Seen red on the
+    sentence's clause taken out (``_parts_lost`` answering ``""``)."""
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from schedule_page import without_record
+
+    st = several(V1, V2)
+    deck = _exports(st)["pptx"]
+    back, got = _restore(without_record(deck), "pptx")
+    assert got.label == "Restored from export.pptx", got.toast
+    assert back.onepager is not None and back.onepager_parts == ()
+    assert len(back.onepager.items) == 30 and back.onepager.derived == ""
+    assert got.toast.endswith(
+        " The slide was drawn from 2 schedules: which file each task came from, and the "
+        "schedules' fields, were in the record this deck has lost — it comes back as one list."
+    )
+
+
 # ── the memory bound (G36) and the session log ──────────────────────────────────────────────────
 
 

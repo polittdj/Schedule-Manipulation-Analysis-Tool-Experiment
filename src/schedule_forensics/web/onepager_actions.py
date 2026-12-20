@@ -780,6 +780,19 @@ def _from_shapes(page: str, ids: bool = False, schedules: Collection[str] = ()) 
     )
 
 
+def _parts_lost(settings: Mapping[str, Any]) -> str:
+    """What a deck of a Timeline drawn from SEVERAL schedules (LODESTAR 2.7, item 9) lost with
+    its record, said when its shapes rebuild it as ONE list: the Title counts its files
+    (:func:`_record`), and nothing else of them — ``""`` for every other deck."""
+    files = settings.get("schedules")
+    if isinstance(files, bool) or not isinstance(files, int) or files < 2:
+        return ""
+    return (
+        f" The slide was drawn from {files} schedules: which file each task came from, and the "
+        "schedules' fields, were in the record this deck has lost — it comes back as one list."
+    )
+
+
 def restore_export(
     st: OnePagerSession,
     page: str,
@@ -832,7 +845,9 @@ def restore_export(
                 said = (
                     _from_shapes(got.page, ids, marked) if marked else _from_shapes(got.page, ids)
                 )
-                return Restored(got.page, got.message + said, got.counts)
+                return Restored(
+                    got.page, got.message + said + _parts_lost(deck.settings or {}), got.counts
+                )
             else:
                 return _NOT_AN_EXPORT
         elif kind == "xlsx":
@@ -1028,6 +1043,7 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
         # shape says which — so its Title marks none, and its shapes rebuild ONE list of the
         # merged slide, named by all its files; no status date rides with it
         settings["sources"] = {"list": st.onepager.source}
+        settings["schedules"] = len(st.onepager.files)
         return raw, settings
     derived = {
         slot: DERIVED for slot, item in rec["lists"].items() if item.get("derived") == DERIVED
