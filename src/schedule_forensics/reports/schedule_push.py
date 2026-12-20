@@ -24,8 +24,13 @@ nowhere (LAW 1, G49).
   for SS and SF — is stored LATER in CURRENT than in PRIOR; a driving link that PRIOR does not
   hold (the same two tasks and type), or whose predecessor PRIOR does not hold, is listed too,
   marked ``(logic added)`` — new logic that drives X is a push the file states;
-* a task with an Actual Start (in CURRENT) is STARTED: its start is history, so its FS and SS
-  links are never a push; its driving links are looked for among its FF and SF links alone.
+* a task with an Actual Start in BOTH files was already STARTED at PRIOR: its start is history,
+  so its FS and SS links are never a push; its driving links are looked for among its FF and SF
+  links alone. A task that started BETWEEN the two files is judged on all its links: its start
+  was still a forecast in PRIOR, so a predecessor that finished later can have pushed it (the
+  lead's ruling of 2026-12-20, A188 — the literal "Actual Start in CURRENT" read every such task
+  as its own slip). A task whose Actual Start PRIOR holds and CURRENT does not is not started now,
+  and is judged on all its links too.
 
 **The reasons**, in the order they are decided (:data:`REASONS`; the first that applies is
 given). Two REFUSALS come before any link is judged, for there is nothing true to judge:
@@ -46,9 +51,10 @@ about X itself come first, then what cannot be traced, then what the traced logi
    slack's own "summary" note): a push through one cannot be seen, so none is claimed;
 6. ``sequence`` — OUT OF SEQUENCE: the minimum is below zero (X sits earlier than a predecessor's
    logic allows) and no driving link moved;
-7. ``own`` — X's own duration or progress: driving links exist and none moved, or X is started and
-   no FF / SF link pushed it;
+7. ``own`` — X's own duration or progress: driving links exist and none moved, or X was started
+   at PRIOR and no FF / SF link pushed it;
 8. ``none`` — no predecessor: no link into X comes from the traced network (or from a summary);
+   (after ``none``) also ``own``: X started between the files and no link into it drives it;
 9. ``undriven`` — not driven: X is not started, its nearest predecessor leaves it at least one
    working day, and the file records no constraint or leveling delay that holds it there.
 
@@ -91,6 +97,8 @@ _START_CONSTRAINTS = {"2": "Must Start On", "4": "Start No Earlier Than"}
 _FROM_FINISH = frozenset({"FS", "FF"})
 #: The link types that may push a STARTED task: the ones that bear on its finish.
 _ON_FINISH = frozenset({"FF", "SF"})
+#: ``Push.detail`` of an ``own`` task that started between the two files and nothing drives.
+_STARTED_SINCE = "started since"
 #: The marker beside a pushing predecessor whose link PRIOR does not hold.
 ADDED = "logic added"
 _NAMED = 10  # the most Unique IDs one sentence spells out (``schedule_slack._NAMED``)
@@ -173,8 +181,11 @@ def reason_sentence(
             f"(Unique ID {_spelled(named)}) moved later."
         ),
         "own": (
-            "Its own duration or progress: it has started, and no finish-to-finish or "
-            "start-to-finish predecessor pushed it (its start is history)."
+            "Its own duration or progress: it started since the earlier file, and none of its "
+            "predecessors drives it."
+            if not named and detail == _STARTED_SINCE
+            else "Its own duration or progress: it had started by the earlier file, and no "
+            "finish-to-finish or start-to-finish predecessor pushed it (its start is history)."
             if not named
             else "Its own duration or progress: the predecessors that drive it "
             f"(Unique ID {_spelled(named)}) did not move later."
@@ -259,7 +270,9 @@ def _push(
     if task.summary:
         return Push(uid, reason="summary-task")
     links = now.incoming.get(uid, [])
-    started = bool(value(task, "std:Actual Start"))
+    earlier = was.tasks.get(uid)
+    started_now = bool(value(task, "std:Actual Start"))
+    started = started_now and earlier is not None and bool(value(earlier, "std:Actual Start"))
     traced = [
         link
         for link in links
@@ -319,4 +332,6 @@ def _push(
         return Push(uid, reason="own")
     if not traced:
         return Push(uid, reason="none")
+    if started_now:
+        return Push(uid, reason="own", detail=_STARTED_SINCE)
     return Push(uid, reason="undriven")

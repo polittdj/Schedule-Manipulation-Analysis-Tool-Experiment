@@ -47,8 +47,8 @@ TP4 = Path(__file__).resolve().parents[1] / "fixtures" / "test_projects"
 TODAY = dt.date(2026, 5, 1)
 MAPPING = sr.FieldMapping(lane="std:Outline Level", include="std:Active")
 OWN_STARTED = (
-    "Its own duration or progress: it has started, and no finish-to-finish or start-to-finish "
-    "predecessor pushed it (its start is history)."
+    "Its own duration or progress: it had started by the earlier file, and no finish-to-finish or "
+    "start-to-finish predecessor pushed it (its start is history)."
 )
 #: A pair of schedules' "Compared items" headers as LODESTAR 2.6 wrote them (no row columns).
 OLD_COMPARED = (
@@ -81,12 +81,15 @@ OLD_LOG = (
     "Current schedule",
 )
 PUSH = ("Pushed by (Unique ID)", "Why")
-#: v3 → v4's slipped tasks: what pushed each (TP4 as tracked; ``test_schedule_push.py``).
+#: v3 → v4's slipped tasks: what pushed each (TP4 as tracked; ``test_schedule_push.py``). LEAD
+#: NOTE (A188's started-at-PRIOR ruling, 2026-12-20): 17, 22 and 23 started BETWEEN v3 and v4,
+#: so their FS links are judged — pushed by 15, 17 and 17 (the builder pinned "own" for each);
+#: 15 was started in both files and stays "own".
 V3_V4 = {
     "15": (None, OWN_STARTED),
-    "17": (None, OWN_STARTED),
-    "22": (None, OWN_STARTED),
-    "23": (None, OWN_STARTED),
+    "17": ("15", None),
+    "22": ("17", None),
+    "23": ("17", None),
     "24": ("22, 23", None),
     "25": ("24", None),
     "26": ("25", None),
@@ -267,7 +270,10 @@ def test_the_drawer_ends_both_tables_with_pushed_by_and_why() -> None:
     assert head[-4:] == ["Prior schedule", "Current schedule", *PUSH]
     uid_at = head.index("Unique ID")
     got = {r[uid_at]: (r[-2], r[-1]) for r in rows}
-    assert got["24"] == ("22, 23", "—") and got["23"] == ("—", OWN_STARTED)
+    # LEAD NOTE: 23 started between v3 and v4 (pushed by 17, A188's ruling); the started-in-both
+    # witness of the "own" sentence moves to 15 (the builder's assert was 23 → "own").
+    assert got["24"] == ("22, 23", "—") and got["23"] == ("17", "—")
+    assert got["15"] == ("—", OWN_STARTED)
     assert "the Unique IDs of the predecessors that pushed it" in caption
     caption, head, rows = tables["Change log"]
     assert head[-4:] == ["Prior schedule", "Current schedule", *PUSH]

@@ -212,11 +212,18 @@ def test_leveling_delay_is_read_as_stored_and_is_never_a_field() -> None:
 
 def test_tp4_as_tracked_every_slip_by_class() -> None:
     """Every slipped task of the four TP4 steps, as the files are. v1→v2 UID 19 started (its own
-    progress); v2→v3 UID 14 started, its driving predecessor 13 did not move; v2→v3 UID 21 pushed
-    by 18; v3→v4 UID 24 a TIE, pushed by 22 AND 23; v3→v4 UID 23 STARTED, so its FS links (15
-    moved with 15 d of slack, 17 driving and moved) are history — never a push; v4→v5 UID 24
-    pushed by 21 only (22 and 23 did not move). Red on the started-rule-removed mutant (18, 17,
-    22, 23 gain a push)."""
+    progress); v2→v3 UID 14 started, its driving predecessor 13 did not move; v2→v3 UID 18
+    STARTED BETWEEN the files, the day after 14 finished later — pushed by 14; v2→v3 UID 21
+    pushed by 18; v3→v4 UID 17 started between the files the working day after 15 finished later
+    (03-13 → 04-03) — pushed by 15; 22 and 23 started between the files after 17 finished later
+    — pushed by 17 (23's FS link from 15 leaves 15 days: it does not drive); v3→v4 UID 24 a TIE,
+    pushed by 22 AND 23; v4→v5 UID 24 pushed by 21 only (22 and 23 did not move). These are the
+    recon's own cites (v3→v4 UID 23: "pred 17 drives").
+
+    LEAD NOTE (anti-weakening, A188's ruling of 2026-12-20): the builder pinned the literal
+    started rule, under which 18, 17, 22 and 23 read "own". Each value was re-read by hand from
+    the TP4 XML's Actual Start and Finish before it was re-pinned. Red on the literal-rule mutant
+    (the four read "own" again)."""
     got: dict[str, dict[int, str]] = {}
     for version in range(1, 5):
         prior, current = (
@@ -227,8 +234,8 @@ def test_tp4_as_tracked_every_slip_by_class() -> None:
         got[f"v{version}"] = {u: p.text or p.reason for u, p in sorted(found.items())}
     assert got == {
         "v1": {19: "own"},
-        "v2": {14: "own", 18: "own", 21: "18"},
-        "v3": {15: "own", 17: "own", 22: "own", 23: "own", 24: "22, 23", 25: "24", 26: "25"},
+        "v2": {14: "own", 18: "14", 21: "18"},
+        "v3": {15: "own", 17: "15", 22: "17", 23: "17", 24: "22, 23", 25: "24", 26: "25"},
         "v4": {19: "own", 21: "19", 24: "21", 25: "24", 26: "25"},
     }
 
@@ -262,24 +269,50 @@ def _finish_of(xml: str, uid: int) -> str:
 
 
 def test_a_started_task_is_pushed_only_through_a_finish_link() -> None:
-    """v2→v3 UID 18 is started; its FS link from 14 drives it and 14 moved — history, not a push
-    ("own"). The same link made FF (in both files) bears on 18's finish and is judged: its least
-    slack is then the FF link's. Red on the started-rule-removed mutant (14 listed through FS)."""
-    assert _push(_tp4(2), _tp4(3), 18).reason == "own"
-    assert _push(_tp4(2), _tp4(3), 18).why.startswith(
-        "Its own duration or progress: it has started"
-    )
-    prior, current = (_link(_tp4(v), 18, 14, Type="0") for v in (2, 3))
-    schedule = sr.read_mspdi(current.encode())
+    """The started rule is judged on BOTH files (the lead's ruling of 2026-12-20, A188).
+
+    v2→v3 UID 18, as tracked, STARTED BETWEEN the files (no Actual Start in v2; 2026-03-11 in v3,
+    the day after its FS predecessor 14 finished, 03-06 → 03-10): its start was a forecast in
+    PRIOR, so 14 drove it and moved — pushed by 14. Given v2 the same Actual Start, 18 was
+    started at PRIOR: its FS link is history, not a push ("own", the started sentence). With that
+    Actual Start in PRIOR only (CURRENT has none), it is not started now and is judged on all its
+    links: 14 again. The same link made FF (in both files, started at PRIOR) bears on 18's finish
+    and is judged: its least slack is then the FF link's. With a one-day LEAD on the FS link,
+    nothing drives the task that started between the files: "own", the started-since sentence —
+    not "undriven", whose sentence says it is not started.
+
+    LEAD NOTE (anti-weakening): the builder's version asserted the literal rule (Actual Start in
+    CURRENT alone; 18 as tracked read "own"). That line is REPLACED by the ruled reading, and the
+    history case it stood for is kept, on 18 started in both files. Red on: the literal-rule
+    mutant (18 as tracked reads "own"); the started-rule-removed mutant (14 listed through FS on
+    the started-at-PRIOR case); the started-since branch removed ("undriven")."""
+    as_tracked = _push(_tp4(2), _tp4(3), 18)
+    assert (as_tracked.pushed, as_tracked.reason) == ((14,), "")
+    began = "2026-03-11T08:00:00"
+    prior = _set(_tp4(2), 18, "ActualStart", began)
+    history = _push(prior, _tp4(3), 18)
+    assert (history.pushed, history.reason) == ((), "own")
+    assert history.why.startswith("Its own duration or progress: it had started by the earlier")
+    unstarted_now = _push(prior, _drop(_tp4(3), 18, "ActualStart"), 18)
+    assert (unstarted_now.pushed, unstarted_now.reason) == ((14,), "")
+    xs = [_link(x, 18, 14, Type="0") for x in (prior, _tp4(3))]
+    schedule = sr.read_mspdi(xs[1].encode())
     tasks = {t.uid: t for t in schedule.tasks}
     link = next(k for k in schedule.links if (k.pred, k.succ) == (14, 18))
     free = link_free(
         link, Rulers(schedule).of(tasks[18]), {18: _dates(tasks[18]), 14: _dates(tasks[14])}
     )
     # an FF lag that leaves exactly 0: the FF link then drives, and 14's FINISH moved
-    lagged = [_link(x, 18, 14, Type="0", LinkLag=str(free * 10)) for x in (prior, current)]
+    lagged = [_link(x, 18, 14, LinkLag=str(free * 10)) for x in xs]
     push = _push(*lagged, 18)
     assert (push.pushed, push.reason) == ((14,), "")
+    led = [_link(x, 18, 14, LinkLag="-4800") for x in (_tp4(2), _tp4(3))]
+    since = _push(*led, 18)
+    assert (since.pushed, since.reason) == ((), "own")
+    assert since.why == (
+        "Its own duration or progress: it started since the earlier file, and none of its "
+        "predecessors drives it."
+    )
 
 
 def _dates(task: sr.SchedTask) -> tuple:  # type: ignore[type-arg]
@@ -331,7 +364,9 @@ def test_new_logic_that_drives_is_listed_as_logic_added() -> None:
 
 def test_every_reason_class_on_a_tp4_edit() -> None:
     """One TP4 step edited in memory per reason (:data:`schedule_push.REASONS`), each with its
-    sentence. v3→v4 UID 15 is started with no FF/SF link ("own"); each edit adds ONE fact."""
+    sentence. v3→v4 UID 15 is started in both files with no FF/SF link ("own"); each edit adds ONE
+    fact. LEAD NOTE: the "own" sentence now says "had started by the earlier file" (A188's
+    started-at-PRIOR ruling); the value is the sentence the module writes, re-pinned whole."""
     v3, v4 = _tp4(3), _tp4(4)
     start15 = re.search(r"<Start>([^<]*)</Start>", v4[slice(*_task_block(v4, 15))]).group(1)  # type: ignore[union-attr]
     cases = {
@@ -371,8 +406,8 @@ def test_every_reason_class_on_a_tp4_edit() -> None:
             "(Unique ID 0), which no trace follows."
         ),
         "own": (
-            "Its own duration or progress: it has started, and no finish-to-finish or "
-            "start-to-finish predecessor pushed it (its start is history)."
+            "Its own duration or progress: it had started by the earlier file, and no "
+            "finish-to-finish or start-to-finish predecessor pushed it (its start is history)."
         ),
         "none": "No predecessor: no task in the schedule's logic comes before it.",
         "undriven": (
@@ -456,14 +491,22 @@ def _census(prior: str, current: str) -> tuple[int, dict[str, int]]:
         (
             "fuse_ltf/Large_Test_File.mspdi.xml.gz",
             "fuse_ltf/Large_Test_File2.mspdi.xml.gz",
-            (713, {"pushed": 618, "tie": 18, "logic added": 0, "own": 95}),
+            (713, {"pushed": 619, "tie": 18, "logic added": 0, "own": 94}),
         ),
         (
             "fuse_hardfile/Hard_File.mspdi.xml.gz",
             "fuse_hardfile/Hard_File_updated.mspdi.xml.gz",
             (
                 16,
-                {"pushed": 9, "tie": 0, "logic added": 0, "constraint": 1, "leveling": 4, "own": 2},
+                {
+                    "pushed": 9,
+                    "tie": 0,
+                    "logic added": 0,
+                    "constraint": 1,
+                    "leveling": 4,
+                    "own": 1,
+                    "none": 1,
+                },
             ),
         ),
         (
@@ -472,12 +515,13 @@ def _census(prior: str, current: str) -> tuple[int, dict[str, int]]:
             (
                 88,
                 {
-                    "pushed": 64,
+                    "pushed": 83,
                     "tie": 0,
                     "logic added": 0,
                     "constraint": 1,
                     "leveling": 1,
-                    "own": 22,
+                    "sequence": 1,
+                    "own": 2,
                 },
             ),
         ),
@@ -486,9 +530,19 @@ def _census(prior: str, current: str) -> tuple[int, dict[str, int]]:
 def test_population_counts_by_class(prior: str, current: str, expected: object) -> None:
     """Every slipped task (not a summary) of LTF → LTF2 and the Hard_File chain, by class.
 
-    LTF → LTF2 (713 slipped, 88 of them started): 618 pushed = 610 not started + 8 started tasks
-    pushed through an FF/SF link; 95 "own" = 80 started tasks no FF/SF link pushed + 15 whose
-    driving links did not move; 18 of the pushed are ties. The recon of 2026-12-20 counted 617
+    LTF → LTF2 (713 slipped): 619 pushed = 608 started in neither file + 1 started between the
+    files + 2 whose Actual Start PRIOR holds and CURRENT does not (not started now, so judged on
+    every link) + 8 started in both pushed through an FF/SF link; 94 "own" = 79 started in both
+    that no FF/SF link pushed + 15 whose driving links did not move; 18 of the pushed are ties.
+    Hard_File → _updated: UID 187 started between the files and has NO link into it — "none"
+    (the literal rule read it "own ... its start is history"). Hard_File_updated → _updated2: 19
+    of the 83 pushed started between the files.
+
+    LEAD NOTE (A188's started-at-PRIOR ruling, 2026-12-20): the builder pinned the literal rule
+    (Actual Start in CURRENT): 618 / 95; 9 / own 2; 64 / own 22. Every move was reconciled by
+    started-state class (scratchpad ``reconcile.py``) before it was re-pinned: each is a task that
+    started between the files or lost its Actual Start, and no other count moved.
+    The recon of 2026-12-20 counted 617
     driving-and-moved, 41 driving-not-moved, 55 with a positive minimum and 20 ties — over EVERY
     link (no started rule) and with "driving" at a minimum of AT MOST 0. Under one working day
     (this rule, the engine's axis) UIDs 3849 (440 minutes) and 5324 (153) drive too: 619 / 41 /
