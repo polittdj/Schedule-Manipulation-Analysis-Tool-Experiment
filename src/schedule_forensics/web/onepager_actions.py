@@ -116,6 +116,7 @@ from schedule_forensics.web.onepager_common import (
     page_status_date,
     status_unrecorded,
     status_words,
+    timeline_doc,
     timeline_source,
     unstated_files,
     unstated_restored,
@@ -324,6 +325,10 @@ def load_list(
     if isinstance(parsed, str):
         st.onepager_msg, st.onepager_is_error = parsed, True
         return
+    if st.onepager is not None:
+        # a new list REPLACING the list: the items added by hand went with the list they were
+        # added to (LODESTAR 2.8, item 8) — a Timeline of hand items alone keeps them
+        drop_hand(st)
     st.onepager = parsed
     st.onepager_title = ""
     # a link whose item's key changed form (its name started or stopped repeating) finds it
@@ -343,7 +348,8 @@ def load_list(
 
 def _labels(st: OnePagerSession) -> dict[str, str]:
     """Every item of the list by key -> ``swimlane · item (date)``, as a link names it."""
-    return {it.key: item_label(it) for it in st.onepager.items} if st.onepager else {}
+    doc = timeline_doc(st)  # the items added by hand too (LODESTAR 2.8, item 8)
+    return {it.key: item_label(it) for it in doc.items} if doc is not None else {}
 
 
 def _compare_aliases(st: OnePagerSession) -> dict[str, str]:
@@ -513,9 +519,24 @@ def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
         st.onepager_msg, st.onepager_is_error = msg, error
 
 
+def drop_hand(st: OnePagerSession) -> None:
+    """The items added by hand go (LODESTAR 2.8, item 8) — where the session holds any — and
+    every logic link naming one: a hand item never comes back under its key, so a link left
+    behind could only ever attach to a later item that took the key."""
+    hand = getattr(st, "onepager_manual", ())
+    if hand:
+        keys = {it.key for it in hand}
+        st.onepager_manual = ()
+        st.onepager_links = tuple(
+            ln for ln in st.onepager_links if ln.pred not in keys and ln.succ not in keys
+        )
+
+
 def clear_list(st: OnePagerSession) -> None:
-    """The list, its window, its title AND its logic links go — they described that list."""
+    """The list, its window, its title AND its logic links go — they described that list — and
+    the items added by hand to it (LODESTAR 2.8, item 8)."""
     gone = len(st.onepager_links)
+    drop_hand(st)
     st.onepager = None
     st.onepager_window = None
     st.onepager_title = ""
@@ -663,7 +684,7 @@ def load_risks(
     st.onepager_risks = parsed
     skipped = f"; {len(parsed.problems)} row(s) skipped" if parsed.problems else ""
     has_list = (
-        st.onepager is not None
+        timeline_doc(st) is not None
         if page != "compare"
         else st.onepager_prior is not None and st.onepager_current is not None
     )
@@ -924,7 +945,9 @@ def _payload_from_deck(
     with no target and both switches off — the restore's sentence names each as lost
     (:func:`_from_shapes`)."""
     landed = str(settings["page"]) if settings.get("page") in ("timeline", "compare") else page
-    real = [it for it in items if it.get("kind", "item") == "item"]
+    # a shape the deck says was ADDED BY HAND (LODESTAR 2.8, item 8) is no row of any list: the
+    # Title carries every hand item, and they come back from there
+    real = [it for it in items if it.get("kind", "item") == "item" and it.get("manual") is not True]
     with_ids = _names_ids(items)
     marked = _marked(settings, landed)
 
@@ -1003,7 +1026,7 @@ def _payload_from_deck(
         lists["current"] = listed(
             "current", current, str(sources.get("current") or f"{name} (current)")
         )
-    else:
+    elif real or "list" in sources or "manual" not in settings:
         lists["list"] = listed("list", real, str(sources.get("list") or name))
     links = settings.get("links") if isinstance(settings.get("links"), list) else []
     fmt = SCHEDULE_FORMAT if marked else FORMAT if with_ids else 1
@@ -1023,6 +1046,17 @@ def _payload_from_deck(
         # the swimlane colours the Title carries (LODESTAR 2.8, item 11) — a format-6 record, its
         # colours judged by the restore's own reader (``colours_of``), refused by name if bent
         rec.update({"format": EXTENDED_FORMAT, "base": fmt, "colours": settings["colours"]})
+    if "manual" in settings:
+        # the items added by hand the Title carries (LODESTAR 2.8, item 8), each marked as one,
+        # judged by the restore's own reader (``hand_of``), refused by name if bent
+        rec.update(
+            {
+                "format": EXTENDED_FORMAT,
+                "base": fmt,
+                "manual": settings["manual"],
+                "manual_mark": settings.get("manual_mark"),
+            }
+        )
     return {"lodestar": rec}
 
 
@@ -1056,6 +1090,11 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
         # LODESTAR 2.8 (item 11): the swimlane colours chosen, as the record carries them — so a
         # deck that loses its record still restores the colours it was drawn in
         settings["colours"] = rec["colours"]
+    if "manual" in rec:
+        # LODESTAR 2.8 (item 8): the items added by hand, EVERY one (a shape is only drawn for
+        # those on the slide), each marked as one, and the mark's switch — as the record has them
+        settings["manual"] = rec["manual"]
+        settings["manual_mark"] = rec["manual_mark"]
     if base_format(rec) == PARTS_FORMAT and st.onepager is not None:
         # a Timeline of several schedules (LODESTAR 2.7, item 9): a deck that loses its record
         # can rebuild no schedule from its shapes — one Unique ID may stand in two files, and no
@@ -1271,7 +1310,7 @@ def onepager_pptx(
     deck = onepager_deck(st, today, made)
     doc, _omitted = onepager_view(st)
     if deck is None or doc is None:
-        return _no_timeline_slide(st.onepager)
+        return _no_timeline_slide(timeline_doc(st))
     source = timeline_source(doc, made, generator)
     recorded = _record(st, "timeline", generator)
     if isinstance(recorded, str):
@@ -1305,7 +1344,7 @@ def onepager_pdf(
     deck = onepager_deck(st, today, made)
     doc, _omitted = onepager_view(st)
     if deck is None or doc is None:
-        return _no_timeline_slide(st.onepager)
+        return _no_timeline_slide(timeline_doc(st))
     source = timeline_source(doc, made, generator)
     recorded = _record(st, "timeline", generator)
     if isinstance(recorded, str):
@@ -1420,7 +1459,8 @@ def onepager_workbook(
     # no slide at all: the window hid every item — or the list has none to show (review SKL-5)
     # — or it is a schedule that draws no task yet, which is no list without a usable item
     said = words(doc.derived)
-    if st.onepager is not None and st.onepager.items:
+    drawn = timeline_doc(st)
+    if drawn is not None and drawn.items:
         why = _NO_SLIDE_TASKS if said.schedule else _NO_SLIDE
     else:
         why = _NO_TASKS if said.schedule else _NO_ITEMS

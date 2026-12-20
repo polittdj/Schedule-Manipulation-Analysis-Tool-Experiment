@@ -20,7 +20,7 @@ from dataclasses import MISSING, astuple, dataclass, fields
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager as _layout
-from schedule_forensics.reports.onepager import OnePagerDoc
+from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem
 from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.session_payload import status_slot
 from schedule_forensics.reports.session_payload import status_unrecorded as status_unrecorded
@@ -207,6 +207,13 @@ class OnePagerSession(Protocol):
     #: position's colour).
     #: Polaris² never sets it; a restored record may (:mod:`~.reports.session_payload`).
     onepager_lane_colours: tuple[tuple[str, int], ...]
+    #: the items ADDED BY HAND on the Timeline (LODESTAR 2.8, item 8): kept APART from the
+    #: derived document ``onepager`` — which no derivation then loses them from — and drawn after
+    #: its items (:func:`timeline_doc`); ``()`` is none. Polaris² never sets it.
+    onepager_manual: tuple[OnePagerItem, ...]
+    #: whether a hand item is drawn with its mark, a dashed outline and one legend entry
+    #: (LODESTAR 2.8, item 8; ``True`` by default). The record marks hand items whatever it says.
+    onepager_manual_mark: bool
 
 
 @dataclass
@@ -245,6 +252,9 @@ class OnePagerSnapshot:
     #: LODESTAR 2.8 (item 11) — the one field with a default: a session object written before it
     #: (a test's minimal session, F-7) reads as "no colour chosen"
     onepager_lane_colours: tuple[tuple[str, int], ...] = ()
+    #: LODESTAR 2.8 (item 8) — defaulted for the same reason: no hand item, the mark on
+    onepager_manual: tuple[OnePagerItem, ...] = ()
+    onepager_manual_mark: bool = True
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:
@@ -262,6 +272,20 @@ def lane_choices(st: Any) -> dict[str, int]:
     """The session's swimlane colour choices (:attr:`OnePagerSession.onepager_lane_colours`) as
     the layout reads them, ``{lane key: colour index}`` — ``{}`` when none is chosen."""
     return dict(getattr(st, "onepager_lane_colours", ()) or ())
+
+
+def timeline_doc(st: Any) -> OnePagerDoc | None:
+    """The Timeline as it is DRAWN (LODESTAR 2.8, item 8): the derived document ``st.onepager``
+    with the items added by hand after its own (:func:`~.reports.onepager.with_hand`) — what the
+    slide, the tables, the logic links and every export read. A derivation reads
+    ``st.onepager`` itself: it never sees a hand item."""
+    return _layout.with_hand(st.onepager, tuple(getattr(st, "onepager_manual", ()) or ()))
+
+
+def hand_mark(st: Any) -> bool:
+    """Whether the session draws its hand items with their mark (:attr:`OnePagerSession.
+    onepager_manual_mark`) — ``True`` where it says nothing."""
+    return bool(getattr(st, "onepager_manual_mark", True))
 
 
 def link_key(links: Sequence[Link]) -> tuple[tuple[Any, ...], ...]:

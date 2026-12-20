@@ -386,6 +386,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-head{fill:var(--text-primary)}
 .lss-tag{fill:var(--text-secondary);font-family:var(--font-mono);font-size:5px;stroke:var(--bg-panel);stroke-width:1.6px;stroke-linejoin:round;paint-order:stroke}
 .lss-ghost{fill:none;stroke-width:.8;stroke-dasharray:1.6 1.2;opacity:.85}
+/* LODESTAR 2.8 (item 8): an item ADDED BY HAND, its mark on — a dashed outline in the label ink over
+   its filled shape (a Compare ghost is an outline with no fill, in its lane's hue) */
+.lss-hand{fill:none;stroke:var(--text-primary);stroke-width:.8;stroke-dasharray:2 1.2;pointer-events:none}
 .lss-move{stroke-width:.9}
 .lss-move.is-slip{stroke:var(--status-fail)}
 .lss-move.is-pull{stroke:var(--status-pass)}

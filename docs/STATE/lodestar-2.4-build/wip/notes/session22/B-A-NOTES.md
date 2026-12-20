@@ -183,3 +183,41 @@ See "Record format 6 … how item 8 joins it" above. The session/undo/snapshot/c
 the one `onepager_lane_colours` followed (protocol, defaulted snapshot field, LodestarState, Polaris² SessionState,
 CONTENT, the four cache keys, `OWNED` in test_lodestar_studio_api). The rail form pattern is `_colours_form`. The
 state-pin strip pattern is `_without_add_control` / `ITEM11_COLOURS` (a new rail control is taken off BY NAME).
+
+---
+
+# ITEM 8 — hand-added tasks and milestones (builder A8, successor of A11; started on 7eebe261)
+
+## Design (decided before the first edit; QC-3 attacks below)
+- **Storage = kept apart, merged at DRAW time.** `st.onepager` stays EXACTLY the derived document (every
+  derivation — remap, parts, target/slack, `timeline_parts`, `holds_parts`, `_differs` — sees what it saw
+  before). The hand items live in `st.onepager_manual: tuple[OnePagerItem, ...]` and the drawn Timeline is
+  `onepager_common.timeline_doc(st)` = `onepager.with_hand(st.onepager, st.onepager_manual)`: the derived
+  items, then the hand items (so a NEW swimlane lands LAST, first-seen order). Every reader that draws,
+  tabulates, links or exports reads `timeline_doc`; every reader that DERIVES keeps `st.onepager`.
+  Rejected: storing the hand items inside `st.onepager` and re-merging after each writer (every derivation
+  would have to strip them first — `_with_state`'s `int(it.uid)`, `timeline_parts`' Part(1, doc),
+  `_differs` — a trap per site). That rejected design is the survival test's red-first mutant.
+- **A Timeline of hand items only**: `with_hand(None, hand)` is a document of its own, `derived = "hand"`
+  (`HAND_DERIVED`), no rows, source "". Its record has NO list slot (format 6, base 1, `lists: {}`).
+- **Item**: `OnePagerItem.manual: bool = False` (LAST field; the 2.4 repr rule hides it at its default).
+  Key `m{n}` (n = 1 + the highest n held); uid ""; `file = "Added by hand"` (the Schedule column reads it
+  through the existing `it.file or doc.source`); row 0 (never shown: the row/UID cells of a hand item are
+  empty); shape "task"/"milestone".
+- **Clearing**: the page's Clear; a list or schedule loaded into the Timeline's list slot that REPLACES a
+  list (`st.onepager` not None before). Loading into an EMPTY slot (a Timeline of hand items only) keeps
+  them — "replacing" read literally (decision recorded; the plan's "outlive a new upload" vs the brief's
+  "a new file replacing the list counts as a new list": the brief is the later, more specific text).
+  Re-map, add/remove part, target, slack, window, title, colours, links: kept (they never touch it).
+- **Removing one** drops the logic links that name its key too (a removed hand item never comes back
+  under its key; a link left behind could re-attach to a later `m{n}`).
+- **The mark**: `Placed.manual` (a hand item, always) and `Placed.dashed` (drawn with the mark), both
+  `False` by default and STRIPPED from `layout_json` at their default (`ADDED_2_8_ITEMS`), so a layout
+  with no hand item is key-for-key today's. Legend kind `"manual"`, label "Added by hand (dashed outline)",
+  only when the mark is on and a hand item is on the page. Session `onepager_manual_mark: bool = True`.
+- **Record (format 6)**: root `"manual"` — `[{key, lane, name, shape, start, finish, manual: true}]` —
+  and `"manual_mark"`, written ONLY when a hand item exists. A root key, not a `lists` slot: every
+  rule over `lists` (`_check_parts`, payload_tables' list sheets, the restore's per-slot readers) then
+  stays as it is. XLSX: a sheet of its own, `Hand items (restore)`, 7 columns (≤ 13), and the setting
+  `added-by-hand mark`. Title alt text: `manual` + `manual_mark` in the settings; each hand shape's own
+  alt text adds `"manual": true` (only on hand shapes) so the deck fallback never rebuilds it as a row.

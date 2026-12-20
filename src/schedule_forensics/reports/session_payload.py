@@ -60,7 +60,11 @@ from typing import Any
 
 from schedule_forensics.reports.onepager import (
     DATE_STATUS,
+    HAND_FILE,
+    HAND_KEY_RE,
+    HAND_NAME_MAX,
     LANE_COLOUR_NAMES,
+    MAX_HAND,
     OUTSIDE_DRAWN,
     START_FINISH,
     UID_HEADER_TEXT,
@@ -74,6 +78,7 @@ from schedule_forensics.reports.onepager import (
     key_aliases,
     keyed,
     parse_numbered_workbook,
+    with_hand,
 )
 from schedule_forensics.reports.onepager_links import Link, rebind
 from schedule_forensics.reports.schedule_read import LEFT_OUT_REASONS, MAX_EXTRAS, FieldMapping
@@ -177,6 +182,12 @@ KEPT_CUI = (
 SETTINGS_SHEET = "LODESTAR"
 LINKS_SHEET = "Links (restore)"
 RISKS_SHEET = "Risks (restore)"
+#: The items added by hand (LODESTAR 2.8, item 8, format 6): a sheet of their own — no list's
+#: rows (the positional reader refuses a row with no Unique ID) — one row per item, seven
+#: columns (the Excel door reads thirteen), and the mark's switch among the settings.
+HAND_SHEET = "Hand items (restore)"
+HAND_HEADERS = ("Key", "Swimlane", "Item", "Type", "Start", "Finish", "Added by hand")
+HAND_MARK_SETTING = "added-by-hand mark"
 LIST_SHEETS = {
     "list": "List (restore)",
     "prior": "Prior list (restore)",
@@ -302,10 +313,101 @@ def base_format(rec: Mapping[str, Any]) -> Any:
 
 
 def extended(rec: Mapping[str, Any]) -> bool:
-    """Whether a record carries anything only format 6 carries: a swimlane colour (item 11).
-    THE ONE PLACE a later extension (item 8's hand-added items) joins, so a record holding
-    none of them is never written — and never read — as format 6."""
-    return bool(rec.get("colours"))
+    """Whether a record carries anything only format 6 carries: a swimlane colour (item 11) or
+    an item added by hand (item 8). THE ONE PLACE an extension joins, so a record holding none
+    of them is never written — and never read — as format 6."""
+    return bool(rec.get("colours")) or bool(rec.get("manual"))
+
+
+#: The keys only a format-6 record carries (LODESTAR 2.8): refused on any other format.
+EXTENDED_KEYS = ("colours", "manual", "manual_mark")
+
+
+def hand_of(rec: Mapping[str, Any]) -> tuple[tuple[OnePagerItem, ...], bool | None]:
+    """The items added by hand a record carries (LODESTAR 2.8, item 8) and the switch of their
+    mark — ``((), None)`` when it carries none — or :class:`PayloadError` naming what is wrong:
+    a hand item on a Compare record, more than :data:`~.onepager.MAX_HAND`, an entry that is not
+    ``{key, lane, name, shape, start, finish, manual}``, a key that is not ``m`` and a whole
+    number or is given twice, a blank or over-long name or swimlane, a shape that is neither
+    ``task`` nor ``milestone``, a date that is no drawable day, a milestone on two days, a task
+    finishing before it starts, an entry not MARKED as added by hand (``manual`` must be
+    ``true``: the mark is the record's, whatever the slide drew), a mark switch that is not
+    ``true`` or ``false``. Never repaired."""
+    raw = rec.get("manual")
+    if raw is None:
+        if "manual_mark" in rec:
+            raise PayloadError("the record has the added-by-hand mark but no item added by hand")
+        return (), None
+    if not isinstance(raw, list):
+        raise PayloadError("the record's items added by hand are not a list")
+    if rec.get("page") == "compare":
+        raise PayloadError("the record adds items by hand to a Compare slide, which has none")
+    if len(raw) > MAX_HAND:
+        raise PayloadError(f"the record carries more than {MAX_HAND} items added by hand")
+    mark = rec.get("manual_mark")
+    if not isinstance(mark, bool):
+        raise PayloadError("the record's added-by-hand mark is neither on nor off")
+    out: list[OnePagerItem] = []
+    seen: set[str] = set()
+    for entry in raw:
+        if not isinstance(entry, dict) or set(entry) != set(_HAND_KEYS):
+            raise PayloadError("an item added by hand in the record is not one")
+        if entry["manual"] is not True:
+            raise PayloadError("an item in the record's hand items is not marked as added by hand")
+        key, lane, name, shape = (entry[k] for k in ("key", "lane", "name", "shape"))
+        if not all(isinstance(x, str) for x in (key, lane, name, shape)):
+            raise PayloadError("an item added by hand in the record is not one")
+        if not HAND_KEY_RE.fullmatch(key) or key in seen:
+            raise PayloadError("the record's items added by hand are not keyed m1, m2 …, once each")
+        seen.add(key)
+        if not name.strip() or len(name) > HAND_NAME_MAX:
+            raise PayloadError("an item added by hand in the record has no name, or a longer one")
+        if not lane.strip() or len(lane) > HAND_NAME_MAX:
+            raise PayloadError(
+                "an item added by hand in the record has no swimlane, or a longer one"
+            )
+        if shape not in ("task", "milestone"):
+            raise PayloadError("an item added by hand in the record is neither task nor milestone")
+        start, finish = _iso(entry["start"]), _iso(entry["finish"])
+        if start is None or finish is None:
+            raise PayloadError("an item added by hand in the record carries a date that is no date")
+        if not can_draw(start, finish):
+            raise PayloadError(
+                f"an item added by hand in the record is dated where {OUTSIDE_DRAWN}"
+            )
+        if (shape == "milestone" and start != finish) or finish < start:
+            raise PayloadError("an item added by hand in the record finishes before it starts")
+        out.append(hand_item(key, lane, name, shape, start, finish))
+    if not out:
+        raise PayloadError("the record's items added by hand are an empty list")
+    return tuple(out), mark
+
+
+#: The fields one hand item's entry in a record holds — no more, no fewer.
+_HAND_KEYS = ("key", "lane", "name", "shape", "start", "finish", "manual")
+
+
+def hand_item(
+    key: str, lane: str, name: str, shape: str, start: dt.date, finish: dt.date
+) -> OnePagerItem:
+    """An item added by hand (LODESTAR 2.8, item 8): its key, swimlane, name, shape and dates —
+    no Unique ID, no sheet row, the file :data:`~.onepager.HAND_FILE`, marked ``manual``."""
+    return OnePagerItem(
+        lane, name, start, finish, 0, None, key, shape=shape, file=HAND_FILE, manual=True
+    )
+
+
+def hand_record(item: OnePagerItem) -> dict[str, Any]:
+    """One hand item as the record writes it — the flag ``manual`` always ``true``."""
+    return {
+        "key": item.key,
+        "lane": item.lane,
+        "name": item.name,
+        "shape": "milestone" if item.milestone else "task",
+        "start": item.start.isoformat(),
+        "finish": item.finish.isoformat(),
+        "manual": True,
+    }
 
 
 def colours_of(rec: Mapping[str, Any]) -> dict[str, int]:
@@ -410,11 +512,17 @@ def check_format(rec: Mapping[str, Any]) -> None:
                 "the record is format 6 but names no format of its lists this program reads"
             )
         colours_of(rec)
+        hand_of(rec)
         if not extended(rec):
             raise PayloadError("the record is format 6 but carries nothing only format 6 carries")
     elif "colours" in rec:
         raise PayloadError(
             f"the record is format {got!r} but carries swimlane colours, which only format 6 "
+            "carries"
+        )
+    elif "manual" in rec or "manual_mark" in rec:
+        raise PayloadError(
+            f"the record is format {got!r} but carries items added by hand, which only format 6 "
             "carries"
         )
     lists = rec.get("lists")
@@ -641,6 +749,8 @@ def build_payload(
         title = st.onepager_title
         window = st.onepager_window
         links = st.onepager_links
+    # the items added by hand (LODESTAR 2.8, item 8): the Timeline's alone, never a list's rows
+    hand = () if compare else tuple(getattr(st, "onepager_manual", ()) or ())
     # DD (R-84 (3), R-88 L1): the status dates the slide's data date is decided from — the
     # Timeline's list's; on Compare EACH slot's own file's (LODESTAR 2.6, lead ruling A187, which
     # lifts ADR-0571's DISCLOSED LIMIT 1 "never the PRIOR's": with both recorded, a restore draws
@@ -682,9 +792,20 @@ def build_payload(
     }
     # LODESTAR 2.8 (format 6): the swimlane colours chosen for THIS page's swimlanes — only when
     # there is one; a record with none keeps its base format, byte for byte
-    colours = _page_colours(st, docs, risks)
+    colours = _page_colours(st, [*docs, with_hand(None, hand)], risks)
     if colours:
         rec.update({"format": EXTENDED_FORMAT, "base": fmt, "colours": colours})
+    if hand:
+        # LODESTAR 2.8 (format 6): every item added by hand, each MARKED as one whatever the
+        # slide drew, and the switch of the mark — only when there is one
+        rec.update(
+            {
+                "format": EXTENDED_FORMAT,
+                "base": fmt,
+                "manual": [hand_record(it) for it in hand],
+                "manual_mark": bool(getattr(st, "onepager_manual_mark", True)),
+            }
+        )
     return {ROOT: rec}
 
 
@@ -1246,6 +1367,8 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
         for n, (lane, colour) in enumerate(rec.get("colours") or (), start=1):
             settings.append((f"swimlane colour {n} lane", lane))
             settings.append((f"swimlane colour {n}", colour))
+        if rec.get("manual"):
+            settings.append((HAND_MARK_SETTING, "on" if rec["manual_mark"] else "off"))
     for slot, item in rec["lists"].items():
         settings.append((f"{slot} source", item["source"]))
         settings.append((f"{slot} sheet", item["sheet"]))
@@ -1297,6 +1420,20 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
     )
     if risks:
         tables.append(_rows_table(RISKS_SHEET, risks["rows"]))
+    if rec.get("manual"):  # LODESTAR 2.8 (item 8): the items added by hand, a sheet of their own
+        tables.append(
+            Table(
+                HAND_SHEET,
+                HAND_HEADERS,
+                tuple(
+                    tuple(
+                        str(e[k]) if k != "manual" else ("yes" if e[k] is True else "no")
+                        for k in ("key", "lane", "name", "shape", "start", "finish", "manual")
+                    )
+                    for e in rec["manual"]
+                ),
+            )
+        )
     return tables
 
 
@@ -1443,6 +1580,9 @@ def payload_from_sheets(
     # LODESTAR 2.8 (format 6): passed on as written — :func:`check_format` judges them
     if "base format" in settings:
         rec["base"] = _number_of(settings["base format"])
+    if HAND_SHEET in sheets or HAND_MARK_SETTING in settings:
+        rec["manual"] = [_hand_entry(cells) for _n, cells in sheets.get(HAND_SHEET, [])[1:]]
+        rec["manual_mark"] = {"on": True, "off": False}.get(settings.get(HAND_MARK_SETTING, ""))
     lanes = _labelled_series(settings, "swimlane", "colour", " lane")
     named = _labelled_series(settings, "swimlane", "colour", "")
     if lanes or named:
@@ -1452,6 +1592,24 @@ def payload_from_sheets(
             else [None]
         )
     return {ROOT: rec}
+
+
+def _hand_entry(cells: Sequence[str]) -> Any:
+    """One row of :data:`HAND_SHEET` as the record's entry — passed on as written, judged by
+    :func:`hand_of`: a row that is not seven cells is ``None`` (refused by name)."""
+    row = list(cells) + [""] * (len(HAND_HEADERS) - len(cells))
+    if len(row) != len(HAND_HEADERS):
+        return None
+    key, lane, name, shape, start, finish, manual = row
+    return {
+        "key": key,
+        "lane": lane,
+        "name": name,
+        "shape": shape,
+        "start": start,
+        "finish": finish,
+        "manual": manual == "yes",
+    }
 
 
 def _number_of(text: str) -> Any:
@@ -1660,8 +1818,14 @@ def restore_payload(
     # a data date that is no date raised after the lists were on the session and before the
     # record's marking was applied — a CUI list then drawn under Unclassified strips, no log step)
     doc = lists.get("current") if compare else merged or lists.get("list")
-    idents = list_idents(doc) if doc is not None else {}
-    labels = list_labels(doc) if doc is not None else {}
+    # the items added by hand (LODESTAR 2.8, item 8): judged here — a deck's alt text reaches
+    # this door without :func:`check_format` — and drawn after the list's, so a link to one finds it
+    hand, hand_mark = hand_of(rec) if rec.get("format") == EXTENDED_FORMAT else ((), None)
+    if hand and not hasattr(st, "onepager_manual"):
+        raise PayloadError("the record holds items added by hand, which this page cannot restore")
+    drawn = doc if compare else with_hand(doc, hand)
+    idents = list_idents(drawn) if drawn is not None else {}
+    labels = list_labels(drawn) if drawn is not None else {}
     # a Timeline of several schedules keys its items by part (``web.lodestar_schedule.part_key``):
     # its links' keys are the merged document's own, and no list of it had a 2.1 slide
     aliases = {} if merged is not None else list_aliases(doc)
@@ -1706,7 +1870,11 @@ def restore_payload(
         st.onepager_title = title
         st.onepager_window = window
         st.onepager_links = links
-        counts["items"] = len(doc.items) if doc is not None else 0
+        if hasattr(st, "onepager_manual"):  # LODESTAR's session: the items added by hand
+            st.onepager_manual = hand
+            if hand_mark is not None:
+                st.onepager_manual_mark = hand_mark
+        counts["items"] = len(drawn.items) if drawn is not None else 0
     counts["links"] = len(links)
     counts["not_drawn"] = sum(1 for ln in links if ln.pred not in idents or ln.succ not in idents)
     st.onepager_today = data_date
@@ -1742,7 +1910,10 @@ def restore_payload(
         counts["risks"] = len(register.risks)
     elif risks is None:
         st.onepager_risks = None
-    colour_said = _restore_colours(st, list(lists.values()), colours)
+    colour_said = _restore_colours(
+        st, [*lists.values(), *(d for d in (with_hand(None, hand),) if d is not None)], colours
+    )
+    hand_said = HAND_RESTORED.format(n=len(hand)) if hand else ""
     what = ", ".join(
         f"{counts[k]} {w}"
         for k, w in (("items", "item(s)"), ("links", "logic link(s)"), ("risks", "risk(s)"))
@@ -1769,11 +1940,14 @@ def restore_payload(
     return Restored(
         page,
         f"Restored the {page.capitalize()} slide from {sources}: {what}.{said}{kept}{tail}"
+        + hand_said
         + colour_said,
         counts,
     )
 
 
+#: What a restore says of the items added by hand (LODESTAR 2.8, item 8) — default words.
+HAND_RESTORED = " Added by hand: {n} item(s), each marked so."
 #: What a restore says of the swimlane colours (LODESTAR 2.8, item 11) — default words, the
 #: operator's to change. Nothing of the file is in them but a count.
 COLOURS_RESTORED = " The file's swimlane colours were applied ({n})."

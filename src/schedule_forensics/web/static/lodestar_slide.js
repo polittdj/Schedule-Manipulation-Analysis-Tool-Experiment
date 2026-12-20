@@ -220,6 +220,10 @@
     (L.legend || []).forEach(function (e) {
       var g = el("g", { class: "lss-legend", "data-kind": e.kind }), cy = e.y - 2.5;
       if (e.kind === "activity") g.appendChild(el("rect", { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1, class: "lss-legend-sym" }));
+      else if (e.kind === "manual") { // added by hand (LODESTAR 2.8, item 8): the bar, outlined dashed
+        g.appendChild(el("rect", { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1, class: "lss-legend-sym" }));
+        g.appendChild(el("rect", { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1, class: "lss-hand" }));
+      }
       else if (e.kind === "milestone") g.appendChild(el("polygon", { points: diamond(e.x + 5, cy, 3.5), class: "lss-legend-sym" }));
       else if (e.kind === "done") doneBadge(g, e.x + 5, cy, 3);
       else if (e.kind === "today") g.appendChild(el("line", { x1: e.x + 5, y1: cy - 4, x2: e.x + 5, y2: cy + 4, class: "lss-legend-dd" }));
@@ -357,11 +361,15 @@
       if (p.x0 !== null && p.x0 !== undefined) {
         var origin = "transform-origin:" + p.x0 + "px " + p.y + "px;--d:" + (p.lane * 70 + 60) + "ms";
         if (risk) g.appendChild(el("polygon", { points: triangle(p.x0, p.y, (p.ms || L.ms) / 2), class: "lss-glyph lss-risk " + riskClass(p), style: origin }));
-        else if (p.milestone) g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), fill: c, class: "lss-glyph", style: origin }));
-        else {
+        else if (p.milestone) {
+          g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), fill: c, class: "lss-glyph", style: origin }));
+          // an item ADDED BY HAND, its mark on (LODESTAR 2.8, item 8): a dashed outline over it
+          if (p.dashed) g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), class: "lss-hand", style: origin }));
+        } else {
           var box = { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2 };
           g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, fill: c, class: "lss-glyph", style: origin }));
           finishedPart(g, clip, sid + "-" + i, p, box, laneHue(L, p.lane), origin);
+          if (p.dashed) g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, class: "lss-hand", style: origin }));
         }
       }
       if (p.done && p.done_x !== null && p.done_x !== undefined) doneBadge(g, p.done_x, p.y, p.done_r);

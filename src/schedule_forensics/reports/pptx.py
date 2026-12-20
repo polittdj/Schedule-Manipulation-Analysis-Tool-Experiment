@@ -94,7 +94,7 @@ import math
 import re
 import zipfile
 from collections.abc import Mapping, Sequence
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
@@ -1085,6 +1085,17 @@ def _handed(facts: Mapping[_K, Mapping[str, str]] | None, key: _K, kind: str) ->
     return dict(facts.get(key) or {})
 
 
+#: The mark of an item ADDED BY HAND (LODESTAR 2.8, item 8): a dashed outline in the label ink —
+#: the slide's own ``dash`` preset, as the data-date line's and a ghost's.
+_HAND_LINE: dict[str, Any] = {"line": _INK, "line_pt": 0.75, "dash": "dash"}
+
+
+def hand_line(p: Any) -> dict[str, Any]:
+    """An item shape's outline: the dashed mark for an item added by hand drawn with it
+    (``Placed.dashed``), else the slide-white outline every item has."""
+    return dict(_HAND_LINE) if getattr(p, "dashed", False) else {"line": _WHITE}
+
+
 def _risk_color(prob: str) -> str:
     return RISK_COLORS.get(prob, RISK_COLORS["unknown"])
 
@@ -1714,6 +1725,9 @@ def _timeline_slide(
             prob=p.prob,
             impact=p.impact,
             **_ids(uid=p.uid, **_handed(facts, p.uid, p.kind)),
+            # an item ADDED BY HAND says so (LODESTAR 2.8, item 8) whatever the mark — only it:
+            # every other shape's alt text is what it was
+            **({"manual": True} if p.manual else {}),
         )
         if p.kind == "risk":
             risks_drawn = True
@@ -1728,7 +1742,7 @@ def _timeline_slide(
                 ms,
                 hue,
                 prst="diamond",
-                line=_WHITE,
+                **hand_line(p),
                 name=f"Milestone: {p.name}",
                 descr=descr,
             )
@@ -1740,7 +1754,7 @@ def _timeline_slide(
                 lay.bar_h,
                 hue,
                 prst="roundRect",
-                line=_WHITE,
+                **hand_line(p),
                 name=f"Activity: {p.name}",
                 descr=descr,
             )
@@ -1762,6 +1776,10 @@ def _timeline_slide(
             s.shape(e.x, cy - 2.5, 10, 5, _SYMBOL, prst="roundRect", name="Legend: activity")
         elif e.kind == "milestone":
             s.shape(e.x + 1.5, cy - 3.5, 7, 7, _SYMBOL, prst="diamond", name="Legend: milestone")
+        elif e.kind == "manual":  # added by hand (LODESTAR 2.8, item 8): the bar, dashed outline
+            s.shape(
+                e.x, cy - 2.5, 10, 5, _SYMBOL, prst="roundRect", **_HAND_LINE, name="Legend: hand"
+            )
         elif e.kind == "done":
             s.shape(e.x + 2, cy - 3, 6, 6, _DONE, prst="ellipse", name="Legend: complete")
             vx, vy = e.x + 4.64, cy + 1.26
