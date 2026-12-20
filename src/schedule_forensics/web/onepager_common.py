@@ -305,21 +305,48 @@ def unstated_files(st: Any) -> tuple[str, ...]:
     )
 
 
-def unstated_restored(st: Any) -> bool:
-    """Whether every schedule :func:`unstated_files` names was RESTORED from an export whose
-    record holds no status date (:func:`status_unrecorded`: no schedule, no digest) — the record
-    lacks the date, not the file (verify F9: the one-file page says "the restored file does not
-    record ..." and the several-schedule page said the named FILES record none)."""
+def unstated_restored(st: Any) -> tuple[str, ...]:
+    """The shown names, of those :func:`unstated_files` names, of the schedules RESTORED from an
+    export whose record holds no status date (:func:`status_unrecorded`: no schedule, no digest)
+    — the record lacks the date, not the file (verify F9: the one-file page says "the restored
+    file does not record ..."). The rest are LIVE files that record none (re-verify N6: a
+    restored record with a live file added names each group in its own words)."""
     doc = getattr(st, "onepager", None)
     parts = getattr(st, "onepager_parts", ())
     files = getattr(doc, "files", ()) if doc is not None else ()
     if not unstated_files(st) or not isinstance(parts, tuple) or len(parts) != len(files):
-        return False
-    return all(
-        status_unrecorded(part.doc)
-        for part in parts
-        if getattr(part.doc, "status_date", None) is None
+        return ()
+    return tuple(
+        name
+        for name, part in zip(files, parts, strict=True)
+        if getattr(part.doc, "status_date", None) is None and status_unrecorded(part.doc)
     )
+
+
+def unstated_words(st: Any) -> str:
+    """Why a Timeline of several schedules draws the computer's date (:func:`unstated_files`),
+    naming the RESTORED parts (their record lacks the date) and the LIVE ones (their file records
+    none) apart — ``""`` when every part has a status date."""
+    unstated = unstated_files(st)
+    if not unstated:
+        return ""
+    doc = getattr(st, "onepager", None)
+    parts = getattr(st, "onepager_parts", ())
+    restored = unstated_restored(st)
+    live = tuple(
+        name
+        for name, part in zip(getattr(doc, "files", ()), parts, strict=True)
+        if getattr(part.doc, "status_date", None) is None and not status_unrecorded(part.doc)
+    )
+    said = []
+    if restored:
+        said.append(
+            "the restored file does not record the status "
+            f"date{'' if len(restored) == 1 else 's'} of {_series(restored)}"
+        )
+    if live:
+        said.append("no status date is recorded for " + _series(live))
+    return "the computer's date: " + ", and ".join(said)
 
 
 def _series(names: Sequence[str]) -> str:
@@ -361,14 +388,9 @@ def status_words(st: Any, page: str) -> str:
         doc = getattr(st, "onepager", None)
         files = getattr(doc, "files", ()) if doc is not None else ()
         if len(files) >= 2:  # a Timeline of several schedules (LODESTAR 2.7, item 9)
-            unstated = unstated_files(st)
-            if unstated and unstated_restored(st):  # verify F9: the record lacks them
-                return (
-                    "the computer's date: the restored file does not record the status "
-                    f"date{'' if len(unstated) == 1 else 's'} of {_series(unstated)}"
-                )
+            unstated = unstated_words(st)  # verify F9, re-verify N6: restored and live apart
             if unstated:
-                return "the computer's date: no status date is recorded for " + _series(unstated)
+                return unstated
             return f"the latest status date of its {len(files)} schedules"
         return "the file's status date"
     prior = getattr(st, "onepager_prior", None)

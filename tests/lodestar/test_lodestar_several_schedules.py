@@ -534,6 +534,41 @@ def test_a_restored_several_schedule_record_says_the_record_lacks_the_status_dat
     ) in page, page
 
 
+def test_a_restored_record_and_a_live_file_without_status_dates_are_named_apart() -> None:
+    """Re-verify N6 (lead A189's round-2 ruling): the restored record of v1 and v2 (whose files
+    DO record a status date) with v3 added live from a file that records none, then cleared.
+    The page and the message name each group in its own words — the restored file does not
+    record v1's and v2's, and no status date is recorded for v3 — and ask for the schedules
+    themselves (v1 and v2) again; with v2 removed, the one restored schedule in the singular. It
+    said "no status date is recorded for v1, v2 and v3" on ``4308620``, false of v1 and v2."""
+    st = several(V1, V2)
+    act(st, "today", today="2026-05-15")
+    back, _got = _restore(_exports(st)["xlsx"], "xlsx")
+    got = drop(back, V3, fielded(V3, status=False), add=True)
+    assert got.label is not None, got.toast
+    act(back, "today", action="clear")
+    said = (
+        f"the computer's date: the restored file does not record the status dates of {V1} and "
+        f"{V2}, and no status date is recorded for {V3}"
+    )
+    assert back.onepager_msg == (
+        f"Data date cleared — the red line is drawn at {said}. Load the schedules themselves to "
+        "use them."
+    )
+    page = _page_text(back)
+    assert f"({said})" in page, page
+    assert f"no status date is recorded for {V1}" not in page, page
+    # v2 removed: ONE restored part is asked for again, in the singular, beside the live v3
+    two = [p for p in ls.timeline_parts(back) if p.doc.source == V2]
+    assert act(back, "parts", action="remove", part=str(two[0].ordinal)).label
+    act(back, "today", action="clear")
+    assert back.onepager_msg == (
+        "Data date cleared — the red line is drawn at the computer's date: the restored file "
+        f"does not record the status date of {V1}, and no status date is recorded for {V3}. "
+        "Load the schedule itself to use it."
+    )
+
+
 # ── the source line ─────────────────────────────────────────────────────────────────────────────
 
 

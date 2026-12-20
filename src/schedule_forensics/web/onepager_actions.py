@@ -393,11 +393,11 @@ def _cleared_words(st: OnePagerSession, page: str) -> str:
     if not compare and unstated_files(st):
         # a Timeline of several schedules, one with no status date (LODESTAR 2.7, item 9); a
         # restored record's: the schedules themselves are needed again (verify F9)
-        again = ""
-        if unstated_restored(st):
+        again, restored = "", unstated_restored(st)
+        if restored:  # re-verify N6: the restored ones, a live file added or not
             again = (
                 " Load the schedule itself to use it."
-                if len(unstated_files(st)) == 1
+                if len(restored) == 1
                 else " Load the schedules themselves to use them."
             )
         return f"Data date cleared — the red line is drawn at {status_words(st, page)}.{again}"
