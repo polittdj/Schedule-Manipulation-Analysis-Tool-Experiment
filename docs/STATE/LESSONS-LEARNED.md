@@ -435,6 +435,17 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-20 — Two repositories answer to "LODESTAR"; and a PASS covers the build that was tested, not the one merged
+
+* **Attach the repository by the PR, not by the product's name.** `polittdj/LodeStar` is a separate, private repository
+  holding this repo's history; its `main` stops at this repo's #759 (`ad6bfeb`), it has 10 PRs of its own, and `gh api .../pulls/762`
+  answers 404 there. The build-2 lead attached it first because the session's repo search matched the word, found no
+  PR #762 and no `da131f94`, and only then found this repository. Check: the PR number and the merge sha resolve on
+  the repo before anything is written to it.
+* **The operator's PASS on a test build is a statement about that build's tree.** test1's pyz was `c04c3a4e`; the F1
+  fix and the CI wiring came after it and were merged with CI as their only witness. Record the tree a PASS covers,
+  and let the next test build carry what the last PASS did not.
+
 ### 2026-12-19 — LODESTAR 2.6.0 build 1: a layout-shift premise fell to a measurement, parallel builders collided only in byte pins, and a builder's "all modules pass" was refuted by the integrator's run (ADR-0577, session A187)
 
 * **A premise fell to a measurement before any edit.** The plan said 9-pt marking needs the header and legend to move.
