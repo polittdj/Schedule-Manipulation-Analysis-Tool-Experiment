@@ -435,6 +435,18 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-20 (c) — An oracle file is only as good as its pairing; check which version of the schedule it was run on before you read its numbers
+
+* **Nine mismatches against SSI were a pairing error, not a math error.** The June export was run on a version of
+  Large_Test_File_Leveled whose 30-task leveled chain was re-leveled before the fixture was saved. Matching each export's
+  dates to every golden (753/783 vs 784/787) named the right pair in seconds. **Lesson:** before an identity check,
+  count the rows whose start and finish match the fixture; below about 99 %, the oracle is for another file.
+* **Seconds matter at the one-minute level.** SSI floors fractional minutes; our ruler rounds. That one convention
+  explained an ADR-0554 residual nobody had explained. **Lesson:** when a residual is exactly one unit, look for a
+  rounding rule before a logic bug, and prove it with a ceiling mutant.
+* **A duplicate upload is not new evidence.** The first file matched a pinned golden byte for byte in every value.
+  Saying so up front kept it from being counted as a second confirmation.
+
 ### 2026-12-20 (b) — A handed-off session is not a stopped session; and a verifier that rebuilds the arithmetic finds what a table check cannot
 
 * **A tripped lead kept working.** Lead A188 handed off at the token guardian's trip but stayed alive. Its own builder

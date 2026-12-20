@@ -21736,3 +21736,20 @@ commit, not a rebase. The resolution:
   matches; the operator **PASSED** it and approved the item-2 rulings.
 - **Close-out:** ADR-0578 (with ADR-0577 §11's amendment), LODESTAR 2.7.0, pyproject 1.0.323, the README's 2.7 sections,
   the wheel and nine installers rebuilt last.
+
+## 2026-12-20 (b) — SSI's all-predecessors export for UID 152 pins item 2's link slack and F1 (ADR-0579; latest ADR-0579) · v1.0.323 unchanged
+
+- **Lead A189, after LODESTAR 2.7.0 merged (`027bfdc4`).** The operator sent two SSI path exports for focus UID 152.
+  - The first duplicates the July golden. Item 2's driving test agrees on 75 of 75 links of its chain.
+  - The second (787 rows, Large_Test_File's own dates) is new. Identity: **780/782** with F1 and 779/782 without. The
+    leveled in-link 5271 → 5272 matches only with F1. The 2 left are SSI's own convention for a leveled task's own
+    slack, by exactly its delay.
+- **One Opus investigator root-caused the June export's 9 mismatches:**
+  - a mispaired fixture (a re-leveled 30-task chain; 782/782 with its own dates);
+  - SSI flooring sub-minute times (782/782 floored; a ceiling mutant fails), the likely cause of ADR-0554's residual;
+  - SSI's "ignore leveling delay" option.
+
+  The lead re-ran the red check and its mutant, and checked the 5317 example with the module. No verdict changes on any
+  tracked pair.
+- **Tests and fixtures only:** `ssi_uid152_allpreds/case.json` and `test_schedule_push_ssi152.py` (3 tests; 2 fail by
+  name with `_delay` mutated). ADR-0554 and ADR-0578 carry amendment blocks. No `src/` change.

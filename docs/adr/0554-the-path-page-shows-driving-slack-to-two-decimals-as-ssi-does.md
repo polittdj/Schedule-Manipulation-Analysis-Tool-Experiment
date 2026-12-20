@@ -1,5 +1,11 @@
 # ADR-0554 — The Path Analysis page shows driving slack to two decimals, as SSI does: `int()` showed 0.63 d as 0 and −0.5 d as 0, and kept a 0.36 d task inside "Driving Slack ≤ 0 d"; the range now compares exact working minutes, a zero is never −0, and the 11-row half-hundredth residual against SSI's own trace log is recorded (nine rows pinned by test), not reverse-fitted — v1.0.306
 
+> **AMENDED 2026-12-20 by ADR-0579.** A likely cause of the minute-level residual below (Leveled 4616 / 4620, 151.66 vs
+> 151.65) was measured on item 2's replica arithmetic, not on the engine. The leveled file stores sub-minute times, the
+> ruler rounds each instant to the nearest minute, and SSI floors the fractional minutes. On the version-matched
+> 2026-07-14 export, flooring gives 782/782, while rounding leaves exactly {4618, 4620, 5267, 5268} one minute off. The
+> engine's own value is UNVERIFIED against this cause.
+
 **Status:** Accepted · **Date:** 2026-12-02 · **Amends:** ADR-0032 D1's premise that SSI's display axis is whole
 days (the tiers it set are unchanged) · **Relates:** ADR-0251 (the option-flag equality pin), ADR-0306 (SSI's
 rounding of negative sub-day slack, open until now), audit CPM-023 / U41 (tier membership) and CPM-026

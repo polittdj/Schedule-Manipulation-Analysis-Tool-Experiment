@@ -238,6 +238,11 @@ test-2 pyz's own .mpp intake). Both are page-only, under "Bars drawn without sha
 
 ## 9. UNVERIFIED
 
+> **AMENDED 2026-12-20 by ADR-0579.** F1's mechanism (the successor's leveling delay counted on a link into it) is now
+> checked against SSI's all-predecessors export for UID 152 on Large_Test_File: the link 5271 → 5272 matches only with
+> F1, by exactly 5.0 working days. Item 2's link slack reproduces SSI on 780 of 782 links; the 2 left over are SSI's own
+> convention for a leveled task's own slack, by exactly its delay. "Moved since PRIOR" stays UNVERIFIED.
+
 - **Item 2's rule against MS Project's Task Path** (limit 1).
 - **The delay–lag order.** Elapsed delay plus a non-zero lag is applied in an order no tracked link exercises.
 
