@@ -155,3 +155,31 @@ Comments fixed (the maps' two wrong ones): `reports/pptx.py` LANE_PALETTE commen
   `base_format` — a 2.8 format-6 export of a schedule is told as a schedule's (the 2.7 code would have offered its
   `List (restore)` sheet as a list). Shared by design.
 - `reports/onepager*.py` `build_*` gain the keyword `lane_colours` (default None = today).
+
+## The chunked suite (≤2 in parallel; logs in /home/user/wt/b3s1-logs/)
+| Chunk | Result | Failures |
+|---|---|---|
+| `tests/reports` (`suite_reports.log`) | 3696 passed, 2 failed, 2 skipped (27:42) | the two known `pdfdetach` env reds (`test_pdf_export.py::test_pdfdetach_lists_the_attachment…`, `…agrees_with_pdfdetach…`). Skips: `test_onepager_date_runs.py:1851` (LODESTAR_PRISTINE_SRC unset — a 2.2.1 comparison) and `:2062` (no Python 3.10) — not browser tests |
+| `tests/lodestar` (`suite_lodestar.log`) | 3176 passed, 5 failed, 25 skipped (34:45) | all 5 were this build's moves, fixed and re-run green (`refix.log`: 98 passed): `test_lodestar_deck_browser::test_one_slide_has_no_pager_and_the_old_dom[×2]` (DOM census re-pinned, measured), `test_lodestar_progress_page::test_every_studio_call…` (the colours action now driven), the two API-table mutation anchors (`studio_browser`, `schedule_page_browser`). The 25 skips are all "no Python 3.10" (py310 / converter_pin / lane_s_dates) — none is a browser test |
+| `tests/web/test_onepager*` (`suite_web_onepager.log`) | 584 passed, 2 failed (15:45) | the known `test_onepager_caption_browser[3, 40]` |
+Earlier targeted runs on this tree: the five P11 pins (after the named strip), the FORMATS pins (`fmt_pins2.log` → fixed),
+`test_monolith_split_contract.py` + `test_lodestar_pyz.py` (124 passed), progress/page-space browser files.
+
+## Extra witness: default layouts unchanged (P11 for layouts)
+`scratch/probe/layout_digests.py`: the 761 deck JSONs of `tests/reports/deck_population` (deck cases + schedule family)
+digested under this tree and under the pristine src → every digest equal (combined sha256 68fc74c4…). Teeth: the same
+script under P11's laneF src (one default `Lane` field) → all 761 digests differ (combined 1580ddab…).
+
+## UNVERIFIED / left for others
+- Python 3.10 runs (py310 tests skip here: no 3.10 in this container) — CI's `lodestar-py310` job is the witness.
+- The four LODESTAR views rendered by eye (render-verify) — the tokens test recomputes every contrast and the browser
+  test resolves Bright and print; dark/contrast/console were not looked at as pixels. Builder B's render-verify covers it.
+- 2.7.0 reading a format-6 DECK WHOSE RECORD WAS STRIPPED: it would restore without the colours (2.7 ignores an unknown
+  Title key). Not testable against a fixable program (2.7 is released) — disclosed.
+- The command palette / tour do not mention colours (item 12's menus will).
+
+## For item 8's builder (next)
+See "Record format 6 … how item 8 joins it" above. The session/undo/snapshot/cache-key pattern for a new attribute is
+the one `onepager_lane_colours` followed (protocol, defaulted snapshot field, LodestarState, Polaris² SessionState,
+CONTENT, the four cache keys, `OWNED` in test_lodestar_studio_api). The rail form pattern is `_colours_form`. The
+state-pin strip pattern is `_without_add_control` / `ITEM11_COLOURS` (a new rail control is taken off BY NAME).
