@@ -1382,7 +1382,9 @@ def _mdy(iso: str | None) -> str | None:
     if iso is None:
         return None
     d = dt.date.fromisoformat(iso)
-    return f"{d.month}/{d.day}/{d.year % 100:02d}"
+    # two digits for 2000-2099, four otherwise (LODESTAR 2.7, debt B — the operator's rule)
+    year = f"{d.year % 100:02d}" if 2000 <= d.year <= 2099 else f"{d.year:04d}"
+    return f"{d.month}/{d.day}/{year}"
 
 
 def _under_connector(lay: dict[str, Any], p: dict[str, Any], span: tuple[float, float]) -> bool:

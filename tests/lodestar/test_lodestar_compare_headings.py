@@ -276,10 +276,16 @@ def _slide_text(deck: bytes) -> str:
 def test_a_duration_extras_heading_names_the_day_its_d_is_counted_in(
     srv: Server, day_end: str, declared: int | None, day: str, shown: str
 ) -> None:
-    """W8: the Timeline with Duration chosen — the page's drawer, the workbook and the slide's
-    extras run head it ``Duration (d = N h)`` with the day ``display()`` counts in (the file's
-    declared day first, else its calendar's), and the values do not move (on the tree before R3:
-    "Duration", no day anywhere)."""
+    """W8: the Timeline with Duration chosen — the page's drawer and the workbook head it
+    ``Duration (d = N h)`` with the day ``display()`` counts in (the file's declared day first,
+    else its calendar's), and the values do not move (on the tree before R3: "Duration", no day
+    anywhere). Since LODESTAR 2.7 (build 2, item 10; ADR-0575 open question 3 settled: the day
+    lives in headings only) the slide carries neither the heading nor the value.
+
+    LEAD NOTE (anti-weakening, ADR-0564): the slide half asserted the extras run
+    `` · Duration (d = N h) 9.5 d`` on the slide; item 10 INVERTS it (no extra on any slide) and
+    the value is now asserted in the workbook beside its heading (red on ``abc21c37``: the run
+    was on the slide)."""
     xml = with_duration(schedule(day_end=day_end), declared)
     srv.drop("Plan.xml", xml)
     map_slot(srv, "list", DURATION)
@@ -304,7 +310,10 @@ def test_a_duration_extras_heading_names_the_day_its_d_is_counted_in(
             if n.startswith("xl/worksheets/")
         )
     assert heading in strings + sheets
-    assert f" · {heading} {shown}" in _slide_text(srv.export("pptx", "timeline"))
+    assert shown in strings + sheets  # the value, in its column
+    slide = _slide_text(srv.export("pptx", "timeline"))
+    assert "Design" in slide  # the grep sees the slide's words
+    assert heading not in slide and "(d = " not in slide and shown not in slide
 
 
 def test_a_field_that_is_no_duration_keeps_its_heading(srv: Server) -> None:

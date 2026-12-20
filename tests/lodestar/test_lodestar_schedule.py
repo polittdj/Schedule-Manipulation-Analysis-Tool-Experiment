@@ -409,9 +409,16 @@ def test_a_one_day_task_keeps_its_shape_and_a_marked_milestone_its_own() -> None
 
 def test_a_date_before_2000_is_written_in_iso() -> None:
     """A stored date in 1998 is written ``1998-06-15`` and reads back as 1998; written ``m/d/yy``
-    (``6/15/98``) the One-Pager's own reader takes a two-digit year for 20xx and gets 2098.
+    a two-digit year would be read by the pivot (since LODESTAR 2.7, debt B: ``6/15/98`` is 1998,
+    but ``6/15/68`` would be 2068) — ISO needs none.
 
-    Seen red: under a writer of ``m/d/yy`` (``onepager.mdy``)."""
+    Seen red: under a writer of ``m/d/yy`` (``onepager.mdy``).
+
+    LEAD NOTE (anti-weakening, ADR-0564): the last assert pinned 2.6's reading of ``6/15/98`` as
+    2098 (a two-digit year was always 20xx); the operator's ruling of 2026-12-20 (debt B: pivot
+    1969-2068 in every spelling) makes it 1998 — re-pinned BY NAME, and the year the pivot still
+    carries into the 2000s (``6/15/68``) pinned beside it. The whole table is
+    ``tests/reports/test_onepager_year_digits.py``."""
     data = _document(
         _task(1, "1998-06-15T08:00:00", "1998-07-01T17:00:00"), start="1998-06-01T08:00:00"
     )
@@ -423,7 +430,8 @@ def test_a_date_before_2000_is_written_in_iso() -> None:
     assert [(it.start, it.finish) for it in excel.items] == [
         (dt.date(1998, 6, 15), dt.date(1998, 7, 1))
     ]
-    assert op.parse_date("6/15/98") == (dt.date(2098, 6, 15), dt.date(2098, 6, 15))
+    assert op.parse_date("6/15/98") == (dt.date(1998, 6, 15), dt.date(1998, 6, 15))
+    assert op.parse_date("6/15/68") == (dt.date(2068, 6, 15), dt.date(2068, 6, 15))
 
 
 # --- G23: the pair's driving-slack state --------------------------------------------------------

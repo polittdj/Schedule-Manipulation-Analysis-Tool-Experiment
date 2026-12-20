@@ -1144,6 +1144,16 @@ TABLE: dict[str, str] = {
     "web.lodestar_studio._MIXED_HOW": "plain: names the LIST's status column (a mixed pair only)",
     "web.lodestar_studio.compare_explainer": HELPER,
     "web.lodestar_studio._slot_info": HELPER,
+    # LODESTAR 2.7, build 2: item 10's words ("Add an Excel column"; the help's "added as columns
+    # to the Excel export") name the WORKBOOK's columns, where a schedule's added field goes —
+    # true of a schedule; debt B's notice names an Excel LIST's rows, and asks the helper first
+    "web.lodestar_studio.SCHEDULE_HELP": (
+        "plain: a schedule's added fields are columns of the Excel export (item 10)"
+    ),
+    "web.lodestar_studio._schedule_card": (
+        "plain: 'Add an Excel column' — a schedule's field added to the Excel export (item 10)"
+    ),
+    "web.lodestar_studio._early_year_notices": HELPER,
     "web.lodestar_studio.RISK_COLUMNS_HELP": "help: what the risk register holds",
     "web.lodestar_studio._risks_section": REGISTER,
     "web.lodestar_studio.TOUR": "help: the tour's first step names the Excel template's columns",

@@ -908,16 +908,25 @@ _LAW1 = r"""() => {
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_the_marks_reach_the_slide_as_text_only(browser: Any, kind: str) -> None:
-    """LAW 1: a SELECTED field holding ``Area & "Team" <b>'s`` (and, on the Compare slide, the
-    slack target of that name) reaches the slide as TEXT — no ``<b>`` element is made — and the
-    sentinel in an UNSELECTED field reaches no part of it; no ``<title>`` and no ``aria-label``
-    holds a slack run or a done part; every span and mark is aria-hidden."""
+    """LAW 1: the five marks ``Area & "Team" <b>'s`` reach the slide as TEXT — no ``<b>`` element
+    is made — and the sentinel in an UNSELECTED field reaches no part of it; no ``<title>`` and no
+    ``aria-label`` holds a slack run or a done part; every span and mark is aria-hidden.
+
+    LEAD NOTE (anti-weakening, ADR-0564): the marks rode a SELECTED field's value, on the label
+    (2.5 / 2.6). LODESTAR 2.7's item 10 takes every extra off the slide, so the layout carries
+    that value nowhere (asserted, the inverse guard) and the marks reach the Timeline slide by
+    the item's own label (set here in the JSON the painter is handed: the painter's escaping is
+    what this test judges); on Compare they still come from the slack target's name."""
     L = _layouts(extras=True)[kind]
+    assert MARKS not in json.dumps([[p["label"], p.get("lines")] for p in L["items"]])
+    if kind == "timeline":
+        L = json.loads(json.dumps(L))
+        L["items"][0]["label"] += f" {MARKS}"
     with _served(browser) as page:
         page.evaluate(_PAINT, L)
         got = page.evaluate(_LAW1)
     assert got["b"] == 0
-    assert MARKS in got["text"], "the selected value is on the slide"
+    assert MARKS in got["text"], "the marks are on the slide"
     for form in (SENTINEL, escape(SENTINEL), escape(SENTINEL, _XML), "S1<b>", "S1&lt;b&gt;"):
         assert form not in got["html"] and form not in got["text"], form
     said = got["titles"] + got["labels"]

@@ -1143,7 +1143,8 @@ def test_the_studio_paints_each_slide_of_the_pair_as_its_deck_page(
 ) -> None:
     """THE PAIR in the studio, each of its three slides reached through the pager: what is
     painted is page k of the deck the EXPORTS lay out — every text of the page found where the
-    page puts it (the labels with their two chosen fields), the page's driving-slack runs word
+    page puts it (the labels — since LODESTAR 2.7 without their two chosen fields), the page's
+    driving-slack runs word
     for word, its finished parts and their marks, by count; the recorded per-slide counts.
     LAW 1: the column nobody chose is nowhere in the document, and a target that is not drawn is
     named on no slide (its name IS on a slide once it is drawn — the search has teeth)."""
@@ -1174,7 +1175,10 @@ def test_the_studio_paints_each_slide_of_the_pair_as_its_deck_page(
             # LAW 1, per slide
             assert not any(f in got["markup"] for f in pr._sentinel_forms()), k
             named = named or pr.PAIR_TARGET_NAME in got["text"]
-            assert f"Phase {lay['items'][0]['name'][5:].lstrip('0')}" in got["text"], k
+            # LEAD NOTE (anti-weakening, ADR-0564): this asserted the first item's chosen Phase
+            # was painted (2.5 / 2.6); LODESTAR 2.7's item 10 (no extras on a slide) INVERTS it
+            assert "Phase (Text2)" not in got["text"], k
+            assert f"Phase {lay['items'][0]['name'][5:].lstrip('0')}" not in got["text"], k
         assert named == flagged
     assert problems == []
 
@@ -1258,8 +1262,9 @@ def test_mutation_a_sheet_without_its_source_line_is_named_by_sheet(browser: Any
 def test_an_undrawn_targets_name_is_on_no_printed_sheet(browser: Any) -> None:
     """LAW 1 on the printed sheets (R-L1 (7), on K sheets): with the target NOT flagged its name
     is on the PAGE (the section names the one typed task) and on NO sheet — each sheet's slack
-    key says "Unique ID 999" instead; the column nobody chose is on none either. Once the target
-    IS drawn its name is on a sheet and in the key: the search has teeth."""
+    key says "Unique ID 999" instead; the column nobody chose is on none either, and since
+    LODESTAR 2.7 (item 10) nor are the columns chosen. Once the target IS drawn its name is on a
+    sheet and in the key: the search has teeth."""
     seen = {}
     for flagged in (False, True):
         with (
@@ -1281,8 +1286,12 @@ def test_an_undrawn_targets_name_is_on_no_printed_sheet(browser: Any) -> None:
                 for s in sheets
             ]
             page.evaluate(_AFTER_PRINT)
-    assert seen[False] == [(False, True, False, True)] * 3
-    assert seen[True] == [(True, False, False, True)] * 3
+    # LEAD NOTE (anti-weakening, ADR-0564): the fourth fact — a chosen field's value ("Phase ")
+    # on the sheet — was True on every sheet (2.5 / 2.6, its teeth for "the search sees a
+    # field"); LODESTAR 2.7's item 10 takes every chosen field off the slide, so it is False on
+    # every sheet now (the inverse guard); the target's name stays the search's positive witness
+    assert seen[False] == [(False, True, False, False)] * 3
+    assert seen[True] == [(True, False, False, False)] * 3
 
 
 # ── a slide printed while it shows a preview says the PREVIEW's line ──────────────────────────

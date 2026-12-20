@@ -134,7 +134,6 @@ from schedule_forensics.reports.onepager import (
     date_spans,
     diamond_half,
     diamond_reserve,
-    extras_text,
     fit_header,
     header_boxes,
     item_done,
@@ -2039,14 +2038,6 @@ def _compare(
                     label, delta, badge = risk_label(risk), impacts.get(r.key, ""), ""
                 else:
                     label, delta, badge = _label_for(r)
-                # the CURRENT side's selected extra fields follow the WHOLE label (none on a
-                # row with no current side, none on a risk)
-                more = (
-                    extras_text(r.current_extras, doc.extra_fields)
-                    if risk is None and r.current_finish is not None
-                    else ""
-                )
-                label += more
                 # the run after the label — the delta, then the driving-slack run — and the tag
                 # are set in a monospace face on the page (ADR-0544); the label is sized glyph by
                 # glyph (ADR-0545)
@@ -2079,7 +2070,7 @@ def _compare(
                 starts, ends = _shown_dates(r)
                 spot: LabelSpot | None = None
                 if at is not None and starts is not None and ends is not None:
-                    name = slide_label(r.name, starts, ends, runs=True) + more
+                    name = slide_label(r.name, starts, ends, runs=True)
                     spot = place_runs(
                         name,
                         mdy(starts),

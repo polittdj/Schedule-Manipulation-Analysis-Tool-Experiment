@@ -39,12 +39,16 @@ TEXT1, TEXT4 = cc.TEXT1, cc.TEXT4
 
 # --- the words, typed (the oracle) ---
 
+#: LEAD NOTE (anti-weakening, ADR-0564): RE-PINNED BY NAME for LODESTAR 2.7 (build 2, item 10 —
+#: added fields go to the Excel export only). The old clause, kept: "and you may add up to 6 more
+#: fields to show beside each task; the slide draws those tasks …".
 HELP = (
     "A native .mpp file or its MS Project XML (.xml), at most 64 MB: the file you drop and, for "
     "a .mpp, the MS Project XML it converts to. You choose its swimlane field from its Text "
     "fields (Text1 to Text30) and the include flag that marks the tasks to draw from its Flag "
-    "fields (Flag1 to Flag20), and you may add up to 6 more fields to show beside each task; the "
-    "slide draws those tasks with the start and finish dates the schedule stores — a diamond for "
+    "fields (Flag1 to Flag20), and you may add up to 6 more fields, which are added as columns "
+    "to the Excel export (never to the slide, the PowerPoint or the PDF); the slide draws those "
+    "tasks with the start and finish dates the schedule stores — a diamond for "
     "a task the file marks as a milestone, a check beside a task at 100 % complete; the part of a "
     "task's bar done through its Stop date is shaded, to whole days (the whole bar once the task "
     "is complete; a summary's bar never is). A task is "

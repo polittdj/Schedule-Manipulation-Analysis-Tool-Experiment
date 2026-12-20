@@ -389,7 +389,9 @@ class Schedule:
     )
 
 
-#: The most extra fields a slide shows at once (CONTRACT G7): a mapping with more is refused.
+#: The most extra fields a mapping carries (CONTRACT G7; the operator kept six for LODESTAR 2.7): a
+#: mapping with more is refused. Since 2.7 (build 2, item 10) each is a column of the Excel
+#: export, the DATA drawer and the record, and never on a slide, the PowerPoint or the PDF.
 MAX_EXTRAS = 6
 
 #: Why :func:`select` leaves a flagged task out, in the order it lists them: no value in the

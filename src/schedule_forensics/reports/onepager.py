@@ -25,8 +25,12 @@ exactly as it always did. This module is the whole of that computation:
   what makes the page an honest preview of the slide and the layout testable without a browser.
 
 Dates: the tool never invents one. A hand-typed ``05/2026`` (month only) spans the month; a
-two-digit year is 20xx; an Excel date typed into a General-formatted cell arrives as its serial
-(``46310``) and is recognised by range. Anything else is a problem row, not a default.
+year typed with exactly TWO digits is 2000-2068 for ``00``-``68`` and 1969-1999 for ``69``-``99``,
+in every spelling (``3/1/75`` and ``1-Mar-75`` are both 1975), and any other year token is the year
+it spells (``3/1/0026`` is the year 26, as ``0026-03-01`` is — LODESTAR 2.7, debt B); a label
+(:func:`mdy`) writes four digits for a year outside 2000-2099. An Excel date typed into a
+General-formatted cell arrives as its serial (``46310``) and is recognised by range. Anything else
+is a problem row, not a default.
 
 The status column — E in the current layout, D in the older one (ADR-0524) — is an optional
 STATUS word saying whether the item is complete — :func:`read_completion`. Its notes travel apart
@@ -74,7 +78,8 @@ _EXCEL_EPOCH = dt.date(1899, 12, 30)
 _MDY_RE = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$")
 _MY_RE = re.compile(r"^(\d{1,2})/(\d{4})$")
 _ISO_RE = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
-#: Spelled-out forms a hand-typed cell may carry; ``%d``-less entries are month-only.
+#: Spelled-out forms a hand-typed cell may carry; ``%d``-less entries are month-only. ``%y`` reads
+#: two digits with the same 1969-2068 pivot as :func:`_year` (:data:`PIVOT_19XX`); ``%Y`` four.
 _TEXT_FORMATS = (
     "%d-%b-%y",
     "%d-%b-%Y",
@@ -349,9 +354,21 @@ def read_completion(text: str) -> tuple[bool, bool]:
     return False, False
 
 
+#: The two-digit years that read in the 1900s (LODESTAR 2.7, build 2, debt B; the operator's
+#: ruling of 2026-12-20): ``69``-``99`` are 1969-1999 and ``00``-``68`` are 2000-2068 — the pivot
+#: Python's ``%y`` already reads with, so ``3/1/75`` and ``1-Mar-75`` are one year (1975).
+PIVOT_19XX = 69
+
+
 def _year(text: str) -> int:
+    """A year TOKEN as typed -> the year: a century is added only to a token of exactly two
+    digits (:data:`PIVOT_19XX`); any other token is the year it spells — ``0026`` is the year 26,
+    never 2026 (until LODESTAR 2.7 the VALUE decided, so ``3/1/0026`` read as 2026 while
+    ``0026-03-01`` read as the year 26)."""
     n = int(text)
-    return n + 2000 if n < 100 else n
+    if len(text) != 2:
+        return n
+    return n + (1900 if n >= PIVOT_19XX else 2000)
 
 
 #: MS Project's own text forms, as a paste from its grid arrives in Excel (ADR-0539): a leading
@@ -1784,8 +1801,12 @@ def diamond_reserve(ms_w: float, row_h: float, label_pt: float) -> float:
 
 
 def mdy(d: dt.date) -> str:
-    """``9/1/26`` — the compact US form the operator's own lists use."""
-    return f"{d.month}/{d.day}/{d.year % 100:02d}"
+    """``9/1/26`` — the compact US form the operator's own lists use: two digits for a year of
+    2000-2099, FOUR for every other year (``3/1/1975``, ``3/1/0026``; LODESTAR 2.7, debt B — a
+    two-digit label of another century read as a 20yy date: ``3/1/26`` for the year 26)."""
+    if 2000 <= d.year <= 2099:
+        return f"{d.month}/{d.day}/{d.year % 100:02d}"
+    return f"{d.month}/{d.day}/{d.year:04d}"
 
 
 def slide_label(name: str, start: dt.date, finish: dt.date, *, runs: bool = False) -> str:
@@ -3385,15 +3406,6 @@ def progress_x(part: float, a: float, b: float, drawn: tuple[float, float]) -> f
     return min(max(a + part * (b - a), drawn[0]), drawn[1])
 
 
-def extras_text(extras: Sequence[tuple[str, str]], fields: Sequence[tuple[str, str]]) -> str:
-    """The extra fields' run a label carries after its whole label (LODESTAR 2.5): `` · <label>
-    <value>`` for each SELECTED field (``fields``: ``(key, label)`` in selection order) that holds
-    a value, a field whose value is ``""`` skipped — values as held, never cut or escaped here
-    (each painter escapes it as it does a name). A field not selected never reaches it (LAW 1)."""
-    held = dict(extras)
-    return "".join(f" \u00b7 {label} {held[key]}" for key, label in fields if held.get(key, ""))
-
-
 def record_complete(
     done: bool, kind: str, status_label: str, legend: Sequence[LegendEntry]
 ) -> bool | None:
@@ -4003,9 +4015,11 @@ def build_layout(
 ) -> Layout:
     """Place every item on the slide. Raises ``ValueError`` with nothing to place.
 
-    ``extra_fields`` are the document's selected extra fields, ``(key, label)`` in selection
-    order (``OnePagerDoc.extra_fields``): each item's values for them follow its whole label
-    (:func:`extras_text`) — nothing of a field not selected. A bar's FINISHED PART is shaded to
+    ``extra_fields`` (``OnePagerDoc.extra_fields``) is accepted and draws NOTHING since LODESTAR
+    2.7 (build 2, item 10 — the operator: added fields go "to the export file in Excel but not
+    ... in PowerPoint or .pdf exports"): no label carries a field's value — the slide, the PDF
+    and the page's preview paint this one layout — and the fields reach the Excel export's
+    tables, the DATA drawer and the record alone. A bar's FINISHED PART is shaded to
     ``progress_x`` (:func:`shade_part`, :func:`shade_shows`, :func:`progress_x`) and the legend
     says so (:data:`PROGRESS_LEGEND`) exactly when some kept item's shading shows.
 
@@ -4299,9 +4313,6 @@ def _timeline(
                         label, impact, extra_w = f"{label} {impact}", "", 0.0
                 else:
                     label = slide_label(it.name, start, finish)
-                # the selected extra fields follow the WHOLE label (a risk carries none)
-                more = "" if risk is not None else extras_text(it.extras, extra_fields)
-                label += more
                 bar: tuple[float, float] | None = None
                 if it.milestone:
                     left, right = xs - ms_half, xs + ms_half
@@ -4320,7 +4331,7 @@ def _timeline(
                 # a BAR draws its dates at its two ends and its name apart (DATE_RUNS) ...
                 spot: LabelSpot | None = None
                 if bar is not None:
-                    name = slide_label(it.name, it.start, it.finish, runs=True) + more
+                    name = slide_label(it.name, it.start, it.finish, runs=True)
                     spot = place_runs(
                         name,
                         mdy(it.start),

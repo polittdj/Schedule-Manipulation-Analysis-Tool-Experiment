@@ -26,13 +26,15 @@ import pytest
 from lodestar_probe import multipart, request
 
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from schedule_forensics.reports import onepager as op
 from web.browser_chrome import chrome_kwargs
 from web.onepager_twin import twin_xlsx
 
 TODAY = dt.date(2026, 9, 30)
 HEAD = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
-#: ``(case, first, last)``: two rows on these dates (ISO cells: ``m/d/yyyy`` reads a two-digit
-#: year as 20yy); the controls 0150 and 2026 were right on the tree before SRC-FIX too
+#: ``(case, first, last)``: two rows on these dates (ISO cells: ``m/d/yyyy`` read a year below 100
+#: as 20yy until LODESTAR 2.7's debt B); the controls 0150 and 2026 were right on the tree before
+#: SRC-FIX too
 SLIDES = [
     ("year-0050", "0050-01-04", "0050-02-26"),
     ("year-0002", "0002-01-01", "0002-02-26"),
@@ -185,3 +187,30 @@ def test_mutation_date_utc_in_the_slides_days_is_named(browser: Any) -> None:
         pytest.raises(AssertionError, match=r"LSSlide.days\(0099-12-01, 0100-02-01\)"),
     ):
         _counts_as_the_calendar(page, "0099-12-01", "0100-02-01")
+
+
+#: ISO dates either side of every edge of the label rule (LODESTAR 2.7, build 2, debt B)
+LABEL_DAYS = (
+    "0002-01-01",
+    "0026-03-01",
+    "0050-02-26",
+    "0100-03-01",
+    "0999-12-31",
+    "1975-03-01",
+    "1999-12-31",
+    "2000-01-01",
+    "2026-09-01",
+    "2099-12-31",
+    "2100-01-01",
+    "9998-12-31",
+)
+
+
+def test_the_slides_moving_caption_writes_the_servers_label(browser: Any) -> None:
+    """``LSSlide.mdy`` (the data-date caption while the slider moves, before the server's layout
+    arrives) writes every date as ``reports.onepager.mdy`` does — four digits outside 2000-2099
+    (debt B; on the tree before it ``0026-03-01`` was ``3/1/26`` on the page and the server)."""
+    with _studio(browser, "0050-01-04", "0050-02-26") as (_state, page):
+        got = page.evaluate("(days) => days.map((d) => LSSlide.mdy(d))", list(LABEL_DAYS))
+        assert got == [op.mdy(dt.date.fromisoformat(d)) for d in LABEL_DAYS]
+        assert got[1] == "3/1/0026" and got[8] == "9/1/26"
