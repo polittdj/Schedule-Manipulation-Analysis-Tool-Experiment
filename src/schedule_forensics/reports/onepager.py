@@ -28,7 +28,8 @@ Dates: the tool never invents one. A hand-typed ``05/2026`` (month only) spans t
 year typed with exactly TWO digits is 2000-2068 for ``00``-``68`` and 1969-1999 for ``69``-``99``,
 in every spelling (``3/1/75`` and ``1-Mar-75`` are both 1975), and any other year token is the year
 it spells (``3/1/0026`` is the year 26, as ``0026-03-01`` is — LODESTAR 2.7, debt B); a label
-(:func:`mdy`) writes four digits for a year outside 2000-2099. An Excel date typed into a
+(:func:`mdy`) writes four digits for a year outside 2000-2068 (verify F7: the pivot's own
+window, so a label reads back as its own date). An Excel date typed into a
 General-formatted cell arrives as its serial (``46310``) and is recognised by range. Anything else
 is a problem row, not a default.
 
@@ -1814,9 +1815,11 @@ def diamond_reserve(ms_w: float, row_h: float, label_pt: float) -> float:
 
 def mdy(d: dt.date) -> str:
     """``9/1/26`` — the compact US form the operator's own lists use: two digits for a year of
-    2000-2099, FOUR for every other year (``3/1/1975``, ``3/1/0026``; LODESTAR 2.7, debt B — a
-    two-digit label of another century read as a 20yy date: ``3/1/26`` for the year 26)."""
-    if 2000 <= d.year <= 2099:
+    2000-2068, FOUR for every other year (``3/1/1975``, ``3/1/0026``, ``3/1/2075``; LODESTAR 2.7,
+    debt B — a two-digit label of another century read as a 20yy date: ``3/1/26`` for the year
+    26). The two-digit window is the pivot's own (:func:`_year`: ``00``-``68`` are 2000-2068), so
+    every label reads back as its own date (verify F7: ``3/1/75`` for 2075 read back as 1975)."""
+    if 2000 <= d.year <= 2068:
         return f"{d.month}/{d.day}/{d.year % 100:02d}"
     return f"{d.month}/{d.day}/{d.year:04d}"
 

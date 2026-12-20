@@ -203,14 +203,20 @@ LABEL_DAYS = (
     "2099-12-31",
     "2100-01-01",
     "9998-12-31",
+    # verify F7: the two-digit window is the pivot's own, 2000-2068
+    "2068-12-31",
+    "2069-01-01",
+    "2075-03-01",
 )
 
 
 def test_the_slides_moving_caption_writes_the_servers_label(browser: Any) -> None:
     """``LSSlide.mdy`` (the data-date caption while the slider moves, before the server's layout
-    arrives) writes every date as ``reports.onepager.mdy`` does — four digits outside 2000-2099
-    (debt B; on the tree before it ``0026-03-01`` was ``3/1/26`` on the page and the server)."""
+    arrives) writes every date as ``reports.onepager.mdy`` does — four digits outside 2000-2068
+    (debt B; on the tree before it ``0026-03-01`` was ``3/1/26`` on the page and the server;
+    verify F7 moved the window's end from 2099 to 2068, Python and JS together)."""
     with _studio(browser, "0050-01-04", "0050-02-26") as (_state, page):
         got = page.evaluate("(days) => days.map((d) => LSSlide.mdy(d))", list(LABEL_DAYS))
         assert got == [op.mdy(dt.date.fromisoformat(d)) for d in LABEL_DAYS]
         assert got[1] == "3/1/0026" and got[8] == "9/1/26"
+        assert got[-3:] == ["12/31/68", "1/1/2069", "3/1/2075"]

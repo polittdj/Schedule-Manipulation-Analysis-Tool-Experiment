@@ -27,6 +27,7 @@ and against the module absent; each mutant turns the tests named in its docstrin
 
 from __future__ import annotations
 
+import datetime as dt
 import gzip
 import json
 import re
@@ -366,12 +367,17 @@ def test_every_reason_class_on_a_tp4_edit() -> None:
     """One TP4 step edited in memory per reason (:data:`schedule_push.REASONS`), each with its
     sentence. v3→v4 UID 15 is started in both files with no FF/SF link ("own"); each edit adds ONE
     fact. LEAD NOTE: the "own" sentence now says "had started by the earlier file" (A188's
-    started-at-PRIOR ruling); the value is the sentence the module writes, re-pinned whole."""
+    started-at-PRIOR ruling); the value is the sentence the module writes, re-pinned whole.
+    FIXER NOTE (verify F2 and F4, lead A189's rulings): two reasons are ADDED, each with its own
+    case — "window" (Hard_File_updated2's UID 14 on its one-block 24-hour calendar, starting at
+    00:00) and "inactive" (v4→v5 UID 24 made inactive); no existing case or sentence changed."""
     v3, v4 = _tp4(3), _tp4(4)
     start15 = re.search(r"<Start>([^<]*)</Start>", v4[slice(*_task_block(v4, 15))]).group(1)  # type: ignore[union-attr]
     cases = {
         "summary-task": (v3, _set(v4, 24, "Summary", "1"), 24),
         "lag": (v3, _link(v4, 24, 22, LinkLag="4800", LagFormat="8"), 24),
+        "window": (*_hard_24h(7), 14),
+        "inactive": (_tp4(4), _set(_tp4(5), 24, "Active", "0"), 24),
         "constraint": (
             v3,
             _set(_set(v4, 15, "ConstraintType", "4"), 15, "ConstraintDate", start15),
@@ -397,6 +403,15 @@ def test_every_reason_class_on_a_tp4_edit() -> None:
             "Not traced: the lag on 1 logic link into it is in a percent, an elapsed or an "
             "unrecognised format, which this program does not convert to working time."
         ),
+        "window": (
+            "Not traced: 1 logic link into it ends between midnight and the project start's time "
+            "of day on a calendar with one working block (a 24-hour calendar, say), where this "
+            "program cannot measure working time."
+        ),
+        "inactive": (
+            "An inactive task: it is not part of the schedule's logic, so no predecessor link is "
+            "traced to it."
+        ),
         "constraint": (
             "A constraint: it carries a Start No Earlier Than constraint dated on its start."
         ),
@@ -421,24 +436,196 @@ def test_every_reason_class_on_a_tp4_edit() -> None:
     }
 
 
+def _status(xml: str, when: str) -> str:
+    """``xml`` with the project's ``<StatusDate>`` set to ``when``."""
+    return re.sub(
+        r"<StatusDate>[^<]*</StatusDate>", f"<StatusDate>{when}</StatusDate>", xml, count=1
+    )
+
+
+def _undriven21(version: int) -> str:
+    """TP4 ``version`` with UID 21's link from 19 given a day-and-a-half lead: nothing drives 21."""
+    return _link(_tp4(version), 21, 19, LinkLag="-7200")
+
+
+def _held21(xml: str, code: str, when: str) -> str:
+    return _set(_set(xml, 21, "ConstraintType", code), 21, "ConstraintDate", when)
+
+
 def test_a_constraint_on_the_status_date_is_a_constraint() -> None:
-    """v3→v4 UID 15 with a Must Start On dated on v4's status date (2026-04-30), not its start."""
-    current = _set(
+    """A start constraint dated on the status date's day holds the start only when NO working
+    time lies between it and the start on the task's calendar (re-verify N1, lead A189's ruling).
+    v4→v5 UID 21, not driven, starting Mon 2026-05-25 08:00, with CURRENT's status date set to
+    Fri 05-22 17:00: a Must Start On (new in CURRENT) at Fri 17:00 holds the start (the next
+    working minute) — "constraint"; the same at Fri 08:00, one working day before the start, holds
+    nothing — "undriven" (it read "constraint" on ``4308620``).
+
+    FIXER NOTE (round 2, the ruling): this case was v3→v4 UID 15 — started 02-09 — with a Must
+    Start On at 04-30 08:00 (v4's status date), pinned "constraint". The ruled rule refutes it:
+    the start lies 57 working days before that constraint, which holds nothing there. It is
+    replaced by the case above and asserted the other way here ("own": started at PRIOR)."""
+    prior, current = _undriven21(4), _status(_undriven21(5), "2026-05-22T17:00:00")
+    evening = _push(prior, _held21(current, "2", "2026-05-22T17:00:00"), 21)
+    assert evening.why == (
+        "A constraint: it carries a Must Start On constraint dated on the status date."
+    )
+    morning = _push(prior, _held21(current, "2", "2026-05-22T08:00:00"), 21)
+    assert (morning.pushed, morning.reason) == ((), "undriven")
+    # the former case: a started task's start weeks before a constraint on the status date
+    started = _set(
         _set(_tp4(4), 15, "ConstraintType", "2"), 15, "ConstraintDate", "2026-04-30T08:00:00"
     )
-    push = _push(_tp4(3), current, 15)
-    assert (
-        push.why == "A constraint: it carries a Must Start On constraint dated on the status date."
+    assert _push(_tp4(3), started, 15).reason == "own"
+
+
+def test_a_status_date_constraint_weeks_before_the_start_is_not_why_it_slipped() -> None:
+    """Re-verify N1 on the files: Hard_File_updated2 → _updated3 UIDs 267 and 403 carry a Start No
+    Earlier Than at the status date (2026-10-12 17:00) but start 6,960 and 2,280 working minutes
+    after it (11-02 13:00, 10-19 15:00): the constraint holds nothing, and their leveling delays
+    (262200 and 90600 tenths) are the file's reason — "leveling". 281, 278, 379 and 384 start at
+    the first working minute after the same constraint (10-13 08:00) — "constraint". All six read
+    "constraint" on ``4308620``."""
+    got = _golden_push(
+        "fuse_hardfile/Hard_File_updated2.mspdi.xml.gz",
+        "fuse_hardfile/Hard_File_updated3.mspdi.xml.gz",
+        [267, 278, 281, 379, 384, 403],
     )
+    assert {u: p.reason for u, p in got.items()} == {
+        267: "leveling",
+        278: "constraint",
+        281: "constraint",
+        379: "constraint",
+        384: "constraint",
+        403: "leveling",
+    }
+
+
+def test_the_same_start_constraint_with_the_start_moved_later_is_a_constraint() -> None:
+    """Re-verify N4. The SAME Start No Earlier Than in both files, the start moved later
+    (v4→v5 UID 21, not driven: 03-25 → 05-25): the constraint is why it moved — "constraint" —
+    whether it is dated on the start or (CURRENT's status date set to Fri 05-22 17:00) at the
+    status date with no working time before the start. Red on the ``start_moved_only_changed``
+    mutant (``moved = changed``: the start's move not counted), which reads both "own"."""
+    prior, current = _undriven21(4), _status(_undriven21(5), "2026-05-22T17:00:00")
+    for when, where in (
+        ("2026-05-25T08:00:00", "its start"),
+        ("2026-05-22T17:00:00", "the status date"),
+    ):
+        push = _push(_held21(prior, "4", when), _held21(current, "4", when), 21)
+        assert (push.reason, push.why) == (
+            "constraint",
+            f"A constraint: it carries a Start No Earlier Than constraint dated on {where}.",
+        )
+
+
+def test_a_start_constraint_with_no_working_time_before_the_start_holds_it_on_any_date() -> None:
+    """Re-verify N8 (lead A189's round-3 ruling): the zero-gap rule holds for ANY Start No Earlier
+    Than / Must Start On date, not only the status date's day, with a sentence of its own. v4→v5
+    UID 21 (not driven; start Mon 05-25 08:00) with CURRENT's status date set to Wed 05-20 17:00:
+    a new SNET at Fri 05-22 17:00 — no working time before the start, not the status date — holds
+    it: "constraint" (it read "undriven", whose sentence says no constraint holds it, on
+    ``66ad7ce``). The same SNET at Fri 08:00 leaves a working day: "undriven". SIGNED: CURRENT's
+    21 starting Fri 05-22 17:00 with the SNET at Sat 05-23 10:00 — no working time between, but
+    the start is BEFORE the date, which holds nothing there: "undriven". Red on the
+    ``n8_statusday`` mutant (the rule kept to the status date's day: the first reads "undriven"),
+    on the ``n8_nogap`` mutant (the zero-gap check dropped: the second reads "constraint") and on
+    the ``n8_unsigned`` mutant (``task.start > when`` dropped: the third reads "constraint")."""
+    prior, current = _undriven21(4), _status(_undriven21(5), "2026-05-20T17:00:00")
+    friday = _push(prior, _held21(current, "4", "2026-05-22T17:00:00"), 21)
+    assert (friday.pushed, friday.reason, friday.why) == (
+        (),
+        "constraint",
+        "A constraint: it carries a Start No Earlier Than constraint dated with no working time "
+        "before its start.",
+    )
+    morning = _push(prior, _held21(current, "4", "2026-05-22T08:00:00"), 21)
+    assert (morning.pushed, morning.reason) == ((), "undriven")
+    early = _moved(current, 21, Start="2026-05-22T17:00:00")
+    after = _push(prior, _held21(early, "4", "2026-05-23T10:00:00"), 21)
+    assert (after.pushed, after.reason) == ((), "undriven")
+
+
+def _undriven14(status: str, constraint: str, **when: str) -> tuple[str, str]:
+    """Hard_File_updated → _updated2 with UID 14 (24-hour calendar 10, ONE block; the project
+    starts at 08:00) given a 100 h lead on its link from 7 in both files, so nothing drives it,
+    and in CURRENT the status date, a new Start No Earlier Than and 14's dates as given."""
+    prior, current = (_link(x, 14, 7, LinkLag=str(-100 * 600), LagFormat="5") for x in _hard_24h(0))
+    current = _moved(_status(current, status), 14, **when)
+    current = _set(_set(current, 14, "ConstraintType", "4"), 14, "ConstraintDate", constraint)
+    return prior, current
+
+
+def test_a_status_day_constraint_is_measured_on_the_tasks_own_calendar() -> None:
+    """Re-verify N7. The working time between a start constraint and the start is measured on the
+    TASK's calendar. UID 14 on its 24-hour calendar (:func:`_undriven14`), the status date Thu
+    10-29 17:00, an SNET at Thu 17:00 and a start at Fri 08:00: 15 working hours lie between them
+    on 14's calendar (none on the project's) — "undriven". Red on the ``n1_projruler`` mutant
+    (the gap measured on ``rulers.project``), which reads "constraint ... dated on the status
+    date"."""
+    push = _push(
+        *_undriven14(
+            "2026-10-29T17:00:00",
+            "2026-10-29T17:00:00",
+            Start="2026-10-30T08:00:00",
+            Finish="2026-11-02T08:00:00",
+        ),
+        14,
+    )
+    assert (push.pushed, push.reason) == ((), "undriven")
+
+
+def test_a_start_constraint_in_the_one_block_window_is_refused_by_name() -> None:
+    """Re-verify N9 (lead A189's round-3 ruling): a start constraint's date, or the task's start,
+    between midnight and the project start's time of day on a one-block calendar is refused by
+    name — "window" — as F2's link ends are, never measured. UID 14 (:func:`_undriven14`), the
+    status date Fri 10-30 17:00, an SNET at Fri 02:00 and a start at Fri 08:00: 6 working hours
+    lie between them, but the ruler reads 02:00 as 08:00 and the gap as 0 — it read "constraint
+    ... dated on the status date" on ``66ad7ce``. And the START in the window: 7 → 14 made
+    finish-to-finish (so no link end is in it), an SNET at Thu 17:00 and a start at Fri 02:00 —
+    the ruler reads 15 hours where 9 lie: "window", never "undriven". Red on the ``n9_nowindow``
+    mutant (the check removed: "constraint", then "undriven"), and each half on its own on
+    ``n9_dateonly`` / ``n9_startonly``. The sentence names the constraint, never a link: no link
+    is counted."""
+    date = _push(
+        *_undriven14(
+            "2026-10-30T17:00:00",
+            "2026-10-30T02:00:00",
+            Start="2026-10-30T08:00:00",
+            Finish="2026-11-02T08:00:00",
+        ),
+        14,
+    )
+    assert (date.pushed, date.reason, date.count, date.why) == (
+        (),
+        "window",
+        0,
+        "Not traced: the date of its Start No Earlier Than constraint or its start falls between "
+        "midnight and the project start's time of day on a calendar with one working block (a "
+        "24-hour calendar, say), where this program cannot measure the working time between "
+        "them.",
+    )
+    prior, current = _undriven14(
+        "2026-10-29T17:00:00",
+        "2026-10-29T17:00:00",
+        Start="2026-10-30T02:00:00",
+        Finish="2026-11-02T08:00:00",
+    )
+    start = _push(_link(prior, 14, 7, Type="0"), _link(current, 14, 7, Type="0"), 14)
+    assert (start.pushed, start.reason, start.count) == ((), "window", 0)
 
 
 def test_the_order_of_the_reasons_is_pinned() -> None:
     """Where two reasons hold, the earlier of :data:`REASONS` is given: the order is the rule's.
     v3→v4 UID 15 with a constraint AND a leveling delay AND summary logic reads "constraint";
-    without the constraint "leveling"; without both "summary"; with none "own"."""
+    without the constraint "leveling"; without both "summary"; with none "own".
+
+    FIXER NOTE (verify F2 / F4, lead A189's rulings): "window" (a refusal, like "lag") and
+    "inactive" are inserted after "lag"; every other reason keeps its order."""
     assert sp.REASONS == (
         "summary-task",
         "lag",
+        "window",
+        "inactive",
         "constraint",
         "leveling",
         "summary",
@@ -491,7 +678,7 @@ def _census(prior: str, current: str) -> tuple[int, dict[str, int]]:
         (
             "fuse_ltf/Large_Test_File.mspdi.xml.gz",
             "fuse_ltf/Large_Test_File2.mspdi.xml.gz",
-            (713, {"pushed": 619, "tie": 18, "logic added": 0, "own": 94}),
+            (713, {"pushed": 618, "tie": 18, "logic added": 0, "leveling": 1, "own": 94}),
         ),
         (
             "fuse_hardfile/Hard_File.mspdi.xml.gz",
@@ -499,11 +686,11 @@ def _census(prior: str, current: str) -> tuple[int, dict[str, int]]:
             (
                 16,
                 {
-                    "pushed": 9,
+                    "pushed": 11,
                     "tie": 0,
                     "logic added": 0,
                     "constraint": 1,
-                    "leveling": 4,
+                    "leveling": 2,
                     "own": 1,
                     "none": 1,
                 },
@@ -524,6 +711,41 @@ def _census(prior: str, current: str) -> tuple[int, dict[str, int]]:
                     "own": 2,
                 },
             ),
+        ),
+        (
+            "fuse_hardfile/Hard_File_updated2.mspdi.xml.gz",
+            "fuse_hardfile/Hard_File_updated3.mspdi.xml.gz",
+            (
+                69,
+                {
+                    "pushed": 58,
+                    "tie": 1,
+                    "logic added": 0,
+                    "constraint": 8,
+                    "leveling": 2,
+                    "own": 1,
+                },
+            ),
+        ),
+        (
+            "project2_5/Project2.mspdi.xml",
+            "project2_5/Project5.mspdi.xml",
+            (
+                101,
+                {
+                    "pushed": 91,
+                    "tie": 3,
+                    "logic added": 3,
+                    "constraint": 3,
+                    "leveling": 6,
+                    "own": 1,
+                },
+            ),
+        ),
+        (
+            "ssi_uid152/Large_Test_File.mspdi.xml.gz",
+            "ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz",
+            (492, {"pushed": 372, "tie": 13, "logic added": 0, "leveling": 7, "own": 113}),
         ),
     ],
 )
@@ -549,7 +771,34 @@ def test_population_counts_by_class(prior: str, current: str, expected: object) 
     53; of the 20 ties at the minimum one is at a day or more, so 19 drive. The started rule then
     takes every started task's FS/SS links out of the judging: 6956, the one minimum below zero,
     is started and reads "own". Red on the threshold, moved-test and started-rule mutants by
-    count."""
+    count.
+
+    FIXER NOTE (verify F1-F4, lead A189's rulings of 2026-12-20; re-pinned ONCE, every move
+    reconciled task by task against 2c8b219 and against the verifier's independent parser and
+    calendar arithmetic, extended to the ruled rule: 0 per-task differences on all five pairs):
+    * LTF → LTF2: pushed 619 → 618, leveling 0 → 1 — UID 5324 (pushed by 5323 before) now names
+      its leveling delay, which GREW; tie 18, own 94 unchanged;
+    * Hard_File → _updated: pushed 9 → 11, leveling 4 → 2 — UIDs 178 and 179, whose delays shrank,
+      are pushed by 147 once the delay is counted (F1); 157 and 386 (delays grown from none) stay
+      "leveling"; constraint 1, own 1, none 1 unchanged;
+    * Hard_File_updated → _updated2: unchanged (88: pushed 83, constraint 1, leveling 1, sequence
+      1, own 2);
+    * Project2 → Project5 (NEW pin; on 2c8b219: pushed 77, tie 3, logic added 3, constraint 3,
+      leveling 20, own 1): pushed 91, leveling 6 — 14 leveled tasks whose delay did not grow are
+      pushed by the predecessor that moved (59, 64, 71, 72, 83, 96, 97, 105, 121, 122, 124, 129,
+      130, 144);
+    * LTF → LTF_Leveled (NEW pin; on 2c8b219: pushed 375, tie 14, constraint 25, leveling 4, own
+      88): pushed 372, tie 13, constraint 0, leveling 7, own 113 — the 25 "constraint" rows held
+      their start at the same SNET in both files (F3: "own"); 5269, 5278 (a tie), 5284 and 5320
+      name their GROWN delay instead of a predecessor; 5282 (delay shrank) is pushed by 6465.
+    No pair moves by "window" (F2) or "inactive" (F4).
+
+    FIXER NOTE (re-verify N1, lead A189's round-2 ruling): Hard_File_updated2 → _updated3 is
+    pinned NEW. On ``4308620``: 69 slipped — pushed 58, tie 1, logic added 0, constraint 10, own 1;
+    now constraint 8, leveling 2 — UIDs 267 and 403, whose Start No Earlier Than at the status
+    date lies 6,960 and 2,280 working minutes before their start, name their leveling delay. A
+    per-task census of all 13 pairs (these six, _updated3 → _updated4_24h and → _updated3_24hr,
+    TP4 v1..v5) against ``4308620`` differs on those two rows and no other; no other pin moves."""
     assert _census(prior, current) == expected
 
 
@@ -558,3 +807,293 @@ def test_one_pass_over_the_links_not_a_trace_per_slip() -> None:
     never calls ``driving_slack`` (a whole trace per target)."""
     source = Path(sp.__file__).read_text(encoding="utf-8")
     assert "driving_slack(" not in source and "_driving_slip" not in source
+
+
+# ── SF links and the network filter (verify F5, 2026-12-20: four mutants survived) ─────────────
+
+
+def _sf_lagged(xml: str, uid: int, pred: int, schedule_xml: str) -> str:
+    """``xml`` with task ``uid``'s link from ``pred`` made SF (Type 2) and its lag set so the
+    link leaves exactly 0 in ``schedule_xml`` (CURRENT): its free time, measured as the module
+    measures it, as the lag."""
+    current = sr.read_mspdi(_link(schedule_xml, uid, pred, Type="2").encode())
+    tasks = {t.uid: t for t in current.tasks}
+    link = next(k for k in current.links if (k.pred, k.succ) == (pred, uid))
+    assert link.kind == "SF"
+    free = link_free(
+        link, Rulers(current).of(tasks[uid]), {uid: _dates(tasks[uid]), pred: _dates(tasks[pred])}
+    )
+    return _link(xml, uid, pred, Type="2", LinkLag=str(free * 10))
+
+
+def test_an_sf_link_is_controlled_by_its_predecessors_start() -> None:
+    """v4→v5 UID 24 with its link from 21 taken off (in both files) and its link from 22 made SF,
+    lagged to leave 0 in CURRENT — so 22 drives it (16 and 23 leave days). An SF link is
+    controlled by its predecessor's START: with PRIOR's 22 starting a week earlier and finishing
+    where CURRENT's does, 22 pushed 24; with PRIOR's 22 finishing a week earlier and starting
+    where CURRENT's does, it did not (its own slip, naming 22). Red on the ``sfend`` mutant (SF
+    controlled by the finish): both answers swap."""
+    v4, v5 = (_unlink(_tp4(v), 24, 21) for v in (4, 5))
+    current = _sf_lagged(v5, 24, 22, v5)
+    prior = _sf_lagged(v4, 24, 22, v5)
+    start_moved = _set(prior, 22, "Start", "2026-04-20T08:00:00")
+    push = _push(start_moved, current, 24)
+    assert (push.pushed, push.reason) == ((22,), "")
+    finish_moved = _set(prior, 22, "Finish", "2026-05-15T17:00:00")
+    push = _push(finish_moved, current, 24)
+    assert (push.pushed, push.reason, push.named) == ((), "own", (22,))
+
+
+def test_a_task_started_in_both_files_is_pushed_through_an_sf_link() -> None:
+    """v3→v4 UID 15, started in BOTH files (Actual Start 02-09), its one link (from 13) made SF in
+    both and lagged to leave 0 in CURRENT, with PRIOR's 13 starting a week earlier: an SF link
+    bears on 15's FINISH, so it is judged though 15's start is history — 13 pushed 15. Red on the
+    ``onfinish`` mutant (SF left out of the links a started task is judged on: "own") and on the
+    ``sfend`` mutant (13's finish did not move)."""
+    v4 = _tp4(4)
+    current = _sf_lagged(v4, 15, 13, v4)
+    prior = _set(_sf_lagged(_tp4(3), 15, 13, v4), 13, "Start", "2026-01-19T08:00:00")
+    push = _push(prior, current, 15)
+    assert (push.pushed, push.reason) == ((13,), "")
+
+
+def test_an_inactive_slipped_task_is_never_pushed() -> None:
+    """v4→v5 UID 24 made inactive in CURRENT, its four links kept (21 still drives it at 0 and
+    moved): an inactive task is not in the schedule's logic, so no link into it is judged and no
+    predecessor is claimed. Red on the ``notinnet`` mutant (the network filter on the slipped
+    task removed: 21 listed)."""
+    push = _push(_tp4(4), _set(_tp4(5), 24, "Active", "0"), 24)
+    assert push.pushed == ()
+
+
+# ── verify F1-F4 (lead A189's rulings, 2026-12-20) ──────────────────────────────────────────────
+
+
+def _golden_push(prior: str, current: str, uids: list[int]) -> dict[int, sp.Push]:
+    return sp.pushes(_read(GOLDEN / prior), _read(GOLDEN / current), uids)
+
+
+def test_a_leveling_delay_counts_in_the_relationship_slack() -> None:
+    """F1. A leveled task's start is its predecessor's controlling end plus the link's lag PLUS
+    its own leveling delay, in the delay's own format (MS Project's placement of a leveled start).
+    Hard_File → _updated UIDs 178 and 179: the only predecessor 147 moved 17 days and, with the
+    elapsed delay (format 8) counted, leaves them 0 — pushed by 147; their delays SHRANK (43200 →
+    23400, 37800 → 14400 tenths of a minute), so the delay is not why they slipped. 157 and 386:
+    a delay that GREW from none — "leveling", though their predecessor moved and drives. Project2
+    → Project5 UID 59: its delay unchanged (100800), predecessor 58 moved 99 days — pushed by 58;
+    UID 124 (delay 504000 → 302400) pushed by 122. Each was "leveling" before (red on 2c8b219)."""
+    hard = _golden_push(
+        "fuse_hardfile/Hard_File.mspdi.xml.gz",
+        "fuse_hardfile/Hard_File_updated.mspdi.xml.gz",
+        [157, 178, 179, 386],
+    )
+    assert {u: p.text or p.reason for u, p in hard.items()} == {
+        157: "leveling",
+        178: "147",
+        179: "147",
+        386: "leveling",
+    }
+    p5 = _golden_push("project2_5/Project2.mspdi.xml", "project2_5/Project5.mspdi.xml", [59, 124])
+    assert {u: p.text or p.reason for u, p in p5.items()} == {59: "58", 124: "122"}
+
+
+def _leveled(xml: str, uid: int, tenths: int, fmt: int) -> str:
+    return _set(_set(xml, uid, "LevelingDelay", str(tenths)), uid, "LevelingDelayFormat", str(fmt))
+
+
+def test_a_leveling_delay_is_counted_in_its_own_format() -> None:
+    """F1, the formats. v4→v5 UID 21 (FS from 19, which moved; FS from 18, which leaves weeks)
+    with CURRENT's 21 starting two working days later (Wed 05-27, its finish two later too).
+    A WORKING delay of two days (9600 tenths, format 7) in both files fills the gap: 19 drives at
+    0 and moved — pushed by 19. An ELAPSED delay of two days (28800, format 8) in both files ends
+    on Sunday 05-24 17:00 (19 finishes Friday 17:00) and leaves the two working days: nothing
+    moved drives it — "leveling". The working delay GROWN from none in PRIOR: "leveling", though
+    19 drives and moved. Red on 2c8b219 (the first read "leveling": no delay was counted)."""
+    current = _set(
+        _set(_tp4(5), 21, "Start", "2026-05-27T08:00:00"), 21, "Finish", "2026-06-16T17:00:00"
+    )
+    working = _push(_leveled(_tp4(4), 21, 9600, 7), _leveled(current, 21, 9600, 7), 21)
+    assert (working.pushed, working.reason) == ((19,), "")
+    elapsed = _push(_leveled(_tp4(4), 21, 28800, 8), _leveled(current, 21, 28800, 8), 21)
+    assert (elapsed.pushed, elapsed.reason) == ((), "leveling")
+    grown = _push(_tp4(4), _leveled(current, 21, 9600, 7), 21)
+    assert (grown.pushed, grown.reason) == ((), "leveling")
+    assert grown.why == "A leveling delay: the file delays it by leveling."
+
+
+def test_a_working_delays_half_minute_is_rounded_up() -> None:
+    """Re-verify N5. A WORKING delay is stored in tenths of a minute and counted rounded half up.
+    The case of :func:`test_a_leveling_delay_is_counted_in_its_own_format` (CURRENT's 21 two
+    working days, 960 minutes, after 19's finish) with 4805 tenths (480.5 minutes, format 7) in
+    both files: 481 minutes counted leave 479 — under one working day, so 19 drives, and it moved:
+    pushed by 19. Rounded down (480) the link would leave exactly a day and 21 read "leveling".
+    Red on the ``workround`` mutant (``tenths // 10``). The year-9999 guard beside it is not
+    reachable from a file MS Project writes (its dates end in 2149): recorded, not tested."""
+    current = _set(
+        _set(_tp4(5), 21, "Start", "2026-05-27T08:00:00"), 21, "Finish", "2026-06-16T17:00:00"
+    )
+    push = _push(_leveled(_tp4(4), 21, 4805, 7), _leveled(current, 21, 4805, 7), 21)
+    assert (push.pushed, push.reason) == ((19,), "")
+
+
+def _hard_24h(lag_hours: int) -> tuple[str, str]:
+    """Hard_File_updated → _updated2 with UID 14 (24-hour calendar 10, one block) given an FS
+    lag of ``lag_hours`` working hours (format 5) from UID 7 in both files, and CURRENT's 14
+    shifted later by that lag: 14 then starts exactly at 7's finish (Thu 17:00) plus the lag."""
+    folder = GOLDEN / "fuse_hardfile"
+    prior, current = (
+        _bytes(folder / f"Hard_File_updated{n}.mspdi.xml.gz").decode("utf-8") for n in ("", "2")
+    )
+
+    def lagged(xml: str, shift: bool) -> str:
+        xml = _link(xml, 14, 7, LinkLag=str(lag_hours * 600), LagFormat="5")
+        if not shift:
+            return xml
+        block = xml[slice(*_task_block(xml, 14))]
+        for tag in ("Start", "Finish"):
+            stored = re.search(rf"<{tag}>([^<]*)</{tag}>", block).group(1)  # type: ignore[union-attr]
+            moved = dt.datetime.fromisoformat(stored) + dt.timedelta(hours=lag_hours)
+            xml = _set(xml, 14, tag, moved.isoformat())
+        return xml
+
+    return lagged(prior, False), lagged(current, True)
+
+
+def test_a_link_end_in_the_one_block_calendars_early_window_is_refused_by_name() -> None:
+    """F2 (the lead's ruling: the engine's ruler is not changed in build 2). On a calendar with
+    ONE block the ruler counts a day's minutes from the project start's time of day (08:00), so
+    an instant between 00:00 and 08:00 is measured wrongly: 14 starting at Fri 00:00 (7's finish
+    Thu 17:00 plus 7 h) has 0 real slack and measured 900 minutes, which read "undriven" on
+    2c8b219. Such a link is now refused by name — "window" — never called undriven. With a 3 h
+    lag (14 at Thu 20:00) nothing falls in the window and 7 pushed 14 as before."""
+    push = _push(*_hard_24h(7), 14)
+    assert (push.pushed, push.reason, push.count) == ((), "window", 1)
+    assert push.why == (
+        "Not traced: 1 logic link into it ends between midnight and the project start's time of "
+        "day on a calendar with one working block (a 24-hour calendar, say), where this program "
+        "cannot measure working time."
+    )
+    assert _push(*_hard_24h(3), 14).pushed == (7,)
+
+
+def _moved(xml: str, uid: int, **when: str) -> str:
+    """``xml`` with task ``uid``'s ``Start`` / ``Finish`` set as given (ISO text)."""
+    for tag, text in when.items():
+        xml = _set(xml, uid, tag, text)
+    return xml
+
+
+def test_an_end_at_exactly_the_project_starts_time_is_measured_not_refused() -> None:
+    """Re-verify N2 (a). The window is [00:00, the project start's time) — 08:00 itself is where
+    the ruler's day begins, so it measures it. Hard_File_updated → _updated2's UID 14 (24-hour
+    calendar, one block) with a 15 h lag from 7 (Thu 17:00) starts at Fri 08:00 exactly: 7 pushed
+    14, never "window". Red on the ``window_le`` mutant (``<`` → ``<=``)."""
+    push = _push(*_hard_24h(15), 14)
+    assert (push.pushed, push.reason) == ((7,), "")
+
+
+def test_a_predecessor_end_in_the_window_is_refused_by_name() -> None:
+    """Re-verify N2 (b). The PREDECESSOR's controlling end in the window is refused too, though
+    the successor's end is not. The 7 h case of :func:`_hard_24h` with CURRENT's 7 finishing at
+    Fri 02:00 (9 h later) and 14 shifted 9 h with it (Fri 09:00): "window", 1 link. Red on the
+    ``window_succonly`` mutant (the predecessor's end not checked), which answers 7."""
+    prior, current = _hard_24h(7)
+    current = _moved(current, 7, Finish="2026-10-30T02:00:00")  # 7 still starts Thu 08:00
+    current = _moved(current, 14, Start="2026-10-30T09:00:00", Finish="2026-11-03T00:00:00")
+    push = _push(prior, current, 14)
+    assert (push.pushed, push.reason, push.count) == ((), "window", 1)
+
+
+def test_an_ff_links_successor_finish_in_the_window_is_refused_by_name() -> None:
+    """Re-verify N2 (c). For an FF (or SF) link the successor end measured is its FINISH. The 7 h
+    case of :func:`_hard_24h` with 7 → 14 made finish-to-finish (Type 0) in both files and
+    CURRENT's 14 starting Fri 10:00 (outside the window) and finishing Sat 02:00 (inside it):
+    "window", 1 link. Red on the ``window_succstart`` mutant (the successor's START measured for
+    every type)."""
+    prior, current = (_link(x, 14, 7, Type="0") for x in _hard_24h(7))
+    current = _moved(current, 14, Start="2026-10-30T10:00:00", Finish="2026-10-31T02:00:00")
+    push = _push(prior, current, 14)
+    assert (push.pushed, push.reason, push.count) == ((), "window", 1)
+
+
+def test_an_fnet_earlier_on_the_finish_day_holds_nothing() -> None:
+    """Re-verify N3. A finish constraint is dated on the finish when its date IS the stored
+    finish, not the same day: v4→v5 UID 21 (not driven; finish Fri 06-12 17:00) with a new
+    Finish No Earlier Than at 06-12 08:00 stays "undriven". Red on the ``fin_datecmp`` mutant
+    (a date-only comparison), which reads "constraint"."""
+    prior, current = _undriven21(4), _undriven21(5)
+    assert _finish_of(current, 21) == "2026-06-12T17:00:00"
+    push = _push(prior, _held21(current, "6", "2026-06-12T08:00:00"), 21)
+    assert (push.pushed, push.reason) == ((), "undriven")
+
+
+def test_a_start_constraint_that_did_not_change_is_not_why_a_task_slipped() -> None:
+    """F3. "constraint" only when the start moved later or the constraint is new or moved, and
+    its date is the new start. LTF → LTF_Leveled UID 1457: start 2025-02-14 08:00 in both files,
+    the same Start No Earlier Than in both, only the finish moved — "own" (it read "constraint"
+    on 2c8b219). v3→v4 UID 15 (started, start unchanged) with the same SNET dated on its start in
+    BOTH files: "own"; the SNET in v4 only (new): "constraint"."""
+    leveled = _golden_push(
+        "ssi_uid152/Large_Test_File.mspdi.xml.gz",
+        "ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz",
+        [1457],
+    )
+    assert leveled[1457].reason == "own"
+    assert leveled[1457].why == (
+        "Its own duration or progress: it carries the same Start No Earlier Than constraint "
+        "dated on its start in both files, the end it holds did not move later, and none of its "
+        "predecessors drives it."
+    )
+    v4 = _tp4(4)
+    start15 = re.search(r"<Start>([^<]*)</Start>", v4[slice(*_task_block(v4, 15))]).group(1)  # type: ignore[union-attr]
+
+    def held(xml: str) -> str:
+        return _set(_set(xml, 15, "ConstraintType", "4"), 15, "ConstraintDate", start15)
+
+    assert _push(held(_tp4(3)), held(v4), 15).reason == "own"
+    assert _push(_tp4(3), held(v4), 15).reason == "constraint"
+    # dated on its start means AT its start: the same day at 13:00 holds nothing (red on a
+    # date-only comparison, the verifier's fourth surviving mutant)
+    noon = _set(_set(v4, 15, "ConstraintType", "4"), 15, "ConstraintDate", "2026-02-09T13:00:00")
+    assert _push(_tp4(3), noon, 15).reason == "own"
+
+
+def test_a_finish_constraint_dated_on_the_finish_is_a_constraint() -> None:
+    """F4. v4→v5 UID 21 not driven (its link from 19 given a day-and-a-half lead) carrying a
+    Finish No Earlier Than or a Must Finish On dated on its stored finish: "constraint", with a
+    sentence of its own; a Finish No Later Than holds nothing there and it stays "undriven".
+    Each read "undriven" on 2c8b219, whose sentence says the file records no constraint."""
+    prior, current = (_link(_tp4(v), 21, 19, LinkLag="-7200") for v in (4, 5))
+    finish21 = _finish_of(_tp4(5), 21)
+    got = {}
+    for code in ("6", "3", "7"):
+        held = _set(_set(current, 21, "ConstraintType", code), 21, "ConstraintDate", finish21)
+        got[code] = _push(prior, held, 21)
+    assert {code: p.reason for code, p in got.items()} == {
+        "6": "constraint",
+        "3": "constraint",
+        "7": "undriven",
+    }
+    assert got["6"].why == (
+        "A constraint: it carries a Finish No Earlier Than constraint dated on its finish."
+    )
+    assert (
+        got["3"].why == "A constraint: it carries a Must Finish On constraint dated on its finish."
+    )
+
+
+def test_an_inactive_slipped_task_is_refused_by_name() -> None:
+    """F4. v4→v5 UID 24 made inactive in CURRENT (its four links kept): never "none" ("no task in
+    the schedule's logic comes before it" is false — four do), but a refusal of its own. It read
+    "none" on 2c8b219."""
+    inactive = _set(_tp4(5), 24, "Active", "0")
+    push = _push(_tp4(4), inactive, 24)
+    assert (push.pushed, push.reason) == ((), "inactive")
+    # before any fact of the task's own: with a new Start No Earlier Than on its start, too
+    start24 = re.search(r"<Start>([^<]*)</Start>", inactive[slice(*_task_block(inactive, 24))])
+    held = _set(_set(inactive, 24, "ConstraintType", "4"), 24, "ConstraintDate", start24.group(1))  # type: ignore[union-attr]
+    assert _push(_tp4(4), held, 24).reason == "inactive"
+    assert push.why == (
+        "An inactive task: it is not part of the schedule's logic, so no predecessor link is "
+        "traced to it."
+    )

@@ -93,6 +93,7 @@ from schedule_forensics.web.lodestar_schedule import (
     LEFT_OUT_CAP,
     MAX_PARTS,
     NO_STOP,
+    STOP_NOT_AFTER,
     STOPPED,
     Part,
     card_line,
@@ -443,6 +444,7 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
 
     stopped = sum(why == STOPPED for _uid, _name, why, _file in named)
     no_stop = sum(why == NO_STOP for _uid, _name, why, _file in named)
+    not_after = sum(why == STOP_NOT_AFTER for _uid, _name, why, _file in named)
     said = []
     if stopped:
         head, them = bars(stopped)
@@ -457,8 +459,16 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
             f"{head} drawn without shading: {each} in progress and the file records no Stop date "
             "for it, so LODESTAR cannot tell how much of the bar is done."
         )
-    if len(named) > stopped + no_stop:
-        head, them = bars(len(named) - stopped - no_stop)
+    if not_after:  # verify F6: the file records a Stop, on or before the Start
+        head, _them = bars(not_after)
+        each = "it is" if not_after == 1 else "each is"
+        said.append(
+            f"{head} drawn without shading: {each} in progress and the Stop date the file "
+            "records for it is not after its Start, so LODESTAR cannot tell how much of the bar "
+            "is done."
+        )
+    if len(named) > stopped + no_stop + not_after:
+        head, them = bars(len(named) - stopped - no_stop - not_after)
         said.append(
             f"{head} drawn without shading: the file's records of the work on {them} could not "
             "be read."
@@ -469,11 +479,14 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
             return "work stopped before the Stop date"
         if why == NO_STOP:
             return "in progress, the file records no Stop date"
+        if why == STOP_NOT_AFTER:
+            return "in progress, the file's Stop date is not after its Start"
         return f"not read: {why}"
 
-    # the stops first, then the bars with no Stop, then the unread — as the sentences
-    rank = {STOPPED: 0, NO_STOP: 1}
-    ordered = sorted(named, key=lambda n: rank.get(n[2], 2))
+    # the stops first, then the bars with no Stop, then a Stop not after the Start, then the
+    # unread — as the sentences
+    rank = {STOPPED: 0, NO_STOP: 1, STOP_NOT_AFTER: 2}
+    ordered = sorted(named, key=lambda n: rank.get(n[2], 3))
     items = [
         " — ".join([f"{file}Unique ID {uid}", *([name] if name else []), reason(why)])
         for uid, name, why, file in ordered[:LEFT_OUT_CAP]
@@ -660,7 +673,10 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
         if doc is not None and words(doc.derived).schedule:
             # a schedule that draws no task yet: what was read and what to choose — never
             # "no list loaded", which would be false (CONTRACT G30)
-            head, line = timeline_waits(doc)
+            several = len(doc.files) >= 2  # item 9: the merged document (verify F8)
+            head, line = timeline_waits(
+                doc, tuple(part.doc for part in timeline_parts(st)) if several else ()
+            )
             return PageModel(
                 "timeline",
                 "unusable",
@@ -669,7 +685,14 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
                 notices=notices,
                 window=win,
                 title=title,
-                cards=((_CARD_IDS["list"], "Choose this schedule's fields"),),
+                cards=(
+                    (
+                        _CARD_IDS["list"],
+                        "Choose these schedules' fields"
+                        if several
+                        else "Choose this schedule's fields",
+                    ),
+                ),
             )
         return PageModel(
             "timeline",

@@ -73,15 +73,21 @@ def test_an_in_progress_task_with_no_stop_is_named_and_nothing_else_moves() -> N
     assert [(uid, w) for uid, _name, w in named] == [(uid, ls.NO_STOP) for uid in IN_PROGRESS]
 
 
-def test_a_stop_not_after_its_start_is_no_stop_too() -> None:
-    """A Stop the file stores ON the task's Start (or before it) gives no span either: the same
-    reason, never a guess."""
+def test_a_stop_not_after_its_start_has_a_reason_of_its_own() -> None:
+    """A Stop the file stores ON the task's Start (or before it) gives no span either — never a
+    guess — but the file DOES record a Stop, so the reason is :data:`ls.STOP_NOT_AFTER`, not
+    :data:`ls.NO_STOP`.
+
+    FIXER NOTE (verify F6, lead A189's ruling): this was
+    ``test_a_stop_not_after_its_start_is_no_stop_too``, asserting ``NO_STOP`` — whose words
+    ("the file records no Stop date") are false of such a file. The cases are kept; the
+    expected reason is the ruled one."""
     (task,) = [t for t in _schedule().tasks if t.uid == 14]
     assert task.start is not None
     for stop in (task.start, task.start.replace(year=task.start.year - 1)):
         held = {**dict(task.values), "std:Stop": stop.isoformat()}
         moved = dataclasses.replace(task, values=tuple(held.items()))
-        assert ls.unshaded_why(moved) == ls.NO_STOP
+        assert ls.unshaded_why(moved) == ls.STOP_NOT_AFTER
 
 
 def _notice(markup: str) -> str:
@@ -122,5 +128,36 @@ def test_the_timeline_page_names_the_three_bars_and_no_export_says_so() -> None:
         s.drop("export.pptx", exported, kind="restore")
         assert s.state.onepager is not None and s.state.onepager.schedule is None
         assert _notice(s.page("timeline").text) == ""
+    finally:
+        s.close()
+
+
+EVM1 = REPO / "tests" / "fixtures" / "golden" / "evm" / "EVM1.mspdi.xml"
+#: The page's words for a Stop the file DOES record, on or before the Start (verify F6).
+STOP_NOT_AFTER_WORDS = (
+    "bar is drawn without shading: it is in progress and the Stop date the file records for it "
+    "is not after its Start, so LODESTAR cannot tell how much of the bar is done."
+)
+
+
+def test_a_stored_stop_not_after_its_start_is_said_as_such() -> None:
+    """Verify F6: EVM1.mspdi.xml — written by MS Project (SaveVersion 14) — stores UID 17's Stop
+    ON its Start (2012-08-14 08:00) at 99 %. Through the real routes the page names the bar, but
+    never says the file records no Stop date (it records one): its own sentence and reason. Red
+    on 2c8b219 ("the file records no Stop date for it")."""
+    s = Server.start()
+    try:
+        s.drop("EVM1.xml", EVM1.read_bytes())
+        s.press(
+            "/onepager/mapping",
+            {"slot": "list", "lane": "std:Outline Level", "include": "std:Active"},
+        )
+        notice = html.unescape(_notice(s.page("timeline").text))
+        assert "records no Stop date" not in notice, notice
+        assert f"1 {STOP_NOT_AFTER_WORDS}" in notice, notice
+        items = re.findall(r"<li>(.*?)</li>", notice, re.S)
+        assert items == [
+            "Unique ID 17 — Task 1 — in progress, the file's Stop date is not after its Start"
+        ]
     finally:
         s.close()

@@ -143,13 +143,18 @@ H_DIGESTS: dict[str, str] = {
     "timeline-A17-far-row-base": "e417c3a63f8ef06e",
     "timeline-A19-far-row-plus-one-inside": "cce70b4514ca1981",
     "timeline-A20-years-40": "6e065b6e3f1eccc5",
-    "timeline-A21-years-60": "c57c177258bf79ac",
+    # verify F7 (lead A189's ruling): a label writes two digits only for 2000-2068, so this
+    # list's labels in 2069-2099 gain two digits and its layout moved; was c57c177258bf79ac.
+    # PROVEN the only cause: with ``mdy``'s old 2000-2099 window patched back in, all four F7
+    # cases here give their old digest exactly (scratchpad ``f7probe2.py``)
+    "timeline-A21-years-60": "d2db76eae44c4f59",
     # debt B (LODESTAR 2.7, build 2): this 90-year list runs 2026-2115 and 2.6 labelled 2102 as
     # "8/2/02" — a label now writes four digits outside 2000-2099 ("8/2/2102"; the scrubber's
-    # caption "1/1/26 to 12/31/2115"), so its labels and layout moved; was cbd4f02f
-    "timeline-A22-years-90": "59bf263a2e6fdc26",
+    # caption "1/1/26 to 12/31/2115"), so its labels and layout moved; was cbd4f02f. Verify F7:
+    # its labels of 2069-2099 gain two digits too; was 59bf263a2e6fdc26
+    "timeline-A22-years-90": "d3fd1a54ebfcc451",
     "compare-A05-years-40": "e4ea86702a19c439",
-    "compare-A06-years-60": "5d4f2c04bf8010a4",
+    "compare-A06-years-60": "b8ecd74c23d46fdf",  # F7 (2069-2099); was 5d4f2c04
     "timeline-A23-links-cross-45": "cd83139b43dffd9b",
     "compare-A07-links-cross-45": "f44ea18c4713206d",
     "compare-A08-log-one-lane-160": "a51f0cecbb6a7d6c",
@@ -160,7 +165,7 @@ H_DIGESTS: dict[str, str] = {
     "timeline-A27-limits-words": "5b6942d0195fb7b7",
     "compare-A17-limits-widest": "d70548c9d0c61ae2",
     "compare-A18-limits-words": "9a2876f7cc814ffe",
-    "timeline-A28-years-44": "2a6566c4293d8a75",
+    "timeline-A28-years-44": "5c3da3cc2390411d",  # F7 (2069 labels); was 2a6566c4
     "compare-A19-years-38": "5a7095759e27442d",
     "schedule-30-tasks-1-lanes-0-extras": "73be1e733ef05c49",
     "schedule-30-tasks-1-lanes-2-extras": "754248d1ce14a7c7",  # item 10; was ef94fae9

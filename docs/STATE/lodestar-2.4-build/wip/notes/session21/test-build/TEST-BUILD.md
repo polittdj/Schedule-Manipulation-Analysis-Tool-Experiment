@@ -70,6 +70,12 @@ Item 9 (a Timeline from several schedules) is **not** in it. It comes in test bu
 | 386 | — | a leveling delay |
 | 387 | 386 | |
 
+**Amended after build 2's verifier (finding F1, lead A189's ruling; this is NOT what test 1's pyz shows).**
+From test build 2 on, a task's leveling delay is counted in the relationship slack, in the delay's own format.
+- **178** and **179** are then pushed by **147**. Their delays shrank, and 147 moved 17 days. Test 1 showed "a leveling delay" for both.
+- **157** and **386** still show "a leveling delay": theirs grew from none.
+- Every other row above is unchanged.
+
 ## The rule item 2 uses, in plain words
 
 For each slipped task (its finish is later in the current file), LODESTAR looks at its **immediate** predecessors in the current file. "Driving" means the predecessors with the least relationship slack, when that is under one working day. "Pushed" means a driving predecessor whose finish (for FS and FF links) or start (for SS and SF links) moved later since the prior file. Every tie is listed.
@@ -83,6 +89,7 @@ When no predecessor qualifies, the "Why" column gives a named reason, never a gu
 - **Item 2 has no independent check yet.** Only its per-link arithmetic is checked, against SSI's own numbers (99 of 99 links). Your Task Path check is the only independent check of the rule.
 - **A restored Compare cannot show what pushed each task.** This means one opened from a LODESTAR PowerPoint, PDF or Excel file. It says by name that the two schedule files are needed again. This is by design, and the export record is unchanged.
 - **Debt A is hard to see from MS Project.** Every task MS Project writes in progress carries a Stop date. Only generator-written XML lacks one, so with your own .mpp files you will probably never see the new notice.
+  - **Corrected after build 2's verifier (finding F6).** The sentence above is wrong. MS Project can write a Stop date that is not after the task's Start. EVM1's Unique ID 17 is one: 99 % complete, with its Stop on its Start. Hard_File_updated3_24hr's and Hard_File_updated4_24h's Unique ID 267 are others. So the notice CAN appear for your own files. In test 1 it said "the file records no Stop date" even for such a task, which is false. From test build 2 on, such a bar gets its own words: "in progress, the file's Stop date is not after its Start".
 - **Debt B changes how some list dates read.** A two-digit year 69–99 now reads as 19xx in every spelling. This also changes POLARIS²'s One-Pager, which shares the reader.
 - **The cap on added fields is still 6.** Its messages now say "Excel columns".
 

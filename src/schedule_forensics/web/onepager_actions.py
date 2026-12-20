@@ -116,6 +116,7 @@ from schedule_forensics.web.onepager_common import (
     status_words,
     timeline_source,
     unstated_files,
+    unstated_restored,
 )
 from schedule_forensics.web.onepager_compare import (
     change_log_doc,
@@ -390,8 +391,16 @@ def _cleared_words(st: OnePagerSession, page: str) -> str:
             "or the computer's date where it has none."
         )
     if not compare and unstated_files(st):
-        # a Timeline of several schedules, one with no status date (LODESTAR 2.7, item 9)
-        return f"Data date cleared — the red line is drawn at {status_words(st, page)}."
+        # a Timeline of several schedules, one with no status date (LODESTAR 2.7, item 9); a
+        # restored record's: the schedules themselves are needed again (verify F9)
+        again, restored = "", unstated_restored(st)
+        if restored:  # re-verify N6: the restored ones, a live file added or not
+            again = (
+                " Load the schedule itself to use it."
+                if len(restored) == 1
+                else " Load the schedules themselves to use them."
+            )
+        return f"Data date cleared — the red line is drawn at {status_words(st, page)}.{again}"
     if status_unrecorded(here):
         return (
             "Data date cleared — the red line is drawn at the computer's date: the restored file "

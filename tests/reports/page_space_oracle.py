@@ -629,14 +629,16 @@ def _ink(baseline: float, pt: float) -> tuple[float, float]:
 
 def _mdy(iso: Any) -> str | None:
     """An ISO date as the slide writes one — ``9/1/26``: the month and the day unpadded, a
-    two-digit year (ADR-0545, D4) for 2000-2099 and FOUR digits for any other year (LODESTAR
-    2.7, build 2, debt B: the operator's rule — ``8/2/2102``, ``3/1/1975``, ``3/1/0026``) — or
-    ``None`` for anything that is not a date. Written here from the rule, never the product's."""
+    two-digit year (ADR-0545, D4) for 2000-2068 and FOUR digits for any other year (LODESTAR
+    2.7, build 2, debt B: the operator's rule — ``8/2/2102``, ``3/1/1975``, ``3/1/0026``; verify
+    F7, lead A189's ruling: the two-digit window is the 1969-2068 pivot's own, so ``3/1/2075``) —
+    or ``None`` for anything that is not a date. Written here from the rule, never the
+    product's. FIXER NOTE (F7): the window's end moved from 2099 to 2068 with the rule."""
     try:
         day = dt.date.fromisoformat(str(iso))
     except ValueError:
         return None
-    year = f"{day.year % 100:02d}" if 2000 <= day.year <= 2099 else f"{day.year:04d}"
+    year = f"{day.year % 100:02d}" if 2000 <= day.year <= 2068 else f"{day.year:04d}"
     return f"{day.month}/{day.day}/{year}"
 
 

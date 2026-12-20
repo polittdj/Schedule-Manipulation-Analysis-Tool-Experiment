@@ -495,10 +495,11 @@
     var p = a.split("-"), q = b.split("-");
     return (utcDay(+q[0], +q[1] - 1, +q[2]) - utcDay(+p[0], +p[1] - 1, +p[2])) / 86400000;
   }
-  // reports.onepager.mdy's twin: two digits for 2000-2099, four for any other year (2.7, debt B)
+  // reports.onepager.mdy's twin: two digits for 2000-2068 (the pivot's own window), four for any
+  // other year (2.7, debt B; verify F7)
   function mdy(iso) {
     var p = iso.split("-"), y = +p[0];
-    return (+p[1]) + "/" + (+p[2]) + "/" + (y >= 2000 && y <= 2099 ? p[0].slice(2) : p[0]);
+    return (+p[1]) + "/" + (+p[2]) + "/" + (y >= 2000 && y <= 2068 ? p[0].slice(2) : p[0]);
   }
   function moveDataDate(ctx, iso) {
     if (!ctx) return;

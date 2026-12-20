@@ -456,10 +456,31 @@ def slot_line(doc: OnePagerDoc) -> str:
     )
 
 
-def timeline_waits(doc: OnePagerDoc) -> tuple[str, str]:
+def timeline_waits(doc: OnePagerDoc, parts: Sequence[OnePagerDoc] = ()) -> tuple[str, str]:
     """``(takeaway, its line)`` — plain text — of a schedule's document that draws no task: why,
     in the document's own words (what to choose, that no task is flagged, or that every flagged
-    task is left out), and what was read — never that no list is loaded: one is."""
+    task is left out), and what was read — never that no list is loaded: one is.
+
+    On a Timeline of SEVERAL schedules (``doc.files``: two or more; ``parts`` their documents,
+    in order) it names every file and says how many schedules — and, while each part holds its
+    schedule, how many tasks they have between them — never "<a> + <b> is a schedule" (verify
+    F8: the merged document holds no schedule of its own)."""
+    if len(doc.files) >= 2:
+        names = list(doc.files)
+        series = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+        held = [part.schedule for part in parts]
+        tasks = (
+            sum(len(schedule.tasks) for schedule in held if schedule is not None)
+            if held and all(schedule is not None for schedule in held)
+            else None
+        )
+        count = "" if tasks is None else f" of {tasks:,} task{'' if tasks == 1 else 's'}"
+        return (
+            nothing_drawn(doc),
+            f"{series} are {len(names)} schedules{count}. The slide draws the tasks the shared "
+            "include flag marks in every file, each in the swimlane the shared swimlane field "
+            "names, with the start and finish dates its schedule stores.",
+        )
     read = (
         f"{doc.source} is a schedule"
         if doc.schedule is None
@@ -1186,12 +1207,16 @@ def _stored_dates(task: SchedTask) -> tuple[dt.date, dt.date]:
 #: task whose segments the reader WITHHELD is told by the reader's own reason instead
 #: (``SchedTask.segments_withheld``, one of ``schedule_read.SEGMENTS_WITHHELD``).
 STOPPED = "its recorded work stops for a working day or more before its done point"
-#: Why a task IN PROGRESS is drawn without shading when its file records no Stop date — or a Stop
-#: that is not after its Start (LODESTAR 2.7, build 2, debt A; REVIEW-B N2; the operator's ruling
-#: of 2026-12-20: name it, no shading, no invented number). Ruling 24 shades to the Stop and
-#: nothing else: no span is derived (a percent of the duration is not where MS Project's progress
-#: bar ends). Fixed words, nothing of the file (LAW 1); the page names it, like :data:`STOPPED`.
+#: Why a task IN PROGRESS is drawn without shading when its file records no Stop date (LODESTAR
+#: 2.7, build 2, debt A; REVIEW-B N2; the operator's ruling of 2026-12-20: name it, no shading, no
+#: invented number). Ruling 24 shades to the Stop and nothing else: no span is derived (a percent
+#: of the duration is not where MS Project's progress bar ends). Fixed words, nothing of the file
+#: (LAW 1); the page names it, like :data:`STOPPED`.
 NO_STOP = "it is in progress and the file records no Stop date"
+#: ...and when the file DOES record a Stop, on or before the task's Start (verify F6: MS Project
+#: writes one — EVM1's UID 17, 99 % with its Stop on its Start): the same unshaded bar, said as
+#: what the file records.
+STOP_NOT_AFTER = "it is in progress and the Stop date the file records is not after its Start"
 
 
 def unshaded_why(task: SchedTask) -> str:
@@ -1210,10 +1235,14 @@ def unshaded_why(task: SchedTask) -> str:
     An IN-PROGRESS task — not a summary, not a milestone, more than 0 % and less than 100 % —
     whose file stores no Stop, or a Stop not after its Start, has no shading to lose: it was
     never shaded (:func:`_shading`'s LAW 2 ``None``) and the page said nothing of it until
-    LODESTAR 2.7. It answers :data:`NO_STOP` (debt A), and its done part stays ``None``."""
+    LODESTAR 2.7. It answers :data:`NO_STOP` (debt A) — :data:`STOP_NOT_AFTER` where the file
+    stores a Stop that is not after the Start (verify F6) — and its done part stays ``None``."""
     shading = _shading(task)
     if shading is None:
-        return NO_STOP if _in_progress_without_stop(task) else ""
+        if not _in_progress_without_stop(task):
+            return ""
+        stop = _parse_datetime(value(task, "std:Stop") or None)
+        return NO_STOP if stop is None or task.start is None else STOP_NOT_AFTER
     if task.segments_withheld:
         return task.segments_withheld
     done = shading[1]
@@ -1236,10 +1265,10 @@ def unshaded_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, st
     """``(Unique ID, name, why)`` of each item of ``doc`` whose ``key`` is in ``keys`` — the
     items a slide DRAWS — that :func:`unshaded_why` leaves without shading: for the PAGE only,
     and only while the document holds its schedule (``()`` after a restore: the reasons need the
-    file again), exactly as :func:`left_out_named`. ``why`` is :data:`STOPPED`, :data:`NO_STOP`
-    or the reader's reason; the name is the one the file stores, ``""`` when it stores none — a
-    drawn task's, whose name is on the slide already. An item not drawn is neither named nor
-    counted."""
+    file again), exactly as :func:`left_out_named`. ``why`` is :data:`STOPPED`, :data:`NO_STOP`,
+    :data:`STOP_NOT_AFTER` or the reader's reason; the name is the one the file stores, ``""``
+    when it stores none — a drawn task's, whose name is on the slide already. An item not drawn
+    is neither named nor counted."""
     if doc.schedule is None:
         return ()
     drawn = set(keys)

@@ -2769,12 +2769,19 @@ def _trim(number: Decimal) -> str:
 
 
 def _show_date(raw: str) -> str:
+    """A stored date as a slide, an Excel column and the DATA drawer show it: ``onepager.mdy``'s
+    form and window — two digits for 2000-2068 only, four for every other year — so a cell re-read
+    as a list (``onepager.parse_date``) is its own date (lead A189's round-2 ruling: ``3/1/75``
+    for 2075 read back as 1975); ``""`` before the first real year, the text as stored when it is
+    no date."""
     parsed = _parse_iso(raw)
     if parsed is None:
         return raw
     if parsed.year < _MIN_REAL_YEAR:
         return ""
-    return f"{parsed.month}/{parsed.day}/{parsed.year % 100:02d}"
+    if 2000 <= parsed.year <= 2068:
+        return f"{parsed.month}/{parsed.day}/{parsed.year % 100:02d}"
+    return f"{parsed.month}/{parsed.day}/{parsed.year:04d}"
 
 
 def _shown_day(schedule: Schedule) -> int:

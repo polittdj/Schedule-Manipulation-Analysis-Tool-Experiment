@@ -8,7 +8,9 @@ rules (``reports.onepager.parse_date`` and ``mdy``):
 2. every two-digit year, in every spelling, reads 00-68 as 2000-2068 and 69-99 as 1969-1999
    (``3/1/75`` was 2075 while ``1-Mar-75`` was 1975);
 3. ``mdy`` — every m/d/yy label on the slide, the page and the exports — writes FOUR digits for a
-   year outside 2000-2099 (``3/1/0026``, ``3/1/1975``, ``3/1/0100``); 2000-2099 keep two.
+   year outside 2000-2068 (``3/1/0026``, ``3/1/1975``, ``3/1/0100``, ``3/1/2075``); 2000-2068 keep
+   two (verify F7, lead A189's ruling: the pivot's own window, so a label reads back as itself —
+   until then 2000-2099 kept two, and ``3/1/75`` for 2075 read back as 1975).
 
 ``parse_date`` is shared with POLARIS² (its One-Pager list and risk register, the date window and
 the data date): the same rules reach it.
@@ -95,13 +97,20 @@ def test_every_spelling_reads_the_year_by_the_three_rules(spelling: str, token: 
         (dt.date(1999, 12, 31), "12/31/1999"),
         (dt.date(2000, 1, 1), "1/1/00"),
         (dt.date(2026, 9, 1), "9/1/26"),
-        (dt.date(2099, 12, 31), "12/31/99"),
+        (dt.date(2068, 12, 31), "12/31/68"),
+        (dt.date(2069, 1, 1), "1/1/2069"),
+        (dt.date(2075, 3, 1), "3/1/2075"),
+        (dt.date(2099, 12, 31), "12/31/2099"),
         (dt.date(2100, 1, 1), "1/1/2100"),
         (dt.date(9998, 12, 31), "12/31/9998"),
     ],
 )
-def test_a_label_writes_four_digits_outside_2000_to_2099(day: dt.date, label: str) -> None:
-    """Rule 3 at its edges: two digits for 2000-2099 exactly, four everywhere else."""
+def test_a_label_writes_four_digits_outside_2000_to_2068(day: dt.date, label: str) -> None:
+    """Rule 3 at its edges: two digits for 2000-2068 exactly, four everywhere else.
+
+    FIXER NOTE (verify F7): was ``..._outside_2000_to_2099`` with 2099-12-31 labelled
+    ``12/31/99``; the 2099 case is kept and now expects ``12/31/2099``, and the edges 2068 /
+    2069 and the verifier's 2075 are added."""
     assert op.mdy(day) == label
 
 
@@ -109,3 +118,16 @@ def test_a_range_reads_each_end_by_the_same_rules() -> None:
     """A range cell (``A - B``) reads each end as a date of its own: the rules hold at both."""
     assert op.parse_span("3/1/75 - 3/1/0075") == (dt.date(1975, 3, 1), dt.date(75, 3, 1))
     assert op.parse_span("1-Mar-69 - 3/1/68") == (dt.date(1969, 3, 1), dt.date(2068, 3, 1))
+
+
+def test_every_label_reads_back_as_its_own_date() -> None:
+    """Verify F7: a label is read back by the program's own rules — typed as a data date, a list
+    cell or a POLARIS² risk date — so ``parse_date(mdy(d))`` must be ``d`` for every year 1-9998.
+    Two digits only for the pivot's own window, 2000-2068; four for every other year. Red on
+    2c8b219 for 2069-2099 (``3/1/75`` labelled 2075 and read back as 1975)."""
+    wrong = [
+        year
+        for year in range(1, 9999)
+        if op.parse_date(op.mdy(dt.date(year, 3, 1))) != (dt.date(year, 3, 1),) * 2
+    ]
+    assert wrong == []
