@@ -348,6 +348,14 @@ class SchedTask:
     duration_formats: tuple[tuple[str, str], ...] = ()
     segments: tuple[tuple[dt.datetime, dt.datetime], ...] = ()
     segments_withheld: str = ""
+    #: LODESTAR 2.7: the task's ``<LevelingDelay>`` as the file stores it — tenths of a minute,
+    #: ``0`` when it stores none — and its ``<LevelingDelayFormat>`` code (``None`` when absent or
+    #: not a whole number; 8 is elapsed days). Read for ONE use: the "leveling delay" reason a
+    #: slipped task's driving predecessors give (:mod:`.schedule_push`). Never a field: not in
+    #: :attr:`values`, never offered, never shown as a number (premise P13: as a field it would be
+    #: offered on 16 of 29 files and an elapsed delay shown in working days).
+    leveling_delay: int = 0
+    leveling_delay_format: int | None = None
 
 
 @dataclass(frozen=True)
@@ -2351,6 +2359,7 @@ def _read_task(
     # the fields no number here is built on, which the product reads (and refuses) all the same
     for tag in _TASK_WHOLE_NUMBERS:
         _int(element, tag, where)
+    leveling = _int(element, "LevelingDelay", where) or 0  # a reason's fact, never a field
     slack = _int(element, "TotalSlack", where)
     if slack is not None and _tenths_as_float(slack) is None:
         raise ScheduleError(f"{where} carries a <TotalSlack> too large to be read.")
@@ -2426,6 +2435,8 @@ def _read_task(
         wbs=text("WBS") or "",
         values=tuple(values),
         duration_formats=tuple(formats),
+        leveling_delay=leveling,
+        leveling_delay_format=_lenient_int(element, "LevelingDelayFormat"),
     )
 
 

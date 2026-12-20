@@ -176,14 +176,17 @@ def _derived(source: str, finish: dt.date) -> OnePagerDoc:
 
 
 def test_a_schedule_pair_names_each_sides_file_without_a_row_column() -> None:
-    """A pair of SCHEDULES: its tables carry no row column (CONTRACT G34), and still end with the
-    two file columns, filled."""
+    """A pair of SCHEDULES: its tables carry no row column (CONTRACT G34), and carry the two file
+    columns, filled — followed, since LODESTAR 2.7 (item 2), by the two push columns that END a
+    pair of schedules' tables: every older column keeps its letter."""
     prior = _derived("Oct.mpp", dt.date(2027, 3, 20))
     current = _derived("Nov.mpp", dt.date(2027, 3, 30))
     doc = oc.compare_onepager_docs(prior, current)
     rows = _table(oc.compare_tableset(doc), "Compared items")
-    assert "Prior row" not in rows.headers and rows.headers[-2:] == oc.SCHEDULE_HEADERS == FILES
-    assert [r[-2:] for r in rows.rows] == [("Oct.mpp", "Nov.mpp")] * 2
+    assert "Prior row" not in rows.headers and rows.headers[-4:-2] == oc.SCHEDULE_HEADERS == FILES
+    assert rows.headers[-2:] == oc.PUSH_HEADERS == ("Pushed by (Unique ID)", "Why")
+    assert rows.headers[:-2] == tuple(h for h in OLD_COMPARED if "row" not in h) + FILES
+    assert [r[-4:-2] for r in rows.rows] == [("Oct.mpp", "Nov.mpp")] * 2
 
 
 # ── the DATA drawer ───────────────────────────────────────────────────────────────────────────

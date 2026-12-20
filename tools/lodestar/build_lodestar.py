@@ -55,6 +55,8 @@ MODULES: tuple[str, ...] = (
     # LODESTAR 2.5: the schedule core — the MSPDI reader and the driving-slack replica (std-lib)
     "schedule_forensics/reports/schedule_read.py",
     "schedule_forensics/reports/schedule_slack.py",
+    # LODESTAR 2.7: what pushed a slipped task, from the two schedules' logic (std-lib)
+    "schedule_forensics/reports/schedule_push.py",
     "schedule_forensics/reports/session_payload.py",
     "schedule_forensics/reports/xlsx.py",
     "schedule_forensics/reports/xlsx_read.py",

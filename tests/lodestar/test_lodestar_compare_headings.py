@@ -65,20 +65,24 @@ def srv() -> Any:
     s.close()
 
 
-#: LODESTAR 2.6 (the operator's request of 2026-12-18): every compared table ENDS with the file
-#: each side is in — after the extras this module reads, which were the last columns before
+#: LODESTAR 2.6 (the operator's request of 2026-12-18): every compared table carries the file
+#: each side is in after the extras this module reads, which were the last columns before; and
+#: LODESTAR 2.7 (item 2): a pair of SCHEDULES' table — every pair here — then ENDS with what
+#: pushed each slipped task (appended after the files)
 FILES = ["Prior schedule", "Current schedule"]
+PUSHED = ["Pushed by (Unique ID)", "Why"]
 
 
 def _before_files(heads: list[str]) -> list[str]:
-    """``heads`` without the two file columns that end them — asserted there, never assumed."""
-    assert heads[-2:] == FILES, heads[-4:]
-    return heads[:-2]
+    """``heads`` without the file columns and the two push columns that end them — asserted
+    there, never assumed."""
+    assert heads[-4:] == [*FILES, *PUSHED], heads[-6:]
+    return heads[:-4]
 
 
 def drawer_heads(s: Server) -> list[str]:
     """The Compare page's DATA drawer's column headings, as the page writes them — up to the two
-    file columns that end them (:func:`_before_files`)."""
+    file columns and the two push columns that end them (:func:`_before_files`)."""
     text = request(s.port, "GET", "/onepager-compare", timeout=60).text
     drawer = text[text.index("<caption>Compared") :]
     drawer = drawer[: drawer.index("</table>")]
@@ -87,7 +91,7 @@ def drawer_heads(s: Server) -> list[str]:
 
 def workbook_heads(s: Server) -> list[str]:
     """The Compare workbook's compared sheet's heading row (first row of sheet 1) — up to the two
-    file columns that end it (:func:`_before_files`)."""
+    file columns and the two push columns that end it (:func:`_before_files`)."""
     book = s.export("xlsx", "compare")
     with zipfile.ZipFile(io.BytesIO(book)) as z:
         sheet = z.read("xl/worksheets/sheet1.xml").decode()

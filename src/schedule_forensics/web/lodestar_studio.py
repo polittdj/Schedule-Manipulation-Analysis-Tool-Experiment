@@ -57,8 +57,10 @@ from schedule_forensics.reports.onepager import (
     words,
 )
 from schedule_forensics.reports.onepager_compare import (
+    PUSH_HEADERS,
     SCHEDULE_HEADERS,
     SLACK_HEADERS,
+    SLIPPED,
     CompareDoc,
     CompareLayout,
     CompareRow,
@@ -67,12 +69,15 @@ from schedule_forensics.reports.onepager_compare import (
     compare_layout_json,
     extras_headers,
     has_slack,
+    push_cells,
     same_slack_day,
     slack_day_note,
     split_problems,
+    traces_pushes,
 )
 from schedule_forensics.reports.onepager_links import LINK_NAMES, LINK_TYPES, MAX_LINKS, Link
 from schedule_forensics.reports.onepager_risks import PROB_NAMES, RiskDoc
+from schedule_forensics.reports.schedule_push import NOT_SCHEDULES
 from schedule_forensics.reports.schedule_read import MAX_EXTRAS, MAX_SCHEDULE_BYTES, FieldMapping
 from schedule_forensics.reports.schedule_slack import (
     MINUS,
@@ -1289,9 +1294,12 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
         cdoc, _omitted = onepager_compare_view(st)
         if cdoc is None:
             return ""
+        full = change_log_doc(st) or cdoc
+        # LODESTAR 2.7 (item 2): what pushed each slipped task, traced ONCE for both tables
+        pushed = push_cells(cdoc, full)
         return (
             "<div class=ls-data id=lsData hidden>"
-            f"{_compare_rows(cdoc)}{_change_log(change_log_doc(st) or cdoc, cdoc)}"
+            f"{_compare_rows(cdoc, pushed)}{_change_log(full, cdoc, pushed)}"
             f"{_risk_rows(st, model.window)}</div>"
         )
     view, _omitted = onepager_view(st)
@@ -1375,7 +1383,17 @@ def _files(cdoc: CompareDoc, prior: bool, current: bool) -> str:
     return _td(cdoc.prior_source if prior else "—") + _td(cdoc.current_source if current else "—")
 
 
-def _compare_rows(cdoc: CompareDoc) -> str:
+def _pushed(traced: bool, pushed: dict[str, tuple[str, str]], status: str, uid: str) -> str:
+    """The two cells a pair of schedules' row ends with (LODESTAR 2.7, item 2:
+    :data:`PUSH_HEADERS`): the Unique IDs that pushed a SLIPPED task and, where none did, why —
+    an em dash where a cell has nothing to say; nothing at all for a pair with a list in it."""
+    if not traced:
+        return ""
+    cells = pushed.get(uid, ("", "")) if status == SLIPPED else ("", "")
+    return "".join(_td(cell or "—") for cell in cells)
+
+
+def _compare_rows(cdoc: CompareDoc, pushed: dict[str, tuple[str, str]] | None = None) -> str:
     """The compared rows as one table — with each row's Unique ID and what a matched task was
     called, and which swimlane it sat under, in the prior list when the lists carry ids.
 
@@ -1388,6 +1406,8 @@ def _compare_rows(cdoc: CompareDoc) -> str:
     keep_current = words(cdoc.current_derived).row_column
     slack = has_slack(cdoc)
     fields = cdoc.extra_fields
+    traced = traces_pushes(cdoc)
+    pushed = push_cells(cdoc) if pushed is None else pushed
 
     def tail(r: CompareRow) -> str:
         cells = (
@@ -1402,6 +1422,7 @@ def _compare_rows(cdoc: CompareDoc) -> str:
             cells
             + "".join(_td(was.get(key) or "—") + _td(now.get(key) or "—") for key, _label in fields)
             + _files(cdoc, r.in_prior, r.in_current)
+            + _pushed(traced, pushed, r.status, r.uid)
         )
 
     rows = "".join(
@@ -1453,6 +1474,7 @@ def _compare_rows(cdoc: CompareDoc) -> str:
             *(SLACK_HEADERS if slack else ()),
             *extras_headers(fields, cdoc.prior_extra_fields),
             *SCHEDULE_HEADERS,
+            *(PUSH_HEADERS if traced else ()),
         )
     )
     more = (
@@ -1481,7 +1503,14 @@ def _compare_rows(cdoc: CompareDoc) -> str:
         )
         + ("; then each selected field, prior and current" if fields else "")
         + "; then the file each side is in"
+        + (
+            "; then, for a slipped task, the Unique IDs of the predecessors that pushed it — or why "
+            "none did"
+            if traced
+            else ""
+        )
         + (f". {note}" if note else "")
+        + ("" if traced else f". {NOT_SCHEDULES}")
     )
     return (
         '<table class="ls-table ls-table-wide">'
@@ -1492,14 +1521,21 @@ def _compare_rows(cdoc: CompareDoc) -> str:
     )
 
 
-def _change_log(full: CompareDoc, view: CompareDoc) -> str:
+def _change_log(
+    full: CompareDoc, view: CompareDoc, pushed: dict[str, tuple[str, str]] | None = None
+) -> str:
     """The CHANGE LOG table of the DATA drawer (ADR-0545) — the same rows the Polaris² page
     and the Excel export's "Change log" sheet list (``onepager_compare.change_log_rows``):
     ``full``'s, the comparison of the whole lists. ``view`` is the date window's part of it —
     read only to say, in the caption, how many entries the window keeps off the slide."""
     ids, entries = change_log_rows(full)
     # the same entries, for the file each side is in (``change_log_rows`` is the page's too)
-    sides = [(e.in_prior, e.in_current) for e in change_log(full)]
+    logged = change_log(full)
+    sides = [(e.in_prior, e.in_current) for e in logged]
+    # LODESTAR 2.7 (item 2): a pair of schedules' entries end with what pushed a slipped task
+    traced = traces_pushes(full)
+    pushed = push_cells(full) if pushed is None else pushed
+    why = [_pushed(traced, pushed, e.status, e.uid) for e in logged]
     scope = change_log_scope(full, view)
     # a side derived from a schedule has no sheet row to name (CONTRACT G34)
     keep_prior = words(full.prior_derived).row_column
@@ -1515,10 +1551,14 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
             + (_td(was, True) if keep_prior else "")
             + (_td(now, True) if keep_current else "")
             + _files(full, *side)
+            + cells
             + "</tr>"
-            for (uid, lane, name, status, text, was, now), side in zip(entries, sides, strict=True)
+            for (uid, lane, name, status, text, was, now), side, cells in zip(
+                entries, sides, why, strict=True
+            )
         )
-        or f"<tr><td colspan={6 + ids + keep_prior + keep_current}>{_e(NO_CHANGES)}</td></tr>"
+        or f"<tr><td colspan={6 + ids + keep_prior + keep_current + 2 * traced}>"
+        f"{_e(NO_CHANGES)}</td></tr>"
     )
     head = "".join(
         f"<th>{h}</th>"
@@ -1531,6 +1571,7 @@ def _change_log(full: CompareDoc, view: CompareDoc) -> str:
             *(("Prior row",) if keep_prior else ()),
             *(("Current row",) if keep_current else ()),
             *SCHEDULE_HEADERS,
+            *(PUSH_HEADERS if traced else ()),
         )
     )
     return (
