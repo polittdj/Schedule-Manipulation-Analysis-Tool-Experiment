@@ -518,6 +518,102 @@ def test_the_same_start_constraint_with_the_start_moved_later_is_a_constraint() 
         )
 
 
+def test_a_start_constraint_with_no_working_time_before_the_start_holds_it_on_any_date() -> None:
+    """Re-verify N8 (lead A189's round-3 ruling): the zero-gap rule holds for ANY Start No Earlier
+    Than / Must Start On date, not only the status date's day, with a sentence of its own. v4→v5
+    UID 21 (not driven; start Mon 05-25 08:00) with CURRENT's status date set to Wed 05-20 17:00:
+    a new SNET at Fri 05-22 17:00 — no working time before the start, not the status date — holds
+    it: "constraint" (it read "undriven", whose sentence says no constraint holds it, on
+    ``66ad7ce``). The same SNET at Fri 08:00 leaves a working day: "undriven". SIGNED: CURRENT's
+    21 starting Fri 05-22 17:00 with the SNET at Sat 05-23 10:00 — no working time between, but
+    the start is BEFORE the date, which holds nothing there: "undriven". Red on the
+    ``n8_statusday`` mutant (the rule kept to the status date's day: the first reads "undriven"),
+    on the ``n8_nogap`` mutant (the zero-gap check dropped: the second reads "constraint") and on
+    the ``n8_unsigned`` mutant (``task.start > when`` dropped: the third reads "constraint")."""
+    prior, current = _undriven21(4), _status(_undriven21(5), "2026-05-20T17:00:00")
+    friday = _push(prior, _held21(current, "4", "2026-05-22T17:00:00"), 21)
+    assert (friday.pushed, friday.reason, friday.why) == (
+        (),
+        "constraint",
+        "A constraint: it carries a Start No Earlier Than constraint dated with no working time "
+        "before its start.",
+    )
+    morning = _push(prior, _held21(current, "4", "2026-05-22T08:00:00"), 21)
+    assert (morning.pushed, morning.reason) == ((), "undriven")
+    early = _moved(current, 21, Start="2026-05-22T17:00:00")
+    after = _push(prior, _held21(early, "4", "2026-05-23T10:00:00"), 21)
+    assert (after.pushed, after.reason) == ((), "undriven")
+
+
+def _undriven14(status: str, constraint: str, **when: str) -> tuple[str, str]:
+    """Hard_File_updated → _updated2 with UID 14 (24-hour calendar 10, ONE block; the project
+    starts at 08:00) given a 100 h lead on its link from 7 in both files, so nothing drives it,
+    and in CURRENT the status date, a new Start No Earlier Than and 14's dates as given."""
+    prior, current = (_link(x, 14, 7, LinkLag=str(-100 * 600), LagFormat="5") for x in _hard_24h(0))
+    current = _moved(_status(current, status), 14, **when)
+    current = _set(_set(current, 14, "ConstraintType", "4"), 14, "ConstraintDate", constraint)
+    return prior, current
+
+
+def test_a_status_day_constraint_is_measured_on_the_tasks_own_calendar() -> None:
+    """Re-verify N7. The working time between a start constraint and the start is measured on the
+    TASK's calendar. UID 14 on its 24-hour calendar (:func:`_undriven14`), the status date Thu
+    10-29 17:00, an SNET at Thu 17:00 and a start at Fri 08:00: 15 working hours lie between them
+    on 14's calendar (none on the project's) — "undriven". Red on the ``n1_projruler`` mutant
+    (the gap measured on ``rulers.project``), which reads "constraint ... dated on the status
+    date"."""
+    push = _push(
+        *_undriven14(
+            "2026-10-29T17:00:00",
+            "2026-10-29T17:00:00",
+            Start="2026-10-30T08:00:00",
+            Finish="2026-11-02T08:00:00",
+        ),
+        14,
+    )
+    assert (push.pushed, push.reason) == ((), "undriven")
+
+
+def test_a_start_constraint_in_the_one_block_window_is_refused_by_name() -> None:
+    """Re-verify N9 (lead A189's round-3 ruling): a start constraint's date, or the task's start,
+    between midnight and the project start's time of day on a one-block calendar is refused by
+    name — "window" — as F2's link ends are, never measured. UID 14 (:func:`_undriven14`), the
+    status date Fri 10-30 17:00, an SNET at Fri 02:00 and a start at Fri 08:00: 6 working hours
+    lie between them, but the ruler reads 02:00 as 08:00 and the gap as 0 — it read "constraint
+    ... dated on the status date" on ``66ad7ce``. And the START in the window: 7 → 14 made
+    finish-to-finish (so no link end is in it), an SNET at Thu 17:00 and a start at Fri 02:00 —
+    the ruler reads 15 hours where 9 lie: "window", never "undriven". Red on the ``n9_nowindow``
+    mutant (the check removed: "constraint", then "undriven"), and each half on its own on
+    ``n9_dateonly`` / ``n9_startonly``. The sentence names the constraint, never a link: no link
+    is counted."""
+    date = _push(
+        *_undriven14(
+            "2026-10-30T17:00:00",
+            "2026-10-30T02:00:00",
+            Start="2026-10-30T08:00:00",
+            Finish="2026-11-02T08:00:00",
+        ),
+        14,
+    )
+    assert (date.pushed, date.reason, date.count, date.why) == (
+        (),
+        "window",
+        0,
+        "Not traced: the date of its Start No Earlier Than constraint or its start falls between "
+        "midnight and the project start's time of day on a calendar with one working block (a "
+        "24-hour calendar, say), where this program cannot measure the working time between "
+        "them.",
+    )
+    prior, current = _undriven14(
+        "2026-10-29T17:00:00",
+        "2026-10-29T17:00:00",
+        Start="2026-10-30T02:00:00",
+        Finish="2026-11-02T08:00:00",
+    )
+    start = _push(_link(prior, 14, 7, Type="0"), _link(current, 14, 7, Type="0"), 14)
+    assert (start.pushed, start.reason, start.count) == ((), "window", 0)
+
+
 def test_the_order_of_the_reasons_is_pinned() -> None:
     """Where two reasons hold, the earlier of :data:`REASONS` is given: the order is the rule's.
     v3→v4 UID 15 with a constraint AND a leveling delay AND summary logic reads "constraint";

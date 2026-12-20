@@ -52,7 +52,10 @@ given). Two REFUSALS come before any link is judged, for there is nothing true t
    one of the links to be judged is measured at falls between midnight and the project start's
    time of day: the ruler counts each day from that time (``schedule_slack._Ruler._contiguous``,
    the engine's own ruler, not changed here: verify F2, lead A189's ruling), so it cannot measure
-   such an end — no minimum can be stated;
+   such an end — no minimum can be stated. Decided again, once no link has qualified and X is
+   active, for a start constraint whose date or X's start falls there where rule 5 would measure
+   the working time between them (re-verify N9, lead A189's round-3 ruling): refused, never
+   measured — its sentence names the constraint, and no link;
 4. ``inactive`` — X is inactive: it is not in the schedule's logic, so no link into it is judged
    (verify F4; decided once no link has qualified, which for an inactive X is always, since none
    is judged — so after the two refusals above, which judge no link of an inactive X either).
@@ -61,12 +64,14 @@ Then, if a link qualifies, its Unique ID is given and no reason. Else the facts 
 about X itself come first, then what cannot be traced, then what the traced logic shows:
 
 5. ``constraint`` — X carries a Start No Earlier Than or Must Start On constraint whose date is
-   X's stored start, or on the status date's day with NO working time on X's calendar between it
-   and X's stored start (re-verify N1, lead A189's ruling: an SNET at the status date's 17:00
-   holds a start at the next working minute, never one weeks later), or a Finish No Earlier Than
-   or Must Finish On whose date is X's stored finish (verify F4) — and the end it holds moved
-   later since PRIOR, or PRIOR does not carry that constraint with that date (verify F3: a
-   constraint that held the same end at the same date in both files is not why X slipped);
+   X's stored start, or before it with NO working time on X's calendar between the two (re-verify
+   N1, lead A189's ruling: an SNET at the status date's 17:00 holds a start at the next working
+   minute, never one weeks later; N8, the round-3 ruling: on ANY date, not only the status
+   date's day, its sentence saying which; signed: a start before the date is never held), or a
+   Finish No Earlier Than or Must Finish On whose date is X's stored finish (verify F4) — and the
+   end it holds moved later since PRIOR, or PRIOR does not carry that constraint with that date
+   (verify F3: a constraint that held the same end at the same date in both files is not why X
+   slipped);
 6. ``leveling`` — X carries a leveling delay (:attr:`~.schedule_read.SchedTask.leveling_delay`)
    and no moved driving link pushed it, or its delay grew since PRIOR (F1);
 7. ``summary`` — logic links into X come from a summary task, which no trace follows (driving
@@ -197,7 +202,12 @@ def reason_sentence(
             "unrecognised format, which this program does not convert to working time."
         ),
         "window": (
-            f"Not traced: {links} into it {'ends' if count == 1 else 'end'} between midnight "
+            f"Not traced: the date of its {detail} constraint or its start falls between "
+            "midnight and the project start's time of day on a calendar with one working block "
+            "(a 24-hour calendar, say), where this program cannot measure the working time "
+            "between them."
+            if detail
+            else f"Not traced: {links} into it {'ends' if count == 1 else 'end'} between midnight "
             "and the project start's time of day on a calendar with one working block (a "
             "24-hour calendar, say), where this program cannot measure working time."
         ),
@@ -274,37 +284,41 @@ def _later(now: dt.datetime | None, then: dt.datetime | None) -> bool:
 
 def _constraint(
     task: SchedTask, earlier: SchedTask | None, status: dt.datetime | None, ruler: _Ruler
-) -> tuple[str, bool]:
+) -> tuple[str, bool, str]:
     """The constraint that holds ``task``, as the phrase its sentence carries — ``""`` when none
-    does: a Must Start On or Start No Earlier Than whose date is the task's stored start, or on
-    the status date's day with no working time on ``ruler`` (the task's calendar) between it and
-    the stored start (re-verify N1); a Must Finish On or Finish No Earlier Than (verify F4) whose
-    date is its stored finish — and whether it can be why the task moved (verify F3): the end it
-    holds moved later since ``earlier`` (PRIOR's task), or PRIOR does not carry the same
-    constraint at the same date (or does not hold the task). A constraint that cannot is the
-    task's own reason's fact, never a "constraint"."""
+    does: a Must Start On or Start No Earlier Than whose date is the task's stored start, or
+    before it with no working time on ``ruler`` (the task's calendar) between the two (re-verify
+    N1 and N8: signed, so a start before the date is never held); a Must Finish On or Finish No
+    Earlier Than (verify F4) whose date is its stored finish — and whether it can be why the task
+    moved (verify F3): the end it holds moved later since ``earlier`` (PRIOR's task), or PRIOR
+    does not carry the same constraint at the same date (or does not hold the task). A constraint
+    that cannot is the task's own reason's fact, never a "constraint". The third value names a
+    start constraint whose working time cannot be measured (re-verify N9): its date or the start
+    falls in ``ruler``'s one-block window (:func:`_in_window`) — refused, never measured."""
     code, _date = _held(task)
     when = _parse_datetime(value(task, "std:Constraint Date") or None)
     if when is None:
-        return "", False
+        return "", False, ""
     changed = earlier is None or _held(earlier) != _held(task)
     start, finish = _START_CONSTRAINTS.get(code), _FINISH_CONSTRAINTS.get(code)
     if start is not None:
         moved = changed or _later(task.start, earlier.start if earlier else None)
         if when == task.start:
-            return f"{start} constraint dated on its start", moved
-        if (
-            status is not None
-            and when.date() == status.date()
-            and task.start is not None
-            and ruler.offset(task.start) - ruler.offset(when) == 0
-        ):
-            return f"{start} constraint dated on the status date", moved
+            return f"{start} constraint dated on its start", moved, ""
+        if task.start is not None and task.start > when:
+            if _in_window(ruler, when) or _in_window(ruler, task.start):
+                return "", False, start
+            if ruler.offset(task.start) - ruler.offset(when) == 0:
+                if status is not None and when.date() == status.date():
+                    return f"{start} constraint dated on the status date", moved, ""
+                return f"{start} constraint dated with no working time before its start", moved, ""
     if finish is not None and when == task.finish:
-        return f"{finish} constraint dated on its finish", changed or _later(
-            task.finish, earlier.finish if earlier else None
+        return (
+            f"{finish} constraint dated on its finish",
+            changed or _later(task.finish, earlier.finish if earlier else None),
+            "",
         )
-    return "", False
+    return "", False, ""
 
 
 def _delay(task: SchedTask) -> tuple[dt.timedelta, int]:
@@ -428,7 +442,9 @@ def _push(
         return Push(uid, pushed=tuple(sorted(pushed)), added=tuple(sorted(added)))
     if not task.active:
         return Push(uid, reason="inactive")
-    held, why = _constraint(task, earlier, status, ruler)
+    held, why, unmeasured_start = _constraint(task, earlier, status, ruler)
+    if unmeasured_start:
+        return Push(uid, reason="window", detail=unmeasured_start)
     if held and why:
         return Push(uid, reason="constraint", detail=held)
     if task.leveling_delay:

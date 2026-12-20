@@ -64,3 +64,18 @@
 - CI run 50594650471 on `2c8b219`: every finished shard's only red is the by-design wheel lockstep; browser job green;
   `test shard (3.13, 1/6)` HUNG in its test step for 2 h+ (3.11's 1/6 passed in normal time). No log until it ends;
   watched on the next run.
+- **Fix round 2** (`0210fe1`..`66ad7ce`): N1-N6 and `_show_date` done red-first; new pin Hard_File_updated2→_updated3
+  (constraint 10→8, leveling 0→2: UIDs 267, 403). 37 of 38 mutants red; guard9999 unreachable (recorded).
+- **Re-verify round 2 on `66ad7ce`:** N1-N6 and `_show_date` FIXED; oracle4 0 per-task diffs on 12 pairs. New, all on
+  CONSTRUCTED inputs only (census: 0 rows in every tracked pair): N7 TEETH (gap measured on the project calendar
+  survives), N8 TEETH + wording (a zero-gap SNET not on the status date reads 'undriven' with a false 'no constraint'
+  sentence), N9 PRODUCT (a constraint date inside the one-block window reads gap 0).
+- **Lead note (ADR-0564 anti-weakening):** `test_a_constraint_on_the_status_date_is_a_constraint`'s old input (v3→v4
+  UID 15, MSO 04-30 08:00 after a 02-09 start) changed from 'constraint' to 'own'. Accepted: the round-2 ruling refutes
+  that pin (the constraint is 57 working days after the start; it cannot hold it).
+- **Lead rulings, round 3:** N9 — a constraint date or start inside the one-block window is refused by name ('window'),
+  as F2's link ends are. N8 — the zero-gap rule holds for ANY SNET/MSO date (a constraint with no working time before
+  the start holds it), with a third sentence form; the on-start and on-status-date sentences stay. N7 — hand case.
+  **Stopping rule set now:** round 3's re-verify covers its diff and the item-2 mutant battery; any further finding that
+  appears only on constructed inputs (0 tracked rows) goes to ADR-0578's disclosed known issues / costed backlog and does
+  not reopen the stage. A finding on a tracked file still reopens it.
