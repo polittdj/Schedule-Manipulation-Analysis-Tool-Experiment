@@ -453,6 +453,10 @@ those fixed defects in earlier "closed" fixes:
 * **A workflow guard that tests "field is non-empty" stops on "None needed".** The round-3 re-verify did not run
   because the fixer wrote prose in lead_ruling_needed. **Lesson:** a stop field needs an explicit empty-or-sentinel
   contract, and the script's check must match it.
+* **A whole-tree census reads docstrings.** The fixers ran tests/reports, tests/lodestar and tests/web/test_onepager*
+  only. CI then found `test_monolith_split_contract`'s markup census red: a docstring quoting `"<a> + <b> is a schedule"`
+  matched its `<a\b` pattern. The fix was to reword the docstring, not to list a non-view module as a view. **Lesson:**
+  any `src/web` edit runs `tests/web/test_monolith_split_contract.py`, which costs 1 s.
 * **A checklist line is a claim too.** The test-2 checklist first named `Hard_File_updated3.mpp` for the Stop-date
   wording. Run through the test pyz's own intake, it showed nothing; the 24-hour file (UID 267) did. Run every line of a
   hand-over checklist on the build you hand over.

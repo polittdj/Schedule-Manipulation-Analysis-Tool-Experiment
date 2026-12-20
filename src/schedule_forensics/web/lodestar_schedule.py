@@ -463,7 +463,7 @@ def timeline_waits(doc: OnePagerDoc, parts: Sequence[OnePagerDoc] = ()) -> tuple
 
     On a Timeline of SEVERAL schedules (``doc.files``: two or more; ``parts`` their documents,
     in order) it names every file and says how many schedules — and, while each part holds its
-    schedule, how many tasks they have between them — never "<a> + <b> is a schedule" (verify
+    schedule, how many tasks they have between them — never "a.xml + b.xml is a schedule" (verify
     F8: the merged document holds no schedule of its own)."""
     if len(doc.files) >= 2:
         names = list(doc.files)
