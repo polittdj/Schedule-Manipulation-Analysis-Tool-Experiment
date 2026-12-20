@@ -5,8 +5,10 @@ LODESTAR is the One-Pager Timeline and the One-Pager Compare as a program of the
 nothing else: no schedule analysis, no Ask-the-AI, no AI of any kind. Its pages are built from the
 SAME shared One-Pager pieces Polaris² serves; this module is only the frame around them, top to
 bottom: the CUI marking bar (compliance chrome — DESIGN-SYSTEM §6), the 56-px header (the mark,
-the two page tabs, the command palette, undo / redo / the change history, the four-view select,
-the marking switch, the guided tour and Quit), the credit strip (who built it and how to reach
+the two page tabs, the command palette, undo / redo, the four-view select, the marking switch and
+Quit), the menu bar (LODESTAR 2.8, item 12: File · Edit · View · Format · Data · Help and their
+panes — the studio's region ``bar``; the change history and the guided tour moved into it), the
+credit strip (who built it and how to reach
 him, the handling & export-control drawer, the keyboard), the work area (the studio's two
 regions, :mod:`schedule_forensics.web.lodestar_studio`), the 32-px status bar (the air-gap chip
 and the credit again) and the marking bar at the foot — plus the overlay shells the studio's
@@ -207,9 +209,6 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> 
             kind="submit",
         )
         + "</form>"
-        + _iconbtn(
-            "history", "Change history", attrs=" data-ls-history aria-pressed=false data-ls-jsonly"
-        )
         + "</div><div class=ls-divider></div>"
         '<div class="ls-view ls-js-only"><div class=aismat-selectwrap>'
         f'<select class="aismat-select aismat-select--sm" data-ls-view aria-label="View">{views}</select>'
@@ -224,7 +223,6 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> 
             attrs=' id=lsMarking title="Switch the marking of the page, PowerPoint, PDF and Excel"',
         )
         + "</form>"
-        + _btn("Tour", variant="ghost", left="map", attrs=" data-ls-tour data-ls-jsonly")
         + '<form action="/quit" method=post class=ls-inline>'
         + _btn(
             "Quit",
@@ -308,9 +306,13 @@ def frame(
     data: str = "",
     scripts: tuple[str, ...] = (),
     page: str = "",
+    bar: str = "",
 ) -> str:
     """One full LODESTAR page: ``work`` (the work area's HTML) in the frame. ``data`` is the
-    page's JSON blocks; ``scripts`` the static scripts loaded at the end of the body."""
+    page's JSON blocks; ``scripts`` the static scripts loaded at the end of the body. ``bar`` is
+    the menu bar and its panes (LODESTAR 2.8, item 12 — the studio's third swapped region), right
+    under the header; a page with none carries the element EMPTY (hidden), so the frame has one
+    shape everywhere."""
     tail = "".join(f'<script src="/static/{s}"></script>' for s in scripts)
     return (
         '<!doctype html><html lang="en" translate="no" class=no-js data-theme=bright><head>'
@@ -321,6 +323,7 @@ def frame(
         "<div class=ls-root id=lsRoot>"
         f"{mark_bar(unclassified, 'top')}"
         f"{header(path, unclassified=unclassified, undo=undo, redo=redo)}"
+        f"<div class=ls-bar id=lsBar>{bar}</div>"
         f"{credit_strip()}"
         f"<div class=ls-work>{work}</div>"
         f"{status_bar()}"

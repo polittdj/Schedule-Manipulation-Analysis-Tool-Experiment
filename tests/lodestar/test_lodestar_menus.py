@@ -179,7 +179,7 @@ def _block(text: str, ident: str, tag: str) -> str:
     for step in re.finditer(rf"<(/?){tag}\b", text[m.start() :]):
         depth += -1 if step.group(1) else 1
         if not depth:
-            return text[m.start() : m.start() + step.end()]
+            return text[m.start() : text.index(">", m.start() + step.end()) + 1]
     raise AssertionError(f"<{tag} id={ident}> is not closed")
 
 
@@ -241,6 +241,7 @@ def test_the_bar_is_a_region_the_script_swaps(page: str) -> None:
     """P9: the state carries ``regions.bar`` — the SAME HTML the page serves in ``#lsBar`` —
     and the script swaps it as it swaps ``main`` and ``rail``."""
     st = session("rich")
+    lodestar_studio.studio_state(st, st.history, page, TODAY, TODAY)  # its one-shot messages
     text = served(st, page)
     state = lodestar_studio.studio_state(st, st.history, page, TODAY, TODAY)
     assert set(state["regions"]) == {"main", "rail", "bar"}
@@ -530,8 +531,10 @@ RAIL_FORMS: dict[tuple[str, str], list[str]] = {
     ("example", "compare"): [],
     ("rich", "timeline"): [],
     ("rich", "compare"): [],
-    ("waiting", "timeline"): ["lsFieldsForm"],
-    ("waiting", "compare"): ["lsSlotPrior", "lsFieldsFormPrior", "lsSlotCurrent"],
+    # the waiting schedule's card WHOLE (``#lsFields*``, as the brief names it): its swimlane and
+    # flag form, and its own "Add an Excel column" form (the card is one element; not split)
+    ("waiting", "timeline"): ["lsFieldsForm", "lsAddForm"],
+    ("waiting", "compare"): ["lsSlotPrior", "lsFieldsFormPrior", "lsAddFormPrior", "lsSlotCurrent"],
     ("mapped", "timeline"): [],
     ("mapped", "compare"): [],
     ("half", "timeline"): [],
