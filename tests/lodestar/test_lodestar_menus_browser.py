@@ -171,3 +171,84 @@ def test_with_scripting_on_a_pane_is_a_dialog_esc_closes_it_and_the_keyboard_goe
             assert tab.evaluate("document.activeElement.getAttribute('data-ls-pane')") == (
                 "lsPaneTitle"
             )
+
+
+# ── the tour (the brief's point 5): every step lands on its control, in a menu or a pane ─────
+
+#: (``checkVisibility``, not ``getClientRects``: a control in a CLOSED ``<details>`` keeps its
+#: boxes in Chromium — measured: the exports' step passed on ``getClientRects`` with the File
+#: menu shut.)
+#: What a step's spotlight must show: the target's box inside the spot (the spot is the target's
+#: box grown by 6 px on each side, ``lodestar_studio.js`` placeTour) — a tolerance of 1 px.
+_TOUR_STEP = """() => {
+  const tour = document.getElementById('lsTour');
+  const step = document.getElementById('lsTourStep').textContent;
+  const title = document.getElementById('lsTourTitle').textContent;
+  const spot = document.getElementById('lsTourSpot').getBoundingClientRect();
+  return {step, title, hidden: tour.hidden, missing: tour.classList.contains('is-missing'),
+          spot: [spot.left, spot.top, spot.right, spot.bottom]};
+}"""
+_TARGET_BOX = """(name) => {
+  const n = [...document.querySelectorAll('[data-tour="' + name + '"]')]
+    .filter(x => x.checkVisibility());
+  if (n.length !== 1) return null;
+  const r = n[0].getBoundingClientRect();
+  return [r.left, r.top, r.right, r.bottom];
+}"""
+_OPENED = (
+    "() => [...document.querySelectorAll('#lsBar details.ls-menu[open], #lsBar .ls-pane')]"
+    ".filter(n => n.tagName === 'DETAILS' || n.getClientRects().length > 0).map(n => n.id)"
+)
+
+
+#: What each step holds open while it shows (typed): the drop zone is in File ▸ Open once a
+#: slide is drawn, the exports are the File menu's own entries, the data date and the marking
+#: switch are always on the page.
+_TOUR_OPENS = {
+    "drop": ["lsPaneOpen"],
+    "title": ["lsPaneTitle"],
+    "datadate": [],
+    "window": ["lsPaneWindow"],
+    "links": ["lsPaneLinks"],
+    "export": ["lsMenuFile"],
+    "marking": [],
+}
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_the_tour_lands_every_step_on_its_control_and_puts_back_what_it_opened(
+    browser: Any, page: str
+) -> None:
+    """Help ▸ Tour on a page that draws a slide: each of the seven steps spotlights its OWN
+    control — visible (the tour opens the pane or the menu that holds it: Title, Date window,
+    Logic links, the drop zone in File ▸ Open, the exports in the File menu) — and none lands on
+    the centred "is-missing" card. Finish leaves no menu and no pane open. Red on B1's head
+    (4c8944d6): the steps whose control sits in a closed pane or menu are "missing"."""
+    from schedule_forensics.web import lodestar_studio as studio
+
+    with _served() as live:
+        _load(live, "example")
+        with _page(browser, live, page, scripting=True) as tab:
+            tab.click("#lsMenuHelp > summary")
+            tab.click("#lsMenuHelp [data-ls-tour]")
+            tab.wait_for_selector("#lsTour:not([hidden])")
+            landed, held = [], []
+            for i, (target, title, _body) in enumerate(studio.TOUR):
+                got = tab.evaluate(_TOUR_STEP)
+                assert (got["step"], got["title"]) == (f"STEP {i + 1} OF 7", title)
+                box = tab.evaluate(_TARGET_BOX, target)
+                spot = got["spot"]
+                inside = box is not None and (
+                    box[0] >= spot[0] - 1
+                    and box[1] >= spot[1] - 1
+                    and box[2] <= spot[2] + 1
+                    and box[3] <= spot[3] + 1
+                )
+                landed.append((target, not got["missing"] and inside))
+                held.append((target, tab.evaluate(_OPENED)))
+                tab.click("[data-ls-tour-next]")
+            assert [t for t, ok in landed if not ok] == [], landed
+            # ... each by opening the ONE pane or menu that holds it (typed), and only that
+            assert held == list(_TOUR_OPENS.items()), held
+            assert tab.is_hidden("#lsTour")
+            assert tab.evaluate(_OPENED) == [], "the tour left a menu or a pane open"

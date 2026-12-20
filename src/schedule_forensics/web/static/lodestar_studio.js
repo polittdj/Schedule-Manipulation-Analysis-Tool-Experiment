@@ -719,10 +719,10 @@
     var mod = ev.metaKey || ev.ctrlKey;
     if (ev.key === "Escape") {
       if (!$("lsPalette").hidden) { closePalette(); return; }
+      if (view.tour) { endTour(); return; } // first: it may hold a menu or a pane open for its step
       if (view.pane) { closePane(true); return; }
       var menu = openMenu();
       if (menu) { closeMenus(); var sm = menu.querySelector("summary"); if (sm) sm.focus(); return; }
-      if (view.tour) { endTour(); return; }
       if (!$("lsFull").hidden) { closeFull(); return; }
       if (view.demo) { stopDemo(); return; }
       if (view.pick.from || view.pick.to) { view.pick.from = view.pick.to = ""; syncPick(); }
@@ -931,22 +931,42 @@
     $("lsTour").hidden = false;
     placeTour();
   }
-  function endTour() { view.tour = null; $("lsTour").hidden = true; }
+  function endTour() { tourShut(); view.tour = null; $("lsTour").hidden = true; }
   function nextTour(d) {
     if (!view.tour) return;
     var n = view.tour.step + d;
     if (n < 0) return;
     if (n >= CFG.tour.length) { endTour(); return; }
+    tourShut();
     view.tour.step = n;
     placeTour();
+  }
+  // a step whose control sits in a closed menu or a pane (LODESTAR 2.8, item 12) opens that menu
+  // or pane for the step, and the next step (or the end) puts it back as it was
+  // (visibleNow: a control in a CLOSED <details> still has boxes in Chromium — its content is only
+  // content-visibility: hidden — so getClientRects alone calls it visible: measured)
+  function visibleNow(n) { return n.checkVisibility ? n.checkVisibility() : n.getClientRects().length > 0; }
+  function tourReveal(target) {
+    if (!target || visibleNow(target)) return;
+    var host = target.closest("#lsBar .ls-pane") || target.closest("#lsBar details.ls-menu");
+    if (!host || !host.id) return;
+    if (host.tagName === "DETAILS") { closeMenus(host); host.open = true; } else markPane(host, true);
+    view.tour.opened = host.id;
+  }
+  function tourShut() {
+    var id = view.tour && view.tour.opened, n = id ? $(id) : null;
+    if (view.tour) view.tour.opened = null;
+    if (!n) return;
+    if (n.tagName === "DETAILS") n.open = false; else if (view.pane !== id) markPane(n, false);
   }
   function placeTour() {
     if (!view.tour) return;
     var step = CFG.tour[view.tour.step], root = $("lsRoot"), tour = $("lsTour");
     var target = D.querySelector('[data-tour="' + step.target + '"]');
+    tourReveal(target);
     if (target && target.scrollIntoView) target.scrollIntoView({ block: "nearest" });
     var rr = root.getBoundingClientRect(), spot = $("lsTourSpot"), card = $("lsTourCard");
-    var missing = !target || !target.getClientRects().length;
+    var missing = !target || !visibleNow(target);
     tour.classList.toggle("is-missing", missing);
     var cardW = 320, cardH = card.offsetHeight || 170, x, y;
     if (missing) {
@@ -1158,10 +1178,10 @@
   D.addEventListener("click", function (ev) {
     var t = ev.target && ev.target.closest ? ev.target : null;
     var inMenu = t ? t.closest("#lsBar details.ls-menu") : null;
-    if (!inMenu) { closeMenus(); return; }
+    if (!inMenu) { if (!t || !t.closest("#lsTour")) closeMenus(); return; } // the tour's own buttons keep its menu
     if (t.closest("summary")) { closeMenus(inMenu); return; } // the one menu being opened
     // an entry chosen: its menu closes once the click has done its work (a form still submits)
-    if (t.closest(".ls-menu-item")) setTimeout(function () { closeMenus(); }, 0);
+    if (t.closest(".ls-menu-item")) setTimeout(function () { closeMenus(view.tour && view.tour.opened ? $(view.tour.opened) : null); }, 0);
   });
   D.addEventListener("keydown", function (ev) {
     var t = ev.target, menu = t && t.closest ? t.closest("#lsBar details.ls-menu") : null;
