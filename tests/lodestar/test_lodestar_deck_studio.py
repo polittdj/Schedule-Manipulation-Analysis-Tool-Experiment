@@ -48,7 +48,8 @@ import test_onepager_deck_exports as dx
 
 from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import onepager as eng
-from schedule_forensics.reports.onepager_compare import compare_layout_json
+from schedule_forensics.reports.onepager_compare import PUSH_HEADERS, compare_layout_json
+from schedule_forensics.reports.schedule_push import NOT_SCHEDULES
 from schedule_forensics.web import lodestar_studio as studio
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_compare as page_compare
@@ -222,6 +223,41 @@ NEW_SLACK = (
 )
 
 
+#: LODESTAR 2.7 (item 2) moves the Compare DATA drawer BY NAME, and nothing else of the state:
+#: a pair with a list in it gains one caption sentence (nothing to trace), and a pair of
+#: schedules gains a caption clause and two columns ending both drawer tables. ``_as_h`` undoes
+#: exactly those, so the census still holds every other byte to H.
+_NOTHING_TRACED = html.escape(f". {NOT_SCHEDULES}")
+_TRACED_CLAUSE = html.escape(
+    "; then, for a slipped task, the Unique IDs of the predecessors that pushed it — or why none "
+    "did"
+)
+_PUSH_HEADS = "".join(f"<th>{html.escape(h)}</th>" for h in PUSH_HEADERS)
+
+
+def _without_item_2(main: str, ident: str) -> str:
+    """``main`` with item 2's drawer moves undone — each asserted present where it belongs."""
+    if "<caption>Compared" not in main:  # no Compare drawer: nothing of item 2's
+        assert _NOTHING_TRACED not in main and _PUSH_HEADS not in main, ident
+        return main
+    if _PUSH_HEADS not in main:  # a pair with a list in it
+        assert main.count(_NOTHING_TRACED) == 1, ident
+        return main.replace(_NOTHING_TRACED, "")
+    assert main.count(_TRACED_CLAUSE) == 1 and main.count(_PUSH_HEADS) == 2, ident
+    main = main.replace(_TRACED_CLAUSE, "")
+    parts = main.split("<table")
+    for at, part in enumerate(parts):
+        if _PUSH_HEADS in part:
+            part = part.replace(_PUSH_HEADS, "")
+            part = re.sub(r"(?:<td[^>]*>(?:(?!</td>).)*</td>){2}</tr>", "</tr>", part, flags=re.S)
+            colspan = re.search(r"<td colspan=(\d+)>", part)
+            if colspan is not None:  # the empty change log's one cell spans the two columns too
+                wide = int(colspan.group(1))
+                part = part.replace(f"<td colspan={wide}>", f"<td colspan={wide - 2}>", 1)
+            parts[at] = part
+    return "<table".join(parts)
+
+
 def _digest(obj: Any) -> str:
     return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[
         :16
@@ -272,6 +308,7 @@ def _as_h(state: dict[str, Any], ident: str) -> dict[str, Any]:
     regions["rail"] = regions["rail"].replace(new_slack, html.escape(H_SLACK))
     assert regions["rail"].count(NEW_FINE) == 1, ident
     regions["rail"] = regions["rail"].replace(NEW_FINE, H_FINE)
+    regions["main"] = _without_item_2(regions["main"], ident)
     out["regions"] = regions
     if ident.startswith(dp.AT_THE_FLOOR_PREFIXES):
         out.pop("layout")
@@ -291,7 +328,8 @@ def _as_h(state: dict[str, Any], ident: str) -> dict[str, Any]:
 def test_a_fitting_list_is_the_old_studio_plus_three_keys() -> None:
     """Every one-slide case of the sample: the three pages keys are there, LAST before the
     regions, and ``null``; with the moves stages Pb and D2e name undone (``_as_h``: the three
-    keys, D2e's fourth — ``source`` — and the two reworded sentences) the state is H's, digest
+    keys, D2e's fourth — ``source`` — and the two reworded sentences), and LODESTAR 2.7 item 2's
+    (the Compare drawer's sentence or push columns: ``_without_item_2``), the state is H's, digest
     for digest — so no other byte moved. The five ``AT_THE_FLOOR`` lists by name: their
     ``layout`` is the deck's page 1 (5.0 pt), which is NOT H's slide. Red at H: the three keys are
     missing; red on 7c0fed12 (before D2e): ``KeyError: 'source'``."""
