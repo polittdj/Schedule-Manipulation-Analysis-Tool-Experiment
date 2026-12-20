@@ -89,6 +89,7 @@ When no predecessor qualifies, the "Why" column gives a named reason, never a gu
 - **Item 2 has no independent check yet.** Only its per-link arithmetic is checked, against SSI's own numbers (99 of 99 links). Your Task Path check is the only independent check of the rule.
 - **A restored Compare cannot show what pushed each task.** This means one opened from a LODESTAR PowerPoint, PDF or Excel file. It says by name that the two schedule files are needed again. This is by design, and the export record is unchanged.
 - **Debt A is hard to see from MS Project.** Every task MS Project writes in progress carries a Stop date. Only generator-written XML lacks one, so with your own .mpp files you will probably never see the new notice.
+  - **Corrected after build 2's verifier (finding F6).** The sentence above is wrong. MS Project can write a Stop date that is not after the task's Start. EVM1's Unique ID 17 is one: 99 % complete, with its Stop on its Start. Hard_File_updated3_24hr's and Hard_File_updated4_24h's Unique ID 267 are others. So the notice CAN appear for your own files. In test 1 it said "the file records no Stop date" even for such a task, which is false. From test build 2 on, such a bar gets its own words: "in progress, the file's Stop date is not after its Start".
 - **Debt B changes how some list dates read.** A two-digit year 69–99 now reads as 19xx in every spelling. This also changes POLARIS²'s One-Pager, which shares the reader.
 - **The cap on added fields is still 6.** Its messages now say "Excel columns".
 
