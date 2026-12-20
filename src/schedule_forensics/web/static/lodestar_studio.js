@@ -1159,6 +1159,7 @@
     var t = ev.target && ev.target.closest ? ev.target : null;
     var inMenu = t ? t.closest("#lsBar details.ls-menu") : null;
     if (!inMenu) { closeMenus(); return; }
+    if (t.closest("summary")) { closeMenus(inMenu); return; } // the one menu being opened
     // an entry chosen: its menu closes once the click has done its work (a form still submits)
     if (t.closest(".ls-menu-item")) setTimeout(function () { closeMenus(); }, 0);
   });
