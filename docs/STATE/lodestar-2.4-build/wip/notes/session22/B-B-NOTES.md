@@ -278,3 +278,22 @@ Took over at `4c8944d6` (B1's head). Same worktree, branch, rules. Scratch:
 - Screenshots (deviceScaleFactor 1): `/home/user/wt/b3s2-logs/shots/` (19 files; script
   `scratchpad/b3s2/shots.py`). Seen by eye: the File menu (bright), the Logic links pane (dark), the
   no-script Date window pane by fragment, print with a pane and a menu open (no bar, two strips).
+
+## The brief's five mutants (red BY NAME)
+Each on a scratch COPY of src (`scratchpad/b3s2/mut5/run.py`; the worktree never mutated), run
+against ONE population: `test_lodestar_menus.py`, `test_lodestar_menus_browser.py`,
+`test_lodestar_studio_api.py`, `test_lodestar_page_hygiene.py`, `test_lodestar_page_hygiene_browser.py`,
+`test_lodestar_server.py`, `test_lodestar_schedule_page.py` (886 tests). CONTROL (no mutation, same
+copy mechanism): 2 red — `test_lodestar_server.py::test_a_mpp_whose_xml_passes_the_cap_is_refused_by_name`
+and `::test_a_real_mpp_through_the_real_route_is_an_unmapped_schedule_of_2126_tasks` (an artefact of
+src living outside the repo: the converter beside it is not found) — so those two are discounted
+below. Logs `b3s2-logs/mut5_<name>.log`.
+| Mutant | Made as | Red by name (beyond the control's 2) |
+|---|---|---|
+| a menu entry dropped | Edit ▸ "Logic links…" removed | 15: `test_each_menu_holds_its_entries_and_none_that_does_not_apply` (2), `test_each_pane_entry_names_a_pane_under_the_bar_that_holds_its_controls` (2), `test_with_scripting_on_the_keyboard_opens_a_menu_and_walks_it[compare]`, the render menu/pane test (8), the render print test (2) |
+| a pane that does not open by fragment | CSS `:target` / `:has(:target)` dropped | 13: `test_an_empty_side_panel_is_hidden_and_the_bar_is_not_printed`, `test_with_scripting_off_each_pane_shows_by_its_fragment_and_only_then` (2), `test_with_scripting_off_a_menu_opens_by_a_click_and_its_entry_opens_the_pane` (2), `test_render_with_scripting_off_a_landed_pane_is_in_view_under_both_marking_bars` (8) |
+| the marking switch moved into a menu | header form `hidden` + a /marking form in File | 6: `test_each_menu_holds_its_entries…` (4), the tour (2). **B1's `test_the_marking_switch_stays_in_the_header_out_of_every_menu` SURVIVED** → strengthened (one /marking form, in the header, nothing of it hidden): now red ×6 on the same mutant. (B1's literal move — the form INTO a menu — was already red.) |
+| a pane's form nested in another form | the Title pane's form inside a `<form action=/quit>` | 20 failed + 374 errors: `test_the_marking_switch_stays_in_the_header_out_of_every_menu` (4, its nested-forms line), the dialog test (2), the tour (2), `test_lodestar_page_hygiene` (3), `test_lodestar_schedule_page` (9 failed; its state fixtures ERROR ×374 — the form reader refuses the page) |
+| the required-field rule inverted | the side panel empty while required, the example once satisfied | 82: `test_the_side_panel_holds_only_required_fields` (12), `test_every_id_of_the_old_header_and_rail_survives_once` (5), `test_every_landing_fragment…` (2), `test_render_the_slide_takes_the_width_the_side_panel_left` (8), `test_the_keyboard_follows_a_card_that_leaves_the_side_panel` (2), hygiene (7 browser, 2 not), `test_lodestar_schedule_page` (39), `test_lodestar_server` (4), `test_lodestar_studio_api::test_with_scripting_off_the_pages_own_forms_do_the_whole_job` |
+Also proven: keepPane-before-focus, landFocus and tourReveal removed → red by name (above); the
+menu-over-pane stacking removed → red by name.
