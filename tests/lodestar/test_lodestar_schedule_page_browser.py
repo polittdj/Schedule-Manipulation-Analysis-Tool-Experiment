@@ -121,6 +121,20 @@ _OPEN_DETAILS = (
     ".forEach(d => { d.open = true; })"
 )
 
+#: PAGE RE-HOMED (LODESTAR 2.8, item 12): with scripting off a control of the menu bar shows
+#: the way the analyst shows it — a pane by its fragment (``:target``, what its menu entry's
+#: link does), a menu entry by its ``<details>`` opened; every other menu is shut first and the
+#: fragment dropped for a control that is in neither (so no menu or pane lies over it). Returns
+#: what it opened.
+_SHOW_HOST = """(el) => {
+  document.querySelectorAll('#lsBar details.ls-menu').forEach(d => { d.open = false; });
+  const pane = el.closest('#lsBar .ls-pane');
+  if (pane) { if (location.hash !== '#' + pane.id) location.hash = pane.id; return pane.id; }
+  if (location.hash) location.hash = '';
+  const m = el.closest('#lsBar details.ls-menu');
+  if (m) { m.open = true; return m.id; }
+  return ''; }"""
+
 # --- 2: the reader held to a browser with scripting OFF ---------------------------------------
 
 _BUTTONS = "button, input[type=submit], input[type=image]"
@@ -192,6 +206,7 @@ def _reader_vs_browser(
             buttons = dom.locator(_BUTTONS)
             assert buttons.count() == len(form.buttons), (form.ident or form.action, j)
             el = buttons.nth(j)
+            el.evaluate(_SHOW_HOST)  # PAGE RE-HOMED (item 12): its menu or pane shown first
             if not el.is_visible():
                 continue
             mine = (typed or {}).get(i, {})
@@ -327,9 +342,24 @@ def test_print_shows_no_page_only_name(browser: Any, scope: Scope, script: bool)
     words = list(PAGE_ONLY)
     with _tab(browser, _url(s, state.page), script=script) as pg:
         pg.evaluate(_OPEN_DETAILS)
-        screen = pg.evaluate(_SHOWN, words)
-        pg.emulate_media(media="print")
-        printed = pg.evaluate(_SHOWN, words)
+        # PAGE RE-HOMED (LODESTAR 2.8, item 12): the left-out names and the target's section are
+        # in panes of the menu bar now (Data ▸ Excel columns…, Data ▸ Driving slack…) — so the
+        # walk is made with NO pane shown and then with EACH pane shown by its fragment (what
+        # its menu entry does), on the screen and under print alike; the words are the union.
+        # Was: one walk, every name in the always-shown rail
+        panes = [""] + pg.eval_on_selector_all("#lsBar .ls-pane", "ns => ns.map(n => n.id)")
+        screen_seen: set[str] = set()
+        printed_seen: set[str] = set()
+        for ident in panes:
+            pg.evaluate("(h) => { location.hash = h; }", ident)
+            pg.evaluate(_OPEN_DETAILS)
+            if ident:
+                assert pg.evaluate(f"() => document.getElementById('{ident}').checkVisibility()")
+            screen_seen.update(pg.evaluate(_SHOWN, words))
+            pg.emulate_media(media="print")
+            printed_seen.update(pg.evaluate(_SHOWN, words))
+            pg.emulate_media(media="screen")
+        screen, printed = sorted(screen_seen), sorted(printed_seen)
     if set(state.slots) & LISTS_LEFT_OUT:
         assert LEFT_NAME in screen, screen
     if state.pair in ("target", "target-on"):

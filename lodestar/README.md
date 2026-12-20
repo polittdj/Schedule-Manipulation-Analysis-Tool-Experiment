@@ -45,11 +45,11 @@ same slides, built from native, editable shapes. It has two pages:
 
 On either page you can draw **logic links**: click an item on the slide and then another (first
 the predecessor, then the successor), drag one item onto another, or pick the two in the **From**
-and **To** lists beside the slide; choose the type (Finish-to-Start by default, or Start-to-Start,
+and **To** lists of **Edit ▸ Logic links…**; choose the type (Finish-to-Start by default, or Start-to-Start,
 Finish-to-Finish, Start-to-Finish) and add the link. Add as many pairs as you need (up to 200).
 Only the links you add are drawn — on the page and in the PowerPoint export.
 
-**Risks (optional).** Drop a risk register on the **Risks** slot of either page — one sheet: **A** the
+**Risks (optional).** Drop a risk register on the **Risks** slot of either page (**Data ▸ Risks…**) — one sheet: **A** the
 swimlane, **B** the risk, **C** the potential impact in days (`30`, `30 d`, `6 wk`, `2 mo`; anything else
 is kept as typed), **D** the probability — High, Medium or Low — and **E** the date of occurrence (with a
 header row the columns may stand in any order; **Download the risk template** has them ready). Each risk
@@ -60,7 +60,7 @@ serves both pages; **Clear risks** removes it.
 
 **Restore a slide.** Every PowerPoint, Excel and PDF LODESTAR exports carries the slide — its lists,
 title, dates, data date, marking, logic links and risks — and every slide of a deck. Drop any of them
-on **Restore a slide** (either page) and the slide comes back as it was exported, on the page it came
+on **Restore a slide** (**File ▸ Restore a slide…**, either page) and the slide comes back as it was exported, on the page it came
 from; the logic links are
 recreated, so nothing starts from scratch. An export opened and re-saved by **PowerPoint** restores
 (verified by the operator in PowerPoint on 2026-10-02). A PowerPoint re-saved by another program
@@ -127,8 +127,8 @@ every row drawn once, nothing left off (a list of 300 rows made 6 slides). Each 
 is drawn over anything else**: a label that fits neither beside nor inside its bar goes on a line
 of its own under it (a label that still carries both dates goes beside its bar or under it, never
 inside it), a long title or subtitle steps down in size and wraps, and the red data-date line is
-broken wherever it would cross a label or a date. A **date window** (**From** and **To** under *Shape the
-slide*; **Show all dates** clears it) leaves the items wholly outside it off the slide, the PowerPoint, the
+broken wherever it would cross a label or a date. A **date window** (**From** and **To** in **Format ▸
+Date window…**; **Show all dates** clears it) leaves the items wholly outside it off the slide, the PowerPoint, the
 DATA drawer and the Excel list, and the page names each one. Every link takes the shortest
 square-cornered route from the predecessor to the successor and is drawn **behind** the bars,
 diamonds, names and dates it passes — so every item stays readable — with its arrowhead and type
@@ -140,13 +140,29 @@ item is on.
 
 Every change redraws the slide at once — no page reload.
 
+* **The menu bar** under the header (LODESTAR 2.8) holds everything that is not required to draw
+  the slide: **File** (open a list or a schedule, add another schedule, load the example, restore a
+  slide, clear, export PowerPoint / Excel / PDF, print, quit), **Edit** (undo, redo, add a task or
+  milestone by hand and remove those, logic links, remove all links), **View** (the four views, full
+  screen, the DATA table, the change history, the session log), **Format** (the title, the date
+  window, the swimlane colours, the "added by hand" mark), **Data** (Excel columns, risks; on
+  Compare, swap and driving slack) and **Help** (the tour, the Show me demonstrations, the keyboard
+  shortcuts, the handling & export-control notice). An entry that does not apply to the page or to
+  what is loaded is not shown. An entry that needs typing or choosing opens a **pane** under the
+  bar; **Esc** or its × closes it. Click a menu or press Enter on it; the arrow keys move in it and
+  to the next menu, and Esc or a click elsewhere closes it.
+* **The side panel** at the left holds only what is still required: the file (or the PRIOR and
+  CURRENT files on Compare) and the example while nothing is drawn, and a schedule's swimlane field
+  and include flag while they are not chosen. Once they are, it is gone and the slide takes the full
+  width; the schedule's card is then in **Data ▸ Excel columns…**.
 * **Undo / Redo** at the top (or Ctrl+Z / Ctrl+Shift+Z — ⌘ on a Mac) step back and forward through
-  your last 60 changes; the **session log** in the side panel names each one.
+  your last 60 changes; the **session log** (**View ▸ Session log…**) names each one.
 * **Ctrl+K** (⌘K) opens the command palette: load a list, load the example, go to a page, export,
   print, show all dates, go back to the file's status date (or the computer's date), switch the
   marking, change the view —
   type a few letters and press Enter.
-* **Tour** walks you through the studio in seven steps; **Show me** plays a short demonstration
+* **Tour** (**Help ▸ Tour**) walks you through the studio in seven steps, opening the menu or pane
+  each step points at; **Show me** plays a short demonstration
   (drawing a link, dragging to link, moving the data date, narrowing the dates, comparing two
   lists) on a copy of your list — or on the example list when none is loaded — and changes
   nothing.
@@ -154,8 +170,8 @@ Every change redraws the slide at once — no page reload.
 * Above the slide: **DATA** shows the list the slide was drawn from — on Compare, the compared rows
   and the **change log** — **Excel** downloads it (the change log is a sheet of its own), and the
   full-screen button shows the slide on its own.
-* **PowerPoint**, **Excel** and **PDF** export the slides — each file carries the slide's record, so
-  it can be dropped back on **Restore a slide**. **Print** prints each slide on a sheet of its own,
+* **File ▸ Export PowerPoint**, **Excel** and **PDF** export the slides — each file carries the slide's
+  record, so it can be dropped back on **Restore a slide**. **File ▸ Print every slide** prints each slide on a sheet of its own,
   between its two marking strips, on any paper and at any scale in Microsoft Edge or Google Chrome;
   another browser — or a browser with scripting switched off — prints ONE sheet with the marking and
   a note that it cannot mark every page. A page with nothing to print (the launch page, or no list
@@ -186,7 +202,9 @@ Every change redraws the slide at once — no page reload.
 
 With scripting switched off in the browser the studio still works as plain forms — load, title,
 dates, data date, links, swap, undo/redo, marking and the exports — and the page reloads after
-each one; the palette, the tour, the demonstrations, dragging and the slider need scripting.
+each one, showing the pane the form was in; a menu opens and closes by a click on its name, and a
+pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
+slider need scripting.
 
 ## What changed in 2.7.0
 
@@ -374,7 +392,8 @@ check beside a task at 100 % complete — and shades the part of a task's bar do
 date, to whole days (the whole bar once the task is complete; a summary's bar never). A task is known
 by its **Unique ID**, and Compare matches two schedules by it: a schedule has no header to set up.
 
-**Driving slack.** With a `.mpp` in both slots of Compare, set a target task to see each task's
+**Driving slack.** With a `.mpp` in both slots of Compare, set a target task (**Data ▸ Driving
+slack…**) to see each task's
 driving slack: how far it can slip before it pushes the target task to the right. Driving slack is
 shown in working days to two decimals, rounded half away from zero, and never as −0.00 — the same
 figure as POLARIS²'s Path Analysis grid (ADR-0554). Against SSI's own trace log (3,181 rows in eleven
