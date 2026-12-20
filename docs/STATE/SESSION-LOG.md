@@ -21705,3 +21705,10 @@ commit, not a rebase. The resolution:
   marking) — both fixed red-first, re-verified; the browser job's 19 Pillow skips fixed with a std-lib PNG reader; the
   visible-marking test wired into `print-marking` with poppler (floor 496). pyproject 1.0.322; wheel + nine installers
   rebuilt (`tests/installer` 76 passed). The operator's test result, CI's final run and the merge: read off PR #762.
+
+## 2026-12-20 — Record: build 1 (PR #762) passed the operator's test and was merged (no ADR; latest ADR-0577)
+
+- **Session A188 (LODESTAR lead for build 2, Opus 5.5).** Recorded what the previous session could not: the operator's
+  PASS on `LODESTAR-2.6.0-test1.zip` (their word, 2026-12-20) and PR #762's squash-merge as `da131f94` (2026-12-20
+  01:46:46Z, head `5dabed1b`, read off the REST API). The PASS covers the pyz at `c04c3a4e`, before the F1 fix. Docs
+  only (HANDOFF "Open at this writing", this entry, one lessons entry); no code, no version change.

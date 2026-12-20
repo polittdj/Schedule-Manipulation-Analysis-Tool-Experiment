@@ -49,9 +49,12 @@ ADR-0564's first-verifier rule (ADR-0577 says why).
 
 ## Open at this writing — read each off the PR, not here
 
-- **The operator's test of `LODESTAR-2.6.0-test1.zip`** (sha256 `1a5cff30…f8547`; its pyz = the tree at `c04c3a4e`,
-  BEFORE the F1 fix and the CI wiring) — the merge gate is their PASS. Not reported when this was written.
-- **CI on PR #762's final head** and the lead's squash-merge (ADR-0564's gates).
+- **RECORDED 2026-12-20 (next lead, build 2):** the operator reported **PASS** on `LODESTAR-2.6.0-test1.zip` (their
+  word, 2026-12-20, in the build-2 session's opening message; it is not on the PR). PR #762 was **squash-merged as
+  `da131f94`** at 2026-12-20 01:46:46Z from head `5dabed1b` (read off the GitHub REST API). Scope of that PASS: the
+  test1 pyz is the tree at `c04c3a4e`, BEFORE the F1 fix (a typed year before 1000) and the CI wiring, so the F1 fix
+  reached `main` without an operator test of its own; CI's run is the only witness for it. Build 2's first test build
+  carries it.
 
 ## Known issues of 2.6.0 (disclosed; README "Limits of 2.6", ADR-0577)
 
