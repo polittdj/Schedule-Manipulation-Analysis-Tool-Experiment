@@ -1038,45 +1038,55 @@ def test_no_schedule_case_carries_an_unselected_value_or_a_left_out_name() -> No
         assert not found, (case.ident, found)
 
 
-# ── A177's R-6: a bar with NO date runs — its old label, then EXACTLY its extras run ───────────
+# ── A177's R-6: a bar with NO date runs — its old label, and (since 2.7) nothing after it ───────
 #
 # S8's two 2-day bars are floored to 3 pt, so neither has room for its dates at its ends: each
-# keeps the old label ``Name (start - finish)``, and LODESTAR 2.5's selected fields follow that
-# WHOLE label. The expected run is the oracle's own (``Expect.extras``, from the case's hand-written
-# ``values``); every label below is written out by hand.
+# keeps the old label ``Name (start - finish)``. LODESTAR 2.5 and 2.6 put the selected fields'
+# run after that WHOLE label; since 2.7 (build 2, item 10 — the operator: added fields go to the
+# Excel export only) the label is the old label ALONE. The 2.6 run is the oracle's own
+# (``pop.extras_expectation``, from the case's hand-written ``values``); every label below is
+# written out by hand.
+#
+# LEAD NOTE (anti-weakening, ADR-0564): these 14 ids were "the old label then EXACTLY its extras
+# run" (R-6). The rule is re-aimed, not dropped: the oracle's R-6 machinery is unchanged and is
+# now handed NO run, so a label must be the old label exactly; the clean test proves the 2.6
+# expectation (the run) is REFUSED on a 2.7 layout, and the twins keep every class — the 2.6
+# label (old label + its run, red by name on 2.7) replaces "the old label without its run" (now
+# the right answer), and the extras before the dates, the dates twice, another item's run and an
+# unselected value are each still named.
 
 DASH = chr(0x2013)
-S8_LABEL = f"Activity 1 (3/2/26 {DASH} 3/4/26) · Stage (Text3) S1 · Phase (Text2) P1"
+S8_LABEL = f"Activity 1 (3/2/26 {DASH} 3/4/26)"
+S8_RUN = " · Stage (Text3) S1 · Phase (Text2) P1"
 S8_TWINS: dict[str, str] = {
     "extras-before-the-dates": (
         f"Activity 1 · Stage (Text3) S1 · Phase (Text2) P1 (3/2/26 {DASH} 3/4/26)"
     ),
-    "the-dates-twice": (
-        f"Activity 1 (3/2/26 {DASH} 3/4/26) (3/2/26 {DASH} 3/4/26)"
-        " · Stage (Text3) S1 · Phase (Text2) P1"
-    ),
+    "the-dates-twice": f"Activity 1 (3/2/26 {DASH} 3/4/26) (3/2/26 {DASH} 3/4/26)",
     "another-items-extras-run": (
         f"Activity 1 (3/2/26 {DASH} 3/4/26) · Stage (Text3) S3-x · Phase (Text2) P3-x"
     ),
     "an-unselected-value-after-the-dates": f"{S8_LABEL} · Owner (Text4) {UNSELECTED}",
-    # the old label ALONE: the selected fields' run DROPPED (D2b-r2v's M6)
-    "the-old-label-without-its-extras-run": f"Activity 1 (3/2/26 {DASH} 3/4/26)",
+    # the 2.5 / 2.6 label: the old label WITH its selected fields' run (item 10 took it off)
+    "the-old-label-with-its-extras-run": f"{S8_LABEL}{S8_RUN}",
 }
 
 
 @pytest.mark.parametrize(
     "ident", ["s8-extras-no-date-runs-timeline", "s8-extras-no-date-runs-compare"]
 )
-def test_a_bar_with_no_date_runs_is_its_old_label_then_exactly_its_extras_run(ident: str) -> None:
-    """The case as drawn is clean, its first bar's label exactly the hand-written one; with no
-    expectation of extras (the oracle before R-6 read every label so) both short bars are named."""
-    layout, expect, _case = _schedule(ident)
+def test_a_bar_with_no_date_runs_is_its_old_label_and_nothing_after_it(ident: str) -> None:
+    """The case as drawn is clean, its first bar's label exactly the hand-written old label; with
+    the 2.6 expectation of extras (each short bar's run after its label) both short bars are
+    named — the run the oracle wants is not on the 2.7 slide."""
+    layout, expect, case = _schedule(ident)
     data = layout_json(layout) if ident.endswith("timeline") else compare_layout_json(layout)
     assert data["items"][0]["label"] == S8_LABEL and not data["items"][0].get("lines")
     assert [bool(it.get("start_label")) for it in data["items"]] == [False, True, False]
-    assert faults(data, expect=expect) == []
-    bare = dataclasses.replace(expect, extras=())
-    assert {(f.kind, f.where) for f in faults(data, expect=bare)} == {
+    assert expect.extras == () and faults(data, expect=expect) == []
+    old = dataclasses.replace(expect, extras=pop.extras_expectation(case, layout))
+    assert len(old.extras) == 3
+    assert {(f.kind, f.where) for f in faults(data, expect=old)} == {
         ("dates_not_once", "item:0"),
         ("dates_not_once", "item:2"),
     }
@@ -1086,12 +1096,12 @@ def test_a_bar_with_no_date_runs_is_its_old_label_then_exactly_its_extras_run(id
 @pytest.mark.parametrize(
     "ident", ["s8-extras-no-date-runs-timeline", "s8-extras-no-date-runs-compare"]
 )
-def test_mutation_a_no_run_label_not_old_label_then_its_extras_is_dates_not_once(
+def test_mutation_a_no_run_label_not_its_old_label_alone_is_dates_not_once(
     ident: str, twin: str
 ) -> None:
-    """R-6's four twins: the extras BEFORE the dates, the dates TWICE, ANOTHER item's extras run,
-    an UNSELECTED field's value after the dates — and a fifth, the old label with its extras run
-    DROPPED — each ``dates_not_once`` on that item, by name."""
+    """R-6's twins, re-aimed by item 10: the extras BEFORE the dates, the dates TWICE, ANOTHER
+    item's extras run, an UNSELECTED field's value after the dates — and the 2.6 label, the old
+    label WITH its selected fields' run — each ``dates_not_once`` on that item, by name."""
     layout, expect, _case = _schedule(ident)
     data = layout_json(layout) if ident.endswith("timeline") else compare_layout_json(layout)
     data["items"][0]["label"] = S8_TWINS[twin]

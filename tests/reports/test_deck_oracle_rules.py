@@ -6,7 +6,8 @@ then counts two rows as one. :mod:`reports.deck_oracle` identifies a drawn item 
 identity in the case — ``(swimlane, name, start, finish, role)`` — and the page oracle's
 ``item_missing`` counts each row. One twin per rule of the class: those that false-faulted or
 missed on the unamended oracle (``slide_pair``, ``task_twice`` / ``task_missing``,
-``split_order``, ``lane_order``'s risk, ``field_not_shown``, the page oracle's ``item_missing``)
+``split_order``, ``lane_order``'s risk, ``field_not_shown`` — ``field_shown`` since
+LODESTAR 2.7 —, the page oracle's ``item_missing``)
 and the two that were sound (``page_fault``'s spelling map, ``link_wrong``'s notes).
 
 R-8 — d.1 yields on the OLD slide's own faults. A list that fits one slide IS the old slide, byte
@@ -316,43 +317,51 @@ def test_a_risk_drawn_in_its_namesakes_swimlane_is_lane_order() -> None:
     assert _run(do._d10_lane_order, right, _expect((rl, rm))) == []
 
 
-# ── R-7: d.14 field_not_shown ─────────────────────────────────────────────────────────────────
+# ── R-7: d.14 field_shown (field_not_shown until LODESTAR 2.7) ──────────────────────────────
+#
+# LEAD NOTE (anti-weakening, ADR-0564): these three twins judged ``field_not_shown`` — each drawn
+# task shows its selected fields' run in its OWN label, two namesakes' runs matched (R-7, R-13
+# OD-2). Item 10 (build 2: added fields go to the Excel export only) INVERTS the rule: a selected
+# run on ANY page is ``field_shown``. Each twin keeps its namesake pair and now asserts the run
+# is named wherever it stands — on its own label, on the other namesake's, on either of two that
+# both hold it — and that labels with no run are clean.
 
 
 def _labelled(row: do.CaseItem, key: str, run: str) -> dict[str, Any]:
     return _bar(row[1], key, row[2], row[3], label=f"{row[1]} (dates){run}")
 
 
-def test_two_namesakes_each_showing_its_own_selected_fields_are_clean() -> None:
+def test_two_namesakes_showing_no_selected_field_are_clean_and_a_run_on_either_is_named() -> None:
     extras = (((L, "Test"), (("Stage", "S-A"),)), ((L, "Test"), (("Stage", "S-B"),)))
-    deck = _deck(_page(_labelled(A, "a", " · Stage S-A"), _labelled(B, "b", " · Stage S-B")))
-    assert _run(do._d14_field_not_shown, deck, _expect((A, B), extras)) == []
-    # ... and a run that NO namesake shows is still named
-    lost = _deck(_page(_labelled(A, "a", " · Stage S-A"), _labelled(B, "b", "")))
-    assert _run(do._d14_field_not_shown, lost, _expect((A, B), extras)) == [
-        "field_not_shown [page 1] 'Test': its own label lacks ' · Stage S-B'"
+    deck = _deck(_page(_labelled(A, "a", ""), _labelled(B, "b", "")))
+    assert _run(do._d14_field_shown, deck, _expect((A, B), extras)) == []
+    # ... and a run that ONE namesake shows (its own, as 2.6 drew it) is named
+    shown = _deck(_page(_labelled(A, "a", ""), _labelled(B, "b", " · Stage S-B")))
+    assert _run(do._d14_field_shown, shown, _expect((A, B), extras)) == [
+        "field_shown [page 1] a selected field's run '· Stage S-B' is shown"
     ]
 
 
-def test_extras_keyed_by_the_whole_identity_tell_two_namesakes_apart() -> None:
-    """With the row's whole identity as the key, the runs SWAPPED between two namesakes are
-    named (a ``(swimlane, name)`` key cannot tell them apart: stated in d.14's docstring)."""
+def test_extras_keyed_by_the_whole_identity_are_named_on_either_namesake() -> None:
+    """Keyed by the row's whole identity: each run shown on its OWN namesake (2.6's answer) and
+    the two runs SWAPPED are named alike — a run is a fault wherever it stands."""
     extras = ((A, (("Stage", "S-A"),)), (B, (("Stage", "S-B"),)))
-    right = _deck(_page(_labelled(A, "a", " · Stage S-A"), _labelled(B, "b", " · Stage S-B")))
-    assert _run(do._d14_field_not_shown, right, _expect((A, B), extras)) == []
-    swapped = _deck(_page(_labelled(A, "a", " · Stage S-B"), _labelled(B, "b", " · Stage S-A")))
-    assert _run(do._d14_field_not_shown, swapped, _expect((A, B), extras)) == [
-        "field_not_shown [page 1] 'Test': its own label lacks ' · Stage S-A'",
-        "field_not_shown [page 1] 'Test': its own label lacks ' · Stage S-B'",
+    want = [
+        "field_shown [page 1] a selected field's run '· Stage S-A' is shown",
+        "field_shown [page 1] a selected field's run '· Stage S-B' is shown",
     ]
+    own = _deck(_page(_labelled(A, "a", " · Stage S-A"), _labelled(B, "b", " · Stage S-B")))
+    assert _run(do._d14_field_shown, own, _expect((A, B), extras)) == want
+    swapped = _deck(_page(_labelled(A, "a", " · Stage S-B"), _labelled(B, "b", " · Stage S-A")))
+    assert _run(do._d14_field_shown, swapped, _expect((A, B), extras)) == want
+    bare = _deck(_page(_labelled(A, "a", ""), _labelled(B, "b", "")))
+    assert _run(do._d14_field_shown, bare, _expect((A, B), extras)) == []
 
 
-def test_d14_matches_namesakes_runs_by_a_maximum_matching_not_first_come() -> None:
-    """A177's R-13 OD-2 (D2b-r2v-r2's ``probes/ma.py``): two namesakes, each keyed by ``(swimlane,
-    name)`` — runs ' · Stage A' and ' · Stage A · Phase B'. Row A shows ' · Stage A · Phase B'
-    (it holds BOTH runs), row B ' · Stage A' (the first only): a correct assignment exists (the
-    first run to B, the second to A). First come, first served gives the first run to A and loses
-    the second — a false ``field_not_shown``. Clean; and with the second run on NO label, named."""
+def test_d14_names_each_field_of_a_namesakes_run_once_per_page() -> None:
+    """A177's R-13 OD-2's two namesakes, each keyed by ``(swimlane, name)`` — runs ' · Stage A'
+    and ' · Stage A · Phase B'. Shown on both labels (2.6's answer) each FIELD's run is named
+    once on the page, whichever label holds it; on neither label, clean."""
     p, q = "Pour", "Ops"
     ta, tb = (q, p, "2026-03-02", "2026-03-06", "row"), (q, p, "2026-05-04", "2026-05-08", "row")
     extras = (((q, p), (("Stage", "A"),)), ((q, p), (("Stage", "A"), ("Phase", "B"))))
@@ -361,15 +370,16 @@ def test_d14_matches_namesakes_runs_by_a_maximum_matching_not_first_come() -> No
         _bar(p, "b", tb[2], tb[3], label="Pour (d) · Stage A"),
         lanes=(q,),
     )
-    assert _run(do._d14_field_not_shown, _deck(both), _expect((ta, tb), extras)) == []
-    lost = _page(
-        _bar(p, "a", ta[2], ta[3], label="Pour (d) · Stage A"),
-        _bar(p, "b", tb[2], tb[3], label="Pour (d) · Stage A"),
+    assert _run(do._d14_field_shown, _deck(both), _expect((ta, tb), extras)) == [
+        "field_shown [page 1] a selected field's run '· Phase B' is shown",
+        "field_shown [page 1] a selected field's run '· Stage A' is shown",
+    ]
+    none = _page(
+        _bar(p, "a", ta[2], ta[3], label="Pour (d)"),
+        _bar(p, "b", tb[2], tb[3], label="Pour (d)"),
         lanes=(q,),
     )
-    assert _run(do._d14_field_not_shown, _deck(lost), _expect((ta, tb), extras)) == [
-        "field_not_shown [page 1] 'Pour': its own label lacks ' · Stage A · Phase B'"
-    ]
+    assert _run(do._d14_field_shown, _deck(none), _expect((ta, tb), extras)) == []
 
 
 # ── R-7: the two rules of the class that were SOUND (their twins, printed) ────────────────────
@@ -924,13 +934,16 @@ def test_the_old_slide_faults_of_every_case_that_fits_one_slide_are_exactly_the_
     print(f"{len(cases)} cases, {len(waiting)} d2b not yet wired; fit one slide {dict(fits)}")
     print("yielded:", yielded)
     # the census itself cannot shrink unseen: P0's 526 population lists that fit (the 648 less
-    # its 122 that do not), D2b's 31 (R-1), 2.3's 22 and this module's 13 schedules (each printed
-    # by the census)
+    # its 122 that do not), D2b's 31 (R-1), 2.3's 22 and this module's 19 schedules (each printed
+    # by the census). PIN MOVED (LODESTAR 2.7, build 2, item 10 — no extras on a label): the
+    # schedules that fit went 13 -> 19 (17 Timeline + 2 Compare, the F3 census of
+    # ``test_onepager_deck_layout``); the six newly fitting are the 120-task schedules with 2 or 6
+    # fields (1 and 3 swimlanes, and 8 with 2) and the 120-task Compare
     assert dict(fits) == {
         "population": 526,
         "d2b": 31,
         "deck23": 22,
-        "schedule": 13,
+        "schedule": 19,
     }
     assert other == {}
     assert yielded == LEDGER
@@ -986,7 +999,13 @@ def test_old_slide_fault_is_never_returned_by_judge() -> None:
     assert [f.kind for f in do.advisories(deck, expect)] == ["old_slide_fault"]
 
 
-# ── R-6: d.1 hands each page its items' extras runs ───────────────────────────────────────────
+# ── R-6: d.1 hands each page NO extras run (LODESTAR 2.7, item 10) ──────────────────────────
+#
+# LEAD NOTE (anti-weakening, ADR-0564): until 2.7 d.1 handed each page its items' extras runs
+# (R-6) and these twins proved a label with its OWN run clean and another's named. Item 10 takes
+# every run off the slide, so d.1 hands none: the twins now prove the old label ALONE is clean,
+# and that the 2.6 label (its own run), another item's run, two namesakes' runs (own or swapped,
+# by either key) and a run neither has are each ``dates_not_once`` on that item.
 
 S8_RUN_1 = (("Stage (Text3)", "S1"), ("Phase (Text2)", "P1"))
 S8_RUN_2 = (("Stage (Text3)", "S2"),)
@@ -1002,8 +1021,9 @@ DASH = chr(0x2013)
 
 @cache
 def _s8_page() -> str:
-    """The OLD seam's slide of D2b's S8 (two 2-day bars with NO date runs, each its old label and
-    then its selected fields; a long bar with its runs) — an input, as JSON text."""
+    """The OLD seam's slide of D2b's S8 (two 2-day bars with NO date runs, each its old label —
+    and until LODESTAR 2.7 then its selected fields; a long bar with its runs) — an input, as
+    JSON text."""
     (case,) = [c for c in pop.schedule_cases() if c.ident == "s8-extras-no-date-runs-timeline"]
     lay, _expect = pop.build_schedule(case)
     return json.dumps(layout_engine.layout_json(lay))
@@ -1020,10 +1040,10 @@ def _s8_deck(
     return deck, replace(_expect(rows, extras), title=str(page["title"]))
 
 
-def test_d1_judges_a_no_run_label_against_its_own_extras_run() -> None:
-    """S8 as one page, extras keyed ``(swimlane, name)`` as ``deck_population`` writes them: clean
-    (before R-6 d.1 handed the page oracle no extras, and both short bars were ``dates_not_once``);
-    ANOTHER item's run on item 0 is that page's ``dates_not_once``."""
+def test_d1_judges_a_no_run_label_as_its_old_label_alone() -> None:
+    """S8 as one page, extras keyed ``(swimlane, name)`` as ``deck_population`` writes them: the
+    2.7 slide (no run on any label) is clean; the 2.6 label — its OWN run after the old label —
+    and ANOTHER item's run on item 0 are each that page's ``dates_not_once``."""
     extras = (
         ((LA, "Activity 1"), S8_RUN_1),
         ((LA, "Activity 2"), S8_RUN_2),
@@ -1033,23 +1053,31 @@ def test_d1_judges_a_no_run_label_against_its_own_extras_run() -> None:
     found = _run(do._d01_page_fault, deck, expect)
     print("d.1 S8 by (swimlane, name):", found)
     assert found == []
+    own = f"Activity 1 (3/2/26 {DASH} 3/4/26) · Stage (Text3) S1 · Phase (Text2) P1"
     other = f"Activity 1 (3/2/26 {DASH} 3/4/26) · Stage (Text3) S3-x · Phase (Text2) P3-x"
-    deck, expect = _s8_deck(S8_ROWS, extras, label0=other)
-    found = _run(do._d01_page_fault, deck, expect)
-    assert len(found) == 1 and found[0].startswith("page_fault [page 1] dates_not_once [item:0]")
+    for label in (own, other):
+        deck, expect = _s8_deck(S8_ROWS, extras, label0=label)
+        found = _run(do._d01_page_fault, deck, expect)
+        assert len(found) == 1, found
+        assert found[0].startswith("page_fault [page 1] dates_not_once [item:0]"), found
 
 
-def test_d1_extras_of_two_namesakes_keyed_by_the_whole_row_cannot_collide() -> None:
-    """Items 0 and 2 renamed 'Twin' (one swimlane, one name, their own dates): each label with its
-    OWN run is clean; the two runs SWAPPED are named on both items — the whole row is the key.
-    Keyed by ``(swimlane, name)`` the page cannot say whose run is whose: either is accepted there
-    (d.14's to match), and a run NEITHER namesake has is still named."""
+def test_d1_runs_of_two_namesakes_are_named_by_either_key() -> None:
+    """Items 0 and 2 renamed 'Twin' (one swimlane, one name, their own dates): with no run, clean
+    by either key; each label with its OWN run (2.6's answer) and the two runs SWAPPED are named
+    on both items, whether the extras are keyed by the whole row or by ``(swimlane, name)``; a
+    run NEITHER namesake has is named too."""
     rows = (
         (LA, "Twin", "2026-03-02", "2026-03-04", "row"),
         S8_ROWS[1],
         (LA, "Twin", "2026-03-09", "2026-03-11", "row"),
     )
     whole = ((rows[0], S8_RUN_1), (rows[1], S8_RUN_2), (rows[2], S8_RUN_3))
+    pair = (((LA, "Twin"), S8_RUN_1), ((LA, "Activity 2"), S8_RUN_2), ((LA, "Twin"), S8_RUN_3))
+    bare = {
+        "label0": f"Twin (3/2/26 {DASH} 3/4/26)",
+        "label2": f"Twin (3/9/26 {DASH} 3/11/26)",
+    }
     own = {
         "label0": f"Twin (3/2/26 {DASH} 3/4/26) · Stage (Text3) S1 · Phase (Text2) P1",
         "label2": f"Twin (3/9/26 {DASH} 3/11/26) · Stage (Text3) S3-x · Phase (Text2) P3-x",
@@ -1058,13 +1086,13 @@ def test_d1_extras_of_two_namesakes_keyed_by_the_whole_row_cannot_collide() -> N
         "label0": f"Twin (3/2/26 {DASH} 3/4/26) · Stage (Text3) S3-x · Phase (Text2) P3-x",
         "label2": f"Twin (3/9/26 {DASH} 3/11/26) · Stage (Text3) S1 · Phase (Text2) P1",
     }
-    assert _run(do._d01_page_fault, *_s8_deck(rows, whole, **own)) == []
-    found = _run(do._d01_page_fault, *_s8_deck(rows, whole, **swapped))
-    print("d.1 two namesakes, runs swapped, whole key:", found)
-    assert [f.split(" ")[4] for f in found] == ["[item:0]", "[item:2]"], found
-    assert all(f.startswith("page_fault [page 1] dates_not_once") for f in found), found
-    pair = (((LA, "Twin"), S8_RUN_1), ((LA, "Activity 2"), S8_RUN_2), ((LA, "Twin"), S8_RUN_3))
-    assert _run(do._d01_page_fault, *_s8_deck(rows, pair, **swapped)) == []
-    neither = dict(own, label0=f"Twin (3/2/26 {DASH} 3/4/26) · Stage (Text3) S9")
+    for extras in (whole, pair):
+        assert _run(do._d01_page_fault, *_s8_deck(rows, extras, **bare)) == []
+        for labels in (own, swapped):
+            found = _run(do._d01_page_fault, *_s8_deck(rows, extras, **labels))
+            print("d.1 two namesakes:", found)
+            assert [f.split(" ")[4] for f in found] == ["[item:0]", "[item:2]"], found
+            assert all(f.startswith("page_fault [page 1] dates_not_once") for f in found), found
+    neither = dict(bare, label0=f"Twin (3/2/26 {DASH} 3/4/26) · Stage (Text3) S9")
     found = _run(do._d01_page_fault, *_s8_deck(rows, pair, **neither))
     assert len(found) == 1 and "dates_not_once [item:0]" in found[0], found

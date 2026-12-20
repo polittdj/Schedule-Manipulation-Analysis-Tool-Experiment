@@ -956,12 +956,17 @@ def test_the_pair_is_what_this_module_says(flagged: bool) -> None:
         for s in said
     )
     assert sum(s.endswith("(target)") for s in said) == (1 if flagged else 0)
-    # each label carries its two chosen fields after its name (Phase, then Area)
+    # no label carries a chosen field (LODESTAR 2.7, build 2, item 10: added fields go to the
+    # Excel export only). LEAD NOTE (anti-weakening, ADR-0564): this asserted each label carried
+    # `` · Phase (Text2) Phase <uid> · Area (Text3) North`` after its name (2.5 / 2.6); INVERTED
+    # by item 10 — the deck's K and every per-slide count above did not move (measured on the
+    # 2.7 tree: the slack run, not the fields, sets this pair's size)
     for p in got.pages:
         for it in p["items"]:
+            shown = it["label"] + " ".join(it.get("lines") or ())
+            assert "Phase (Text2)" not in shown and "Area (Text3)" not in shown, it
             if it["name"] != PAIR_TARGET_NAME:
-                uid = int(it["name"][5:])
-                assert f" · Phase (Text2) Phase {uid} · Area (Text3) North" in it["label"], it
+                assert f"Phase {int(it['name'][5:])}" not in shown, it
     # the slack key says which task the runs are measured to: its name only when it is drawn
     keys = [e["label"] for p in got.pages for e in p["legend"] if e["kind"] == "slack"]
     assert len(keys) == 3 and len(set(keys)) == 1, keys

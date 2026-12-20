@@ -24,9 +24,10 @@ THE RULES (:data:`KINDS`, one function each, ``_d01_page_fault`` … ``_d20_slid
 ``page_fault`` (every page by the page oracle, each continued part's swimlane written as the page
 draws it), ``left_off_on_deck``, ``task_twice``, ``task_missing``, ``task_unknown``,
 ``timescale_differs``, ``size_differs``, ``page_mark``, ``continued_mark``, ``split_order``,
-``lane_order``, ``room_left``, ``one_page_not_tried``, ``legend_not_page``, ``field_not_shown``
-(LAW 1 — the lead's model checks this), ``link_wrong``, ``headline_count`` (NUMBERS — the lead's
-model checks this), ``deck_words``, ``slide_small``, ``slide_pair``, ``slide_minimal``.
+``lane_order``, ``room_left``, ``one_page_not_tried``, ``legend_not_page``, ``field_shown``
+(LAW 1 — the lead's model checks this; ``field_not_shown`` until LODESTAR 2.7's item 10),
+``link_wrong``, ``headline_count`` (NUMBERS — the lead's model checks this), ``deck_words``,
+``slide_small``, ``slide_pair``, ``slide_minimal``.
 
 ADVISORY (:data:`ADVISORY_KINDS`): ``room_left`` and ``slide_minimal`` are counted and reported on
 the population, never failed there, until the paginating stage (Pa) shows they hold; ``judge(...,
@@ -43,8 +44,8 @@ IDENTITY (A177's R-7). Two rows of a list may share their swimlane AND their nam
 the case's row ``(swimlane identity, name, start, finish, role)`` (:func:`case_identity`,
 :meth:`_Deck.identity`) — read from the item's own dates (a Compare row's CURRENT dates, a removed
 row's PRIOR ones) and its role (a risk; a Compare row's status). Every rule that counts, orders or
-pairs rows (d.3, d.4, d.9, d.10's risks, d.14, d.19) uses it: a rule keyed by ``(swimlane, name)``
-counts two rows as one. d.9, d.14 and d.19 judge an item whose own dates the case does not give
+pairs rows (d.3, d.4, d.9, d.10's risks, d.19) uses it: a rule keyed by ``(swimlane, name)``
+counts two rows as one. d.9 and d.19 judge an item whose own dates the case does not give
 as the case's ONE row of its ``(swimlane, name)`` when there is exactly one (as before R-7; d.4
 names it ``task_unknown``); d.10 a risk's unknown date by its name.
 """
@@ -79,7 +80,7 @@ KINDS: tuple[str, ...] = (
     "room_left",  # d.11 (ADVISORY) a page ends with room for the next unit at the floor pitch
     "one_page_not_tried",  # d.12 K = 1 where one page fits, K >= 2 where it does not
     "legend_not_page",  # d.13 a page's legend is not that page's: chips, colours, entries
-    "field_not_shown",  # d.14 a selected field missing from its task's own label; a sentinel shown
+    "field_shown",  # d.14 a selected field's run on a page (2.7: Excel only); a sentinel shown
     "link_wrong",  # d.15 a link drawn where it may not be, or not drawn / not named where it must
     "headline_count",  # d.16 the headline's or a subtitle's counts are not the deck's
     "deck_words",  # d.17 a one-slide sentence on the deck path; a note twice in deck_notes
@@ -142,7 +143,7 @@ class DeckExpect:
     ``lanes`` the swimlanes as the list spells them, first seen (rows, then risk-only swimlanes);
     ``title`` the title asked for; ``extras`` per row the SELECTED fields with a value as
     ``(label, value)`` in selection order, keyed by ``(swimlane, name)`` or by the row's whole
-    :data:`CaseItem` (R-7: only the whole key tells two namesakes apart, d.14); ``unselected``
+    :data:`CaseItem` — since LODESTAR 2.7 the runs d.14 must find on NO page; ``unselected``
     the sentinels put in fields NOT selected (no page may show them); ``links`` the operator's
     links as ``(pred key, succ key, type)``; ``old_left_off`` / ``old_layout_json`` /
     ``old_label_pt`` the OLD seam's one-page layout of the same case (d.12); ``at_the_floor``
@@ -330,50 +331,14 @@ def _item_text(item: Any) -> str:
 # ── the rules ─────────────────────────────────────────────────────────────────────────────────
 
 
-def _page_extras(d: _Deck, k: int) -> tuple[tuple[int, tuple[oracle.Run, ...]], ...]:
-    """A177's R-6 — page ``k``'s ``Expect.extras``: per drawn item of the page, by its INDEX in the
-    page's ``items`` (its identity on the page: two namesakes never share one), the extras run(s)
-    the CASE gives it (:attr:`DeckExpect.extras`) — none on a risk, a REMOVED row or a row with no
-    current side (d.14's exemptions). A run keyed by the row's whole :data:`CaseItem` is the run of
-    the drawn item that IS that row (``_Deck.row``); one keyed by ``(swimlane, name)`` is that
-    item's when the case has ONE row of that key, and when it has more (namesakes) every run of
-    the key, or none, is accepted on the page — which is whose is d.14's to match."""
-    whole: dict[Identity, list[oracle.Run]] = {}
-    pair: dict[tuple[str, str], list[oracle.Run]] = {}
-    for key, run in d.expect.extras:
-        if len(key) == 5:
-            lane, name, start, finish, role = key
-            whole.setdefault(case_identity((lane, name, start, finish, role)), []).append(run)
-        else:
-            pair.setdefault((_fold(key[0]), key[1]), []).append(run)
-    rows: Counter[tuple[str, str]] = Counter()
-    for row, n in d.want.items():
-        rows[row[:2]] += n
-    out: list[tuple[int, tuple[oracle.Run, ...]]] = []
-    i = -1
-    for (kk, item, ident), row in zip(d.drawn, d.row, strict=True):
-        if kk != k:
-            continue
-        i += 1  # the item's index in the page's ``items`` (``drawn`` keeps the page's order)
-        no_current = "current_finish" in item and item["current_finish"] is None
-        if _get(item, "kind") == "risk" or _get(item, "status") == "removed" or no_current:
-            continue
-        if row is not None and row in whole:
-            runs = whole[row]
-        elif ident in pair:
-            runs = pair[ident] if rows[ident] == 1 else [*pair[ident], ()]
-        else:
-            continue
-        out.append((i, tuple(dict.fromkeys(tuple(r) for r in runs))))
-    return tuple(out)
-
-
 def _page_expect(d: _Deck, k: int) -> Expect:
     """Page ``k``'s Expect: each continued part's swimlane written as the page draws it
     (``"<name> (continued)"``) in ``Expect.lanes`` and in every one of its items' lanes (with the
     bare name the oracle would call those items missing); one ``(swimlane, name)`` per DRAWN item
-    of the case, spelled as the case spells its swimlane (two namesakes share that spelling);
-    and each drawn item's extras run (:func:`_page_extras`, A177's R-6)."""
+    of the case, spelled as the case spells its swimlane (two namesakes share that spelling).
+    No extras run (A177's R-6 handed each drawn item its case's run until LODESTAR 2.7): since
+    build 2's item 10 no label carries one, so every no-run bar must be its old label ALONE —
+    the page oracle's R-6 rule with no run — and d.14 names a run wherever it stands."""
     spelled: dict[tuple[str, str], str] = {}
     for lane, name, *_rest in d.expect.items:
         spelled.setdefault((_fold(lane), name), lane)
@@ -388,7 +353,7 @@ def _page_expect(d: _Deck, k: int) -> Expect:
             continue
         pos = _get(item, "lane")
         items.append((lane + (d.mark if pos in d.continued[k] else ""), ident[1]))
-    return Expect(tuple(lanes), tuple(items), d.expect.title, extras=_page_extras(d, k))
+    return Expect(tuple(lanes), tuple(items), d.expect.title)
 
 
 def _fits_one(e: DeckExpect) -> bool:
@@ -701,74 +666,37 @@ def _d13_legend_not_page(d: _Deck) -> None:
             d.fault("legend_not_page", _where(k), "a check is drawn and the legend has no 'done'")
 
 
-def _unmatched(runs: Sequence[str], labels: Sequence[str]) -> list[str]:
-    """The runs left over by a MAXIMUM matching of ``runs`` to ``labels`` — each run to a
-    different label that holds it (augmenting paths: small, exact)."""
-    holder: dict[int, int] = {}  # label index -> run index
+def _d14_field_shown(d: _Deck) -> None:
+    """d.14 (LAW 1 — the lead's model checks this; LODESTAR 2.7, build 2, item 10) — a SELECTED
+    field goes to the Excel export only (the operator: "add fields to the export file in Excel
+    but not have them show in PowerPoint or .pdf exports"), so NO text of any page holds a
+    selected field's run ``" · <label> <value>"`` — of any task the case selected it on, with a
+    value: not in its own label (a label's lines read joined), not in another item's, not in a
+    note; and NO text of any page holds a sentinel put in an UNSELECTED field.
 
-    def place(r: int, seen: set[int]) -> bool:
-        for j, own in enumerate(labels):
-            if j in seen or _squeeze(runs[r]) not in own:
-                continue
-            seen.add(j)
-            if j not in holder or place(holder[j], seen):
-                holder[j] = r
-                return True
-        return False
-
-    placed = {r for r in range(len(runs)) if place(r, set())}
-    return [runs[r] for r in range(len(runs)) if r not in placed]
-
-
-def _d14_field_not_shown(d: _Deck) -> None:
-    """d.14 (LAW 1 — the lead's model checks this) — every drawn task whose case selected extras
-    shows, in its OWN label, ``" · <label> <value>"`` for every selected field with a value, in
-    selection order; EXEMPT a Compare REMOVED row (or a duplicate's prior copy: no current side) and
-    a risk. NO text of any page holds a sentinel put in an UNSELECTED field.
-
-    R-7 — a run keyed by the row's WHOLE :data:`CaseItem` is the label of the drawn item that IS
-    that row (``_Deck.row``). A run keyed by ``(swimlane, name)`` cannot say which of
-    two namesakes is its own: the runs of one key are then MATCHED to the key's drawn labels, each
-    run to a different label that holds it (a namesake with no run of its own takes none) —
-    every run unmatched is named; two namesakes' runs SWAPPED are not seen by this key."""
-    whole_runs: dict[Identity, list[str]] = {}
-    pair_runs: dict[tuple[str, str], list[str]] = {}
-    for key, run in d.expect.extras:
-        text = "".join(f" · {label} {value}" for label, value in run if value)
-        if not text:
-            continue
-        if len(key) == 5:
-            lane, name, start, finish, role = key
-            whole_runs.setdefault(case_identity((lane, name, start, finish, role)), []).append(text)
-        else:
-            pair_runs.setdefault((_fold(key[0]), key[1]), []).append(text)
-    labels: dict[tuple[str, str], list[tuple[int, str]]] = {}
-    for (k, item, ident), row in zip(d.drawn, d.row, strict=True):
-        if _get(item, "kind") == "risk":
-            continue
-        no_current = "current_finish" in item and item["current_finish"] is None
-        if _get(item, "status") == "removed" or no_current:
-            continue
-        own = _item_text(item)
-        for text in whole_runs.get(row, []) if row is not None else []:
-            if _squeeze(text) not in own:
-                d.fault("field_not_shown", _where(k), f"{ident[1]!r}: its own label lacks {text!r}")
-        labels.setdefault(ident, []).append((k, own))
-    for ident, runs in pair_runs.items():
-        drawn = labels.get(ident, [])
-        if not drawn:
-            continue  # not drawn (d.4's) or exempt: as before R-7
-        for text in _unmatched(runs, [own for _k, own in drawn]):
-            d.fault(
-                "field_not_shown",
-                _where(drawn[0][0]),
-                f"{ident[1]!r}: its own label lacks {text!r}",
-            )
+    Until 2.7 this rule was ``field_not_shown`` (every drawn task showed its runs in its OWN
+    label, namesakes matched by a maximum matching, R-7 / R-13 OD-2): a run is now named
+    wherever it stands, so no matching is needed — a namesake's run is a fault on either."""
+    runs = sorted(
+        {
+            _squeeze(f" \u00b7 {label} {value}")
+            for _key, run in d.expect.extras
+            for label, value in run
+            if value
+        }
+    )
+    seen: set[tuple[int, str]] = set()
     for k, page in enumerate(d.pages):
+        texts = [_squeeze(s) for s in _strings(page)]
+        texts += [_item_text(item) for item in _list(page, "items")]
+        for text in runs:
+            if (k, text) not in seen and any(text in t for t in texts):
+                seen.add((k, text))
+                d.fault("field_shown", _where(k), f"a selected field's run {text!r} is shown")
         for s in _strings(page):
             for sentinel in d.expect.unselected:
                 if sentinel and sentinel in s:
-                    d.fault("field_not_shown", _where(k), "an UNSELECTED field's value is shown")
+                    d.fault("field_shown", _where(k), "an UNSELECTED field's value is shown")
 
 
 def _d15_link_wrong(d: _Deck) -> None:
@@ -976,7 +904,7 @@ RULES: tuple[Callable[[_Deck], None], ...] = (
     _d11_room_left,
     _d12_one_page_not_tried,
     _d13_legend_not_page,
-    _d14_field_not_shown,
+    _d14_field_shown,
     _d15_link_wrong,
     _d16_headline_count,
     _d17_deck_words,

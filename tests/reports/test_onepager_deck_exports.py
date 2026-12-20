@@ -369,9 +369,14 @@ def _old_export(st: Any, page: str, kind: str, today: dt.date) -> bytes:
 #: pairs): every changed byte is a marking strip (the writer's own, 6 -> 9 pt, the bottom one 1 pt
 #: up), a CHANGE SUMMARY box's words, or an appended file column / start-first Change-log cell.
 #: Were (builder A's): pptx ``5fbf2e21…8b42b``, pdf ``0d16ba76…70463``; xlsx unmoved.
+#: RE-PINNED for LODESTAR 2.7 (build 2, item 10; :data:`F3_ITEM10`): the pptx and pdf digests are
+#: now over every K = 1 case BUT the one whose slide carried extras — and are the same digests on
+#: the 2.6 tree ``abc21c37`` with that case left out (measured: pptx ``4896536f…3da4``, pdf
+#: ``c043de25…5d0d`` on both trees — no other case moved); the xlsx digest is unmoved. Were (2.6):
+#: pptx ``1fac67a5…a41b``, pdf ``d76e98cc…1486``.
 F3_DIGESTS = {
-    "pptx": "1fac67a5f0e65c2a93c170409f8b107eba31d22afe0ed746b7ac2b42d2f8a41b",
-    "pdf": "d76e98cc5d19197cd4cc378d21d902d34cdbf4689494d834893ae87e37211486",
+    "pptx": "4896536feb29798c3ae5c549a806774639aa638e4ad6eb16f5181b2b996f3da4",
+    "pdf": "c043de2584f2f8a2e44a54dfadf4b6d44876e880990a66a6668437c1d69a5d0d",
     "xlsx": "786b7c4ff5e345a0af89b45ca9b9986b5846fae4db997b1bb46644c4469c5358",
 }
 #: LODESTAR 2.5.0, C' (lead rulings R-86, R-90 item 5: the F3 pin SPLIT, as R-88 L9 splits it) —
@@ -392,6 +397,19 @@ F3_MOVED_NOW = {
     # RE-PINNED for LODESTAR 2.6: was ``3eb3629c…ccb77`` — the same workbook with the appended
     # "Schedule" column (measured: no older cell moved)
     "xlsx": "925c9e4efeaf131c9952457653694f15739f4d6fc077665df481b99b43ccfad3",
+}
+
+
+#: LODESTAR 2.7, build 2, item 10 (the operator: added fields go to the Excel export only) — the
+#: ONE F3 case whose slide carried extras: its labels lose their selected fields' runs, so its
+#: PowerPoint and PDF move and its workbook does not. The pin is SPLIT as C' split it: the case
+#: leaves the old digest for those two kinds (every OTHER case still enters it — the digest below
+#: re-recorded without this case, and the same on ``abc21c37``, the 2.6 tree: only this case
+#: moved) and its new bytes are pinned apart; its workbook stays in the old digest, unmoved.
+F3_ITEM10 = "schedule-30-tasks-3-lanes-6-extras"
+F3_ITEM10_NOW = {
+    "pptx": "46c21273e91b1d2d6d0911fd60983c373e14bb7d3d46b3f836e56798319f6233",
+    "pdf": "d2ba851a96d6327c702b6b8f2bed462ff2c6ec1d0193d86aa899d7af2ca789c3",
 }
 
 
@@ -486,7 +504,9 @@ def _dd_delta(new: bytes, old: bytes, kind: str) -> dict[str, Any]:
 def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
     """F3 (the 2.4 compatibility promise): wherever the deck is ONE page, every export is the
     bytes HEAD wrote — the deck path changes nothing a fitting list exports. Every K printed.
-    The one case C' moves (:data:`F3_MOVED`) is the old bytes but for its one unshaded task."""
+    The one case C' moves (:data:`F3_MOVED`) is the old bytes but for its one unshaded task;
+    the one case item 10 moves (:data:`F3_ITEM10`, LODESTAR 2.7: its labels lose their extras)
+    is pinned apart for the PowerPoint and the PDF, and its workbook is the old bytes."""
     seen = []
     moved: dict[str, str] = {}
     digest = hashlib.sha256()
@@ -516,11 +536,18 @@ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
             moved[ident] = hashlib.sha256(data).hexdigest()
             data = _export(_part_put_back(st, *F3_MOVED[ident]), page, kind, today)
             assert hashlib.sha256(data).hexdigest() != moved[ident], ident
+        if ident == F3_ITEM10 and kind != "xlsx":  # item 10: pinned apart (above)
+            moved[ident] = hashlib.sha256(data).hexdigest()
+            continue
         digest.update(ident.encode() + b"\0" + hashlib.sha256(data).digest())
-    assert moved == {ident: F3_MOVED_NOW[kind] for ident in F3_MOVED}, moved
-    assert {i for i, _k in seen} >= set(F3_STATUS), seen
+    want_moved = {ident: F3_MOVED_NOW[kind] for ident in F3_MOVED}
+    if kind != "xlsx":
+        want_moved[F3_ITEM10] = F3_ITEM10_NOW[kind]
+    print("F3", kind, "moved", moved)
     print("F3 K per case:", seen)
     print("F3", kind, "digest", digest.hexdigest())
+    assert moved == want_moved, moved
+    assert {i for i, _k in seen} >= set(F3_STATUS), seen
     # ... and the SAME bytes HEAD's own writer wrote (independent of this tree's package writer,
     # which the one-slide renderers above share): the digest over every K = 1 case's export, made
     # by the program at 52435142 (G2's head, before stage Px) on these very sessions
@@ -540,7 +567,10 @@ def _k_slide_inputs() -> Iterator[tuple[str, str, Any, dt.date]]:
     schedule's Timeline."""
     yield "capacity-130", "timeline", _cap(), TODAY
     yield "capacity-130-compare", "compare", _cap_pair(), TODAY
-    dc = _case("schedule-120-tasks-3-lanes-6-extras")
+    # LEAD NOTE (anti-weakening, ADR-0564): the schedule witness was the 120-task schedule of 3
+    # swimlanes and 6 fields (4 slides on 2.6), which LODESTAR 2.7's item 10 (no extras on a
+    # label) draws on ONE slide; re-pointed to the 8-swimlane one, which still pages (2 slides)
+    dc = _case("schedule-120-tasks-8-lanes-6-extras")
     yield dc.ident, dc.kind, dp.session(dc), dp.today(dc)
 
 
@@ -1184,7 +1214,10 @@ def _sentinel_in(texts: list[str]) -> bool:
 
 
 @pytest.mark.parametrize(
-    "ident", ["schedule-120-tasks-3-lanes-6-extras", "schedule-compare-300-tasks"]
+    # LEAD NOTE (anti-weakening, ADR-0564): the first witness was the 120-task schedule of 3
+    # swimlanes (4 slides on 2.6; ONE since item 10); re-pointed to the 8-swimlane one (2 slides)
+    "ident",
+    ["schedule-120-tasks-8-lanes-6-extras", "schedule-compare-300-tasks"],
 )
 def test_law_1_on_a_k_slide_schedule_deck(ident: str) -> None:
     """Every slide parses; no ``<b>`` of the data (MARKS) is raw in any slide; the SENTINEL (an

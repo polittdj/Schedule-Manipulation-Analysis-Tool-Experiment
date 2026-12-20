@@ -1140,16 +1140,26 @@ def _all_bytes(fmt: str, data: bytes) -> list[bytes]:
 
 @pytest.mark.parametrize("slide", ("timeline", "compare"))
 @pytest.mark.parametrize("fmt", FMTS)
-def test_a_named_item_and_its_extras_are_painted_whole_and_escaped(fmt: str, slide: str) -> None:
+def test_a_named_item_is_painted_whole_and_escaped_and_its_extras_are_not(
+    fmt: str, slide: str
+) -> None:
     """LAW 1: a task named with the five marks, 60 % with a Stop, its SELECTED Phase holding the
     marks too, and an UNSELECTED Stage / Owner: every XML part parses; the span and the mark read
-    back their names EXACTLY; the label's lines hold the whole selected value; the slack glyph's
-    name is a constant and the run holds no name; the unselected values reach no byte (inflated
-    PDF streams too). Seen red: the two span names (the rest a pin)."""
+    back their names EXACTLY; the label's lines are the name's alone — since LODESTAR 2.7 (build
+    2, item 10) no label carries an extra field, so the SELECTED value reaches no byte either,
+    raw or escaped; the slack glyph's name is a constant and the run holds no name; the
+    unselected values reach no byte (inflated PDF streams too). Seen red: the two span names (the
+    rest a pin); the selected half red on the 2.6 tree (``abc21c37``), whose label carried it.
+
+    LEAD NOTE (anti-weakening, ADR-0564): this was
+    ``test_a_named_item_and_its_extras_are_painted_whole_and_escaped``; its "the label's lines
+    hold the whole selected value" is INVERTED by the operator's item 10 (the selected value now
+    reaches no painted byte, the same grep the unselected values get); the escaping of a selected
+    value is now the Excel writer's (``test_onepager_extras_excel_only.py`` checks the column)."""
     lay = _marks_tl() if slide == "timeline" else _marks_cmp()
     p = next(q for q in lay.items if q.uid == "1")
     assert p.name == NAME and p.progress_x is not None and p.progress_x < p.x1
-    assert "P1<b>&\"'" in p.label + "".join(p.lines)
+    assert "P1<b>" not in p.label + "".join(p.lines)
     data = _render(lay, fmt)
     names = _order(fmt, data)
     assert f"Done part: {NAME}" in names and f"Done mark: {NAME}" in names
@@ -1166,5 +1176,5 @@ def test_a_named_item_and_its_extras_are_painted_whole_and_escaped(fmt: str, sli
         assert p.slack and NAME not in p.slack and "Area" not in p.slack
         assert lines[-1][-1][0] == " " + p.slack
     for blob in _all_bytes(fmt, data):
-        for bad in (b"S1<b>", b"S1&lt;b&gt;", UNSELECTED.encode()):
+        for bad in (b"S1<b>", b"S1&lt;b&gt;", UNSELECTED.encode(), b"P1<b>", b"P1&lt;b&gt;"):
             assert bad not in blob, bad

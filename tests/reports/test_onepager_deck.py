@@ -64,7 +64,7 @@ def _d(month: int, day: int) -> dt.date:
 def _page1_rows(alpha: str) -> tuple[pop.Row, ...]:
     return (
         ("1", alpha, "Kickoff", T0, T0, ""),
-        ("2", alpha, f"Design{EXTRA}", _d(3, 9), _d(5, 29), ""),
+        ("2", alpha, "Design", _d(3, 9), _d(5, 29), ""),
         ("3", alpha, "Build", _d(6, 1), _d(9, 30), ""),
         ("4", alpha, "Ship", T1, T1, "Complete"),
         ("5", "Bravo", "Bravo early one", _d(3, 16), _d(4, 10), ""),
@@ -164,7 +164,7 @@ def _twin(alpha: str = "Alpha") -> tuple[dict[str, Any], DeckExpect]:
         items=items,
         lanes=(alpha, "Bravo", "Charlie"),
         title=title,
-        extras=(((alpha, f"Design{EXTRA}"), (("Stage", "S1"),)),),
+        extras=(((alpha, "Design"), (("Stage", "S1"),)),),
         unselected=(SENTINEL,),
         links=links,
         old_left_off=(),
@@ -371,20 +371,26 @@ def test_a_colour_that_differs_on_page_two_is_legend_not_page() -> None:
 
 
 # d.14 — LAW 1 — the lead's model checks this
-def test_extras_moved_to_another_items_label_are_field_not_shown() -> None:
-    """The selected field's run is on the page — in ANOTHER item's label, not its own."""
-    deck, expect = _twin()
-    page = deck["pages"][0]
-    own, other = _item(page, f"Design{EXTRA}"), _item(page, "Build")
-    own["label"] = own["label"].replace(EXTRA, "")
-    other["label"] = other["label"] + EXTRA
-    assert "field_not_shown" in _kinds(deck, expect)
+#
+# LEAD NOTE (anti-weakening, ADR-0564): d.14 was ``field_not_shown`` (a selected field's run
+# missing from its task's OWN label); LODESTAR 2.7's item 10 inverts it to ``field_shown`` (a
+# selected run on ANY page). The clean twin's "Design" no longer carries the run in its name (it
+# stood for the 2.6 label); the moved-run twin keeps its case — on another item's label — and
+# the run on its OWN label (2.6's answer) is the new twin beside it.
+def test_a_selected_fields_run_on_its_own_or_another_items_label_is_field_shown() -> None:
+    """The selected field's run is on the page — on its own label (as 2.6 drew it), or moved to
+    ANOTHER item's label: each is ``field_shown``."""
+    for holder in ("Design", "Build"):
+        deck, expect = _twin()
+        assert "field_shown" not in _kinds(deck, expect)
+        _item(deck["pages"][0], holder)["label"] += EXTRA
+        assert "field_shown" in _kinds(deck, expect), holder
 
 
-def test_an_unselected_fields_value_on_a_page_is_field_not_shown() -> None:
+def test_an_unselected_fields_value_on_a_page_is_field_shown() -> None:
     deck, expect = _twin()
     _item(deck["pages"][1], "Charlie end")["label"] += f" · Hidden {SENTINEL}"
-    assert "field_not_shown" in _kinds(deck, expect)
+    assert "field_shown" in _kinds(deck, expect)
 
 
 # d.15
@@ -594,7 +600,7 @@ def test_every_rule_has_a_function_and_every_kind_a_rule() -> None:
         "room_left",
         "one_page_not_tried",
         "legend_not_page",
-        "field_not_shown",
+        "field_shown",
         "link_wrong",
         "headline_count",
         "deck_words",

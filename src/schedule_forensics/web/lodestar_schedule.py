@@ -50,7 +50,9 @@ before the done point the slide draws (:func:`unshaded_why`): the shading would 
 day or more the file records no work on (R-80). Every other task's done part is what it was. The
 PAGE names the drawn tasks so treated (:func:`unshaded_named`, the studio's notice); nothing
 that leaves does — not the record, an export, the workbook's Notes nor the document's notes —
-so a document restored from its record draws those bars unshaded and cannot say why.
+so a document restored from its record draws those bars unshaded and cannot say why. Since
+LODESTAR 2.7 (build 2, debt A) the page also names a task IN PROGRESS whose file records no Stop
+date (:data:`NO_STOP`): it was never shaded — no span is derived — and is now said, page only.
 
 **The pair's driving-slack state** (G23) lives in the documents, as IDENTICAL copies in a Compare
 pair's two: the target's Unique ID and the two switches. Each document then derives its own side
@@ -703,9 +705,11 @@ def include_offer(doc: OnePagerDoc) -> tuple[tuple[str, str], ...]:
 
 
 def extra_offer(doc: OnePagerDoc) -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
-    """What "add a field" offers, ``(group, ((key, label), …))`` — the standard fields the file
-    carries, then its custom fields — less the four fields every table shows, the swimlane, the
-    include flag and what is chosen already. ``()`` when the schedule is not held."""
+    """What "add an Excel column" offers, ``(group, ((key, label), …))`` — the standard fields
+    the file carries, then its custom fields — less the four fields every table shows, the
+    swimlane, the include flag and what is chosen already. ``()`` when the schedule is not held.
+    A field added is a column of the Excel export, the DATA drawer and the record, never drawn
+    on the slide (LODESTAR 2.7, build 2, item 10)."""
     if doc.schedule is None:
         return ()
     mapping = doc.mapping or FieldMapping()
@@ -852,6 +856,12 @@ def _stored_dates(task: SchedTask) -> tuple[dt.date, dt.date]:
 #: task whose segments the reader WITHHELD is told by the reader's own reason instead
 #: (``SchedTask.segments_withheld``, one of ``schedule_read.SEGMENTS_WITHHELD``).
 STOPPED = "its recorded work stops for a working day or more before its done point"
+#: Why a task IN PROGRESS is drawn without shading when its file records no Stop date — or a Stop
+#: that is not after its Start (LODESTAR 2.7, build 2, debt A; REVIEW-B N2; the operator's ruling
+#: of 2026-12-20: name it, no shading, no invented number). Ruling 24 shades to the Stop and
+#: nothing else: no span is derived (a percent of the duration is not where MS Project's progress
+#: bar ends). Fixed words, nothing of the file (LAW 1); the page names it, like :data:`STOPPED`.
+NO_STOP = "it is in progress and the file records no Stop date"
 
 
 def unshaded_why(task: SchedTask) -> str:
@@ -865,10 +875,15 @@ def unshaded_why(task: SchedTask) -> str:
     start date plus the ``k`` whole days the shading reaches, the finish date for a complete task
     (:data:`STOPPED`): the shading would run over a working day or more the file records no work
     on (R-80). A stop that begins at the done point or after it leaves the shading as it is; a
-    complete task keeps its check (that reads its percent, not its done part)."""
+    complete task keeps its check (that reads its percent, not its done part).
+
+    An IN-PROGRESS task — not a summary, not a milestone, more than 0 % and less than 100 % —
+    whose file stores no Stop, or a Stop not after its Start, has no shading to lose: it was
+    never shaded (:func:`_shading`'s LAW 2 ``None``) and the page said nothing of it until
+    LODESTAR 2.7. It answers :data:`NO_STOP` (debt A), and its done part stays ``None``."""
     shading = _shading(task)
     if shading is None:
-        return ""
+        return NO_STOP if _in_progress_without_stop(task) else ""
     if task.segments_withheld:
         return task.segments_withheld
     done = shading[1]
@@ -877,13 +892,24 @@ def unshaded_why(task: SchedTask) -> str:
     return ""
 
 
+def _in_progress_without_stop(task: SchedTask) -> bool:
+    """Whether ``task`` is in progress — not a summary, not a milestone, a percent above 0 and
+    below 100 — with no Stop that :func:`_shading` can shade to: none stored, or one not after
+    the stored Start (a task with no stored Start is never drawn: ``select`` leaves it out)."""
+    if task.summary or task.milestone or task.percent is None or not 0 < task.percent < 100:
+        return False
+    stop = _parse_datetime(value(task, "std:Stop") or None)
+    return stop is None or task.start is None or stop <= task.start
+
+
 def unshaded_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, str, str], ...]:
     """``(Unique ID, name, why)`` of each item of ``doc`` whose ``key`` is in ``keys`` — the
     items a slide DRAWS — that :func:`unshaded_why` leaves without shading: for the PAGE only,
     and only while the document holds its schedule (``()`` after a restore: the reasons need the
-    file again), exactly as :func:`left_out_named`. ``why`` is :data:`STOPPED` or the reader's
-    reason; the name is the one the file stores, ``""`` when it stores none — a drawn task's,
-    whose name is on the slide already. An item not drawn is neither named nor counted."""
+    file again), exactly as :func:`left_out_named`. ``why`` is :data:`STOPPED`, :data:`NO_STOP`
+    or the reader's reason; the name is the one the file stores, ``""`` when it stores none — a
+    drawn task's, whose name is on the slide already. An item not drawn is neither named nor
+    counted."""
     if doc.schedule is None:
         return ()
     drawn = set(keys)

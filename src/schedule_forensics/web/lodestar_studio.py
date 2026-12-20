@@ -91,6 +91,7 @@ from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_icons import icon
 from schedule_forensics.web.lodestar_schedule import (
     LEFT_OUT_CAP,
+    NO_STOP,
     STOPPED,
     card_line,
     chosen_labels,
@@ -127,6 +128,7 @@ from schedule_forensics.web.onepager import (
 )
 from schedule_forensics.web.onepager import slide_sentences as timeline_sentences
 from schedule_forensics.web.onepager import window_empty_sentences as timeline_window_empty
+from schedule_forensics.web.onepager_actions import TYPED_YEAR_FROM
 from schedule_forensics.web.onepager_common import (
     COMPARE_EXPLAINER,
     OnePagerSession,
@@ -208,8 +210,8 @@ SCHEDULE_HELP = (
     f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB: the file you drop and, for a .mpp, the MS "
     "Project XML it converts to. You choose its swimlane field from its Text fields (Text1 to "
     "Text30) and the include flag that marks the tasks to draw from its Flag fields (Flag1 to "
-    f"Flag20), and you may add up to {MAX_EXTRAS} more fields to show beside each task; the slide "
-    "draws those tasks with the start and finish dates the schedule stores — a diamond for a "
+    f"Flag20), and you may add up to {MAX_EXTRAS} more fields, which are added as columns to the "
+    "Excel export (never to the slide, the PowerPoint or the PDF); the slide draws those tasks with the start and finish dates the schedule stores — a diamond for a "
     "task the file marks as a milestone, a check beside a task at 100 % complete; the part of "
     "a task's bar done through its Stop date is shaded, to whole days (the whole bar once the "
     "task is complete; a summary's bar never is). A task is "
@@ -401,7 +403,9 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     """The bars the slide DRAWS without the shading they had before LODESTAR read where work stops
     (lead rulings R-86, R-90: no gap is drawn yet) — PAGE ONLY, while the schedule is held
     (``lodestar_schedule.unshaded_named``, built as the left-out list is: its cap, ``_e`` in
-    :func:`caveat`); it enters no export, record, workbook or document. The schedule is the
+    :func:`caveat`); it enters no export, record, workbook or document. Since LODESTAR 2.7 (debt
+    A) it also names a bar in progress whose file records no Stop date (``NO_STOP``: never
+    shaded, no span derived), with a sentence and a reason of its own. The schedule is the
     Timeline's, and on Compare the CURRENT one: only the current bar is shaded there. A task
     that is not drawn is neither named nor counted."""
     doc = st.onepager_current if model.page == "compare" else st.onepager
@@ -416,6 +420,7 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         return (f"{n:,} bar is", "it") if n == 1 else (f"{n:,} bars are", "them")
 
     stopped = sum(why == STOPPED for _uid, _name, why in named)
+    no_stop = sum(why == NO_STOP for _uid, _name, why in named)
     said = []
     if stopped:
         head, them = bars(stopped)
@@ -423,17 +428,30 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
             f"{head} drawn without shading: the file records that work on {them} stopped for a "
             "working day or more before the Stop date. LODESTAR does not draw work stoppages yet."
         )
-    if len(named) > stopped:
-        head, them = bars(len(named) - stopped)
+    if no_stop:  # debt A (LODESTAR 2.7): in progress, no Stop — named, never a derived span
+        head, _them = bars(no_stop)
+        each = "it is" if no_stop == 1 else "each is"
+        said.append(
+            f"{head} drawn without shading: {each} in progress and the file records no Stop date "
+            "for it, so LODESTAR cannot tell how much of the bar is done."
+        )
+    if len(named) > stopped + no_stop:
+        head, them = bars(len(named) - stopped - no_stop)
         said.append(
             f"{head} drawn without shading: the file's records of the work on {them} could not "
             "be read."
         )
 
     def reason(why: str) -> str:
-        return "work stopped before the Stop date" if why == STOPPED else f"not read: {why}"
+        if why == STOPPED:
+            return "work stopped before the Stop date"
+        if why == NO_STOP:
+            return "in progress, the file records no Stop date"
+        return f"not read: {why}"
 
-    ordered = sorted(named, key=lambda n: n[2] != STOPPED)  # the stops first, as the sentences
+    # the stops first, then the bars with no Stop, then the unread — as the sentences
+    rank = {STOPPED: 0, NO_STOP: 1}
+    ordered = sorted(named, key=lambda n: rank.get(n[2], 2))
     items = [
         " — ".join([f"Unique ID {uid}", *([name] if name else []), reason(why)])
         for uid, name, why in ordered[:LEFT_OUT_CAP]
@@ -444,6 +462,53 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     if more:
         items.append(f"And more, by reason: {', '.join(f'{n:,} {w}' for w, n in more.items())}.")
     return [Notice("unshaded", "warn", "Bars drawn without shading", " ".join(said), tuple(items))]
+
+
+#: What the page says of a list whose rows carry a year before 1000 (LODESTAR 2.7, build 2, debt
+#: B; default words, the operator's to change). Such a year is LEGAL — a slide draws 0002-01-01 …
+#: (ADR-0570), and a list of early years is real data — so it is drawn as written, never refused;
+#: but a year typed short ("0026", "3/1/0026") reads as the year 26, not 2026, so the page names
+#: each row. The bound is the typed data date's (:data:`TYPED_YEAR_FROM`, build 1's F1).
+EARLY_YEAR_TITLE = f"Years before {TYPED_YEAR_FROM}"
+
+
+def _early_year_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
+    """The Excel list rows — the Timeline's list, Compare's PRIOR and CURRENT — whose start or
+    finish is in a year before :data:`TYPED_YEAR_FROM`, each by row, swimlane, name and dates
+    (debt B) — PAGE ONLY: no export, record or document gains a word. A schedule's tasks are not
+    listed (a schedule is read by its own reader, not typed)."""
+    docs = (
+        (("PRIOR: ", st.onepager_prior), ("CURRENT: ", st.onepager_current))
+        if model.page == "compare"
+        else (("", st.onepager),)
+    )
+    rows = [
+        (said, it)
+        for said, doc in docs
+        if doc is not None and not words(doc.derived).schedule
+        for it in doc.items
+        if min(it.start, it.finish).year < TYPED_YEAR_FROM
+    ]
+    if not rows:
+        return []
+
+    def when(it: OnePagerItem) -> str:
+        first, last = it.start.isoformat(), it.finish.isoformat()
+        return first if first == last else f"{first} to {last}"
+
+    items = [
+        f"{said}row {it.row} ({it.lane} · {it.name}): {when(it)}"
+        for said, it in rows[:LEFT_OUT_CAP]
+    ]
+    if len(rows) > LEFT_OUT_CAP:
+        items.append(f"And {len(rows) - LEFT_OUT_CAP:,} more.")
+    head = "1 row carries" if len(rows) == 1 else f"{len(rows):,} rows carry"
+    text = (
+        f"{head} a date in a year before {TYPED_YEAR_FROM}. LODESTAR draws each date in the "
+        "year the list writes — a year of four digits is read as written, so 0026 is the year "
+        "26, not 2026. Check the list if a year was meant to be in the 2000s."
+    )
+    return [Notice("early-year", "warn", EARLY_YEAR_TITLE, text, tuple(items))]
 
 
 #: What the page says over a slide whose shading came back with a RESTORED record (lead ruling
@@ -743,6 +808,7 @@ def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) ->
     model = compare_model(st, today, made) if page == "compare" else timeline_model(st, today, made)
     model.notices += _unshaded_notices(st, model)
     model.notices += _restored_notices(st, model)
+    model.notices += _early_year_notices(st, model)
     if model.page == "compare":
         # DD W6 (R-88 L5): the CURRENT schedule's status date earlier than the PRIOR's is said
         # WHATEVER the data date is — the operator's rule is unconditional ("if it is then alert
@@ -2545,7 +2611,7 @@ def _extras_unpaired(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None) -> 
 def _schedule_card(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None) -> str:
     """A schedule's card on its slot — the Timeline's (``list``) or a Compare slot: the swimlane
     field and the include flag (ONE form), the chosen extra fields — each with its own remove —,
-    "add a field", ONE counts line and the tasks left out by name. Shown whatever the page's
+    "add an Excel column", ONE counts line and the tasks left out by name. Shown whatever the page's
     kind (the fields are chosen while nothing is drawn). A schedule that is not held offers no
     control: what the document still knows, as text, and one line asking for the file again.
 
@@ -2604,7 +2670,7 @@ def _schedule_card(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None
             body += _plain_line("include", _NO_FLAG_FIELD)
         chips = ""
         # where the keyboard goes when a chip's Remove is gone: the next chip's Remove, else
-        # "Add a field", else the swimlane — ids tried in order by the script's swap
+        # "Add an Excel column", else the swimlane — ids tried in order by the script's swap
         rm_ids = [f"lsRm{suffix}-{key.encode('utf-8').hex()}" for key in extras]
         for at, key in enumerate(extras):
             label = labels.get(key, key)
@@ -2646,11 +2712,11 @@ def _schedule_card(doc: OnePagerDoc, slot: str, other: OnePagerDoc | None = None
             body += (
                 f'<form action="{route}" method=post class=ls-sched-form id=lsAddForm{suffix}>'
                 f'{hidden}<div class="aismat-field"><label class="aismat-label" for={sid}>'
-                f'Add a field</label><div class="aismat-selectwrap"><select name=add id={sid} '
-                'class="aismat-select aismat-select--sm" data-ls-option=add data-ls-auto>'
-                f'<option value="">Add a field…</option>{groups}</select>'
+                f'Add an Excel column</label><div class="aismat-selectwrap"><select name=add '
+                f'id={sid} class="aismat-select aismat-select--sm" data-ls-option=add data-ls-auto>'
+                f'<option value="">Add an Excel column…</option>{groups}</select>'
                 f'<span class="aismat-selectwrap__chev">{icon("chevron-down", 16)}</span></div></div>'
-                + _press("Add field", "add", f"lsAddGo{suffix}", more=" data-ls-nojs")
+                + _press("Add column", "add", f"lsAddGo{suffix}", more=" data-ls-nojs")
                 + "</form>"
             )
         body += _left_out_block(doc, suffix)

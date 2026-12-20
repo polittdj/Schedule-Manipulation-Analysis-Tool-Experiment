@@ -911,14 +911,24 @@ def build_schedule(case: ScheduleCase) -> tuple[Any, Expect]:
         lay = oc.build_compare_layout(compared, case.today, case.ident, window=w)
         items = tuple((r.lane, r.name) for r in compared.rows)
     lanes = tuple(dict.fromkeys(lane for lane, _name in items))
-    # R-6: each drawn item's extras run, from the case's own ``values`` by its Unique ID (the
-    # schedule's identity) — none on a risk or on a Compare row with no current side
+    # LODESTAR 2.7 (build 2, item 10): no label carries an extras run — the selected fields go to
+    # the Excel export only — so the expectation names NONE (every no-run bar is its old label
+    # alone). The case's ``values`` still say which run each item WOULD carry: the 2.5 / 2.6
+    # expectation is :func:`extras_expectation`, the twin the oracle must refuse.
+    return lay, Expect(lanes, items, case.ident, summaries=case.summaries)
+
+
+def extras_expectation(case: ScheduleCase, lay: Any) -> tuple[tuple[int, tuple[Any, ...]], ...]:
+    """A177's R-6 as LODESTAR 2.5 and 2.6 drew it — each drawn item's extras run, from the case's
+    own ``values`` by its Unique ID (the schedule's identity), none on a risk or on a Compare row
+    with no current side — for ``Expect.extras``. Since 2.7 (item 10) the layout draws none, so
+    this is the expectation the page oracle must REFUSE on a 2.7 layout (and accept on a 2.6
+    one)."""
     values = dict(case.values)
-    extras = tuple(
+    return tuple(
         (i, (values[str(p.uid)],))
         for i, p in enumerate(lay.items)
         if str(p.uid) in values
         and getattr(p, "kind", "item") != "risk"
         and getattr(p, "current_finish", "") is not None
     )
-    return lay, Expect(lanes, items, case.ident, summaries=case.summaries, extras=extras)

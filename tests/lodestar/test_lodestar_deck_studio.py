@@ -69,6 +69,13 @@ PAGES_KEYS = ("pages", "continued", "more")
 #: 100; the drawer's tables differ only by the columns appended at their end ("Schedule"; "Prior
 #: schedule" / "Current schedule"), their captions' closing words, and Change-log sentences that
 #: read start first; the 38 Compare cases' boxes name each task once, start first. Nothing else.
+#: RE-PINNED for LODESTAR 2.7, build 2 (one class only; measured on this tree and on abc21c37,
+#: the 2.6 tree): with the moves build 2 NAMES undone (``_as_2_6``: item 10's control words and
+#: debt A's notice of bars in progress with no Stop) every state is 2.6's digest for digest BUT
+#: those whose slide carried extras — item 10 takes the fields off every label, so their
+#: ``layout`` (and nothing else) is laid out again: the 10 entries marked "item 10; was …" —
+#: and the six schedule decks that fit ONE slide only since 2.7 (marked "one slide since 2.7";
+#: 2-4 slides on 2.6, so they were not in this sample's one-slide set).
 H_DIGESTS: dict[str, str] = {
     "timeline-000-template": "b3127cb831e185e7",
     "timeline-020-long-lanes+risks": "550ed0f2f96c5740",
@@ -119,9 +126,9 @@ H_DIGESTS: dict[str, str] = {
     "s4-past-the-window-timeline": "cb3142c245c34da2",
     "s4-past-the-window-compare": "0643e76cd1a92e75",
     "s5-complete-relocated": "43b7860ba3555aaa",
-    "s7-extras": "0b7096224581550f",
-    "s8-extras-no-date-runs-timeline": "dfa91d4e85a3a2e6",
-    "s8-extras-no-date-runs-compare": "ad842e8693c9a0d1",
+    "s7-extras": "91a0c738345ff6b9",  # item 10; was 0b709622
+    "s8-extras-no-date-runs-timeline": "1272f41b9224748b",  # item 10; was dfa91d4e
+    "s8-extras-no-date-runs-compare": "72cf29356446ee4d",  # item 10; was ad842e86
     "c1-shaded-pair": "890e02aa924fdf69",
     "c2-change": "c596041a6cfb9554",
     "c2-negative": "1c9683f1a4e43c9e",
@@ -137,7 +144,10 @@ H_DIGESTS: dict[str, str] = {
     "timeline-A19-far-row-plus-one-inside": "cce70b4514ca1981",
     "timeline-A20-years-40": "6e065b6e3f1eccc5",
     "timeline-A21-years-60": "c57c177258bf79ac",
-    "timeline-A22-years-90": "cbd4f02fe12c3023",
+    # debt B (LODESTAR 2.7, build 2): this 90-year list runs 2026-2115 and 2.6 labelled 2102 as
+    # "8/2/02" — a label now writes four digits outside 2000-2099 ("8/2/2102"; the scrubber's
+    # caption "1/1/26 to 12/31/2115"), so its labels and layout moved; was cbd4f02f
+    "timeline-A22-years-90": "59bf263a2e6fdc26",
     "compare-A05-years-40": "e4ea86702a19c439",
     "compare-A06-years-60": "5d4f2c04bf8010a4",
     "timeline-A23-links-cross-45": "cd83139b43dffd9b",
@@ -153,18 +163,24 @@ H_DIGESTS: dict[str, str] = {
     "timeline-A28-years-44": "2a6566c4293d8a75",
     "compare-A19-years-38": "5a7095759e27442d",
     "schedule-30-tasks-1-lanes-0-extras": "73be1e733ef05c49",
-    "schedule-30-tasks-1-lanes-2-extras": "ef94fae9284380c6",
-    "schedule-30-tasks-1-lanes-6-extras": "4518af273a5ea7a8",
+    "schedule-30-tasks-1-lanes-2-extras": "754248d1ce14a7c7",  # item 10; was ef94fae9
+    "schedule-30-tasks-1-lanes-6-extras": "ac9f76e9e6179331",  # item 10; was 4518af27
     "schedule-30-tasks-3-lanes-0-extras": "301418d9e64e6584",
-    "schedule-30-tasks-3-lanes-2-extras": "84e166284b04586e",
-    "schedule-30-tasks-3-lanes-6-extras": "f82b3bba13c64b3f",
+    "schedule-30-tasks-3-lanes-2-extras": "b76ccd9f9ad92c39",  # item 10; was 84e16628
+    "schedule-30-tasks-3-lanes-6-extras": "719c279de67fcf0c",  # item 10; was f82b3bba
     "schedule-30-tasks-8-lanes-0-extras": "a3e2b93f05f26b8c",
-    "schedule-30-tasks-8-lanes-2-extras": "d679f736b41f6375",
-    "schedule-30-tasks-8-lanes-6-extras": "cfaa189d3954481a",
+    "schedule-30-tasks-8-lanes-2-extras": "ab79cea4057249ae",  # item 10; was d679f736
+    "schedule-30-tasks-8-lanes-6-extras": "784411f2846b62e2",  # item 10; was cfaa189d
     "schedule-120-tasks-1-lanes-0-extras": "28be2767a11edf52",
     "schedule-120-tasks-3-lanes-0-extras": "b6bd4c6a63f8ce4d",
-    "schedule-compare-30-tasks": "85faa6d9b4270baa",
+    "schedule-compare-30-tasks": "e9b32def06812930",  # item 10; was 85faa6d9
     "schedule-measured-54-in-6": "38cb1382b0b24dec",
+    "schedule-120-tasks-1-lanes-2-extras": "47d315c82946c7fe",  # item 10: one slide since 2.7
+    "schedule-120-tasks-1-lanes-6-extras": "de7e540ed0eafb7b",  # item 10: one slide since 2.7
+    "schedule-120-tasks-3-lanes-2-extras": "320a040777b6e59e",  # item 10: one slide since 2.7
+    "schedule-120-tasks-3-lanes-6-extras": "6f31da640e14dec8",  # item 10: one slide since 2.7
+    "schedule-120-tasks-8-lanes-2-extras": "59311d000f292ef6",  # item 10: one slide since 2.7
+    "schedule-compare-120-tasks": "3aa4cd808afb8ea8",  # item 10: one slide since 2.7
 }
 #: ... and for the five lists H drew at 4.6 pt (``AT_THE_FLOOR``): H's digest WITHOUT ``layout``
 #: (their page 1 is the deck's own at 5.0 pt — R-25 (2), d.12 — pinned apart).
@@ -322,16 +338,53 @@ def _as_h(state: dict[str, Any], ident: str) -> dict[str, Any]:
         regions["main"] = regions["main"].replace(
             first, f"<li>{studio._e(COMPARE_030_DENSE)}</li>{first}"
         )
+    return _as_2_6(out, ident)
+
+
+#: LODESTAR 2.7, build 2 — the moves it NAMES on the studio's state, undone by :func:`_as_2_6`:
+#: item 10's control words (2.6's first) and debt A's notice of a bar in progress with no Stop.
+ITEM10_WORDS = (
+    ("Add a field</label>", "Add an Excel column</label>"),
+    ("Add a field…</option>", "Add an Excel column…</option>"),
+    (">Add field</span>", ">Add column</span>"),
+)
+NO_STOP_REASON = "in progress, the file records no Stop date"
+_UNSHADED_HTML = re.compile(
+    r'<div class="aismat-caveat aismat-caveat--warn" role=note data-notice="unshaded">.*?'
+    r"</ul></div></div></div>",
+    re.S,
+)
+
+
+def _as_2_6(state: dict[str, Any], ident: str) -> dict[str, Any]:
+    """The state with build 2's NAMED moves undone — anything else that moved stays moved: the
+    rail's "Add an Excel column" control read back as 2.6's "Add a field" (item 10's words), and
+    the "Bars drawn without shading" notice taken off where it names ONLY bars in progress with
+    no Stop (debt A: 2.6 said nothing of them). Item 10's LABELS are not undone: a slide whose
+    labels lost their fields is pinned as 2.7 draws it (``H_DIGESTS``' item-10 entries)."""
+    out = dict(state)
+    regions = dict(out["regions"])
+    for old, new in ITEM10_WORDS:
+        assert regions["rail"].count(old) == 0, (ident, old)
+        regions["rail"] = regions["rail"].replace(new, old)
+    notices = [n for n in out["notices"] if n["key"] == "unshaded"]
+    if notices and all(item.endswith(NO_STOP_REASON) for item in notices[0]["items"]):
+        out["notices"] = [n for n in out["notices"] if n["key"] != "unshaded"]
+        assert len(_UNSHADED_HTML.findall(regions["main"])) == 1, ident
+        regions["main"] = _UNSHADED_HTML.sub("", regions["main"])
+    out["regions"] = regions
     return out
 
 
 def test_a_fitting_list_is_the_old_studio_plus_three_keys() -> None:
     """Every one-slide case of the sample: the three pages keys are there, LAST before the
     regions, and ``null``; with the moves stages Pb and D2e name undone (``_as_h``: the three
-    keys, D2e's fourth — ``source`` — and the two reworded sentences), and LODESTAR 2.7 item 2's
-    (the Compare drawer's sentence or push columns: ``_without_item_2``), the state is H's, digest
-    for digest — so no other byte moved. The five ``AT_THE_FLOOR`` lists by name: their
-    ``layout`` is the deck's page 1 (5.0 pt), which is NOT H's slide. Red at H: the three keys are
+    keys, D2e's fourth — ``source`` — and the two reworded sentences; LODESTAR 2.7 build 2's
+    named moves, ``_as_2_6``; and LODESTAR 2.7 item 2's (the Compare drawer's sentence or push
+    columns: ``_without_item_2``) the state is H's, digest for digest — so no other byte moved,
+    but the item-10 layouts pinned as 2.7 draws them (``H_DIGESTS``' note). The five
+    ``AT_THE_FLOOR`` lists by name: their ``layout`` is the deck's page 1 (5.0 pt), which is NOT
+    H's slide. Red at H: the three keys are
     missing; red on 7c0fed12 (before D2e): ``KeyError: 'source'``."""
     seen, wrong = set(), []
     for dc in _sample():
@@ -383,8 +436,13 @@ def _k_case(which: str) -> tuple[Any, str, dt.date, list[str], str]:
     elif which == "compare":
         st, page, today = dx._cap_pair(), "compare", dx.TODAY
     else:
+        # LEAD NOTE (anti-weakening, ADR-0564): the schedule witness was
+        # ``schedule-120-tasks-3-lanes-6-extras`` (4 slides on 2.6), which LODESTAR 2.7's item
+        # 10 (no extras on a label) draws on ONE slide; re-pointed to the 300-task schedule of
+        # ONE swimlane and six fields, which still pages (5 slides; 8 on 2.6), its swimlane
+        # continued (the 3-swimlane one pages in 3 but continues none — this test needs one)
         dc = _case(
-            "schedule-120-tasks-3-lanes-6-extras"
+            "schedule-300-tasks-1-lanes-6-extras"
             if which == "schedule"
             else "c3-ssi-compare-window"
         )
@@ -416,7 +474,7 @@ SENTENCE = {
     "5.0 pt): every compared task not wholly outside the date window is drawn once.",
 }
 #: K per case, as the deck draws it (P1 / the q2 probe at H): typed.
-K_OF = {"timeline": 3, "compare": 3, "schedule": 4, "ssi-window": 30}
+K_OF = {"timeline": 3, "compare": 3, "schedule": 5, "ssi-window": 30}
 
 
 def _drawn_names(state: dict[str, Any]) -> list[str]:
@@ -653,7 +711,13 @@ def _forms(text: str) -> set[str]:
 
 
 @pytest.mark.parametrize(
-    "ident", ["schedule-120-tasks-3-lanes-2-extras", "schedule-compare-120-tasks"]
+    # LEAD NOTE (anti-weakening, ADR-0564): the witnesses were the 120-task schedule of 3
+    # swimlanes and 2 fields and the 120-task pair (2 and 3 slides on 2.6), which LODESTAR 2.7's
+    # item 10 (no extras on a label) draws on ONE slide each; re-pointed to cases that still page
+    # with fields selected: the 120-task schedule of 8 swimlanes and 6 fields (2 slides) and the
+    # 300-task pair (3)
+    "ident",
+    ["schedule-120-tasks-8-lanes-6-extras", "schedule-compare-300-tasks"],
 )
 def test_law_1_the_pages_carry_data_only(ident: str) -> None:
     """LAW 1 on every sink the pages reach — ``/api/state``, the HTML, ``/api/preview`` and a
