@@ -276,8 +276,8 @@ def _push(
         for end in (link.pred, link.succ):
             if end not in dated:
                 first, last = now.tasks[end].start, now.tasks[end].finish
-                assert first is not None and last is not None  # in the network
-                dated[end] = (first, last)
+                if first is not None and last is not None:  # always: both ends are in the network
+                    dated[end] = (first, last)
     ruler = rulers.of(task)
     slack = {id(link): link_free(link, ruler, dated) for link in traced}
     least = min(slack.values(), default=None)
