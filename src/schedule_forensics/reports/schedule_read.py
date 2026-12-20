@@ -421,7 +421,7 @@ class FieldMapping:
     def __post_init__(self) -> None:
         if len(self.extras) > MAX_EXTRAS:
             raise ValueError(
-                f"At most {MAX_EXTRAS} extra fields can be shown at once; "
+                f"At most {MAX_EXTRAS} Excel columns can be added at once; "
                 f"{len(self.extras)} were chosen."
             )
 

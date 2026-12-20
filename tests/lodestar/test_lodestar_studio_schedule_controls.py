@@ -70,7 +70,7 @@ MARKS = 'Area & "Team" <b>\'s'
 
 # --- the words, typed (the oracle) --------------------------------------------------------------
 
-SEVENTH = "At most 6 extra fields can be shown at once; 7 were chosen."
+SEVENTH = "At most 6 Excel columns can be added at once; 7 were chosen."  # 2.7 item 10 words
 TABLE_FIELD = (
     "Unique ID, Name, Start and Finish are in every table already: they cannot be added as "
     "extra fields."
@@ -88,7 +88,7 @@ EXCEL_SLOT_LINE = (
     "This is an Excel list: it has no fields to choose. Load a .mpp here to choose a swimlane "
     "field, an include flag and extra fields."
 )
-SIX_SHOWN = "Six fields are shown — remove one to add another."
+SIX_SHOWN = "Six Excel columns are added — remove one to add another."  # 2.7 item 10
 NEEDS_FILE = (
     "To change these fields or see the left-out names, drop the schedule's file here again."
 )

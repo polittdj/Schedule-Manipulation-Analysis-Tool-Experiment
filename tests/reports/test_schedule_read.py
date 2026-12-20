@@ -3337,7 +3337,7 @@ def test_a_seventh_extra_field_is_refused_by_name() -> None:
     mapping = FieldMapping("ext:188743749", "ext:188743752", six)
     assert mapping.extras == six
     seven = (*six, "ext:188743767")
-    sentence = r"^At most 6 extra fields can be shown at once; 7 were chosen\.$"
+    sentence = r"^At most 6 Excel columns can be added at once; 7 were chosen\.$"  # 2.7 item 10
     with pytest.raises(ValueError, match=sentence):
         FieldMapping("ext:188743749", "ext:188743752", seven)
     with pytest.raises(ValueError, match=sentence):

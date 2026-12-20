@@ -2415,7 +2415,7 @@ _NO_FLAG_FIELD = (
     "This schedule has no Flag1 to Flag20 field, so nothing marks the tasks to draw. Set a flag in "
     "MS Project and load the file again."
 )
-_SIX_SHOWN = "Six fields are shown — remove one to add another."
+_SIX_SHOWN = "Six Excel columns are added — remove one to add another."
 _NEEDS_FILE = (
     "To change these fields or see the left-out names, drop the schedule's file here again."
 )
