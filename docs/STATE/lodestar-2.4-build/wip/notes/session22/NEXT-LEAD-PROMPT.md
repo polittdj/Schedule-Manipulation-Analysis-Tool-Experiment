@@ -1,0 +1,95 @@
+# Kickoff for the next LODESTAR lead (A191): close out 2.8.0, then White/Grey (2.8.1)
+
+Written by lead A190 on 2026-12-21. The operator's weekly usage was at 94 %, so this session stopped before the close-out.
+**Start AFTER the weekly reset, Thursday 2026-12-24 05:00Z.** Use Opus 5.5, effort high. Start in plan mode for part B only.
+
+Paste this into a new session (repo polittdj/Schedule-Manipulation-Analysis-Tool-Experiment, NOT polittdj/LodeStar):
+
+---
+You are LODESTAR lead A191. Build 3 of 3 (LODESTAR 2.8.0) is BUILT and the operator PASSED test build 2 (11/11). Your job
+is the close-out of PR #766 (branch `claude/peaceful-pascal-8282le`), then a small follow-up for White and Grey swimlane
+colours. Address the operator as Papicito, in the voice their profile asks for. State a role first. Mark anything
+UNVERIFIED. Give copy-paste commands one step at a time. Run the session-token-guardian meter first.
+
+## Read first (whole)
+- `docs/STATE/lodestar-2.4-build/wip/notes/session22/PLAN-A190.md`, including the rulings R-A190-1..3 at its end.
+- `TEST-BUILD-2.md` (result block at the end) and `VERIFY-A190-round1.json`, in the same folder.
+- `docs/adr/0578-*.md` (the close-out pattern).
+- CLAUDE.md.
+
+## Environment first
+`python -c "import fastapi, playwright, schedule_forensics"`; if it fails, run `pip install -e ".[dev,browser]"`.
+
+## Checks before you touch the branch
+- The branch's remote head is `5c4335f2` or a commit of A190's after it. Read `git ls-remote` and make sure no other
+  session pushes.
+- `origin/main` is still `290c518`. If not, merge `main` in (merge commits only).
+- CI's only red on the build heads is `tests/installer/test_installers.py::test_embedded_wheel_is_in_lockstep_with_the_source_tree`.
+  It is red by design until the wheel and installers are rebuilt. The PR comment says so.
+
+## Part A: close out 2.8.0. The operator's PASS covers pyz `88a683f7`; do not change src/
+1. **ADR-0580** (LODESTAR 2.8.0, build 3 of 3). Follow ADR-0578's shape.
+   - Items 8, 11 and 12, the QC-3 table (PLAN-A190), the decisions and rulings R-A190-1..3.
+   - The integrator's proof: 8,006 export pairs identical to 2.7.0 in a default session, 0 unclassified, 32/32 teeth.
+   - Verifier round 1's 8 findings and their fixes.
+   - **Deviations:** no Fable; Opus verifier; the re-verifier stopped at 94 % and replaced by the lead's mutant re-run
+     (M1 1, M16 7, M15 2 red; control 284/284).
+   - **Polaris² changes** (B-A-NOTES / B-B-NOTES: shared `reports/` record format 6, `timeline_doc`; no Polaris² export
+     moved).
+   - **Disclosed limits:**
+     - "1 items" (R-42);
+     - 2.7.0 drops hand items from a record-stripped 2.8 deck;
+     - Timeline only; no lane re-ordering; no hand-item edit;
+     - a control character in the slide Title (pre-existing);
+     - with scripting off a menu stays open over its pane;
+     - headless Chromium only.
+   - Also amend ADR-0578 §12: finish variance was NOT a 12-18 request. It is ruling 16, which the operator deferred on
+     2026-12-05, and it gets its own build.
+2. **Versions:** `VERSION = "2.8.0"` (web/lodestar_shell.py) and pyproject 1.0.324. Run every test that pins either:
+   `tests/lodestar/test_lodestar_surface_uid.py`, `test_lodestar_launch.py`, `test_lodestar_pyz.py` (README
+   "Version 2.8.0."), and the installer banner tests. Then rebuild the pyz (`python tools/lodestar/build_lodestar.py`).
+3. **`lodestar/README.md`.**
+   - Add "What changed in 2.8.0" and "Limits of 2.8".
+   - Fix "Not in 2.7" (`:491-494`): finish variance is the operator's deferred ruling 16, not a 12-18 request.
+   - B2 already rewrote the rail passages.
+4. **State docs.**
+   - HANDOFF rotation: move the current section to the top of HANDOFF-ARCHIVE as `# (prior)`, write a new one, and correct
+     its "finish-variance in build 3" lines.
+   - SESSION-LOG, LESSONS-LEARNED Part VIII (dated entries).
+   - NEXT-SESSION-PROMPT, whose line ~870 must read "Highest ADR 0580. Version 1.0.324."
+   - Run `tests/audit/test_audit_20260923_doc.py` and `tests/test_state_docs.py`.
+5. **The wheel and the nine installers, LAST.**
+   1. Run `git fetch --depth=6 origin 163d1942030851cae63bbf6cb50e8ed37795bb5a`. Use depth ≥ 6: depth 1 makes a shallow
+      boundary.
+   2. Run `python -m build --wheel --outdir dist/wheel`.
+   3. Run `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a python tools/installer/build_installers.py dist/wheel/schedule_forensics-*.whl`.
+6. **Statics and checks:** ruff check ., ruff format --check ., mypy src/, bandit -q -r src, node --check per js,
+   build_lodestar --check, tests/web/test_monolith_split_contract.py.
+7. **CI:**
+   - Draft all state docs in the scratchpad, then push them whole and true on their own. The operator can merge seconds
+     after green.
+   - Poll `gh run list --workflow ci.yml` and confirm on the head's check-runs that all 27 passed.
+8. **Merge.** Mark the PR ready (`gh api repos/{o}/{r}/pulls/766/ccr/ready_for_review -X POST`), squash-merge, and say
+   so in one line.
+9. **Old branches.**
+   - Give the operator the names to delete on the Branches page:
+     - `claude/peaceful-pascal-8282le` after the merge;
+     - A188's `claude/lodestar-2-7-b3-item9-a188-final`, `claude/lodestar-2-7-b3-item9-wip` and
+       `claude/lodestar-2-7-b2-verify-fixes`.
+   - Verify with `git ls-remote`.
+
+## Part B: White and Grey swimlane colours (2.8.1). Its own PR from main AFTER #766 merges. Plan mode first.
+- The operator's ask (test 2, line 6): "add White as a color for a swimlane as well as Grey."
+- **White is a trap.** A white bar on a white slide (Bright, print, PowerPoint, PDF) is invisible, which fails the
+  plan's 3:1 bar-on-ground floor. A190 asked the operator how White should look; their answer is in this chat or the
+  PR. If there is no answer, default to a WHITE BAR WITH A THIN DARK OUTLINE and a light grey band, and say so.
+- **Grey** (e.g. a slate near `6B7280`) needs ≥3:1 on every ground and ≥4.5:1 inside ink. Measure it; do not assume.
+- **Where it touches:**
+  - `reports/pptx.py` `LANE_PALETTE` / `LANE_TONE` (positional defaults must NOT change: append, never insert);
+  - `LANE_COLOUR_NAMES`;
+  - `lodestar_tokens.css` (`--lane-11/12` per view, plus print);
+  - `test_lodestar_lane_tokens.py`, `test_onepager_bar_ink.py`, the lane-colours tests;
+  - whether `LANE_COLORS = 10` (the positional cycle) stays 10. It should: White and Grey are choices, not defaults.
+- 2.8.0 reading a record that names "White" or "Grey": decide refuse-by-name vs fall back to the default, and pin it.
+- Then a test build, the operator's PASS, a small ADR-0581, version 2.8.1 / 1.0.325, and installers last.
+---
