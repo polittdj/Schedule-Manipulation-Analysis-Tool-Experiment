@@ -119,3 +119,23 @@ Verbatim: "The swimlane colors don't carry accross the page the way they should 
 - It is a switch like the hand-mark: in the Format menu, recorded in format 6, and covered by undo.
 - The reason words are the module's own (`REASONS` / phrases), never new prose. Pin the default-off export bytes.
 - A restored Compare cannot show pushes (it holds no schedules; ADR-0578 §8 limit 6): the option says so there.
+
+## Part E: rename LODESTAR → "Marco" with the operator's robot logo. Its OWN build, after 2.8.0 and 2.8.1. Plan mode first
+- The operator asked (2026-12-21): "change the name of the program from Lodestar to Marco and use the attached image as well
+  in the tool". The image is committed beside this file as `marco-logo-operator-2026-12-21.jpg` (1024×1024 JPEG: a robot
+  with a compass, a clipboard and the word "Marco").
+- **Why it is a build of its own:** the name is load-bearing.
+  - `NAME` is the generator written into every export's record ("program") and the Title alt text. Restores of 2.x
+    exports must still be read, so decide whether the record keeps "LODESTAR" or both names are accepted. Byte pins move.
+  - It is also in the archive's file name (`LODESTAR.pyz`, `LODESTAR.bat`), the Desktop shortcut name, the per-user data
+    folder `%LOCALAPPDATA%\LODESTAR` and the shortcut marker. Existing users would keep the old shortcut unless migrated.
+  - It is in the page chrome, the launch page, the tour, the README, the USER-GUIDE, DESIGN-SYSTEM §7c, ADRs, and hundreds
+    of test pins.
+- **Logo:**
+  - The favicon and the Desktop icon are built by `desktop_icon.lodestar_ico_bytes` (the compass). Derive .ico, .icns
+    and .png from the image at small sizes; check it still reads at 16×16 and 32×32 (it may not).
+  - It must be air-gapped (vendored, no remote asset) and it must not cover the CUI marking.
+  - Ask the operator where the image came from and whether it may ship in a NASA tool (licence / provenance). The
+    lead cannot verify that.
+- **Ask first:** whether the name is a trademark-clean choice is the operator's or their organisation's call, not the
+  lead's.
