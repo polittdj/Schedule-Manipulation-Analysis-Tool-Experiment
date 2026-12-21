@@ -310,3 +310,43 @@ menu-over-pane stacking removed → red by name.
   there). The lift alone removed, panes where they are, is an EQUIVALENT mutant at every viewport:
   a pane's `max-height: calc(100vh - 200px)` keeps it ≥ 70 px above the bottom bar and its top is
   under the menu bar.
+
+## The full chunked suite (B2), src as of `67bc6580` (no src change after it)
+Run at `c9338307` (≤ 2 chunks in parallel; logs `b3s2-logs/suite_*.log`):
+- `tests/lodestar` non-browser (51 files): **2555 passed**, 0 failed, 0 skipped (17:44).
+- `tests/lodestar` browser (19 files): **820 passed**, 0 failed, 0 skipped (18:43) — the known env
+  red `test_mutation_schedule_forms_left_to_navigate_are_counted` passed here.
+- `tests/reports`: **3697 passed, 2 failed, 1 skipped** — the 2 are the known env reds
+  `test_pdf_export.py::test_pdfdetach_lists_the_attachment_and_saves_the_same_bytes` and
+  `::test_the_reader_agrees_with_pdfdetach_on_the_hand_built_variants`; the skip is
+  `test_onepager_date_runs.py::test_switch_off_is_the_pristine_checkout` (not a browser test).
+  Export bytes did NOT move (the deck / record / painter pins are in this chunk and green).
+- `tests/web/test_onepager*`: **571 passed, 15 failed** — 2 known env reds
+  (`test_onepager_caption_browser[3]`, `[40]`) and 13 in `test_onepager_matching_notice.py`, which
+  read LODESTAR's file cards from `regions["rail"]` — PAGE RE-HOMED (rail + bar), fixed at
+  `d852d770` after the run: that file alone **18 passed**.
+- After the run, the tests changed (menus files, matching notice) were re-run on the head: menus
+  **99 passed**, matching notice **18 passed**. Also run: `tests/web/test_monolith_split_contract.py`
+  88 passed; `test_axis_titles`, `test_bar_drill`, `test_presentation_fixes`,
+  `tests/guards/test_intake_manifest.py`, `tests/test_standing_rules.py` 65 passed (3 pre-existing
+  skips in test_axis_titles); `test_lodestar_pyz` + `test_lodestar_surface_uid` +
+  `test_audit_20260923_doc` + `test_launch_sequence` 71 passed (16 xfail, pre-existing).
+- Statics on the head: ruff (src, tests) clean — `ruff check .` still fails ONLY on the lead's
+  `test-build/smoke{1,2}.py` (not this builder's); ruff format clean; mypy 196 files clean; bandit
+  exit 0; `node --check lodestar_studio.js`; pyz `--check` current, 61 members.
+
+## Polaris² changes
+None. src changes are `static/lodestar_studio.js` and `.css` only (LODESTAR's). One Polaris²-dir
+TEST changed: `tests/web/test_onepager_matching_notice.py` (it also reads LODESTAR's studio).
+
+## UNVERIFIED / for the lead
+- Point 6 is NOT built (lead ruling: it moves export bytes and overturns R-42's frozen words).
+- Keyboard landing (when a satisfied card leaves the side panel): the next required field in the
+  side panel, else the Data menu's head — a choice inside item 12, measured in Chromium only.
+- Scripting off: a menu left open after choosing a pane entry lies over that pane until its name is
+  clicked again (menus draw over panes; nothing but a click closes a `<details>`).
+- Chromium only (headless, Linux): Firefox / Safari / Edge not tried. A closed `<details>`'s content
+  keeps boxes in Chromium (content-visibility) — the script and tests use `checkVisibility()`.
+- The tour on a page with a waiting schedule (no slide) still lands "missing" on the steps whose
+  control is not drawn (title, window, links, export, drop) — as before item 12; the auto-tour
+  never starts there.
