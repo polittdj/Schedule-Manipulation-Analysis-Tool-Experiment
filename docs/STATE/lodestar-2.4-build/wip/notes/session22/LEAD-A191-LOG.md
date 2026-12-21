@@ -39,3 +39,10 @@
   tree's bytes render with 2.7's two tints (`tints_of_2_7`, tests/conftest.py).
 - Re-verify of the band diff (Opus, on `c3b613c`), first finding acted on: the page painted the name block OVER the band, so it was seen at 39.5 %
   where the exports have 28 %. `.lss-namebg` is .1429 now, seen at 28 %; a pixel test in four views and print, red first (10 of 10).
+- The re-verify's full return (6 findings, claims 2, 3, 4 and 5 HOLD, 1 and 6 failed in part), and lead ruling **R-A191-B**:
+  - R2-1 (name block seen at 39.5 % on the page) -> fixed above; the operator was told 28 %, and the exports they saw have 28 %.
+  - R2-2 (TEETH: the `tints_of_2_7` fixture hid five of six call sites going back to 2.7's strengths; 1,735 tests passed) ->
+    `tests/reports/test_onepager_band_tints.py` reads the fills out of the files, no fixture; the six sites go red one at a time, 6 of 6.
+  - R2-3, R2-4 (README) -> fixed. R2-6 (stale "7 %" in two comments) -> fixed.
+  - R2-5 (on Compare a PRIOR ghost wholly under its CURRENT bar is a hairline, .15 pt of it outside the outline) -> ACCEPTED and disclosed: the
+    exports have always had this geometry, and the arrow and the change summary still say the move.

@@ -285,7 +285,7 @@
     header(L.subtitle_lines, L.subtitle, L.sub_pt || 6.2, L.sub_y, "lss-sub");
     // ── the timescale: year bands and labels, the dotted month grid, the header rule ──
     // A year's shading fills the timescale strip ONLY — down to the first swimlane, never under
-    // the lanes: the lanes are drawn at 7 % over the slide's ground, so a shade under them made
+    // the lanes: the lanes are drawn at 16 % over the slide's ground, so a shade under them made
     // every lane step at each 1 January (the operator's request of 2026-12-18, item 7). The PDF
     // and the PowerPoint draw their lanes opaque, so this is where they show it too.
     L.years.forEach(function (b) {

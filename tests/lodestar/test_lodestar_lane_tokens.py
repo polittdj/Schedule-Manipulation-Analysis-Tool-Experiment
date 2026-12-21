@@ -15,7 +15,7 @@ from WCAG 2 there, never imported from the product):
 * **Dark, High contrast and Console** carry a LIGHTER SHADE of the same hue (P6: three export
   hues fall under 3:1 on the dark ground): the hue mixed toward white by the least whole percent
   ``k`` (``0`` where the hue already does) that reaches 3:1 against the view's slide ground, its
-  7 % lane band and its void, with an inside ink of 4.5:1 — per channel
+  16 % lane band and its void, with an inside ink of 4.5:1 — per channel
   ``(c * (100 - k) + 255 * k + 50) // 100``.
 * Every view: ``-contrast`` is the highest-contrast of G19's three inks and reaches 4.5:1 on the
   bar AND on its done tone; ``-done`` is THE TONE RULE; the done mark is seen at 3:1 against both.

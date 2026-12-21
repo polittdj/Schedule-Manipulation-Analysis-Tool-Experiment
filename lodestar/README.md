@@ -498,6 +498,8 @@ Known, and left for a later version:
 * **A slide of hand items alone names them as its source** ("Source: Added by hand"), even with the
   mark switched off: it has no file to name.
 * **The light edge around a label shows more** against the stronger band than it did in 2.7.
+* **On Compare, a dashed PRIOR outline that lies wholly under its CURRENT bar is hard to see**, as in the
+  PowerPoint and the PDF. The arrow and the CHANGE SUMMARY still say the move.
 * **A single item reads "1 items"** in the source line of the slide and the exports, as it always has.
 * **Gold is the lightest of the ten colours on a white slide** (about 3.2 to 1 against white; the others are
   above 4 to 1). Pick another for a swimlane that has to stand out.

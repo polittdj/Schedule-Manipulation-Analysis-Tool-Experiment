@@ -210,9 +210,8 @@ def tints_of_2_7(monkeypatch: pytest.MonkeyPatch) -> None:
     LODESTAR 2.8 made the band 16 % and the name block 28 % (the operator's report of 2026-12-21),
     which moves every PowerPoint and PDF. A test that holds an export to the bytes an EARLIER tree
     wrote asks for this fixture and keeps its old digests: it then says "the two tints and nothing
-    else". The tints themselves are held by
-    ``tests/lodestar/test_lodestar_lane_tokens.py::test_the_band_strengths_are_the_same_…`` and
-    ``tests/reports/test_onepager.py``."""
+    else". It cannot see a writer that went back to 2.7's strengths: the tints as the files carry
+    them are held, without this fixture, by ``tests/reports/test_onepager_band_tints.py``."""
     from schedule_forensics.reports import pdf, pptx
 
     for module in (pptx, pdf):
