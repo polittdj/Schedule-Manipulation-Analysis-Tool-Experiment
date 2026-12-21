@@ -1600,6 +1600,7 @@ _MAIN_BYTES = {
 }
 
 
+@pytest.mark.usefixtures("tints_of_2_7")
 @pytest.mark.parametrize("subject", list(SUBJECTS))
 @pytest.mark.parametrize("kind", ["compare", "timeline"])
 def test_with_the_dates_in_the_label_both_exports_are_mains_bytes(
