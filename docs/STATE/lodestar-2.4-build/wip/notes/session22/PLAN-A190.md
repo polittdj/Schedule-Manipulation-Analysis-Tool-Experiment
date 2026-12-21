@@ -197,3 +197,13 @@ A context or usage limit means a hand-off to a fresh lead with a written prompt.
   own addition, not an operator request; the source line is frozen by ruling R-42 (`tests/web/test_onepager_source.py`,
   "the exports have always written … not ours to make grammatical"), and changing it would move export bytes on one-item
   lists in LODESTAR and Polaris². Disclosed in ADR-0580 / the README's limits instead.
+- **R-A190-2 (2026-12-21, on the verifier's round 1, frozen tree 93e8e6b4; full return in VERIFY-A190-round1.json):**
+  integrator: 8,006 export pairs IDENTICAL to 2.7.0 (0 unclassified), 115 states and H_CENSUS classified, 32/32 teeth.
+  Verifier: 8 findings. Under the stopping rule written before the round: V1 (TEETH, LAW 1, tracked), V2 (TEETH,
+  tracked TP4), V4 (PRODUCT, tracked example) and V5 (PRODUCT, tracked) REOPEN the stage. V3, V6, V7 (constructed
+  inputs only) are disclosed AND fixed in the same round, which is cheap and harmless; they do not force another loop. V8
+  (TEXT) is fixed. Ruling on V5: while the mark is OFF the source line drops "(N added by hand)" (operator answer 3: the
+  option governs what the export SHOWS; the record, DATA and Excel still mark the items). Ruling on V6: refuse by name any
+  character outside XML 1.0's Char production in a hand item's name and new-swimlane name. The same pre-existing gap in
+  the slide Title (also in 2.7.0) is disclosed and goes to the backlog. Ruling on V7: a re-bind never targets a hand item,
+  and a hand key is never re-bound by identity.
