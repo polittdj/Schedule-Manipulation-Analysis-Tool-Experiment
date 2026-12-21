@@ -164,3 +164,29 @@ Verbatim: "The swimlane colors don't carry accross the page the way they should 
   - Suitable motions: a blink, the compass needle swinging, the pointing arm or antennae bobbing. Put them on the launch
     page and the brand mark, not on the working page where it would distract.
   - Show the operator a rendered preview, still and animated, for approval before wiring it in.
+
+
+## Part F: one .exe that installs everything (operator, 2026-12-21, during A191). Its OWN build, after Part E. Plan mode first
+
+Verbatim: "I also want the user to be able to install this entire program by just opening a .exe file and the program does
+the rest including installing anything else he/she might need on their computer."
+
+- **What exists today (read by A191, 2026-12-21).** No .exe or .msi anywhere in the repo. LODESTAR is a `.pyz` + `.bat` + the
+  `mpxj` folder, and the user supplies Python 3.10+ and, for a .mpp, Java 17+. POLARIS² has nine script installers
+  (`tools/installer/`), which DOWNLOAD Python (winget) and Java (a portable zip) without admin rights (ADR-0192).
+- **Why after Part E:** the installer's file name, install folder, shortcut and uninstall entry all carry the program's name.
+  Built before the rename, it is built twice and leaves users with two installed programs.
+- **Lead's proposal (to attack in plan mode, not decided):** one offline, per-user installer with NO admin prompt that CARRIES a
+  private Python and a private Java runtime beside the program, instead of downloading or installing them system-wide. Same
+  air-gap story as today, nothing else on the computer changes, one uninstall entry removes all of it.
+- **How it can fail; each needs an answer before the build:**
+  - an UNSIGNED .exe meets Windows SmartScreen, and a managed (agency) computer may block it outright. A code-signing
+    certificate is the operator's or their organisation's to obtain. Never tell users to switch a protection off;
+  - the software-approval rules of the operator's organisation for an .exe that carries Python and Java: UNKNOWN to the lead;
+  - the redistribution terms of the bundled Python and Java builds, and MPXJ's: read each licence, ship the notices;
+  - bundled runtimes need security updates, so a new release is needed when they are patched;
+  - size, and where the built .exe lives (a release asset, not git);
+  - it must be built and smoke-tested on Windows (CI has windows-latest): install, start, convert a .mpp, export, uninstall, on a
+    machine with no Python and no Java;
+  - upgrade from the existing .pyz users: the old Desktop shortcut and `%LOCALAPPDATA%\LODESTAR`.
+- **Assumed until the operator says otherwise:** "this entire program" is LODESTAR (Marco), not POLARIS²; Windows only.
