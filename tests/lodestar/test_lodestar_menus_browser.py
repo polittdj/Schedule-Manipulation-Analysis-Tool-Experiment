@@ -430,6 +430,35 @@ def test_render_an_open_menu_or_pane_never_hides_a_marking_bar_and_a_pane_is_in_
 
 
 @pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_in_a_short_window_no_open_menu_covers_a_marking_bar(browser: Any, page: str) -> None:
+    """LAW 1 where a menu is TALLER than the room under the bar (R-A191-1): in a window 330 px
+    high the File menu's box runs past the bottom marking bar, and the bar stays on top because it
+    is lifted above the menu bar (``.ls-root>.ls-mark-bar{z-index:35}``). At 1440 x 900, where the
+    test above looks, no menu reaches a bar. The control: that menu does reach it here. The twin:
+    with the lift taken off, the bar IS covered."""
+    with _served() as live:
+        _load(live, "example")
+        with _page(browser, live, page, scripting=True) as tab:
+            tab.set_viewport_size({"width": 1440, "height": 330})
+            covered = []
+            for menu in ("File", "Edit", "View", "Format", "Data", "Help"):
+                tab.click(f"#lsMenu{menu} > summary")
+                marks = tab.evaluate(_MARKS_ON_TOP)
+                if len(marks) != 2 or not all(all(m) for m in marks):
+                    covered.append(f"{menu}: {marks}")
+                tab.keyboard.press("Escape")
+            assert covered == []
+            tab.click("#lsMenuFile > summary")
+            foot = tab.evaluate(
+                "() => document.querySelector('#lsMenuFile .ls-menu-list')"
+                ".getBoundingClientRect().bottom"
+            )
+            assert foot > 330 - 21, foot
+            tab.add_style_tag(content=".ls-root>.ls-mark-bar{z-index:0!important}")
+            assert not all(tab.evaluate(_MARKS_ON_TOP)[1]), "the twin: the bar is not covered"
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
 def test_render_print_hides_the_bar_and_keeps_both_marking_bars(browser: Any, page: str) -> None:
     """Print, with a menu AND a pane open on the screen: the menu bar and its panes print
     nothing (``.ls-bar`` has no box), and both marking bars are there."""

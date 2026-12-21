@@ -400,15 +400,42 @@ def test_a_refused_hand_item_changes_nothing_and_says_why(
     assert (st.onepager_manual, st.onepager_manual_mark, st.history.labels()) == before
 
 
+XML_EDGES = (
+    "A\tB",
+    "A\nB",
+    "A\rB",
+    "A\ud7ffB",
+    "A\ue000B",
+    "A\ufffdB",
+    "A\U0001f600B",
+)
+
+
+def test_with_the_mark_off_the_line_of_several_schedules_says_nothing_either() -> None:
+    """The several-schedules line ("Sources: a + b") follows the switch as the one-file line does
+    (R-A191-3; MUTANT RV5e: the switch ignored when two or more files are named)."""
+    st = schedule_timeline(second=True)
+    add(st, name="HANDZ", start="2026-03-04")
+    assert "(1 added by hand)" in _slide_text(_exports(st)["pptx"])
+    act(st, "manual", action="mark", mark="off")
+    exports = _exports(st)
+    line = lodestar_studio.source_line(st, "timeline", onepager_deck(st, TODAY), TODAY) or ""
+    assert line.startswith("Sources: ") and "added by hand" not in line.lower()
+    assert line in _slide_text(exports["pptx"])
+    assert "added by hand" not in _slide_text(exports["pptx"]).lower()
+    assert "added by hand" not in _pdf_ops(exports["pdf"]).lower()
+
+
 def test_every_character_xml_carries_is_taken_and_every_export_stays_well_formed() -> None:
-    """The edge of the Char production, from inside (V-A190-6): a tab, the last character before
+    """The edge of the Char production, from inside (V-A190-6): a tab, a line feed, a carriage
+    return (R-A191-8: the JSON api can send them), the last character before
     the surrogates, the first after them, U+FFFD and a character past the BMP are each taken in
     a name and a new swimlane's name — and every XML part of the PowerPoint and the Excel export
     parses."""
     from xml.etree import ElementTree as ET
 
     st = example()
-    for n, text in enumerate(("A\tB", "A\ud7ffB", "A\ue000B", "A\ufffdB", "A\U0001f600B")):
+    for n, text in enumerate(XML_EDGES):
         got = add(st, name=text, newlane=f"Lane {n} {text}")
         assert got.label == "Item added by hand", (text, got.toast)
     exports = _exports(st)
@@ -674,6 +701,49 @@ def test_a_format_6_record_on_a_timeline_of_several_schedules_round_trips_whole(
     assert [(it.key, it.name) for it in timeline_doc(back).items] == want
     assert back.onepager_manual == st.onepager_manual
     assert back.onepager_lane_colours == st.onepager_lane_colours
+
+
+@pytest.mark.parametrize("extra", ["colour", "hand"])
+def test_a_deck_of_several_schedules_that_lost_its_record_keeps_its_colour_and_hand_item(
+    extra: str,
+) -> None:
+    """The record-stripped twin (R-A191-2): what a deck's TITLE says of a Timeline of two schedules
+    is decided by the record's base too. Its shapes rebuild ONE list named by both files, every
+    schedule item drawn, and the colour or the hand item comes back from the Title. MUTANT M18
+    (``onepager_actions._record`` reading ``rec["format"]``): nothing is restored at all."""
+    st = schedule_timeline(second=True)
+    if extra == "colour":
+        lane = onepager_deck(st, TODAY).pages[0].lanes[0].name
+        act(st, "colours", lane1=lane, colour1="Rose")
+    else:
+        add(st, start="2026-03-04")
+    back, got = _restore(_without_record(_exports(st)["pptx"]), "pptx")
+    assert got.label is not None, got.toast
+    assert back.onepager is not None and back.onepager.source == st.onepager.source
+    assert sorted(it.name for it in back.onepager.items) == sorted(
+        it.name for it in st.onepager.items
+    )
+    assert back.onepager_manual == st.onepager_manual
+    assert back.onepager_lane_colours == st.onepager_lane_colours
+
+
+@pytest.mark.parametrize("extra", ["none", "hand"])
+def test_a_record_of_several_schedules_over_the_cap_is_refused_at_export(
+    extra: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The base-5 twin of the over-cap tests in ``test_session_payload_schedule.py`` (R-A191-7): a
+    Timeline of two schedules, plain or with a hand item, is held to the record's cap at export.
+    The cap is lowered under this record rather than the record grown over 8 MB. (MUTANT M15b:
+    only format 4 held to the cap.)"""
+    st = schedule_timeline(second=True)
+    if extra == "hand":
+        add(st, start="2026-03-04")
+    payload = sp.build_payload(st, "timeline", program=GEN)
+    rec = payload["lodestar"]
+    assert (rec["format"], rec.get("base")) == ((5, None) if extra == "none" else (6, 5))
+    assert sp.export_refusal(payload) == ""
+    monkeypatch.setattr(sp, "MAX_PAYLOAD_BYTES", len(sp.payload_bytes(payload)) - 1)
+    assert sp.export_refusal(payload).startswith("the slide's record is ")
 
 
 def test_the_excel_carriers_hand_sheet_is_seven_columns_and_the_mark_a_setting() -> None:

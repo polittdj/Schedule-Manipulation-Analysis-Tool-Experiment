@@ -26,3 +26,14 @@
   - Cost: export bytes MOVE (a default session is no longer byte-identical to 2.7.0), so the integrator's proof must be redone with one named
     class, "band tint", and the byte pins re-pinned once.
 - OPERATOR approved the picture (verbatim): "Build these bands". 16 % / 28 %, screen, PowerPoint and PDF.
+- **A0's verdict (Fable 5.2, effort high, `VERIFY-A191-fable.json`): V-A190-1..8 all HOLD.** 8 new findings. Lead ruling **R-A191-A**: since test build 3
+  is needed anyway (the bands), everything cheap is fixed before it, not disclosed.
+  - R-A191-1 (TEETH, LAW 1: nothing tested the marking bars' lift above a tall menu) -> `test_in_a_short_window_no_open_menu_covers_a_marking_bar`.
+  - R-A191-2 (TEETH) and -3 (TEETH) -> two tests in `test_lodestar_hand_items.py`. -7 and -8 (TEETH, constructed) -> tests there too.
+  - R-A191-4 (TEXT, "added by hand" twice) and -5 (PRODUCT, constructed: the restore door) -> fixed in src, red first.
+  - R-A191-6 (hand items only, mark off: "Source: Added by hand") is KEPT and disclosed: the slide has no other source, and a slide with no stated
+    source is worse than one that names it.
+  - Mutants on a scratch copy: M18 2 red, M15b 2, RX_lf 1, the restore door 8, LW13 2, the outline rule 5, RV5e (below).
+- Band change, proof: 761-case population, old tints put back: 2,283 of 2,283 files identical to 88a683f7. As built: 761 xlsx identical; 761 pptx
+  differ and are identical once the "Lane:" / "Lane label:" fills are blanked; 761 pdf differ. No digest re-pinned: tests holding an earlier
+  tree's bytes render with 2.7's two tints (`tints_of_2_7`, tests/conftest.py).
