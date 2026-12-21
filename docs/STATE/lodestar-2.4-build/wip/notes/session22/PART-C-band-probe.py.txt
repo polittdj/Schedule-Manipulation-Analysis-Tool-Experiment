@@ -1,0 +1,35 @@
+# Part C probe (lead A191, 2026-12-21): band pixels, 2.7.0's pyz against test 2's tree 88a683f7, example list, Chromium headless, text and glyphs hidden.
+# columns: view, lane, build, band fill, opacity, stripe pixel, band pixel at the right end, band pixel at 60 %
+    import subprocess,sys,time,re,json,os
+    from playwright.sync_api import sync_playwright
+    T={"2.7.0":"/home/user/wt/a191-base/lodestar/LODESTAR.pyz","2.8-88a683f7":"/home/user/wt/a191-frozen/lodestar/LODESTAR.pyz"}
+    def lum(c):
+        f=lambda v:(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4); r,g,b=[f(x/255) for x in c]; return .2126*r+.7152*g+.0722*b
+    def cr(a,b):
+        a,b=sorted((lum(a),lum(b)),reverse=True); return (a+.05)/(b+.05)
+    JS="""()=>{const o=[];const sv=document.querySelector('.lss').getBoundingClientRect();document.querySelectorAll('#lsWork .lss-lane, .lss .lss-lane').forEach(g=>{if(o.length>5)return;const b=g.querySelector('.lss-band'),n=g.querySelector('.lss-namebg');const r=b.getBoundingClientRect(),m=n.getBoundingClientRect();const cs=getComputedStyle(b);
+    o.push({fill:cs.fill,op:cs.fillOpacity,band:[r.x,r.y,r.width,r.height],name:[m.x,m.y,m.width,m.height]})});return o}"""
+    res={}
+    with sync_playwright() as p:
+        br=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+        for i,(v,pyz) in enumerate(T.items()):
+            env={k:x for k,x in os.environ.items() if k!='PYTHONPATH'}; env['HOME']='/home/user/wt/a191-c/home%d'%i; os.makedirs(env['HOME'],exist_ok=True)
+            pr=subprocess.Popen([sys.executable,'-u',pyz,'--no-browser','--no-shortcut','--port',str(8931+i)],stdout=open(f'srv{i}.log','w'),stderr=subprocess.STDOUT,env=env)
+            try:
+                time.sleep(4); url=re.search(r'http://127\.0\.0\.1:\d+',open(f'srv{i}.log').read()).group(0)
+                for view in('bright','dark','contrast','console'):
+                    pg=br.new_page(viewport={'width':1600,'height':1500}); pg.emulate_media(reduced_motion='reduce')
+                    pg.goto(url+'/onepager')
+                    if not pg.query_selector('.lss-lane'):
+                        pg.evaluate("()=>document.querySelector('[data-ls-example]')?.click()"); pg.wait_for_selector('.lss-lane',timeout=15000)
+                    pg.evaluate("v=>document.documentElement.setAttribute('data-theme',v)",view); pg.wait_for_timeout(900); [pg.keyboard.press('Escape') for _ in range(3)]; pg.wait_for_timeout(500); pg.add_style_tag(content='#lsTour,.ls-tour,[class*=scrim],[class*=backdrop]{display:none!important}.lss text,.lss .lss-glyph,.lss line,.lss path,.lss circle{visibility:hidden!important}'); pg.wait_for_timeout(200)
+                    g=pg.evaluate(JS); f=f'{i}-{view}.png'; pg.screenshot(path=f)
+                    px=pg.evaluate("""async([u,pts])=>{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);return pts.map(p=>[...x.getImageData(p[0]|0,p[1]|0,1,1).data].slice(0,3))}""",
+                      ['data:image/png;base64,'+__import__('base64').b64encode(open(f,'rb').read()).decode(),
+                       [q for L in g for q in ([L['name'][0]+2,L['name'][1]+2],[L['band'][0]+L['band'][2]-4,L['band'][1]+3],[L['band'][0]+L['band'][2]*0.6,L['band'][1]+L['band'][3]-3])]]) if True else None
+                    for k,L in enumerate(g): res[(v,view,k)]=(L['fill'],L['op'],px[3*k],px[3*k+1],px[3*k+2])
+                    pg.close()
+            finally: pr.terminate(); pr.wait()
+        br.close()
+    for (v,view,k),r in res.items():
+        G={'bright':(255,255,255),'dark':(14,21,32)};print(f"{view:9} lane{k+1} {v:13} fill={r[0]:20} op={r[1]} name={r[2]} right={r[3]} left={r[4]} name:band contrast={cr(r[2],r[3]):.2f}")

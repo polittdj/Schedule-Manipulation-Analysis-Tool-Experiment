@@ -206,6 +206,34 @@ each one, showing the pane the form was in; a menu opens and closes by a click o
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
 
+## What changed in 2.8.0
+
+The third of three builds of the operator's requests of 2026-12-18 — the interface. In plain words:
+
+1. **You can add a task or a milestone by hand.** **Edit ▸ Add task or milestone…** asks for a name, a
+   kind, its dates and a swimlane — one on the slide, or a new one, which is drawn last — and the slide
+   is laid out again. A hand item belongs to no schedule: it has no Unique ID, and the **Schedule**
+   column of the DATA drawer and the Excel export reads "Added by hand". It stays when you change the
+   fields, the dates or the schedules; **Clear**, or a new list in place of the old one, removes it. At
+   most 50, on the Timeline only.
+2. **The "added by hand" mark can be shown or hidden.** A hand item is drawn with a dashed outline,
+   named in the legend, and the source line counts it ("7 items (1 added by hand)"). **Format** has the
+   switch: off, the slide, the PowerPoint and the PDF say nothing of it. The DATA drawer, the Excel
+   export and the record inside every export always say which items were added by hand, so a restored
+   slide never takes one for schedule data.
+3. **You can choose each swimlane's colour** from ten named colours (**Format ▸ Swimlane colours…**). The
+   choice follows the swimlane's name, on both pages.
+4. **The slide on the screen has the PowerPoint's colours.** Until 2.7 the screen drew six colours of its
+   own, so the second swimlane was teal on the screen and orange in the PowerPoint. The exports' own
+   colours did not change. The Dark, High contrast and Console views draw a lighter shade of the
+   same colour where the export's own would be too dark to see.
+5. **A title bar with menus** — File, Edit, View, Format, Data, Help. Only what is still required
+   stays beside the slide; once it is chosen, the slide takes the full width. The marking switch, the
+   data date, Undo and Redo are always on the screen.
+6. **A slide with hand items or chosen colours is saved as record format 6**, which LODESTAR 2.7 refuses
+   by name. Without either, every export is byte for byte what 2.7 writes, but for the program's own
+   version where it is stated.
+
 ## What changed in 2.7.0
 
 The second of three builds of the operator's requests of 2026-12-18 — numbers and data. In plain words:
@@ -449,9 +477,26 @@ CUI marking by default — switch it with the button at the top when your list i
 In the PowerPoint and the PDF the marking at the top and bottom of every slide and page is set in
 **9-point** bold type (LODESTAR 2.6; it was 6 point).
 
-## Limits of 2.7
+## Limits of 2.8
 
 Known, and left for a later version:
+
+* **Hand items are on the Timeline only**, and one cannot be edited: remove it and add it again.
+  Swimlanes cannot be put in another order; a new one is drawn last.
+* **LODESTAR 2.7 can drop hand items without a word** — only from a 2.8 PowerPoint that has lost its
+  hidden record (some programs remove it when they save). With the record, 2.7 refuses the file by
+  name; 2.8 brings the items back either way.
+* **A slide title with an invisible control character can still break the PowerPoint** (it could in
+  2.7). A hand item's name with one is refused.
+* **A single item reads "1 items"** in the source line of the slide and the exports, as it always has.
+* **On a white slide three of the export's colours are light**: Gold, and to a lesser degree Teal and
+  Orange. Pick another for a swimlane that has to stand out.
+* **With scripting switched off, a menu stays open** over the pane it opened until you click its name
+  again.
+* **The menus and panes were tried in headless Chromium** and by the operator on Windows; Firefox
+  and Safari were not tried.
+
+Known since 2.7:
 
 * **What pushed each task has no independent check yet.** Its per-link arithmetic matches SSI's
   own numbers, and an independent re-computation agrees task for task on 12 schedule pairs, but the
@@ -507,13 +552,12 @@ Known, and left for a later version:
 * **Two LODESTARs that share one temporary folder** (two computers using one network folder, say)
   must keep their clocks within 5 minutes of each other: one whose clock runs ahead can remove a
   `.mpp` copy the other is still converting.
-* **Not in 2.7:** a finish-variance column (Finish minus a date field you pick, in working days, as
-  MS Project's Finish Variance); adding a task or a milestone by hand, and swimlane colours you
-  choose; and the page rearranged under title-bar menus — the operator's other requests of
-  2026-12-18, left for build 3.
+* **Not in 2.8:** a finish-variance column (Finish minus a date field you pick, in working days, as MS
+  Project's Finish Variance). The operator asked for it on 2026-12-04 and put it off on 2026-12-05; it
+  is not one of the requests of 2026-12-18, and it gets a build of its own.
 
 ---
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.7.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.8.0.

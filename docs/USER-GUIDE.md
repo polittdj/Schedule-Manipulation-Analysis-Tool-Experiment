@@ -412,7 +412,14 @@ shows again); a data date typed into the box is set once, on Enter or leaving it
 when the date range starts earlier than the data; and every task table in the DATA drawer and the Excel export
 ends with the file each task came from (**Schedule**; **Prior schedule** / **Current schedule** on Compare).
 The same shared writers move POLARIS²'s One-Pager PowerPoint and PDF exports with them (9-pt marking, start-first
-change text). `lodestar/README.md` says all of it in full, with its limits.
+change text).
+**LODESTAR 2.7** (ADR-0578; build 2) names, on Compare, the Unique IDs that pushed each slipped task and why (in the
+DATA drawer, the Excel export and the change log, not on the slide), draws one Timeline from up to six schedules, and
+puts the fields you add in the Excel export only.
+**LODESTAR 2.8** (ADR-0580; build 3) adds tasks and milestones by hand on the Timeline (dashed outline, which Format
+can hide on the slide, PowerPoint and PDF), a colour of your choice per swimlane, the same swimlane colours on the
+screen as in the PowerPoint, and the menu bar. An export with hand items or chosen colours is record format 6, which
+2.7 refuses by name. `lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)
 
