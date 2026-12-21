@@ -207,3 +207,9 @@ A context or usage limit means a hand-off to a fresh lead with a written prompt.
   character outside XML 1.0's Char production in a hand item's name and new-swimlane name. The same pre-existing gap in
   the slide Title (also in 2.7.0) is disclosed and goes to the backlog. Ruling on V7: a re-bind never targets a hand item,
   and a hand key is never re-bound by identity.
+- **R-A190-3 (2026-12-21, at 94 % weekly usage):** the full Opus re-verifier was STOPPED (budget). In its place the lead re-applied
+  the verifier's mutants on the fixed tree (`b3-fix` @ 6a2a02e3): M1 → 1 red by name, M16 → 7, M15 → 2; unmutated control 284/284;
+  reports suite 3,699 passed (2 known pdfdetach). A recorded deviation for ADR-0580. Test build 2 PASS (11/11). The operator's
+  NEW ask on line 6, White and Grey swimlane colours, is NOT built: White fails the 3:1 bar-on-ground floor on every white
+  slide (Bright, print, PowerPoint, PDF); the lead asked the operator how White should look before building it. Close-out
+  and the colours go to the next lead (NEXT-LEAD-PROMPT.md).

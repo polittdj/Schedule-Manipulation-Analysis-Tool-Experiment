@@ -89,3 +89,10 @@ Expand-Archive -Force LODESTAR-2.8.0-test2.zip LODESTAR-2.8.0-test2
 ```powershell
 py -3 LODESTAR-2.8.0-test2\LODESTAR.pyz
 ```
+
+## Result (the operator, 2026-12-21, verbatim per line)
+1 PASS · 2 PASS · 3 PASS · 4 PASS · 5 PASS · 6 "PASS but I want you to add White as a color for a swimlane as well as
+Grey." · 7 PASS · 8 PASS · 9 PASS · 10 PASS · 11 PASS. The PASS covers the pyz of `88a683f7` (zip sha256 `325d7fcf…`).
+Also confirmed on their machine: the Desktop shortcut runs `py.exe -3 "…\Downloads\LODESTAR-2.8.0-test2\LODESTAR.pyz"` with
+icon `%LOCALAPPDATA%\LODESTAR\LODESTAR-compass.ico,0` (the archive re-points it on its first run; build 3 did not change the
+icon or shortcut code). Weekly usage 94 % at this report.
