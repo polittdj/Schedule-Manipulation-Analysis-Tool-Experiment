@@ -207,6 +207,58 @@ def test_mutation_the_year_shade_under_the_lanes_is_named(
     assert any("1 Jan 2027" in w for w in wrong), wrong
 
 
+#: the name block's strength as SEEN — the exports' opaque ``tint(hue, NAME_TINT)``
+NAME = 0.28
+
+_NAME_BLOCKS = r"""() => {
+  const svg = document.querySelector('#lsSlide svg');
+  svg.scrollIntoView({block: 'start'});
+  return {ground: getComputedStyle(svg.querySelector('rect.lss-bg')).fill,
+    blocks: [...svg.querySelectorAll('g.lss-lane')].map(g => {
+      const n = g.querySelector('.lss-namebg').getBoundingClientRect();
+      return [getComputedStyle(g.querySelector('.lss-namebg')).fill, n.right - 4, n.top + 3];
+    }).filter(b => b[2] < innerHeight - 40)};
+}"""
+
+
+@pytest.mark.parametrize(("view", "media"), [*((v, "screen") for v in VIEWS), ("bright", "print")])
+@pytest.mark.parametrize("page", ["compare", "timeline"])
+def test_a_name_block_is_seen_at_the_exports_strength(
+    browser: Any, page: str, view: str, media: str
+) -> None:
+    """The page paints the name block OVER the band, the exports paint it opaque: what is SEEN must
+    be one colour, 28 % of the hue over the slide's ground. (Red first at ``.lss-namebg`` .28, which
+    was seen at 39.5 %: the re-verifier's finding on LODESTAR 2.8's stronger band. 2.7's page had
+    22 % where its exports had 16 %.) Pixels, in every view and in print."""
+    with _server(page) as port:
+        ctx = browser.new_context(
+            viewport={"width": 1440, "height": 900}, device_scale_factor=1, reduced_motion="reduce"
+        )
+        ctx.add_init_script(
+            f"try {{ localStorage.setItem('lodestar-view', '{view}');"
+            " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
+        )
+        tab = ctx.new_page()
+        try:
+            where = "/onepager" + ("-compare" if page == "compare" else "")
+            tab.goto(f"http://127.0.0.1:{port}{where}")
+            tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
+            tab.emulate_media(media=media)
+            tab.wait_for_timeout(400)
+            got = tab.evaluate(_NAME_BLOCKS)
+            img = Png(tab.screenshot())
+        finally:
+            ctx.close()
+    assert got["blocks"]
+    ground, wrong = _rgb(got["ground"]), []
+    for fill, x, y in got["blocks"]:
+        want = [round(h * NAME + c * (1 - NAME)) for h, c in zip(_rgb(fill), ground, strict=True)]
+        seen = img.getpixel((int(x), int(y)))[:3]
+        if max(abs(a - b) for a, b in zip(seen, want, strict=True)) > 2:
+            wrong.append((fill, seen, want))
+    assert wrong == []
+
+
 _OUTLINES = r"""(kill) => {
   const svg = document.querySelector('#lsSlide svg');
   if (kill) svg.querySelectorAll('.lss-shape').forEach(e => e.classList.remove('lss-shape'));

@@ -238,12 +238,14 @@ def test_the_painter_paints_lane_tokens_from_the_colour_index() -> None:
 
 
 def band_strengths(css: str) -> tuple[float, float]:
-    """The studio sheet's opacity of a swimlane's band and of its name block."""
+    """A swimlane's band and its name block as the studio sheet SHOWS them: the name block is
+    painted over the band, so what is seen is the two opacities composed."""
     found = [
         re.findall(rf"\.{c}\{{fill-opacity:([.0-9]+)\}}", css) for c in ("lss-band", "lss-namebg")
     ]
     assert [len(f) for f in found] == [1, 1], found
-    return float(found[0][0]), float(found[1][0])
+    band, block = float(found[0][0]), float(found[1][0])
+    return band, round(1 - (1 - band) * (1 - block), 4)
 
 
 def test_the_band_strengths_are_the_same_on_the_page_and_in_the_exports() -> None:

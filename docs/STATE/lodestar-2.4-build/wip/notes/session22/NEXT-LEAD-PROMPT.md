@@ -190,3 +190,9 @@ the rest including installing anything else he/she might need on their computer.
     machine with no Python and no Java;
   - upgrade from the existing .pyz users: the old Desktop shortcut and `%LOCALAPPDATA%\LODESTAR`.
 - **Assumed until the operator says otherwise:** "this entire program" is LODESTAR (Marco), not POLARIS²; Windows only.
+
+## Added by A191 for 2.8.1 (do it with Parts B and D)
+- **The marking switch is out of view in a window narrower than about 1,200 px** with scripting on (2.7.0: 1,240; measured 2026-12-21,
+  Chromium, 20-px steps); the header does not wrap and the page does not scroll sideways. LAW 1 control: make the header give way
+  (shrink the command box first), with a browser test at 960-1,440 px. A 1,366-px laptop at 125 % scaling is 1,093 px wide.
+- **Part C is DONE in 2.8.0** (ADR-0580): the band is 16 %, the name block 28 %. Part B's White / Grey backgrounds start from those.

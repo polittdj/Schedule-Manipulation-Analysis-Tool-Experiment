@@ -418,7 +418,7 @@ DATA drawer, the Excel export and the change log, not on the slide), draws one T
 puts the fields you add in the Excel export only.
 **LODESTAR 2.8** (ADR-0580; build 3) adds tasks and milestones by hand on the Timeline (dashed outline, which Format
 can hide on the slide, PowerPoint and PDF), a colour of your choice per swimlane, the same swimlane colours on the
-screen as in the PowerPoint, and the menu bar. An export with hand items or chosen colours is record format 6, which
+screen as in the PowerPoint, a stronger band of that colour across the chart, and the menu bar. An export with hand items or chosen colours is record format 6, which
 2.7 refuses by name. `lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)

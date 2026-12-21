@@ -37,3 +37,5 @@
 - Band change, proof: 761-case population, old tints put back: 2,283 of 2,283 files identical to 88a683f7. As built: 761 xlsx identical; 761 pptx
   differ and are identical once the "Lane:" / "Lane label:" fills are blanked; 761 pdf differ. No digest re-pinned: tests holding an earlier
   tree's bytes render with 2.7's two tints (`tints_of_2_7`, tests/conftest.py).
+- Re-verify of the band diff (Opus, on `c3b613c`), first finding acted on: the page painted the name block OVER the band, so it was seen at 39.5 %
+  where the exports have 28 %. `.lss-namebg` is .1429 now, seen at 28 %; a pixel test in four views and print, red first (10 of 10).

@@ -224,15 +224,19 @@ The third of three builds of the operator's requests of 2026-12-18 — the inter
 3. **You can choose each swimlane's colour** from ten named colours (**Format ▸ Swimlane colours…**). The
    choice follows the swimlane's name, on both pages.
 4. **The slide on the screen has the PowerPoint's colours.** Until 2.7 the screen drew six colours of its
-   own, so the second swimlane was teal on the screen and orange in the PowerPoint. The exports' own
-   colours did not change. The Dark, High contrast and Console views draw a lighter shade of the
-   same colour where the export's own would be too dark to see.
-5. **A title bar with menus** — File, Edit, View, Format, Data, Help. Only what is still required
+   own, so the second swimlane was teal on the screen and orange in the PowerPoint. The colours
+   of the bars and milestones in the exports did not change. The Dark, High contrast and Console
+   views draw a lighter shade of the same colour where the export's own would be too dark to see.
+5. **A swimlane's colour carries across the chart.** Its band behind the bars is more than twice as
+   strong as in 2.7 (16 % of the colour; it was 7 %), and the block behind its name is stronger too
+   (28 %), on the screen, in the PowerPoint and in the PDF. On the screen each bar and milestone has
+   a thin outline, as it has in the exports.
+6. **A title bar with menus** — File, Edit, View, Format, Data, Help. Only what is still required
    stays beside the slide; once it is chosen, the slide takes the full width. The marking switch, the
-   data date, Undo and Redo are always on the screen.
-6. **A slide with hand items or chosen colours is saved as record format 6**, which LODESTAR 2.7 refuses
-   by name. Without either, every export is byte for byte what 2.7 writes, but for the program's own
-   version where it is stated.
+   data date, Undo and Redo are never inside a menu.
+7. **A slide with hand items or chosen colours is saved as record format 6**, which LODESTAR 2.7 refuses
+   by name. Without either, the Excel export and the record are byte for byte what 2.7 writes, and the
+   PowerPoint and the PDF differ from 2.7's only in the two strengths of item 5.
 
 ## What changed in 2.7.0
 
@@ -488,6 +492,12 @@ Known, and left for a later version:
   name; 2.8 brings the items back either way.
 * **A slide title with an invisible control character can still break the PowerPoint** (it could in
   2.7). A hand item's name with one is refused.
+* **In a window narrower than about 1,200 pixels the marking switch is out of view** (2.7 needed about
+  1,240). A zoomed-in browser or a scaled display can be that narrow. The two marking bars stay in
+  view. Widen the window, zoom out, or press **Ctrl+K**, which offers the same switch.
+* **A slide of hand items alone names them as its source** ("Source: Added by hand"), even with the
+  mark switched off: it has no file to name.
+* **The light edge around a label shows more** against the stronger band than it did in 2.7.
 * **A single item reads "1 items"** in the source line of the slide and the exports, as it always has.
 * **Gold is the lightest of the ten colours on a white slide** (about 3.2 to 1 against white; the others are
   above 4 to 1). Pick another for a swimlane that has to stand out.
