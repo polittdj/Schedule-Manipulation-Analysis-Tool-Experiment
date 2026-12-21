@@ -14,8 +14,8 @@ THE ORACLE is independent of the painter: the screen's own pixels (a screenshot)
 right of each 1-January line inside every lane, and the lane's expected colour worked out here by
 hand — the lane's hue at the band's 16 % (7 % until 2.8) over the slide's ground (both read back as
 computed colours), alpha-composited in Python. Every view (bright, dark, contrast, console), both
-pages, and the print media. ``test_mutation_*`` serves the painter as it was (in memory, never on disk)
-and asserts the same check goes red by name.
+pages, and the print media. ``test_mutation_*`` serves the painter as it was (in memory, never on
+disk) and asserts the same check goes red by name.
 """
 
 from __future__ import annotations
