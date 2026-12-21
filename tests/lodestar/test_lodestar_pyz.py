@@ -1170,7 +1170,7 @@ def _end_to_end(python: str, pyz: Path, tmp_path: Path) -> None:
             "/onepager/links",
             {"action": "add", "pred": keys[DR], "succ": keys[BUILD], "kind": "FS"},
         )
-        assert (added.status, added.headers.get("location")) == (303, "/onepager#lsLinks")
+        assert (added.status, added.headers.get("location")) == (303, "/onepager#lsLinkForm")
 
         deck = request(port, "GET", "/export/pptx/onepager")
         assert deck.status == 200, deck.text[:200]

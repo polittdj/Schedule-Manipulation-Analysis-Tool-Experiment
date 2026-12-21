@@ -152,7 +152,12 @@ def _every_action(st: LodestarState) -> list[tuple[str, bool]]:
     run("risks", True, act(st, "risks", action="clear"))
     run("swap", True, act(st, "swap"))
     exported = _exports(st)["pptx"]
+    before = (ls.holds_parts(st), len(timeline_doc(st).items))
+    assert before[0], "the walk restores a Timeline of SEVERAL schedules"
     run("upload", True, _restore(exported, "pptx", st)[1])  # its record holds the hand item
+    # ... and the WHOLE Timeline: both schedules and every item (V-A190-2; MUTANT M16, the raw
+    # format read where the base is meant, drops a schedule here — the hand keys alone survive it)
+    assert (ls.holds_parts(st), len(timeline_doc(st).items)) == before
     run("undo", True, st.history.undo(st))
     run("redo", True, st.history.redo(st))
     run("clear", False, act(st, "clear"))
@@ -220,6 +225,92 @@ def test_hand_keys_are_a_namespace_no_list_schedule_or_part_key_takes() -> None:
     assert hand_keys(st) == ["m2", "m3"]
 
 
+def test_a_link_to_a_schedule_task_is_never_re_bound_onto_a_hand_item() -> None:
+    """A link made to a task of the SECOND schedule; a hand item with that task's very swimlane,
+    name and dates; the second schedule removed. The task is gone, so the link's end is named as
+    gone — it is NOT re-bound by identity onto the hand item (V-A190-7, lead ruling R-A190-2: an
+    identity re-bind never targets a hand item; the plan: a hand item is never paired with a
+    schedule task). Measured on the frozen tree: the end moved to ``m1``."""
+    st = schedule_timeline(second=True)
+    doc = timeline_doc(st)
+    idents = [(it.lane, it.name, it.start, it.finish) for it in doc.items]
+    task = next(
+        it
+        for it in doc.items
+        if it.key.startswith("s2.") and idents.count((it.lane, it.name, it.start, it.finish)) == 1
+    )
+    pred = next(it.key for it in doc.items if not it.key.startswith("s2."))
+    act(st, "links", action="add", pred=pred, succ=task.key, kind="FS")
+    assert [(ln.pred, ln.succ) for ln in st.onepager_links] == [(pred, task.key)]
+    shape = {"kind": "milestone"} if task.start == task.finish else {"kind": "task"}
+    got = add(
+        st,
+        name=task.name,
+        lane=task.lane,
+        newlane="",
+        start=task.start.isoformat(),
+        finish="" if task.start == task.finish else task.finish.isoformat(),
+        **shape,
+    )
+    assert got.label == "Item added by hand", got.toast
+    hand = st.onepager_manual[0]
+    assert (hand.lane, hand.name, hand.start, hand.finish) == (
+        task.lane,
+        task.name,
+        task.start,
+        task.finish,
+    )
+    act(st, "parts", action="remove", part="2")
+    assert not ls.holds_parts(st)
+    assert [ln.succ for ln in st.onepager_links if ln.succ == "m1"] == []
+    assert all(ln.succ == task.key for ln in st.onepager_links), st.onepager_links
+    names, absent = oc_links_context(st)
+    assert "m1" in names and task.key not in names
+    # ... named as gone TRULY: the hand item is never paired by identity, so the reason counts
+    # the schedule's items alone — "none with its dates" was false while it counted the hand
+    # item, which HAS the task's dates (seen red: "now match 2 item(s), none with its dates")
+    same = [
+        it
+        for it in timeline_doc(st).items
+        if not it.manual and (it.lane, it.name.casefold()) == (task.lane, task.name.casefold())
+    ]
+    assert len(same) == 1 and all(it.start != task.start for it in same), same
+    assert absent[task.key] == (
+        "no longer matches one item — its swimlane and name now match 1 item(s), none with its "
+        "dates; pick it again"
+    )
+
+
+def oc_links_context(st: LodestarState) -> tuple[dict[str, str], dict[str, str]]:
+    from schedule_forensics.web import onepager as web_onepager
+
+    got: tuple[dict[str, str], dict[str, str]] = web_onepager._link_context(st)
+    return got
+
+
+def test_rebind_never_targets_a_hand_key_and_never_re_binds_one_by_identity() -> None:
+    """The rule itself, on :func:`~.onepager_links.rebind` (lead ruling R-A190-2 on V-A190-7):
+    a schedule end whose key is gone is never re-bound onto a hand item (``m{n}``) carrying its
+    identity, and a hand end whose key is gone is never re-bound by identity onto a list's item —
+    each stays as it was, for the slide to name. A list's end still re-binds as it always did."""
+    from schedule_forensics.reports.onepager_links import Link, rebind
+
+    ident = ("engineering", "build", "2026-03-04", "2026-03-04")
+    other = ("engineering", "design", "2026-03-02", "2026-03-02")
+    onto_hand = rebind(
+        [Link("aaaa", "gone", "FS", "", "", other, ident)], {"aaaa": other, "m1": ident}
+    )
+    assert [(ln.pred, ln.succ) for ln in onto_hand] == [("aaaa", "gone")]
+    from_hand = rebind(
+        [Link("aaaa", "m7", "FS", "", "", other, ident)], {"aaaa": other, "bbbb": ident}
+    )
+    assert [(ln.pred, ln.succ) for ln in from_hand] == [("aaaa", "m7")]
+    plain = rebind(
+        [Link("aaaa", "gone", "FS", "", "", other, ident)], {"aaaa": other, "bbbb": ident}
+    )
+    assert [(ln.pred, ln.succ) for ln in plain] == [("aaaa", "bbbb")]
+
+
 def test_a_hand_item_has_no_unique_id_no_row_and_its_file_is_added_by_hand() -> None:
     """The Excel item table and the DATA drawer: its Unique-ID and row cells empty, its Schedule
     column "Added by hand"; every row of the list says what it said."""
@@ -276,6 +367,23 @@ def test_compare_draws_no_hand_item_and_refuses_one() -> None:
         ({"newlane": "", "lane": ""}, "Choose a swimlane, or name a new one."),
         ({"newlane": "", "lane": "Nowhere"}, "The swimlane “Nowhere” is not on this slide."),
         ({"newlane": "y" * 121}, "A swimlane's name is at most 120 characters."),
+        # a character outside XML 1.0's Char production — no slide, workbook or record can carry
+        # it (V-A190-6, lead ruling R-A190-2): the PowerPoint and Excel parts were not well-formed
+        # and U+FFFE raised in the PowerPoint writer (HTTP 500). Refused by name, typed here
+        ({"name": "A\x01B"}, "An item's name holds a character no export can carry (U+0001)."),
+        ({"name": "A\x0bB"}, "An item's name holds a character no export can carry (U+000B)."),
+        ({"name": "A\x1fB"}, "An item's name holds a character no export can carry (U+001F)."),
+        ({"name": "A\ufffeB"}, "An item's name holds a character no export can carry (U+FFFE)."),
+        ({"name": "A\uffffB"}, "An item's name holds a character no export can carry (U+FFFF)."),
+        ({"name": "A\ud800B"}, "An item's name holds a character no export can carry (U+D800)."),
+        (
+            {"newlane": "L\x01"},
+            "A swimlane's name holds a character no export can carry (U+0001).",
+        ),
+        (
+            {"newlane": "L\ufffe"},
+            "A swimlane's name holds a character no export can carry (U+FFFE).",
+        ),
         ({"action": "rename"}, "Say whether to add, remove or clear items added by hand"),
         ({"action": "remove", "key": "m9"}, "That item added by hand is not on the Timeline."),
         ({"action": "mark", "mark": "maybe"}, "Say whether to show the added-by-hand mark"),
@@ -290,6 +398,25 @@ def test_a_refused_hand_item_changes_nothing_and_says_why(
     got = add(st, **params)
     assert got.label is None and got.toast.startswith(said) and got.toast.endswith(NOTHING)
     assert (st.onepager_manual, st.onepager_manual_mark, st.history.labels()) == before
+
+
+def test_every_character_xml_carries_is_taken_and_every_export_stays_well_formed() -> None:
+    """The edge of the Char production, from inside (V-A190-6): a tab, the last character before
+    the surrogates, the first after them, U+FFFD and a character past the BMP are each taken in
+    a name and a new swimlane's name — and every XML part of the PowerPoint and the Excel export
+    parses."""
+    from xml.etree import ElementTree as ET
+
+    st = example()
+    for n, text in enumerate(("A\tB", "A\ud7ffB", "A\ue000B", "A\ufffdB", "A\U0001f600B")):
+        got = add(st, name=text, newlane=f"Lane {n} {text}")
+        assert got.label == "Item added by hand", (text, got.toast)
+    exports = _exports(st)
+    for kind in ("pptx", "xlsx"):
+        with zipfile.ZipFile(io.BytesIO(exports[kind])) as z:
+            for part in z.namelist():
+                if part.endswith((".xml", ".rels")):
+                    ET.fromstring(z.read(part))
 
 
 def test_the_fifty_first_is_refused_and_clear_with_none_is_refused() -> None:
@@ -414,6 +541,53 @@ def test_the_mark_is_a_dashed_outline_and_one_legend_entry_in_every_painter() ->
     assert rec["manual_mark"] is False and all(e["manual"] is True for e in rec["manual"])
 
 
+def _slide_text(data: bytes) -> str:
+    return "".join(re.findall(r"<a:t>([^<]*)</a:t>", _pptx_xml(data)))
+
+
+def test_with_the_mark_off_the_source_line_says_no_added_by_hand() -> None:
+    """The SOURCE LINE says "(N added by hand)" while the mark is ON only (lead ruling R-A190-2
+    on V-A190-5; operator answer 3: the switch governs what the export SHOWS) — on the studio's
+    printed slide, the PowerPoint and the PDF. With it OFF the line counts the item among the
+    items and says nothing more; the record, the DATA drawer and Excel still mark it."""
+    st = example()
+    add(st, name="HANDZ", newlane="Z")
+    on = "7 items (1 added by hand)"
+    exports = _exports(st)
+    assert on in _slide_text(exports["pptx"])
+    assert "7 items \\(1 added by hand\\) \\267 generated" in _pdf_ops(exports["pdf"])
+    assert on in (
+        lodestar_studio.source_line(st, "timeline", onepager_deck(st, TODAY), TODAY) or ""
+    )
+    act(st, "manual", action="mark", mark="off")
+    exports = _exports(st)
+    line = lodestar_studio.source_line(st, "timeline", onepager_deck(st, TODAY), TODAY)
+    assert (
+        line == f"Source: example-list.xlsx · 7 items · generated {TODAY.isoformat()} by LODESTAR"
+    )
+    assert "added by hand" not in _slide_text(exports["pptx"]).lower()
+    assert "7 items · generated" in _slide_text(exports["pptx"])
+    assert "added by hand" not in _pdf_ops(exports["pdf"]).lower()
+    assert "(Source: example-list.xlsx \\267 7 items \\267 generated" in _pdf_ops(exports["pdf"])
+    # what still marks the item with the mark off: the record, the DATA drawer and Excel
+    rec = sp.build_payload(st, "timeline", program=GEN)["lodestar"]
+    assert rec["manual_mark"] is False and [e["manual"] for e in rec["manual"]] == [True]
+    wb = oa.onepager_workbook(st, TODAY, TODAY, GEN)
+    assert not isinstance(wb, str)
+    head = list(wb.tables[0].headers)
+    row = next(r for r in wb.tables[0].rows if r[1] == "HANDZ")
+    assert row[head.index("Schedule")] == "Added by hand"
+    drawer = lodestar_studio._data_drawer(
+        st, lodestar_studio.page_model(st, "timeline", TODAY, TODAY)
+    )
+    assert "<td>Added by hand</td>" in next(t for t in drawer.split("<tr>") if "HANDZ" in t)
+    # the words the switch's pane and toast say stay true of what it does
+    toast = act(st, "manual", action="mark", mark="on").toast
+    assert toast.startswith("The added-by-hand mark is shown on the slide, the PowerPoint and the")
+    toast = act(st, "manual", action="mark", mark="off").toast
+    assert toast.startswith("The added-by-hand mark is hidden on the slide, the PowerPoint and")
+
+
 def test_a_layout_without_a_hand_item_writes_no_new_key() -> None:
     """P11 for the layout: ``manual`` / ``dashed`` are written only where set — a slide without a
     hand item is the JSON it always was; a hand item's carries both."""
@@ -474,6 +648,34 @@ def test_hand_items_round_trip_on_every_carrier(kind: str, which: str) -> None:
     assert "Added by hand: 2 item(s), each marked so." in got.toast
 
 
+@pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])
+@pytest.mark.parametrize("extra", ["colour", "hand"])
+def test_a_format_6_record_on_a_timeline_of_several_schedules_round_trips_whole(
+    kind: str, extra: str
+) -> None:
+    """A format-6 record whose BASE is 5 — a Timeline of two schedules with a swimlane colour
+    chosen, or with one item added by hand — comes back on every carrier with BOTH schedules held
+    and every item drawn (V-A190-2). The lists' rules are decided by the base, never the raw
+    format: MUTANT M16 (``restore_payload`` reading ``rec["format"]``) restores one schedule's
+    items alone, the label still saying the slide came back."""
+    st = schedule_timeline(second=True)
+    if extra == "colour":
+        lane = onepager_deck(st, TODAY).pages[0].lanes[0].name
+        assert act(st, "colours", lane1=lane, colour1="Rose").label is not None
+    else:
+        assert add(st, start="2026-03-04").label == "Item added by hand"
+    rec = sp.build_payload(st, "timeline", program=GEN)["lodestar"]
+    assert (rec["format"], rec["base"]) == (6, 5)
+    want = [(it.key, it.name) for it in timeline_doc(st).items]
+    assert len({k for k, _n in want if not op.HAND_KEY_RE.fullmatch(k)}) > 2
+    back, got = _restore(_exports(st)[kind], kind)
+    assert got.label is not None, got.toast
+    assert ls.holds_parts(back) and len(back.onepager_parts) == 2
+    assert [(it.key, it.name) for it in timeline_doc(back).items] == want
+    assert back.onepager_manual == st.onepager_manual
+    assert back.onepager_lane_colours == st.onepager_lane_colours
+
+
 def test_the_excel_carriers_hand_sheet_is_seven_columns_and_the_mark_a_setting() -> None:
     st = example()
     add(st)
@@ -520,6 +722,12 @@ REFUSED_BY_2_7_0 = {
 def test_lodestar_2_7_refuses_a_hand_items_record_by_name(
     kind: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A SIMULATION of 2.7's reader: THIS tree's reader with 2.7's :data:`~.session_payload.
+    FORMATS` (1, 2, 4, 5) set in their place — it cannot see any behaviour of the released 2.7.0
+    itself. The witness of what 2.7.0 says is the recorded run of the released archive (the
+    comment on :data:`REFUSED_BY_2_7_0`, re-run by the verifier V-A190-8 on the 2.7.0 tree: the
+    same sentence on all three carriers); this pins that 2.8 still speaks the sentence 2.7.0
+    was measured to speak."""
     st = example()
     add(st, lane="Dallas")
     data = _exports(st)[kind]
@@ -541,6 +749,35 @@ def test_a_hand_shapes_alt_text_is_never_an_item_shape() -> None:
     assert facts["kind"] == "manual" and facts["manual"] is True
     others = re.findall(r'descr="LODESTAR item: ([^"]*)"', xml)
     assert sum("manual" in o for o in others) == 1
+
+
+def test_with_the_mark_off_a_hand_shapes_alt_text_still_says_manual_and_never_becomes_a_row() -> (
+    None
+):
+    """The mark-OFF twin of the two tests above (verifier V-A190-1): the mark governs what the
+    slide SHOWS, never what a hand shape's alt text says. With the mark off the shape is drawn
+    without its dash, yet its alt text still says ``kind: manual`` and ``manual: true`` — the one
+    field the deck fallback's filter reads — so a deck that lost its record gives the hand item
+    back as a hand item, from the Title, and NEVER as a row of the list. (MUTANT M1: ``kind`` /
+    ``manual`` written only when the shape is dashed — the list then restores 7 rows.)"""
+    st = example()
+    add(st, name="HANDX", lane="Dallas", newlane="")
+    act(st, "manual", action="mark", mark="off")
+    assert [p.dashed for p in drawn(st) if p.manual] == [False]
+    deck = _exports(st)["pptx"]
+    xml = _pptx_xml(deck)
+    descr = re.search(r'name="Milestone: HANDX" descr="LODESTAR item: ([^"]*)"', xml)
+    assert descr is not None
+    facts = json.loads(descr.group(1).replace("&quot;", '"'))
+    assert facts["kind"] == "manual" and facts["manual"] is True, facts
+    back, got = _restore(_without_record(deck), "pptx")
+    assert got.label is not None, got.toast
+    assert back.onepager is not None
+    assert [it.name for it in back.onepager.items if it.name == "HANDX"] == []
+    assert len(back.onepager.items) == len(st.onepager.items) == 6
+    assert all(not it.manual for it in back.onepager.items)
+    assert [(h.key, h.name, h.lane) for h in back.onepager_manual] == [("m1", "HANDX", "Dallas")]
+    assert back.onepager_manual_mark is False
 
 
 def _hand_rec(change: str) -> dict[str, Any]:

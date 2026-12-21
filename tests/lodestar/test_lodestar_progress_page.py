@@ -916,6 +916,17 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
             "Source: example-list.xlsx · 7 items (1 added by hand) · generated 2026-03-09 by "
             "LODESTAR"
         )
+        # ... said while the mark is ON only: with it OFF the line counts the item and says no
+        # "added by hand" (lead ruling R-A190-2 on V-A190-5) — and says it again once it is on
+        hidden = _call(live, "manual", page=t, action="mark", mark="off")
+        assert after(live, t, hidden, "manual") == (
+            "Source: example-list.xlsx · 7 items · generated 2026-03-09 by LODESTAR"
+        )
+        shown = _call(live, "manual", page=t, action="mark", mark="on")
+        assert after(live, t, shown, "manual") == (
+            "Source: example-list.xlsx · 7 items (1 added by hand) · generated 2026-03-09 by "
+            "LODESTAR"
+        )
         assert after(live, t, _call(live, "manual", page=t, action="clear"), "manual") == line
         # LODESTAR 2.7 (build 2, item 9): a Timeline of TWO schedules names both files, and the
         # line goes back to one file when one is removed (``parts``)

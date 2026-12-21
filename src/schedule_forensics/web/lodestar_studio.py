@@ -3245,7 +3245,7 @@ def _slack_section(st: OnePagerSession) -> str:
 # menus, each a ``<details>`` (the compliance drawer's no-script pattern) holding REAL controls:
 # a pane's link, a plain form, a download link — never a form in a form. A control that needs
 # typing or choosing sits in a PANE under the bar, hidden unless it is the ``:target`` (or holds
-# it: the 303 landings ``#lsLinks``, ``#lsColours``, ``#lsManual``, ``#lsSlack``, ``#lsFields*``),
+# it: the 303 landings ``#lsLinkForm``, ``#lsColours``, ``#lsManual``, ``#lsSlack``, ``#lsFields*``),
 # which the script shows as a dialog. Every id the rail held lives in ONE place per state.
 
 #: The six menus, in order.
@@ -3645,7 +3645,7 @@ def source_line(st: OnePagerSession, page: str, deck: Deck | None, made: dt.date
         pair = onepager_compare_view(st)[0]
         return None if pair is None else compare_source(pair, made, NAME)
     view = onepager_view(st)[0]
-    return None if view is None else timeline_source(view, made, NAME)
+    return None if view is None else timeline_source(view, made, NAME, mark=hand_mark(st))
 
 
 def _status_key(st: OnePagerSession, page: str) -> dict[str, str]:

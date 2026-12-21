@@ -387,7 +387,11 @@ def test_each_pane_entry_names_a_pane_under_the_bar_that_holds_its_controls(stat
 
 #: Each landing fragment, the action that lands there, and the session it is pressed in.
 LANDINGS = [
-    ("rich", "timeline", "links", "#lsLinks"),
+    # a link change lands on the pane's own form, there whether or not a link is held
+    # (V-A190-4: ``#lsLinks``, the list, is on no page holding no link — seen red there)
+    ("rich", "timeline", "links", "#lsLinkForm"),
+    ("example", "timeline", "links", "#lsLinkForm"),
+    ("example", "compare", "links", "#lsLinkForm"),
     ("rich", "timeline", "colours", "#lsColours"),
     ("rich", "timeline", "manual", "#lsManual"),
     ("rich", "compare", "colours", "#lsColours"),

@@ -100,7 +100,7 @@ def _source_names(files: Sequence[str]) -> str:
     return " + ".join(f if len(f) <= share else f[: share - 1] + "…" for f in files)
 
 
-def timeline_source(doc: OnePagerDoc, made: dt.date, generator: str) -> str:
+def timeline_source(doc: OnePagerDoc, made: dt.date, generator: str, *, mark: bool = True) -> str:
     """The Timeline's SOURCE LINE: the file's name, how many items the slide's document holds,
     the day the slide was made and the program that made it. Every exported slide and PDF page
     carries it, and (LAW 1) so does Polaris²'s page, as the ``data-source`` of the slide's host
@@ -124,8 +124,11 @@ def timeline_source(doc: OnePagerDoc, made: dt.date, generator: str) -> str:
 
     Items ADDED BY HAND (LODESTAR 2.8, item 8) are counted, and said: ``7 items (1 added by
     hand)``; a Timeline of hand items alone names its source ``Added by hand``. A slide with none
-    says what it always said."""
-    hand = sum(1 for it in doc.items if it.manual)
+    says what it always said. ``mark`` is the session's added-by-hand switch
+    (:func:`hand_mark`): while it is OFF the line counts them among the items and says no more
+    (lead ruling R-A190-2 — the switch governs what the export SHOWS; the record, the DATA
+    drawer and Excel still mark them)."""
+    hand = sum(1 for it in doc.items if it.manual) if mark else 0
     count = f"{len(doc.items)} items" + (f" ({hand} added by hand)" if hand else "")
     if len(doc.files) >= 2:
         return (

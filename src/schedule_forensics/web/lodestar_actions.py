@@ -1103,6 +1103,24 @@ _HAND_LONG = f"An item's name is at most {HAND_NAME_MAX} characters. Nothing cha
 _HAND_KIND = "Say whether the item is a task or a milestone. Nothing changed."
 _HAND_LANE = "Choose a swimlane, or name a new one. Nothing changed."
 _HAND_LANE_LONG = f"A swimlane's name is at most {HAND_NAME_MAX} characters. Nothing changed."
+#: A character outside XML 1.0's ``Char`` production (``#x9 | #xA | #xD | [#x20-#xD7FF] |
+#: [#xE000-#xFFFD] | [#x10000-#x10FFFF]``): no slide, workbook or record part can carry it, so a
+#: name holding one is refused by name (V-A190-6, lead ruling R-A190-2) — never altered.
+_NOT_XML_CHAR = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
+def _not_xml(text: str, whose: str) -> str | None:
+    """The refusal of ``text`` (a name ``whose`` says) when it holds a character XML 1.0 cannot
+    carry — the FIRST such, by its code point — else ``None``."""
+    bad = _NOT_XML_CHAR.search(text)
+    if bad is None:
+        return None
+    return (
+        f"{whose} name holds a character no export can carry (U+{ord(bad.group()):04X}). "
+        "Nothing changed."
+    )
+
+
 _HAND_NO_START = "Give the start date. Nothing changed."
 _HAND_NO_FINISH = (
     "Give the finish date — a task runs from its start to its finish. Nothing changed."
@@ -1131,7 +1149,9 @@ def _manual(
     never empty), ``kind`` (``task`` or ``milestone``), ``start`` and — for a task — ``finish``,
     each read by the data date's own reader (:func:`~.onepager.parse_date`), and the swimlane:
     ``newlane`` (a new one, at most :data:`~.onepager.HAND_NAME_MAX` characters, drawn last) or
-    ``lane`` (one the Timeline draws, by name). At most :data:`~.onepager.MAX_HAND`. The item is
+    ``lane`` (one the Timeline draws, by name) — a name or a new swimlane's name holding a
+    character XML 1.0 cannot carry is refused by name (:data:`_NOT_XML_CHAR`; V-A190-6). At most
+    :data:`~.onepager.MAX_HAND`. The item is
     keyed ``m{n}`` (one more than the highest held), no Unique ID, ``Added by hand`` its file.
     ``action=remove`` takes ``key`` and drops that item AND every logic link naming it (it never
     comes back under that key); ``action=clear`` drops every one and their links; ``action=mark``
@@ -1174,6 +1194,8 @@ def _manual(
         return _warn(st, page, _HAND_NAME)
     if len(name) > HAND_NAME_MAX:
         return _warn(st, page, _HAND_LONG)
+    if (said := _not_xml(name, "An item's")) is not None:
+        return _warn(st, page, said)
     kind = (get("kind") or "").strip().lower()
     if kind not in ("task", "milestone"):
         return _warn(st, page, _HAND_KIND)
@@ -1206,6 +1228,8 @@ def _manual(
     if new_lane:
         if len(new_lane) > HAND_NAME_MAX:
             return _warn(st, page, _HAND_LANE_LONG)
+        if (said := _not_xml(new_lane, "A swimlane's")) is not None:
+            return _warn(st, page, said)
         lane = new_lane
     else:
         chosen = (get("lane") or "").strip()
