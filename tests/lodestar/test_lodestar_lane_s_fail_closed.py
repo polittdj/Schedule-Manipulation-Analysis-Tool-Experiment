@@ -292,7 +292,10 @@ def test_a_format_refusal_never_repeats_the_records_value(value: str) -> None:
     said = str(err.value)
     # MOVED BY NAME (LODESTAR 2.7, build 2, item 9): format 5 is read too (a Timeline of
     # several schedules); the fixed words name it beside 1, 2 and 4 — still nothing of the value
-    assert said == "the record names no format this program reads; it reads formats 1, 2, 4 and 5"
+    # MOVED BY NAME again (LODESTAR 2.8, item 11): WAS "… it reads formats 1, 2, 4 and 5" — 6 too
+    assert said == (
+        "the record names no format this program reads; it reads formats 1, 2, 4, 5 and 6"
+    )
 
 
 def test_a_format_refusal_through_the_restore_route_is_bounded(live: Live) -> None:
@@ -322,5 +325,7 @@ def test_a_format_refusal_through_the_restore_route_is_bounded(live: Live) -> No
     assert got.status == 303
     assert live.state.onepager_msg == (
         "Nothing restored from f.pptx: the record names no format this program reads; it reads "
-        "formats 1, 2, 4 and 5."  # MOVED BY NAME (LODESTAR 2.7, item 9): format 5 is read too
+        # MOVED BY NAME (LODESTAR 2.7, item 9): format 5 is read too
+        # MOVED BY NAME again (LODESTAR 2.8, item 11): WAS "formats 1, 2, 4 and 5." — 6 too
+        "formats 1, 2, 4, 5 and 6."
     )

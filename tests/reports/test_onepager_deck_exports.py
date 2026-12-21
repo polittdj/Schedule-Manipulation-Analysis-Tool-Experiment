@@ -500,6 +500,7 @@ def _dd_delta(new: bytes, old: bytes, kind: str) -> dict[str, Any]:
     return out
 
 
+@pytest.mark.usefixtures("tints_of_2_7")
 @pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])
 def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
     """F3 (the 2.4 compatibility promise): wherever the deck is ONE page, every export is the

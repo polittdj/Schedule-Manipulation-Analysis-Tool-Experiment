@@ -12,10 +12,10 @@ and no longer runs under the lanes.
 
 THE ORACLE is independent of the painter: the screen's own pixels (a screenshot) sampled left and
 right of each 1-January line inside every lane, and the lane's expected colour worked out here by
-hand — the lane's hue at the band's 7 % over the slide's ground (both read back as computed
-colours), alpha-composited in Python. Every view (bright, dark, contrast, console), both pages,
-and the print media. ``test_mutation_*`` serves the painter as it was (in memory, never on disk)
-and asserts the same check goes red by name.
+hand — the lane's hue at the band's 16 % (7 % until 2.8) over the slide's ground (both read back as
+computed colours), alpha-composited in Python. Every view (bright, dark, contrast, console), both
+pages, and the print media. ``test_mutation_*`` serves the painter as it was (in memory, never on
+disk) and asserts the same check goes red by name.
 """
 
 from __future__ import annotations
@@ -38,8 +38,9 @@ from web.browser_chrome import chrome_kwargs
 
 TODAY = dt.date(2026, 12, 18)
 VIEWS = ("bright", "dark", "contrast", "console")
-#: the band's opacity (``.lss-band{fill-opacity:.07}``) — the exports' ``tint(hue, 0.07)``
-BAND = 0.07
+#: the band's opacity (``.lss-band{fill-opacity:.16}``) — the exports' ``tint(hue, BAND_TINT)``
+#: (was 0.07 until the operator's report of 2026-12-21, LODESTAR 2.8)
+BAND = 0.16
 #: the painter as it was on 4dc85376: the year rect ran from the year row to the last swimlane
 NEW_YEAR = "height: Math.max(0, (L.lanes_y0 === undefined ? L.lanes_y1 : L.lanes_y0) - L.year_y0)"
 OLD_YEAR = "height: L.lanes_y1 - L.year_y0"
@@ -182,7 +183,7 @@ def _bands(browser: Any, port: int, page: str, view: str, *, media: str = "scree
 @pytest.mark.parametrize("page", ["compare", "timeline"])
 def test_a_swimlane_is_one_colour_across_every_year(browser: Any, page: str, view: str) -> None:
     """Every lane, left and right of every 1 January and mid-way through every year: the lane's
-    hue at 7 % over the slide's ground — the colour it has today over an unshaded year — and the
+    hue at 16 % over the slide's ground — the colour it has over an unshaded year — and the
     header strip still shades alternate years (where the PDF shades them)."""
     with _server(page) as port:
         assert _bands(browser, port, page, view) == []
@@ -204,3 +205,94 @@ def test_mutation_the_year_shade_under_the_lanes_is_named(
     with _server(page, old=True) as port:
         wrong = _bands(browser, port, page, view, media=media)
     assert any("1 Jan 2027" in w for w in wrong), wrong
+
+
+#: the name block's strength as SEEN — the exports' opaque ``tint(hue, NAME_TINT)``
+NAME = 0.28
+
+_NAME_BLOCKS = r"""() => {
+  const svg = document.querySelector('#lsSlide svg');
+  svg.scrollIntoView({block: 'start'});
+  return {ground: getComputedStyle(svg.querySelector('rect.lss-bg')).fill,
+    blocks: [...svg.querySelectorAll('g.lss-lane')].map(g => {
+      const n = g.querySelector('.lss-namebg').getBoundingClientRect();
+      return [getComputedStyle(g.querySelector('.lss-namebg')).fill, n.right - 4, n.top + 3];
+    }).filter(b => b[2] < innerHeight - 40)};
+}"""
+
+
+@pytest.mark.parametrize(("view", "media"), [*((v, "screen") for v in VIEWS), ("bright", "print")])
+@pytest.mark.parametrize("page", ["compare", "timeline"])
+def test_a_name_block_is_seen_at_the_exports_strength(
+    browser: Any, page: str, view: str, media: str
+) -> None:
+    """The page paints the name block OVER the band, the exports paint it opaque: what is SEEN must
+    be one colour, 28 % of the hue over the slide's ground. (Red first at ``.lss-namebg`` .28, which
+    was seen at 39.5 %: the re-verifier's finding on LODESTAR 2.8's stronger band. 2.7's page had
+    22 % where its exports had 16 %.) Pixels, in every view and in print."""
+    with _server(page) as port:
+        ctx = browser.new_context(
+            viewport={"width": 1440, "height": 900}, device_scale_factor=1, reduced_motion="reduce"
+        )
+        ctx.add_init_script(
+            f"try {{ localStorage.setItem('lodestar-view', '{view}');"
+            " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
+        )
+        tab = ctx.new_page()
+        try:
+            where = "/onepager" + ("-compare" if page == "compare" else "")
+            tab.goto(f"http://127.0.0.1:{port}{where}")
+            tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
+            tab.emulate_media(media=media)
+            tab.wait_for_timeout(400)
+            got = tab.evaluate(_NAME_BLOCKS)
+            img = Png(tab.screenshot())
+        finally:
+            ctx.close()
+    assert got["blocks"]
+    ground, wrong = _rgb(got["ground"]), []
+    for fill, x, y in got["blocks"]:
+        want = [round(h * NAME + c * (1 - NAME)) for h, c in zip(_rgb(fill), ground, strict=True)]
+        seen = img.getpixel((int(x), int(y)))[:3]
+        if max(abs(a - b) for a, b in zip(seen, want, strict=True)) > 2:
+            wrong.append((fill, seen, want))
+    assert wrong == []
+
+
+_OUTLINES = r"""(kill) => {
+  const svg = document.querySelector('#lsSlide svg');
+  if (kill) svg.querySelectorAll('.lss-shape').forEach(e => e.classList.remove('lss-shape'));
+  const ground = getComputedStyle(svg.querySelector('rect.lss-bg')).fill;
+  const bars = [...svg.querySelectorAll('.lss-item')].filter(g => !g.classList.contains('is-risk'))
+    .map(g => g.querySelector('.lss-glyph')).filter(Boolean);
+  const bad = bars.map(b => getComputedStyle(b)).filter(
+    c => c.stroke !== ground || parseFloat(c.strokeWidth) !== 0.5).length;
+  return [bars.length, bad];
+}"""
+
+
+@pytest.mark.parametrize(("view", "media"), [*((v, "screen") for v in VIEWS), ("bright", "print")])
+@pytest.mark.parametrize("page", ["compare", "timeline"])
+def test_every_bar_and_milestone_is_outlined_in_the_slides_ground(
+    browser: Any, page: str, view: str, media: str
+) -> None:
+    """LODESTAR 2.8's 16 % band: each bar and milestone stands off it by a 0.5-pt outline in the
+    slide's own ground, as COMPUTED by the browser (a rule another rule overrides would pass a
+    reading of the sheet). The twin: the class taken off, every one of them is named."""
+    with _server(page) as port:
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        ctx.add_init_script(
+            f"try {{ localStorage.setItem('lodestar-view', '{view}');"
+            " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
+        )
+        tab = ctx.new_page()
+        try:
+            where = "/onepager" + ("-compare" if page == "compare" else "")
+            tab.goto(f"http://127.0.0.1:{port}{where}")
+            tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
+            tab.emulate_media(media=media)
+            bars, bad = tab.evaluate(_OUTLINES, False)
+            assert bars >= 3 and bad == 0, (bars, bad)
+            assert tab.evaluate(_OUTLINES, True) == [bars, bars]
+        finally:
+            ctx.close()

@@ -40,7 +40,7 @@ pages load LODESTAR's own files only (and the fonts its tokens sheet asks for, b
 ``/onepager`` is built by ``studio_page``; the Host and cross-site gates are pinned on the
 studio's ``/api`` routes as well as the forms; an over-cap upload posted by the studio's script
 (``Accept: application/json``) is answered as JSON; the From select is ``#lsFrom`` and a link
-change lands on ``#lsLinks``. The studio API itself is pinned in ``test_lodestar_studio_api.py``.
+change lands on ``#lsLinkForm``. The studio API itself is pinned in ``test_lodestar_studio_api.py``.
 """
 
 from __future__ import annotations
@@ -380,19 +380,21 @@ def _kid_name(tag: str, cls: str, ident: str) -> str:
     named = {"header": "header", "footer": "status"}.get(tag)
     if named:
         return named
-    if cls in ("ls-credit", "ls-work"):
+    if cls in ("ls-credit", "ls-work", "ls-bar"):
         return cls.removeprefix("ls-")
     return f"overlay {ident}" if ident in _OVERLAYS else f"{tag}.{cls}#{ident}"
 
 
 def _frame_order_problems(text: str, marking: str) -> list[str]:
     """What is out of place in the frame: the top marking bar must be the root's FIRST child,
-    then the header, the credit strip, the work area, the status bar and the bottom marking bar —
-    after which only the overlay shells may follow; each bar carries its marking's fixed
-    colours inline."""
+    then the header, the menu bar (item 12), the credit strip, the work area, the status bar and
+    the bottom marking bar — after which only the overlay shells may follow; each bar carries its
+    marking's fixed colours inline."""
     shape = [_kid_name(*kid) for kid in _RootKids(text).kids]
     problems: list[str] = []
-    want = ["top bar", "header", "credit", "work", "status", "bottom bar"]
+    # LODESTAR 2.8, item 12: the menu bar (``#lsBar``, the studio's region ``bar``) right under the
+    # header. Was ["top bar", "header", "credit", "work", "status", "bottom bar"]
+    want = ["top bar", "header", "bar", "credit", "work", "status", "bottom bar"]
     if shape[: len(want)] != want:
         problems.append(f"order: {shape[: len(want)]} is not {want}")
     if [s for s in shape[len(want) :] if not s.startswith("overlay ")]:
@@ -1820,8 +1822,9 @@ def test_every_export_lodestar_serves_is_lodestars_never_polaris(
 def test_links_are_drawn_on_the_deck_through_the_lodestar_routes(live: Live) -> None:
     """The operator's pair, added through LODESTAR's own route, is the deck's one link group.
     Re-aimed at LODESTAR 2.0's rail (ADR-0543): the From select is ``#lsFrom`` and a link change
-    lands on the rail's links block (``#lsLinks``). A deck group is matched by the EXACT prefix
-    ``Logic link:`` — each link's arrowhead is a group of its own ("Logic link arrowhead: …")."""
+    lands on the links pane's own form (``#lsLinkForm``, V-A190-4; was the list ``#lsLinks``). A
+    deck group is matched by the EXACT prefix ``Logic link:`` — each link's arrowhead is a group
+    of its own ("Logic link arrowhead: …")."""
     _load_both(live)
     page = request(live.port, "GET", "/onepager").text
     keys = _link_keys(page)
@@ -1831,8 +1834,10 @@ def test_links_are_drawn_on_the_deck_through_the_lodestar_routes(live: Live) -> 
         "/onepager/links",
         {"action": "add", "pred": keys[dr], "succ": keys[test], "kind": "SS"},
     )
-    assert (added.status, added.headers.get("location")) == (303, "/onepager#lsLinks")
-    assert "id=lsLinks" in request(live.port, "GET", "/onepager").text  # the landing exists
+    # RE-AIMED (V-A190-4): the landing is the links pane's own form, there with no link held
+    assert (added.status, added.headers.get("location")) == (303, "/onepager#lsLinkForm")
+    assert "id=lsLinkForm" in request(live.port, "GET", "/onepager").text  # the landing exists
+    assert "id=lsLinks" in request(live.port, "GET", "/onepager").text  # and the list it holds
     deck = request(live.port, "GET", "/export/pptx/onepager")
     links = [n for n in deck_shapes(deck.body) if n.startswith("Logic link:")]
     assert links == [f"Logic link: {dr} → {test} (SS)"]

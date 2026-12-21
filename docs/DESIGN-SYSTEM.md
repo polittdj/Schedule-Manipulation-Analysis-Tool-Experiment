@@ -375,8 +375,25 @@ it (`desktop_icon.lodestar_ico_bytes`).
 
 **The LODESTAR frame** — a 56-px header (the mark, the two pages as `nav` links with
 `aria-current=page` — not ARIA tabs, they navigate — the command palette, Undo / Redo, the view
-menu, the marking switch, the Tour, Quit), a 320-px side panel, a status bar — keeps the
-compliance chrome whole: the CUI bars top and bottom, the handling & export-control drawer from the
+menu, the marking switch, Quit), a menu bar under it, a side panel that holds only the REQUIRED
+fields, a status bar — keeps the compliance chrome whole. **The menu bar (LODESTAR 2.8, item 12)**
+is File · Edit · View · Format · Data · Help, each menu a `<details>` (the drawer's no-script
+pattern) holding real controls — a plain form per action, never a form in a form; the exports
+as download links; an entry that does not apply to the page or its state is left out. With the
+script: one menu open at a time, a click outside or Esc closes it, ↑ ↓ Home End move in it and
+← → to the next, choosing an entry closes it; an open menu draws over an open pane. A control
+that needs input (title, date window, swimlane colours, hand items, logic links, Excel columns,
+risks, restore, driving slack, the session log, the keys) is a **pane** under the bar — hidden
+unless it is the `:target` or holds it (so every 303 landing opens its pane with scripting off),
+a dialog with the script (Esc or its close link shuts it and the keyboard returns to its menu
+entry). The bar is the studio's third swapped region (`bar`, beside `main` and `rail`), sits
+UNDER both marking bars and every overlay in the stacking order, and is hidden in print; every
+id the header and side panel carried survives exactly once. **The side panel** shows the file
+chooser (PRIOR and CURRENT on Compare) and the example while nothing is drawn, and a schedule's
+swimlane-and-flag card while those are not chosen; once they are satisfied it is empty, gone
+(`.ls-rail:empty`), and the slide takes the full width — the keyboard that satisfied the card
+goes on to the next required field, else to the Data menu's head, never to the page's body. The
+frame keeps the compliance chrome whole: the CUI bars top and bottom, the handling & export-control drawer from the
 ONE copy of the prose (`htmlkit._DRAWER_HTML`, its `{where}` slot naming the frame's own marking
 switch), and the marking defaulting to CUI and feeding the page, every PowerPoint and PDF, and the
 Excel exports' printed header and footer (the shared writer prints the CUI header whenever it is

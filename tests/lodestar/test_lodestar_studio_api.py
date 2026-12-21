@@ -91,6 +91,11 @@ OWNED = (
     "onepager_compare_window",
     "onepager_compare_links",
     "onepager_risks",
+    # LODESTAR 2.8 (item 11): the swimlane colours the analyst chose
+    "onepager_lane_colours",
+    # LODESTAR 2.8 (item 8): the items added by hand and the switch of their mark
+    "onepager_manual",
+    "onepager_manual_mark",
     "unclassified",
 )
 
@@ -229,7 +234,9 @@ def test_the_state_api_answers_the_design_handoffs_shape(live: Live, page: str) 
     assert isinstance(full["layout"], dict) and full["layout"]["items"], "no slide geometry"
     assert full["linkable"] and full["prov"].startswith(("SOURCE:", "PRIOR:"))
     assert full["takeaway"] and full["canUndo"] is True
-    assert "lsLinkForm" in full["regions"]["rail"] and "lsPanel" in full["regions"]["main"]
+    # PAGE RE-HOMED (LODESTAR 2.8, item 12): the link form is Edit ▸ Logic links, a pane of the
+    # menu bar. Was: "lsLinkForm" in full["regions"]["rail"]
+    assert "lsLinkForm" in full["regions"]["bar"] and "lsPanel" in full["regions"]["main"]
     # an unknown page name is the Timeline, never an error
     assert _state(live, "no-such-page")["page"] == "timeline"
 
@@ -240,6 +247,17 @@ def test_mutation_a_state_missing_a_key_or_mistyped_is_named(live: Live) -> None
     del broken["linkable"]
     broken["canUndo"] = "no"
     assert _shape_problems(broken) == ["missing linkable", "canUndo: str, not bool"]
+
+
+def _bar(page: str) -> str:
+    """The inner HTML of the served page's ``<div class=ls-bar id=lsBar>`` (divs nest in it)."""
+    start = page.index("<div class=ls-bar id=lsBar>")
+    depth = 0
+    for m in re.finditer(r"<(/?)div\b", page[start:]):
+        depth += -1 if m.group(1) else 1
+        if not depth:
+            return page[start + len("<div class=ls-bar id=lsBar>") : start + m.start()]
+    raise AssertionError("#lsBar is not closed")
 
 
 def _region(page: str, ident: str, tag: str) -> str:
@@ -261,6 +279,8 @@ def test_the_regions_the_script_swaps_in_are_the_pages_own(
     regions = _state(live, page)["regions"]
     assert regions["main"] == _region(served, "lsMain", "main")
     assert regions["rail"] == _region(served, "lsRail", "aside")
+    # LODESTAR 2.8, item 12 (P9): the third region, the menu bar and its panes
+    assert regions["bar"] == _bar(served)
 
 
 def _drawer_rows(main: str) -> list[list[str]]:
@@ -1115,7 +1135,7 @@ def test_with_scripting_off_the_pages_own_forms_do_the_whole_job(live: Live) -> 
         options["Alpha · Build (2/1/27 to 4/15/27)"],
     )
     got = _submit(live, links, pred=dr, succ=build)
-    assert (got.status, got.headers.get("location")) == (303, "/onepager#lsLinks")
+    assert (got.status, got.headers.get("location")) == (303, "/onepager#lsLinkForm")
     assert [(ln.pred, ln.succ, ln.kind) for ln in live.state.onepager_links] == [(dr, build, "FS")]
     page = request(live.port, "GET", "/onepager").text
     assert "id=lsLinks" in page and "Design Review → Build" in page

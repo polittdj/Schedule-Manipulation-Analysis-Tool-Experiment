@@ -32,10 +32,18 @@ Std-lib only: LODESTAR, the standalone One-Pager program, imports this module un
 from __future__ import annotations
 
 import datetime as dt
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from schedule_forensics.reports.tableset import Cell, Table
+
+#: A hand item's key (LODESTAR 2.8, item 8): ``m`` and a whole number from 1 — a form no other key
+#: takes: a list's and a schedule's keys are 16 lowercase hex digits
+#: (:func:`~.onepager.item_keys`, :func:`~.onepager.name_keys`), a part's ``s{ordinal}.`` and such
+#: a key (``web.lodestar_schedule.part_key``); ``m`` is no hex digit. Stated HERE, where
+#: :func:`rebind` reads it (``reports.onepager`` imports this module and re-exports it).
+HAND_KEY_RE = re.compile(r"m[1-9][0-9]*")
 
 #: The four relationship types, Finish-to-Start first (the default the page pre-selects).
 LINK_TYPES: tuple[str, ...] = ("FS", "SS", "FF", "SF")
@@ -103,13 +111,19 @@ def rebind(
     swimlane, name, start AND finish); with none, or more than one, it stays as it was and the
     slide names it. A link that re-binds onto one already made is dropped as the duplicate.
 
+    An item ADDED BY HAND (a key :data:`HAND_KEY_RE` matches, LODESTAR 2.8) is never paired by
+    identity (lead ruling R-A190-2, verifier V-A190-7): no end is re-bound ONTO a hand item, and
+    a hand item's end whose key is gone is never re-bound onto another item — each stays as it
+    was and the slide names it. A hand item answers to its own key alone.
+
     Every end that resolves — its key still in the list, or re-bound — then takes that item's
     identity and label AS IT IS NOW (review SKL-3): an item that slipped while its name was
     unique keeps its key, and a link that kept the identity it had when it was made would, once
     the name started repeating, be lost — or moved to another copy carrying those old dates."""
     by_ident: dict[tuple[str, ...], list[str]] = {}
     for key, ident in idents.items():
-        by_ident.setdefault(ident, []).append(key)
+        if not HAND_KEY_RE.fullmatch(key):  # never a target of a re-bind by identity
+            by_ident.setdefault(ident, []).append(key)
     names = labels or {}
 
     was = aliases or {}
@@ -119,7 +133,7 @@ def rebind(
             return key
         if was.get(key) in idents:
             return was[key]
-        if not ident:
+        if not ident or HAND_KEY_RE.fullmatch(key):  # a hand key: its own key alone
             return key
         found = by_ident.get(ident, [])
         return found[0] if len(found) == 1 else key
@@ -145,7 +159,10 @@ def gone_reason(ident: tuple[str, ...], idents: Mapping[str, tuple[str, ...]]) -
     """Why an end is in neither the list nor the slide — said truly (a link is never dropped
     with a false reason): its item is gone; or the list now holds it more than once, identical
     rows the link cannot choose between (review SKL-4); or its swimlane and name now match only
-    copies with other dates."""
+    copies with other dates. An item ADDED BY HAND is never counted: it is never paired with
+    the end by identity (:func:`rebind`), so it is no copy of the end's item, even when its
+    swimlane, name and dates match (V-A190-7)."""
+    idents = {k: v for k, v in idents.items() if not HAND_KEY_RE.fullmatch(k)}
     if len(ident) == 4:
         exact = sum(1 for other in idents.values() if other == ident)
         if exact > 1:

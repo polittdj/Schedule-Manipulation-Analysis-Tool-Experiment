@@ -60,6 +60,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from lodestar_menus_kit import reveal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reports"))
 import test_onepager_deck_exports as dx
@@ -116,6 +117,14 @@ CSS = "lodestar_studio.css"
 #: The deck sheet's rule before lane P — the oracle of W4 and the ``m7in`` twin.
 NEW_SHEET = ".ls-print-page{height:100vh;box-sizing:border-box;overflow:hidden;"
 OLD_SHEET = ".ls-print-page{height:7.3in;"
+
+
+def _print_entry(page: Any) -> None:
+    """Press Print. PAGE RE-HOMED (LODESTAR 2.8, item 12): File ▸ Print every slide (``#lsPrint``,
+    the one ``[data-ls-print]``) — its menu opened first, by its summary (was: the rail's button,
+    always shown)."""
+    reveal(page, "[data-ls-print]")
+    page.click("[data-ls-print]")
 
 
 # ── the server, the page, the print ─────────────────────────────────────────────────────────
@@ -723,7 +732,7 @@ def test_a_print_before_the_decks_slides_arrive_is_one_marked_sheet_that_says_so
         page, ctl = open_unheld(browser, base + path, "held", view=view)
         faults = {p: not_loaded_faults(browser_print(page, p), marking) for p in ("Letter", "A4")}
         assert faults == {"Letter": [], "A4": []}
-        page.click("[data-ls-print]")
+        _print_entry(page)
         page.wait_for_timeout(400)
         assert page.evaluate("() => __printed") == [], "the button printed with the answer out"
         assert ctl["asks"] == 1, ("a slow answer was asked again", ctl["asks"])
@@ -748,7 +757,7 @@ def test_a_lost_answer_prints_the_not_loaded_sheet_until_the_deck_is_asked_again
     with serving(st) as base:
         page, ctl = open_unheld(browser, base + path, "lost")
         assert not_loaded_faults(browser_print(page), CUI_MARKING) == []
-        page.click("[data-ls-print]")
+        _print_entry(page)
         page.wait_for_function("() => __printed.length > 0")
         assert page.evaluate("() => __printed")[0]["unloaded"], page.evaluate("() => __printed")
         assert not_loaded_faults(browser_print(page), CUI_MARKING) == []
@@ -780,7 +789,7 @@ def test_after_the_retries_a_press_of_print_asks_again_and_prints_the_deck(
             page.wait_for_timeout(4_500)  # past the next retry's delay, were there a fifth
             assert ctl["asks"] == 4, f"{ctl['asks']} asks, not the boot ask and three retries"
             ctl["lost"] = False
-            page.click("[data-ls-print]")
+            _print_entry(page)
             page.wait_for_function("() => __printed.length > 0")
             assert ctl["asks"] == 5, f"Print made {ctl['asks'] - 4} asks, not one"
             assert page.evaluate("() => __printed") == [{"held": k, "sheets": k, "unloaded": False}]
@@ -951,7 +960,7 @@ def test_a_refused_answer_is_asked_again_with_a_growing_wait_and_then_no_more(
             )
             assert not_loaded_faults(browser_print(page), CUI_MARKING) == []
             ctl["refused"] = False
-            page.click("[data-ls-print]")
+            _print_entry(page)
             page.wait_for_function("() => __printed.length > 0")
             assert ctl["asks"] == 5, f"Print made {ctl['asks'] - 4} asks, not one"
             source = str(_state(page)["source"])
@@ -971,7 +980,7 @@ def test_a_held_deck_asks_once_and_its_print_makes_no_request(browser: Any) -> N
         ctl["kept"][0].continue_()
         page.wait_for_function("() => !!LSStudio.state().pages")
         assert ctl["asks"] == 1, ("the deck asked more than once at boot", ctl["asks"])
-        page.click("[data-ls-print]")
+        _print_entry(page)
         page.wait_for_function("() => __printed.length > 0")
         page.wait_for_timeout(400)
         assert ctl["asks"] == 1, f"Print made {ctl['asks'] - 1} requests on a held deck"
@@ -1004,7 +1013,7 @@ def test_a_one_slide_page_never_asks_for_its_slides(browser: Any) -> None:
         page.wait_for_function("() => !!window.LSStudio")
         assert page.evaluate("() => (LSStudio.state().continued || []).length") < 2, "a deck"
         page.wait_for_timeout(400)
-        page.click("[data-ls-print]")
+        _print_entry(page)
         page.wait_for_function("() => __printed.length > 0")
         page.wait_for_timeout(400)
         assert asks == [], f"a one-slide page asked for its slides: {asks}"

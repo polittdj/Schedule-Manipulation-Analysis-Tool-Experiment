@@ -94,7 +94,7 @@ from schedule_forensics.engine.trend import (
 from schedule_forensics.model.saved_view import SavedFilter, SavedGroup
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.reports.onepager import OnePagerDoc
+from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem
 from schedule_forensics.reports.onepager_links import Link
 
 if TYPE_CHECKING:
@@ -806,6 +806,13 @@ class SessionState:
     #: The One-Pager risk register (ADR-0544) — loaded only by LODESTAR; Polaris²'s pages never
     #: set it, and the shared layout code reads it as ``None`` here.
     onepager_risks: RiskDoc | None = None
+    #: The swimlane colours chosen in LODESTAR (2.8, item 11) — Polaris²'s pages never set them;
+    #: a restored LODESTAR export may carry them (``reports.session_payload``, format 6).
+    onepager_lane_colours: tuple[tuple[str, int], ...] = ()
+    #: Items added by hand (LODESTAR 2.8, item 8) — LODESTAR's Timeline only; Polaris²'s pages
+    #: never set them, so its slides draw none, and the mark's switch stays on.
+    onepager_manual: tuple[OnePagerItem, ...] = ()
+    onepager_manual_mark: bool = True
     # JCL joint cost-&-schedule confidence settings (ADR-0269). Blank targets (None) mean
     # "use the run's deterministic finish / EAC"; td_share is the time-dependent cost share
     # τ; the 1/1/1 multipliers mean cost-estimating uncertainty is OFF (duration-driven

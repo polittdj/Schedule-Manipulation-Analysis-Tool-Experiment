@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 import test_lodestar_studio_browser as sb
+from lodestar_menus_kit import close_panes, reveal
 from lodestar_probe import upload
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reports"))
@@ -52,8 +53,36 @@ H_CENSUS = {
     # — it is named once now). No id moved. Was:
     #     "/onepager": (599, 92, "769628da7e5ba64a", 143),
     #     "/onepager-compare": (883, 99, "ccbc287568f5ab48", 194),
-    "/onepager": (606, 92, "769628da7e5ba64a", 143),
-    "/onepager-compare": (911, 99, "ccbc287568f5ab48", 193),
+    # MOVED BY NAME 606 -> 670, 911 -> 975, ids 92 -> 96 and 99 -> 103 (LODESTAR 2.8, build 3,
+    # item 11), measured 2026-12-20 in the same browser: every added element is the swimlane
+    # colours' form (``#lsColours``: 64 elements on each page — three swimlanes' hidden name,
+    # label and list of eleven), and the four new ids are exactly ``lsColours``, ``lsColour1``,
+    # ``lsColour2``, ``lsColour3``. With that form removed from the live page the census is the
+    # line below, id sha and all (builder A's probe). The slide's svg did not move. Was:
+    #     "/onepager": (606, 92, "769628da7e5ba64a", 143),
+    #     "/onepager-compare": (911, 99, "ccbc287568f5ab48", 193),
+    # MOVED BY NAME 670 -> 720, ids 96 -> 105 on the Timeline only (LODESTAR 2.8, build 3, item
+    # 8), measured 2026-12-20 in the same browser: every added element is the "Added by hand"
+    # section (``#lsHand``: 50 elements), and the nine new ids are exactly ``lsHand``,
+    # ``lsManual``, ``lsHandName``, ``lsHandKind``, ``lsHandStart``, ``lsHandFinish``,
+    # ``lsHandLane``, ``lsHandNewLane``, ``lsHandMark``. With that section removed from the live
+    # page the census is the line below, id sha and all (builder A8's probe); Compare and the
+    # slide's svg did not move. Was:
+    #     "/onepager": (670, 96, "c23c9eefd76e7b4e", 143),
+    # RE-MEASURED, PAGE RE-HOMED (LODESTAR 2.8, build 3, item 12: the menu bar), 2026-12-20 in
+    # the same browser, by this census on the stage-1 tree (028a859c — it reads the two lines
+    # below this comment's "Was", exactly: the instrument is the pin's) and on this one: NO id
+    # is gone and none is doubled; the ids added are exactly ``lsBar``, the six menus
+    # ``lsMenuFile`` · ``lsMenuEdit`` · ``lsMenuView`` · ``lsMenuFormat`` · ``lsMenuData`` ·
+    # ``lsMenuHelp`` and the panes ``lsPaneOpen`` · ``lsPaneRestore`` · ``lsPaneTitle`` ·
+    # ``lsPaneWindow`` · ``lsPaneColours`` · ``lsPaneLinks`` · ``lsPaneColumns`` ·
+    # ``lsPaneRisks`` · ``lsPaneLog`` · ``lsPaneKeys`` (and ``lsPaneHand`` on the Timeline):
+    # 105 + 18 = 123, 103 + 17 = 120. The elements added (+64, +52) are the menus' entries and
+    # the panes' frames around the sections they re-home. The slide's svg did not move. Was:
+    #     "/onepager": (720, 105, "fbf87be766374442", 143),
+    #     "/onepager-compare": (975, 103, "5d0b77849fe7e3c7", 193),
+    "/onepager": (784, 123, "5db0944c20821ba4", 143),
+    "/onepager-compare": (1027, 120, "93ecaf4d85bf5715", 193),
 }
 CENSUS = """() => {
   const all = [...document.querySelectorAll('body *')]
@@ -166,9 +195,12 @@ def test_the_pager_walks_the_deck(browser: Any) -> None:
         assert _of(page) == "Slide 2 of 3", "Meta+ArrowRight paged the deck"
         page.keyboard.press("ArrowLeft")
         assert _of(page) == "Slide 1 of 3"
+        reveal(page, "#lsTitle")  # PAGE RE-HOMED (item 12): Format ▸ Title… (was: the rail's)
         page.focus("#lsTitle")
+        assert page.evaluate("document.activeElement.id") == "lsTitle"  # typing, truly
         page.keyboard.press("ArrowRight")
         assert _of(page) == "Slide 1 of 3"
+        close_panes(page)  # the pane lies over the slide's head (item 12)
         # PageDown on the page scrolls it, as before (never prevented, never a page turn); on the
         # slide it pages the deck
         page.evaluate(
@@ -225,7 +257,9 @@ def test_the_keys_do_not_page_while_the_tour_or_a_demo_runs(browser: Any) -> Non
         assert _of(page) == "Slide 1 of 3", "ArrowRight paged the deck during the tour"
         page.keyboard.press("Escape")
         page.wait_for_function("() => !LSStudio.view.tour")
-        page.click("[data-ls-demo=links]")
+        # PAGE RE-HOMED (item 12): Help ▸ Show me (was: the rail's demo button)
+        reveal(page, "#lsMenuHelp [data-ls-demo=links]")
+        page.click("#lsMenuHelp [data-ls-demo=links]")
         page.wait_for_function("() => !!LSStudio.view.demo")
         page.evaluate(blur)
         page.keyboard.press("ArrowRight")
@@ -266,10 +300,13 @@ def test_the_page_shown_survives_a_change_or_falls_to_the_last(browser: Any) -> 
         assert len(_pages(page)) == 3
         page.click("#lsPageNext")
         page.click("#lsPageNext")
+        # PAGE RE-HOMED (item 12): Format ▸ Title… and Format ▸ Date window… (was: the rail's)
+        reveal(page, "#lsTitle")
         page.fill("#lsTitle", "Renamed deck")
         page.press("#lsTitle", "Enter")
         page.wait_for_function("() => LSStudio.state().title === 'Renamed deck'")
         assert _of(page) == "Slide 3 of 3" and _painted(page) == _keys(_pages(page)[2])
+        reveal(page, "#lsWinFrom")
         page.fill("#lsWinFrom", "2028-01-01")
         page.fill("#lsWinTo", "2028-12-31")
         page.click("#lsWindowForm button[value=apply]")
@@ -322,19 +359,26 @@ def test_a_new_page_or_a_new_list_starts_at_slide_1(browser: Any, tmp_path: Path
         def undo() -> None:
             landed(lambda: page.click("#lsUndo"))
 
+        def menu(sel: str) -> None:
+            # PAGE RE-HOMED (item 12): the swap, the clears and the examples (once a list is
+            # drawn) are File / Data menu entries (was: the rail's buttons) — the menu opened
+            # first, by its summary
+            reveal(page, sel)
+            page.click(sel)
+
         last()
         landed(lambda: page.click("[data-ls-tab=compare]"))
         first("the Timeline -> the Compare page")
         last()
-        landed(lambda: page.click("form[action='/onepager-compare/swap'] button"))
+        landed(lambda: menu("form[action='/onepager-compare/swap'] button"))
         first("swap")
         last()
-        landed(lambda: page.click("form[action='/onepager-compare/clear'] button"))
+        landed(lambda: menu("form[action='/onepager-compare/clear'] button"))
         one_or_none("clear (Compare)")
         undo()
         first("clear (Compare), then Undo")
         last()
-        landed(lambda: page.click("form[action='/onepager-compare/example'] button:visible"))
+        landed(lambda: menu("form[action='/onepager-compare/example'] button"))
         one_or_none("the example pair")
         undo()
         first("the example pair, then Undo")
@@ -347,12 +391,12 @@ def test_a_new_page_or_a_new_list_starts_at_slide_1(browser: Any, tmp_path: Path
         landed(lambda: page.set_input_files("#lsFile", str(book)))
         first("upload")
         last()
-        landed(lambda: page.click("form[action='/onepager/clear'] button"))
+        landed(lambda: menu("form[action='/onepager/clear'] button"))
         one_or_none("clear (Timeline)")
         undo()
         first("clear (Timeline), then Undo")
         last()
-        landed(lambda: page.click("form[action='/onepager/example'] button:visible"))
+        landed(lambda: menu("form[action='/onepager/example'] button"))
         one_or_none("the example list")
         undo()
         first("the example list, then Undo")
@@ -368,6 +412,7 @@ def test_a_link_is_picked_on_the_page_shown(browser: Any) -> None:
             x, y = sb._centre(page, key)
             page.mouse.click(x, y)
         assert page.input_value("#lsFrom") == a and page.input_value("#lsTo") == b
+        reveal(page, "#lsAddLink")  # PAGE RE-HOMED (item 12): Edit ▸ Logic links… (was: rail's)
         page.click("#lsAddLink")
         page.wait_for_function("() => LSStudio.state().links.length === 1")
         assert sb._state(page)["links"][0]["drawn"] is True

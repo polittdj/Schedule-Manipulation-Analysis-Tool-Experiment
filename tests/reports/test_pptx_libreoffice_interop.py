@@ -587,6 +587,17 @@ _ELSEWHERE = {
         "tests/lodestar/test_lodestar_several_schedules.py::"
         "test_format_5_round_trips_on_every_carrier"
     ),
+    # LODESTAR 2.8 (build 3): each a format-6 key, round-tripped on every carrier by its item's
+    # own tests (the swimlane colours were missing here since item 11 landed — found red, named)
+    "onepager_lane_colours": (
+        "tests/lodestar/test_lodestar_lane_colours.py::test_format_6_round_trips_on_every_carrier"
+    ),
+    "onepager_manual": (
+        "tests/lodestar/test_lodestar_hand_items.py::test_hand_items_round_trip_on_every_carrier"
+    ),
+    "onepager_manual_mark": (
+        "tests/lodestar/test_lodestar_hand_items.py::test_hand_items_round_trip_on_every_carrier"
+    ),
 }
 _NOT_THE_SLIDE = frozenset(
     {

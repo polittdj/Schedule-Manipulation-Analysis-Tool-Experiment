@@ -94,7 +94,13 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from schedule_forensics.lodestar import intake, mpp_bridge
-from schedule_forensics.reports.onepager import OnePagerDoc, can_draw, layout_json, parse_date
+from schedule_forensics.reports.onepager import (
+    OnePagerDoc,
+    OnePagerItem,
+    can_draw,
+    layout_json,
+    parse_date,
+)
 from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
@@ -117,7 +123,7 @@ from schedule_forensics.web.lodestar_studio import (
 )
 from schedule_forensics.web.onepager import onepager_deck, onepager_template
 from schedule_forensics.web.onepager_common import data_date as _dd_data_date
-from schedule_forensics.web.onepager_common import data_date_basis
+from schedule_forensics.web.onepager_common import data_date_basis, timeline_doc
 from schedule_forensics.web.onepager_compare import onepager_compare_deck
 from schedule_forensics.web.security import _SECURITY_HEADERS, _csrf_safe
 
@@ -264,10 +270,24 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     "/onepager-compare/mapping": ("mapping", "compare"),
     "/onepager-compare/target": ("target", "compare"),
     "/onepager-compare/slack": ("slack", "compare"),
+    # the swimlane colours (LODESTAR 2.8, item 11): ONE setting, either page's form
+    "/onepager/colours": ("colours", "timeline"),
+    "/onepager-compare/colours": ("colours", "compare"),
+    # the items added by hand (LODESTAR 2.8, item 8): the Timeline's alone — no Compare route
+    "/onepager/manual": ("manual", "timeline"),
 }
-#: Where a form route lands after its redirect (the links block, as v1 did, for a link change;
-#: a schedule's driving-slack section for its target and switches).
-_LANDING = {"links": "#lsLinks", "target": "#lsSlack", "slack": "#lsSlack"}
+#: Where a form route lands after its redirect (the links pane's own form for a link change — an
+#: element the pane ALWAYS holds: the list of links, ``#lsLinks``, exists only while one is held,
+#: so a refused first link or the removal of the last one landed on nothing, its pane and message
+#: hidden with scripting off, V-A190-4; a schedule's driving-slack section for its target and
+#: switches; the swimlane colours' form).
+_LANDING = {
+    "links": "#lsLinkForm",
+    "target": "#lsSlack",
+    "slack": "#lsSlack",
+    "colours": "#lsColours",
+    "manual": "#lsManual",
+}
 #: Where a ``mapping`` form lands: on the card of its own slot. The fragment goes into a
 #: ``Location`` header, so it is ONE OF THIS FIXED TABLE — chosen by the page and a slot that is
 #: exactly ``prior`` or ``current`` — and never built from the form's text.
@@ -367,6 +387,13 @@ class LodestarState:
     onepager_cache: dict[str, tuple[Any, Any]] = field(default_factory=dict)
     #: the operator's risk register (ADR-0544): one for both pages, optional
     onepager_risks: RiskDoc | None = None
+    #: the analyst's swimlane colours (LODESTAR 2.8, item 11): ONE setting for both pages,
+    #: ``(lane key, colour index)`` pairs sorted by key; ``()`` is no choice
+    onepager_lane_colours: tuple[tuple[str, int], ...] = ()
+    #: the items added by hand on the Timeline (LODESTAR 2.8, item 8), apart from ``onepager``,
+    #: and whether they are drawn with their mark
+    onepager_manual: tuple[OnePagerItem, ...] = ()
+    onepager_manual_mark: bool = True
     unclassified: bool = False
     #: the session log — undo and redo for every committed change (ADR-0543)
     history: History = field(default_factory=History, repr=False)
@@ -969,7 +996,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             pages = tuple(
                 (name, d, data_date_basis(st, page, d))
                 for name, page, held in (
-                    ("Timeline", "timeline", st.onepager is not None),
+                    ("Timeline", "timeline", timeline_doc(st) is not None),
                     ("Compare", "compare", st.onepager_current is not None),
                 )
                 if held

@@ -102,7 +102,10 @@ def _studio_caveat(state: dict[str, Any]) -> str:
 
 
 def _studio_cards(state: dict[str, Any]) -> list[str]:
-    rail = state["regions"]["rail"]
+    # PAGE RE-HOMED (LODESTAR 2.8, item 12): once both slots hold a file their forms and file
+    # cards are in File ▸ Open (the menu bar's region ``bar``), not the side panel — the cards are
+    # read from both regions (each card is in exactly one). Was: ``state["regions"]["rail"]``
+    rail = state["regions"]["rail"] + state["regions"]["bar"]
     return [
         html.unescape(re.sub(r"<[^>]+>", "", x))
         for x in re.findall(r"<div class=ls-slot-info[^>]*>(.*?)</div>", rail)
@@ -297,7 +300,10 @@ def test_the_notice_and_both_file_cards_state_the_same_fact_about_each_lists_col
 def test_the_timeline_file_card_says_the_same_three_things(rows: _Rows, card: str) -> None:
     st = LodestarState()
     actions.load_list(st, "list.xlsx", _book(rows), max_bytes=10**7)
-    rail = studio.studio_state(st, History(), "timeline", TODAY, TODAY)["regions"]["rail"]
+    # PAGE RE-HOMED (LODESTAR 2.8, item 12): a drawn list's file card is in File ▸ Open (the bar),
+    # not the side panel — read from both regions, still exactly ONE card. Was: ``["rail"]``
+    regions = studio.studio_state(st, History(), "timeline", TODAY, TODAY)["regions"]
+    rail = regions["rail"] + regions["bar"]
     (sub,) = re.findall(r"<div class=ls-file-sub>(.*?)</div>", rail)
     assert html.unescape(sub) == f"3 items · 2 swimlanes{card}"
     assert st.onepager is not None

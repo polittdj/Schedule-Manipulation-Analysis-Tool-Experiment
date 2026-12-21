@@ -94,7 +94,7 @@ import math
 import re
 import zipfile
 from collections.abc import Mapping, Sequence
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
@@ -128,7 +128,13 @@ _REL_BASE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships
 _CT_BASE = "application/vnd.openxmlformats-officedocument."
 
 #: The print palette (white slide): ten distinct, muted hues in the order the layout assigns
-#: ``Lane.color``. The browser paints the SAME index through the ``--lane-N`` theme tokens.
+#: ``Lane.color`` — named, in this order, by ``reports.onepager.LANE_COLOUR_NAMES`` (Blue, Orange,
+#: Green, Purple, Gold, Teal, Rose, Olive, Steel, Brown; LODESTAR 2.8, item 11). Both browsers
+#: paint the SAME index as ``--lane-{index + 1}``: Polaris² from ``sf-themes.css`` (daylight =
+#: these hues) and, since LODESTAR 2.8, LODESTAR from ``lodestar_tokens.css`` (Bright and print =
+#: these hues exactly; its dark views a lighter shade of each). Until 2.8 this said so of
+#: LODESTAR too, wrongly: its page painted six ``--viz-N`` hues, of which only colour 0 was of
+#: the same family as this palette's.
 LANE_PALETTE = (
     "2E5C9A",
     "C55A11",
@@ -219,8 +225,14 @@ _DATASTORE_ITEM_ID = "{5B0E7A7C-3F1D-4C7A-9E2B-6D1A2C3E4F50}"
 _XML_FORBIDDEN_RE = re.compile("[^\x09\x0a\x0d\x20-퟿-�\U00010000-\U0010ffff]")
 
 
+#: How much of a swimlane's hue its band across the chart keeps, and its name block. One pair for
+#: the PowerPoint, the PDF and LODESTAR's page (``.lss-band`` / ``.lss-namebg``). It was 7 % and
+#: 16 % until the operator's report of 2026-12-21 that the colours did not carry across the chart.
+BAND_TINT, NAME_TINT = 0.16, 0.28
+
+
 def tint(hex6: str, keep: float) -> str:
-    """Mix a colour toward white, keeping ``keep`` of the hue (``0.07`` is a lane band)."""
+    """Mix a colour toward white, keeping ``keep`` of the hue (:data:`BAND_TINT`)."""
     channels = (int(hex6[i : i + 2], 16) for i in (0, 2, 4))
     return "".join(f"{round(255 - (255 - c) * keep):02X}" for c in channels)
 
@@ -1079,6 +1091,17 @@ def _handed(facts: Mapping[_K, Mapping[str, str]] | None, key: _K, kind: str) ->
     return dict(facts.get(key) or {})
 
 
+#: The mark of an item ADDED BY HAND (LODESTAR 2.8, item 8): a dashed outline in the label ink —
+#: the slide's own ``dash`` preset, as the data-date line's and a ghost's.
+_HAND_LINE: dict[str, Any] = {"line": _INK, "line_pt": 0.75, "dash": "dash"}
+
+
+def hand_line(p: Any) -> dict[str, Any]:
+    """An item shape's outline: the dashed mark for an item added by hand drawn with it
+    (``Placed.dashed``), else the slide-white outline every item has."""
+    return dict(_HAND_LINE) if getattr(p, "dashed", False) else {"line": _WHITE}
+
+
 def _risk_color(prob: str) -> str:
     return RISK_COLORS.get(prob, RISK_COLORS["unknown"])
 
@@ -1681,11 +1704,16 @@ def _timeline_slide(
             lane.y0,
             lay.x1 - lay.lane_col_x0,
             h,
-            tint(hue, 0.07),
+            tint(hue, BAND_TINT),
             name=f"Lane: {lane.name}",
         )
         s.shape(
-            lay.lane_col_x0, lane.y0, col_w, h, tint(hue, 0.16), name=f"Lane label: {lane.name}"
+            lay.lane_col_x0,
+            lane.y0,
+            col_w,
+            h,
+            tint(hue, NAME_TINT),
+            name=f"Lane label: {lane.name}",
         )
         s.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
         _lane_name(s, lay, lane)
@@ -1704,10 +1732,15 @@ def _timeline_slide(
             # parser's own distinction); a risk has no such column
             complete=record_complete(p.done, p.kind, lay.status_label, lay.legend),
             key=p.key,
-            kind=p.kind,
+            # an item ADDED BY HAND says so (LODESTAR 2.8, item 8) whatever the mark — only it:
+            # every other shape's alt text is what it was. Its kind is ``manual``, never
+            # ``item``: a reader that rebuilds a list from a deck's ITEM shapes — LODESTAR 2.7's
+            # included — never turns it into a row of the list (measured on the released 2.7.0)
+            kind="manual" if p.manual else p.kind,
             prob=p.prob,
             impact=p.impact,
             **_ids(uid=p.uid, **_handed(facts, p.uid, p.kind)),
+            **({"manual": True} if p.manual else {}),
         )
         if p.kind == "risk":
             risks_drawn = True
@@ -1722,7 +1755,7 @@ def _timeline_slide(
                 ms,
                 hue,
                 prst="diamond",
-                line=_WHITE,
+                **hand_line(p),
                 name=f"Milestone: {p.name}",
                 descr=descr,
             )
@@ -1734,7 +1767,7 @@ def _timeline_slide(
                 lay.bar_h,
                 hue,
                 prst="roundRect",
-                line=_WHITE,
+                **hand_line(p),
                 name=f"Activity: {p.name}",
                 descr=descr,
             )
@@ -1756,6 +1789,10 @@ def _timeline_slide(
             s.shape(e.x, cy - 2.5, 10, 5, _SYMBOL, prst="roundRect", name="Legend: activity")
         elif e.kind == "milestone":
             s.shape(e.x + 1.5, cy - 3.5, 7, 7, _SYMBOL, prst="diamond", name="Legend: milestone")
+        elif e.kind == "manual":  # added by hand (LODESTAR 2.8, item 8): the bar, dashed outline
+            s.shape(
+                e.x, cy - 2.5, 10, 5, _SYMBOL, prst="roundRect", **_HAND_LINE, name="Legend: hand"
+            )
         elif e.kind == "done":
             s.shape(e.x + 2, cy - 3, 6, 6, _DONE, prst="ellipse", name="Legend: complete")
             vx, vy = e.x + 4.64, cy + 1.26
@@ -1944,11 +1981,16 @@ def _compare_slide(
             lane.y0,
             lay.x1 - lay.lane_col_x0,
             h,
-            tint(hue, 0.07),
+            tint(hue, BAND_TINT),
             name=f"Lane: {lane.name}",
         )
         s.shape(
-            lay.lane_col_x0, lane.y0, col_w, h, tint(hue, 0.16), name=f"Lane label: {lane.name}"
+            lay.lane_col_x0,
+            lane.y0,
+            col_w,
+            h,
+            tint(hue, NAME_TINT),
+            name=f"Lane label: {lane.name}",
         )
         s.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
         _lane_name(s, lay, lane)

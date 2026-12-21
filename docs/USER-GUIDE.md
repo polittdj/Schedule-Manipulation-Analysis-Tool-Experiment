@@ -357,8 +357,18 @@ run `sh lodestar.sh` (Linux) and read `lodestar/README.md`. It is built from the
 Polaris² runs, so both programs draw the same slide from the same list; after changing any of
 them, rebuild it with `python tools/lodestar/build_lodestar.py` (a test fails until you do).
 Since **LODESTAR 2.0** (ADR-0543) it is a studio of its own rather than a copy of the Polaris²
-pages: a side panel with the list, the shape, the links and the exports; the slide redrawn in place
-on every change (no reload); **Undo / Redo** of the last 60 changes with a session log naming each;
+pages: since **LODESTAR 2.8** a menu bar under the header — **File** (open, add another schedule,
+the example, restore a slide, clear, the PowerPoint / Excel / PDF exports, print, quit), **Edit**
+(undo, redo, add a task or milestone by hand and remove those, logic links), **View** (the four
+views, full screen, the DATA table, the change history and the session log), **Format** (the title,
+the date window, the swimlane colours, the "added by hand" mark), **Data** (Excel columns, risks;
+on Compare the swap and driving slack) and **Help** (the tour, the Show me demonstrations, the
+keyboard shortcuts, the handling & export-control drawer) — whose entries that need input open a
+pane under the bar (Esc closes it); a side panel that holds only what is still required — the file
+(PRIOR and CURRENT on Compare) and the example while nothing is drawn, a schedule's swimlane field
+and include flag while they are not chosen — and is gone once they are, so the slide takes the
+full width (before 2.8 the side panel held the list, the shape, the links and the exports); the
+slide redrawn in place on every change (no reload); **Undo / Redo** of the last 60 changes with a session log naming each;
 a **Ctrl+K** command palette; a seven-step **Tour** and **Show me** demonstrations that run on a
 copy and change nothing; a data-date **slider** whose red line moves as you drag; drag one item
 onto another to link them; a DATA drawer, full-screen and **Print** (since LODESTAR 2.5 each slide
@@ -402,7 +412,14 @@ shows again); a data date typed into the box is set once, on Enter or leaving it
 when the date range starts earlier than the data; and every task table in the DATA drawer and the Excel export
 ends with the file each task came from (**Schedule**; **Prior schedule** / **Current schedule** on Compare).
 The same shared writers move POLARIS²'s One-Pager PowerPoint and PDF exports with them (9-pt marking, start-first
-change text). `lodestar/README.md` says all of it in full, with its limits.
+change text).
+**LODESTAR 2.7** (ADR-0578; build 2) names, on Compare, the Unique IDs that pushed each slipped task and why (in the
+DATA drawer, the Excel export and the change log, not on the slide), draws one Timeline from up to six schedules, and
+puts the fields you add in the Excel export only.
+**LODESTAR 2.8** (ADR-0580; build 3) adds tasks and milestones by hand on the Timeline (dashed outline, which Format
+can hide on the slide, PowerPoint and PDF), a colour of your choice per swimlane, the same swimlane colours on the
+screen as in the PowerPoint, a stronger band of that colour across the chart, and the menu bar. An export with hand items or chosen colours is record format 6, which
+2.7 refuses by name. `lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)
 

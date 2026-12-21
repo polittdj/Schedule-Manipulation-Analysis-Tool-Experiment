@@ -73,6 +73,7 @@ from schedule_forensics.reports.pptx import (
     _DONE,
     _DUP,
     _GRID,
+    _HAND_LINE,
     _INK,
     _LINE,
     _LINK,
@@ -87,6 +88,7 @@ from schedule_forensics.reports.pptx import (
     _TODAY,
     _WHITE,
     _YEAR_SHADE,
+    BAND_TINT,
     FOOT_PT,
     LANE_PALETTE,
     LANE_TONE,
@@ -94,6 +96,7 @@ from schedule_forensics.reports.pptx import (
     MARKING_BOX_H,
     MARKING_PT,
     MARKING_TOP_Y,
+    NAME_TINT,
     PRODUCT,
     RISK_COLORS,
     caption_box,
@@ -101,6 +104,7 @@ from schedule_forensics.reports.pptx import (
     cross_slide_notes,
     date_run_blocks,
     footer_boxes,
+    hand_line,
     header_blocks,
     inside_ink,
     label_block,
@@ -868,7 +872,7 @@ def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -
 
 
 def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
-    """The swimlane bands: the 7 % tint across the chart, the 16 % name block, the solid edge,
+    """The swimlane bands: the 16 % tint across the chart, the 28 % name block, the solid edge,
     the wrapped name."""
     col_w = lay.lane_col_x1 - lay.lane_col_x0
     for lane in lay.lanes:
@@ -879,11 +883,16 @@ def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
             lane.y0,
             lay.x1 - lay.lane_col_x0,
             h,
-            tint(hue, 0.07),
+            tint(hue, BAND_TINT),
             name=f"Lane: {lane.name}",
         )
         pg.shape(
-            lay.lane_col_x0, lane.y0, col_w, h, tint(hue, 0.16), name=f"Lane label: {lane.name}"
+            lay.lane_col_x0,
+            lane.y0,
+            col_w,
+            h,
+            tint(hue, NAME_TINT),
+            name=f"Lane label: {lane.name}",
         )
         pg.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
         pg.text(
@@ -1202,7 +1211,7 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
                 ms,
                 hue,
                 prst="diamond",
-                line=_WHITE,
+                **hand_line(p),
                 name=f"Milestone: {p.name}",
             )
         else:
@@ -1213,7 +1222,7 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
                 lay.bar_h,
                 hue,
                 prst="roundRect",
-                line=_WHITE,
+                **hand_line(p),
                 name=f"Activity: {p.name}",
             )
             _finished_part(pg, lay, p, lay.lanes[p.lane].color)
@@ -1233,6 +1242,10 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
             pg.shape(e.x, cy - 2.5, 10, 5, _SYMBOL, prst="roundRect", name="Legend: activity")
         elif e.kind == "milestone":
             pg.shape(e.x + 1.5, cy - 3.5, 7, 7, _SYMBOL, prst="diamond", name="Legend: milestone")
+        elif e.kind == "manual":  # added by hand (LODESTAR 2.8, item 8): the bar, dashed outline
+            pg.shape(
+                e.x, cy - 2.5, 10, 5, _SYMBOL, prst="roundRect", **_HAND_LINE, name="Legend: hand"
+            )
         else:
             _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color, pt=lp)
         pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")

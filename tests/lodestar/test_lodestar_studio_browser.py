@@ -52,6 +52,7 @@ from typing import Any
 
 import pytest
 import test_lodestar_studio_schedule_controls as cc
+from lodestar_menus_kit import close_panes, pane, reveal
 from lodestar_probe import ROWS, upload
 
 from schedule_forensics.lodestar import server as server_mod
@@ -188,9 +189,14 @@ def _session_of_edits(s: Studio, tmp_path: Path) -> int:
     navigations = _watch_loads(page)
     page.set_input_files("#lsFile", _list_file(tmp_path))
     page.wait_for_function("() => LSStudio.state().layout !== null")
+    # PAGE RE-HOMED (LODESTAR 2.8, item 12): the title, the date window and the link picker are
+    # panes of the menu bar now — reached by Format ▸ Title…, Format ▸ Date window… and Edit ▸
+    # Logic links… (was: filled in the side panel's "2 · Shape the slide" / "3 · Logic links")
+    reveal(page, "#lsTitle")
     page.fill("#lsTitle", "Program review")
     page.press("#lsTitle", "Enter")
     page.wait_for_function("() => LSStudio.state().title === 'Program review'")
+    reveal(page, "#lsWinFrom")
     page.fill("#lsWinFrom", "2027-01-01")
     page.fill("#lsWinTo", "2027-12-31")
     page.click("#lsWindowForm button[value=apply]")
@@ -198,6 +204,7 @@ def _session_of_edits(s: Studio, tmp_path: Path) -> int:
     page.fill("#lsToday", "2027-03-01")
     page.wait_for_function("() => LSStudio.state().dataDate === '2027-03-01'")
     keys = {x["label"]: x["key"] for x in _state(page)["linkable"]}
+    reveal(page, "#lsFrom")
     page.select_option("#lsFrom", keys["Alpha · Design Review (1/15/27)"])
     page.select_option("#lsTo", keys["Alpha · Build (2/1/27 to 4/15/27)"])
     page.click("#lsAddLink")
@@ -253,8 +260,11 @@ def test_mutation_a_studio_that_lets_forms_post_navigates(browser: Any, tmp_path
         "lodestar_studio.js": (
             # the anchor MOVED BY NAME (LODESTAR 2.7, item 9): the studio's actions gained
             # ``parts`` (remove a schedule from a Timeline of several)
+            # MOVED BY NAME again (LODESTAR 2.8, item 11): ``colours`` (the swimlane colours)
+            # and again (item 8): ``manual`` (the items added by hand)
             "var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, "
-            "example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1 };",
+            "example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, "
+            "manual: 1 };",
             "var API = {};",
         )
     }
@@ -264,6 +274,7 @@ def test_mutation_a_studio_that_lets_forms_post_navigates(browser: Any, tmp_path
         page.set_input_files("#lsFile", _list_file(tmp_path))
         page.wait_for_function("() => LSStudio.state().layout !== null")
         loads = _watch_loads(page)
+        reveal(page, "#lsTitle")  # PAGE RE-HOMED (item 12): Format ▸ Title… (was: the rail's)
         with page.expect_navigation():
             page.fill("#lsTitle", "Program review")
             page.press("#lsTitle", "Enter")
@@ -295,6 +306,11 @@ def test_click_pick_two_items_then_add_draws_the_link(browser: Any) -> None:
         assert hint.startswith("From ") and hint.endswith(
             "choose the type and press Add logic link."
         )
+        # PAGE RE-HOMED (item 12): the type and Add are in Edit ▸ Logic links… — opened AFTER
+        # the two picks on the slide, which filled its From / To while it was shut (was: the
+        # rail's "3 · Logic links", always shown)
+        reveal(page, "#lsKind")
+        assert page.input_value("#lsFrom") == a and page.input_value("#lsTo") == c
         page.click("#lsKind label:has-text('SS')")
         page.click("#lsAddLink")
         page.wait_for_function("() => LSStudio.state().links.length === 1")
@@ -384,10 +400,13 @@ def test_ctrl_z_undoes_and_ctrl_shift_z_redoes_but_never_while_typing(browser: A
         _act(
             page, "links", {"action": "add", "pred": _key(page, ITEM_A), "succ": _key(page, ITEM_C)}
         )
+        reveal(page, "#lsTitle")  # PAGE RE-HOMED (item 12): Format ▸ Title… (was: the rail's)
         page.focus("#lsTitle")
+        assert page.evaluate("document.activeElement.id") == "lsTitle"
         page.keyboard.press("Control+z")  # the field's own undo, never the studio's
         page.wait_for_timeout(300)
         assert len(_state(page)["links"]) == 1
+        close_panes(page)  # the pane lies over the slide's head (item 12)
         page.click("#lsPanel h1")  # off the field
         page.keyboard.press("Control+z")
         page.wait_for_function("() => LSStudio.state().links.length === 0")
@@ -450,13 +469,17 @@ def test_the_tour_starts_once_after_the_first_list_and_steps(browser: Any) -> No
         assert _tour(page) == ("STEP 7 OF 7", "Mark it right", "Finish", False)
         page.click("[data-ls-tour-next]")  # Finish
         assert page.is_hidden("#lsTour")
-        page.click("[data-ls-tour]")  # the header's Tour starts it at step 1
+        # PAGE RE-HOMED (item 12): Help ▸ Tour (was: the header's Tour button)
+        reveal(page, "[data-ls-tour]")
+        page.click("[data-ls-tour]")  # Help ▸ Tour starts it at step 1
         assert _tour(page)[0] == "STEP 1 OF 7"
         page.keyboard.press("Escape")
         assert page.is_hidden("#lsTour")
-        # a second list load, the same way (the rail's example button): never by itself again
+        # a second list load, by File ▸ Load the example list (PAGE RE-HOMED, item 12 — was the
+        # rail's example button, which is gone once a list is drawn): never by itself again
         steps = len(s.state.history.past)
-        page.click("#lsRail [data-ls-example]")
+        reveal(page, "#lsMenuFile form[action='/onepager/example'] button")
+        page.click("#lsMenuFile form[action='/onepager/example'] button")
         page.wait_for_function(f"() => LSStudio.state().history.length === {steps + 1}")
         page.wait_for_timeout(1200)  # past the 650-ms start the first load had
         assert page.is_hidden("#lsTour")
@@ -554,6 +577,7 @@ def _scrub_during_a_slow_title(s: Studio) -> int:
     page = s.page
     _load_example(page, s.base)
     steps = len(s.state.history.past)
+    reveal(page, "#lsTitle")  # PAGE RE-HOMED (item 12): Format ▸ Title… (was: the rail's)
     page.fill("#lsTitle", "Late title")
     page.press("#lsTitle", "Enter")  # the title call is in flight from here …
     assert page.evaluate("() => LSStudio.view.busy") is True
@@ -703,7 +727,11 @@ def test_a_show_me_demo_runs_and_changes_neither_the_session_nor_its_log(
         else:
             page.goto(s.base + path)
         before = (s.state.onepager_links, s.state.onepager_prior, len(s.state.history.past))
-        page.click(f"[data-ls-demo={demo}]")
+        # PAGE RE-HOMED (item 12): on a loaded page the "Show me" demos are Help ▸ Show me
+        # entries (was: the rail's) — the empty page's own demo buttons are still in its main
+        where = "#lsMenuHelp " if demo == "links" else ""
+        reveal(page, f"{where}[data-ls-demo={demo}]")
+        page.click(f"{where}[data-ls-demo={demo}]")
         page.wait_for_selector("#lsDemoNote:not([hidden])")
         page.wait_for_selector("#lsSlide .lss-ring.is-demo", timeout=8000)
         assert page.text_content("#lsDemoText")
@@ -1085,6 +1113,13 @@ def test_mutation_a_frame_left_in_the_print_flow_prints_two_sheets(browser: Any)
     with _studio(browser) as s:
         page = s.page
         _load_example(page, s.base)
+        # RE-MEASURED (LODESTAR 2.8, item 12): with the side panel gone once the list is drawn,
+        # the frame in the flow no longer runs past one sheet on its own (measured: 1 sheet,
+        # Letter and A4, at 900 and 700 px) — so the page is made long the way an operator
+        # makes it, the DATA table open, and the as-built print is held to ONE sheet in that
+        # same state first (the control), then the mutant: measured 2 (Letter and A4)
+        page.click("[data-ls-data]")
+        assert {fmt: _pdf_pages(page, fmt) for fmt in ("Letter", "A4")} == {"Letter": 1, "A4": 1}
         page.add_style_tag(content="@media print{body.ls-app .ls-root{position:static!important}}")
         assert _pdf_pages(page, "Letter") >= 2  # measured 2-3 by viewport: the slide repeated
 
@@ -1444,15 +1479,26 @@ def _contrast_failures(browser: Any, view: str) -> list[str]:
         page.keyboard.press("Control+k")
         found += _sweep(page, f"{view} palette")
         page.keyboard.press("Escape")
+        # PAGE RE-HOMED (item 12): Help ▸ Tour (was: the header's Tour button)
+        reveal(page, "[data-ls-tour]")
         page.click("[data-ls-tour]")
         found += _sweep(page, f"{view} tour")
         page.keyboard.press("Escape")
+        # NEW (item 12): the menu bar's surfaces — an open menu, and the panes that hold the
+        # session log's count and the logic links' count (the faint-ink mutant's element)
+        page.click("#lsMenuFile > summary")
+        found += _sweep(page, f"{view} file menu")
+        for ident in ("lsPaneLog", "lsPaneLinks", "lsPaneColours"):
+            pane(page, ident)
+            found += _sweep(page, f"{view} {ident}")
+        close_panes(page)
         page.click("[data-ls-data]")
         found += _sweep(page, f"{view} data drawer")
         page.click("[data-ls-data]")
         page.click("#complianceDrawer summary")
         found += _sweep(page, f"{view} handling drawer")
         page.click("#complianceDrawer summary")
+        reveal(page, "#lsTitle")  # PAGE RE-HOMED (item 12): Format ▸ Title… (was: the rail's)
         page.fill("#lsTitle", f"Contrast {view}")
         page.press("#lsTitle", "Enter")
         page.wait_for_selector("#lsToasts .aismat-toast")
@@ -1498,6 +1544,9 @@ def test_mutation_the_pre_fix_inks_are_named(
         if path == "/onepager":
             page.click("main [data-ls-example]")
             page.wait_for_function("() => LSStudio.state().layout !== null")
+            # PAGE RE-HOMED (item 12): the session log (and its count) is View ▸ Session log…
+            # now (was: the rail's last section, always shown)
+            pane(page, "lsPaneLog")
         else:
             page.wait_for_selector("#lsHeroK:not(:empty)")
         page.add_style_tag(content=css)
@@ -1899,6 +1948,7 @@ def test_the_tour_opens_on_the_six_columns_of_the_template(browser: Any) -> None
     with _studio(browser) as s:
         page = s.page
         _load_example(page, s.base)
+        reveal(page, "[data-ls-tour]")  # PAGE RE-HOMED (item 12): Help ▸ Tour (was: the header's)
         page.click("[data-ls-tour]")
         assert _tour(page)[:2] == ("STEP 1 OF 7", "Start with your list")
         body = page.inner_text(".ls-tour")
@@ -2025,10 +2075,16 @@ def test_a_schedule_form_is_a_live_call_with_scripting_on(browser: Any, verb: st
             )
             _until(page, lambda: _lane(s) == cc.LANE, "the fields chosen")
         elif verb == "target":
+            reveal(
+                page, "#lsTarget"
+            )  # PAGE RE-HOMED (item 12): Data ▸ Driving slack… (was: the rail's)
             page.fill("#lsTarget", "4")
             page.click("#lsTargetSet")
             _until(page, lambda: _slack_state(s)[0] == 4, "the target set")
         else:
+            reveal(
+                page, "#lsShowSwitch"
+            )  # PAGE RE-HOMED (item 12): Data ▸ Driving slack… (was: the rail's)
             page.click("#lsShowSwitch")
             _until(page, lambda: _slack_state(s)[1] is True, "the switch on")
         page.wait_for_timeout(300)
@@ -2046,6 +2102,9 @@ def test_a_one_button_form_with_a_hidden_field_posts_it_without_a_submitter(brow
             "() => Object.defineProperty(SubmitEvent.prototype, 'submitter',"
             " { get() { return undefined; }, configurable: true })"
         )
+        reveal(
+            page, "#lsShowSwitch"
+        )  # PAGE RE-HOMED (item 12): Data ▸ Driving slack… (was: the rail's)
         loads, sent = _watch_loads(page), _posts(page, s.base)
         page.click("#lsShowSwitch")
         _until(page, lambda: _slack_state(s)[1] is True, "the switch on")
@@ -2059,6 +2118,9 @@ def test_a_pointer_choice_on_an_auto_select_is_one_call_at_once(browser: Any) ->
     with _studio(browser) as s:
         page = s.page
         _schedule(s)
+        # PAGE RE-HOMED (item 12): a MAPPED schedule's card is in Data ▸ Excel columns… (was:
+        # the rail's "1 · The list"); an unmapped one's stays in the side panel (required)
+        reveal(page, "#lsLane")
         steps, sent = len(s.state.history.past), _posts(page, s.base)
         page.select_option("#lsLane", cc.PHASE)
         _until(page, lambda: _lane(s) == cc.PHASE, "the swimlane chosen")
@@ -2125,11 +2187,18 @@ def _while_a_title_is_held(
     """A mapped schedule on the Timeline and a title call the server holds: in flight."""
     arrived, release = _hold(monkeypatch, "/api/title")
     _schedule(s)
+    # PAGE RE-HOMED (item 12): the mapped schedule's card is Data ▸ Excel columns… and the title
+    # Format ▸ Title… (was: both in the rail) — the card's pane opened FIRST, the title's pane
+    # last, so the choices below are made in the card while the title's call is in flight
+    reveal(s.page, "#lsLane")
+    s.page.evaluate("() => { window.__card = document.getElementById('lsPaneColumns'); }")
+    reveal(s.page, "#lsTitle")
     sent = _posts(s.page, s.base)
     s.page.fill("#lsTitle", "Held title")
     s.page.press("#lsTitle", "Enter")
     assert arrived.wait(timeout=10), "the title call never reached the server"
     assert s.page.evaluate("() => LSStudio.view.busy") is True
+    reveal(s.page, "#lsLane", settle=False)  # back to the card, the title's call in flight
     return release, sent
 
 
@@ -2183,9 +2252,13 @@ def test_a_choice_queued_before_an_upload_to_its_slot_is_dropped_with_a_word(
         page = s.page
         _pair(s)
         sent = _posts(page, s.base)
+        reveal(page, "#lsTitle")  # PAGE RE-HOMED (item 12): Format ▸ Title… (was: the rail's)
         page.fill("#lsTitle", "Held title")
         page.press("#lsTitle", "Enter")
         assert arrived.wait(timeout=10)
+        # PAGE RE-HOMED (item 12): the mapped pair's cards are Data ▸ Excel columns…, the PRIOR
+        # slot's upload File ▸ Open… (was: both in the rail's "1 · The two lists")
+        reveal(page, "#lsLanePrior", settle=False)  # the title's call still in flight
         page.select_option("#lsLanePrior", cc.PHASE)
         page.wait_for_timeout(200)
         nxt = tmp_path / "May.xml"
@@ -2256,17 +2329,23 @@ def test_a_choice_made_while_its_slots_schedule_is_replaced_is_dropped_with_a_wo
             arrived, release = _hold_upload(monkeypatch, "/onepager/upload")
         else:
             arrived, release = _hold(monkeypatch, "/api/" + move)
+        # PAGE RE-HOMED (item 12): a mapped schedule's card is Data ▸ Excel columns…, the swap
+        # Data ▸ Swap, the upload File ▸ Open… (was: all in the rail) — the card's pane open
+        # first; the swap and the upload are reached without closing it
+        reveal(page, "#lsLanePrior" if move == "swap" else "#lsLane")
         sent = _posts(page, s.base)
         if move == "undo":
             page.evaluate("() => document.activeElement && document.activeElement.blur()")
             page.keyboard.press("Control+z")
         elif move == "swap":
+            reveal(page, "form[action='/onepager-compare/swap'] button")
             page.click("form[action='/onepager-compare/swap'] button")
         else:
             nxt = tmp_path / "May.xml"
             nxt.write_bytes(cc.CURRENT_XML)
             page.set_input_files("#lsFile", str(nxt))
         assert arrived.wait(timeout=10), f"the {move} never reached the server"
+        reveal(page, "#lsLanePrior" if move == "swap" else "#lsLane", settle=False)
         page.select_option("#lsLanePrior" if move == "swap" else "#lsLane", cc.PHASE)
         page.wait_for_timeout(200)
         release.set()
@@ -2329,6 +2408,9 @@ def test_an_open_panel_a_closed_card_and_unsent_text_survive_a_swap(browser: Any
             """() => { document.getElementById('lsFieldsPrior').open = false;
               document.getElementById('lsLeftOutCurrent').open = false; }"""
         )
+        reveal(
+            page, "#lsTarget"
+        )  # PAGE RE-HOMED (item 12): Data ▸ Driving slack… (was: the rail's)
         page.fill("#lsTarget", "15")
         _act(page, "title", {"title": "Swapped"})
         assert _state(page)["title"] == "Swapped"  # the regions were swapped
@@ -2351,12 +2433,18 @@ def test_focus_stays_in_the_card_after_a_control_that_is_gone(browser: Any, cont
         if control == "a-chip":
             _schedule(s, extras=("std:Actual Start", cc.PHASE))
             first, then = (f"lsRm-{k.encode().hex()}" for k in ("std:Actual Start", cc.PHASE))
+            reveal(
+                page, f"#{first}"
+            )  # PAGE RE-HOMED (item 12): Data ▸ Excel columns… (was: the rail's)
             page.focus(f"#{first}")
             page.keyboard.press("Enter")
             _until(page, lambda: len(s.state.onepager.mapping.extras) == 1, "the chip removed")  # type: ignore[union-attr]
         else:
             _pair(s, target="4")
             then = "lsTarget"
+            reveal(
+                page, "#lsTargetClear"
+            )  # PAGE RE-HOMED (item 12): Data ▸ Driving slack… (was: the rail's)
             page.focus("#lsTargetClear")
             page.keyboard.press("Enter")
             _until(page, lambda: _slack_state(s)[0] is None, "the target cleared")
@@ -2370,6 +2458,7 @@ def test_focus_stays_on_a_switch_after_it_flips(browser: Any) -> None:
     with _studio(browser) as s:
         page = s.page
         _pair(s, target="4")
+        reveal(page, "#lsShowSwitch")  # PAGE RE-HOMED (item 12): Data ▸ Driving slack…
         page.focus("#lsShowSwitch")
         page.keyboard.press("Enter")
         _until(page, lambda: _slack_state(s)[1] is True, "the switch on")

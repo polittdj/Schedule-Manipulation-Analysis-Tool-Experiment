@@ -184,7 +184,9 @@ def test_added_2_4_is_exactly_what_both_placed_items_gained_after_their_last_fie
     assert len(PLACED_2_2) == 25 and len(PLACED_COMPARE_2_2) == 43
     # LODESTAR 2.5 (D2a) adds its own four after 2.4's, named by ``ADDED_2_5_ITEMS``
     after_2_2 = set(op.ADDED_2_4_ITEMS) | set(op.ADDED_2_5_ITEMS)
-    assert set(added_fields(op.Placed, PLACED_2_2)) == after_2_2
+    # MOVED BY NAME (LODESTAR 2.8, build 3, item 8): the Timeline's item gained ``manual`` and
+    # ``dashed`` (``ADDED_2_8_ITEMS``) too; the compared row did not. Was: ``== after_2_2``
+    assert set(added_fields(op.Placed, PLACED_2_2)) == after_2_2 | set(op.ADDED_2_8_ITEMS)
     assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == after_2_2
     assert len(set(op.ADDED_2_4)) == len(op.ADDED_2_4)
     # the contract's eight lead the items' tuple, in its order; the two reserved widths follow
@@ -1536,8 +1538,10 @@ def date_run_problems(lay: dict[str, Any]) -> list[str]:
 
 def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
     """A layout's JSON without the keys 2.4 added — to its items and to the slide itself
-    (``ADDED_2_4``) — and the four 2.5 added to its items (``ADDED_2_5``, D2a)."""
-    drop = set(op.ADDED_2_4) | set(op.ADDED_2_5)
+    (``ADDED_2_4``) — and the four 2.5 added to its items (``ADDED_2_5``, D2a) — and the two 2.8
+    added to the Timeline's (``ADDED_2_8_ITEMS``, item 8: taken off BY NAME, the pinned digest
+    unchanged)."""
+    drop = set(op.ADDED_2_4) | set(op.ADDED_2_5) | set(op.ADDED_2_8_ITEMS)
     items = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
     return {**{k: v for k, v in as_json.items() if k not in drop}, "items": items}
 
@@ -1786,6 +1790,7 @@ sys.meta_path.append(_Missing())
 from reports import page_space_population as pop
 from schedule_forensics.reports import onepager as op
 drop = set(getattr(op, "ADDED_2_4", ())) | set(getattr(op, "ADDED_2_5", ()))
+drop |= set(getattr(op, "ADDED_2_8_ITEMS", ()))  # LODESTAR 2.8 (item 8), by name
 drop |= set(sys.argv[2].split(",")) if len(sys.argv) > 2 else set()  # the slide keys left out
 if hasattr(op, "DATE_RUNS"):
     op.DATE_RUNS = False

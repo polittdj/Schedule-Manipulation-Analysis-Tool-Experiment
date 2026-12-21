@@ -32,7 +32,7 @@
   var view = {
     page: S.page, slide: null, full: null,
     pick: { from: "", to: "", kind: "FS" }, hover: "", drag: null,
-    dataOpen: false, historyOpen: false, tour: null, demo: null, timers: [],
+    dataOpen: false, historyOpen: false, tour: null, demo: null, timers: [], pane: null,
     scrubbing: false, previewSeq: 0, autoTourDone: false, busy: false, pendingToday: null,
     queue: [], sent: {}, moving: {}, at: 0,
   };
@@ -212,6 +212,7 @@
       if (t && i.defaultValue === t.server && t.value !== t.server && t.value !== view.sent[i.id]) i.value = t.value;
     });
     host.scrollTop = scroll;
+    if (id === "lsBar") keepPane(); // the open pane shows again BEFORE the keyboard goes back into it
     var to = keep && $(keep) ? $(keep) : null;
     for (var n = 0; !to && n < next.length; n++) to = next[n] ? $(next[n]) : null;
     if (to && to.focus) try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
@@ -224,7 +225,15 @@
     if (st.page !== view.page) view.at = 0;
     S = st;
     view.page = st.page;
-    if (st.regions) { swap("lsMain", st.regions.main); swap("lsRail", st.regions.rail); }
+    if (st.regions) {
+      // the menu bar and its panes (LODESTAR 2.8, item 12) are a region too: every menu closes,
+      // and a pane that was open stays open on the new HTML
+      var had = D.activeElement, hadId = had && had.id ? had.id : "";
+      var hadIn = !!had && ["lsBar", "lsMain", "lsRail"].some(function (r) { return $(r) && $(r).contains(had); });
+      if (typeof st.regions.bar === "string") swap("lsBar", st.regions.bar);
+      swap("lsMain", st.regions.main); swap("lsRail", st.regions.rail);
+      if (hadIn) landFocus(hadId);
+    }
     D.body.setAttribute("data-page", st.page);
     D.title = (CFG.pages[st.page] ? CFG.pages[st.page].label : "Timeline") + " — LODESTAR";
     frame(st);
@@ -459,7 +468,7 @@
   D.addEventListener("pointercancel", function () { view.drag = null; rings(); });
 
   // ── forms: every submit becomes a live call (scripting off, they post as they are) ──────────
-  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1 };
+  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, manual: 1 };
   D.addEventListener("submit", function (ev) {
     var form = ev.target, url = form.getAttribute("action") || "";
     if (url === "/quit") { stopDemo(); return; } // the stopped page is a real navigation
@@ -600,6 +609,24 @@
       if (input) input.click();
       return;
     }
+    var paneLink = t.closest("[data-ls-pane]");
+    if (paneLink) { ev.preventDefault(); openPane(paneLink.getAttribute("data-ls-pane")); return; }
+    if (t.closest("[data-ls-pane-close]")) { ev.preventDefault(); closePane(true); return; }
+    var sv = t.closest("[data-ls-setview]");
+    if (sv) { if (window.LSView) LSView.set(sv.getAttribute("data-ls-setview")); closeMenus(); return; }
+    var cmd = t.closest("[data-ls-cmd]");
+    if (cmd) {
+      closeMenus();
+      var to = D.querySelector(cmd.getAttribute("data-ls-cmd") === "full" ? "[data-ls-full]" : "[data-ls-data]");
+      if (to) to.click(); else toast("Load a list or a schedule first — there is no slide yet.", "warn");
+      return;
+    }
+    if (t.closest("[data-ls-drawer]")) {
+      ev.preventDefault(); closeMenus();
+      var dr = $("complianceDrawer");
+      if (dr) { dr.open = true; var ds = dr.querySelector("summary"); if (ds) ds.focus(); }
+      return;
+    }
     var pg = t.closest("[data-ls-page]");
     if (pg) { goPage(view.at + (+pg.getAttribute("data-ls-page"))); return; }
     if (t.closest("[data-ls-dismiss]")) { var tst = t.closest(".aismat-toast"); if (tst) (tst.closest(".ls-banner") || tst).remove(); return; }
@@ -696,7 +723,10 @@
     var mod = ev.metaKey || ev.ctrlKey;
     if (ev.key === "Escape") {
       if (!$("lsPalette").hidden) { closePalette(); return; }
-      if (view.tour) { endTour(); return; }
+      if (view.tour) { endTour(); return; } // first: it may hold a menu or a pane open for its step
+      if (view.pane) { closePane(true); return; }
+      var menu = openMenu();
+      if (menu) { closeMenus(); var sm = menu.querySelector("summary"); if (sm) sm.focus(); return; }
       if (!$("lsFull").hidden) { closeFull(); return; }
       if (view.demo) { stopDemo(); return; }
       if (view.pick.from || view.pick.to) { view.pick.from = view.pick.to = ""; syncPick(); }
@@ -852,6 +882,10 @@
       { label: "Show all dates", hint: "window", run: function () { act("window", { action: "clear" }); } },
       { label: S.dataDateStatus ? "Use the file's status date" : "Use the computer's date", hint: "data date", run: function () { act("today", { action: "clear" }); } },
       { label: "Remove all logic links", hint: "links", run: function () { act("links", { action: "clear" }); } },
+      { label: "Add a task or milestone by hand", hint: "Timeline · Edit", run: function () { goThen("timeline", function () { openPane("lsPaneHand"); }); } },
+      { label: "Remove the items added by hand", hint: "Timeline · Edit", run: function () { goThen("timeline", function () { act("manual", { action: "clear" }); }); } },
+      { label: "Swimlane colours…", hint: "Format", run: function () { if ($("lsPaneColours")) openPane("lsPaneColours"); else toast("Load a list or a schedule first — there is no swimlane yet.", "warn"); } },
+      { label: "Default swimlane colours", hint: "Format", run: function () { act("colours", { action: "default" }); } },
       { label: "Clear the risks", hint: "risks", run: function () { if (S.loaded.risks) act("risks", { action: "clear" }); else toast("No risk register is loaded.", "info"); } },
       { label: S.marking.flipLabel, hint: "marking", run: function () { act("marking", { marking: S.marking.flip }); } },
       { label: "Start the guided tour", hint: "help", run: function () { startTour(0); } },
@@ -901,22 +935,42 @@
     $("lsTour").hidden = false;
     placeTour();
   }
-  function endTour() { view.tour = null; $("lsTour").hidden = true; }
+  function endTour() { tourShut(); view.tour = null; $("lsTour").hidden = true; }
   function nextTour(d) {
     if (!view.tour) return;
     var n = view.tour.step + d;
     if (n < 0) return;
     if (n >= CFG.tour.length) { endTour(); return; }
+    tourShut();
     view.tour.step = n;
     placeTour();
+  }
+  // a step whose control sits in a closed menu or a pane (LODESTAR 2.8, item 12) opens that menu
+  // or pane for the step, and the next step (or the end) puts it back as it was
+  // (visibleNow: a control in a CLOSED <details> still has boxes in Chromium — its content is only
+  // content-visibility: hidden — so getClientRects alone calls it visible: measured)
+  function visibleNow(n) { return n.checkVisibility ? n.checkVisibility() : n.getClientRects().length > 0; }
+  function tourReveal(target) {
+    if (!target || visibleNow(target)) return;
+    var host = target.closest("#lsBar .ls-pane") || target.closest("#lsBar details.ls-menu");
+    if (!host || !host.id) return;
+    if (host.tagName === "DETAILS") { closeMenus(host); host.open = true; } else markPane(host, true);
+    view.tour.opened = host.id;
+  }
+  function tourShut() {
+    var id = view.tour && view.tour.opened, n = id ? $(id) : null;
+    if (view.tour) view.tour.opened = null;
+    if (!n) return;
+    if (n.tagName === "DETAILS") n.open = false; else if (view.pane !== id) markPane(n, false);
   }
   function placeTour() {
     if (!view.tour) return;
     var step = CFG.tour[view.tour.step], root = $("lsRoot"), tour = $("lsTour");
     var target = D.querySelector('[data-tour="' + step.target + '"]');
+    tourReveal(target);
     if (target && target.scrollIntoView) target.scrollIntoView({ block: "nearest" });
     var rr = root.getBoundingClientRect(), spot = $("lsTourSpot"), card = $("lsTourCard");
-    var missing = !target || !target.getClientRects().length;
+    var missing = !target || !visibleNow(target);
     tour.classList.toggle("is-missing", missing);
     var cardW = 320, cardH = card.offsetHeight || 170, x, y;
     if (missing) {
@@ -1110,8 +1164,105 @@
     view.slide.rings.appendChild(r);
   }
 
+  // ── the menu bar (LODESTAR 2.8, item 12) ──────────────────────────────────────────────────
+  // Each menu is a <details> that works with scripting off (Enter or Space opens it). With the
+  // script: one menu open at a time, a click outside or Esc closes it, the arrow keys move in it
+  // (and ← → to the next menu), and choosing an entry closes it. A pane opens as a dialog under
+  // the bar: Esc or its close link shuts it and the keyboard goes back to its menu entry.
+  function menus() { return D.querySelectorAll("#lsBar details.ls-menu"); }
+  function openMenu() { return D.querySelector("#lsBar details.ls-menu[open]"); }
+  function closeMenus(except) { Array.prototype.forEach.call(menus(), function (m) { if (m !== except) m.open = false; }); }
+  function menuItems(menu) {
+    return Array.prototype.filter.call(menu.querySelectorAll(".ls-menu-item"), function (n) { return !n.disabled && n.getClientRects().length; });
+  }
+  D.addEventListener("toggle", function (ev) {
+    var m = ev.target;
+    if (m && m.matches && m.matches("#lsBar details.ls-menu") && m.open) closeMenus(m);
+  }, true);
+  D.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null;
+    var inMenu = t ? t.closest("#lsBar details.ls-menu") : null;
+    if (!inMenu) { if (!t || !t.closest("#lsTour")) closeMenus(); return; } // the tour's own buttons keep its menu
+    if (t.closest("summary")) { closeMenus(inMenu); return; } // the one menu being opened
+    // an entry chosen: its menu closes once the click has done its work (a form still submits)
+    if (t.closest(".ls-menu-item")) setTimeout(function () { closeMenus(view.tour && view.tour.opened ? $(view.tour.opened) : null); }, 0);
+  });
+  D.addEventListener("keydown", function (ev) {
+    var t = ev.target, menu = t && t.closest ? t.closest("#lsBar details.ls-menu") : null;
+    if (!menu || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    var keys = { ArrowDown: 1, ArrowUp: -1, Home: "first", End: "last", ArrowRight: "next", ArrowLeft: "prev" };
+    var k = keys[ev.key];
+    if (!k) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (k === "next" || k === "prev") {
+      var all = Array.prototype.slice.call(menus()), at = all.indexOf(menu);
+      var to = all[(at + (k === "next" ? 1 : all.length - 1)) % all.length];
+      closeMenus(); to.open = true;
+      var first = menuItems(to)[0];
+      (first || to.querySelector("summary")).focus();
+      return;
+    }
+    if (!menu.open) menu.open = true;
+    var items = menuItems(menu), i = items.indexOf(t);
+    if (!items.length) return;
+    var n = k === "first" ? 0 : k === "last" ? items.length - 1 : i < 0 ? (k > 0 ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, i + k));
+    items[n].focus();
+  }, true);
+  function paneEntry(id) { return D.querySelector('#lsBar .ls-menubar [data-ls-pane="' + id + '"]'); }
+  function markPane(p, on) {
+    p.classList.toggle("is-open", on);
+    if (on) { p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "false"); }
+    else { p.setAttribute("role", "region"); p.removeAttribute("aria-modal"); }
+  }
+  function openPane(id) {
+    var p = $(id);
+    if (!p) return;
+    closeMenus();
+    if (view.pane && view.pane !== id && $(view.pane)) markPane($(view.pane), false);
+    view.pane = id;
+    markPane(p, true);
+    var first = Array.prototype.filter.call(p.querySelectorAll("input:not([type=hidden]), select, textarea, button, a[href]"), function (n) {
+      return !n.disabled && !n.hasAttribute("data-ls-pane-close") && n.getClientRects().length;
+    })[0];
+    (first || p.querySelector("[data-ls-pane-close]") || p).focus();
+  }
+  function closePane(back) {
+    var id = view.pane, p = id ? $(id) : null;
+    view.pane = null;
+    if (p) markPane(p, false);
+    if (!back || !id) return;
+    var entry = paneEntry(id), menu = entry ? entry.closest("details.ls-menu") : null;
+    if (menu) { closeMenus(menu); menu.open = true; entry.focus(); }
+  }
+  // a REQUIRED card satisfied by the control that had the keyboard leaves the side panel for a
+  // shut pane (Data ▸ Excel columns…): the keyboard is never dropped on the BODY — it goes to
+  // the side panel's next required field, else to the head of the menu whose entry opens the
+  // pane the control now sits in
+  function landFocus(id) {
+    var a = D.activeElement;
+    if (a && a !== D.body && visibleNow(a)) return;
+    var rail = $("lsRail"), next = rail ? Array.prototype.filter.call(
+      rail.querySelectorAll("summary, select, input:not([type=hidden]), button, a[href], textarea"),
+      function (n) { return !n.disabled && visibleNow(n); })[0] : null;
+    if (next) { next.focus(); return; }
+    var n = id ? $(id) : null, pane = n && n.closest ? n.closest("#lsBar .ls-pane") : null;
+    var entry = pane ? paneEntry(pane.id) : null, menu = entry ? entry.closest("details.ls-menu") : null;
+    var head = menu ? menu.querySelector("summary") : null;
+    if (head) head.focus();
+  }
+  function keepPane() {
+    if (!view.pane) return;
+    var p = $(view.pane);
+    if (p) markPane(p, true); else view.pane = null;
+  }
+
   // ── boot ───────────────────────────────────────────────────────────────────────────────────
-  try { history.replaceState({ page: S.page }, "", location.pathname + location.hash); } catch (e) { /* file: */ }
+  // a fragment that shows a pane (a 303 with scripting off, a link) is taken over by the script:
+  // the pane opens as its dialog and the fragment is dropped, so Esc can close it
+  var landed = location.hash.length > 1 ? D.getElementById(location.hash.slice(1)) : null;
+  var landedPane = landed && landed.closest ? landed.closest("#lsBar .ls-pane") : null;
+  try { history.replaceState({ page: S.page }, "", location.pathname + (landedPane ? "" : location.hash)); } catch (e) { /* file: */ }
+  if (landedPane) { view.pane = landedPane.id; markPane(landedPane, true); }
   frame(S);
   restoreRail();
   paintSlide(false);

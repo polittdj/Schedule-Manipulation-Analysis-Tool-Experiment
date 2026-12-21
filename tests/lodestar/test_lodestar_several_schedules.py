@@ -386,9 +386,15 @@ def test_the_seventh_schedule_is_refused_by_name() -> None:
         f"{V2} was not added: a Timeline draws at most 6 schedules. Remove one to add another."
     )
     assert lh.capture(st) == was
-    rail = studio_state(st, st.history, "timeline", TODAY, TODAY)["regions"]["rail"]
+    rail = _controls(studio_state(st, st.history, "timeline", TODAY, TODAY))
     assert "6 schedules are drawn — remove one to add another." in html.unescape(rail)
     assert "id=lsDropAdd" not in rail
+
+
+def _controls(state: dict[str, Any]) -> str:
+    """PAGE RE-HOMED (LODESTAR 2.8, item 12): the studio's controls — the side panel AND the menu
+    bar with its panes ("Add another schedule" is File ▸ Open's pane now). Was: the rail alone."""
+    return str(state["regions"]["rail"]) + str(state["regions"]["bar"])
 
 
 def test_an_excel_list_on_add_another_schedule_is_refused_by_name() -> None:
@@ -412,10 +418,10 @@ def test_add_another_schedule_needs_a_schedule_with_its_fields_chosen() -> None:
     drop(st, V1, fielded(V1))  # its fields not chosen yet
     got = drop(st, V2, fielded(V2), add=True)
     assert got.label is None and "choose the swimlane field and the include flag" in got.toast
-    rail = studio_state(st, st.history, "timeline", TODAY, TODAY)["regions"]["rail"]
+    rail = _controls(studio_state(st, st.history, "timeline", TODAY, TODAY))
     assert "id=lsDropAdd" not in rail
     act(st, "mapping", lane=LANE, include=FLAG)
-    rail = studio_state(st, st.history, "timeline", TODAY, TODAY)["regions"]["rail"]
+    rail = _controls(studio_state(st, st.history, "timeline", TODAY, TODAY))
     assert rail.count("id=lsDropAdd") == 1 and "<input type=hidden name=add value=1>" in rail
 
 
@@ -968,34 +974,47 @@ def test_a_replace_on_the_list_slot_drops_the_parts() -> None:
 #: ``git archive ffdc0a2`` of ``src`` with this file's :func:`_one_file_bytes` (sha256, 16 hex),
 #: never computed here. The studio state is read with item 9's ONE new control taken off by name
 #: (:func:`_without_add_control`: "Add another schedule" on a schedule whose fields are chosen).
+#:
+#: RE-PINNED for LODESTAR 2.8 (build 3, item 12 — class PAGE RE-HOMED): the rail's controls moved
+#: into the menu bar and its panes (the studio's third region, ``bar``), and the side panel holds
+#: only REQUIRED fields. The ``state`` digest is now the state's REST — every key, the MAIN region
+#: whole, with item 12's one MAIN word ("The downloads in the File menu", :data:`ITEM12_MAIN`)
+#: taken back BY NAME — MEASURED on the stage-1 tree (``028a859c``, where the old ``state`` pin
+#: held with only rail controls taken off, so its rest is the base tree's) and EQUAL on this tree
+#: for all eight; ``controls`` (NEW) pins the side panel and the menu bar byte for byte, measured
+#: on this tree. The old ``state`` values are kept beside each, as was.
 BASE_ONE_FILE: dict[str, dict[str, str]] = {
     "TP1_Library_Progressed.xml": {
         "pptx": "36bc70c0982dd457",
         "pdf": "4620851128f31cd3",
         "xlsx": "6d62e6b4e2c4b565",
         "record": "de6e62e8cb34bbe4",
-        "state": "2ae85f2696821b04",
+        "state": "15b24984adfaff86",  # item 12: the REST; was "2ae85f2696821b04"
+        "controls": "c9373457e3aff138",
     },
     "TP2_Bridge_4x10_Calendar.xml": {
         "pptx": "0582f69b6920bfd0",
         "pdf": "ed3469457da12e2a",
         "xlsx": "db553090a62f576c",
         "record": "e6cdb1093c6dfa4f",
-        "state": "1f384022ef847008",
+        "state": "d1c5f5b1fe593509",  # item 12: the REST; was "1f384022ef847008"
+        "controls": "bb2b5e56fbd3564e",
     },
     "TP3_Outage_DCMA_Seeded.xml": {
         "pptx": "82eff8968d87b544",
         "pdf": "16a43da1386c6dd1",
         "xlsx": "ca4d9de22fbccca8",
         "record": "550d09ea2a8b6ada",
-        "state": "d741323bd3d6329f",
+        "state": "7d5ec90783722ac6",  # item 12: the REST; was "d741323bd3d6329f"
+        "controls": "0e52015260024ff7",
     },
     "TP4_DataCenter_v1.xml": {
         "pptx": "ca36c382f4b6c524",
         "pdf": "f3f11fab82daf36a",
         "xlsx": "1eee43384091d6c2",
         "record": "d0318855736180ae",
-        "state": "953027e3aa3541dc",
+        "state": "f50b35bc87510b0e",  # item 12: the REST; was "953027e3aa3541dc"
+        "controls": "0e1553b0b9891450",
     },
     # ADDED 2026-12-20 by builder B3 (the relaunch): one more TP file and three golden ones, their
     # custom fields replaced in memory (:func:`_fixture_xml`) — derived the same way, on a
@@ -1005,38 +1024,57 @@ BASE_ONE_FILE: dict[str, dict[str, str]] = {
         "pdf": "62805e70f4126bdc",
         "xlsx": "2f123935386aa954",
         "record": "6dc8d15083346d5b",
-        "state": "aa401a6d74cbb7c5",
+        "state": "4a67b84a042bafd6",  # item 12: the REST; was "aa401a6d74cbb7c5"
+        "controls": "0b3eee4c44914b8f",
     },
     "Hard_File.mspdi.xml": {
         "pptx": "015cb5095fed321d",
         "pdf": "5ec93f673f689e06",
         "xlsx": "1857992b6fe30790",
         "record": "6c059a985d727bd3",
-        "state": "f6fcebdff0d4b847",
+        "state": "e2bba098633cdc1f",  # item 12: the REST; was "f6fcebdff0d4b847"
+        "controls": "cdecb3f78a8cd8ed",
     },
     "EVM1.mspdi.xml": {
         "pptx": "a41bb2c89449b913",
         "pdf": "5d6d1ad8953a472d",
         "xlsx": "884b5b2c0c542ea2",
         "record": "6ef9be79808fee92",
-        "state": "977635a0754c8b35",
+        "state": "e8dc7ae294274c60",  # item 12: the REST; was "977635a0754c8b35"
+        "controls": "cf64eb9781eb76ac",
     },
     "Project5.mspdi.xml": {
         "pptx": "daf03f7dca7de38e",
         "pdf": "481e83fafcb49f6d",
         "xlsx": "66e4628e5e2f97cd",
         "record": "530e84dbe6ecff8b",
-        "state": "9463a2edb6f5a5e7",
+        "state": "4fe0390e15560752",  # item 12: the REST; was "9463a2edb6f5a5e7"
+        "controls": "e3a9af6f280ffc45",
     },
 }
 
 
-def _without_add_control(rail: str) -> str:
-    """The rail with item 9's one new control taken off BY NAME — the "Add another schedule"
-    drop zone (``id=lsDropAdd``) — and nothing else."""
-    found = re.findall(r"<form class=ls-drop id=lsDropAdd .*?</form>", rail, flags=re.S)
-    assert len(found) <= 1
-    return rail.replace(found[0], "") if found else rail
+#: LODESTAR 2.8 (build 3, item 12): the one MAIN-region word it moves — the no-script line under
+#: the slide named "4 · Take it with you", a rail section that is gone — ``(new, old)``.
+ITEM12_MAIN = (
+    "The downloads in the File menu are complete without it.",
+    "The downloads under “4 · Take it with you” are complete without it.",
+)
+
+
+def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+    """The studio state split by item 12's move (class PAGE RE-HOMED): its REST — every key, and
+    the MAIN region with item 12's one word taken back by name — and its CONTROLS, the side panel
+    and the menu bar (``rail`` and ``bar``) that item 12 re-homed. (Until item 12 the rail was
+    read with item 9's "Add another schedule", item 11's colours form and item 8's "Added by hand"
+    section taken off by name, ``_without_add_control``: those three now live in the bar.)"""
+    out = dict(state)
+    regions = out.pop("regions")
+    new, old = ITEM12_MAIN
+    main = str(regions["main"])
+    assert main.count(new) <= 1 and old not in main
+    rest = {**out, "regions": {"main": main.replace(new, old)}}
+    return rest, {"rail": str(regions["rail"]), "bar": str(regions["bar"])}
 
 
 #: Verify F6 (lead A189's ruling, after the base tree): a bar in progress whose file stores a Stop
@@ -1077,9 +1115,10 @@ def _one_file_bytes(name: str) -> dict[str, bytes]:
     out = _exports(st)
     out["record"] = sp.payload_bytes(sp.build_payload(st, "timeline", program=GEN))
     state = studio_state(st, lh.History(), "timeline", TODAY, TODAY)
-    state["regions"]["rail"] = _without_add_control(state["regions"]["rail"])
-    out["state"] = _as_base_words(
-        json.dumps(state, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    rest, controls = item12_split(state)
+    out["state"] = _as_base_words(json.dumps(rest, sort_keys=True, ensure_ascii=False).encode())
+    out["controls"] = _as_base_words(
+        json.dumps(controls, sort_keys=True, ensure_ascii=False).encode("utf-8")
     )
     return out
 
@@ -1098,6 +1137,7 @@ ONE_FILES = (
 )
 
 
+@pytest.mark.usefixtures("tints_of_2_7")
 @pytest.mark.parametrize("name", ONE_FILES)
 def test_a_one_file_timeline_is_byte_for_byte_the_base_trees(name: str) -> None:
     """The NEGATIVE check: a one-file Timeline of eight tracked schedules writes the PowerPoint,
@@ -1109,6 +1149,7 @@ def test_a_one_file_timeline_is_byte_for_byte_the_base_trees(name: str) -> None:
     assert _digests(name) == BASE_ONE_FILE[name]
 
 
+@pytest.mark.usefixtures("tints_of_2_7")
 @pytest.mark.parametrize("name", ONE_FILES[:2])
 def test_one_file_back_from_two_is_the_one_file_timeline(name: str) -> None:
     """A second file added, then removed: the Timeline is the one-file Timeline again — its
@@ -1122,7 +1163,7 @@ def test_one_file_back_from_two_is_the_one_file_timeline(name: str) -> None:
     got = _exports(st)
     got["record"] = sp.payload_bytes(sp.build_payload(st, "timeline", program=GEN))
     digests = {k: hashlib.sha256(v).hexdigest()[:16] for k, v in got.items()}
-    base = {k: v for k, v in BASE_ONE_FILE[name].items() if k != "state"}
+    base = {k: v for k, v in BASE_ONE_FILE[name].items() if k not in ("state", "controls")}
     assert digests == base
 
 

@@ -72,6 +72,9 @@ NEW_ITEM: dict[str, Any] = {
     # LODESTAR 2.7 (build 2, item 9): the file of a task on a Timeline of several schedules —
     # LAST, "" on every Excel list's item (and every one-file document's), its repr unprinted
     "file": "",
+    # LODESTAR 2.8 (build 3, item 8): an item ADDED BY HAND on the Timeline — LAST, False on every
+    # list's and schedule's item, its repr unprinted (the list grew by name; it ended at "file")
+    "manual": False,
 }
 NEW_DOC: dict[str, Any] = {
     "derived": "",

@@ -1,0 +1,27 @@
+"""Lead A191: test-3's own lines through the test pyz (std-lib only): the band strengths in the exports, the crafted record refused, the window sentence."""
+exec(open("/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/docs/STATE/lodestar-2.4-build/wip/notes/session22/test-build/smoke1-test2.py.txt").read().split("ok = True")[0])
+import json
+def check(n,c): print(("PASS " if c else "FAIL ")+n)
+tint=lambda h,k: "".join(f"{round(255-(255-int(h[i:i+2],16))*k):02X}" for i in (0,2,4))
+def fills(b):
+    x=pptx_text(b); return re.findall(r'name="(Lane(?: label)?): ([^"]*)".*?<a:srgbClr val="([0-9A-F]{6})"',x,re.S)
+def restore(path,b,name="t.pptx"):
+    bnd="----s"; body=(f'--{bnd}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n').encode()+b+f"\r\n--{bnd}--\r\n".encode()
+    try: return op.open(urllib.request.Request(BASE+path,body,{"Content-Type":f"multipart/form-data; boundary={bnd}"})).status
+    except urllib.error.HTTPError as e: return e.status
+post("/onepager/example"); post("/onepager/colours",action="default"); post("/onepager/clear"); post("/onepager/example")
+got=fills(get("/export/pptx/onepager")); hues=["2E5C9A","C55A11","3A7D44"]
+check("Timeline bands 16 %, name blocks 28 %", [f for k,_,f in got if k=="Lane"]==[tint(h,.16) for h in hues] and [f for k,_,f in got if k!="Lane"]==[tint(h,.28) for h in hues])
+post("/onepager-compare/example"); got=fills(get("/export/pptx/onepager-compare"))
+check("Compare bands 16 %, name blocks 28 %", bool(got) and all(f in {tint(h,.16 if k=="Lane" else .28) for h in hues+["7B3F9E","B8860B","1F8A8A"]} for k,_,f in got))
+post("/onepager/manual",action="add",name="HANDZ",kind="milestone",start="2031-05-01",finish="",lane="",newlane="Z")
+deck=get("/export/pptx/onepager"); post("/onepager/window",start="2026-01-01",end="2027-12-31",action="apply")
+pg=get("/onepager").decode(); check("window sentence says it once", "(5/1/31, added by hand)" in pg and "added by hand, Added by hand" not in pg)
+z=zipfile.ZipFile(io.BytesIO(deck)); o=io.BytesIO(); n=0
+with zipfile.ZipFile(o,"w") as w:
+    for i in z.infolist():
+        d=z.read(i.filename)
+        if i.filename.startswith("customXml/item"): n+=d.count(b'"name":"HANDZ"'); d=d.replace(b'"name":"HANDZ"',b'"name":"A\\ud800B"')
+        w.writestr(i.filename,d)
+post("/onepager/clear"); restore("/onepager/restore/upload",o.getvalue()); s=op.open(BASE+"/onepager"); pg=s.read().decode()
+check("crafted record refused by name, page answers 200", n>=1 and s.status==200 and "no export can carry" in pg)

@@ -498,7 +498,9 @@ def _slides(state: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _section(state: dict[str, Any]) -> str:
     """The driving-slack section's text, as the state's rail writes it."""
-    m = re.search(r"<section\b[^>]*\bid=lsSlack\b.*?</section>", state["regions"]["rail"], re.S)
+    # PAGE RE-HOMED (LODESTAR 2.8, item 12): Data ▸ Driving slack, a pane of the menu bar.
+    # Was: state["regions"]["rail"]
+    m = re.search(r"<section\b[^>]*\bid=lsSlack\b.*?</section>", state["regions"]["bar"], re.S)
     assert m is not None, "no driving-slack section"
     return cc._text(m.group(0))
 
@@ -566,8 +568,9 @@ def _added_and_removed(*, current: bool) -> bytes:
 def test_the_page_no_longer_says_the_slide_draws_no_driving_slack(live: cc.Live) -> None:
     """Ruling 15: the page says nothing the program does not do. A pair of schedules, on ONE
     slide and on a deck of three: the driving-slack section is on the page — as the server
-    writes it with scripting off, and in the state's rail — and nowhere says the slide "does not
-    draw driving slack yet". Red on 7c0fed12: it says so on both."""
+    writes it with scripting off, and in the state's menu bar (item 12; was its rail) — and
+    nowhere says the slide "does not draw driving slack yet". Red on 7c0fed12: it says so on
+    both."""
     cc._mapped_pair(live)
     with pr.pair_served() as deck:
         for one, slides in ((live, 1), (deck, 3)):
@@ -575,7 +578,9 @@ def test_the_page_no_longer_says_the_slide_draws_no_driving_slack(live: cc.Live)
             assert len(_slides(state)) == slides
             for where, text in (
                 ("the page", cc._text(one.page("compare").text)),
-                ("the state's rail", cc._text(state["regions"]["rail"])),
+                # PAGE RE-HOMED (LODESTAR 2.8, item 12): the section is Data ▸ Driving slack, a
+                # pane of the menu bar. Was ("the state's rail", …["regions"]["rail"])
+                ("the state's menu bar", cc._text(state["regions"]["bar"])),
             ):
                 assert FIRST_SENTENCE in text, (slides, where)  # the section IS there
                 assert OLD_CLAUSE not in text and " yet." not in _section(state), (slides, where)
@@ -894,6 +899,35 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         assert after(live, t, _call(live, "clear", page=t), "clear") is None
         line = after(live, t, _call(live, "example", page=t), "example")
         assert line == "Source: example-list.xlsx · 6 items · generated 2026-03-09 by LODESTAR"
+        # LODESTAR 2.8 (build 3, item 11): a swimlane's colour changes no word of the line
+        coloured = _call(live, "colours", page=t, lane1="Dallas", colour1="Rose")
+        assert after(live, t, coloured, "colours") == line
+        # LODESTAR 2.8 (build 3, item 8): an item added by hand is counted, and said
+        handed_in = _call(
+            live,
+            "manual",
+            page=t,
+            name="By hand",
+            kind="milestone",
+            start="2026-04-01",
+            lane="Dallas",
+        )
+        assert after(live, t, handed_in, "manual") == (
+            "Source: example-list.xlsx · 7 items (1 added by hand) · generated 2026-03-09 by "
+            "LODESTAR"
+        )
+        # ... said while the mark is ON only: with it OFF the line counts the item and says no
+        # "added by hand" (lead ruling R-A190-2 on V-A190-5) — and says it again once it is on
+        hidden = _call(live, "manual", page=t, action="mark", mark="off")
+        assert after(live, t, hidden, "manual") == (
+            "Source: example-list.xlsx · 7 items · generated 2026-03-09 by LODESTAR"
+        )
+        shown = _call(live, "manual", page=t, action="mark", mark="on")
+        assert after(live, t, shown, "manual") == (
+            "Source: example-list.xlsx · 7 items (1 added by hand) · generated 2026-03-09 by "
+            "LODESTAR"
+        )
+        assert after(live, t, _call(live, "manual", page=t, action="clear"), "manual") == line
         # LODESTAR 2.7 (build 2, item 9): a Timeline of TWO schedules names both files, and the
         # line goes back to one file when one is removed (``parts``)
         upload(live, "March.xml", cc.PRIOR_XML)
@@ -1282,7 +1316,8 @@ def test_an_undrawn_targets_name_is_on_no_printed_sheet(browser: Any) -> None:
             _on(browser, live, "/onepager-compare") as page,
         ):
             page.wait_for_selector("#lsPager")
-            on_page = page.evaluate("() => document.getElementById('lsRail').textContent")
+            # PAGE RE-HOMED (item 12): the section is a pane of the menu bar. Was: #lsRail
+            on_page = page.evaluate("() => document.getElementById('lsBar').textContent")
             assert pr.PAIR_TARGET_NAME in on_page, "the section names the typed target"
             sheets = _printed(page)
             assert len(sheets) == 3 and _line_problems(sheets, pr.PAIR_SOURCE[flagged]) == []

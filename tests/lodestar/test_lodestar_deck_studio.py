@@ -41,6 +41,7 @@ import pytest
 import test_lodestar_studio_api as sa
 import test_lodestar_surface_uid as su
 from lodestar_probe import request
+from test_lodestar_several_schedules import item12_split
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reports"))
 import deck_population as dp
@@ -196,6 +197,234 @@ H_DIGESTS_NO_LAYOUT: dict[str, str] = {
     "compare-084-long-lanes+dense+renames+reordered": "1092c433fa8769f5",
     "compare-282-long-lanes+dense+full-span+renames": "3180668c60de0b63",
 }
+#: RE-PINNED for LODESTAR 2.8 (build 3, item 12 — class PAGE RE-HOMED): the rail's controls moved
+#: into the menu bar and its panes (the studio's third region, ``bar``); the side panel holds only
+#: REQUIRED fields. The H chain above compared the rail through ``_as_h`` / ``_as_2_6``; the rail
+#: is re-homed, so each one-slide state is now held two ways (``item12_split``):
+#: ``ITEM12_REST`` — every key and the MAIN region (item 12's one MAIN word taken back by name),
+#: MEASURED on the stage-1 tree ``028a859c`` (where the H chain above held for every case) and
+#: EQUAL on this tree for all 107: no byte but the re-homed controls moved; and
+#: ``ITEM12_CONTROLS`` — the side panel and the menu bar, byte for byte, measured on this tree.
+#: ``H_DIGESTS`` / ``H_DIGESTS_NO_LAYOUT`` stay as the population (which cases fit one slide).
+ITEM12_REST: dict[str, str] = {
+    "timeline-000-template": "ddd187a5cb5ed9d5",
+    "timeline-020-long-lanes+risks": "cb806fb7660db756",
+    "timeline-040-caps": "ecb43e6463aa3873",
+    "timeline-080-full-span+long-lanes": "571f34af99721bd6",
+    "timeline-100-long-files": "60c1a9edffbfe0ee",
+    "timeline-120-long-lanes+dense+edge": "db13653125152a46",
+    "timeline-140-many-lanes+long-lanes": "e9fc346f1ba025fd",
+    "timeline-160-full-span+long-tasks": "e89aa7aacf28f1a2",
+    "timeline-180-template": "9e66222fbcea8246",
+    "timeline-200-long-lanes": "2b89fc7923d9a216",
+    "timeline-220-caps": "06cc8aca6ab96d58",
+    "timeline-228-long-lanes+dense+long-tasks+risks": "12fcf91c2458e331",
+    "timeline-240-many-lanes": "dd3860060c82ca66",
+    "timeline-260-full-span": "4196fe4c9db76c04",
+    "timeline-280-long-files+risks": "a876676ef033092e",
+    "timeline-300-long-lanes+dense": "951b9083811bbfd8",
+    "timeline-320-many-lanes+long-lanes+links": "96a92c0c4934c0af",
+    "compare-016-full-span+long-tasks+long-lanes+renames": "d9ab3b6f0f1344ef",
+    "compare-030-long-lanes+dense+risks": "6ea589bfbcc4dccb",
+    "compare-036-template": "ae4f0151021e1b6b",
+    "compare-056-long-lanes+long-files+renames+reordered": "c14f8f0ebd8eea2f",
+    "compare-066-long-lanes+dense+long-tasks": "8563f7d7bde5103b",
+    "compare-076-caps+renames+reordered": "568f8b83ff2b45bd",
+    "compare-084-long-lanes+dense+renames+reordered": "21384289df836a05",
+    "compare-116-full-span+reordered": "4ac0266fad5556a7",
+    "compare-136-long-files+long-tasks+full-span+renames+reordered": "a9386bd9af12b19f",
+    "compare-156-long-lanes+dense+caps+reordered": "9bd2f99737c3a140",
+    "compare-196-full-span+long-tasks+renames": "f6b2fb92264e6ede",
+    "compare-216-template": "371acc73b4c234bc",
+    "compare-236-long-lanes": "1b28304061fce12d",
+    "compare-256-caps+renames": "62017525b903a918",
+    "compare-282-long-lanes+dense+full-span+renames": "ec43300694ca746d",
+    "compare-296-full-span": "dcbbadbe5b34a67a",
+    "compare-316-long-files": "b3d77c38ad6e27c4",
+    "s1-data-date-3-1": "30d69fe8045bc1a6",
+    "s1-data-date-3-10": "7783390a769072db",
+    "s2-floor": "690179f1fc7cbff7",
+    "s3-k-2-of-3-on-the-first-day-timeline": "d658b16666502bb1",
+    "s3-k-2-of-3-on-the-first-day-compare": "f542342e53ea69d2",
+    "s3-k-1-of-3-on-the-first-day-timeline": "8e8eb6281b14b083",
+    "s3-k-1-of-3-on-the-first-day-compare": "9686c127e1eee0d6",
+    "s3-k-2-of-4-on-the-first-day-timeline": "1d7ce179de45926e",
+    "s3-k-2-of-4-on-the-first-day-compare": "5c57219d6a58678c",
+    "s3-k-2-of-3-a-day-past-the-first-day-timeline": "c7ced774a741f0bb",
+    "s3-k-2-of-3-a-day-past-the-first-day-compare": "4d87cc2bceefa19b",
+    "s3-k-2-of-6-rounds-down-a-day-past-the-first-day-timeline": "178c627e3c438497",
+    "s3-k-2-of-6-rounds-down-a-day-past-the-first-day-compare": "eaf34b7f4038cd6b",
+    "s4-before-the-window-timeline": "d1302db5b7fe122e",
+    "s4-before-the-window-compare": "0c71536d16b4482c",
+    "s4-inside-the-window-timeline": "8b63d9016b6fe480",
+    "s4-inside-the-window-compare": "873eb63c34f5f870",
+    "s4-past-the-window-timeline": "82c2f341c90158eb",
+    "s4-past-the-window-compare": "776890cff50d5df7",
+    "s5-complete-relocated": "de143aeba6834d96",
+    "s7-extras": "c622fa47f290a43c",
+    "s8-extras-no-date-runs-timeline": "8860a21a1a4d904a",
+    "s8-extras-no-date-runs-compare": "e782b61191debcda",
+    "c1-shaded-pair": "390d86875efca516",
+    "c2-change": "ee19ac092d5161ec",
+    "c2-negative": "fcbd018794b148ca",
+    "c2-two-day-lengths": "6948ef78b0d35ff0",
+    "c2-show-off": "b9bc543511c302b6",
+    "c2-target-unflagged": "1b084001d45e0306",
+    "c2-target-255": "10cf77b50c2842f9",
+    "c2-target-1000": "fd4bd9095bfeea20",
+    "timeline-A00-tall-stack-39": "210ba4875922fa59",
+    "timeline-A01-tall-stack-40": "0b8f8b17b2b8e423",
+    "compare-A00-tall-stack-40": "2d590f76346af067",
+    "timeline-A17-far-row-base": "e18d1f21f4a29003",
+    "timeline-A19-far-row-plus-one-inside": "33c113f5cc6bce9a",
+    "timeline-A20-years-40": "597d349b604baeed",
+    "timeline-A21-years-60": "99063be24e37f3d9",
+    "timeline-A22-years-90": "3d4a2d5973f2ba34",
+    "compare-A05-years-40": "7be0e95913de01aa",
+    "compare-A06-years-60": "5ea2efe3819d4da5",
+    "timeline-A23-links-cross-45": "e9796f839a5d8b0e",
+    "compare-A07-links-cross-45": "fb11ec5121e4316a",
+    "compare-A08-log-one-lane-160": "87d84b5728c23173",
+    "compare-A12-log-none": "4bcda0bea1165af1",
+    "compare-A13-log-fits": "140ec79026399522",
+    "compare-A14-log-new-and-removed": "4564fcc3f2e7f2c8",
+    "timeline-A26-limits-widest": "a7e5257ce0e57eeb",
+    "timeline-A27-limits-words": "51b1ba132eef964c",
+    "compare-A17-limits-widest": "954ef6a6e809b37f",
+    "compare-A18-limits-words": "d96b6d62eb7c0573",
+    "timeline-A28-years-44": "5ec6c79b4b8d10d6",
+    "compare-A19-years-38": "0cdf2951bc919c7a",
+    "schedule-30-tasks-1-lanes-0-extras": "3f492bf3d77625af",
+    "schedule-30-tasks-1-lanes-2-extras": "add5d61b2dfa1bf2",
+    "schedule-30-tasks-1-lanes-6-extras": "640ae22bc832902f",
+    "schedule-30-tasks-3-lanes-0-extras": "baf8c3e85844312f",
+    "schedule-30-tasks-3-lanes-2-extras": "2d1747fa49dc607e",
+    "schedule-30-tasks-3-lanes-6-extras": "af0884e8bcb63d50",
+    "schedule-30-tasks-8-lanes-0-extras": "aba615c151d18b7d",
+    "schedule-30-tasks-8-lanes-2-extras": "428935f6d7816e2f",
+    "schedule-30-tasks-8-lanes-6-extras": "14e5c3958700d047",
+    "schedule-120-tasks-1-lanes-0-extras": "7df426e5ed8576bf",
+    "schedule-120-tasks-1-lanes-2-extras": "30e13e6fb9dd6a0c",
+    "schedule-120-tasks-1-lanes-6-extras": "7ef2faacd414bfee",
+    "schedule-120-tasks-3-lanes-0-extras": "7f3ba03c82cc584e",
+    "schedule-120-tasks-3-lanes-2-extras": "1969d8d632bd3fc1",
+    "schedule-120-tasks-3-lanes-6-extras": "af1ccaef6a2074b5",
+    "schedule-120-tasks-8-lanes-2-extras": "c1dd91de5938ea9e",
+    "schedule-compare-30-tasks": "fece133f4e56c639",
+    "schedule-compare-120-tasks": "c2bbf48e3ead0fbd",
+    "schedule-measured-54-in-6": "29f8f182aaf931e8",
+}
+ITEM12_CONTROLS: dict[str, str] = {
+    "timeline-000-template": "1d54069811f22dfd",
+    "timeline-020-long-lanes+risks": "d40183a052387a03",
+    "timeline-040-caps": "69ee9f3a51fc3c71",
+    "timeline-080-full-span+long-lanes": "86bdb1afd6c85b5b",
+    "timeline-100-long-files": "c3a02af71c372ba9",
+    "timeline-120-long-lanes+dense+edge": "af0c241e6a487f84",
+    "timeline-140-many-lanes+long-lanes": "0cd75983cb96eeae",
+    "timeline-160-full-span+long-tasks": "d7118aa82eb2d290",
+    "timeline-180-template": "1d54069811f22dfd",
+    "timeline-200-long-lanes": "b5c9b2d16294765a",
+    "timeline-220-caps": "5711bcd5f92b336f",
+    "timeline-228-long-lanes+dense+long-tasks+risks": "c70128b911f6a335",
+    "timeline-240-many-lanes": "5c8abf32ed36667b",
+    "timeline-260-full-span": "91769cf8c1cf901b",
+    "timeline-280-long-files+risks": "85f84a8ffbeeccdb",
+    "timeline-300-long-lanes+dense": "6cf06d30307e1614",
+    "timeline-320-many-lanes+long-lanes+links": "6c387f6c6f75994d",
+    "compare-016-full-span+long-tasks+long-lanes+renames": "12847c30adc01610",
+    "compare-030-long-lanes+dense+risks": "a4418e7ee2e2898a",
+    "compare-036-template": "0fa0e07274811d29",
+    "compare-056-long-lanes+long-files+renames+reordered": "0091b362c5eb9e56",
+    "compare-066-long-lanes+dense+long-tasks": "4c2b889ce35be570",
+    "compare-076-caps+renames+reordered": "a41d529a3bdc92a4",
+    "compare-084-long-lanes+dense+renames+reordered": "11a943e95c129826",
+    "compare-116-full-span+reordered": "220c74a15a690248",
+    "compare-136-long-files+long-tasks+full-span+renames+reordered": "757b752a147d732f",
+    "compare-156-long-lanes+dense+caps+reordered": "30769b26e9adb8e9",
+    "compare-196-full-span+long-tasks+renames": "4e39e3fef0739eb1",
+    "compare-216-template": "0fa0e07274811d29",
+    "compare-236-long-lanes": "30c1e43866008549",
+    "compare-256-caps+renames": "5b69261bbd9f58f7",
+    "compare-282-long-lanes+dense+full-span+renames": "a056ccdc8009646e",
+    "compare-296-full-span": "ed86ab00834e2189",
+    "compare-316-long-files": "42881f861c4dcc4a",
+    "s1-data-date-3-1": "9687897ed6411749",
+    "s1-data-date-3-10": "9687897ed6411749",
+    "s2-floor": "4a9417f3c58a878a",
+    "s3-k-2-of-3-on-the-first-day-timeline": "2dbe93b77c3a2d6e",
+    "s3-k-2-of-3-on-the-first-day-compare": "bd2a67f955061ad1",
+    "s3-k-1-of-3-on-the-first-day-timeline": "af937e78eb52fb15",
+    "s3-k-1-of-3-on-the-first-day-compare": "80d46e5724817e0b",
+    "s3-k-2-of-4-on-the-first-day-timeline": "4e1ee2bf0ae08121",
+    "s3-k-2-of-4-on-the-first-day-compare": "b226e51f0bb012e8",
+    "s3-k-2-of-3-a-day-past-the-first-day-timeline": "af937e78eb52fb15",
+    "s3-k-2-of-3-a-day-past-the-first-day-compare": "80d46e5724817e0b",
+    "s3-k-2-of-6-rounds-down-a-day-past-the-first-day-timeline": "4f80b8dab8209268",
+    "s3-k-2-of-6-rounds-down-a-day-past-the-first-day-compare": "a2f9707f6b6ce00b",
+    "s4-before-the-window-timeline": "57d24ade1541767b",
+    "s4-before-the-window-compare": "b27e5964d1e83174",
+    "s4-inside-the-window-timeline": "57d24ade1541767b",
+    "s4-inside-the-window-compare": "b27e5964d1e83174",
+    "s4-past-the-window-timeline": "57d24ade1541767b",
+    "s4-past-the-window-compare": "b27e5964d1e83174",
+    "s5-complete-relocated": "2c4be4ef6e0d63a3",
+    "s7-extras": "96c4f1c907d58665",
+    "s8-extras-no-date-runs-timeline": "7ab8fdc423e2928c",
+    "s8-extras-no-date-runs-compare": "6c67eae5daec04ca",
+    "c1-shaded-pair": "0f13b595e3e2d81f",
+    "c2-change": "a35dce84d6a64716",
+    "c2-negative": "8055d5a12623bb2a",
+    "c2-two-day-lengths": "772b1082a661c342",
+    "c2-show-off": "5f54d225707aeb29",
+    "c2-target-unflagged": "3fc0f6eb1b724757",
+    "c2-target-255": "78ff9cdd2920e216",
+    "c2-target-1000": "1c241e58b4fcbbc5",
+    "timeline-A00-tall-stack-39": "03598c5279d29ebe",
+    "timeline-A01-tall-stack-40": "ce0ba85759863fae",
+    "compare-A00-tall-stack-40": "a6ca8c690cf9af52",
+    "timeline-A17-far-row-base": "fe46ea7faa6db5ec",
+    "timeline-A19-far-row-plus-one-inside": "e6b9851cad3b6a2d",
+    "timeline-A20-years-40": "8f686a43f4defbc6",
+    "timeline-A21-years-60": "e952488857bebb38",
+    "timeline-A22-years-90": "2d61b66ef4fb541d",
+    "compare-A05-years-40": "677d2e76e844bbbe",
+    "compare-A06-years-60": "3d4d813c77e811e5",
+    "timeline-A23-links-cross-45": "8ac3afed66daee83",
+    "compare-A07-links-cross-45": "bb7b6fa8837816a2",
+    "compare-A08-log-one-lane-160": "a90fba01e764fb27",
+    "compare-A12-log-none": "22c73cfb70ecd939",
+    "compare-A13-log-fits": "ba628c941be7d386",
+    "compare-A14-log-new-and-removed": "3a980ba7441e0bba",
+    "timeline-A26-limits-widest": "8a76386598760d8c",
+    "timeline-A27-limits-words": "76255f0183b7a115",
+    "compare-A17-limits-widest": "3c17b5cb967f0709",
+    "compare-A18-limits-words": "309a7c4e3f951226",
+    "timeline-A28-years-44": "7cd1c23aa4de432d",
+    "compare-A19-years-38": "6fc97f742458386f",
+    "schedule-30-tasks-1-lanes-0-extras": "52df84d1335fda8f",
+    "schedule-30-tasks-1-lanes-2-extras": "6ca6cd09f16ea5c1",
+    "schedule-30-tasks-1-lanes-6-extras": "073bfb6c034dce71",
+    "schedule-30-tasks-3-lanes-0-extras": "6a45b18e28bdb10e",
+    "schedule-30-tasks-3-lanes-2-extras": "855c4b8351ae6e42",
+    "schedule-30-tasks-3-lanes-6-extras": "6fa0ba4f2bd0b4b7",
+    "schedule-30-tasks-8-lanes-0-extras": "261f378af3cdc0ae",
+    "schedule-30-tasks-8-lanes-2-extras": "6308605e973537df",
+    "schedule-30-tasks-8-lanes-6-extras": "32382289d8d3e295",
+    "schedule-120-tasks-1-lanes-0-extras": "c3df43e3be73b7bf",
+    "schedule-120-tasks-1-lanes-2-extras": "dd397aec709df028",
+    "schedule-120-tasks-1-lanes-6-extras": "33062f8757fb4794",
+    "schedule-120-tasks-3-lanes-0-extras": "215aea194bae243b",
+    "schedule-120-tasks-3-lanes-2-extras": "4e4ca1617b6e1d14",
+    "schedule-120-tasks-3-lanes-6-extras": "b41e63d6e4ccf354",
+    "schedule-120-tasks-8-lanes-2-extras": "48f10c74c3e75d7a",
+    "schedule-compare-30-tasks": "f517f003d301d2d4",
+    "schedule-compare-120-tasks": "28a94fb7ed8888e4",
+    "schedule-measured-54-in-6": "18f87eec00d02866",
+}
+NOTED_ITEM12 = ("51e48858934f09a5", "e2a2ef7ca8004a9f")
+
+
 #: A Timeline whose DOCUMENT carries a note ("finish before start"): the sample's Timeline lists
 #: carry none (``scratch/Pb/probes/q5.py``: 186 one-slide cases with document notes, all Compare),
 #: so without it a studio that dropped a list's notes would pass (ATK-Pb-07's M5 survived) —
@@ -366,6 +595,19 @@ _UNSHADED_HTML = re.compile(
 )
 
 
+#: LODESTAR 2.8 (build 3, item 11): the swimlane colours' form, either page's.
+ITEM11_COLOURS = re.compile(
+    r'<form action="/onepager(?:-compare)?/colours" method=post class=ls-form id=lsColours>'
+    r".*?</form>",
+    re.S,
+)
+
+
+#: LODESTAR 2.8 (build 3, item 8): the "Added by hand" section, the Timeline's only (its forms
+#: add, list, remove and switch the mark of the items added by hand).
+ITEM8_HAND = re.compile(r"<section class=ls-sec id=lsHand>.*?</section>", re.S)
+
+
 def _as_2_6(state: dict[str, Any], ident: str) -> dict[str, Any]:
     """The state with build 2's NAMED moves undone — anything else that moved stays moved: the
     rail's "Add another schedule" drop zone taken off (item 9's one new control on a one-file
@@ -385,6 +627,16 @@ def _as_2_6(state: dict[str, Any], ident: str) -> dict[str, Any]:
     added = ITEM9_ADD.findall(regions["rail"])
     assert len(added) <= 1 and (not added or out["page"] == "timeline"), ident
     regions["rail"] = ITEM9_ADD.sub("", regions["rail"])
+    # LODESTAR 2.8 (build 3, item 11): the swimlane colours' form, a NEW rail control on every
+    # slide — named and taken off; with no colour chosen nothing else of the state moves
+    colours = ITEM11_COLOURS.findall(regions["rail"])
+    assert len(colours) == 1, ident
+    regions["rail"] = ITEM11_COLOURS.sub("", regions["rail"])
+    # LODESTAR 2.8 (build 3, item 8): the "Added by hand" section, a NEW rail section on every
+    # Timeline (none on Compare) — named and taken off; with no hand item nothing else moves
+    hand = ITEM8_HAND.findall(regions["rail"])
+    assert len(hand) == (1 if out["page"] == "timeline" else 0), ident
+    regions["rail"] = ITEM8_HAND.sub("", regions["rail"])
     notices = [n for n in out["notices"] if n["key"] == "unshaded"]
     if notices and all(item.endswith(NO_STOP_REASON) for item in notices[0]["items"]):
         out["notices"] = [n for n in out["notices"] if n["key"] != "unshaded"]
@@ -421,18 +673,21 @@ def test_a_fitting_list_is_the_old_studio_plus_three_keys() -> None:
             old = dp.old_layout(dc)
             assert state["layout"] == _page_json(page, deck.pages[0]), dc.ident
             assert state["layout"] != _page_json(page, old), dc.ident
-            want = H_DIGESTS_NO_LAYOUT[dc.ident]
-        else:
-            want = H_DIGESTS[dc.ident]
-        got = _digest(_as_h(state, dc.ident))
+        # PAGE RE-HOMED (LODESTAR 2.8, item 12): was ``_digest(_as_h(state, dc.ident))`` against
+        # ``H_DIGESTS`` / ``H_DIGESTS_NO_LAYOUT`` — the rail, now re-homed, was part of it
+        rest, controls = item12_split(state)
+        got = (_digest(rest), _digest(controls))
+        want = (ITEM12_REST[dc.ident], ITEM12_CONTROLS[dc.ident])
         if got != want:
             wrong.append((dc.ident, got, want))
     noted = _studio_state(su._list(NOTED_ROWS, "noted.xlsx"), "timeline", dt.date(2027, 5, 1))
+    rest, controls = item12_split(noted)
     if any(noted.get(k, 0) is not None for k in PAGES_KEYS):
         wrong.append(("noted", "pages keys", list(noted)[-4:]))
-    elif _digest(_as_h(noted, "noted")) != NOTED_H_DIGEST:
-        wrong.append(("noted", _digest(_as_h(noted, "noted")), NOTED_H_DIGEST))
+    elif (_digest(rest), _digest(controls)) != NOTED_ITEM12:  # was _as_h vs NOTED_H_DIGEST
+        wrong.append(("noted", (_digest(rest), _digest(controls)), NOTED_ITEM12))
     assert wrong == [], wrong
+    assert seen == set(ITEM12_REST) == set(ITEM12_CONTROLS)
     assert seen == set(H_DIGESTS) | set(H_DIGESTS_NO_LAYOUT), sorted(
         seen ^ (set(H_DIGESTS) | set(H_DIGESTS_NO_LAYOUT))
     )
@@ -647,7 +902,7 @@ def test_links_are_drawn_and_counted_over_the_deck(page: str) -> None:
     assert notice["title"] == "Logic links not drawn — 1 of 3", notice["title"]
     assert notice["items"] == eng.deck_link_notes(deck) and len(notice["items"]) == 2
     assert [re.search(r"is on slide (\d)\.$", n).group(1) for n in notice["items"]] == ["3", "1"]
-    rail = state["regions"]["rail"]
+    rail = state["regions"]["bar"]  # PAGE RE-HOMED (item 12): Edit ▸ Logic links. Was: ["rail"]
     assert re.findall(r'class="ls-link-state( is-off)?">(drawn|not drawn)<', rail) == [
         (" is-off", "not drawn"),
         ("", "drawn"),

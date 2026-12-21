@@ -39,12 +39,17 @@ CSS = Path(cc.STATIC) / "lodestar_studio.css"
 #: The text boxes of both pages, by state: what the census must see (so it cannot pass by
 #: seeing none). The palette is on every page; the title box once a slide can be titled; the
 #: driving-slack target on Compare once both slots hold a mapped schedule.
+#: MOVED BY NAME (LODESTAR 2.8, build 3, item 8): every Timeline gained the two text boxes of the
+#: "Added by hand" form — the item's name and a new swimlane's (``lsHandName``,
+#: ``lsHandNewLane``), each opting out like every other box. Was: the Timeline's three sets without
+#: them.
+_HAND_BOXES = {"lsHandName", "lsHandNewLane"}
 BOXES = {
-    ("empty", "timeline"): {"lsPaletteQ"},
+    ("empty", "timeline"): {"lsPaletteQ", *_HAND_BOXES},
     ("empty", "compare"): {"lsPaletteQ"},
-    ("excel", "timeline"): {"lsTitle", "lsPaletteQ"},
+    ("excel", "timeline"): {"lsTitle", "lsPaletteQ", *_HAND_BOXES},
     ("excel", "compare"): {"lsTitle", "lsPaletteQ"},
-    ("schedule", "timeline"): {"lsTitle", "lsPaletteQ"},
+    ("schedule", "timeline"): {"lsTitle", "lsPaletteQ", *_HAND_BOXES},
     ("schedule", "compare"): {"lsTarget", "lsTitle", "lsPaletteQ"},
 }
 #: What a text box must say, attribute by attribute.

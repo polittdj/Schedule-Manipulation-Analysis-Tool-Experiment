@@ -39,18 +39,24 @@ from typing import Any
 
 from schedule_forensics.lodestar import mpp_bridge
 from schedule_forensics.reports.onepager import (
+    CONTINUED,
     EXCEL_WORDS,
     FROM_SCHEDULE,
+    HAND_NAME_MAX,
+    LANE_COLORS,
+    LANE_COLOUR_NAMES,
     Deck,
     Layout,
     OnePagerDoc,
     OnePagerItem,
     Words,
+    colour_key,
     deck_lanes,
     deck_link_notes,
     deck_links,
     deck_notes,
     item_done,
+    item_when,
     layout_json,
     mdy,
     nothing_drawn,
@@ -144,8 +150,11 @@ from schedule_forensics.web.onepager_common import (
     basis_words,
     compare_source,
     data_date_basis,
+    hand_mark,
+    lane_choices,
     page_status_date,
     status_words,
+    timeline_doc,
     timeline_source,
     uid_card,
 )
@@ -637,8 +646,9 @@ def _headed_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
 
 
 def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
-    """The Timeline page's model — the sentences the v1 page body says, in the same words."""
-    doc = st.onepager
+    """The Timeline page's model — the sentences the v1 page body says, in the same words. The
+    Timeline is the one DRAWN: with the items added by hand (LODESTAR 2.8, item 8)."""
+    doc = timeline_doc(st)
     chosen = st.onepager_today is not None
     win = st.onepager_window
     deck = onepager_deck(st, today, made)
@@ -1206,8 +1216,8 @@ def _history_panel(history: History) -> str:
 #: The one line under an empty slide frame with scripting off (ZF-10): why it is empty, and that
 #: the downloads are whole without the script. It names no file, no field and no task.
 NO_SCRIPT_SLIDE = (
-    "The slide is drawn by this page's script, and scripting is off. The downloads under "
-    "“4 · Take it with you” are complete without it."
+    "The slide is drawn by this page's script, and scripting is off. The downloads in the File "
+    "menu are complete without it."
 )
 
 
@@ -1456,7 +1466,7 @@ def _data_drawer(st: OnePagerSession, model: PageModel) -> str:
         + _td(i.start.isoformat(), True)
         + _td(i.finish.isoformat(), True)
         + _td(_yes(item_done(i)))
-        + (_td(i.row, True) if sheet else "")
+        + (_td("—" if i.manual else i.row, True) if sheet else "")
         + "".join(_td(v) for v in _extras(i, fields))
         # the FILE each task came from — per task on a Timeline of several schedules (item 9)
         + _td(i.file or view.source)
@@ -1968,30 +1978,35 @@ def _layout_pick(sid: str) -> str:
     )
 
 
-def _list_section(st: OnePagerSession) -> str:
-    """1 · The list — the file card, the drop zone (a real upload form), the layout choice. A
-    Timeline drawn from SEVERAL schedules (LODESTAR 2.7, item 9) shows a card per schedule, each
-    with its own Remove, and ONE card of the fields they share; a schedule with its fields
-    chosen is offered "Add another schedule" (:func:`_add_schedule`)."""
+def _list_card(st: OnePagerSession) -> str:
+    """The Timeline's file card: one per schedule a Timeline of SEVERAL draws from (LODESTAR
+    2.7, item 9), each with its own Remove; else the one list's or schedule's card; ``""`` with
+    nothing loaded."""
     doc = st.onepager
     parts = timeline_parts(st) if holds_parts(st) else ()
-    card = ""
     if parts:
-        card = _part_cards(parts)
-    elif doc is not None:
-        lanes = len({it.lane for it in doc.items})
-        said = _card_said(doc)
-        read_with = _read_with(doc)
-        card = (
-            f'<div class=ls-file>{icon("file-spreadsheet", 20)}<div style="min-width:0;flex:1">'
-            f"<div class=ls-file-name data-no-i18n>{_e(doc.source)}</div>"
-            f"<div class=ls-file-sub>{said or f'{len(doc.items)} items · {lanes} swimlanes'}"
-            f"{'' if said else _e(uid_card(doc))}</div>"
-            + (f"<div class=ls-file-sub data-no-i18n>{_e(read_with)}</div>" if read_with else "")
-            + "</div></div>"
-        )
-    # the slot takes an Excel list or a schedule (CONTRACT D5): its invitation says both, and a
-    # schedule that stands in it is called a schedule
+        return _part_cards(parts)
+    if doc is None:
+        return ""
+    lanes = len({it.lane for it in doc.items})
+    said = _card_said(doc)
+    read_with = _read_with(doc)
+    return (
+        f'<div class=ls-file>{icon("file-spreadsheet", 20)}<div style="min-width:0;flex:1">'
+        f"<div class=ls-file-name data-no-i18n>{_e(doc.source)}</div>"
+        f"<div class=ls-file-sub>{said or f'{len(doc.items)} items · {lanes} swimlanes'}"
+        f"{'' if said else _e(uid_card(doc))}</div>"
+        + (f"<div class=ls-file-sub data-no-i18n>{_e(read_with)}</div>" if read_with else "")
+        + "</div></div>"
+    )
+
+
+def _drop_form(st: OnePagerSession) -> str:
+    """The Timeline's drop zone — a real upload form (``#lsDrop``), the layout choice and the
+    template; its invitation says both kinds of file (CONTRACT D5), and a schedule that stands
+    in the slot is called a schedule."""
+    doc = st.onepager
+    parts = timeline_parts(st) if holds_parts(st) else ()
     verb = (
         "Drop the Excel list, or a schedule (.mpp or .xml), here, or"
         if doc is None
@@ -2001,14 +2016,7 @@ def _list_section(st: OnePagerSession) -> str:
         if words(doc.derived).schedule
         else "Replace the list — drop a workbook or a schedule here, or"
     )
-    clear = (
-        '<form action="/onepager/clear" method=post class=ls-inline>'
-        + button("Clear list", variant="ghost", size="sm", kind="submit")
-        + "</form>"
-        if doc
-        else ""
-    )
-    form = (
+    return (
         '<form class=ls-drop id=lsDrop data-ls-drop=list action="/onepager/upload" method=post '
         'enctype="multipart/form-data">'
         f"<span>{verb}</span>"
@@ -2022,28 +2030,161 @@ def _list_section(st: OnePagerSession) -> str:
         '<a href="/export/xlsx/onepager-template" download>Download the template</a>'
         "</form>"
     )
-    example = (
-        '<form action="/onepager/example" method=post class=ls-inline>'
+
+
+def _example_form(page: str) -> str:
+    """ "Load the example list" (or pair) — the other way in while nothing is loaded."""
+    base, label = (
+        ("/onepager-compare", "Load the example pair")
+        if page == "compare"
+        else ("/onepager", "Load the example list")
+    )
+    return (
+        f'<form action="{base}/example" method=post class=ls-inline>'
         + button(
-            "Load the example list",
-            variant="ghost",
-            size="sm",
-            left="play",
-            kind="submit",
-            attrs=" data-ls-example",
+            label, variant="ghost", size="sm", left="play", kind="submit", attrs=" data-ls-example"
         )
         + "</form>"
     )
-    fields = ""
-    if doc is not None and words(doc.derived).schedule:
-        fields = _schedule_card(doc, "list", parts=parts) + _add_schedule(st)
-    elif doc is not None:
-        fields = _plain_line(_FIELD_OPTIONS, _EXCEL_PAGE_LINE)
-    return _sec(
-        "1 · The list",
-        f"{card}{form}{fields}<div class=ls-row>{clear}{example}</div>",
-        tour="drop",
+
+
+def _list_waits(st: OnePagerSession) -> bool:
+    """The Timeline's schedule waits for its swimlane field or its include flag (REQUIRED)."""
+    doc = st.onepager
+    return doc is not None and words(doc.derived).schedule and _mapped(doc) is None
+
+
+def _list_section(st: OnePagerSession) -> str:
+    """The side panel's ``1 · The list`` (LODESTAR 2.8, item 12: REQUIRED fields only) — the
+    drop zone and the example while the Timeline draws nothing; the schedule's fields card while
+    its swimlane field or include flag is not chosen; ``""`` once both are satisfied (every
+    other control is in a menu or a pane)."""
+    if timeline_doc(st) is None:
+        return _sec(
+            "1 · The list",
+            f"{_drop_form(st)}<div class=ls-row>{_example_form('timeline')}</div>",
+            tour="drop",
+        )
+    doc = st.onepager
+    if doc is not None and _list_waits(st):
+        parts = timeline_parts(st) if holds_parts(st) else ()
+        return _sec("1 · The list", _schedule_card(doc, "list", parts=parts))
+    return ""
+
+
+def _open_timeline(st: OnePagerSession) -> str:
+    """File ▸ Open (the pane): the file card(s), the drop zone that REPLACES what the Timeline
+    draws — unless the side panel holds it (nothing drawn) — and "Add another schedule"."""
+    in_rail = timeline_doc(st) is None
+    body = _list_card(st) + ("" if in_rail else _drop_form(st)) + _add_schedule(st)
+    return _sec("Open a list or a schedule", body, tour="" if in_rail else "drop") if body else ""
+
+
+def _columns_timeline(st: OnePagerSession) -> str:
+    """Data ▸ Excel columns (the pane): a schedule's fields card once its swimlane field and
+    include flag are chosen (the extra Excel columns, the tasks left out); an Excel list's one
+    plain line; ``""`` with nothing loaded or while the card is the side panel's."""
+    doc = st.onepager
+    if doc is None or _list_waits(st):
+        return ""
+    if words(doc.derived).schedule:
+        parts = timeline_parts(st) if holds_parts(st) else ()
+        return _sec("Excel columns", _schedule_card(doc, "list", parts=parts))
+    return _sec("Excel columns", _plain_line(_FIELD_OPTIONS, _EXCEL_PAGE_LINE))
+
+
+def _slot_form(slot: str, doc: Any) -> str:
+    """One Compare slot's upload form (``#lsSlotPrior`` / ``#lsSlotCurrent``) — the page never
+    guesses which list is which."""
+    sid = f"lsFile{slot.capitalize()}"
+    return (
+        f"<form class=ls-slot data-ls-drop={slot} id=lsSlot{slot.capitalize()} "
+        'action="/onepager-compare/upload" method=post enctype="multipart/form-data">'
+        f"<input type=hidden name=slot value={slot}>"
+        f'<input type=file name=file accept=".xlsx,.mpp,.xml" id={sid} class=ls-file-input>'
+        f"<div class=ls-slot-head><b>{slot.upper()}</b><span class=ls-row>"
+        f'<label for={sid} class="aismat-btn aismat-btn--secondary aismat-btn--sm" data-ls-choose={slot}>'
+        f"{icon('upload', 14)}<span>Choose</span></label>"
+        + button("Upload", variant="primary", size="sm", kind="submit", attrs=" data-ls-nojs")
+        + "</span></div>"
+        f"<div class=ls-slot-info data-no-i18n>{_e(_slot_info(doc))}</div>"
+        f"{_layout_pick(f'lsLayout{slot.capitalize()}')}"
+        "</form>"
     )
+
+
+def _pair(st: OnePagerSession) -> tuple[tuple[str, Any], tuple[str, Any]]:
+    return (("prior", st.onepager_prior), ("current", st.onepager_current))
+
+
+def _slot_waits(doc: Any) -> bool:
+    """A Compare slot's schedule waits for its swimlane field or include flag (REQUIRED)."""
+    return doc is not None and words(doc.derived).schedule and _mapped(doc) is None
+
+
+_DROP_HINT = (
+    "<div class=ls-fine>Drop onto a slot — the page never guesses which list is PRIOR.</div>"
+    "<div class=ls-warnline id=lsDropHint hidden role=alert></div>"
+)
+_TEMPLATE_LINK = (
+    '<a href="/export/xlsx/onepager-template" download style="font-size:12px">'
+    "Download the template</a>"
+)
+
+
+def _two_lists_section(st: OnePagerSession) -> str:
+    """The side panel's ``1 · The two lists`` (item 12: REQUIRED fields only) — both slots'
+    upload forms and the example while a slot is empty, each with its schedule's card when that
+    card waits; the waiting cards alone once both slots hold a file; ``""`` once every field is
+    chosen. A slot's card is a SIBLING of its upload form (a form in a form is dropped by the
+    browser)."""
+    pair = _pair(st)
+    other = dict(pair)
+    if any(doc is None for _slot, doc in pair):
+        slots = ""
+        for slot, doc in pair:
+            slots += _slot_form(slot, doc)
+            if _slot_waits(doc):
+                slots += _schedule_card(doc, slot, other["current" if slot == "prior" else "prior"])
+        return _sec(
+            "1 · The two lists",
+            f"{slots}<div class=ls-row>{_example_form('compare')}</div>{_DROP_HINT}{_TEMPLATE_LINK}",
+            tour="drop",
+        )
+    cards = "".join(
+        _schedule_card(doc, slot, other["current" if slot == "prior" else "prior"])
+        for slot, doc in pair
+        if _slot_waits(doc)
+    )
+    return _sec("1 · The two lists", cards) if cards else ""
+
+
+def _open_compare(st: OnePagerSession) -> str:
+    """File ▸ Open (the pane) on Compare: both slots' upload forms — unless the side panel holds
+    them (a slot is empty)."""
+    pair = _pair(st)
+    if any(doc is None for _slot, doc in pair):
+        return ""
+    slots = "".join(_slot_form(slot, doc) for slot, doc in pair)
+    return _sec("Open the PRIOR and CURRENT", f"{slots}{_DROP_HINT}{_TEMPLATE_LINK}", tour="drop")
+
+
+def _columns_compare(st: OnePagerSession) -> str:
+    """Data ▸ Excel columns (the pane) on Compare: each schedule's card once its fields are
+    chosen, and the plain lines of what an Excel list cannot choose (ruling 15)."""
+    pair = _pair(st)
+    other = dict(pair)
+    any_schedule = any(d is not None and words(d.derived).schedule for _slot, d in pair)
+    body = ""
+    for slot, doc in pair:
+        if doc is not None and words(doc.derived).schedule and not _slot_waits(doc):
+            body += _schedule_card(doc, slot, other["current" if slot == "prior" else "prior"])
+        elif doc is not None and not words(doc.derived).schedule and any_schedule:
+            body += _plain_line(_FIELD_OPTIONS, _EXCEL_SLOT_LINE)
+    if not any_schedule and any(d is not None for _slot, d in pair):
+        # a page of Excel lists says ONCE what a .mpp would add (the operator's ruling 15)
+        body += _plain_line(f"{_FIELD_OPTIONS} {_SLACK_OPTIONS}", _EXCEL_PAIR_LINE)
+    return _sec("Excel columns", body) if body else ""
 
 
 #: What "Add another schedule" says under its drop zone (LODESTAR 2.7, item 9; default words).
@@ -2153,141 +2294,166 @@ def _slot_info(doc: Any) -> str:
     )
 
 
-def _two_lists_section(st: OnePagerSession) -> str:
-    """1 · The two lists — a PRIOR and a CURRENT slot, each its own upload form; the page never
-    guesses which list is which."""
-    slots = ""
-    pair = (("prior", st.onepager_prior), ("current", st.onepager_current))
-    any_schedule = any(d is not None and words(d.derived).schedule for _slot, d in pair)
-    for slot, doc in pair:
-        sid = f"lsFile{slot.capitalize()}"
-        slots += (
-            f"<form class=ls-slot data-ls-drop={slot} id=lsSlot{slot.capitalize()} "
-            'action="/onepager-compare/upload" method=post enctype="multipart/form-data">'
-            f"<input type=hidden name=slot value={slot}>"
-            f'<input type=file name=file accept=".xlsx,.mpp,.xml" id={sid} class=ls-file-input>'
-            f"<div class=ls-slot-head><b>{slot.upper()}</b><span class=ls-row>"
-            f'<label for={sid} class="aismat-btn aismat-btn--secondary aismat-btn--sm" data-ls-choose={slot}>'
-            f"{icon('upload', 14)}<span>Choose</span></label>"
-            + button("Upload", variant="primary", size="sm", kind="submit", attrs=" data-ls-nojs")
-            + "</span></div>"
-            f"<div class=ls-slot-info data-no-i18n>{_e(_slot_info(doc))}</div>"
-            f"{_layout_pick(f'lsLayout{slot.capitalize()}')}"
-            "</form>"
-        )
-        # the slot's schedule card is a SIBLING of its upload form (a form in a form is dropped
-        # by the browser); an Excel list beside a schedule has no card and one plain line
-        if doc is not None and words(doc.derived).schedule:
-            slots += _schedule_card(
-                doc, slot, dict(pair)["current" if slot == "prior" else "prior"]
-            )
-        elif doc is not None and any_schedule:
-            slots += _plain_line(_FIELD_OPTIONS, _EXCEL_SLOT_LINE)
-    if not any_schedule and any(d is not None for _slot, d in pair):
-        # a page of Excel lists says ONCE what a .mpp would add (the operator's ruling 15)
-        slots += _plain_line(f"{_FIELD_OPTIONS} {_SLACK_OPTIONS}", _EXCEL_PAIR_LINE)
-    swap = (
-        '<form action="/onepager-compare/swap" method=post class=ls-inline>'
-        + button(
-            "Swap prior and current",
-            variant="ghost",
-            size="sm",
-            left="arrow-left-right",
-            kind="submit",
-        )
-        + "</form>"
-    )
-    clear = (
-        '<form action="/onepager-compare/clear" method=post class=ls-inline>'
-        + button("Clear both", variant="ghost", size="sm", kind="submit")
-        + "</form>"
-    )
-    example = (
-        '<form action="/onepager-compare/example" method=post class=ls-inline>'
-        + button(
-            "Load the example pair",
-            variant="ghost",
-            size="sm",
-            left="play",
-            kind="submit",
-            attrs=" data-ls-example",
-        )
-        + "</form>"
-    )
-    hint = (
-        "<div class=ls-fine>Drop onto a slot — the page never guesses which list is PRIOR.</div>"
-        "<div class=ls-warnline id=lsDropHint hidden role=alert></div>"
-    )
-    return _sec(
-        "1 · The two lists",
-        f"{slots}<div class=ls-row>{swap}{clear}{example}</div>{hint}"
-        '<a href="/export/xlsx/onepager-template" download style="font-size:12px">Download the template</a>',
-        tour="drop",
-    )
+def drawn_lanes(deck: Deck | None) -> list[tuple[str, int]]:
+    """Every swimlane the deck draws, once, in deck order: ``(name, default colour)`` — its
+    FIRST spelling (a later page's part without :data:`~.onepager.CONTINUED`) and the colour it
+    draws in when none is chosen, its deck index modulo :data:`~.onepager.LANE_COLORS`."""
+    seen: dict[int, str] = {}
+    for page in deck.pages if deck is not None else ():
+        for lane in page.lanes:
+            if lane.index not in seen:
+                seen[lane.index] = lane.name.removesuffix(CONTINUED)
+    return [(name, index % LANE_COLORS) for index, name in sorted(seen.items())]
 
 
-def _shape_section(model: PageModel) -> str:
-    """2 · Shape the slide — the title (commits on blur / Enter) and the date window."""
+def _colours_form(st: OnePagerSession, model: PageModel) -> str:
+    """The swimlane colours (LODESTAR 2.8, item 11): one list of the ten named colours per
+    swimlane drawn — "Default (…)" is no choice, the colour its place gives it — Apply (with
+    scripting off; a choice commits at once with it on), and "Default colours", which clears
+    every choice on both pages. A plain form: it works with scripting off."""
+    lanes = drawn_lanes(model.deck)
+    if not lanes:
+        return ""
     base = PAGES[model.page][0]
-    win = model.window
-    title = (
-        f'<form action="{base}/title" method=post class=ls-form data-tour=title id=lsTitleForm>'
-        + input_html(
-            "title",
-            label="Slide title",
-            value=model.title,
-            sid="lsTitle",
-            attrs=" maxlength=120 autocomplete=off spellcheck=false writingsuggestions=false",
+    chosen = lane_choices(st)
+    rows = "".join(
+        f'<input type=hidden name=lane{n} value="{_e(name)}">'
+        + select_html(
+            f"colour{n}",
+            [("", f"Default ({LANE_COLOUR_NAMES[default]})")] + [(c, c) for c in LANE_COLOUR_NAMES],
+            value=(
+                LANE_COLOUR_NAMES[chosen[colour_key(name)]] if colour_key(name) in chosen else ""
+            ),
+            label=name,
+            sid=f"lsColour{n}",
+            attrs=" data-ls-auto data-no-i18n",
         )
-        + button("Apply", variant="secondary", size="sm", kind="submit", attrs=" data-ls-nojs")
-        + "</form>"
+        for n, (name, default) in enumerate(lanes, start=1)
     )
-    clear = (
-        button(
-            "Show all dates",
+    return (
+        f'<form action="{base}/colours" method=post class=ls-form id=lsColours>'
+        "<div class=ls-fine>Swimlane colours — the same on both pages and in every export.</div>"
+        + rows
+        + "<div class=ls-row>"
+        + button(
+            "Apply colours",
+            variant="secondary",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=apply data-ls-nojs",
+        )
+        + button(
+            "Default colours",
+            variant="ghost",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=default",
+        )
+        + "</div></form>"
+    )
+
+
+def _manual_section(st: OnePagerSession, model: PageModel) -> str:
+    """Items added by hand (LODESTAR 2.8, item 8) — the Timeline's only: a plain form to add a
+    task or a milestone (its name, its kind, its dates, a swimlane the slide draws or a new one,
+    drawn last), each one held listed with its own Remove, "Remove all added by hand", and the
+    switch of the mark (a dashed outline and one legend entry). Every one a plain form: it works
+    with scripting off, and lands back here (``#lsManual``)."""
+    hand = tuple(getattr(st, "onepager_manual", ()) or ())
+    lanes = [name for name, _colour in drawn_lanes(model.deck)]
+    add = (
+        '<form action="/onepager/manual" method=post class=ls-form id=lsManual>'
+        "<input type=hidden name=action value=add>"
+        "<div class=ls-fine>Add a task or a milestone by hand — the slide re-flows to hold "
+        "it, and marks it as added by hand.</div>"
+        + input_html(
+            "name",
+            label="Name",
+            sid="lsHandName",
+            attrs=(
+                f" maxlength={HAND_NAME_MAX} autocomplete=off spellcheck=false"
+                " writingsuggestions=false"
+            ),
+        )
+        + select_html(
+            "kind",
+            [("task", "Task"), ("milestone", "Milestone")],
+            value="task",
+            label="Kind",
+            sid="lsHandKind",
+        )
+        + "<div class=ls-grid2>"
+        + input_html("start", label="Start", kind="date", sid="lsHandStart", mono=True)
+        + input_html("finish", label="Finish (a task)", kind="date", sid="lsHandFinish", mono=True)
+        + "</div>"
+        + (
+            select_html(
+                "lane",
+                [("", "New swimlane (below)")] + [(name, name) for name in lanes],
+                label="Swimlane",
+                sid="lsHandLane",
+                attrs=" data-no-i18n",
+            )
+            if lanes
+            else ""
+        )
+        + input_html(
+            "newlane",
+            label="New swimlane — drawn last",
+            sid="lsHandNewLane",
+            attrs=(
+                f" maxlength={HAND_NAME_MAX} autocomplete=off spellcheck=false"
+                " writingsuggestions=false"
+            ),
+        )
+        + "<div class=ls-row>"
+        + button("Add", variant="secondary", size="sm", kind="submit")
+        + "</div></form>"
+    )
+    held = "".join(
+        '<li class=ls-hand-item><form action="/onepager/manual" method=post class=ls-inline>'
+        f"<input type=hidden name=action value=remove><input type=hidden name=key value={it.key}>"
+        f"<span data-no-i18n>{_e(it.lane)} · {_e(it.name)} ({_e(item_when(it))})</span>"
+        + icon_button("x", f"Remove the item added by hand {it.name}", kind="submit")
+        + "</form></li>"
+        for it in hand
+    )
+    listed = (
+        f"<ul class=ls-hand-list>{held}</ul>"
+        '<form action="/onepager/manual" method=post class=ls-inline>'
+        + button(
+            "Remove all added by hand",
             variant="ghost",
             size="sm",
             kind="submit",
             attrs=" name=action value=clear",
         )
-        if win
+        + "</form>"
+        if hand
         else ""
     )
-    window = (
-        f'<form action="{base}/window" method=post class=ls-form data-tour=window id=lsWindowForm>'
-        "<div class=ls-grid2>"
-        + input_html(
-            "start",
-            label="From",
-            kind="date",
-            value=win[0].isoformat() if win else "",
-            sid="lsWinFrom",
-            mono=True,
-        )
-        + input_html(
-            "end",
-            label="To",
-            kind="date",
-            value=win[1].isoformat() if win else "",
-            sid="lsWinTo",
-            mono=True,
-        )
-        + "</div><div class=ls-row>"
+    shown = hand_mark(st)
+    mark = (
+        '<form action="/onepager/manual" method=post class=ls-form id=lsHandMark>'
+        "<input type=hidden name=action value=mark>"
+        f"<div class=ls-fine>The added-by-hand mark is {'shown' if shown else 'hidden'} on the "
+        "slide, the PowerPoint and the PDF; the export's record, the DATA table and Excel always "
+        "mark these items.</div>"
         + button(
-            "Apply dates",
-            variant="secondary",
+            "Hide the mark" if shown else "Show the mark",
+            variant="ghost",
             size="sm",
             kind="submit",
-            attrs=" name=action value=apply",
+            attrs=f" name=mark value={'off' if shown else 'on'}",
         )
-        + clear
-        + "</div></form>"
+        + "</form>"
     )
-    return _sec("2 · Shape the slide", title + window)
+    count = str(len(hand)) if hand else ""
+    return _sec("Added by hand", add + listed + mark, count=count, attrs=" id=lsHand")
 
 
 def _links_section(st: OnePagerSession, model: PageModel) -> str:
-    """3 · Logic links — the pick (two selects the slide's clicks and drags fill), the type, Add,
+    """Edit ▸ Logic links (a pane since LODESTAR 2.8, item 12) — the pick (two selects the slide's clicks and drags fill), the type, Add,
     the last link message, and every link made with its state and its own Remove."""
     compare = model.page == "compare"
     base = PAGES[model.page][0]
@@ -2363,52 +2529,8 @@ def _links_section(st: OnePagerSession, model: PageModel) -> str:
             + "</form>"
         )
     return _sec(
-        "3 · Logic links", form + msg + listing, tour="links", count=f"{len(links)} of {MAX_LINKS}"
+        "Logic links", form + msg + listing, tour="links", count=f"{len(links)} of {MAX_LINKS}"
     )
-
-
-def _export_section(model: PageModel) -> str:
-    stem = "onepager-compare" if model.page == "compare" else "onepager"
-    body = (
-        button(
-            "PowerPoint",
-            left="presentation",
-            full=True,
-            href=f"/export/pptx/{stem}",
-            attrs=" download id=lsPptx",
-        )
-        + "<div class=ls-grid2>"
-        + button(
-            "Excel",
-            variant="secondary",
-            size="sm",
-            left="sheet",
-            href=f"/export/xlsx/{stem}",
-            attrs=" download id=lsXlsx",
-        )
-        + button(
-            "PDF",
-            variant="secondary",
-            size="sm",
-            left="file-down",
-            href=f"/export/pdf/{stem}",
-            attrs=" download id=lsPdf",
-        )
-        + "</div>"
-        + button(
-            "Print",
-            variant="ghost",
-            size="sm",
-            left="printer",
-            attrs=" data-ls-print data-ls-jsonly id=lsPrint",
-        )
-        + "<div class=ls-fine>Every export carries every slide — their lists, dates, logic links "
-        "and risks — so dropping it on “Restore a slide” brings the slides back. Print makes a "
-        "page for each slide in Microsoft Edge or Google Chrome (another browser prints one "
-        "page that says it cannot mark every page); a PDF saved from the Print dialog cannot "
-        "be restored.</div>"
-    )
-    return _sec("4 · Take it with you", body, tour="export")
 
 
 #: The risk register's columns, stated once (ADR-0544).
@@ -2522,15 +2644,6 @@ def _restore_section(page: str) -> str:
         "the browser's Print dialog carries no slide data.</div>"
     )
     return _sec("Restore a slide", form, tour="restore")
-
-
-def _showme_section() -> str:
-    demos = "".join(
-        f'<button type=button class=ls-demo data-ls-demo="{d}">{icon("play", 14)}'
-        f"<span><span class=ls-demo-label>{_e(label)}</span><span class=ls-demo-blurb>{_e(blurb)}</span></span></button>"
-        for d, label, blurb in DEMOS
-    )
-    return _sec("Show me", demos, attrs=" data-ls-jsonly")
 
 
 # ── a schedule's controls (LODESTAR 2.5, stage C; CONTRACT D5, the operator's ruling 15) ───────
@@ -3126,21 +3239,315 @@ def _slack_section(st: OnePagerSession) -> str:
     return _sec("Driving slack", "".join(parts), attrs=" id=lsSlack")
 
 
+# ── the MENU BAR and its PANES (LODESTAR 2.8, item 12: the region ``bar``) ────────────────────
+# The operator's request (2026-12-18): "Mirror the way Microsoft uses drop down menus and title
+# bars … If it is not a required field then put it in a drop down menu in a title bar." Six
+# menus, each a ``<details>`` (the compliance drawer's no-script pattern) holding REAL controls:
+# a pane's link, a plain form, a download link — never a form in a form. A control that needs
+# typing or choosing sits in a PANE under the bar, hidden unless it is the ``:target`` (or holds
+# it: the 303 landings ``#lsLinkForm``, ``#lsColours``, ``#lsManual``, ``#lsSlack``, ``#lsFields*``),
+# which the script shows as a dialog. Every id the rail held lives in ONE place per state.
+
+#: The six menus, in order.
+MENUS: tuple[str, ...] = ("File", "Edit", "View", "Format", "Data", "Help")
+#: Help ▸ Keyboard shortcuts — what the studio's script answers (``lodestar_studio.js``).
+KEYS: tuple[tuple[str, str], ...] = (
+    ("⌘K or Ctrl+K", "Run a command (the command palette)"),
+    ("⌘Z or Ctrl+Z", "Undo"),
+    ("⇧⌘Z, ⌘Y or Ctrl+Y", "Redo"),
+    ("← and →", "The previous or next slide, when the list needs more than one"),
+    ("Enter or Space", "Open a menu; ↑ and ↓ move in it"),
+    ("Esc", "Close a menu, a pane, the palette, the tour or the full-screen slide"),
+)
+
+
+def _item_link(label: str, href: str, *, pane: str = "", attrs: str = "") -> str:
+    """A menu entry that is a link — to a pane (``data-ls-pane``: the script opens it as a
+    dialog; with scripting off the fragment shows it) or to the side panel."""
+    p = f" data-ls-pane={pane}" if pane else ""
+    return f'<a class=ls-menu-item href="{_e(href)}"{p}{attrs}>{_e(label)}</a>'
+
+
+def _item_form(label: str, action: str, fields: Sequence[tuple[str, str]] = (), **kw: str) -> str:
+    """A menu entry that is a plain form of its own: hidden fields and ONE submit button."""
+    hidden = "".join(
+        f'<input type=hidden name={k} value="{_e(v)}"{" data-ls-next" if k == "next" else ""}>'
+        for k, v in fields
+    )
+    attrs = kw.get("attrs", "")
+    return (
+        f'<form action="{_e(action)}" method=post class=ls-menu-form>{hidden}'
+        f"<button type=submit class=ls-menu-item{attrs}>{_e(label)}</button></form>"
+    )
+
+
+def _item_js(label: str, attrs: str) -> str:
+    """A menu entry only the studio's script can work (hidden with scripting off)."""
+    return f"<button type=button class=ls-menu-item{attrs} data-ls-jsonly>{_e(label)}</button>"
+
+
+def _menu(name: str, items: Sequence[str]) -> str:
+    return (
+        f"<details class=ls-menu id=lsMenu{name}><summary class=ls-menu-head>{_e(name)}</summary>"
+        f"<div class=ls-menu-list>{''.join(i for i in items if i)}</div></details>"
+    )
+
+
+def _pane(ident: str, label: str, body: str) -> str:
+    """One pane: hidden unless it is (or holds) the ``:target`` — or the script opened it — with
+    a close link (``href="#"``: with scripting off it leaves the fragment, so the pane hides)."""
+    if not body:
+        return ""
+    return (
+        f'<div class=ls-pane id={ident} role=region aria-label="{_e(label)}">'
+        f'<a class=ls-pane-close href="#" data-ls-pane-close aria-label="Close {_e(label)}" '
+        f'title="Close">{icon("x", 15)}</a>{body}</div>'
+    )
+
+
+def _title_section(model: PageModel) -> str:
+    """Format ▸ Title — the slide's title (commits on blur / Enter)."""
+    base = PAGES[model.page][0]
+    form = (
+        f'<form action="{base}/title" method=post class=ls-form data-tour=title id=lsTitleForm>'
+        + input_html(
+            "title",
+            label="Slide title",
+            value=model.title,
+            sid="lsTitle",
+            attrs=" maxlength=120 autocomplete=off spellcheck=false writingsuggestions=false",
+        )
+        + button("Apply", variant="secondary", size="sm", kind="submit", attrs=" data-ls-nojs")
+        + "</form>"
+    )
+    return _sec("Title", form)
+
+
+def _window_section(model: PageModel) -> str:
+    """Format ▸ Date window — two dates scope the slide; "Show all dates" while one is set."""
+    base = PAGES[model.page][0]
+    win = model.window
+    clear = (
+        button(
+            "Show all dates",
+            variant="ghost",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=clear",
+        )
+        if win
+        else ""
+    )
+    form = (
+        f'<form action="{base}/window" method=post class=ls-form data-tour=window id=lsWindowForm>'
+        "<div class=ls-grid2>"
+        + input_html(
+            "start",
+            label="From",
+            kind="date",
+            value=win[0].isoformat() if win else "",
+            sid="lsWinFrom",
+            mono=True,
+        )
+        + input_html(
+            "end",
+            label="To",
+            kind="date",
+            value=win[1].isoformat() if win else "",
+            sid="lsWinTo",
+            mono=True,
+        )
+        + "</div><div class=ls-row>"
+        + button(
+            "Apply dates",
+            variant="secondary",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=apply",
+        )
+        + clear
+        + "</div></form>"
+    )
+    return _sec("Date window", form)
+
+
+def _colours_section(st: OnePagerSession, model: PageModel) -> str:
+    form = _colours_form(st, model)
+    return _sec("Swimlane colours", form) if form else ""
+
+
+#: What every export carries (the rail's "Take it with you" words since R-169), now said in the
+#: Restore pane beside the drop zone it names.
+EXPORT_FINE = (
+    "Every export carries every slide — their lists, dates, logic links and risks — so dropping it "
+    "on “Restore a slide” brings the slides back. Print makes a page for each slide in Microsoft "
+    "Edge or Google Chrome (another browser prints one page that says it cannot mark every page); "
+    "a PDF saved from the Print dialog cannot be restored."
+)
+
+
+def _export_items(model: PageModel) -> list[str]:
+    """File ▸ Export PowerPoint / Excel / PDF (download links — they work with scripting off)
+    and Print (the script's), while there is a slide."""
+    if model.kind != "slide":
+        return []
+    stem = "onepager-compare" if model.page == "compare" else "onepager"
+    return [
+        f'<a class=ls-menu-item href="/export/pptx/{stem}" download id=lsPptx data-tour=export>'
+        "Export PowerPoint</a>",
+        f'<a class=ls-menu-item href="/export/xlsx/{stem}" download id=lsXlsx>Export Excel</a>',
+        f'<a class=ls-menu-item href="/export/pdf/{stem}" download id=lsPdf>Export PDF</a>',
+        "<button type=button class=ls-menu-item data-ls-print data-ls-jsonly id=lsPrint "
+        'aria-label="Print every slide (Microsoft Edge or Google Chrome)">Print every slide</button>',
+    ]
+
+
+def _keys_section() -> str:
+    rows = "".join(f"<dt>{_e(k)}</dt><dd>{_e(what)}</dd>" for k, what in KEYS)
+    return _sec("Keyboard shortcuts", f"<dl class=ls-keys>{rows}</dl>")
+
+
+def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
+    """The MENU BAR's HTML — the third region the script swaps (P9) — and its panes."""
+    page = model.page
+    compare = page == "compare"
+    base = PAGES[page][0]
+    slide = model.kind == "slide"
+    shaped = model.kind in ("slide", "window")
+    panel = model.kind not in ("empty", "unusable")
+    hand = tuple(getattr(st, "onepager_manual", ()) or ())
+    links = st.onepager_compare_links if compare else st.onepager_links
+    loaded = (
+        st.onepager_prior is not None or st.onepager_current is not None
+        if compare
+        else timeline_doc(st) is not None
+    )
+    # the panes, built first: an entry names a pane only where the pane has something
+    opened = _open_compare(st) if compare else _open_timeline(st)
+    columns = _columns_compare(st) if compare else _columns_timeline(st)
+    slack = _slack_section(st) if compare else ""
+    colours = _colours_section(st, model) if shaped else ""
+    restore = _restore_section(page).replace(
+        "</section>", f"<div class=ls-fine>{_e(EXPORT_FINE)}</div></section>", 1
+    )
+    panes = [
+        _pane("lsPaneOpen", "Open", opened),
+        _pane("lsPaneRestore", "Restore a slide", restore),
+        _pane("lsPaneTitle", "Title", _title_section(model) if shaped else ""),
+        _pane("lsPaneWindow", "Date window", _window_section(model) if shaped else ""),
+        _pane("lsPaneColours", "Swimlane colours", colours),
+        _pane(
+            "lsPaneHand", "Add a task or milestone", "" if compare else _manual_section(st, model)
+        ),
+        _pane("lsPaneLinks", "Logic links", _links_section(st, model) if slide else ""),
+        _pane("lsPaneColumns", "Excel columns", columns),
+        _pane("lsPaneRisks", "Risks", _risks_section(st, page)),
+        _pane("lsPaneSlack", "Driving slack", slack),
+        _pane("lsPaneLog", "Session log", _log(history)),
+        _pane("lsPaneKeys", "Keyboard shortcuts", _keys_section()),
+    ]
+    where_open = (
+        ("#lsPaneOpen", "lsPaneOpen")
+        if opened
+        else ("#lsSlotPrior", "")
+        if compare
+        else ("#lsDrop", "")
+    )
+    nxt = (("next", base),)
+    file_items = [
+        _item_link(
+            "Open the PRIOR and CURRENT…" if compare else "Open a list or a schedule…",
+            where_open[0],
+            pane=where_open[1],
+        ),
+        _item_link("Add another schedule…", "#lsPaneOpen", pane="lsPaneOpen")
+        if not compare and _add_schedule(st).startswith("<form")
+        else "",
+        _item_form(
+            "Load the example pair" if compare else "Load the example list", f"{base}/example"
+        ),
+        _item_link("Restore a slide…", "#lsPaneRestore", pane="lsPaneRestore"),
+        _item_form("Clear both" if compare else "Clear", f"{base}/clear") if loaded else "",
+        *_export_items(model),
+        _item_form("Quit", "/quit", attrs=' title="Stop LODESTAR"'),
+    ]
+    edit_items = [
+        _item_form(
+            "Undo",
+            "/undo",
+            nxt,
+            attrs=f' title="{_e(history.undo_label)}"' if history.past else " disabled",
+        ),
+        _item_form(
+            "Redo",
+            "/redo",
+            nxt,
+            attrs=f' title="{_e(history.redo_label)}"' if history.future else " disabled",
+        ),
+        "" if compare else _item_link("Add a task or milestone…", "#lsPaneHand", pane="lsPaneHand"),
+        _item_form("Remove the items added by hand", "/onepager/manual", (("action", "clear"),))
+        if hand and not compare
+        else "",
+        _item_link("Logic links…", "#lsPaneLinks", pane="lsPaneLinks") if slide else "",
+        _item_form("Remove all links", f"{base}/links", (("action", "clear"),))
+        if slide and links
+        else "",
+    ]
+    view_items = [
+        *(_item_js(label, f" data-ls-setview={v}") for v, label in VIEWS),
+        _item_js("Full screen", " data-ls-cmd=full") if panel else "",
+        _item_js("DATA table", " data-ls-cmd=data") if panel else "",
+        _item_js("Change history", " data-ls-history aria-pressed=false"),
+        _item_link("Session log…", "#lsPaneLog", pane="lsPaneLog"),
+    ]
+    shown = hand_mark(st)
+    format_items = [
+        _item_link("Title…", "#lsPaneTitle", pane="lsPaneTitle") if shaped else "",
+        _item_link("Date window…", "#lsPaneWindow", pane="lsPaneWindow") if shaped else "",
+        _item_link("Swimlane colours…", "#lsPaneColours", pane="lsPaneColours") if colours else "",
+        ""
+        if compare
+        else _item_form(
+            f'{"Hide" if shown else "Show"} the "added by hand" mark',
+            "/onepager/manual",
+            (("action", "mark"), ("mark", "off" if shown else "on")),
+        ),
+    ]
+    data_items = [
+        _item_link("Excel columns…", "#lsPaneColumns", pane="lsPaneColumns") if columns else "",
+        _item_link("Risks…", "#lsPaneRisks", pane="lsPaneRisks"),
+        _item_form("Swap PRIOR and CURRENT", "/onepager-compare/swap")
+        if compare and loaded
+        else "",
+        _item_link("Driving slack…", "#lsPaneSlack", pane="lsPaneSlack") if slack else "",
+    ]
+    help_items = [
+        _item_js("Tour", " data-ls-tour"),
+        *(_item_js(f"Show me: {label}", f' data-ls-demo="{d}"') for d, label, _blurb in DEMOS),
+        _item_link("Keyboard shortcuts…", "#lsPaneKeys", pane="lsPaneKeys"),
+        _item_link("Handling & export control", "#complianceDrawer", attrs=" data-ls-drawer"),
+    ]
+    menus = "".join(
+        _menu(name, items)
+        for name, items in zip(
+            MENUS,
+            (file_items, edit_items, view_items, format_items, data_items, help_items),
+            strict=True,
+        )
+    )
+    return (
+        f'<nav class=ls-menubar aria-label="{NAME} menus">{menus}</nav>'
+        f"<div class=ls-panes>{''.join(panes)}</div>"
+    )
+
+
 def rail_region(st: OnePagerSession, model: PageModel, history: History) -> str:
-    """The RAIL's HTML (the region the script swaps)."""
-    parts = [_log(history)]
-    parts.append(_two_lists_section(st) if model.page == "compare" else _list_section(st))
-    if model.page == "compare":
-        parts.append(_slack_section(st))
-    parts.append(_risks_section(st, model.page))
-    if model.kind in ("slide", "window"):
-        parts.append(_shape_section(model))
-    if model.kind == "slide":
-        parts.append(_links_section(st, model))
-        parts.append(_export_section(model))
-    parts.append(_restore_section(model.page))
-    parts.append(_showme_section())
-    return "".join(parts)
+    """The SIDE PANEL's HTML (the region the script swaps) — REQUIRED fields only (LODESTAR 2.8,
+    item 12): a file while the page draws nothing, a schedule's swimlane field and include flag
+    while they are not chosen. ``""`` once they are satisfied: the panel is hidden and the slide
+    takes the width; everything else is in the menu bar (:func:`bar_region`)."""
+    del history  # the session log is a pane of the menu bar now
+    return _two_lists_section(st) if model.page == "compare" else _list_section(st)
 
 
 # ── the page, and the state the studio's script paints from ────────────────────────────────────
@@ -3238,7 +3645,7 @@ def source_line(st: OnePagerSession, page: str, deck: Deck | None, made: dt.date
         pair = onepager_compare_view(st)[0]
         return None if pair is None else compare_source(pair, made, NAME)
     view = onepager_view(st)[0]
-    return None if view is None else timeline_source(view, made, NAME)
+    return None if view is None else timeline_source(view, made, NAME, mark=hand_mark(st))
 
 
 def _status_key(st: OnePagerSession, page: str) -> dict[str, str]:
@@ -3262,8 +3669,7 @@ def studio_state(
     ``title``) plus the HUD, the scrubber's range, ``source`` (:func:`source_line`: what every
     printed page says beside its marking; null with no slide), the deck's ``pages`` /
     ``continued`` / ``more`` (:func:`deck_blob`: null at one slide) and — with ``regions`` — the
-    MAIN and RAIL HTML the
-    script swaps in. Reading it consumes the page's one-shot banner, as a page view
+    MAIN, RAIL and BAR (the menu bar and its panes, LODESTAR 2.8) HTML the script swaps in. Reading it consumes the page's one-shot banner, as a page view
     always has."""
 
     model = page_model(st, page, today, made)
@@ -3326,7 +3732,7 @@ def studio_state(
         else None,
         "scrub": scrub,
         "loaded": {
-            "timeline": st.onepager is not None,
+            "timeline": timeline_doc(st) is not None,
             "prior": st.onepager_prior is not None,
             "current": st.onepager_current is not None,
             "risks": st.onepager_risks is not None,
@@ -3341,6 +3747,8 @@ def studio_state(
         state["regions"] = {
             "main": main_region(st, model, history, today),
             "rail": rail_region(st, model, history),
+            # LODESTAR 2.8, item 12 (P9 fell: the header was never swapped): the menu bar
+            "bar": bar_region(st, model, history),
         }
     return state
 
@@ -3373,6 +3781,7 @@ def studio_page(
     return frame(
         label,
         work,
+        bar=regions["bar"],
         path=path,
         unclassified=bool(getattr(st, "unclassified", False)),
         undo=history.undo_label,

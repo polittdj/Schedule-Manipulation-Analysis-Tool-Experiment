@@ -45,11 +45,11 @@ same slides, built from native, editable shapes. It has two pages:
 
 On either page you can draw **logic links**: click an item on the slide and then another (first
 the predecessor, then the successor), drag one item onto another, or pick the two in the **From**
-and **To** lists beside the slide; choose the type (Finish-to-Start by default, or Start-to-Start,
+and **To** lists of **Edit ▸ Logic links…**; choose the type (Finish-to-Start by default, or Start-to-Start,
 Finish-to-Finish, Start-to-Finish) and add the link. Add as many pairs as you need (up to 200).
 Only the links you add are drawn — on the page and in the PowerPoint export.
 
-**Risks (optional).** Drop a risk register on the **Risks** slot of either page — one sheet: **A** the
+**Risks (optional).** Drop a risk register on the **Risks** slot of either page (**Data ▸ Risks…**) — one sheet: **A** the
 swimlane, **B** the risk, **C** the potential impact in days (`30`, `30 d`, `6 wk`, `2 mo`; anything else
 is kept as typed), **D** the probability — High, Medium or Low — and **E** the date of occurrence (with a
 header row the columns may stand in any order; **Download the risk template** has them ready). Each risk
@@ -60,7 +60,7 @@ serves both pages; **Clear risks** removes it.
 
 **Restore a slide.** Every PowerPoint, Excel and PDF LODESTAR exports carries the slide — its lists,
 title, dates, data date, marking, logic links and risks — and every slide of a deck. Drop any of them
-on **Restore a slide** (either page) and the slide comes back as it was exported, on the page it came
+on **Restore a slide** (**File ▸ Restore a slide…**, either page) and the slide comes back as it was exported, on the page it came
 from; the logic links are
 recreated, so nothing starts from scratch. An export opened and re-saved by **PowerPoint** restores
 (verified by the operator in PowerPoint on 2026-10-02). A PowerPoint re-saved by another program
@@ -127,8 +127,8 @@ every row drawn once, nothing left off (a list of 300 rows made 6 slides). Each 
 is drawn over anything else**: a label that fits neither beside nor inside its bar goes on a line
 of its own under it (a label that still carries both dates goes beside its bar or under it, never
 inside it), a long title or subtitle steps down in size and wraps, and the red data-date line is
-broken wherever it would cross a label or a date. A **date window** (**From** and **To** under *Shape the
-slide*; **Show all dates** clears it) leaves the items wholly outside it off the slide, the PowerPoint, the
+broken wherever it would cross a label or a date. A **date window** (**From** and **To** in **Format ▸
+Date window…**; **Show all dates** clears it) leaves the items wholly outside it off the slide, the PowerPoint, the
 DATA drawer and the Excel list, and the page names each one. Every link takes the shortest
 square-cornered route from the predecessor to the successor and is drawn **behind** the bars,
 diamonds, names and dates it passes — so every item stays readable — with its arrowhead and type
@@ -140,13 +140,29 @@ item is on.
 
 Every change redraws the slide at once — no page reload.
 
+* **The menu bar** under the header (LODESTAR 2.8) holds everything that is not required to draw
+  the slide: **File** (open a list or a schedule, add another schedule, load the example, restore a
+  slide, clear, export PowerPoint / Excel / PDF, print, quit), **Edit** (undo, redo, add a task or
+  milestone by hand and remove those, logic links, remove all links), **View** (the four views, full
+  screen, the DATA table, the change history, the session log), **Format** (the title, the date
+  window, the swimlane colours, the "added by hand" mark), **Data** (Excel columns, risks; on
+  Compare, swap and driving slack) and **Help** (the tour, the Show me demonstrations, the keyboard
+  shortcuts, the handling & export-control notice). An entry that does not apply to the page or to
+  what is loaded is not shown. An entry that needs typing or choosing opens a **pane** under the
+  bar; **Esc** or its × closes it. Click a menu or press Enter on it; the arrow keys move in it and
+  to the next menu, and Esc or a click elsewhere closes it.
+* **The side panel** at the left holds only what is still required: the file (or the PRIOR and
+  CURRENT files on Compare) and the example while nothing is drawn, and a schedule's swimlane field
+  and include flag while they are not chosen. Once they are, it is gone and the slide takes the full
+  width; the schedule's card is then in **Data ▸ Excel columns…**.
 * **Undo / Redo** at the top (or Ctrl+Z / Ctrl+Shift+Z — ⌘ on a Mac) step back and forward through
-  your last 60 changes; the **session log** in the side panel names each one.
+  your last 60 changes; the **session log** (**View ▸ Session log…**) names each one.
 * **Ctrl+K** (⌘K) opens the command palette: load a list, load the example, go to a page, export,
   print, show all dates, go back to the file's status date (or the computer's date), switch the
   marking, change the view —
   type a few letters and press Enter.
-* **Tour** walks you through the studio in seven steps; **Show me** plays a short demonstration
+* **Tour** (**Help ▸ Tour**) walks you through the studio in seven steps, opening the menu or pane
+  each step points at; **Show me** plays a short demonstration
   (drawing a link, dragging to link, moving the data date, narrowing the dates, comparing two
   lists) on a copy of your list — or on the example list when none is loaded — and changes
   nothing.
@@ -154,8 +170,8 @@ Every change redraws the slide at once — no page reload.
 * Above the slide: **DATA** shows the list the slide was drawn from — on Compare, the compared rows
   and the **change log** — **Excel** downloads it (the change log is a sheet of its own), and the
   full-screen button shows the slide on its own.
-* **PowerPoint**, **Excel** and **PDF** export the slides — each file carries the slide's record, so
-  it can be dropped back on **Restore a slide**. **Print** prints each slide on a sheet of its own,
+* **File ▸ Export PowerPoint**, **Excel** and **PDF** export the slides — each file carries the slide's
+  record, so it can be dropped back on **Restore a slide**. **File ▸ Print every slide** prints each slide on a sheet of its own,
   between its two marking strips, on any paper and at any scale in Microsoft Edge or Google Chrome;
   another browser — or a browser with scripting switched off — prints ONE sheet with the marking and
   a note that it cannot mark every page. A page with nothing to print (the launch page, or no list
@@ -186,7 +202,41 @@ Every change redraws the slide at once — no page reload.
 
 With scripting switched off in the browser the studio still works as plain forms — load, title,
 dates, data date, links, swap, undo/redo, marking and the exports — and the page reloads after
-each one; the palette, the tour, the demonstrations, dragging and the slider need scripting.
+each one, showing the pane the form was in; a menu opens and closes by a click on its name, and a
+pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
+slider need scripting.
+
+## What changed in 2.8.0
+
+The third of three builds of the operator's requests of 2026-12-18 — the interface. In plain words:
+
+1. **You can add a task or a milestone by hand.** **Edit ▸ Add task or milestone…** asks for a name, a
+   kind, its dates and a swimlane — one on the slide, or a new one, which is drawn last — and the slide
+   is laid out again. A hand item belongs to no schedule: it has no Unique ID, and the **Schedule**
+   column of the DATA drawer and the Excel export reads "Added by hand". It stays when you change the
+   fields, the dates or the schedules; **Clear**, or a new list in place of the old one, removes it. At
+   most 50, on the Timeline only.
+2. **The "added by hand" mark can be shown or hidden.** A hand item is drawn with a dashed outline,
+   named in the legend, and the source line counts it ("7 items (1 added by hand)"). **Format** has the
+   switch: off, the slide, the PowerPoint and the PDF say nothing of it. The DATA drawer, the Excel
+   export and the record inside every export always say which items were added by hand, so a restored
+   slide never takes one for schedule data.
+3. **You can choose each swimlane's colour** from ten named colours (**Format ▸ Swimlane colours…**). The
+   choice follows the swimlane's name, on both pages.
+4. **The slide on the screen has the PowerPoint's colours.** Until 2.7 the screen drew six colours of its
+   own, so the second swimlane was teal on the screen and orange in the PowerPoint. The colours
+   of the bars and milestones in the exports did not change. The Dark, High contrast and Console
+   views draw a lighter shade of the same colour where the export's own would be too dark to see.
+5. **A swimlane's colour carries across the chart.** Its band behind the bars is more than twice as
+   strong as in 2.7 (16 % of the colour; it was 7 %), and the block behind its name is stronger too
+   (28 %), on the screen, in the PowerPoint and in the PDF. On the screen each bar and milestone has
+   a thin outline, as it has in the exports.
+6. **A title bar with menus** — File, Edit, View, Format, Data, Help. Only what is still required
+   stays beside the slide; once it is chosen, the slide takes the full width. The marking switch, the
+   data date, Undo and Redo are never inside a menu.
+7. **A slide with hand items or chosen colours is saved as record format 6**, which LODESTAR 2.7 refuses
+   by name. Without either, the Excel export and the record are byte for byte what 2.7 writes, and the
+   PowerPoint and the PDF differ from 2.7's only in the two strengths of item 5.
 
 ## What changed in 2.7.0
 
@@ -374,7 +424,8 @@ check beside a task at 100 % complete — and shades the part of a task's bar do
 date, to whole days (the whole bar once the task is complete; a summary's bar never). A task is known
 by its **Unique ID**, and Compare matches two schedules by it: a schedule has no header to set up.
 
-**Driving slack.** With a `.mpp` in both slots of Compare, set a target task to see each task's
+**Driving slack.** With a `.mpp` in both slots of Compare, set a target task (**Data ▸ Driving
+slack…**) to see each task's
 driving slack: how far it can slip before it pushes the target task to the right. Driving slack is
 shown in working days to two decimals, rounded half away from zero, and never as −0.00 — the same
 figure as POLARIS²'s Path Analysis grid (ADR-0554). Against SSI's own trace log (3,181 rows in eleven
@@ -430,9 +481,34 @@ CUI marking by default — switch it with the button at the top when your list i
 In the PowerPoint and the PDF the marking at the top and bottom of every slide and page is set in
 **9-point** bold type (LODESTAR 2.6; it was 6 point).
 
-## Limits of 2.7
+## Limits of 2.8
 
 Known, and left for a later version:
+
+* **Hand items are on the Timeline only**, and one cannot be edited: remove it and add it again.
+  Swimlanes cannot be put in another order; a new one is drawn last.
+* **LODESTAR 2.7 can drop hand items without a word** — only from a 2.8 PowerPoint that has lost its
+  hidden record (some programs remove it when they save). With the record, 2.7 refuses the file by
+  name; 2.8 brings the items back either way.
+* **A slide title with an invisible control character can still break the PowerPoint** (it could in
+  2.7). A hand item's name with one is refused.
+* **In a window narrower than about 1,200 pixels the marking switch is out of view** (2.7 needed about
+  1,240). A zoomed-in browser or a scaled display can be that narrow. The two marking bars stay in
+  view. Widen the window, zoom out, or press **Ctrl+K**, which offers the same switch.
+* **A slide of hand items alone names them as its source** ("Source: Added by hand"), even with the
+  mark switched off: it has no file to name.
+* **The light edge around a label shows more** against the stronger band than it did in 2.7.
+* **On Compare, a dashed PRIOR outline that lies wholly under its CURRENT bar is hard to see**, as in the
+  PowerPoint and the PDF. The arrow and the CHANGE SUMMARY still say the move.
+* **A single item reads "1 items"** in the source line of the slide and the exports, as it always has.
+* **Gold is the lightest of the ten colours on a white slide** (about 3.2 to 1 against white; the others are
+  above 4 to 1). Pick another for a swimlane that has to stand out.
+* **With scripting switched off, a menu stays open** over the pane it opened until you click its name
+  again.
+* **The menus and panes were tried in headless Chromium** and by the operator on Windows; Firefox
+  and Safari were not tried.
+
+Known since 2.7:
 
 * **What pushed each task has no independent check yet.** Its per-link arithmetic matches SSI's
   own numbers, and an independent re-computation agrees task for task on 12 schedule pairs, but the
@@ -488,13 +564,12 @@ Known, and left for a later version:
 * **Two LODESTARs that share one temporary folder** (two computers using one network folder, say)
   must keep their clocks within 5 minutes of each other: one whose clock runs ahead can remove a
   `.mpp` copy the other is still converting.
-* **Not in 2.7:** a finish-variance column (Finish minus a date field you pick, in working days, as
-  MS Project's Finish Variance); adding a task or a milestone by hand, and swimlane colours you
-  choose; and the page rearranged under title-bar menus — the operator's other requests of
-  2026-12-18, left for build 3.
+* **Not in 2.8:** a finish-variance column (Finish minus a date field you pick, in working days, as MS
+  Project's Finish Variance). The operator asked for it on 2026-12-04 and put it off on 2026-12-05; it
+  is not one of the requests of 2026-12-18, and it gets a build of its own.
 
 ---
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.7.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.8.0.
