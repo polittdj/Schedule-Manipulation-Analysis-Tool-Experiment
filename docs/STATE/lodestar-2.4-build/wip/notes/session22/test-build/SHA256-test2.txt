@@ -1,0 +1,2 @@
+325d7fcf1dba00363bcdaee8d2fe25ddab34f33e1c24ce6c2b040fd270b00846  LODESTAR-2.8.0-test2.zip
+58add7ccb0ab7d0f20bcae44b0dec5657b444e1d0ba973cbaaa5b247e5d50a50  LODESTAR.pyz
