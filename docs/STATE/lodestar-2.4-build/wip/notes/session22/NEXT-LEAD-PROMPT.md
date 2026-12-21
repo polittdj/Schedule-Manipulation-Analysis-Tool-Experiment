@@ -108,3 +108,14 @@ Verbatim: "The swimlane colors don't carry accross the page the way they should 
 - Before deciding, render test 2's pyz and 2.7.0's on the same file and compare band pixels. If 2.8 differs from 2.7
   (e.g. the item-7 year-shade fix or the new `--lane-N` tokens), it is a regression and blocks nothing already merged
   only if found before the merge: decide with the operator whether 2.8.0 merges first.
+
+## Part D: show "Pushed by / Why" on the slide, PowerPoint and PDF, as an OPTION (2.8.1). Operator "yes", 2026-12-21
+- Today (2.7/2.8) Compare's "Pushed by (Unique ID)" and "Why" (`reports/schedule_push.py`, `onepager_compare.PUSH_HEADERS`)
+  appear only in the DATA drawer, the Excel export and the change log (ADR-0578), not on the slide, PowerPoint or PDF.
+- The operator asked (verbatim question, then "yes") for the OPTION to show which UID(s) caused a task to slip, or the
+  reason, e.g. a constraint date changed by hand, on the exported slide. Plan where it goes: likely the CHANGE SUMMARY
+  box lines (DESIGN-SYSTEM §7c: "how far an item moved is content of the CHANGE SUMMARY column", never a label beside a
+  shape). Also how it pages when the box overflows ("+N more"), and its default (off keeps 2.8 bytes identical).
+- It is a switch like the hand-mark: in the Format menu, recorded in format 6, and covered by undo.
+- The reason words are the module's own (`REASONS` / phrases), never new prose. Pin the default-off export bytes.
+- A restored Compare cannot show pushes (it holds no schedules; ADR-0578 §8 limit 6): the option says so there.
