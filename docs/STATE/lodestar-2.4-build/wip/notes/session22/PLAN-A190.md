@@ -191,3 +191,9 @@ A context or usage limit means a hand-off to a fresh lead with a written prompt.
 - py3.10 smoke runs of both test pyz files.
 - The operator's test checklists.
 - CI 27 of 27 on the final head.
+
+## Lead rulings during the build
+- **R-A190-1 (2026-12-21, on builder B2's STOP):** the "1 items" → "1 item" fix (brief B-B point 6) is DROPPED (option a). It was the lead's
+  own addition, not an operator request; the source line is frozen by ruling R-42 (`tests/web/test_onepager_source.py`,
+  "the exports have always written … not ours to make grammatical"), and changing it would move export bytes on one-item
+  lists in LODESTAR and Polaris². Disclosed in ADR-0580 / the README's limits instead.
