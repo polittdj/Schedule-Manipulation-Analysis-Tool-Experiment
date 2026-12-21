@@ -93,3 +93,14 @@ UNVERIFIED. Give copy-paste commands one step at a time. Run the session-token-g
 - 2.8.0 reading a record that names "White" or "Grey": decide refuse-by-name vs fall back to the default, and pin it.
 - Then a test build, the operator's PASS, a small ADR-0581, version 2.8.1 / 1.0.325, and installers last.
 ---
+
+## Part C: an open operator report (2026-12-21, after test 2's PASS). Diagnose before Part B.
+Verbatim: "The swimlane colors don't carry accross the page the way they should into the Gantt Chart."
+- A190 asked which page, which view, and whether the page, the PowerPoint or the PDF, with a screenshot. Read their answer.
+- Lead's hypothesis (UNVERIFIED): by design since 2.2, a lane's band across the chart is the hue at 7 % (screen
+  `.lss-band{fill-opacity:.07}`, export `tint(hue, 0.07)`), while the name block is 16 %. So the colour reads strongly
+  at the name and faintly across the Gantt. If that is the complaint, it is a CHANGE (band strength), not a 2.8
+  regression. It must keep the inside-bar ink at 4.5:1 and the bars at 3:1 on the band in all four views and in print.
+- Before deciding, render test 2's pyz and 2.7.0's on the same file and compare band pixels. If 2.8 differs from 2.7
+  (e.g. the item-7 year-shade fix or the new `--lane-N` tokens), it is a regression and blocks nothing already merged
+  only if found before the merge: decide with the operator whether 2.8.0 merges first.
