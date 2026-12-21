@@ -308,6 +308,7 @@ def _zero_plan() -> bytes:
     )
 
 
+@pytest.mark.usefixtures("tints_of_2_7")
 @pytest.mark.parametrize("case", ["Z1", "Z2", "Z3"])
 def test_a_schedule_with_nothing_new_to_draw_is_drawn_as_the_stage_c_head_drew_it(
     case: str,
