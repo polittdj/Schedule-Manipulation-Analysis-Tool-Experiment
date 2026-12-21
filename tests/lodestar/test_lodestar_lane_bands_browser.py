@@ -205,3 +205,42 @@ def test_mutation_the_year_shade_under_the_lanes_is_named(
     with _server(page, old=True) as port:
         wrong = _bands(browser, port, page, view, media=media)
     assert any("1 Jan 2027" in w for w in wrong), wrong
+
+
+_OUTLINES = r"""(kill) => {
+  const svg = document.querySelector('#lsSlide svg');
+  if (kill) svg.querySelectorAll('.lss-shape').forEach(e => e.classList.remove('lss-shape'));
+  const ground = getComputedStyle(svg.querySelector('rect.lss-bg')).fill;
+  const bars = [...svg.querySelectorAll('.lss-item')].filter(g => !g.classList.contains('is-risk'))
+    .map(g => g.querySelector('.lss-glyph')).filter(Boolean);
+  const bad = bars.map(b => getComputedStyle(b)).filter(
+    c => c.stroke !== ground || parseFloat(c.strokeWidth) !== 0.5).length;
+  return [bars.length, bad];
+}"""
+
+
+@pytest.mark.parametrize(("view", "media"), [*((v, "screen") for v in VIEWS), ("bright", "print")])
+@pytest.mark.parametrize("page", ["compare", "timeline"])
+def test_every_bar_and_milestone_is_outlined_in_the_slides_ground(
+    browser: Any, page: str, view: str, media: str
+) -> None:
+    """LODESTAR 2.8's 16 % band: each bar and milestone stands off it by a 0.5-pt outline in the
+    slide's own ground, as COMPUTED by the browser (a rule another rule overrides would pass a
+    reading of the sheet). The twin: the class taken off, every one of them is named."""
+    with _server(page) as port:
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        ctx.add_init_script(
+            f"try {{ localStorage.setItem('lodestar-view', '{view}');"
+            " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
+        )
+        tab = ctx.new_page()
+        try:
+            where = "/onepager" + ("-compare" if page == "compare" else "")
+            tab.goto(f"http://127.0.0.1:{port}{where}")
+            tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
+            tab.emulate_media(media=media)
+            bars, bad = tab.evaluate(_OUTLINES, False)
+            assert bars >= 3 and bad == 0, (bars, bad)
+            assert tab.evaluate(_OUTLINES, True) == [bars, bars]
+        finally:
+            ctx.close()

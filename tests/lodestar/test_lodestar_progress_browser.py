@@ -501,7 +501,7 @@ def _order_problems(L: dict[str, Any], got: list[dict[str, Any]]) -> list[str]:
         if p["progress_x"] is None:
             continue
         first = g["first"]
-        if first["cls"] != "lss-glyph" or not re.fullmatch(
+        if first["cls"] != "lss-glyph lss-shape" or not re.fullmatch(
             r"var\(--lane-\d{1,2}\)", str(first["fill"])
         ):
             out.append(f"{p['name']}: the first shape is {first['cls']!r} {first['fill']!r}")
@@ -515,7 +515,9 @@ def _order_problems(L: dict[str, Any], got: list[dict[str, Any]]) -> list[str]:
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_span_and_mark_grow_with_their_bar_and_the_bar_stays_first(browser: Any, kind: str) -> None:
-    """Span and mark carry the bar's ``lss-glyph`` class and its ``style`` (transform origin and
+    """(``lss-shape`` joined the bar's and the span's class in LODESTAR 2.8: the outline that sets
+    them off the stronger band.) Span and mark carry the bar's ``lss-glyph`` class and its
+    ``style`` (transform origin and
     delay: they grow WITH it on the reveal), come AFTER it (each item's FIRST ``.lss-glyph`` is
     the bar, in ``var(--lane-N)`` — the shape every other test and the sweeps read), and are
     aria-hidden."""
@@ -542,7 +544,8 @@ def test_mutation_a_span_painted_before_its_bar_is_named(browser: Any) -> None:
         got = _painted(page, L)
     problems = _order_problems(L, got)
     assert any(
-        p.startswith("Long two: the first shape is 'lss-glyph lss-done-span'") for p in problems
+        p.startswith("Long two: the first shape is 'lss-glyph lss-shape lss-done-span'")
+        for p in problems
     ), problems
 
 
