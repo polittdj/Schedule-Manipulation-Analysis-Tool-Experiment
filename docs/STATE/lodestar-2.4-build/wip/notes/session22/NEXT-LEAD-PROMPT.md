@@ -1,7 +1,7 @@
 # Kickoff for the next LODESTAR lead (A191): close out 2.8.0, then White/Grey (2.8.1)
 
 Written by lead A190 on 2026-12-21. The operator's weekly usage was at 94 %, so this session stopped before the close-out.
-**Start AFTER the weekly reset, Thursday 2026-12-24 05:00Z.** Use Opus 5.5, effort high. Start in plan mode for part B only.
+**The operator's weekly limit reset early (2026-12-21): start now.** Lead on Opus (5.6 if offered, else 5.5), effort high; Part A0's verifier on Fable 5.2. Start in plan mode for part B only.
 
 Paste this into a new session (repo polittdj/Schedule-Manipulation-Analysis-Tool-Experiment, NOT polittdj/LodeStar):
 
@@ -26,6 +26,19 @@ UNVERIFIED. Give copy-paste commands one step at a time. Run the session-token-g
 - `origin/main` is still `290c518`. If not, merge `main` in (merge commits only).
 - CI's only red on the build heads is `tests/installer/test_installers.py::test_embedded_wheel_is_in_lockstep_with_the_source_tree`.
   It is red by design until the wheel and installers are rebuilt. The PR comment says so.
+
+## Part A0 (FIRST, added 2026-12-21 after the operator's early weekly reset): the Fable re-verify A190 had to skip
+At 94 % usage A190 STOPPED the Opus re-verifier of verifier round 1's fixes (ruling R-A190-3) and ran only its own mutant
+check. With the reset, close that gap before Part A, under ADR-0564: the strongest available model verifies.
+- Run ONE Fable 5.2 re-verifier (effort high) on the frozen tree `88a683f7`, the tree the operator PASSED.
+  - Brief: `VERIFY-A190-round1.json` (V-A190-1..8), ruling R-A190-2, the fix diff `0b210d3c..6a2a02e3` (branch `b3-fix`,
+    merged as `88a683f7`).
+  - Check each fix as ruled. Re-run the mutants M1, M16 and M15 plus its own. Re-run the LAW 1 guards and the
+    default-state export byte pins.
+- Stopping rule: as in PLAN-A190 (constructed-only → disclosed; tracked or LAW 1 → reopens).
+- If it reopens anything, the fix changes the tested tree, so the operator needs a new test build and a PASS before
+  merging.
+- Record the result in ADR-0580 in place of R-A190-3's deviation.
 
 ## Part A: close out 2.8.0. The operator's PASS covers pyz `88a683f7`; do not change src/
 1. **ADR-0580** (LODESTAR 2.8.0, build 3 of 3). Follow ADR-0578's shape.
