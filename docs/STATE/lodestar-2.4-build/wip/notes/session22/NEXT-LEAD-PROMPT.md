@@ -80,9 +80,13 @@ UNVERIFIED. Give copy-paste commands one step at a time. Run the session-token-g
 
 ## Part B: White and Grey swimlane colours (2.8.1). Its own PR from main AFTER #766 merges. Plan mode first.
 - The operator's ask (test 2, line 6): "add White as a color for a swimlane as well as Grey."
-- **White is a trap.** A white bar on a white slide (Bright, print, PowerPoint, PDF) is invisible, which fails the
-  plan's 3:1 bar-on-ground floor. A190 asked the operator how White should look; their answer is in this chat or the
-  PR. If there is no answer, default to a WHITE BAR WITH A THIN DARK OUTLINE and a light grey band, and say so.
+- **CORRECTED by the operator (2026-12-21, verbatim):** "I am not asking for a white bar. I am asksing for for the option to
+  have the background of a swimlane be white." So White, and by the same reading Grey, are swimlane BACKGROUND (band)
+  options, NOT bar colours. Read it together with Part C: the operator expects a swimlane's colour to show ACROSS the
+  Gantt, behind the bars. Likely design (confirm in plan mode): per swimlane, a background choice (the lane's own tint as
+  today, White, or Grey), separate from the bar colour, which stays the lane's colour. Bars must keep ≥3:1 on a white or
+  grey band, and the inside-bar ink 4.5:1. Measure it.
+- The bar-colour reading below is superseded.
 - **Grey** (e.g. a slate near `6B7280`) needs ≥3:1 on every ground and ≥4.5:1 inside ink. Measure it; do not assume.
 - **Where it touches:**
   - `reports/pptx.py` `LANE_PALETTE` / `LANE_TONE` (positional defaults must NOT change: append, never insert);
