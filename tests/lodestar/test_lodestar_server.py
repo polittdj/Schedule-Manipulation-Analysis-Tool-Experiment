@@ -40,7 +40,7 @@ pages load LODESTAR's own files only (and the fonts its tokens sheet asks for, b
 ``/onepager`` is built by ``studio_page``; the Host and cross-site gates are pinned on the
 studio's ``/api`` routes as well as the forms; an over-cap upload posted by the studio's script
 (``Accept: application/json``) is answered as JSON; the From select is ``#lsFrom`` and a link
-change lands on ``#lsLinks``. The studio API itself is pinned in ``test_lodestar_studio_api.py``.
+change lands on ``#lsLinkForm``. The studio API itself is pinned in ``test_lodestar_studio_api.py``.
 """
 
 from __future__ import annotations
@@ -1822,8 +1822,9 @@ def test_every_export_lodestar_serves_is_lodestars_never_polaris(
 def test_links_are_drawn_on_the_deck_through_the_lodestar_routes(live: Live) -> None:
     """The operator's pair, added through LODESTAR's own route, is the deck's one link group.
     Re-aimed at LODESTAR 2.0's rail (ADR-0543): the From select is ``#lsFrom`` and a link change
-    lands on the rail's links block (``#lsLinks``). A deck group is matched by the EXACT prefix
-    ``Logic link:`` — each link's arrowhead is a group of its own ("Logic link arrowhead: …")."""
+    lands on the links pane's own form (``#lsLinkForm``, V-A190-4; was the list ``#lsLinks``). A
+    deck group is matched by the EXACT prefix ``Logic link:`` — each link's arrowhead is a group
+    of its own ("Logic link arrowhead: …")."""
     _load_both(live)
     page = request(live.port, "GET", "/onepager").text
     keys = _link_keys(page)
@@ -1833,8 +1834,10 @@ def test_links_are_drawn_on_the_deck_through_the_lodestar_routes(live: Live) -> 
         "/onepager/links",
         {"action": "add", "pred": keys[dr], "succ": keys[test], "kind": "SS"},
     )
-    assert (added.status, added.headers.get("location")) == (303, "/onepager#lsLinks")
-    assert "id=lsLinks" in request(live.port, "GET", "/onepager").text  # the landing exists
+    # RE-AIMED (V-A190-4): the landing is the links pane's own form, there with no link held
+    assert (added.status, added.headers.get("location")) == (303, "/onepager#lsLinkForm")
+    assert "id=lsLinkForm" in request(live.port, "GET", "/onepager").text  # the landing exists
+    assert "id=lsLinks" in request(live.port, "GET", "/onepager").text  # and the list it holds
     deck = request(live.port, "GET", "/export/pptx/onepager")
     links = [n for n in deck_shapes(deck.body) if n.startswith("Logic link:")]
     assert links == [f"Logic link: {dr} → {test} (SS)"]

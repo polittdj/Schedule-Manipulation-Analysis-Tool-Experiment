@@ -103,12 +103,12 @@ from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADD
 #:
 #: FORMAT 6 (LODESTAR 2.8, build 3) is an EXTENDED record: a record of one of the formats above —
 #: its ``base`` — plus what only 2.8 carries: the swimlane colours the analyst chose
-#: (``colours``: ``[swimlane name, colour name]`` pairs, item 11) and — once item 8 lands — the
-#: hand-added items, in a list slot of their own. It is written ONLY when one of those is used;
-#: otherwise the record is its base format, byte for byte (1, 2, 4 or 5), so every slide 2.7 could
-#: draw still opens there — and 2.7, which would silently drop an unknown key, refuses a format-6
-#: record by name instead (its sentence names the number). Inside a format-6 record every rule of
-#: the base format holds as it does in a record of that format.
+#: (``colours``: ``[swimlane name, colour name]`` pairs, item 11) and the items added by hand
+#: (``manual``, with the mark's switch ``manual_mark``, item 8). It is written ONLY when one of
+#: those is used; otherwise the record is its base format, byte for byte (1, 2, 4 or 5), so every
+#: slide 2.7 could draw still opens there — and 2.7, which would silently drop an unknown key,
+#: refuses a format-6 record by name instead (its sentence names the number). Inside a format-6
+#: record every rule of the base format holds as it does in a record of that format.
 FORMAT = 2
 SCHEDULE_FORMAT = 4
 PARTS_FORMAT = 5

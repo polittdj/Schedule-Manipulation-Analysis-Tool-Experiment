@@ -478,3 +478,54 @@ def test_render_with_scripting_off_a_landed_pane_is_in_view_under_both_marking_b
                 if len(marks) != 2 or not all(all(m) for m in marks):
                     problems.append(f"{ident} marks: {marks}")
     assert problems == [], problems
+
+
+#: The words the links pane writes — TYPED (a prefix of each).
+_SELF_LINK = "cannot be linked to itself"
+_REMOVED = "Removed the logic link"
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_with_scripting_off_a_refused_first_link_and_the_last_removal_land_in_the_shown_pane(
+    browser: Any, page: str
+) -> None:
+    """V-A190-4: with scripting off a logic-links form's 303 lands on an element that is ALWAYS
+    in the Logic links pane — so with NO link held, a refused first link (an item linked to
+    itself) and the removal of the LAST link land in a shown pane with their message shown
+    (``#lsLinksMsg``, the one place either is written). Seen red on the tree before the fix: the
+    landing named ``#lsLinks``, which exists only while a link is held — no pane shown, the
+    message hidden."""
+    shown = "i => { const n = document.getElementById(i); return !!n && n.checkVisibility(); }"
+    with _served() as live:
+        _load(live, "example")
+        with _page(browser, live, page, scripting=False) as tab:
+            ids = list(PANES[page])
+            tab.goto(f"http://127.0.0.1:{live.port}{_PATH[page]}#lsPaneLinks")
+            assert tab.evaluate("() => document.querySelectorAll('.ls-link').length") == 0
+            first = tab.evaluate(
+                "() => document.querySelector('#lsFrom option[value]:not([value=\"\"])').value"
+            )
+            second = tab.evaluate(
+                "() => document.querySelectorAll('#lsTo option[value]:not([value=\"\"])')[1].value"
+            )
+            # a refused FIRST link: an item linked to itself
+            tab.select_option("#lsFrom", first)
+            tab.select_option("#lsTo", first)
+            with tab.expect_navigation():
+                tab.click("#lsAddLink")
+            assert tab.evaluate(_SHOWN, ids) == ["lsPaneLinks"], tab.url
+            assert tab.evaluate(shown, "lsLinksMsg"), tab.url
+            assert _SELF_LINK in tab.inner_text("#lsLinksMsg")
+            # a valid link, then the removal of that LAST link with its own remove button
+            tab.select_option("#lsFrom", first)
+            tab.select_option("#lsTo", second)
+            with tab.expect_navigation():
+                tab.click("#lsAddLink")
+            assert tab.evaluate(_SHOWN, ids) == ["lsPaneLinks"], tab.url
+            assert tab.evaluate("() => document.querySelectorAll('.ls-link').length") == 1
+            with tab.expect_navigation():
+                tab.click(".ls-link form.ls-inline button[type=submit]")
+            assert tab.evaluate("() => document.querySelectorAll('.ls-link').length") == 0
+            assert tab.evaluate(_SHOWN, ids) == ["lsPaneLinks"], tab.url
+            assert tab.evaluate(shown, "lsLinksMsg"), tab.url
+            assert tab.inner_text("#lsLinksMsg").startswith(_REMOVED)

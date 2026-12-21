@@ -57,6 +57,9 @@ from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager_links import (
+    HAND_KEY_RE as HAND_KEY_RE,
+)
+from schedule_forensics.reports.onepager_links import (
     Anchor,
     Grid,
     Link,
@@ -713,10 +716,8 @@ HAND_LEGEND = "Added by hand (dashed outline)"
 #: The most items one Timeline holds by hand, and the longest name or new swimlane name typed.
 MAX_HAND = 50
 HAND_NAME_MAX = 120
-#: A hand item's key: ``m`` and a whole number from 1 — a form no other key takes: a list's and
-#: a schedule's keys are 16 lowercase hex digits (:func:`item_keys`, :func:`name_keys`), a part's
-#: ``s{ordinal}.`` and such a key (``web.lodestar_schedule.part_key``); ``m`` is no hex digit.
-HAND_KEY_RE = re.compile(r"m[1-9][0-9]*")
+#: A hand item's key, ``m`` and a whole number from 1 (:data:`~.onepager_links.HAND_KEY_RE`,
+#: imported above: stated where the links' re-bind reads it — this module imports that one).
 
 
 def hand_key(n: int) -> str:

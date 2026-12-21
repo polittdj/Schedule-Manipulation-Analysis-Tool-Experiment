@@ -276,10 +276,13 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     # the items added by hand (LODESTAR 2.8, item 8): the Timeline's alone — no Compare route
     "/onepager/manual": ("manual", "timeline"),
 }
-#: Where a form route lands after its redirect (the links block, as v1 did, for a link change;
-#: a schedule's driving-slack section for its target and switches; the swimlane colours' form).
+#: Where a form route lands after its redirect (the links pane's own form for a link change — an
+#: element the pane ALWAYS holds: the list of links, ``#lsLinks``, exists only while one is held,
+#: so a refused first link or the removal of the last one landed on nothing, its pane and message
+#: hidden with scripting off, V-A190-4; a schedule's driving-slack section for its target and
+#: switches; the swimlane colours' form).
 _LANDING = {
-    "links": "#lsLinks",
+    "links": "#lsLinkForm",
     "target": "#lsSlack",
     "slack": "#lsSlack",
     "colours": "#lsColours",

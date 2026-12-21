@@ -1135,7 +1135,7 @@ def test_with_scripting_off_the_pages_own_forms_do_the_whole_job(live: Live) -> 
         options["Alpha · Build (2/1/27 to 4/15/27)"],
     )
     got = _submit(live, links, pred=dr, succ=build)
-    assert (got.status, got.headers.get("location")) == (303, "/onepager#lsLinks")
+    assert (got.status, got.headers.get("location")) == (303, "/onepager#lsLinkForm")
     assert [(ln.pred, ln.succ, ln.kind) for ln in live.state.onepager_links] == [(dr, build, "FS")]
     page = request(live.port, "GET", "/onepager").text
     assert "id=lsLinks" in page and "Design Review → Build" in page

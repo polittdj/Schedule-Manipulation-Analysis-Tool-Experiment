@@ -860,6 +860,37 @@ def test_a_record_over_the_cap_is_refused_at_export() -> None:
     assert not isinstance(small, str)
 
 
+@pytest.mark.parametrize("extra", ["hand", "colour"])
+def test_a_format_6_record_over_the_cap_is_refused_at_export(extra: str) -> None:
+    """The format-6 twin of the test above (V-A190-3): a schedule's record that also carries an
+    item added by hand, or a swimlane colour (LODESTAR 2.8) — format 6, base 4 — is held to the
+    same cap, by its BASE: refused at export, by name, never written to be refused at restore.
+    (MUTANT M15: ``export_refusal`` reading the raw format — 6 is no schedule format, so the
+    record was written.)"""
+    live = _doc(_plan())
+    big = dataclasses.replace(
+        live,
+        items=(dataclasses.replace(live.items[0], lane="L" * 9_000_000), *live.items[1:]),
+        rows=(
+            live.rows[0],
+            (live.rows[1][0], ("L" * 9_000_000, *live.rows[1][1][1:])),
+            *live.rows[2:],
+        ),
+    )
+    st: Any = _timeline(big)
+    if extra == "hand":
+        st.onepager_manual = (sp.hand_item("m1", "By hand", "Added", "milestone", TODAY, TODAY),)
+        st.onepager_manual_mark = True
+    else:
+        st.onepager_lane_colours = ((op.colour_key(live.items[1].lane), 6),)
+    rec = sp.build_payload(st, "timeline", program=GEN)[sp.ROOT]
+    assert (rec["format"], rec["base"]) == (6, 4)
+    said = actions._record(st, "timeline", GEN)
+    assert isinstance(said, str), "the record was written"
+    assert said.startswith("the slide's record is ") and "bytes, more than the 8 MB" in said
+    assert actions._with_record(st, "timeline", TableSet("x", ()), None, GEN) == said
+
+
 @pytest.mark.parametrize("slide", ["timeline", "compare"])
 def test_each_export_says_the_cap_sentence_and_an_excel_lists_never_does(
     slide: str, monkeypatch: pytest.MonkeyPatch

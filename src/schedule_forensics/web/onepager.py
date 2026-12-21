@@ -882,7 +882,9 @@ def _onepager_body(st: SessionState, today: dt.date, prepared: dt.date | None = 
     # ``prepared`` whenever it is given — every route of both programs gives it, and gives the
     # computer's date — and, with no ``prepared``, the date this was given as ``today`` (the
     # data date, if that is what it was given)
-    source = timeline_source(view, today if prepared is None else prepared, PAGE_GENERATOR)
+    source = timeline_source(
+        view, today if prepared is None else prepared, PAGE_GENERATOR, mark=hand_mark(st)
+    )
     tools = _shell_tools(export_title="Export the parsed list (swimlane · item · dates) to Excel")
     data_btn = (
         '<button type=button data-sf-data aria-pressed=false aria-label="Show the parsed rows">'
