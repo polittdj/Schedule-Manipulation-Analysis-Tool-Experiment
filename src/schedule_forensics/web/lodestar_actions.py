@@ -49,7 +49,12 @@ from schedule_forensics.reports.onepager import (
 from schedule_forensics.reports.onepager_compare import same_slack_day
 from schedule_forensics.reports.onepager_links import rebind
 from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
-from schedule_forensics.reports.session_payload import MAX_COLOURS, hand_item, page_lanes
+from schedule_forensics.reports.session_payload import (
+    MAX_COLOURS,
+    NOT_XML_CHAR,
+    hand_item,
+    page_lanes,
+)
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_schedule
@@ -1103,16 +1108,12 @@ _HAND_LONG = f"An item's name is at most {HAND_NAME_MAX} characters. Nothing cha
 _HAND_KIND = "Say whether the item is a task or a milestone. Nothing changed."
 _HAND_LANE = "Choose a swimlane, or name a new one. Nothing changed."
 _HAND_LANE_LONG = f"A swimlane's name is at most {HAND_NAME_MAX} characters. Nothing changed."
-#: A character outside XML 1.0's ``Char`` production (``#x9 | #xA | #xD | [#x20-#xD7FF] |
-#: [#xE000-#xFFFD] | [#x10000-#x10FFFF]``): no slide, workbook or record part can carry it, so a
-#: name holding one is refused by name (V-A190-6, lead ruling R-A190-2) — never altered.
-_NOT_XML_CHAR = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
 def _not_xml(text: str, whose: str) -> str | None:
     """The refusal of ``text`` (a name ``whose`` says) when it holds a character XML 1.0 cannot
     carry — the FIRST such, by its code point — else ``None``."""
-    bad = _NOT_XML_CHAR.search(text)
+    bad = NOT_XML_CHAR.search(text)
     if bad is None:
         return None
     return (
@@ -1150,7 +1151,7 @@ def _manual(
     each read by the data date's own reader (:func:`~.onepager.parse_date`), and the swimlane:
     ``newlane`` (a new one, at most :data:`~.onepager.HAND_NAME_MAX` characters, drawn last) or
     ``lane`` (one the Timeline draws, by name) — a name or a new swimlane's name holding a
-    character XML 1.0 cannot carry is refused by name (:data:`_NOT_XML_CHAR`; V-A190-6). At most
+    character XML 1.0 cannot carry is refused by name (:data:`NOT_XML_CHAR`; V-A190-6). At most
     :data:`~.onepager.MAX_HAND`. The item is
     keyed ``m{n}`` (one more than the highest held), no Unique ID, ``Added by hand`` its file.
     ``action=remove`` takes ``key`` and drops that item AND every logic link naming it (it never

@@ -43,7 +43,7 @@ from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import lodestar_studio
 from schedule_forensics.web import onepager_actions as oa
 from schedule_forensics.web import onepager_common as oc
-from schedule_forensics.web.onepager import onepager_deck
+from schedule_forensics.web.onepager import onepager_deck, onepager_view
 from schedule_forensics.web.onepager_compare import onepager_compare_deck
 
 TODAY = dt.date(2026, 12, 20)
@@ -812,6 +812,10 @@ def _hand_rec(change: str) -> dict[str, Any]:
         rec["manual"] = []
     elif change == "date not text":
         entry["start"] = 20260501
+    elif change.startswith("name U+"):
+        entry["name"] = f"A{chr(int(change[7:], 16))}B"
+    elif change.startswith("lane U+"):
+        entry["lane"] = f"A{chr(int(change[7:], 16))}B"
     return rec
 
 
@@ -831,6 +835,16 @@ def _hand_rec(change: str) -> dict[str, Any]:
         ("on compare", "the record adds items by hand to a Compare slide"),
         ("empty", "the record's items added by hand are an empty list"),
         ("date not text", "an item added by hand in the record carries a date that is no date"),
+        # the restore door's twin of V-A190-6 (lead A191's Fable re-verify): a crafted record's JSON
+        # escapes carry what the form refuses — U+D800 left every page and export answering 500
+        *(
+            (f"{field} U+{code}", f"an item added by hand in the record {said} (U+{code})")
+            for code in ("0001", "001F", "FFFE", "D800")
+            for field, said in (
+                ("name", "has a name no export can carry"),
+                ("lane", "has a swimlane name no export can carry"),
+            )
+        ),
     ],
 )
 def test_a_hand_items_record_no_export_writes_is_refused_by_name(change: str, said: str) -> None:
@@ -838,6 +852,17 @@ def test_a_hand_items_record_no_export_writes_is_refused_by_name(change: str, sa
     with pytest.raises(sp.PayloadError) as err:
         sp.check_format(rec)
     assert str(err.value).startswith(said), str(err.value)
+
+
+def test_a_hand_item_outside_the_window_is_said_once_to_be_added_by_hand() -> None:
+    """The sentence naming a hand item the date window leaves off says "added by hand" ONCE: a hand
+    item has no file to name beside it (seen on the example list: "(5/1/31, added by hand, Added by
+    hand)" — on the page's notes and the Excel export's Notes)."""
+    st = example()
+    add(st, name="HANDZ", newlane="Z", start="2031-05-01")
+    act(st, "window", start="2026-01-01", end="2027-12-31")
+    _doc, omitted = onepager_view(st)
+    assert [o for o in omitted if "HANDZ" in o] == ["Z · HANDZ (5/1/31, added by hand)"]
 
 
 # ── the rail ──────────────────────────────────────────────────────────────────────────────────

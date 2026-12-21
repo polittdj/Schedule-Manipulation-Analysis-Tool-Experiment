@@ -5007,7 +5007,7 @@ def windowed_doc(doc: OnePagerDoc, window: Window | None) -> tuple[OnePagerDoc, 
     # may stand in two of them
     return replace(doc, items=tuple(kept)), [
         f"{i.lane} · {i.name} ({item_when(i)}, {said.where(i)}"
-        + (f", {i.file})" if i.file else ")")
+        + (f", {i.file})" if i.file and not i.manual else ")")
         for i in omitted
     ]
 

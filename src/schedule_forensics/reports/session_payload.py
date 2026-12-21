@@ -323,12 +323,20 @@ def extended(rec: Mapping[str, Any]) -> bool:
 EXTENDED_KEYS = ("colours", "manual", "manual_mark")
 
 
+#: A character outside XML 1.0's ``Char`` production (``#x9 | #xA | #xD | [#x20-#xD7FF] |
+#: [#xE000-#xFFFD] | [#x10000-#x10FFFF]``): no slide, workbook or record part can carry it, so a
+#: hand item's name or swimlane holding one is refused by name — by the form (V-A190-6, lead ruling
+#: R-A190-2) and by the restore door (:func:`hand_of`) — never altered.
+NOT_XML_CHAR = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
 def hand_of(rec: Mapping[str, Any]) -> tuple[tuple[OnePagerItem, ...], bool | None]:
     """The items added by hand a record carries (LODESTAR 2.8, item 8) and the switch of their
     mark — ``((), None)`` when it carries none — or :class:`PayloadError` naming what is wrong:
     a hand item on a Compare record, more than :data:`~.onepager.MAX_HAND`, an entry that is not
     ``{key, lane, name, shape, start, finish, manual}``, a key that is not ``m`` and a whole
-    number or is given twice, a blank or over-long name or swimlane, a shape that is neither
+    number or is given twice, a blank or over-long name or swimlane or one holding a character
+    no export can carry (:data:`NOT_XML_CHAR`), a shape that is neither
     ``task`` nor ``milestone``, a date that is no drawable day, a milestone on two days, a task
     finishing before it starts, an entry not MARKED as added by hand (``manual`` must be
     ``true``: the mark is the record's, whatever the slide drew), a mark switch that is not
@@ -366,6 +374,12 @@ def hand_of(rec: Mapping[str, Any]) -> tuple[tuple[OnePagerItem, ...], bool | No
             raise PayloadError(
                 "an item added by hand in the record has no swimlane, or a longer one"
             )
+        for text, whose in ((name, "name"), (lane, "swimlane name")):
+            if (bad := NOT_XML_CHAR.search(text)) is not None:
+                raise PayloadError(
+                    f"an item added by hand in the record has a {whose} no export can carry "
+                    f"(U+{ord(bad.group()):04X})"
+                )
         if shape not in ("task", "milestone"):
             raise PayloadError("an item added by hand in the record is neither task nor milestone")
         if not all(isinstance(entry[k], str) for k in ("start", "finish")):
