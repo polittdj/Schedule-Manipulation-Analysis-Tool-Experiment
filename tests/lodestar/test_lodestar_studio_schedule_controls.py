@@ -1236,8 +1236,11 @@ def test_the_page_only_names_are_not_printed(live: Live, scripting: bool) -> Non
         try:
             context = browser.new_context(java_script_enabled=scripting)
             tab = context.new_page()
-            tab.goto(f"http://127.0.0.1:{live.port}/onepager-compare")
-            tab.wait_for_selector("#lsSlack")
+            # PAGE RE-HOMED (LODESTAR 2.8, item 12): the cards (their left-out names) are Data ▸
+            # Excel columns, a pane — opened by its fragment, with scripting on or off. Was: the
+            # page with no fragment, waiting for the rail's #lsSlack
+            tab.goto(f"http://127.0.0.1:{live.port}/onepager-compare#lsPaneColumns")
+            tab.wait_for_selector("#lsPaneColumns")
             on_screen = tab.evaluate(probe)
             tab.emulate_media(media="print")
             printed = tab.evaluate(probe)

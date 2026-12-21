@@ -75,6 +75,7 @@ from typing import Any
 
 import pytest
 import test_lodestar_print_sheets_browser as ps
+from lodestar_menus_kit import reveal
 from lodestar_probe import request
 
 from schedule_forensics.lodestar.server import LodestarState
@@ -946,6 +947,8 @@ def _selection_at_print(browser: Any, name: str, patch: ps.Patch = ()) -> dict[s
         page.keyboard.press("Control+A")
         got: dict[str, Any] = {"ctrl_a": page.evaluate(_SELECTION_AT_PRINT)}
         if page.query_selector("#lsTitle"):
+            # PAGE RE-HOMED (item 12): Format ▸ Title… (was: the rail's, always shown)
+            reveal(page, "#lsTitle")
             page.fill("#lsTitle", "a typed slide title")
             got["title"] = page.evaluate(_TITLE_AT_PRINT)
         page.context.close()

@@ -130,6 +130,43 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-divider{width:1px;height:24px;background:var(--border);flex:none}
 .ls-view{flex:none;width:150px}
 
+/* the menu bar (LODESTAR 2.8, item 12; the studio's region `bar`): File · Edit · View · Format ·
+   Data · Help, each a <details> holding real controls (the compliance drawer's no-script
+   pattern), and the panes under it — hidden unless one is the :target or holds it (a 303 landing,
+   with scripting off) or the script opened it (.is-open, a dialog). The bar's stacking sits UNDER
+   the two marking bars (they are lifted above it), so an open menu or pane can never hide them,
+   and under every overlay (full screen 40, toasts 70, tour 75, palette 80) */
+.ls-bar{flex:none;position:relative;z-index:30;background:var(--bg-panel);border-bottom:1px solid var(--border-subtle)}
+.ls-bar:empty{display:none}
+.ls-root>.ls-mark-bar{position:relative;z-index:35}
+.ls-menubar{display:flex;align-items:stretch;gap:2px;height:30px;padding:0 12px}
+.ls-menu{position:relative;display:flex}
+.ls-menu-head{list-style:none;cursor:pointer;display:flex;align-items:center;padding:0 10px;border-radius:4px;font:500 13px var(--font-sans);color:var(--text-secondary);user-select:none}
+.ls-menu-head::-webkit-details-marker{display:none}
+.ls-menu-head:hover,.ls-menu[open]>.ls-menu-head{background:var(--surface-hover);color:var(--text-primary)}
+.ls-menu-list{position:absolute;z-index:2;top:100%;left:0;min-width:250px;display:flex;flex-direction:column;padding:4px;background:var(--surface-raised);border:1px solid var(--border-strong);border-radius:8px;box-shadow:var(--shadow-lg)}
+.ls-menu-form{display:contents}
+.ls-menu-item{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:6px 10px;border:0;border-radius:4px;background:none;text-align:left;text-decoration:none;white-space:nowrap;font:13px var(--font-sans);color:var(--text-primary);cursor:pointer}
+:where(.ls-app) a.ls-menu-item{color:var(--text-primary)}
+.ls-menu-item:hover,.ls-menu-item:focus-visible{background:var(--surface-hover)}
+.ls-menu-item:disabled{opacity:.45;cursor:not-allowed}
+.ls-panes{position:absolute;z-index:1;top:100%;left:0;right:0;height:0}
+/* an open menu draws OVER an open pane (a menu over a dialog, as on the desktop): measured — a
+   menu opened while a pane was open dropped its entries UNDER the pane, out of the pointer's reach */
+.ls-pane{display:none;position:absolute;top:6px;left:16px;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 200px);overflow:auto;background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:10px;box-shadow:var(--shadow-lg)}
+.ls-pane:target,.ls-pane:has(:target),.ls-pane.is-open{display:block}
+.ls-pane-close{position:absolute;top:10px;right:10px;z-index:1;display:inline-flex;padding:4px;border-radius:4px;color:var(--text-muted)}
+.ls-pane-close:hover{background:var(--surface-hover);color:var(--text-primary)}
+.ls-pane>.ls-sec{border-bottom:0;padding-right:40px}
+.ls-keys{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0;font-size:12px}
+.ls-keys dt{font:600 11px var(--font-mono);color:var(--text-secondary)}
+.ls-keys dd{margin:0;color:var(--text-muted)}
+/* the side panel holds only REQUIRED fields: once they are satisfied it is empty, and gone */
+.ls-rail:empty{display:none}
+@media print{
+  .ls-bar{display:none!important}
+}
+
 /* the credit strip */
 .ls-credit{flex:none;display:flex;align-items:center;gap:10px;padding:5px 16px;font-size:12px;color:var(--text-muted);background:var(--bg-panel);border-bottom:1px solid var(--border-subtle)}
 .ls-credit b{color:var(--text-secondary)}

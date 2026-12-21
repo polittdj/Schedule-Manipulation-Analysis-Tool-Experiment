@@ -1157,6 +1157,18 @@ TABLE: dict[str, str] = {
         "plain: 'Add an Excel column' — a schedule's field added to the Excel export (item 10)"
     ),
     "web.lodestar_studio._early_year_notices": HELPER,
+    # LODESTAR 2.8, item 12 (the menu bar): Data ▸ "Excel columns…" and its pane — the plan's
+    # menu table names it so ("Excel columns (added fields)"); item 10's words: a schedule's added
+    # fields are columns of the Excel export. ``lsPaneColumns`` is the pane's id, not a sentence
+    "web.lodestar_studio._columns_timeline": (
+        "plain: the Data menu's 'Excel columns' pane — a schedule's fields added to the export"
+    ),
+    "web.lodestar_studio._columns_compare": (
+        "plain: the Data menu's 'Excel columns' pane — a schedule's fields added to the export"
+    ),
+    "web.lodestar_studio.bar_region": (
+        "plain: the Data menu's 'Excel columns…' entry and its pane's id (item 12)"
+    ),
     # the lead's item-10 wording of the six-field line (A188, 2026-12-20): the cap's columns are
     # the Excel export's, where a schedule's added field goes — true of a schedule
     "web.lodestar_studio._SIX_SHOWN": (
@@ -1790,7 +1802,9 @@ def test_a_mixed_pair_names_each_side_in_its_own_words() -> None:
     assert "1 complete (column F or 100 %)" in got["layout"]["subtitle"]
     legend = [entry["label"] for entry in got["layout"]["legend"]]
     assert "Complete" in legend and not any("column" in label for label in legend), legend
-    rail = canon(got["regions"]["rail"])
+    # PAGE RE-HOMED (LODESTAR 2.8, item 12): both slots loaded, their forms are File ▸ Open's
+    # pane, in the menu bar. Was: canon(got["regions"]["rail"])
+    rail = canon(got["regions"]["bar"])
     assert "Loaded March.xlsx · 3 item(s) · Unique IDs in column B · column F: 1 complete." in rail
     assert "Loaded April.xml · a schedule · 9 item(s) by Unique ID · 1 at 100 % complete" in rail
     main = canon(got["regions"]["main"])
@@ -1927,8 +1941,12 @@ def test_a_list_slot_accepts_mpp_and_xml_and_the_other_slots_do_not() -> None:
     risk register stays a workbook, and Restore takes what LODESTAR exports."""
     s = Studio()
     try:
-        timeline = s.api("clear", page="timeline")["regions"]["rail"]
-        compare = s.api("clear", page="compare")["regions"]["rail"]
+        # PAGE RE-HOMED (LODESTAR 2.8, item 12): the side panel AND the menu bar (risks and
+        # restore are panes of the bar). Was: ["regions"]["rail"] alone
+        got = s.api("clear", page="timeline")["regions"]
+        timeline = got["rail"] + got["bar"]
+        got = s.api("clear", page="compare")["regions"]
+        compare = got["rail"] + got["bar"]
     finally:
         s.close()
 

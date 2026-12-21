@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 import test_lodestar_schedule_card as card
 import test_lodestar_studio_schedule_controls as cc
+from lodestar_menus_kit import pane, reveal
 from test_lodestar_studio_browser import _TEXT_SWEEP, VIEWS
 
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
@@ -135,6 +136,15 @@ def test_every_text_of_the_card_and_the_section_reaches_wcag_aa(browser: Any, vi
                 out, seen = page.evaluate(SWEEP)
                 failures += [f"{view} {build.__name__}: {x}" for x in out]
                 judged += seen
+                # PAGE RE-HOMED (item 12): a mapped schedule's card is Data ▸ Excel columns…
+                # and the target's section Data ▸ Driving slack… (was: both in the rail, swept
+                # with the page) — each pane swept open, as the analyst reads it
+                for ident in ("lsPaneSlack", "lsPaneColumns"):
+                    if page.query_selector(f"#{ident}"):
+                        pane(page, ident)
+                        out, seen = page.evaluate(SWEEP)
+                        failures += [f"{view} {build.__name__} {ident}: {x}" for x in out]
+                        judged += seen
     text = " ".join(judged)
     assert [s for s in ONLY_A_SCHEDULE if s not in text] == [], "the sweep judged no such state"
     assert failures == [], "\n".join(failures)
@@ -173,6 +183,7 @@ _BEFORE = """id => { const all = [...document.querySelectorAll(
 def _rings(page: Any) -> dict[str, str]:
     got = {}
     for ident, before in NEW_CONTROLS:
+        reveal(page, f"#{ident}")  # PAGE RE-HOMED (item 12): the picker is Data ▸ Driving slack…
         if before:
             page.focus(f"#{before}")
         else:

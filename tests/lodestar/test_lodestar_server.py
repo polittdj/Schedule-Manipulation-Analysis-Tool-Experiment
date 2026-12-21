@@ -380,19 +380,21 @@ def _kid_name(tag: str, cls: str, ident: str) -> str:
     named = {"header": "header", "footer": "status"}.get(tag)
     if named:
         return named
-    if cls in ("ls-credit", "ls-work"):
+    if cls in ("ls-credit", "ls-work", "ls-bar"):
         return cls.removeprefix("ls-")
     return f"overlay {ident}" if ident in _OVERLAYS else f"{tag}.{cls}#{ident}"
 
 
 def _frame_order_problems(text: str, marking: str) -> list[str]:
     """What is out of place in the frame: the top marking bar must be the root's FIRST child,
-    then the header, the credit strip, the work area, the status bar and the bottom marking bar —
-    after which only the overlay shells may follow; each bar carries its marking's fixed
-    colours inline."""
+    then the header, the menu bar (item 12), the credit strip, the work area, the status bar and
+    the bottom marking bar — after which only the overlay shells may follow; each bar carries its
+    marking's fixed colours inline."""
     shape = [_kid_name(*kid) for kid in _RootKids(text).kids]
     problems: list[str] = []
-    want = ["top bar", "header", "credit", "work", "status", "bottom bar"]
+    # LODESTAR 2.8, item 12: the menu bar (``#lsBar``, the studio's region ``bar``) right under the
+    # header. Was ["top bar", "header", "credit", "work", "status", "bottom bar"]
+    want = ["top bar", "header", "bar", "credit", "work", "status", "bottom bar"]
     if shape[: len(want)] != want:
         problems.append(f"order: {shape[: len(want)]} is not {want}")
     if [s for s in shape[len(want) :] if not s.startswith("overlay ")]:

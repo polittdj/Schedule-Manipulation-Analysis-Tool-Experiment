@@ -222,14 +222,15 @@ def test_the_same_choice_again_is_no_step() -> None:
 
 
 def test_the_rail_offers_one_list_per_swimlane_drawn_as_a_plain_form() -> None:
-    """ "2 · Shape the slide" holds ``form#lsColours`` posting to ``/onepager/colours`` (and
+    """Format ▸ Swimlane colours (a pane since item 12; was "2 · Shape the slide") holds
+    ``form#lsColours`` posting to ``/onepager/colours`` (and
     Compare's to ``/onepager-compare/colours``): per swimlane drawn, its name whole in a hidden
     field and a list of the ten colours after "Default (<its place's colour>)", the chosen one
     selected; an Apply button for no script and a Default colours button. The form route maps to
     the ``colours`` action and lands on the form."""
     st = example()
     act(st, "colours", lane1="Dallas", colour1="Rose")
-    rail = lodestar_studio.rail_region(
+    rail = lodestar_studio.bar_region(  # PAGE RE-HOMED (item 12): a pane. Was: rail_region
         st, lodestar_studio.timeline_model(st, TODAY, TODAY), st.history
     )
     form = re.search(

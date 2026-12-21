@@ -167,7 +167,10 @@ def test_the_empty_studio_explains_the_six_columns_and_offers_layouts_without_le
     main = _state(LodestarState(), "timeline")["regions"]["main"]
     assert "What the Excel list holds" in main
     assert "<b>B</b> the task's <b>Unique ID</b>" in main and "<b>F</b> complete" in main
-    rail = _state(LodestarState(), "compare")["regions"]["rail"]
+    # PAGE RE-HOMED (LODESTAR 2.8, item 12): an empty Compare's two slots stay in the side panel
+    # (required); the controls are read from the panel AND the menu bar. Was: ["rail"] alone
+    regions = _state(LodestarState(), "compare")["regions"]
+    rail = regions["rail"] + regions["bar"]
     options = re.findall(r'<option value="(auto|start-finish|date-status)"[^>]*>([^<]*)<', rail)
     assert len(options) == 6  # the two slots' layout choice
     for _value, label in options:
@@ -362,13 +365,15 @@ def test_the_studio_says_how_the_lists_were_matched_in_each_mode() -> None:
     neither = _notices(_state(_pair(_five(PRIOR6), _five(CURRENT6)), "compare"))["matching"]
     assert neither["text"].startswith("By swimlane and name: neither list has a Unique ID column")
     # the slots say which list carries the column
-    rail = _state(_pair(_five(PRIOR6), CURRENT6), "compare")["regions"]["rail"]
+    # PAGE RE-HOMED (item 12): both slots loaded, their forms are in File ▸ Open (the bar's pane).
+    # Was: ["regions"]["rail"]
+    rail = _state(_pair(_five(PRIOR6), CURRENT6), "compare")["regions"]["bar"]
     info = [_text(x) for x in re.findall(r"<div class=ls-slot-info[^>]*>(.*?)</div>", rail)]
     assert info == [
         "Loaded prior.xlsx · 6 item(s) · no status column.",
         "Loaded current.xlsx · 6 item(s) · Unique IDs in column B · column F: 1 complete.",
     ]
-    card = _state(_list(), "timeline")["regions"]["rail"]
+    card = _state(_list(), "timeline")["regions"]["bar"]  # item 12: File ▸ Open. Was: ["rail"]
     assert "6 items · 3 swimlanes · Unique IDs in column B" in card
 
 
@@ -514,7 +519,7 @@ def test_the_rails_link_picker_never_cuts_the_swimlanes_name(page: str) -> None:
         (LONG_LANE, 2, "Ship", "7/15/2027", "7/15/2027", ""),
     )
     st = _list(rows) if page == "timeline" else _pair(rows, rows)
-    rail = _state(st, page)["regions"]["rail"]
+    rail = _state(st, page)["regions"]["bar"]  # item 12: Edit ▸ Logic links. Was: ["rail"]
     options = [
         html.unescape(t) for t in re.findall(r'<option value="[0-9a-f]{16}"[^>]*>([^<]*)<', rail)
     ]
@@ -535,7 +540,8 @@ def _lodestar_corpus() -> dict[str, str]:
             ("loaded", _pair() if page == "compare" else _list()),
         ):
             regions = _state(st, page)["regions"]
-            out[f"{page}/{name}"] = _text(regions["main"] + regions["rail"])
+            # PAGE RE-HOMED (item 12): + the menu bar (the restore pane). Was: main + rail
+            out[f"{page}/{name}"] = _text(regions["main"] + regions["rail"] + regions["bar"])
     out["config"] = str(studio.studio_config())
     return out
 

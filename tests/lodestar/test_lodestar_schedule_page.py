@@ -1473,7 +1473,8 @@ def _marks_everywhere(s: Server, page: str) -> int:
     # the state answer's MARKUP is its regions (the page's script puts them in as HTML); its
     # other strings are data the script sets as text (judged in the browser's DOM, item 8)
     regions = json.loads(_get(s, f"/api/state?page={page}").body)["regions"]
-    assert set(regions) == {"main", "rail"}, set(regions)
+    # LODESTAR 2.8, item 12 (P9): the menu bar is the third region. Was {"main", "rail"}
+    assert set(regions) == {"main", "rail", "bar"}, set(regions)
     for markup in regions.values():
         got, _n = _marks(markup)
         assert got == [], got

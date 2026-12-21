@@ -357,8 +357,18 @@ run `sh lodestar.sh` (Linux) and read `lodestar/README.md`. It is built from the
 Polaris² runs, so both programs draw the same slide from the same list; after changing any of
 them, rebuild it with `python tools/lodestar/build_lodestar.py` (a test fails until you do).
 Since **LODESTAR 2.0** (ADR-0543) it is a studio of its own rather than a copy of the Polaris²
-pages: a side panel with the list, the shape, the links and the exports; the slide redrawn in place
-on every change (no reload); **Undo / Redo** of the last 60 changes with a session log naming each;
+pages: since **LODESTAR 2.8** a menu bar under the header — **File** (open, add another schedule,
+the example, restore a slide, clear, the PowerPoint / Excel / PDF exports, print, quit), **Edit**
+(undo, redo, add a task or milestone by hand and remove those, logic links), **View** (the four
+views, full screen, the DATA table, the change history and the session log), **Format** (the title,
+the date window, the swimlane colours, the "added by hand" mark), **Data** (Excel columns, risks;
+on Compare the swap and driving slack) and **Help** (the tour, the Show me demonstrations, the
+keyboard shortcuts, the handling & export-control drawer) — whose entries that need input open a
+pane under the bar (Esc closes it); a side panel that holds only what is still required — the file
+(PRIOR and CURRENT on Compare) and the example while nothing is drawn, a schedule's swimlane field
+and include flag while they are not chosen — and is gone once they are, so the slide takes the
+full width (before 2.8 the side panel held the list, the shape, the links and the exports); the
+slide redrawn in place on every change (no reload); **Undo / Redo** of the last 60 changes with a session log naming each;
 a **Ctrl+K** command palette; a seven-step **Tour** and **Show me** demonstrations that run on a
 copy and change nothing; a data-date **slider** whose red line moves as you drag; drag one item
 onto another to link them; a DATA drawer, full-screen and **Print** (since LODESTAR 2.5 each slide

@@ -612,13 +612,13 @@ def test_the_rail_offers_plain_forms_on_the_timeline_only() -> None:
     remove, "Remove all", and the mark's switch — on the Timeline, even an empty one; none on
     Compare."""
     st = LodestarState()
-    empty = lodestar_studio.rail_region(
+    empty = lodestar_studio.bar_region(  # PAGE RE-HOMED (item 12): a pane. Was: rail_region
         st, lodestar_studio.page_model(st, "timeline", TODAY, TODAY), st.history
     )
     assert '<form action="/onepager/manual" method=post class=ls-form id=lsManual>' in empty
     st = example()
     add(st, lane="Dallas")
-    rail = lodestar_studio.rail_region(
+    rail = lodestar_studio.bar_region(  # PAGE RE-HOMED (item 12): a pane. Was: rail_region
         st, lodestar_studio.page_model(st, "timeline", TODAY, TODAY), st.history
     )
     hand = re.search(r"<section class=ls-sec id=lsHand>.*?</section>", rail, re.S)
@@ -639,7 +639,7 @@ def test_the_rail_offers_plain_forms_on_the_timeline_only() -> None:
     ):
         assert needle in body, needle
     act(st, "example", "compare")
-    pair = lodestar_studio.rail_region(
+    pair = lodestar_studio.bar_region(  # PAGE RE-HOMED (item 12): a pane. Was: rail_region
         st, lodestar_studio.page_model(st, "compare", TODAY, TODAY), st.history
     )
     assert "lsHand" not in pair and "/manual" not in pair
