@@ -139,3 +139,15 @@ Verbatim: "The swimlane colors don't carry accross the page the way they should 
     lead cannot verify that.
 - **Ask first:** whether the name is a trademark-clean choice is the operator's or their organisation's call, not the
   lead's.
+- **Added 2026-12-21 (operator, verbatim):** "the image marco logo image that i uploaded should be digitally recreated and have
+  some animation added to it as well. Make it high resolution but keep the overall vibe."
+  - Recreate it as a clean vector (SVG): high resolution at any size, same character, colours and feel. Do NOT trace the
+    JPEG pixel by pixel. Derive the .ico, .icns and .png from the SVG, with a simplified small-size variant for 16/32 px.
+  - Animation must follow DESIGN-SYSTEM §7c / LODESTAR rules:
+    - CSS or SVG only, vendored, no remote asset, no new runtime dependency;
+    - `prefers-reduced-motion` stills it completely;
+    - never on the exported slide, the PowerPoint, the PDF or print;
+    - never over the CUI marking.
+  - Suitable motions: a blink, the compass needle swinging, the pointing arm or antennae bobbing. Put them on the launch
+    page and the brand mark, not on the working page where it would distract.
+  - Show the operator a rendered preview, still and animated, for approval before wiring it in.
