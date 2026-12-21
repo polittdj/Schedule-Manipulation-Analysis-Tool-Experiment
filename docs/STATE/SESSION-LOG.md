@@ -21753,3 +21753,22 @@ commit, not a rebase. The resolution:
   tracked pair.
 - **Tests and fixtures only:** `ssi_uid152_allpreds/case.json` and `test_schedule_push_ssi152.py` (3 tests; 2 fail by
   name with `_delay` mutated). ADR-0554 and ADR-0578 carry amendment blocks. No `src/` change.
+
+## 2026-12-21 — LODESTAR 2.8.0, build 3 of 3: tasks and milestones added by hand, swimlane colours, a title bar with menus (ADR-0580; latest ADR-0580) · v1.0.324
+
+- **Lead A190 (Opus 5.5 high; Fable at 100 %, operator).** Plan approved 2026-12-20; 7 of 11 QC-3 premises fell and 1 fell in part.
+  Builders A11 and A8 (items 11 and 8, record format 6), test 1 PASS, builders B1 and B2 (item 12), one integrator (8,006
+  export pairs identical to 2.7.0, 0 unclassified, 32 of 32 teeth), one Opus verifier (8 findings, all fixed; rulings R-A190-1..3), test 2
+  PASS, 11 of 11 lines. At 94 % weekly usage it stopped the re-verifier and handed over.
+- **Lead A191 (Opus 5.6 high), after the operator's early weekly reset.**
+  - Part A0: one Fable 5.2 re-verifier (effort high) on the frozen tree the operator passed (`88a683f7`).
+    All eight fixes hold; 8 new findings, 7 closed and 1 disclosed (VERIFY-A191-fable.json).
+  - The operator chose "Fix the bands first" and approved the picture: band 7 % to 16 %, name block 16 % to 28 %, page, PowerPoint and PDF. Proof: the
+    761-case population with the old tints put back is byte-identical (2,283 files). One Opus re-verifier: 6 findings, 5 fixed, 1 accepted.
+  - Test 3 (`f70ee61`): **PASS, 7 of 7 lines (2026-12-21).**
+  - The operator's band report diagnosed by pixels, 2.7.0 against test 2: full width and 7 % in both; fainter in test 2 in the three dark
+    views only (ADR-0580 §3).
+  - Finish variance's label corrected in the README, HANDOFF and ADR-0578 §12 (their ruling 16, deferred 2026-12-05).
+  - New operator requests recorded: one .exe that installs everything (Part F).
+- **Close-out:** ADR-0580, LODESTAR 2.8.0, pyproject 1.0.324, the README's 2.8 sections, USER-GUIDE (2.7 and 2.8), the wheel and nine
+  installers rebuilt last (`tests/installer` 76 passed).

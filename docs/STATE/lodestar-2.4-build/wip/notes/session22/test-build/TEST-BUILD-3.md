@@ -32,4 +32,4 @@ Unzipped clean, Python 3.10.20: smoke1 (20 of 20) and smoke3 (4 of 4; the same s
 intake, a hand item surviving a re-map; the slide looked at in all four views. Not tried on Windows, Edge or real PowerPoint.
 
 ## Result (the operator)
-Waiting.
+2026-12-21, per line: 1 PASS · 2 PASS · 3 PASS · 4 PASS · 5 PASS · 6 PASS · 7 PASS. The PASS covers the pyz of `f70ee61` (zip sha256 `7d9568bb…`).

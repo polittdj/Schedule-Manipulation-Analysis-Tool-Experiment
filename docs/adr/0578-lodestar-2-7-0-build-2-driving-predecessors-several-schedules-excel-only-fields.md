@@ -295,3 +295,7 @@ Three fix and re-verify rounds followed (Opus each):
   - the operator's Task Path check.
 - **Build 3** (requests 8, 11 and 12: manual tasks and milestones, swimlane colours, title-bar menus; plus the
   finish-variance column the README lists as not in 2.7) is a UI stage under `docs/DESIGN-SYSTEM.md`.
+
+> **AMENDED 2026-12-21 by ADR-0580.** Finish variance is NOT one of the requests of 2026-12-18 and was not in build 3. It is the operator's
+> ruling 16 of 2026-12-04, which they deferred on 2026-12-05 (`docs/STATE/lodestar-2.4-build/wip/notes/session7/S7-lead.md:133`). It gets a
+> numbers build of its own.

@@ -435,6 +435,31 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-21 — A PASS does not see what got fainter; and "nothing disclosed" is not "nothing changed"
+
+* **"Screen matches export" quietly dimmed the dark views.** Item 11 replaced bright screen hues with the exports' darker ones, and every
+  check asked whether a LANE's own colour reached 3:1 on its ground. Nobody asked about what is DERIVED from it: the band across
+  the chart is the same hue at 7 %, so it went to about half its old visibility in Dark. The operator saw something was off
+  before any agent did. **Lesson:** when a base colour changes, measure every tint made from it (band, name block, badge), old
+  against new, not only the colour.
+* **A label repeated in three documents was wrong in all three.** "Finish variance is one of the 12-18 requests" stood in the README, the
+  handoff and an ADR, each copied from the last. The source (the operator's words, `S7-lead.md:133`) took one grep.
+  **Lesson:** a scope claim is testimony too; cite the message it came from, not the document that repeats it.
+* **A probe's first picture was of the tour, not the product.** The band probe's first run sampled pixels under the auto-tour's
+  dimming and off the bottom of the window, and its numbers looked plausible. **Lesson:** open the screenshot
+  before believing the pixel table.
+* **A known-red check is a useful lock.** The stale-wheel test stays red until the installers are rebuilt, so a half-written close-out
+  cannot be merged seconds after green (it happened four times). Rebuild and push the installers in the same push as the
+  finished documents.
+* **"Keep the old digest, patch the new constant back" proves the cause and hides the regression.** It is a fine proof that two numbers are the only
+  change. As a standing test it goes green for a writer with the OLD numbers typed in: five of six call sites survived 1,735 tests.
+  **Lesson:** every such fixture needs a partner that reads the new value out of the real artifact.
+* **Two opacities stacked are not the number in the sheet.** `.28` painted over a `.16` band is seen at 39.5 %, and a test comparing the sheet's number
+  with the exports' constant passed. **Lesson:** when the claim is "the page shows what the export shows", compare pixels with fills.
+* **A pipe hides an exit code.** `ruff check . | tail -1 && git commit` committed and pushed a lint error twice. **Lesson:** gate on the command, then
+  shorten the output.
+* **An inherited contrast figure was wrong by a quarter** (Gold on white 2.50, really 3.25) and had reached the README before anyone recomputed it.
+
 ### 2026-12-20 (c) — An oracle file is only as good as its pairing; check which version of the schedule it was run on before you read its numbers
 
 * **Nine mismatches against SSI were a pairing error, not a math error.** The June export was run on a version of

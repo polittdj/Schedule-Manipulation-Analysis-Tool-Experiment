@@ -1,3 +1,6 @@
+> **Status, 2026-12-21 (lead A191):** Parts A0, A and C are DONE in LODESTAR 2.8.0 (ADR-0580, PR #766). The next lead starts at **Part B**, with
+> **Part D** and the section "Added by A191 for 2.8.1", as LODESTAR 2.8.1; then Part E, then Part F, each a build of its own.
+
 # Kickoff for the next LODESTAR lead (A191): close out 2.8.0, then White/Grey (2.8.1)
 
 Written by lead A190 on 2026-12-21. The operator's weekly usage was at 94 %, so this session stopped before the close-out.
