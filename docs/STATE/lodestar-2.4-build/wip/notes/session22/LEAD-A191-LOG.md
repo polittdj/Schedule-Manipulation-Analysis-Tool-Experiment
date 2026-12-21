@@ -25,3 +25,4 @@
   - Seen on the mock-up: the labels' white halo shows more on a stronger band. To judge in the build.
   - Cost: export bytes MOVE (a default session is no longer byte-identical to 2.7.0), so the integrator's proof must be redone with one named
     class, "band tint", and the byte pins re-pinned once.
+- OPERATOR approved the picture (verbatim): "Build these bands". 16 % / 28 %, screen, PowerPoint and PDF.

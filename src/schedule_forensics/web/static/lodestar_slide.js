@@ -153,7 +153,7 @@
   function finishedPart(g, clip, id, p, box, hue, origin) {
     var px = p.progress_x;
     if (px === null || px === undefined) return;
-    g.appendChild(clipped(clip, id, box, p.x0, px, { fill: "var(--lane-" + hue + "-done)", class: "lss-glyph lss-done-span", style: origin }));
+    g.appendChild(clipped(clip, id, box, p.x0, px, { fill: "var(--lane-" + hue + "-done)", class: "lss-glyph lss-shape lss-done-span", style: origin }));
     if (px < p.x1) g.appendChild(clipped(clip, id + "-m", box, Math.max(p.x0, px - 1), px, { class: "lss-glyph lss-done-mark", style: origin }));
   }
 
@@ -362,12 +362,12 @@
         var origin = "transform-origin:" + p.x0 + "px " + p.y + "px;--d:" + (p.lane * 70 + 60) + "ms";
         if (risk) g.appendChild(el("polygon", { points: triangle(p.x0, p.y, (p.ms || L.ms) / 2), class: "lss-glyph lss-risk " + riskClass(p), style: origin }));
         else if (p.milestone) {
-          g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), fill: c, class: "lss-glyph", style: origin }));
+          g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), fill: c, class: "lss-glyph lss-shape", style: origin }));
           // an item ADDED BY HAND, its mark on (LODESTAR 2.8, item 8): a dashed outline over it
           if (p.dashed) g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), class: "lss-hand", style: origin }));
         } else {
           var box = { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2 };
-          g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, fill: c, class: "lss-glyph", style: origin }));
+          g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, fill: c, class: "lss-glyph lss-shape", style: origin }));
           finishedPart(g, clip, sid + "-" + i, p, box, laneHue(L, p.lane), origin);
           if (p.dashed) g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, class: "lss-hand", style: origin }));
         }

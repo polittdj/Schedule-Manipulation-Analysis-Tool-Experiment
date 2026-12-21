@@ -88,6 +88,7 @@ from schedule_forensics.reports.pptx import (
     _TODAY,
     _WHITE,
     _YEAR_SHADE,
+    BAND_TINT,
     FOOT_PT,
     LANE_PALETTE,
     LANE_TONE,
@@ -95,6 +96,7 @@ from schedule_forensics.reports.pptx import (
     MARKING_BOX_H,
     MARKING_PT,
     MARKING_TOP_Y,
+    NAME_TINT,
     PRODUCT,
     RISK_COLORS,
     caption_box,
@@ -870,7 +872,7 @@ def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -
 
 
 def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
-    """The swimlane bands: the 7 % tint across the chart, the 16 % name block, the solid edge,
+    """The swimlane bands: the 16 % tint across the chart, the 28 % name block, the solid edge,
     the wrapped name."""
     col_w = lay.lane_col_x1 - lay.lane_col_x0
     for lane in lay.lanes:
@@ -881,11 +883,16 @@ def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
             lane.y0,
             lay.x1 - lay.lane_col_x0,
             h,
-            tint(hue, 0.07),
+            tint(hue, BAND_TINT),
             name=f"Lane: {lane.name}",
         )
         pg.shape(
-            lay.lane_col_x0, lane.y0, col_w, h, tint(hue, 0.16), name=f"Lane label: {lane.name}"
+            lay.lane_col_x0,
+            lane.y0,
+            col_w,
+            h,
+            tint(hue, NAME_TINT),
+            name=f"Lane label: {lane.name}",
         )
         pg.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
         pg.text(

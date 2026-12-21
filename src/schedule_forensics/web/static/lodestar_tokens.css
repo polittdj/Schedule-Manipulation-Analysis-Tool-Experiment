@@ -181,20 +181,20 @@
      page paints what the PowerPoint and the PDF paint. Bright and print carry the palette's
      exact hex. The dark views (this one, High contrast and Console) carry a LIGHTER SHADE of the
      same hue — the hue mixed toward white by the least whole percent k (0 where the hue already
-     does) that reaches 3:1 (WCAG 2.1 1.4.11) against the view's slide ground, its 7 % lane band
+     does) that reaches 3:1 (WCAG 2.1 1.4.11) against the view's slide ground, its 16 % lane band
      and its void, with an inside ink of 4.5:1: per channel (c * (100 - k) + 255 * k + 50) // 100.
      A mix toward white keeps the hue's HSV hue. --lane-N-contrast is G19's highest-contrast ink
      of the three candidates; --lane-N-done is THE TONE RULE of the --viz-N-done tokens,
      (13 * hue + 7 * pole + 10) // 20 — in Bright and print exactly the exporters' LANE_TONE.
      Recomputed per hue and view by tests/lodestar/test_lodestar_lane_tokens.py. */
-  --lane-1: #3D67A1;
+  --lane-1: #456EA5;
   --lane-2: #C55A11;
   --lane-3: #3A7D44;
-  --lane-4: #864EA6;
+  --lane-4: #8B56AA;
   --lane-5: #B8860B;
   --lane-6: #1F8A8A;
-  --lane-7: #A8435D;
-  --lane-8: #586E33;
+  --lane-7: #AB4B64;
+  --lane-8: #5F743B;
   --lane-9: #4A6FA5;
   --lane-10: #8C6D46;
   --lane-1-contrast: #FFFFFF;
@@ -207,14 +207,14 @@
   --lane-8-contrast: #FFFFFF;
   --lane-9-contrast: #FFFFFF;
   --lane-10-contrast: #FFFFFF;
-  --lane-1-done: #284369;
+  --lane-1-done: #2D486B;
   --lane-2-done: #D99464;
   --lane-3-done: #26512C;
-  --lane-4-done: #57336C;
+  --lane-4-done: #5A386F;
   --lane-5-done: #D1B060;
   --lane-6-done: #6DB3B3;
-  --lane-7-done: #6D2C3C;
-  --lane-8-done: #394821;
+  --lane-7-done: #6F3141;
+  --lane-8-done: #3E4B26;
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
 
@@ -425,13 +425,13 @@
   --viz-6-done: #FFA9A9;
 
   /* the swimlane colours (2.8, item 11): the palette's lighter shades for this ground */
-  --lane-1: #34619D;
+  --lane-1: #38649F;
   --lane-2: #C55A11;
   --lane-3: #3A7D44;
-  --lane-4: #7F45A1;
+  --lane-4: #834BA4;
   --lane-5: #B8860B;
   --lane-6: #1F8A8A;
-  --lane-7: #A33954;
+  --lane-7: #A63F5A;
   --lane-8: #556B2F;
   --lane-9: #4A6FA5;
   --lane-10: #8C6D46;
@@ -445,13 +445,13 @@
   --lane-8-contrast: #FFFFFF;
   --lane-9-contrast: #FFFFFF;
   --lane-10-contrast: #FFFFFF;
-  --lane-1-done: #223F66;
+  --lane-1-done: #244167;
   --lane-2-done: #D99464;
   --lane-3-done: #26512C;
-  --lane-4-done: #532D69;
+  --lane-4-done: #55316B;
   --lane-5-done: #D1B060;
   --lane-6-done: #6DB3B3;
-  --lane-7-done: #6A2537;
+  --lane-7-done: #6C293B;
   --lane-8-done: #37461F;
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
@@ -532,14 +532,14 @@
   --viz-6-done: #FFA1A1;
 
   /* the swimlane colours (2.8, item 11): the palette's lighter shades for this ground */
-  --lane-1: #38649F;
+  --lane-1: #416BA3;
   --lane-2: #C65C13;
   --lane-3: #3A7D44;
-  --lane-4: #834BA4;
+  --lane-4: #8750A7;
   --lane-5: #B8860B;
   --lane-6: #1F8A8A;
-  --lane-7: #A63F5A;
-  --lane-8: #556B2F;
+  --lane-7: #A9455F;
+  --lane-8: #5A6F35;
   --lane-9: #4A6FA5;
   --lane-10: #8C6D46;
   --lane-1-contrast: #FFFFFF;
@@ -552,14 +552,14 @@
   --lane-8-contrast: #FFFFFF;
   --lane-9-contrast: #FFFFFF;
   --lane-10-contrast: #FFFFFF;
-  --lane-1-done: #244167;
+  --lane-1-done: #2A466A;
   --lane-2-done: #DA9566;
   --lane-3-done: #26512C;
-  --lane-4-done: #55316B;
+  --lane-4-done: #58346D;
   --lane-5-done: #D1B060;
   --lane-6-done: #6DB3B3;
-  --lane-7-done: #6C293B;
-  --lane-8-done: #37461F;
+  --lane-7-done: #6E2D3E;
+  --lane-8-done: #3B4822;
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
 

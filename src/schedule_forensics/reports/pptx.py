@@ -225,8 +225,14 @@ _DATASTORE_ITEM_ID = "{5B0E7A7C-3F1D-4C7A-9E2B-6D1A2C3E4F50}"
 _XML_FORBIDDEN_RE = re.compile("[^\x09\x0a\x0d\x20-퟿-�\U00010000-\U0010ffff]")
 
 
+#: How much of a swimlane's hue its band across the chart keeps, and its name block. One pair for
+#: the PowerPoint, the PDF and LODESTAR's page (``.lss-band`` / ``.lss-namebg``). It was 7 % and
+#: 16 % until the operator's report of 2026-12-21 that the colours did not carry across the chart.
+BAND_TINT, NAME_TINT = 0.16, 0.28
+
+
 def tint(hex6: str, keep: float) -> str:
-    """Mix a colour toward white, keeping ``keep`` of the hue (``0.07`` is a lane band)."""
+    """Mix a colour toward white, keeping ``keep`` of the hue (:data:`BAND_TINT`)."""
     channels = (int(hex6[i : i + 2], 16) for i in (0, 2, 4))
     return "".join(f"{round(255 - (255 - c) * keep):02X}" for c in channels)
 
@@ -1698,11 +1704,16 @@ def _timeline_slide(
             lane.y0,
             lay.x1 - lay.lane_col_x0,
             h,
-            tint(hue, 0.07),
+            tint(hue, BAND_TINT),
             name=f"Lane: {lane.name}",
         )
         s.shape(
-            lay.lane_col_x0, lane.y0, col_w, h, tint(hue, 0.16), name=f"Lane label: {lane.name}"
+            lay.lane_col_x0,
+            lane.y0,
+            col_w,
+            h,
+            tint(hue, NAME_TINT),
+            name=f"Lane label: {lane.name}",
         )
         s.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
         _lane_name(s, lay, lane)
@@ -1970,11 +1981,16 @@ def _compare_slide(
             lane.y0,
             lay.x1 - lay.lane_col_x0,
             h,
-            tint(hue, 0.07),
+            tint(hue, BAND_TINT),
             name=f"Lane: {lane.name}",
         )
         s.shape(
-            lay.lane_col_x0, lane.y0, col_w, h, tint(hue, 0.16), name=f"Lane label: {lane.name}"
+            lay.lane_col_x0,
+            lane.y0,
+            col_w,
+            h,
+            tint(hue, NAME_TINT),
+            name=f"Lane label: {lane.name}",
         )
         s.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
         _lane_name(s, lay, lane)

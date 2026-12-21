@@ -31,6 +31,7 @@ from collections.abc import Mapping, Sequence
 
 import pytest
 
+from schedule_forensics.reports import pdf, pptx
 from schedule_forensics.reports.pptx import LANE_PALETTE, LANE_TONE
 from web.test_onepager_bar_ink import (
     AA,
@@ -60,7 +61,11 @@ DARK = ("lodestar:dark", "lodestar:contrast", "lodestar:console")
 EXACT = ("lodestar:bright", "lodestar:print")
 #: WCAG 2.1 1.4.11: a bar is a graphic, seen at 3:1 against what it is drawn on.
 GRAPHIC = 3.0
-BAND = 0.07  # a swimlane's band: its hue at 7 % over the slide (lodestar_studio.css .lss-band)
+#: a swimlane's band: its hue at 16 % over the slide (lodestar_studio.css .lss-band). Was 7 % until
+#: the operator's report of 2026-12-21 ("The swimlane colors don't carry accross the page"); the
+#: name block's is 28 % (was 16 %). TYPED here: ``test_the_band_strengths…`` holds the exports and
+#: the sheet to them.
+BAND, NAME_BLOCK = 0.16, 0.28
 
 
 def _views(css: str | None = None) -> dict[str, list[dict[str, str]]]:
@@ -79,7 +84,7 @@ def _toward_white(c: Colour, k: int) -> Colour:
 
 
 def _grounds(chain: Sequence[Mapping[str, str]], hue: Colour) -> float:
-    """The LOWEST ratio of ``hue`` against the view's slide ground, its lane band (the hue at 7 %
+    """The LOWEST ratio of ``hue`` against the view's slide ground, its lane band (the hue at 16 %
     over that ground) and its void."""
     ground = _colour(_value("--bg-panel", chain))
     void = _colour(_value("--bg-void", chain))
@@ -232,6 +237,41 @@ def test_the_painter_paints_lane_tokens_from_the_colour_index() -> None:
     assert "var LANES = 10;" in js
 
 
+def band_strengths(css: str) -> tuple[float, float]:
+    """The studio sheet's opacity of a swimlane's band and of its name block."""
+    found = [
+        re.findall(rf"\.{c}\{{fill-opacity:([.0-9]+)\}}", css) for c in ("lss-band", "lss-namebg")
+    ]
+    assert [len(f) for f in found] == [1, 1], found
+    return float(found[0][0]), float(found[1][0])
+
+
+def test_the_band_strengths_are_the_same_on_the_page_and_in_the_exports() -> None:
+    """The operator approved 16 % across the chart and 28 % behind the name (2026-12-21): one pair
+    of numbers, on the page, in the PowerPoint and in the PDF (the PDF writer imports the pair)."""
+    css = (STATIC / "lodestar_studio.css").read_text(encoding="utf-8")
+    assert band_strengths(css) == (BAND, NAME_BLOCK) == (pptx.BAND_TINT, pptx.NAME_TINT)
+    assert (pdf.BAND_TINT, pdf.NAME_TINT) == (BAND, NAME_BLOCK)
+    # the mutation twin: the page left at 2.7's strengths is named
+    old = css.replace(".lss-band{fill-opacity:.16}", ".lss-band{fill-opacity:.07}")
+    assert old != css and band_strengths(old) != (BAND, NAME_BLOCK)
+
+
+def test_in_bright_and_print_every_bar_is_seen_against_its_outline() -> None:
+    """Bright and print keep the exports' exact hues, so Gold is 2.76:1 on its own 16 % band. Every
+    bar and milestone is outlined in the slide's ground (``--bg-panel``; the exports outline them in
+    white), and the outline is what the bar stands against: 3:1 there, for all ten."""
+    css = (STATIC / "lodestar_studio.css").read_text(encoding="utf-8")
+    assert re.search(r"\.lss-item \.lss-shape\{stroke:var\(--bg-panel\);stroke-width:\.5\}", css)
+    views = _views()
+    seen = {
+        f"{view}-{n}": ratio(hue, _colour(_value("--bg-panel", views[view])))
+        for view, n, hue, _i, _t in lanes(views)
+        if view in EXACT
+    }
+    assert min(seen.values()) >= GRAPHIC and len(seen) == 20, seen
+
+
 # ── mutation twins (in memory) ───────────────────────────────────────────────────────────────
 
 
@@ -244,7 +284,7 @@ def _replaced(css: str, block: str, token: str, value: str) -> str:
 
 def test_mutation_bright_painting_a_dark_views_shade_is_named() -> None:
     css = CSS.read_text(encoding="utf-8")
-    twin = _replaced(css, '[data-theme="bright"]', "--lane-1", "#3D67A1")
+    twin = _replaced(css, '[data-theme="bright"]', "--lane-1", "#456EA5")
     assert not_the_export(_views(twin)) == {"lodestar:bright-1"}
 
 
@@ -261,7 +301,7 @@ def test_mutation_the_dark_view_painting_the_export_hue_is_named() -> None:
 def test_mutation_a_shade_lighter_than_it_need_be_is_named() -> None:
     """One whole percent past the least: the floors still hold, the method names it."""
     css = CSS.read_text(encoding="utf-8")
-    shade = _hex(_toward_white(_hexc(LANE_PALETTE[0]), 8))
+    shade = _hex(_toward_white(_hexc(LANE_PALETTE[0]), 12))
     views = _views(_replaced(css, ":root {\n  /* ---- Base ramp", "--lane-1", shade))
     assert unseen_bars(views) == {} and not_the_shade(views) == {"lodestar:dark-1"}
 

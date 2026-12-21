@@ -12,8 +12,8 @@ and no longer runs under the lanes.
 
 THE ORACLE is independent of the painter: the screen's own pixels (a screenshot) sampled left and
 right of each 1-January line inside every lane, and the lane's expected colour worked out here by
-hand — the lane's hue at the band's 7 % over the slide's ground (both read back as computed
-colours), alpha-composited in Python. Every view (bright, dark, contrast, console), both pages,
+hand — the lane's hue at the band's 16 % (7 % until 2.8) over the slide's ground (both read back as
+computed colours), alpha-composited in Python. Every view (bright, dark, contrast, console), both pages,
 and the print media. ``test_mutation_*`` serves the painter as it was (in memory, never on disk)
 and asserts the same check goes red by name.
 """
@@ -38,8 +38,9 @@ from web.browser_chrome import chrome_kwargs
 
 TODAY = dt.date(2026, 12, 18)
 VIEWS = ("bright", "dark", "contrast", "console")
-#: the band's opacity (``.lss-band{fill-opacity:.07}``) — the exports' ``tint(hue, 0.07)``
-BAND = 0.07
+#: the band's opacity (``.lss-band{fill-opacity:.16}``) — the exports' ``tint(hue, BAND_TINT)``
+#: (was 0.07 until the operator's report of 2026-12-21, LODESTAR 2.8)
+BAND = 0.16
 #: the painter as it was on 4dc85376: the year rect ran from the year row to the last swimlane
 NEW_YEAR = "height: Math.max(0, (L.lanes_y0 === undefined ? L.lanes_y1 : L.lanes_y0) - L.year_y0)"
 OLD_YEAR = "height: L.lanes_y1 - L.year_y0"
@@ -182,7 +183,7 @@ def _bands(browser: Any, port: int, page: str, view: str, *, media: str = "scree
 @pytest.mark.parametrize("page", ["compare", "timeline"])
 def test_a_swimlane_is_one_colour_across_every_year(browser: Any, page: str, view: str) -> None:
     """Every lane, left and right of every 1 January and mid-way through every year: the lane's
-    hue at 7 % over the slide's ground — the colour it has today over an unshaded year — and the
+    hue at 16 % over the slide's ground — the colour it has over an unshaded year — and the
     header strip still shades alternate years (where the PDF shades them)."""
     with _server(page) as port:
         assert _bands(browser, port, page, view) == []

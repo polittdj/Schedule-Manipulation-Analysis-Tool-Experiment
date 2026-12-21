@@ -413,8 +413,13 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-month-label{fill:var(--text-muted);font-family:var(--font-mono)}
 .lss-rule{stroke:var(--axis-line);stroke-width:.6}
 .lss-sum-head{fill:var(--text-muted);font-family:var(--font-mono);font-size:5.5px;letter-spacing:.6px}
-.lss-band{fill-opacity:.07}
-.lss-namebg{fill-opacity:.16}
+/* the operator's report of 2026-12-21: the colour did not carry across the chart (was .07 and .16);
+   the exports' BAND_TINT and NAME_TINT (reports/pptx.py) */
+.lss-band{fill-opacity:.16}
+.lss-namebg{fill-opacity:.28}
+/* a bar and a milestone stand out of the band by an outline in the slide's ground — the exports'
+   0.5-pt white outline: Gold is 2.76:1 on its own band and 3.25:1 against the outline */
+.lss-item .lss-shape{stroke:var(--bg-panel);stroke-width:.5}
 .lss-lane-line{stroke:var(--border-subtle);stroke-width:.5}
 .lss-lane-name{fill:var(--text-primary);font-family:var(--font-sans);font-weight:600}
 .lss-sum-bg{fill-opacity:.12}
