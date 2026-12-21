@@ -1108,7 +1108,9 @@ _X2_CODE: dict[str, tuple[tuple[str, ...], dict[str, str], str]] = {
         {
             "doc": "doc, _omitted = onepager_view(st)",
             "made": _X2_MADE,
-            "source": "source = timeline_source(doc, made, generator)",
+            # LODESTAR 2.8 (lead ruling R-A190-2 on V-A190-5): the session's added-by-hand
+            # switch rides along — still ONE direct call, on the session's own view
+            "source": "source = timeline_source(doc, made, generator, mark=hand_mark(st))",
         },
         "render_onepager_deck_pptx",
     ),
@@ -1117,7 +1119,9 @@ _X2_CODE: dict[str, tuple[tuple[str, ...], dict[str, str], str]] = {
         {
             "doc": "doc, _omitted = onepager_view(st)",
             "made": _X2_MADE,
-            "source": "source = timeline_source(doc, made, generator)",
+            # LODESTAR 2.8 (lead ruling R-A190-2 on V-A190-5): the session's added-by-hand
+            # switch rides along — still ONE direct call, on the session's own view
+            "source": "source = timeline_source(doc, made, generator, mark=hand_mark(st))",
         },
         "render_onepager_deck_pdf",
     ),
@@ -1169,11 +1173,13 @@ _X2_CODE: dict[str, tuple[tuple[str, ...], dict[str, str], str]] = {
 _X2_HOMES: dict[str, dict[str, Any]] = {
     "render_onepager_deck_pptx": {
         "timeline_source": common,
+        "hand_mark": common,
         "onepager_view": page_timeline,
         "render_onepager_deck_pptx": x2_pptx,
     },
     "render_onepager_deck_pdf": {
         "timeline_source": common,
+        "hand_mark": common,
         "onepager_view": page_timeline,
         "render_onepager_deck_pdf": x2_pdf,
     },
