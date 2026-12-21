@@ -118,7 +118,8 @@ No POLARIS² page, export or number moved (761-case population: 3,869 pairs iden
 3. **Hand items: Timeline only, no edit.** No swimlane re-ordering.
 4. **A control character in the slide Title** still makes a malformed PowerPoint, as in 2.7.0. Backlog.
 5. **With scripting off a menu stays open** over the pane it opened until its name is clicked.
-6. **Bright and print use the export's hues as they are:** Gold is 2.50:1 on white, Teal 3.18, Orange 3.32.
+6. **Bright and print use the export's hues as they are.** Gold is the lightest, 3.25:1 on white; the other nine are 4.15 or more
+   (**lead re-ran**; builder A's notes say 2.50, 3.18 and 3.32 for Gold, Teal and Orange, which is wrong).
 7. **In Dark, High contrast and Console a swimlane's band across the chart is fainter than in 2.7.0** (found by lead A191 while
    diagnosing the operator's report of 2026-12-21, "The swimlane colors don't carry accross the page the way they should into
    the Gantt Chart"). The band runs the full width at the same 7 % in both, but 2.8's hues are darker there: on the

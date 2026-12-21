@@ -489,8 +489,8 @@ Known, and left for a later version:
 * **A slide title with an invisible control character can still break the PowerPoint** (it could in
   2.7). A hand item's name with one is refused.
 * **A single item reads "1 items"** in the source line of the slide and the exports, as it always has.
-* **On a white slide three of the export's colours are light**: Gold, and to a lesser degree Teal and
-  Orange. Pick another for a swimlane that has to stand out.
+* **Gold is the lightest of the ten colours on a white slide** (about 3.2 to 1 against white; the others are
+  above 4 to 1). Pick another for a swimlane that has to stand out.
 * **With scripting switched off, a menu stays open** over the pane it opened until you click its name
   again.
 * **The menus and panes were tried in headless Chromium** and by the operator on Windows; Firefox

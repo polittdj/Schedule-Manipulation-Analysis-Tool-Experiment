@@ -1,0 +1,27 @@
+import sys; sys.path[:0]=['tests/lodestar','tests','.']
+import importlib.util
+import tests.lodestar.test_lodestar_lane_tokens as t
+V=t._views()
+def col(tok,ch): return t._colour(t._value(tok,ch))
+BANDS=(.07,.10,.12,.14,.16,.18,.20,.25,.30)
+print("view      strength  bar:band(min,lane)  primary muted fail warn pass secondary | lanes<3")
+for v,ch in V.items():
+    g=col('--bg-panel',ch)
+    for b in BANDS:
+        rows=[]
+        for n in range(1,11):
+            h=col(f'--lane-{n}',ch); band=t._over((h[0],h[1],h[2],b),g)
+            rows.append((t.ratio(h,band),n,*[t.ratio(col(k,ch),band) for k in('--text-primary','--text-muted','--status-fail','--status-warn','--status-pass','--text-secondary')]))
+        m=min(rows); print(f"{v[9:]:9}{b:5.2f}   {m[0]:.2f} L{m[1]:<2} ",*[f"{min(r[i] for r in rows):6.2f}" for i in range(2,8)],' |',[r[1] for r in rows if r[0]<3])
+# dark views: least whole-% lighter shade that keeps 3:1 at each band strength
+print("dark shades k per lane")
+for v in t.DARK:
+    ch=V[v]; g=col('--bg-panel',ch); void=col('--bg-void',ch)
+    for b in BANDS:
+        ks=[]
+        for n in range(1,11):
+            for k in range(101):
+                s=t._toward_white(t._hexc(t.LANE_PALETTE[n-1]),k)
+                if min(t.ratio(s,g),t.ratio(s,void),t.ratio(s,t._over((s[0],s[1],s[2],b),g)))>=3 and t._best_ink(v,ch,s)>=t.AA: ks.append(k);break
+            else: ks.append(None)
+        print(v[9:],b,ks)
