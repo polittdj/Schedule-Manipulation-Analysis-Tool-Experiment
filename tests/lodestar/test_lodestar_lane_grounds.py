@@ -218,6 +218,10 @@ def test_a_background_follows_its_swimlane_by_name_onto_a_reordered_list_and_the
     assert grounds(st) == {"Crew Life": "White", "Flight Manifests": "", "Dallas": ""}
     act(st, "example", "compare")
     assert grounds(st, "compare")["Crew Life"] == "White"
+    # ...and a change of it is drawn: a deck is never served from the cache for another choice
+    act(st, "colours", "compare", lane1="Crew Life", ground1="Grey")
+    assert grounds(st, "compare")["Crew Life"] == "Grey"
+    act(st, "colours", "compare", lane1="Crew Life", ground1="White")
     # the old one-page seams of both pages read the same choice
     lay, cmp_lay = onepager_layout(st, TODAY), onepager_compare_layout(st, TODAY)
     assert lay is not None and cmp_lay is not None
