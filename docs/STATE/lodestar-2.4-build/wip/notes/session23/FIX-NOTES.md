@@ -9,8 +9,9 @@ Scratch: /tmp/claude-0/s/044530189803/scratchpad/fix/ (geo.py, toast.py, same2.p
     at 360 px wide even at 720; three messages at once covered the top bar under about 300 px. The notice is now z 32 (over the menu bar's 30, under the marking bars' 35)
     and scrolls; the messages stop under the top bar at 450 px high and less.
   - NOT changed: the command palette, the full-screen slide and the tour dim the whole frame, the bars included, as in 2.8.0 (their z is over 35 by design).
-  - Screens at 1301 and 1440 px (450, 720, 900 high), the launch page (seven sizes) and print-media screens: the same pixels as 206dad03, scripting on and off. The stopped page: the
-    same bytes. The printed pages rasterised: the same (a first comparison differed only by the minute in the source line).
+  - Against 206dad03, scripting on and off, 55 comparisons, 0 differ (same3.py): screens at 1301 and 1440 px (450 to 900 high), the launch page at seven sizes, the print
+    media on screen, twelve printed PDFs rasterised, the stopped page's bytes. Two false alarms on the way: a probe that printed with the SCREEN media forced (no user's
+    print does; a sticky bar lands mid-sheet there), and one screenshot taken under load that a repeat did not show.
 - **F5.** The short form is `not traced: the date of its {detail} constraint or its start`.
 - **F6.** The record's two rules are `_check_carries` and `_check_push_pair`; `check_format` and `restore_payload` both call them, so the Title meets the record's own sentences.
   A Title whose colours are an EMPTY list (a format 6 that carries nothing) is still accepted, as in 2.8.0: the ruling is on 2.8.1's two rules.
