@@ -107,6 +107,13 @@ WITHOUT_GROUNDS = """() => {
     row.replaceWith(...row.childNodes);
   });
   return [lists.map(s => s.id), before - all()]; }"""
+#: ...and Compare's one new entry in the Format menu ("Pushed by / Why"), the same way: its form,
+#: the field it posts and its button — how many entries, and how many elements went with them.
+WITHOUT_PUSH = """() => {
+  const all = () => document.querySelectorAll('body *').length, before = all();
+  const forms = [...document.querySelectorAll('#lsBar form[action="/onepager-compare/push"]')];
+  forms.forEach(f => f.remove());
+  return [forms.length, before - all()]; }"""
 PAINTED = (
     "(sel) => [...document.querySelectorAll(sel + ' [data-key]')]"
     ".map(g => g.getAttribute('data-key'))"
@@ -173,6 +180,8 @@ def test_one_slide_has_no_pager_and_the_old_dom(browser: Any, path: str) -> None
         s.page.wait_for_timeout(300)
         named = s.page.evaluate(WITHOUT_GROUNDS)
         assert named == [["lsGround1", "lsGround2", "lsGround3"], 33], named
+        pushed = s.page.evaluate(WITHOUT_PUSH)
+        assert pushed == ([1, 3] if path == "/onepager-compare" else [0, 0]), pushed
         got = s.page.evaluate(CENSUS)
         assert sb._state(s.page)["pages"] is None
     ids = hashlib.sha256(json.dumps(got["ids"]).encode()).hexdigest()[:16]

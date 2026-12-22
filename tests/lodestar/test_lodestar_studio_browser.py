@@ -262,9 +262,10 @@ def test_mutation_a_studio_that_lets_forms_post_navigates(browser: Any, tmp_path
             # ``parts`` (remove a schedule from a Timeline of several)
             # MOVED BY NAME again (LODESTAR 2.8, item 11): ``colours`` (the swimlane colours)
             # and again (item 8): ``manual`` (the items added by hand)
+            # and again (LODESTAR 2.8.1): ``push`` (Compare's "Pushed by / Why" switch)
             "var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, "
             "example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, "
-            "manual: 1 };",
+            "manual: 1, push: 1 };",
             "var API = {};",
         )
     }

@@ -797,8 +797,8 @@ def test_a_schedule_session_with_scripting_on_is_one_page_load(
 #: swimlane colours), which stays live here too. And again (item 8): ``manual`` (the items added
 #: by hand), live here too.
 _NO_SCHEDULE_VERBS = (
-    "risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, manual: 1 };",
-    "risks: 1, parts: 1, colours: 1, manual: 1 };",
+    "risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, manual: 1, push: 1 };",
+    "risks: 1, parts: 1, colours: 1, manual: 1, push: 1 };",
 )
 
 
