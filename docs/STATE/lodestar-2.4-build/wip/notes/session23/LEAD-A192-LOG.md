@@ -1,0 +1,28 @@
+# Lead A192 log (LODESTAR 2.8.1), started 2026-12-22
+- `main`'s own CI for `932d0e8e` (run 50927098039): red. 23 jobs passed, `lodestar on Python 3.10 (macos-latest)` was cancelled with 0 steps
+  ("not acquired by Runner"), `check` skipped for it. Re-run once, 2026-12-22, under the operator's standing OK of 2026-12-04.
+- Plan: PLAN-A192.md, approved by the operator (ExitPlanMode). Three Opus attackers first: PLAN-ATTACK-A192.txt.
+- Fable's week: "Under 60 %" (the operator's answer, 2026-12-22). Verifier = Fable 5.2, effort high.
+- Pictures shown before any build (scripts beside this file). The operator (verbatim): "Build with light grey".
+
+## Rulings (R-A192-N) — the builders follow these
+1. **Grey is the neutral `E2E2E2`** in Bright, print, PowerPoint and PDF; White is `FFFFFF`. On the page White paints NO band and Grey is an
+   alpha over the ground (black .1137 over white is E2E2E2 exactly), so the month and year lines still show. Dark views: White = the slide's
+   ground; Grey = Dark `181E29`, High contrast `121212`, Console `101B1D` as SEEN (each lane hue stays at 3:1 or more).
+2. **The whole swimlane** takes the background: band, name block and Compare's CHANGE SUMMARY box. The 3-pt edge, the bars and the legend
+   chips keep the swimlane's colour.
+3. **Divider** in the exports: a hairline (`_LINE`) in the 2-pt gap under a White lane whose next lane is White or that is the last one; it
+   runs to the chart's right edge (on Compare to the summary's). The page shows the same.
+4. **Pushed by / Why, ON:** every slipped line the box shows carries its reason; other changes may move into "+N more", whose count stays
+   exact. Per box: full sentences when all of them fit at 4.5 pt or more with nothing left to the log; else short forms.
+5. **Words.** `; pushed by UID 22, 23` (with `(logic added)` as today), never a bare number: "+21 cal d; pushed by 15" reads as days. "UID" and the
+   first number never part at a line's end. One short form per reason, beside `reason_sentence`, from that sentence's own words; a
+   constraint's short form is its `detail` phrase.
+6. **A Compare that holds no two schedules** (restored, let go, or a list in it): the boxes are the OFF boxes; one note says why.
+   The record carries the switch only, never the traced text.
+7. **Format 7** is written only when a background is on THIS page or `push` applies (Compare, both sides schedules, switch on). One helper
+   decides the number after every key is in. The Title's alt text names format 7 so a later program can refuse it.
+8. **Clear** keeps backgrounds, as it keeps colours. "Default" clears both. A restored page takes its own file's backgrounds; a
+   restored Compare sets the switch to its file's value (absent = off); a restored Timeline leaves it alone.
+9. **One verifier (Fable), with a Fable re-verify**, on the operator's instruction: a deviation from ADR-0564's second verifier, for ADR-0581.
+10. No pinned digest changes. The new lane key is named in `ADDED_2_8_1_LANES` and stripped by name.

@@ -1,0 +1,44 @@
+exec(open('/tmp/claude-0/s/044530189803/scratchpad/render.py').read())
+import datetime as dt, glob
+from playwright.sync_api import sync_playwright
+from schedule_forensics.web import onepager_compare as wc
+CELLS={}; FORM=['off']
+def short(w):
+    for a,b in (('A summary task','a summary task'),('A leveling delay','a leveling delay'),('Logic through a summary','logic through a summary'),('Out of sequence','out of sequence'),('Its own duration or progress','its own duration or progress'),('No predecessor','no predecessor'),('Not driven','not driven by its predecessors'),('An inactive','an inactive task'),('Not traced','not traced')):
+        if w.startswith(a): return b
+    return w.removeprefix('A constraint: it carries a ').rstrip('.')
+o_line,o_box=oc.summary_line,oc._summary_box
+def line(r):
+    t=o_line(r); c=CELLS.get(r.uid)
+    if FORM[0]=='off' or r.status!=oc.SLIPPED or not c: return t
+    return t+(f'; pushed by UID {c[0]}' if c[0] else '; '+(c[1][0].lower()+c[1][1:].rstrip('.') if FORM[0]=='full' else short(c[1])))
+oc.summary_line=line
+def box(*a,**k):
+    if FORM[0]!='on': return o_box(*a,**k)
+    FORM[0]='full'; b=o_box(*a,**k)
+    if b.pt<4.5 or any('in the change log' in x for x in b.lines): FORM[0]='short'; b=o_box(*a,**k)
+    FORM[0]='on'; return b
+oc._summary_box=box
+wc._cached_compare_deck=lambda st,today,prepared=None: wc._onepager_compare_deck(wc.snapshot(st),today,today if prepared is None else prepared)
+def count(deck):
+    n=0;seen=set()
+    for p in deck.pages:
+        for x in p.summaries:
+            i=p.lanes[x.lane].index
+            if i in seen: continue
+            seen.add(i); m=re.search(r'\+(\d+)(?: more)? in the change log',' '.join(x.lines)); n+=int(m.group(1)) if m else 0
+    return n
+def mpp(n):
+    r=subprocess.run(['java','-cp','tools/mpxj/classes:'+':'.join(glob.glob('tools/mpxj/lib/*')),'MpxjToMspdi','/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/00_REFERENCE_INTAKE/mpp/'+n+'.mpp','/dev/stdout'],capture_output=True).stdout
+    return r[r.find(b'<?xml'):r.rfind(b'</Project>')+10]
+def pdfs(s,tag):
+    CELLS.clear(); d=wc.onepager_compare_doc(s.state); CELLS.update(oc.push_cells(d))
+    for f in('off','on'):
+        FORM[0]=f; (OUT/f'push_{tag}_{f}.pdf').write_bytes(s.export('pdf','compare'))
+        dk=wc._onepager_compare_deck(wc.snapshot(s.state),dt.date(2026,5,1),dt.date(2026,5,1)); print(tag,f,'pages',len(dk.pages),'entries left to the change log',count(dk),'min pt',min(x.pt for p in dk.pages for x in p.summaries))
+px.GROUNDS.clear()
+s=serve(); pdfs(s,'small'); s.close()
+s=Server.start()
+for slot,n in(('prior','Hard_File_updated'),('current','Hard_File_updated2')):
+    s.drop(n+'.xml',mpp(n),slot); s.press('/onepager-compare/mapping',{'slot':slot,'lane':'std:Outline Level','include':'std:Active'})
+pdfs(s,'busy'); s.close()
