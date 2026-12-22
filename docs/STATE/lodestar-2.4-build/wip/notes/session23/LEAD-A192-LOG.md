@@ -39,3 +39,16 @@
   a hand item), 5,075 files and layouts, 0 differ from 932d0e8e. A planted name-block tint of 29 % is seen in 27 of 27. The sessions are POLARIS²'s `SessionState`, so
   its exports are covered by the same run.
 - README, USER-GUIDE and DESIGN-SYSTEM §7c written for 2.8.1 while the verifier ran on the frozen tree.
+
+## Verifier round 1 (Fable 5.2, effort high, frozen 206dad03; VERIFY-A192-fable.json): 7 findings. Ruling R-A192-11
+F1 and F2, F3 (LAW 1, ordinary use) REOPEN the stage under the stopping rule. F4, F5, F6 (constructed inputs) are cheap and are fixed in the same round.
+- **F1** (PRODUCT, LAW 1: the foot marking bar leaves a narrow AND short window, e.g. 360-581 px wide under about 400 px high; 2.8.0 showed it): both marking
+  bars are PINNED (sticky, top and bottom of `.ls-root`), so no content can push one out at any height; the credit strip also gives way in a narrow window.
+  Whatever does not fit goes under the foot bar, never the bar itself. Held at 360-1,440 px wide and from 200 px high.
+- **F2, F3** (TEETH): the marking text is held on every export that uses a background or push, both markings, PowerPoint and PDF; an Unclassified file of
+  format 6 or 7 never lowers a CUI session, on each carrier. F3's gap is 2.8.0's own.
+- **F4** (TEETH): a swimlane name over 40 characters on the Excel carrier; a menu's overflowing items; both bars named by their own test.
+- **F5** (TEXT): the short form becomes `not traced: the date of its {detail} constraint or its start`.
+- **F6** (PRODUCT, constructed): the stripped deck's Title obeys the record's two rules.
+- **F7**: the test build carries its own version line; `VERSION` moves to 2.8.1 at the close-out.
+Then one Fable re-verify of the fix diff, F1-F6 and the LAW 1 mutants.
