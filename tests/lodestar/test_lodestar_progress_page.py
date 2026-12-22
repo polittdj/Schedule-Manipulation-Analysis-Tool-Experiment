@@ -953,6 +953,8 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         )
         assert after(live, c, _call(live, "target", page=c, target="4"), "target") == line
         assert after(live, c, _call(live, "slack", page=c, show="on"), "slack") == line
+        # LODESTAR 2.8.1: "Pushed by / Why" changes no word of the line
+        assert after(live, c, _call(live, "push", page=c, push="on"), "push") == line
         swapped = after(live, c, _call(live, "swap", page=c), "swap")
         assert swapped == (
             "Prior: April.xml · Current: March.xml · 4 rows · moves in calendar days · "

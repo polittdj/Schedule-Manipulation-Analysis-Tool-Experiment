@@ -275,6 +275,8 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     "/onepager-compare/colours": ("colours", "compare"),
     # the items added by hand (LODESTAR 2.8, item 8): the Timeline's alone — no Compare route
     "/onepager/manual": ("manual", "timeline"),
+    # "Pushed by / Why" in the CHANGE SUMMARY (LODESTAR 2.8.1): Compare's alone
+    "/onepager-compare/push": ("push", "compare"),
 }
 #: Where a form route lands after its redirect (the links pane's own form for a link change — an
 #: element the pane ALWAYS holds: the list of links, ``#lsLinks``, exists only while one is held,

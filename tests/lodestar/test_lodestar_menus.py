@@ -330,7 +330,14 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
             "Quit",
         ],
         "Edit": ["Undo", "Redo", "Logic links…", "Remove all links"],
-        "Format": ["Title…", "Date window…", "Swimlane colours and backgrounds…"],
+        # ADDED (LODESTAR 2.8.1): Compare's "Pushed by / Why" — on a pair of Excel lists the entry
+        # itself says what it needs
+        "Format": [
+            "Title…",
+            "Date window…",
+            "Swimlane colours and backgrounds…",
+            'Show "Pushed by / Why" (needs two schedules)',
+        ],
         "Data": ["Excel columns…", "Risks…", "Swap PRIOR and CURRENT"],
     },
     ("timeline", "mapped"): {
@@ -341,6 +348,12 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
         ],
     },
     ("compare", "mapped"): {
+        "Format": [
+            "Title…",
+            "Date window…",
+            "Swimlane colours and backgrounds…",
+            'Show "Pushed by / Why"',
+        ],
         "Data": ["Excel columns…", "Risks…", "Swap PRIOR and CURRENT", "Driving slack…"],
     },
 }

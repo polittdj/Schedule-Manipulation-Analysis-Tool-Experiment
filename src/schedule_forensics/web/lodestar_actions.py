@@ -63,7 +63,7 @@ from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_history import History, capture
 from schedule_forensics.web.onepager import TEMPLATE_HEADER, TEMPLATE_ROWS, link_idents
 from schedule_forensics.web.onepager_common import OnePagerSession, timeline_doc
-from schedule_forensics.web.onepager_compare import compare_link_idents
+from schedule_forensics.web.onepager_compare import compare_link_idents, push_needs
 
 #: The studio's two pages, by the name its API uses.
 PAGES: tuple[str, str] = ("timeline", "compare")
@@ -71,7 +71,8 @@ PAGES: tuple[str, str] = ("timeline", "compare")
 #: restore, by its ``kind`` field; the rest are small JSON / form bodies; ``risks`` clears the
 #: register, ADR-0544; ``mapping``, ``target`` and ``slack`` are a schedule's, LODESTAR 2.5;
 #: ``colours`` the swimlane colours, LODESTAR 2.8, item 11; ``manual`` the items added by hand on
-#: the Timeline and the switch of their mark, LODESTAR 2.8, item 8).
+#: the Timeline and the switch of their mark, LODESTAR 2.8, item 8; ``push`` Compare's "Pushed by /
+#: Why" switch, LODESTAR 2.8.1).
 ACTIONS: frozenset[str] = frozenset(
     {
         "upload",
@@ -90,6 +91,7 @@ ACTIONS: frozenset[str] = frozenset(
         "parts",
         "colours",
         "manual",
+        "push",
     }
 )
 #: An upload's kinds: a One-Pager list (the default), the risk register, an export to restore.
@@ -377,6 +379,8 @@ def perform(
         return _colours(st, history, page, params, before)
     if action == "manual":
         return _manual(st, history, page, params, before)
+    if action == "push":
+        return _push(st, history, page, params, before)
     if action == "marking":
         want = (get("marking") or "").strip().lower()
         if want not in ("cui", "unclassified"):
@@ -1127,6 +1131,44 @@ def _colours(
     )
     st.onepager_lane_colours, st.onepager_lane_grounds = after
     return _logged(history, f"{what} changed", before, st, toast=_COLOURS_TOAST.format(what=what))
+
+
+# ── "Pushed by / Why" on the slide (LODESTAR 2.8.1 — Compare only) ────────────────────────────
+
+#: Every sentence of it — default words, the operator's to change.
+_PUSH_COMPARE = (
+    "“Pushed by / Why” is on the Compare page only — a Timeline has no slipped task. "
+    "Nothing changed."
+)
+_PUSH_WORD = "Say whether to show “Pushed by / Why”: on or off. Nothing changed."
+
+
+def _push(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``push``: Compare's "Pushed by / Why" switch — ``push`` ``on`` / ``off``: whether each
+    slipped task's line in the CHANGE SUMMARY says what pushed it, on the slide, the PowerPoint
+    and the PDF. One step of the log; a no-op is none. Switched on where nothing can be traced,
+    the toast says what it needs (:func:`~.onepager_compare.push_needs`)."""
+    if page != "compare":
+        return _warn(st, page, _PUSH_COMPARE)
+    want = (params.get("push") or "").strip().lower()
+    if want not in ("on", "off"):
+        return _warn(st, page, _PUSH_WORD)
+    st.onepager_compare_push = want == "on"
+    word = "shown" if want == "on" else "hidden"
+    needs = push_needs(st) if want == "on" else ""
+    toast = (
+        f"“Pushed by / Why” is on. {needs}"
+        if needs
+        else f"“Pushed by / Why” is {word} in the CHANGE SUMMARY on the slide, the PowerPoint and "
+        "the PDF. The DATA table and Excel give it either way."
+    )
+    return _logged(history, f"Pushed by / Why {word}", before, st, toast=toast)
 
 
 # ── items added by hand (LODESTAR 2.8, item 8 — the Timeline only) ─────────────────────────────

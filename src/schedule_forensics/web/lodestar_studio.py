@@ -84,7 +84,7 @@ from schedule_forensics.reports.onepager_compare import (
 )
 from schedule_forensics.reports.onepager_links import LINK_NAMES, LINK_TYPES, MAX_LINKS, Link
 from schedule_forensics.reports.onepager_risks import PROB_NAMES, RiskDoc
-from schedule_forensics.reports.schedule_push import NOT_SCHEDULES
+from schedule_forensics.reports.schedule_push import NOT_HELD, NOT_SCHEDULES
 from schedule_forensics.reports.schedule_read import MAX_EXTRAS, MAX_SCHEDULE_BYTES, FieldMapping
 from schedule_forensics.reports.schedule_slack import (
     MINUS,
@@ -178,6 +178,9 @@ from schedule_forensics.web.onepager_compare import (
     onepager_compare_doc,
     onepager_compare_title,
     onepager_compare_view,
+    push_needs,
+    push_on,
+    push_said,
 )
 from schedule_forensics.web.onepager_compare import empty_head as compare_empty_head
 from schedule_forensics.web.onepager_compare import slide_sentences as compare_sentences
@@ -875,6 +878,9 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         )
     if lay.today_note:
         notices.append(Notice("today", "info", "Data date", lay.today_note))
+    if pushed := push_said(st):
+        # LODESTAR 2.8.1: the switch is on and nothing can be traced — said ONCE, never per line
+        notices.append(Notice("push", "info", "Pushed by / Why", pushed))
     notices += _link_notices(st.onepager_compare_links, deck)
     notices += _risk_notices(st, win)
     hud = [
@@ -3421,6 +3427,19 @@ def _keys_section() -> str:
     return _sec("Keyboard shortcuts", f"<dl class=ls-keys>{rows}</dl>")
 
 
+def _push_item(st: OnePagerSession) -> str:
+    """Format's Show / Hide "Pushed by / Why" (LODESTAR 2.8.1, Compare only) — a plain form, as
+    the added-by-hand mark's is. Where the comparison cannot be traced the entry itself says what
+    it needs, before it is pressed."""
+    on = push_on(st)
+    needs = {NOT_SCHEDULES: " (needs two schedules)", NOT_HELD: " (load both schedules again)"}
+    return _item_form(
+        f'{"Hide" if on else "Show"} "Pushed by / Why"{needs.get(push_needs(st), "")}',
+        "/onepager-compare/push",
+        (("push", "off" if on else "on"),),
+    )
+
+
 def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     """The MENU BAR's HTML — the third region the script swaps (P9) — and its panes."""
     page = model.page
@@ -3521,7 +3540,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
         _item_link("Swimlane colours and backgrounds…", "#lsPaneColours", pane="lsPaneColours")
         if colours
         else "",
-        ""
+        _push_item(st)
         if compare
         else _item_form(
             f'{"Hide" if shown else "Show"} the "added by hand" mark',

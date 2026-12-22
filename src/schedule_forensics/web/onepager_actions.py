@@ -132,6 +132,7 @@ from schedule_forensics.web.onepager_compare import (
     onepager_compare_deck,
     onepager_compare_doc,
     onepager_compare_view,
+    push_said,
 )
 
 PPTX_MEDIA = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
@@ -1448,6 +1449,13 @@ def _deck_notes(deck: Deck | None) -> list[str]:
     return deck_notes(deck)[:1]
 
 
+def _push_notes(st: OnePagerSession) -> list[str]:
+    """What the Compare workbook's Notes say while "Pushed by / Why" (LODESTAR 2.8.1) is on and
+    the slide cannot show it: the page's one note, headed by the switch's name. ``[]`` else."""
+    said = push_said(st)
+    return [f"“Pushed by / Why”: {said}"] if said else []
+
+
 def _deck_link_parts(deck: Deck | None, why: str) -> tuple[list[PlacedLink], list[str]]:
     """The workbook's "Logic links" inputs over EVERY page of the deck (LODESTAR 2.5): the links
     drawn on any slide, and every page's link notes in page order — a link across two slides is
@@ -1502,7 +1510,7 @@ def compare_workbook(
         doc,
         st.onepager_compare_window,
         omitted,
-        extra_notes=_deck_notes(deck),
+        extra_notes=(*_deck_notes(deck), *_push_notes(st)),
         full=change_log_doc(st),
     )
     full = onepager_compare_doc(st)

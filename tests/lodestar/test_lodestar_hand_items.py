@@ -146,6 +146,7 @@ def _every_action(st: LodestarState) -> list[tuple[str, bool]]:
     run("mapping", True, act(st, "mapping", lane=cc.LANE, include=cc.FLAG, add=cc.PHASE))
     run("target", True, act(st, "target", target="4"))
     run("slack", True, act(st, "slack", show="on"))
+    run("push", True, act(st, "push", "compare", push="on"))  # LODESTAR 2.8.1, Compare's switch
     run("upload", True, upload(st, "May.xml", cc.CURRENT_XML, add="1"))
     run("parts", True, act(st, "parts", action="remove", part="2"))
     run("upload", True, upload(st, "risks.xlsx", cc.PRIOR_XML, kind="risks"))
