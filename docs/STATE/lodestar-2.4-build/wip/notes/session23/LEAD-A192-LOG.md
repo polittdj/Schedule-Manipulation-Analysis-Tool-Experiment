@@ -26,3 +26,9 @@
    restored Compare sets the switch to its file's value (absent = off); a restored Timeline leaves it alone.
 9. **One verifier (Fable), with a Fable re-verify**, on the operator's instruction: a deviation from ADR-0564's second verifier, for ADR-0581.
 10. No pinned digest changes. The new lane key is named in `ADDED_2_8_1_LANES` and stripped by name.
+
+## Progress
+- 14:16Z: main's CI re-run (attempt 2) died the same way (no Mac, 0 steps); PR #767's own macOS job too. The one allowed re-run of main's job is spent.
+- 14:10Z: the operator's six new One-Pager requests: PART-G-ONEPAGER-REQUESTS.md. The lead's order: 2.9.0, 2.10.0, 2.11.0, then Parts E and F.
+- Builder 1 returned (7323937c..ada074ce, no ruling needed). The lead read the record diff whole and re-ran the two caption reds on both trees: they fail the same
+  way on 932d0e8e. No existing assert was deleted; the format lists, two menu labels and the by-name strips were updated.
