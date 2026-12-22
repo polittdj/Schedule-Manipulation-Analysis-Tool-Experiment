@@ -92,3 +92,7 @@ do not change by one byte. Spelling stays "colour", as everywhere in the program
 - CI on ed518096: macOS PASSED (a runner at last); the browser job's one red is a CONTROL of `test_the_credit_and_the_handling_notice_are_in_reach_at_every_width`: 2.8.0's credit
   strip is 126.5 px there and 143 px here. Cause, reproduced here with the web fonts blocked: its keys (⌘, ⇧) wrap by the font the machine has for them. The product's
   own figure is 65 px in both. The control now asks for more than 100 px (the limit it stands against is 70).
+- Fable's check of the two panes (VERIFY-A192-fable-round4.json): no defect the diff introduces; 480 layouts, 22,880 window sizes with a pane open, 3,000 fuzzed posts, 270 exports. R-A192-15:
+  V4-1, V4-2, V4-3 (TEETH) closed, tests only, each red on its mutant (**lead ran**). **V4-4** (scripting OFF and a refused form: the sentence lies under the open pane; the old
+  pane did the same) → BACKLOG and disclosed. V4-5: README done; the Excel settings sheet's `swimlane colour N` rows and the legend note's "swimlane colour chips" stay (export bytes).
+- Test build 2 (f18470c7) goes to the operator. No `src/` byte has changed since.

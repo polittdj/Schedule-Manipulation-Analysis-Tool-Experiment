@@ -183,6 +183,9 @@ def test_neither_action_takes_the_others_field() -> None:
         got = act(st, "grounds", lane1="Dallas", ground1="White", colour1=colour)
         assert st.onepager_lane_colours == (("dallas", 6),), (colour, got)
     assert st.onepager_lane_grounds == (("dallas", "White"),)
+    # a colour NOT sent is no choice, as in 2.8.0 (V4-3; the page always sends it)
+    act(st, "colours", lane1="Dallas")
+    assert st.onepager_lane_colours == () and st.onepager_lane_grounds == (("dallas", "White"),)
 
 
 @pytest.mark.parametrize("page", ["timeline", "compare"])
@@ -198,14 +201,25 @@ def test_each_default_clears_only_its_own_in_one_step_and_clear_keeps_both(page:
     act(st, "example")
     assert grounds(st)["Dallas"] == "Grey"
     both = ((("dallas", 6),), (("dallas", "Grey"),))
-    for action, label, left in (
-        ("grounds", "Swimlane background colours back to default", (both[0], ())),
-        ("colours", "Bar and milestone colours back to default", ((), both[1])),
+    for action, label, left, said in (  # each toast typed out (verifier A192, V4-1)
+        (
+            "grounds",
+            "Swimlane background colours back to default",
+            (both[0], ()),
+            "Every swimlane's background is back to the light tint of its bar colour, on both "
+            "pages.",
+        ),
+        (
+            "colours",
+            "Bar and milestone colours back to default",
+            ((), both[1]),
+            "Every swimlane's bars and milestones are back to their default colour, on both pages.",
+        ),
     ):
         assert (st.onepager_lane_colours, st.onepager_lane_grounds) == both
         steps = len(st.history.labels())
         got = act(st, action, page, action="default")
-        assert got.label == label and got.toast.endswith("on both pages.")
+        assert (got.label, got.toast) == (label, said)
         assert (st.onepager_lane_colours, st.onepager_lane_grounds) == left
         assert len(st.history.labels()) == steps + 1
         assert act(st, action, page, action="default").label is None  # nothing left: no step
@@ -460,7 +474,11 @@ def test_the_two_names_are_the_same_wherever_a_user_reads_them() -> None:
     for what in whats:
         assert f" The file's {what[0].lower()}{what[1:]} were applied (1)." in got.toast
     _back, got = _restore(_exports(example())["pdf"], "pdf", st)
-    assert got.toast.endswith(sp.COLOURS_DEFAULT + sp.GROUNDS_DEFAULT)
+    assert got.toast.endswith(  # typed out, never the module's own constants (verifier A192, V4-2)
+        " This slide's bars and milestones are back to their default colours: the file chose none"
+        " for them. This slide's swimlane backgrounds are back to the light tint of their bar"
+        " colour: the file chose no background colour for them."
+    )
     root = Path(lodestar_studio.__file__).parents[1]
     script = (root / "web/static/lodestar_studio.js").read_text(encoding="utf-8")
     for label in (

@@ -145,7 +145,8 @@ Every change redraws the slide at once — no page reload.
   slide, clear, export PowerPoint / Excel / PDF, print, quit), **Edit** (undo, redo, add a task or
   milestone by hand and remove those, logic links, remove all links), **View** (the four views, full
   screen, the DATA table, the change history, the session log), **Format** (the title, the date
-  window, the swimlane colours, the "added by hand" mark), **Data** (Excel columns, risks; on
+  window, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on
+  Compare "Pushed by / Why"), **Data** (Excel columns, risks; on
   Compare, swap and driving slack) and **Help** (the tour, the Show me demonstrations, the keyboard
   shortcuts, the handling & export-control notice). An entry that does not apply to the page or to
   what is loaded is not shown. An entry that needs typing or choosing opens a **pane** under the
