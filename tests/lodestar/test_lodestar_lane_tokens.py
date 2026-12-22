@@ -274,6 +274,68 @@ def test_in_bright_and_print_every_bar_is_seen_against_its_outline() -> None:
     assert min(seen.values()) >= GRAPHIC and len(seen) == 20, seen
 
 
+#: R-A192-1: what each view's Grey background is SEEN as — the exports' own grey in Bright and in
+#: print; in a dark view the strongest that keeps every swimlane hue at 3:1 on it.
+GREY = {
+    "lodestar:dark": "#181E29",
+    "lodestar:bright": "#E2E2E2",
+    "lodestar:contrast": "#121212",
+    "lodestar:console": "#101B1D",
+    "lodestar:print": "#E2E2E2",
+}
+
+
+def grey_ground(chain: Sequence[Mapping[str, str]]) -> Colour:
+    """A Grey swimlane as the sheet says it is seen: the alpha token over the slide's ground."""
+    return _over(_colour(_value("--lane-ground-grey", chain)), _colour(_value("--bg-panel", chain)))
+
+
+def unseen_on_grey(views: Mapping[str, Sequence[Mapping[str, str]]]) -> set[str]:
+    """The ``view-N`` whose bar is under 3:1 on its view's Grey."""
+    return {
+        f"{view}-{n}"
+        for view, n, hue, _i, _t in lanes(views)
+        if ratio(hue, grey_ground(views[view])) < GRAPHIC
+    }
+
+
+def test_every_view_has_the_ruled_grey_and_a_bar_on_it_is_seen() -> None:
+    """LODESTAR 2.8.1's Grey background, in all FIVE blocks: within one step a channel of the ruled
+    colour (Chromium rounds the alpha to 8 bits; ``test_lodestar_lane_grounds_browser`` holds the
+    pixels exactly), an ALPHA (the month lines show through it), every hue at 3:1 or more — but Gold
+    in Bright and print (2.51:1), which its white outline carries, as on its own band — and the
+    muted ink at 4.5:1. Bright and print are the PowerPoint's and the PDF's own grey."""
+    views = _views()
+    for view, chain in views.items():
+        got, want = grey_ground(chain), _hexc(GREY[view][1:])
+        assert max(abs(a - b) for a, b in zip(got[:3], want[:3], strict=True)) < 1, (view, got)
+        assert _colour(_value("--lane-ground-grey", chain))[3] < 0.2, view
+        assert ratio(_colour(_value("--text-muted", chain)), got) >= AA, view
+        # the hairline under White is told from the slide's ground, more than the plain divider is
+        ground = _colour(_value("--bg-panel", chain))
+        rule = _over(_colour(_value("--lane-divider", chain)), ground)
+        plain = _over(_colour(_value("--border-subtle", chain)), ground)
+        assert ratio(rule, ground) >= 1.5 and ratio(rule, ground) > ratio(plain, ground), view
+        if view in EXACT:
+            assert _hex(got) == "#" + pptx.LANE_GROUND["Grey"] and _hex(ground) == "#FFFFFF"
+            assert _value("--lane-divider", chain) == "#" + pptx._LINE
+    assert pptx.LANE_GROUND == {"White": "FFFFFF", "Grey": "E2E2E2"}
+    assert unseen_on_grey(views) == {"lodestar:bright-5", "lodestar:print-5"}
+
+
+def test_mutation_a_stronger_grey_in_a_dark_view_is_named() -> None:
+    """6 % of white in place of the ruled grey: bars fall under 3:1, in each dark view."""
+    css = CSS.read_text(encoding="utf-8")
+    for block, view in (
+        (":root {\n  /* ---- Base ramp", "lodestar:dark"),
+        ('[data-theme="contrast"]', "lodestar:contrast"),
+        ('[data-theme="console"]', "lodestar:console"),
+    ):
+        twin = _views(_replaced(css, block, "--lane-ground-grey", "rgba(255, 255, 255, 0.06)"))
+        named = {n for n in unseen_on_grey(twin) if n.startswith(view + "-")}
+        assert named, view
+
+
 # ── mutation twins (in memory) ───────────────────────────────────────────────────────────────
 
 

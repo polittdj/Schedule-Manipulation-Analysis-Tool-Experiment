@@ -667,6 +667,10 @@ def check_format(rec: Mapping[str, Any]) -> None:
                 f"the record's {slot} slot names a derivation this program does not know"
             )
     derived = [slot for slot, item in items if "derived" in item]
+    if rec.get("push") is True and set(derived) != {"prior", "current"}:
+        raise PayloadError(
+            "the record switches “Pushed by / Why” on, but its two lists are not both schedules"
+        )
     if got == SCHEDULE_FORMAT and not derived:
         raise PayloadError(
             "the record is format 4 but none of its lists was derived from a schedule"
