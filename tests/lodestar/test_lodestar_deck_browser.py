@@ -92,6 +92,21 @@ CENSUS = """() => {
           pager: document.querySelectorAll('#lsPager, .ls-pager').length,
           sheets: document.querySelectorAll('#lsPrintPages, .ls-print-page').length,
           tabindex: document.getElementById('lsSlideBox').getAttribute('tabindex')}; }"""
+#: LODESTAR 2.8.1's NAMED move on that DOM, taken off the live page before :data:`CENSUS` reads
+#: it, so the pinned lines above stand as they were: beside each of the three swimlanes' colours,
+#: its background list (``#lsGround1`` … ``#lsGround3``: a field, its label, its select of three)
+#: and the two-column row the pair sits in. Returns ``[lists, elements]`` taken off — asserted
+#: too, so an element 2.8.1 did not name still moves the census.
+WITHOUT_GROUNDS = """() => {
+  const all = () => document.querySelectorAll('body *').length, before = all();
+  const lists = [...document.querySelectorAll('#lsColours select[id^=lsGround]')];
+  lists.forEach(s => {
+    const field = s.closest('.aismat-field'), row = field.parentElement;
+    if (!row.matches('#lsColours > .ls-grid2')) throw new Error('not in a row of the form');
+    field.remove();
+    row.replaceWith(...row.childNodes);
+  });
+  return [lists.map(s => s.id), before - all()]; }"""
 PAINTED = (
     "(sel) => [...document.querySelectorAll(sel + ' [data-key]')]"
     ".map(g => g.getAttribute('data-key'))"
@@ -156,6 +171,8 @@ def test_one_slide_has_no_pager_and_the_old_dom(browser: Any, path: str) -> None
     with sb._studio(browser) as s:
         sb._load_example(s.page, s.base, path)
         s.page.wait_for_timeout(300)
+        named = s.page.evaluate(WITHOUT_GROUNDS)
+        assert named == [["lsGround1", "lsGround2", "lsGround3"], 33], named
         got = s.page.evaluate(CENSUS)
         assert sb._state(s.page)["pages"] is None
     ids = hashlib.sha256(json.dumps(got["ids"]).encode()).hexdigest()[:16]
