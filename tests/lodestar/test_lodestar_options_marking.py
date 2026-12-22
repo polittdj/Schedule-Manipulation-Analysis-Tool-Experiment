@@ -19,9 +19,11 @@ gives each (the PowerPoint) and by the text shown on each page (the PDF).
 
 from __future__ import annotations
 
+import copy
 import html
 import io
 import re
+import xml.etree.ElementTree as ET
 import zipfile
 from typing import Any
 
@@ -136,12 +138,39 @@ def test_every_export_that_uses_an_option_carries_the_marking_twice_on_every_sli
     assert _pdf_shown(other) not in shown
 
 
+def _many(version: int) -> Any:
+    """TP4 v``version`` as a schedule's document, its network twelve times over (the Unique IDs of
+    each copy and of its links moved together), so that a Compare of two runs to four slides with
+    slips a predecessor pushed on every one."""
+    root = ET.fromstring((pushed.TP4 / f"TP4_DataCenter_v{version}.xml").read_bytes())
+    ns = root.tag[: root.tag.index("}") + 1]
+    ET.register_namespace("", ns[1:-1])
+    tasks = root.find(f"{ns}Tasks")
+    assert tasks is not None
+    whole = [t for t in tasks if t.findtext(f"{ns}UID") != "0"]
+    for k in range(1, 12):
+        for task in whole:
+            again = copy.deepcopy(task)
+            for tag in ("UID", "ID", "PredecessorUID"):
+                for el in again.iter(f"{ns}{tag}"):
+                    el.text = str(int(el.text or 0) + 1000 * k)
+            again.find(f"{ns}Name").text += f" c{k}"  # type: ignore[union-attr,operator]
+            tasks.append(again)
+    data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    schedule = pushed.sr.read_mspdi(data, f"v{version}.xml")
+    digest = pushed.ls.digest(data)
+    return pushed.ls.document(schedule, pushed.MAPPING, source=f"v{version}.xml", digest=digest)
+
+
 def _long(which: str) -> tuple[Any, str]:
-    """A session whose export runs to three slides, an option in use on EVERY one of them."""
+    """A session whose export runs to three slides or four, an option in use on EVERY one."""
     if which == "timeline-grey":
         st, page = dx._cap(), "timeline"
     elif which == "compare-grey":
         st, page = dx._cap_pair(), "compare"
+    elif which == "compare-pushed-by":
+        st, page = LodestarState(onepager_compare_push=True), "compare"
+        st.onepager_prior, st.onepager_current = _many(3), _many(4)
     else:
         case = next(c for c in pop.deck_cases() if c.ident == "schedule-compare-300-tasks")
         st, page = pop.session(case), "compare"
@@ -152,28 +181,32 @@ def _long(which: str) -> tuple[Any, str]:
 
 
 @pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
-@pytest.mark.parametrize("which", ["timeline-grey", "compare-grey", "compare-push"])
+@pytest.mark.parametrize(
+    "which", ["timeline-grey", "compare-grey", "compare-why", "compare-pushed-by"]
+)
 def test_a_deck_of_several_slides_is_marked_on_every_one(which: str, unclassified: bool) -> None:
     """Re-verifier A192, N1: every session above exports ONE slide, so mutants that blanked the
     marking from the second slide or page on (L09 the PowerPoint, L10 the PDF) lived through every
-    test there was. Three slides here, the option seen on each before the marking is counted."""
+    test there was. Three slides here, the option seen on each before the marking is counted — and
+    (N6) four of a Compare whose every slide says "pushed by UID", since the boxes of the other say
+    reasons alone (L09p, L10p)."""
     want, other = (UNC, CUI) if unclassified else (CUI, UNC)
     st, page = _long(which)
     st.unclassified = unclassified
     deck = (onepager_deck if page == "timeline" else onepager_compare_deck)(st, TODAY)
-    assert deck is not None and len(deck.pages) == 3
+    assert deck is not None and len(deck.pages) == (4 if which == "compare-pushed-by" else 3)
     if which.endswith("grey"):
         assert all(any(ln.ground == "Grey" for ln in p.lanes) for p in deck.pages)
     else:
         said = [" ".join(" ".join(b.lines) for b in p.summaries) for p in deck.pages]
-        # a box says a slip's reason, or who pushed it: the switch shows on every slide
-        assert all(re.search(r"cal d; (pushed by UID|[a-z])", text) for text in said), said
+        words = "pushed by UID" if which == "compare-pushed-by" else "cal d; no predecessor"
+        assert all(words in text for text in said), said
     files = _exports(st, page)
     each = {"CUI marking (top)": want, "CUI marking (bottom)": want}
-    assert _strips(files["pptx"]) == [each] * 3
+    assert _strips(files["pptx"]) == [each] * len(deck.pages)
     shown = b"\n".join(_pdf_streams(files["pdf"]))
-    assert len(re.findall(rb"/Type\s*/Page\b(?!s)", files["pdf"])) >= 3
     pages = len(re.findall(rb"/Type\s*/Page\b(?!s)", files["pdf"]))
+    assert pages >= len(deck.pages)
     assert shown.count(_pdf_shown(want)) == 2 * pages and _pdf_shown(other) not in shown
 
 

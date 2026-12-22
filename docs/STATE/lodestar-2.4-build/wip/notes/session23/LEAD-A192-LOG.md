@@ -62,3 +62,9 @@ Then one Fable re-verify of the fix diff, F1-F6 and the LAW 1 mutants.
 - **N5**: DISCLOSED, not fixed: under about 330 px high the open notice is a sliver, and at 200-220 px high a focus scroll leaves the switch under the top bar (Enter works).
 - The lead's mutants on a scratch copy: L09, L09p, L10, L14, Y7, X7, X12 and three of the message rule, 10 of 10 red by name.
 - One narrow Fable check of this last diff, then the test build.
+
+## Round 3 (Fable, narrow, 24f2a695; VERIFY-A192-fable-round3.json): the product is right everywhere measured (13,440 message checks, 9,024 notice sizes, 72 prints). R-A192-13
+- **N6** (TEETH, LAW 1): the push deck of the new test never said "pushed by UID". Fixed, tests only: TP4 v3 to v4 twelve times over, four slides, the words on each. P9 (= L09p) and
+  P10 (= L10p) red by name, **lead ran**. No further verify round: no product byte changed after 24f2a695 (`src/` and the archive are identical), and the finding's own mutants are red.
+- **N7**: ADR-0581 is written at the close-out.
+- Test build 1 (24f2a695) goes to the operator.

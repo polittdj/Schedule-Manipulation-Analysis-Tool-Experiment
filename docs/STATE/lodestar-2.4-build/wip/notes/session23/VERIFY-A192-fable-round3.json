@@ -1,0 +1,79 @@
+{
+ "verdict": "NOT CLEAN, by one narrow TEETH survivor on LAW 1; the product is right everywhere I measured.\n\nThe three sheet rules do what R-A192-12 says. No message covers either marking bar: 0 bar failures in 13,440 grid checks (12 widths 360-1920 x 35 heights 200-1080 x frame scrolled by focus or not x 1, 2 and 3 messages of 26 to 1,010 characters x both markings), 0 in q04 (real restore messages, 1 to 3, 10 ordinary sizes) and 0 in q11 (real Ctrl+Z after a focus scroll, 13 low sizes; round 2's four failures at 360-480 x 200-225 are gone). One ordinary message sits at the same place as on c272d995, wholly in view and met by the pointer, at 7 ordinary sizes; over the full-screen slide it is still on top, and under the palette and the tour's scrim as before (28 cases, results identical between the two trees). Nothing of the message box is met by the pointer outside a visible message (0 strays in the same 13,440 checks). Print: 72 prints per tree, two markings on every sheet, no message printed, and equal to c272d995 wherever both trees printed the deck.\n\nThe open notice clears the foot bar at every size from 310 px high (9,024 sizes, widths 360-1920, heights 200-1080, both pages); below that is N5, disclosed. Smallest gap from 330 px high: 3.75 px at 1010 wide, so the old 165 px limit was 1.25 px under, as the lead found.\n\nAll six round-2 survivors (L09, L10, L14, X7, X12, Y7) are now red by name. Of 17 new mutants, 13 are red by name, 2 are equivalent in effect (T9, T11), and 2 survive and are real: L09p and L10p (finding N6). The new three-slide test's push deck never says 'pushed by UID' on any slide, so a renderer that drops the marking from slides 2+ whose box says who pushed is caught by no test I ran.\n\nNothing else moved: 72 exports hash-equal to c272d995; header + lane-grounds browser files 47 passed; print guard 190, print sheets 45, every-sheet marking 98 passed; options/lane-grounds/three marking files 374 passed; build_lodestar.py --check current (2,253,478 bytes).\n\nNothing committed, pushed or posted. The repository shows one untracked folder I did not make: docs/STATE/lodestar-2.4-build/wip/notes/session23/test-build/ (LODESTAR-2.8.1-test1.zip, written 19:58). No memory note was used.",
+ "clean": false,
+ "findings": [
+  {
+   "id": "N6",
+   "kind": "TEETH",
+   "law1": true,
+   "reach": "tracked_or_ordinary",
+   "title": "The marking on slides 2+ of a Compare deck whose boxes say 'pushed by UID' is held by no test: the new test's push deck says only 'no predecessor'",
+   "reproduction": "cd /tmp/claude-0/s/044530189803/scratchpad/fable3/probes && python mut3.py mutA L09p,L10p (both SURVIVED tests/lodestar/test_lodestar_options_marking.py, 63 passed) and python mut3.py mutA L09p,L10p wide (11 more files: push on slide, pushed by, push box, deck exports, deck page, marking strips, three marking files, pdf export, several schedules: only the two pdfdetach tests red, and those are red on the pristine copy too). L09p: reports/pptx.py, both deck renderers pass marking='' for k > 0 when a box of that page has a line with 'pushed by UID'. L10p: the same in reports/pdf.py. Why they live: python r01_push_pages.py shows the 'compare-push' deck (schedule-compare-300-tasks, no links) has 0 'pushed by UID' lines on all 3 slides; its boxes say 'no predecessor', which the test's pattern r'cal d; (pushed by UID|[a-z])' also accepts. r02_push_decks.py: no deck case in deck_population, nor _cap_pair, has such a line on any slide. The mutants are real: python r07_push_deck.py builds a Compare from the tracked TP4_DataCenter v3 and v4 files with their tasks cloned 12 times (Unique IDs and predecessor IDs moved together): 4 slides, 37 'pushed by UID' lines on each. Pristine: 4 of 4 slides marked twice, the PDF shows the marking 8 times. Under L09p: slides marked [True, False, False, False]. Under L10p: the PDF shows the marking 2 times of 8. Both markings. Round 2's one-slide twins of these (L05, L06) were red; the lead's own L09p was red, so his predicate differs from mine (mine is the 'pushed by UID' line, as in L05/L06).",
+   "suggested_fix": "Test-only. In _long() give 'compare-push' a pair with links (the TP4 v3/v4 pair cloned as r07_push_deck.py does, or any pair whose later slides trace a driver), and assert on every page that a box line contains 'pushed by UID' before the marking is counted; keep the present 'no predecessor' deck as a second case. See it red on L09p and L10p first."
+  },
+  {
+   "id": "N7",
+   "kind": "TEXT",
+   "law1": false,
+   "reach": "tracked_or_ordinary",
+   "title": "The sheet's new comment names ADR-0581, which is not in the tree (highest is 0580)",
+   "reproduction": "ls docs/adr | tail -1 at 24f2a695 gives 0580-...; grep -rn 'ADR-0581' src gives lodestar_studio.css line 150 ('ADR-0581 discloses it').",
+   "suggested_fix": "Write ADR-0581 with the N5 disclosure at the close-out, before the release; nothing to change in the sheet."
+  }
+ ],
+ "mutants": [
+  "L09 PowerPoint deck: slides 2+ unmarked when the slide has a background: RED, 4 tests, test_a_deck_of_several_slides_is_marked_on_every_one[timeline-grey-*, compare-grey-*]",
+  "L10 PDF deck: pages 2+ unmarked when the page has a background: RED, the same 4 tests",
+  "L14 a format-7 record with no marking reads as Unclassified: RED, test_a_record_that_uses_an_option_and_says_no_marking_reads_as_cui[white, push]",
+  "X7 the notice without its max-height (now 170 px): RED, test_the_credit_and_the_handling_notice_are_in_reach_at_every_width",
+  "X12 the 1,000-px notice limit removed: RED, the same test",
+  "Y7 the Title's two rules applied on Compare only: RED, test_a_timeline_decks_title_is_held_to_them_too",
+  "NEW T1 the message box back to position:absolute: RED, test_three_messages_at_once_cover_no_marking_bar",
+  "NEW T2 the message box without max-height: RED, the same test",
+  "NEW T3 max-height only at 450 px high and less (c272d995's rule, box still fixed): RED, the same test",
+  "NEW T4 without justify-content:flex-end: RED, the same test",
+  "NEW T5 without overflow:hidden: RED, the same test",
+  "NEW T6 max-height calc(100vh - 70px): RED, the same test",
+  "NEW T6b max-height calc(100vh - 80px): RED, the same test",
+  "NEW T10 max-height only at 800 px high and less: RED, the same test",
+  "NEW T7 the notice's limit back to 165 px: RED, test_the_credit_and_the_handling_notice_are_in_reach_at_every_width",
+  "NEW T8 the message box at z-index 34: RED, but only by test_mutation_messages_stacked_over_the_top_bar_are_named (its control stops finding the bar covered); no test says a message shows over the full-screen slide, the reason the lead gave for keeping z-index 70",
+  "NEW L09last PowerPoint deck: the third slide unmarked: RED, 6 tests, test_a_deck_of_several_slides_is_marked_on_every_one, all six cases",
+  "NEW L10mid PDF deck: the second page unmarked: RED, the same 6",
+  "NEW L10unc PDF deck: pages 2+ unmarked when the session is Unclassified: RED, the three unclassified cases",
+  "NEW L14e a format-6 record with no marking reads as Unclassified: RED, test_a_record_that_uses_an_option_and_says_no_marking_reads_as_cui[colour]",
+  "NEW L09p PowerPoint deck: slides 2+ unmarked when a box says 'pushed by UID': SURVIVED the options file and 11 more files; real (r07_push_deck.py: slides 2-4 of 4 unmarked). Finding N6",
+  "NEW L10p the same in the PDF: SURVIVED the same files; real (marking shown 2 times of 8). Finding N6",
+  "NEW T11 the 1,000-px notice limit 230 -> 220 px: SURVIVED the notice test; equivalent in effect (smallest gap in that band is 21 px at 590x330, so 10 px less still clears the bar)",
+  "NEW T9 pointer-events:auto on the message box: SURVIVED the header, menus, frame and page-hygiene browser files (137 passed); near-equivalent (the box is only as tall as its messages, so only the 8 px gaps between two messages would take a click)"
+ ],
+ "commands_run": [
+  "git archive 24f2a695 | tar -x -C /tmp/claude-0/s/044530189803/scratchpad/fable3/tree ; cp -r fable2/probes fable3/probes (paths repointed in the copy only; qlib.py asserts schedule_forensics.__file__ is inside the copy) ; three mutant copies fable3/mutA, mutB, mutC",
+  "git diff c272d995..24f2a695 -- src tests (read whole) ; R-A192-12 in LEAD-A192-LOG.md ; VERIFY-A192-fable-round2.json",
+  "python probes/q04_toasts.py and probes/q11_scrolled_toast.py on the new tree (out/q04.txt, out/q11.txt)",
+  "python probes/r03_grid.py cui and unc (out/r03-cui.txt, out/r03-unc.txt): 6,720 checks each",
+  "python probes/r04_notice.py cui (out/r04-cui.txt): 9,024 sizes",
+  "TREE=<new tree> and TREE=<fable2/tree, c272d995> python probes/r05_overlays.py (out/r05-fable3.json and r05-fable2.json, identical)",
+  "the same two trees: python probes/r06_print.py (72 prints each; out/print/*/manifest.json), then ONLY=pair3 twice on each tree",
+  "the same two trees: python probes/r08_exports.py (72 export hashes each, equal)",
+  "python probes/mut3.py <copy> <ids> [group]: 6 round-2 survivors and 17 new mutants, each file restored after its run (diff -rq of the three copies against the tree: empty at the end); out/mut-results.txt",
+  "python probes/r01_push_pages.py ; r02_push_decks.py ; r07_push_deck.py on the pristine copy and under L09p and L10p",
+  "pytest on the new tree copy: test_lodestar_header_browser.py + test_lodestar_lane_grounds_browser.py (47 passed, 156 s); test_lodestar_options_marking.py, test_lodestar_lane_grounds.py and the three marking files (374 passed); test_lodestar_print_guard_browser.py (190 passed); test_lodestar_print_sheets_browser.py (45 passed); tests/web/test_cui_marking_every_sheet_browser.py (98 passed); tests/reports/test_pdf_export.py -k pdfdetach (2 failed on the pristine copy: the known pair)",
+  "python tools/lodestar/build_lodestar.py --check on the copy: current, 2,253,478 bytes",
+  "git status --short and git log -1 in the repository (HEAD 24f2a695; one untracked folder, not mine)"
+ ],
+ "unverified": [
+  "Real Edge, Chrome on Windows, Firefox and Safari: everything ran on Linux with headless Chromium. That position:fixed takes the window as its box (no transformed or filtered ancestor) was measured in that one engine.",
+  "Display scale and browser zoom were simulated by window sizes in CSS pixels only.",
+  "The grid's messages (r03) were built in the page as toast() builds them, not sent through it; the real doors were used in q04 (restore, 1 to 3 messages, 10 sizes), q11 and r05 (Ctrl+Z).",
+  "A single message taller than the box loses its first lines, not its last: 776 characters from 360 px high down, 1,010 characters from 422 px down. Both are under 450 px, where c272d995 already had this rule. Above 450 px a message over about 1,250 characters would be cut the same way; I did not find the longest message the product can say (it grows with the file's name).",
+  "With two or three long restore messages at once the older one is cut at its head (at 1366x633 the older of two loses about 37 px). That is the lead's ruling; I only measured it.",
+  "The message box is 380 px wide, so in a 360 px window its left 40 px are off the window, as in c272d995 and 2.8.0.",
+  "Print: the three-slide Compare deck printed the product's one 'has not finished loading this deck's slides' sheet in 5 to 9 of 18 prints on BOTH trees when my probe printed before the slides had arrived (machine under load). Those prints still carry two markings; the comparison between trees holds for the 54 other prints in both runs and for every three-sheet print.",
+  "The notice grid ran with the CUI marking only; the Unclassified marking was run on the message grid, not on the notice.",
+  "Whether a test outside the 12 files I ran turns L09p or L10p red. The full suite, CI and Python 3.10 were not run.",
+  "The lead's own L09p (red in his run) was not available to me; mine keys on a box line with 'pushed by UID', as round 2's L05 and L06 did.",
+  "N5 was not re-opened, as instructed; r04 confirms its extent only in passing (the notice's box is under 30 px high up to 330 px high at 360-1000 wide, and lies below the foot bar's top only up to 300 px high)."
+ ],
+ "lead_ruling_needed": "L09p and L10p survive (finding N6), and ADR-0564 says a survivor of the LAW 1 guards reopens the stage unless it is equivalent or unreachable on real inputs. They are neither: r07_push_deck.py shows the marking gone from slides 2-4 (PowerPoint) and from 6 of 8 places (PDF) on a four-slide Compare built from the tracked TP4 v3/v4 pair, and any real pair with links and enough slipped tasks for a second slide reaches it. The product is right today; only the test is short. Please rule: fix now (test-only: a linked pair for the push deck, with 'pushed by UID' asserted on every slide, red first on L09p and L10p, then a Sonnet re-verify since no src or guard changes), or carry it to stage E's backlog with a reason. Two smaller things for the same ruling: ADR-0581 is named by the sheet and does not exist yet (N7); and no test holds 'a message shows over the full-screen slide', the reason given for not lowering the z-index (T8 is red only through the control test)."
+}
