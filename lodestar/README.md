@@ -6,7 +6,7 @@ LODESTAR turns a plain Excel list — or a Microsoft Project schedule, a `.mpp` 
 a swimlane timeline on one slide (on a few slides when one cannot hold it), and a PowerPoint of the
 same slides, built from native, editable shapes. It has two pages:
 
-* **Timeline** — one list becomes one slide (a few, when it is long — see below): a band per swimlane (its own tint, White or Grey) with the swimlane's name
+* **Timeline** — one list becomes one slide (a few, when it is long — see below): a band per swimlane (a light tint of its bar colour, White or Grey) with the swimlane's name
   set **whole** (never shortened — a long name wraps, and the name column widens when it must), a
   bar per activity with its name, its **start date at the bar's left end and its finish date at
   its right end** — beside the bar, or inside it where there is no room beside it (a bar with no
@@ -210,11 +210,12 @@ slider need scripting.
 
 A small build of what the operator asked for while testing 2.8.0. In plain words:
 
-1. **A swimlane can have a White or a Grey background.** **Format ▸ Swimlane colours and backgrounds…**
-   has a second list for each swimlane: its own tint (as before), White or Grey. The background covers
+1. **A swimlane can have a White or a Grey background.** **Format ▸ Swimlane background colour…**
+   lists each swimlane with one choice: the light tint of its bar colour (as before), White or Grey. It covers
    the whole swimlane — the chart, the block behind its name and, on Compare, its CHANGE SUMMARY box — on
    the screen, in the PowerPoint, in the PDF and in print. The bars, the milestones and the coloured
-   edge keep the swimlane's colour. A thin line separates two White swimlanes. In the Dark, High
+   edge do not change: their colour is the entry beside it, now called **Format ▸ Bar and milestone
+   colour…** (it was *Swimlane colours…*). Each has its own reset. A thin line separates two White swimlanes. In the Dark, High
    contrast and Console views White is the slide's own dark ground and Grey a faint step above it.
 2. **Compare can say on the slide what pushed each slipped task.** **Format ▸ Show "Pushed by / Why"**: each
    slipped line in the CHANGE SUMMARY then ends with the Unique IDs that pushed it — `pushed by UID 22, 23`
@@ -242,7 +243,7 @@ The third of three builds of the operator's requests of 2026-12-18 — the inter
    switch: off, the slide, the PowerPoint and the PDF say nothing of it. The DATA drawer, the Excel
    export and the record inside every export always say which items were added by hand, so a restored
    slide never takes one for schedule data.
-3. **You can choose each swimlane's colour** from ten named colours (**Format ▸ Swimlane colours…**, since 2.8.1 *Swimlane colours and backgrounds…*). The
+3. **You can choose each swimlane's colour** from ten named colours (**Format ▸ Swimlane colours…**, since 2.8.1 *Bar and milestone colour…*). The
    choice follows the swimlane's name, on both pages.
 4. **The slide on the screen has the PowerPoint's colours.** Until 2.7 the screen drew six colours of its
    own, so the second swimlane was teal on the screen and orange in the PowerPoint. The colours

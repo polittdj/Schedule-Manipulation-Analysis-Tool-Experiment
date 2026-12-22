@@ -361,7 +361,7 @@ pages: since **LODESTAR 2.8** a menu bar under the header — **File** (open, ad
 the example, restore a slide, clear, the PowerPoint / Excel / PDF exports, print, quit), **Edit**
 (undo, redo, add a task or milestone by hand and remove those, logic links), **View** (the four
 views, full screen, the DATA table, the change history and the session log), **Format** (the title,
-the date window, the swimlane colours and backgrounds, the "added by hand" mark; on Compare "Pushed by / Why"), **Data** (Excel columns, risks;
+the date window, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on Compare "Pushed by / Why"), **Data** (Excel columns, risks;
 on Compare the swap and driving slack) and **Help** (the tour, the Show me demonstrations, the
 keyboard shortcuts, the handling & export-control drawer) — whose entries that need input open a
 pane under the bar (Esc closes it); a side panel that holds only what is still required — the file

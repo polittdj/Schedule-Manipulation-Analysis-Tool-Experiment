@@ -447,7 +447,9 @@ def test_the_credit_and_the_handling_notice_are_in_reach_at_every_width(browser:
     strip = "() => document.querySelector('.ls-credit').getBoundingClientRect().height"
     with _studio(_of_2_8_0) as (_st, port), _tab(browser, port, scripting=True) as tab:
         tab.set_viewport_size({"width": 360, "height": 720})
-        assert tab.evaluate(strip) > 140
+        # far over the 70 px allowed below. Not "143": its keys (⌘, ⇧) are drawn in whatever font
+        # the machine has for them, and wrap to a line less on CI's (126.5 px, run 51165380969)
+        assert tab.evaluate(strip) > 100
     with _studio() as (_st, port), _tab(browser, port, scripting=True) as tab:
         for width in WIDTHS:
             tab.set_viewport_size({"width": width, "height": 720})

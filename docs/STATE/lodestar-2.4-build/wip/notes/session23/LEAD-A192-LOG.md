@@ -88,3 +88,7 @@ things." So the one pane becomes TWO, each a plain two-column list with ONE head
 | Log | "Swimlane background colours changed" / "… back to default" | "Bar and milestone colours changed" / "… back to default" |
 The same two names wherever a user reads them: command palette, toasts, refusals, the restore's sentences, tour and help if they name it. Record keys, format 7, session attributes, painters and exports
 do not change by one byte. Spelling stays "colour", as everywhere in the program. Then a narrow Fable check, and test build 2.
+- Builder 3 returned (eb6ffe96..97664614, no ruling needed); the lead read the whole src diff. Fable's narrow check is running.
+- CI on ed518096: macOS PASSED (a runner at last); the browser job's one red is a CONTROL of `test_the_credit_and_the_handling_notice_are_in_reach_at_every_width`: 2.8.0's credit
+  strip is 126.5 px there and 143 px here. Cause, reproduced here with the web fonts blocked: its keys (⌘, ⇧) wrap by the font the machine has for them. The product's
+  own figure is 65 px in both. The control now asks for more than 100 px (the limit it stands against is 70).
