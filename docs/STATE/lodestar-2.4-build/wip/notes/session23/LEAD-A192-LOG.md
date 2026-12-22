@@ -72,3 +72,19 @@ Then one Fable re-verify of the fix diff, F1-F6 and the LAW 1 mutants.
   Format > Swimlane backgrounds… (name and background) and Format > Swimlane colours… (2.8.0's, so the bar colours stay choosable), each with one heading row
   and its own Default. Then test build 2 for lines 1, 2 and 5.
 - LESSON for the close-out: ask for a screenshot of the version line with a PASS; a quick-reply button can say PASS for a build that never ran.
+
+## Ruling R-A192-14 (2026-12-22, after test 1): two panes, each named for what it colours
+The operator, verbatim: "If one is for the swimlane color and the other is for the bar color or milestone color I want you to call that out as such. They are two different
+things." So the one pane becomes TWO, each a plain two-column list with ONE heading row (no label repeated per row):
+| | Pane 1 | Pane 2 |
+|---|---|---|
+| Format entry, in this order | `Swimlane background colour…` | `Bar and milestone colour…` |
+| Pane title | `Swimlane background colour` | `Bar and milestone colour` |
+| One line under it | "The colour behind each swimlane, on both pages and in every export. Its bars and milestones do not change." | "The colour of each swimlane's bars and milestones, and of its left edge, on both pages and in every export. A swimlane's light tint follows it." |
+| Heading row | `Swimlane` · `Background colour` | `Swimlane` · `Bar and milestone colour` |
+| Choices | `Light tint of its bar colour` (was "Swimlane's own tint") · `White` · `Grey` | `Default (Blue)` … and the ten names, as 2.8.0 |
+| Reset | `Default background colours` clears the backgrounds ONLY | `Default bar and milestone colours` clears the colours ONLY |
+| Form, landing, route | `#lsGrounds`, `/onepager(-compare)/grounds`, action `grounds`, pane `lsPaneGrounds` | `#lsColours`, `/onepager(-compare)/colours`, action `colours`, pane `lsPaneColours` |
+| Log | "Swimlane background colours changed" / "… back to default" | "Bar and milestone colours changed" / "… back to default" |
+The same two names wherever a user reads them: command palette, toasts, refusals, the restore's sentences, tour and help if they name it. Record keys, format 7, session attributes, painters and exports
+do not change by one byte. Spelling stays "colour", as everywhere in the program. Then a narrow Fable check, and test build 2.
