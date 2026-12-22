@@ -3,3 +3,9 @@
 - One predicate `session_payload.is_extended`; one number-decider `extend_record(rec, base)`, called LAST by `build_payload` and by `onepager_actions._payload_from_deck`; `push_applies(st)` says when `push` is written.
 - The dark-view grey: Chromium keeps an 8-bit alpha, so white at 4 % is SEEN as 171E28 / 111111 / 0F1A1D. `rgba(212, 212, 212, 0.051)` is seen as 181E29 / 121212 / 101B1D exactly (neutral 206 to 224 all do).
 - Pinned `controls` digests hold: 2.8.1's menu-bar moves are undone BY NAME in `item12_split` (`without_grounds`), no digest changed.
+- For builder 2 (part B): the switch is `st.onepager_compare_push` (all homes, undo, snapshot, record, Title, workbook row `pushed by / why`); nothing draws or offers it yet. Still yours: BOTH Compare cache keys (switch + whether each side HOLDS its schedule), the four builder signatures, the menu entry, the one note, and the two drawings' tests. `session_payload.push_applies(st)` = switch on and both sides schedules (held or not). The restore sentences are `PUSH_ON` / `PUSH_OFF` in `session_payload.py`.
+- Bytes: all 761 deck cases + 22 sessions of 2.8.0's own (bases 1, 2, 4, 5; colour, hand, mark off, both; Compare), 3,915 pairs (pptx, pdf, xlsx, record, layout JSON), generator held equal: identical to 932d0e8e. Plants seen (72 pptx, 15 json).
+- 2.8.0's released archive (sha256 7d5026bf…): its 80 files all restore here; it refuses 60 of 60 whole format-7 files by name; it restores the 20 record-stripped ones with the background silently gone (disclosed limit).
+- 50 mutants on a scratch copy (mut.py): all red by name.
+- Header: 2.8.0 needs 1,291 px (CUI, script). Rules at 1300 / 1180 / 1080 / 1000 / 580 px in one block of lodestar_studio.css; the third row comes at 564 px, so the last breakpoint is 580, not 560.
+- For the lead: DESIGN-SYSTEM 7c still says "a 56-px header" and knows no backgrounds; README and USER-GUIDE say "Swimlane colours…"; none touched here.
