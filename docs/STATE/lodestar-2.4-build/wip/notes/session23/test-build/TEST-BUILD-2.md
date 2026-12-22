@@ -18,3 +18,4 @@ export or record moved (270 exports of 09fe9d01 and of this tree hash the same).
 Python 3.10.20, `smoke5-test2.py.txt`, 27 of 27, with two real .mpp files.
 
 ## Result (the operator)
+2026-12-22, the operator, per line: 1 PASS · 2 PASS · 3 PASS · 4 PASS · 5 PASS. The PASS covers the pyz of `f18470c7` (zip sha256 `23a3a8a5…`).

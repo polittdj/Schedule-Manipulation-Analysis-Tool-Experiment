@@ -96,3 +96,4 @@ do not change by one byte. Spelling stays "colour", as everywhere in the program
   V4-1, V4-2, V4-3 (TEETH) closed, tests only, each red on its mutant (**lead ran**). **V4-4** (scripting OFF and a refused form: the sentence lies under the open pane; the old
   pane did the same) → BACKLOG and disclosed. V4-5: README done; the Excel settings sheet's `swimlane colour N` rows and the legend note's "swimlane colour chips" stay (export bytes).
 - Test build 2 (f18470c7) goes to the operator. No `src/` byte has changed since.
+- Close-out: ADR-0581, VERSION 2.8.1, pyproject 1.0.325, state docs, wheel and nine installers. `src/` differs from test 2 (`f18470c7`) by the version line alone. An agent left `src/schedule_forensics/.mypy_cache`; the lockstep test named it; removed.

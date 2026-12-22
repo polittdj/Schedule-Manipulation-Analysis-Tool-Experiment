@@ -435,6 +435,21 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-22 — A PASS can be given to a build that never ran; and a fix for one LAW 1 control can break the other
+
+* **"PASS on all 10" came from a computer that did not have the build.** It was one tap on a reply button the lead had offered. The operator said "wait", and their next paste showed an empty Downloads
+  folder. The close-out had begun. **Lesson:** ask for something only the right build can show (the version line in a screenshot), hand the file over by a download command, and never put a bare
+  PASS on a button as the first choice.
+* **Making the marking SWITCH visible pushed a marking BAR off the window.** The wrapped header is taller, the frame hides its overflow, and the test held the four controls, never the bars. A builder's 51
+  mutants and the lead's own look at three widths missed it; the verifier varied the HEIGHT. **Lesson:** when a layout grows, measure what it pushes, in both directions, and hold what must never
+  move by pinning it, not by counting pixels.
+* **A guard tested on one slide is not a guard on a deck.** The new marking test said "on every slide" and exported one. Its successor's deck had three slides and did not use the option it was named for. It
+  took two more rounds. **Lesson:** a test over "every X" asserts how many X it saw, and that each one has the thing under test, before it asserts the rule.
+* **The hand-off's own instruction was the first premise to fall.** "Recorded in format 6" would have made released 2.8.0 drop the setting without a word. It took one probe on the released archive.
+* **A picture settled in one reply what words had not in three.** White as a bar colour, then a background; one pane, then two. Each time a rendered picture got a yes, and the operator's own words ("They
+  are two different things") then named the panes better than the lead had.
+* **A control can be as brittle as the thing it controls.** "2.8.0's strip is over 140 px" is true on one machine's fonts. A control should ask for the margin it needs, not the figure it happened to see.
+
 ### 2026-12-21 — A PASS does not see what got fainter; and "nothing disclosed" is not "nothing changed"
 
 * **"Screen matches export" quietly dimmed the dark views.** Item 11 replaced bright screen hues with the exports' darker ones, and every

@@ -737,13 +737,13 @@ def test_the_program_is_2_4_0_and_its_readme_says_what_2_1_does_with_its_exports
     # colours the user chooses (record format 6), and the title bar's menus — a new page and a
     # new record format, so a different number.
     # was: assert lodestar_shell.VERSION == "2.7.0"
-    assert lodestar_shell.VERSION == "2.8.0"
+    assert lodestar_shell.VERSION == "2.8.1"
     readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
     # was: assert "Version 2.4.0." in readme
     # was: assert "Version 2.5.0." in readme
     # was: assert "Version 2.6.0." in readme
     # was: assert "Version 2.7.0." in readme
-    assert "Version 2.8.0." in readme
+    assert "Version 2.8.1." in readme
     assert all(old not in readme for old in ("2.2.2", "2.2.1", "2.2.0", "2.1.0"))
     # the note the data stage asked for: what a 2.1 program does with a 2.2 export
     assert "**Opening a 2.2 export in LODESTAR 2.1.**" in readme
