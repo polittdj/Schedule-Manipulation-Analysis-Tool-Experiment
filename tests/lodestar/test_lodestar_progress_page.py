@@ -902,6 +902,8 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         # LODESTAR 2.8 (build 3, item 11): a swimlane's colour changes no word of the line
         coloured = _call(live, "colours", page=t, lane1="Dallas", colour1="Rose")
         assert after(live, t, coloured, "colours") == line
+        grounded = _call(live, "grounds", page=t, lane1="Dallas", ground1="Grey")  # 2.8.1
+        assert after(live, t, grounded, "grounds") == line
         # LODESTAR 2.8 (build 3, item 8): an item added by hand is counted, and said
         handed_in = _call(
             live,
