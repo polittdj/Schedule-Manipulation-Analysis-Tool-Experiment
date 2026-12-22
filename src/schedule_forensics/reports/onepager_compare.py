@@ -2780,7 +2780,7 @@ def _summary_box(
     forms, fitted as any other box is — so another change may move into ``+N more``, whose count
     stays exact. A box with no such line is the box it was."""
     given = pushed or {}
-    mine = {r.uid: given[r.uid] for r in rows if r.status == SLIPPED and r.uid in given}
+    mine = {r.uid: given[r.uid] for r in rows if r.uid in given}
     if not mine:
         return _fit_summary(s, rows, lane, y0, y1, logged)[0]
 
