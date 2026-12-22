@@ -70,6 +70,7 @@ from schedule_forensics.web.onepager_common import (
     PAGE_GENERATOR,
     cached_layout,
     dates_at_the_bar,
+    ground_choices,
     hand_mark,
     lane_choices,
     link_key,
@@ -262,6 +263,7 @@ def onepager_layout(
         link_key(snap.onepager_links),
         snap.onepager_risks,
         snap.onepager_lane_colours,
+        snap.onepager_lane_grounds,
         snap.onepager_manual,
         snap.onepager_manual_mark,
     )
@@ -288,6 +290,7 @@ def _onepager_layout(
         derived=doc.derived,
         extra_fields=doc.extra_fields,
         lane_colours=lane_choices(st),
+        lane_grounds=ground_choices(st),
         hand_mark=hand_mark(st),
     )
     return build_layout(
@@ -305,6 +308,7 @@ def _onepager_layout(
         derived=doc.derived,
         extra_fields=doc.extra_fields,
         lane_colours=lane_choices(st),
+        lane_grounds=ground_choices(st),
         hand_mark=hand_mark(st),
     )
 
@@ -332,6 +336,7 @@ def _cached_deck(st: SessionState, today: dt.date, prepared: dt.date | None = No
         link_key(snap.onepager_links),
         snap.onepager_risks,
         snap.onepager_lane_colours,
+        snap.onepager_lane_grounds,
         snap.onepager_manual,
         snap.onepager_manual_mark,
     )
@@ -365,6 +370,7 @@ def _deck_inputs(
         "derived": doc.derived,
         "extra_fields": doc.extra_fields,
         "lane_colours": lane_choices(st),
+        "lane_grounds": ground_choices(st),
         "hand_mark": hand_mark(st),
     }
 

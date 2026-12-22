@@ -53,7 +53,7 @@ import json
 import math
 import re
 import zipfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
@@ -64,6 +64,7 @@ from schedule_forensics.reports.onepager import (
     HAND_KEY_RE,
     HAND_NAME_MAX,
     LANE_COLOUR_NAMES,
+    LANE_GROUND_NAMES,
     MAX_HAND,
     OUTSIDE_DRAWN,
     START_FINISH,
@@ -109,12 +110,24 @@ from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADD
 #: slide 2.7 could draw still opens there — and 2.7, which would silently drop an unknown key,
 #: refuses a format-6 record by name instead (its sentence names the number). Inside a format-6
 #: record every rule of the base format holds as it does in a record of that format.
+#:
+#: FORMAT 7 (LODESTAR 2.8.1) is a format-6 record that also carries what only 2.8.1 knows: the
+#: swimlane backgrounds the analyst chose (``backgrounds``: ``[swimlane name, "White" | "Grey"]``
+#: pairs) and Compare's "Pushed by / Why" switch (``push``: ``true``, never written off). It is
+#: written ONLY when one of those two applies to the page — else the record is format 6 or its
+#: base, byte for byte what 2.8.0 wrote — because 2.8.0, handed either key in a format-6 record,
+#: drops it without a word (run on the released archive), and refuses format 7 by name. Every rule
+#: of an extended record is one rule for both numbers (:func:`is_extended`), and one function
+#: decides which number a record is, once every key is in it (:func:`extend_record`).
 FORMAT = 2
 SCHEDULE_FORMAT = 4
 PARTS_FORMAT = 5
 EXTENDED_FORMAT = 6
-FORMATS = (1, 2, 4, 5, 6)
-#: The formats a format-6 record's ``base`` may name: every format but 6 itself.
+OPTIONS_FORMAT = 7
+FORMATS = (1, 2, 4, 5, 6, 7)
+#: The formats of an EXTENDED record: a base record plus the keys of :func:`extended`.
+EXTENDED_FORMATS = (EXTENDED_FORMAT, OPTIONS_FORMAT)
+#: The formats an extended record's ``base`` may name: every format but the extended two.
 BASE_FORMATS = (1, 2, 4, 5)
 #: The most swimlane colours one record carries — far past any slide (each is one swimlane drawn).
 MAX_COLOURS = 1000
@@ -188,6 +201,9 @@ RISKS_SHEET = "Risks (restore)"
 HAND_SHEET = "Hand items (restore)"
 HAND_HEADERS = ("Key", "Swimlane", "Item", "Type", "Start", "Finish", "Added by hand")
 HAND_MARK_SETTING = "added-by-hand mark"
+#: Compare's "Pushed by / Why" switch among the settings (LODESTAR 2.8.1, format 7): the switch,
+#: never the traced answer — a restored Compare holds no schedule to trace.
+PUSH_SETTING = "pushed by / why"
 LIST_SHEETS = {
     "list": "List (restore)",
     "prior": "Prior list (restore)",
@@ -302,25 +318,52 @@ def sniff_export(data: bytes) -> str:
 # ── the record of a session ───────────────────────────────────────────────────────────────────
 
 
+def is_extended(rec: Mapping[str, Any]) -> bool:
+    """Whether a record's format is one of :data:`EXTENDED_FORMATS` — THE ONE TEST of it, at every
+    place that asks: a rule written for format 6 alone would drop a format-7 record's colours,
+    hand items and base without a word."""
+    got = rec.get("format")
+    return not isinstance(got, bool) and got in EXTENDED_FORMATS
+
+
 def base_format(rec: Mapping[str, Any]) -> Any:
-    """The format of a record's LISTS: its ``base`` in a format-6 record (LODESTAR 2.8), else its
+    """The format of a record's LISTS: its ``base`` in an extended record (format 6 or 7), else its
     format — what every rule about the lists (a schedule's, a Timeline of several) is decided
     by. Read as written: :func:`check_format` judges it."""
-    got = rec.get("format")
-    if got == EXTENDED_FORMAT and not isinstance(got, bool):
-        return rec.get("base")
-    return got
+    return rec.get("base") if is_extended(rec) else rec.get("format")
+
+
+#: The keys only an EXTENDED record carries — LODESTAR 2.8's, in formats 6 and 7, and 2.8.1's, in
+#: format 7 alone: refused on any other format.
+EXTENDED_KEYS = ("colours", "manual", "manual_mark")
+OPTIONS_KEYS = ("backgrounds", "push")
 
 
 def extended(rec: Mapping[str, Any]) -> bool:
     """Whether a record carries anything only format 6 carries: a swimlane colour (item 11) or
     an item added by hand (item 8). THE ONE PLACE an extension joins, so a record holding none
-    of them is never written — and never read — as format 6."""
+    of them is never read as format 6."""
     return bool(rec.get("colours")) or bool(rec.get("manual"))
 
 
-#: The keys only a format-6 record carries (LODESTAR 2.8): refused on any other format.
-EXTENDED_KEYS = ("colours", "manual", "manual_mark")
+def options(rec: Mapping[str, Any]) -> bool:
+    """Whether a record carries anything only format 7 carries (LODESTAR 2.8.1): a swimlane
+    background, or Compare's "Pushed by / Why" switch. :func:`extended`'s twin."""
+    return bool(rec.get("backgrounds")) or bool(rec.get("push"))
+
+
+def extend_record(rec: dict[str, Any], base: int) -> dict[str, Any]:
+    """``rec``, a record of format ``base`` with every key it will carry already in it, given its
+    format: :data:`OPTIONS_FORMAT` when it holds one of :data:`OPTIONS_KEYS`, else
+    :data:`EXTENDED_FORMAT` when it holds one of :data:`EXTENDED_KEYS` — ``base`` named beside
+    either — else ``base``, untouched. THE ONE PLACE the number is decided, shared by
+    :func:`build_payload` and the deck's Title (``web.onepager_actions``), and decided LAST: a
+    number set key by key is the last key's, and a background under a 6 is one 2.8.0 drops."""
+    if any(k in rec for k in OPTIONS_KEYS):
+        rec.update({"format": OPTIONS_FORMAT, "base": base})
+    elif any(k in rec for k in EXTENDED_KEYS):
+        rec.update({"format": EXTENDED_FORMAT, "base": base})
+    return rec
 
 
 #: A character outside XML 1.0's ``Char`` production (``#x9 | #xA | #xD | [#x20-#xD7FF] |
@@ -462,6 +505,55 @@ def colours_of(rec: Mapping[str, Any]) -> dict[str, int]:
     return out
 
 
+def grounds_of(rec: Mapping[str, Any]) -> dict[str, str]:
+    """The swimlane backgrounds a record carries (LODESTAR 2.8.1), ``{lane key: "White" | "Grey"}``
+    — ``{}`` when it carries none — or :class:`PayloadError` naming what is wrong, by the rules of
+    :func:`colours_of`: not a list of ``[swimlane name, background]`` pairs, a background that is
+    not one of :data:`~.onepager.LANE_GROUND_NAMES`, a swimlane named twice, more than
+    :data:`MAX_COLOURS`. Never repaired."""
+    raw = rec.get("backgrounds", [])
+    if not isinstance(raw, list):
+        raise PayloadError("the record's swimlane backgrounds are not a list")
+    if len(raw) > MAX_COLOURS:
+        raise PayloadError(f"the record carries more than {MAX_COLOURS:,} swimlane backgrounds")
+    out: dict[str, str] = {}
+    for pair in raw:
+        if (
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or not all(isinstance(x, str) for x in pair)
+            or not colour_key(pair[0])
+        ):
+            raise PayloadError(
+                "the record's swimlane backgrounds are not pairs of a swimlane and a background"
+            )
+        if pair[1] not in LANE_GROUND_NAMES:
+            raise PayloadError(
+                "the record names a swimlane background this program does not know; it knows "
+                + " and ".join(LANE_GROUND_NAMES)
+            )
+        key = colour_key(pair[0])
+        if key in out:
+            raise PayloadError("the record names one swimlane's background twice")
+        out[key] = pair[1]
+    return out
+
+
+def push_of(rec: Mapping[str, Any]) -> bool:
+    """Whether a record has Compare's "Pushed by / Why" switch ON (LODESTAR 2.8.1): ``push`` is
+    exactly ``true``, on a Compare record. Absent is off; anything else, and any ``push`` on a
+    Timeline, is a :class:`PayloadError` — no export writes it off."""
+    if "push" not in rec:
+        return False
+    if rec["push"] is not True:
+        raise PayloadError("the record's “Pushed by / Why” switch is not one an export writes")
+    if rec.get("page") != "compare":
+        raise PayloadError(
+            "the record switches “Pushed by / Why” on for a Timeline, which has none"
+        )
+    return True
+
+
 def record_format(docs: Sequence[OnePagerDoc | None]) -> int:
     """The format a record of these lists is written in: :data:`SCHEDULE_FORMAT` when any of them
     is derived from a schedule, else :data:`FORMAT` when any carries the Unique-ID column, else 1
@@ -497,6 +589,19 @@ def _formats_read() -> str:
     return f"{', '.join(head)} and {last}" if head else last
 
 
+def check_format_read(got: object) -> None:
+    """Refuse — by name — a format number that is not one of :data:`FORMATS`: a record's, or the
+    one a deck's Title names (``web.onepager_actions``)."""
+    if isinstance(got, bool) or got not in FORMATS:
+        named = _format_named(got)
+        raise PayloadError(
+            f"the record is format {named}; this program reads formats {_formats_read()}"
+            if named is not None
+            else "the record names no format this program reads; it reads formats "
+            + _formats_read()
+        )
+
+
 def check_format(rec: Mapping[str, Any]) -> None:
     """Refuse — by name — a record in a format this program does not read. EVERY carrier's
     record goes through here: the PowerPoint's and the PDF's in :func:`parse_payload`, the Excel
@@ -508,38 +613,47 @@ def check_format(rec: Mapping[str, Any]) -> None:
     list derived from a schedule, and a list that says it was derived from one is format 4's
     alone; a derivation this program does not know is refused too. Never repaired.
 
-    A format-6 record (LODESTAR 2.8) names its lists' format as its ``base`` — one of
-    :data:`BASE_FORMATS` — carries something only format 6 carries (:func:`extended`), well
-    formed (:func:`colours_of`), and is then held to every rule of its base; a record of any
-    other format that carries a swimlane colour is refused."""
+    An extended record (format 6, LODESTAR 2.8; format 7, 2.8.1 — :func:`is_extended`) names its
+    lists' format as its ``base`` — one of :data:`BASE_FORMATS` — carries something only its own
+    format carries (:func:`extended`; :func:`options`), well formed (:func:`colours_of`,
+    :func:`hand_of`, :func:`grounds_of`, :func:`push_of`), and is then held to every rule of its
+    base; a record of any other format that carries one of those keys is refused, and so is a
+    format-6 record that carries one of format 7's."""
     got = rec.get("format")
-    if isinstance(got, bool) or got not in FORMATS:
-        named = _format_named(got)
-        raise PayloadError(
-            f"the record is format {named}; this program reads formats {_formats_read()}"
-            if named is not None
-            else "the record names no format this program reads; it reads formats "
-            + _formats_read()
-        )
-    if got == EXTENDED_FORMAT:
+    check_format_read(got)
+    if got != OPTIONS_FORMAT:
+        for key, what in (
+            ("backgrounds", "swimlane backgrounds"),
+            ("push", "the “Pushed by / Why” switch"),
+        ):
+            if key in rec:
+                raise PayloadError(
+                    f"the record is format {got!r} but carries {what}, which only format 7 carries"
+                )
+    if is_extended(rec):
         got = rec.get("base")
+        number = int(rec["format"])
         if isinstance(got, bool) or got not in BASE_FORMATS:
             raise PayloadError(
-                "the record is format 6 but names no format of its lists this program reads"
+                f"the record is format {number} but names no format of its lists this program reads"
             )
         colours_of(rec)
         hand_of(rec)
-        if not extended(rec):
-            raise PayloadError("the record is format 6 but carries nothing only format 6 carries")
+        grounds_of(rec)
+        push_of(rec)
+        if not (options(rec) if number == OPTIONS_FORMAT else extended(rec)):
+            raise PayloadError(
+                f"the record is format {number} but carries nothing only format {number} carries"
+            )
     elif "colours" in rec:
         raise PayloadError(
-            f"the record is format {got!r} but carries swimlane colours, which only format 6 "
-            "carries"
+            f"the record is format {got!r} but carries swimlane colours, which only formats 6 and "
+            "7 carry"
         )
     elif "manual" in rec or "manual_mark" in rec:
         raise PayloadError(
-            f"the record is format {got!r} but carries items added by hand, which only format 6 "
-            "carries"
+            f"the record is format {got!r} but carries items added by hand, which only formats 6 "
+            "and 7 carry"
         )
     lists = rec.get("lists")
     items = (
@@ -808,21 +922,33 @@ def build_payload(
     }
     # LODESTAR 2.8 (format 6): the swimlane colours chosen for THIS page's swimlanes — only when
     # there is one; a record with none keeps its base format, byte for byte
-    colours = _page_colours(st, [*docs, with_hand(None, hand)], risks)
+    drawn = page_lanes([*docs, with_hand(None, hand)], risks)
+    colours = _page_colours(st, drawn)
     if colours:
-        rec.update({"format": EXTENDED_FORMAT, "base": fmt, "colours": colours})
+        rec["colours"] = colours
     if hand:
         # LODESTAR 2.8 (format 6): every item added by hand, each MARKED as one whatever the
         # slide drew, and the switch of the mark — only when there is one
-        rec.update(
-            {
-                "format": EXTENDED_FORMAT,
-                "base": fmt,
-                "manual": [hand_record(it) for it in hand],
-                "manual_mark": bool(getattr(st, "onepager_manual_mark", True)),
-            }
-        )
-    return {ROOT: rec}
+        rec["manual"] = [hand_record(it) for it in hand]
+        rec["manual_mark"] = bool(getattr(st, "onepager_manual_mark", True))
+    # LODESTAR 2.8.1 (format 7): the backgrounds chosen for THIS page's swimlanes, and Compare's
+    # "Pushed by / Why" switch while it applies — each only when there is one
+    grounds = _page_grounds(st, drawn)
+    if grounds:
+        rec["backgrounds"] = grounds
+    if compare and push_applies(st):
+        rec["push"] = True
+    return {ROOT: extend_record(rec, fmt)}
+
+
+def push_applies(st: Any) -> bool:
+    """Whether "Pushed by / Why" (LODESTAR 2.8.1) applies to the session's comparison: its switch
+    is on and BOTH sides are schedules — held or restored; a list has no logic to trace. What a
+    Compare record carries as ``push``."""
+    sides = (getattr(st, "onepager_prior", None), getattr(st, "onepager_current", None))
+    return bool(getattr(st, "onepager_compare_push", False)) and all(
+        d is not None and d.derived == DERIVED for d in sides
+    )
 
 
 def page_lanes(docs: Sequence[OnePagerDoc | None], risks: Any = None) -> dict[str, str]:
@@ -839,17 +965,26 @@ def page_lanes(docs: Sequence[OnePagerDoc | None], risks: Any = None) -> dict[st
     return out
 
 
-def _page_colours(st: Any, docs: Sequence[OnePagerDoc | None], risks: Any) -> list[list[str]]:
-    """``[swimlane name, colour name]`` for each swimlane of the page whose colour the analyst
-    chose (``onepager_lane_colours``), in the page's swimlane order — never a choice for a
-    swimlane of the OTHER page (a record holds its own slide)."""
+def _page_colours(st: Any, lanes: Mapping[str, str]) -> list[list[str]]:
+    """``[swimlane name, colour name]`` for each of the page's ``lanes`` (:func:`page_lanes`) whose
+    colour the analyst chose (``onepager_lane_colours``), in the page's swimlane order — never a
+    choice for a swimlane of the OTHER page (a record holds its own slide)."""
     chosen = dict(getattr(st, "onepager_lane_colours", ()) or ())
     if not chosen:
         return []
     return [
         [name, LANE_COLOUR_NAMES[chosen[key]]]
-        for key, name in page_lanes(docs, risks).items()
+        for key, name in lanes.items()
         if key in chosen and 0 <= chosen[key] < len(LANE_COLOUR_NAMES)
+    ]
+
+
+def _page_grounds(st: Any, lanes: Mapping[str, str]) -> list[list[str]]:
+    """``[swimlane name, background]`` for each of the page's ``lanes`` whose background the analyst
+    chose (``onepager_lane_grounds``, LODESTAR 2.8.1), as :func:`_page_colours`."""
+    chosen = dict(getattr(st, "onepager_lane_grounds", ()) or ())
+    return [
+        [name, chosen[key]] for key, name in lanes.items() if chosen.get(key) in LANE_GROUND_NAMES
     ]
 
 
@@ -1378,13 +1513,18 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
         ("today", rec["today"] or ""),
         ("marking", rec["marking"]),
     ]
-    if rec["format"] == EXTENDED_FORMAT:  # LODESTAR 2.8: the lists' own format, then the colours
+    if is_extended(rec):  # LODESTAR 2.8: the lists' own format, then the colours
         settings.append(("base format", rec["base"]))
         for n, (lane, colour) in enumerate(rec.get("colours") or (), start=1):
             settings.append((f"swimlane colour {n} lane", lane))
             settings.append((f"swimlane colour {n}", colour))
         if rec.get("manual"):
             settings.append((HAND_MARK_SETTING, "on" if rec["manual_mark"] else "off"))
+        for n, (lane, ground) in enumerate(rec.get("backgrounds") or (), start=1):  # format 7
+            settings.append((f"swimlane background {n} lane", lane))
+            settings.append((f"swimlane background {n}", ground))
+        if rec.get("push"):
+            settings.append((PUSH_SETTING, "on"))
     for slot, item in rec["lists"].items():
         settings.append((f"{slot} source", item["source"]))
         settings.append((f"{slot} sheet", item["sheet"]))
@@ -1599,14 +1739,17 @@ def payload_from_sheets(
     if HAND_SHEET in sheets or HAND_MARK_SETTING in settings:
         rec["manual"] = [_hand_entry(cells) for _n, cells in sheets.get(HAND_SHEET, [])[1:]]
         rec["manual_mark"] = {"on": True, "off": False}.get(settings.get(HAND_MARK_SETTING, ""))
-    lanes = _labelled_series(settings, "swimlane", "colour", " lane")
-    named = _labelled_series(settings, "swimlane", "colour", "")
-    if lanes or named:
-        rec["colours"] = (
-            [[lane, colour] for lane, colour in zip(lanes, named, strict=True)]
-            if len(lanes) == len(named)
-            else [None]
-        )
+    for key, what in (("colours", "colour"), ("backgrounds", "background")):  # (format 7's)
+        lanes = _labelled_series(settings, "swimlane", what, " lane")
+        named = _labelled_series(settings, "swimlane", what, "")
+        if lanes or named:
+            rec[key] = (
+                [[lane, chosen] for lane, chosen in zip(lanes, named, strict=True)]
+                if len(lanes) == len(named)
+                else [None]
+            )
+    if PUSH_SETTING in settings:
+        rec["push"] = _switch_of(settings[PUSH_SETTING])
     return {ROOT: rec}
 
 
@@ -1836,7 +1979,7 @@ def restore_payload(
     doc = lists.get("current") if compare else merged or lists.get("list")
     # the items added by hand (LODESTAR 2.8, item 8): judged here — a deck's alt text reaches
     # this door without :func:`check_format` — and drawn after the list's, so a link to one finds it
-    hand, hand_mark = hand_of(rec) if rec.get("format") == EXTENDED_FORMAT else ((), None)
+    hand, hand_mark = hand_of(rec) if is_extended(rec) else ((), None)
     if hand and not hasattr(st, "onepager_manual"):
         raise PayloadError("the record holds items added by hand, which this page cannot restore")
     drawn = doc if compare else with_hand(doc, hand)
@@ -1859,7 +2002,10 @@ def restore_payload(
     marking = rec.get("marking")
     # the swimlane colours (LODESTAR 2.8, format 6): judged here — a deck's alt text reaches this
     # door without :func:`check_format` — and a record of another format carries none
-    colours = colours_of(rec) if rec.get("format") == EXTENDED_FORMAT else {}
+    colours = colours_of(rec) if is_extended(rec) else {}
+    # ...and the backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1, format 7)
+    grounds = grounds_of(rec) if is_extended(rec) else {}
+    push = push_of(rec) if is_extended(rec) else False
     risks = rec.get("risks")
     read_risks = bool(risks) and risks_reader is not None
     register: Any = None
@@ -1926,9 +2072,16 @@ def restore_payload(
         counts["risks"] = len(register.risks)
     elif risks is None:
         st.onepager_risks = None
-    colour_said = _restore_colours(
-        st, [*lists.values(), *(d for d in (with_hand(None, hand),) if d is not None)], colours
+    lanes = page_lanes(
+        [*lists.values(), with_hand(None, hand)], getattr(st, "onepager_risks", None)
     )
+    colour_said = _restore_choices(
+        st, "onepager_lane_colours", lanes, colours, COLOURS_RESTORED, COLOURS_DEFAULT
+    )
+    ground_said = _restore_choices(
+        st, "onepager_lane_grounds", lanes, grounds, GROUNDS_RESTORED, GROUNDS_DEFAULT
+    )
+    push_said = _restore_push(st, push) if compare else ""
     hand_said = HAND_RESTORED.format(n=len(hand)) if hand else ""
     what = ", ".join(
         f"{counts[k]} {w}"
@@ -1957,7 +2110,9 @@ def restore_payload(
         page,
         f"Restored the {page.capitalize()} slide from {sources}: {what}.{said}{kept}{tail}"
         + hand_said
-        + colour_said,
+        + colour_said
+        + ground_said
+        + push_said,
         counts,
     )
 
@@ -1970,27 +2125,50 @@ COLOURS_RESTORED = " The file's swimlane colours were applied ({n})."
 COLOURS_DEFAULT = (
     " This slide's swimlanes are back to the default colours: the file chose none for them."
 )
+#: ...of the swimlane backgrounds and of Compare's "Pushed by / Why" (LODESTAR 2.8.1), the same way.
+GROUNDS_RESTORED = " The file's swimlane backgrounds were applied ({n})."
+GROUNDS_DEFAULT = (
+    " This slide's swimlanes are back to their own tint: the file chose no background for them."
+)
+PUSH_ON = " “Pushed by / Why” is on, as in the file: load both schedules again to see it."
+PUSH_OFF = " “Pushed by / Why” is off, as in the file."
 
 
-def _restore_colours(st: Any, docs: Sequence[OnePagerDoc], colours: Mapping[str, int]) -> str:
-    """Put the record's swimlane colours on the session (LODESTAR 2.8, item 11) — the slide comes
-    back in the colours it was exported in: every swimlane of the restored page takes the
-    record's choice, or none (its default colour) where the record has none; a choice for a
-    swimlane of the OTHER page is kept. A session without the setting is left as it is. Returns
-    what the restore says of it: ``""`` when nothing changed — a record with no colours restored
-    into a session that chose none says nothing, as before format 6."""
-    if not hasattr(st, "onepager_lane_colours"):
+def _restore_choices(
+    st: Any,
+    attr: str,
+    lanes: Collection[str],
+    chosen: Mapping[str, Any],
+    applied: str,
+    default: str,
+) -> str:
+    """Put the record's per-swimlane choices on the session — ``attr`` the colours (LODESTAR 2.8,
+    item 11) or the backgrounds (2.8.1): the slide comes back as it was exported: every swimlane
+    of the restored page (``lanes``, its keys) takes the record's choice, or none (its default)
+    where the record has none; a choice for a swimlane of the OTHER page is kept. A session
+    without the setting is left as it is. Returns what the restore says of it: ``applied`` with
+    the count, ``default`` where a choice was undone, ``""`` when nothing changed — a record with
+    no choice restored into a session that has none says nothing, as before format 6."""
+    if not hasattr(st, attr):
         return ""
-    before = dict(st.onepager_lane_colours or ())
-    lanes = set(page_lanes(docs, getattr(st, "onepager_risks", None))) | set(colours)
-    after = {k: v for k, v in before.items() if k not in lanes}
-    after.update(colours)
-    st.onepager_lane_colours = tuple(sorted(after.items()))
-    if colours:
-        return COLOURS_RESTORED.format(n=len(colours))
-    if after != before:
-        return COLOURS_DEFAULT
-    return ""
+    before = dict(getattr(st, attr) or ())
+    after = {k: v for k, v in before.items() if k not in lanes and k not in chosen}
+    after.update(chosen)
+    setattr(st, attr, tuple(sorted(after.items())))
+    if chosen:
+        return applied.format(n=len(chosen))
+    return default if after != before else ""
+
+
+def _restore_push(st: Any, push: bool) -> str:
+    """Put a Compare record's "Pushed by / Why" switch on the session (LODESTAR 2.8.1): what its
+    file says, absent being off. Returns what the restore says of it — on, that both schedules are
+    needed again (the record carries the switch, never the traced answer); off, only where the
+    session had it on."""
+    if not hasattr(st, "onepager_compare_push"):
+        return ""
+    before, st.onepager_compare_push = bool(st.onepager_compare_push), push
+    return PUSH_ON if push else PUSH_OFF if before else ""
 
 
 def _ordinal(item: Mapping[str, Any]) -> int:

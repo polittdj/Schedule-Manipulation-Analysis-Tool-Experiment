@@ -35,7 +35,8 @@ from schedule_forensics.web import lodestar_schedule
 #: data date, the risk register (ADR-0544) and the marking — and, since LODESTAR 2.7 (item 9),
 #: the schedules a Timeline draws from (its parts; ``()`` while it draws from one or none) — and,
 #: since LODESTAR 2.8, the swimlane colours the analyst chose (item 11), the items added by hand
-#: and the switch of their mark (item 8).
+#: and the switch of their mark (item 8) — and, since LODESTAR 2.8.1, the swimlane backgrounds and
+#: Compare's "Pushed by / Why" switch.
 #: Everything else a session holds is derived or one-shot.
 CONTENT: tuple[str, ...] = (
     "onepager",
@@ -53,6 +54,8 @@ CONTENT: tuple[str, ...] = (
     "onepager_lane_colours",
     "onepager_manual",
     "onepager_manual_mark",
+    "onepager_lane_grounds",
+    "onepager_compare_push",
     "unclassified",
 )
 #: The one-shot messages an undo or redo clears — a sentence about the state it replaced would

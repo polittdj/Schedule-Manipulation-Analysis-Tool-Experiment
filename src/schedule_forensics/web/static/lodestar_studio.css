@@ -422,6 +422,12 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
    0.5-pt white outline: Gold is 2.76:1 on its own band and 3.25:1 against the outline */
 .lss-item .lss-shape{stroke:var(--bg-panel);stroke-width:.5}
 .lss-lane-line{stroke:var(--border-subtle);stroke-width:.5}
+/* LODESTAR 2.8.1: a chosen background covers the whole swimlane — band, name block and, on Compare,
+   its CHANGE SUMMARY box — in place of its tint: one paint, so nothing is composed under the name.
+   White is the slide's own ground (no paint); the hairline is where nothing else ends a White one */
+.lss-ground-white{fill:none}
+.lss-ground-grey{fill:var(--lane-ground-grey)}
+.lss-lane-divider{stroke:var(--lane-divider);stroke-width:.6}
 .lss-lane-name{fill:var(--text-primary);font-family:var(--font-sans);font-weight:600}
 .lss-sum-bg{fill-opacity:.12}
 .lss-sum-text{fill:var(--text-primary);font-family:var(--font-mono)}

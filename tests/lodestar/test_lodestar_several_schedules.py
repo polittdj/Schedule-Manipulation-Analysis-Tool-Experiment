@@ -1062,19 +1062,73 @@ ITEM12_MAIN = (
 )
 
 
+#: LODESTAR 2.8.1's NAMED moves on the menu bar (the swimlane backgrounds): one list more beside
+#: each swimlane's colour, the pair of them in a two-column row, and the words that now name both.
+#: ``(new, old, how often)`` — ``how often`` a count per slide with swimlanes. Undone by name, so
+#: every pinned ``controls`` digest holds as it stood and any OTHER byte that moves is still named.
+GROUND_ROW = re.compile(
+    r"<div class=ls-grid2>(<input type=hidden name=lane(\d+) .*?)"
+    r'<div class="aismat-field"><label class="aismat-label" for=lsGround\2>Background</label>'
+    r'<div class="aismat-selectwrap"><select name="ground\2" id=lsGround\2 [^>]*>'
+    r'<option value="" selected>Swimlane&#x27;s own tint</option><option value="White">White'
+    r'</option><option value="Grey">Grey</option></select><span class="aismat-selectwrap__chev">'
+    r"<svg.*?</svg></span></div></div></div>",
+    re.S,
+)
+GROUND_WORDS = (
+    (">Swimlane colours and backgrounds…</a>", ">Swimlane colours…</a>", 1),
+    (' aria-label="Swimlane colours and backgrounds">', ' aria-label="Swimlane colours">', 1),
+    (
+        'aria-label="Close Swimlane colours and backgrounds"',
+        'aria-label="Close Swimlane colours"',
+        1,
+    ),
+    (">Swimlane colours and backgrounds</", ">Swimlane colours</", 1),
+    (
+        "<div class=ls-fine>Swimlane colours and backgrounds — the same on both pages and in every "
+        "export. A background covers the whole swimlane; its bars keep its colour.</div>",
+        "<div class=ls-fine>Swimlane colours — the same on both pages and in every export.</div>",
+        1,
+    ),
+    (">Default colours and backgrounds<", ">Default colours<", 1),
+)
+
+
+def without_grounds(bar: str) -> str:
+    """The menu bar with :data:`GROUND_ROW` and :data:`GROUND_WORDS` undone — a page that draws no
+    swimlane has no colours pane, and none of them."""
+    if "id=lsColours" not in bar:
+        assert "ackground" not in bar
+        return bar
+    rows = bar.count("<input type=hidden name=lane")
+    bar, taken = GROUND_ROW.subn(r"\1", bar)
+    assert taken == rows > 0, (taken, rows)
+    for new, old, times in GROUND_WORDS:
+        assert bar.count(new) == times and old not in bar, (new, bar.count(new))
+        bar = bar.replace(new, old)
+    form = re.search(r"id=lsColours>.*?</form>", bar, re.S)
+    assert form is not None and form.group(0).count(">Apply</span>") == 1
+    bar = bar.replace(
+        form.group(0), form.group(0).replace(">Apply</span>", ">Apply colours</span>")
+    )
+    assert "ackground" not in bar, "a background word this module does not name"
+    return bar
+
+
 def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     """The studio state split by item 12's move (class PAGE RE-HOMED): its REST — every key, and
     the MAIN region with item 12's one word taken back by name — and its CONTROLS, the side panel
     and the menu bar (``rail`` and ``bar``) that item 12 re-homed. (Until item 12 the rail was
     read with item 9's "Add another schedule", item 11's colours form and item 8's "Added by hand"
-    section taken off by name, ``_without_add_control``: those three now live in the bar.)"""
+    section taken off by name, ``_without_add_control``: those three now live in the bar.) The
+    bar is read with LODESTAR 2.8.1's named moves undone (:func:`without_grounds`)."""
     out = dict(state)
     regions = out.pop("regions")
     new, old = ITEM12_MAIN
     main = str(regions["main"])
     assert main.count(new) <= 1 and old not in main
     rest = {**out, "regions": {"main": main.replace(new, old)}}
-    return rest, {"rail": str(regions["rail"]), "bar": str(regions["bar"])}
+    return rest, {"rail": str(regions["rail"]), "bar": without_grounds(str(regions["bar"]))}
 
 
 #: Verify F6 (lead A189's ruling, after the base tree): a bar in progress whose file stores a Stop

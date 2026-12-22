@@ -307,7 +307,14 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
             "Change history",
             "Session log…",
         ],
-        "Format": ["Title…", "Date window…", "Swimlane colours…", 'Hide the "added by hand" mark'],
+        # MOVED BY NAME (LODESTAR 2.8.1): WAS "Swimlane colours…" — the entry's pane holds the
+        # swimlanes' backgrounds too (on both pages)
+        "Format": [
+            "Title…",
+            "Date window…",
+            "Swimlane colours and backgrounds…",
+            'Hide the "added by hand" mark',
+        ],
         "Data": ["Excel columns…", "Risks…"],
     },
     ("compare", "rich"): {
@@ -323,7 +330,7 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
             "Quit",
         ],
         "Edit": ["Undo", "Redo", "Logic links…", "Remove all links"],
-        "Format": ["Title…", "Date window…", "Swimlane colours…"],
+        "Format": ["Title…", "Date window…", "Swimlane colours and backgrounds…"],
         "Data": ["Excel columns…", "Risks…", "Swap PRIOR and CURRENT"],
     },
     ("timeline", "mapped"): {

@@ -107,6 +107,7 @@ from schedule_forensics.reports.onepager import (
     Layout,
     LegendEntry,
     Placed,
+    lane_dividers,
     record_complete,
     wrap_lines,
 )
@@ -235,6 +236,20 @@ def tint(hex6: str, keep: float) -> str:
     """Mix a colour toward white, keeping ``keep`` of the hue (:data:`BAND_TINT`)."""
     channels = (int(hex6[i : i + 2], 16) for i in (0, 2, 4))
     return "".join(f"{round(255 - (255 - c) * keep):02X}" for c in channels)
+
+
+#: A chosen swimlane background (LODESTAR 2.8.1, ``Lane.ground``) in the exports: white, and the
+#: neutral light grey the operator chose from the pictures (2026-12-22). E2E2E2 is the darkest
+#: neutral that keeps the muted ink at 4.5:1 and every solid bar but Gold at 3:1. LODESTAR's page
+#: shows the same two in Bright and in print (``--lane-ground-grey``, ``lodestar_tokens.css``).
+LANE_GROUND: dict[str, str] = {"White": _WHITE, "Grey": "E2E2E2"}
+
+
+def lane_fill(lane: Lane, keep: float) -> str:
+    """The fill of one of a swimlane's three surfaces — its band, its name block, its CHANGE
+    SUMMARY box: the background chosen for the swimlane, the same on all three, else the tint of
+    its own colour that keeps ``keep`` of it (:func:`tint`)."""
+    return LANE_GROUND.get(lane.ground) or tint(LANE_PALETTE[lane.color % len(LANE_PALETTE)], keep)
 
 
 def _luminance(hex6: str) -> float:
@@ -1466,6 +1481,15 @@ def _lane_name(s: _Slide, lay: Layout | CompareLayout, lane: Lane) -> None:
     s.text(x, y, w, h, lane.lines, lane.name_pt, _INK, bold=True, name=f"Lane name: {lane.name}")
 
 
+def _lane_dividers(s: _Slide, lay: Layout | CompareLayout, right: float) -> None:
+    """The hairline under each swimlane on White that nothing else ends (LODESTAR 2.8.1,
+    :func:`~.onepager.lane_dividers`), to the slide's ``right`` edge of the swimlanes — none on a
+    slide with no White chosen."""
+    for at, y in lane_dividers(lay.lanes):
+        name = f"Lane divider: {lay.lanes[at].name}"
+        s.hline(lay.lane_col_x0, right, y, _LINE, 0.6, name=name)
+
+
 def _label(
     s: _Slide,
     lay: Layout | CompareLayout,
@@ -1704,7 +1728,7 @@ def _timeline_slide(
             lane.y0,
             lay.x1 - lay.lane_col_x0,
             h,
-            tint(hue, BAND_TINT),
+            lane_fill(lane, BAND_TINT),
             name=f"Lane: {lane.name}",
         )
         s.shape(
@@ -1712,11 +1736,12 @@ def _timeline_slide(
             lane.y0,
             col_w,
             h,
-            tint(hue, NAME_TINT),
+            lane_fill(lane, NAME_TINT),
             name=f"Lane label: {lane.name}",
         )
         s.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
         _lane_name(s, lay, lane)
+    _lane_dividers(s, lay, lay.x1)
     _link_shafts(s, lay.links)  # under every item (ADR-0543)
     risks_drawn = False
     for p in lay.items:
@@ -1981,7 +2006,7 @@ def _compare_slide(
             lane.y0,
             lay.x1 - lay.lane_col_x0,
             h,
-            tint(hue, BAND_TINT),
+            lane_fill(lane, BAND_TINT),
             name=f"Lane: {lane.name}",
         )
         s.shape(
@@ -1989,19 +2014,19 @@ def _compare_slide(
             lane.y0,
             col_w,
             h,
-            tint(hue, NAME_TINT),
+            lane_fill(lane, NAME_TINT),
             name=f"Lane label: {lane.name}",
         )
         s.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
         _lane_name(s, lay, lane)
+    _lane_dividers(s, lay, lay.summary_x1)
     for box in lay.summaries:
-        hue = LANE_PALETTE[lay.lanes[box.lane].color % len(LANE_PALETTE)]
         s.shape(
             box.x0,
             box.y0,
             box.x1 - box.x0,
             box.y1 - box.y0,
-            tint(hue, 0.10),
+            lane_fill(lay.lanes[box.lane], 0.10),
             name=f"Summary: {lay.lanes[box.lane].name}",
         )
         # the strip's cell: 2.5 pt clear of each edge of its box (the page's own squeeze width)

@@ -76,6 +76,9 @@
     return laneNo(i);
   }
   function laneColor(L, laneIdx) { return "var(--lane-" + laneHue(L, laneIdx) + ")"; }
+  // the class of a swimlane's chosen background (LODESTAR 2.8.1; the layout's `ground`: White or
+  // Grey), "" where none is chosen — the swimlane keeps the tint of its own colour
+  function laneGround(ln) { return ln && ln.ground ? "lss-ground-" + slug(ln.ground).toLowerCase() : ""; }
   // the ink of a text set INSIDE a bar of that hue (flag G19): of the view's dark label ink, white
   // and its darkest ink (--ink-darkest: black in a light view), the one with the highest contrast
   // against the bar — chosen per hue and view in lodestar_tokens.css, never here
@@ -306,10 +309,17 @@
     L.lanes.forEach(function (ln, i) {
       var c = laneColor(L, i), lh = ln.name_pt * 1.2, top = (ln.y0 + ln.y1) / 2 - (ln.lines.length - 1) * lh / 2;
       var g = el("g", { class: "lss-lane", style: "--d:" + (i * 70) + "ms" });
-      g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-band" }));
-      g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.lane_col_x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-namebg" }));
+      var ground = laneGround(ln), next = L.lanes[i + 1];
+      if (ground) g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.x1 - L.lane_col_x0, height: ln.y1 - ln.y0, class: ground }));
+      else {
+        g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-band" }));
+        g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.lane_col_x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-namebg" }));
+      }
       g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: 3, height: ln.y1 - ln.y0, fill: c }));
-      g.appendChild(el("line", { x1: L.lane_col_x0, y1: ln.y1, x2: right, y2: ln.y1, class: "lss-lane-line" }));
+      // the hairline under a White swimlane that meets another, or that is the last: where the
+      // exporters draw it (reports/onepager.py lane_dividers), in the middle of the 2-pt gap
+      var ends = ln.ground === "White" && (!next || next.ground === "White"), at = ends ? ln.y1 + 1 : ln.y1;
+      g.appendChild(el("line", { x1: L.lane_col_x0, y1: at, x2: right, y2: at, class: ends ? "lss-lane-divider" : "lss-lane-line" }));
       // as many lines as the name needs (ADR-0545: never abbreviated), each held to the name's
       // cell — 7 pt into the column, 1 pt short of its edge (the exporters' text box)
       ln.lines.forEach(function (line, j) {
@@ -318,8 +328,9 @@
       svg.appendChild(g);
     });
     (L.summaries || []).forEach(function (s) {
+      var ground = laneGround(L.lanes[s.lane]);
       var g = el("g", { class: "lss-summary" }), lh = s.pt * 1.25, top = (s.y0 + s.y1) / 2 - (s.lines.length - 1) * lh / 2;
-      g.appendChild(el("rect", { x: s.x0, y: s.y0, width: s.x1 - s.x0, height: s.y1 - s.y0, rx: 1, fill: laneColor(L, s.lane), class: "lss-sum-bg" }));
+      g.appendChild(el("rect", { x: s.x0, y: s.y0, width: s.x1 - s.x0, height: s.y1 - s.y0, rx: 1, fill: ground ? null : laneColor(L, s.lane), class: ground || "lss-sum-bg" }));
       s.lines.forEach(function (line, j) {
         fits.push([g.appendChild(el("text", { x: s.x0 + 2.5, y: top + j * lh + s.pt * 0.35, class: "lss-sum-text", "font-size": s.pt }, line)), s.x1 - s.x0 - 5, 1]);
       });

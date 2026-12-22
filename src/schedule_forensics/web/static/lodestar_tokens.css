@@ -218,6 +218,17 @@
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
 
+  /* A CHOSEN SWIMLANE BACKGROUND (LODESTAR 2.8.1): White or Grey over the whole swimlane, in place
+     of the tint of its colour. White paints nothing: it is the slide's own ground, white in Bright
+     and in print. --lane-ground-grey is an ALPHA over that ground, so the month and year lines
+     under it still show: in Bright and print it is seen as #E2E2E2, the exports' grey exactly
+     (reports/pptx.py LANE_GROUND); in the dark views as #181E29 (this one), #121212 (High
+     contrast) and #101B1D (Console), the strongest that keeps every --lane-N at 3:1 on it.
+     --lane-divider is the hairline under a White swimlane that nothing else ends (Bright and
+     print: the exports' rule). Held by tests/lodestar/test_lodestar_lane_tokens.py. */
+  --lane-ground-grey: rgba(212, 212, 212, 0.051);
+  --lane-divider: var(--border);
+
   /* Chart chrome */
   --grid-line: rgba(124, 144, 172, 0.14);
   --axis-line: var(--deck-500);
@@ -350,6 +361,10 @@
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
 
+  /* a chosen swimlane background and the hairline under White (2.8.1) */
+  --lane-ground-grey: rgba(0, 0, 0, 0.1137);
+  --lane-divider: #C9D1DC;
+
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;
   --baseline-line: #8A98AC;
@@ -455,6 +470,10 @@
   --lane-8-done: #37461F;
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
+
+  /* a chosen swimlane background and the hairline under White (2.8.1) */
+  --lane-ground-grey: rgba(212, 212, 212, 0.051);
+  --lane-divider: var(--border);
 
   --grid-line: rgba(255, 255, 255, 0.22);
   --axis-line: #FFFFFF;
@@ -562,6 +581,10 @@
   --lane-8-done: #3B4822;
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
+
+  /* a chosen swimlane background and the hairline under White (2.8.1) */
+  --lane-ground-grey: rgba(212, 212, 212, 0.051);
+  --lane-divider: var(--border);
 
   --grid-line: rgba(62, 232, 214, 0.10);
   --axis-line: rgba(62, 232, 214, 0.28);
@@ -882,6 +905,10 @@
   --lane-8-done: #37461F;
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
+
+  /* a chosen swimlane background and the hairline under White (2.8.1) */
+  --lane-ground-grey: rgba(0, 0, 0, 0.1137);
+  --lane-divider: #C9D1DC;
 
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;

@@ -45,6 +45,7 @@ from schedule_forensics.reports.onepager import (
     HAND_NAME_MAX,
     LANE_COLORS,
     LANE_COLOUR_NAMES,
+    LANE_GROUND_NAMES,
     Deck,
     Layout,
     OnePagerDoc,
@@ -150,6 +151,7 @@ from schedule_forensics.web.onepager_common import (
     basis_words,
     compare_source,
     data_date_basis,
+    ground_choices,
     hand_mark,
     lane_choices,
     page_status_date,
@@ -2307,17 +2309,19 @@ def drawn_lanes(deck: Deck | None) -> list[tuple[str, int]]:
 
 
 def _colours_form(st: OnePagerSession, model: PageModel) -> str:
-    """The swimlane colours (LODESTAR 2.8, item 11): one list of the ten named colours per
-    swimlane drawn — "Default (…)" is no choice, the colour its place gives it — Apply (with
-    scripting off; a choice commits at once with it on), and "Default colours", which clears
-    every choice on both pages. A plain form: it works with scripting off."""
+    """The swimlane colours (LODESTAR 2.8, item 11) and backgrounds (2.8.1): per swimlane drawn, one
+    list of the ten named colours — "Default (…)" is no choice, the colour its place gives it —
+    and one of the backgrounds — the swimlane's own tint, White or Grey; Apply (with scripting
+    off; a choice commits at once with it on), and "Default colours and backgrounds", which clears
+    every choice of both on both pages. A plain form: it works with scripting off."""
     lanes = drawn_lanes(model.deck)
     if not lanes:
         return ""
     base = PAGES[model.page][0]
     chosen = lane_choices(st)
+    grounds = ground_choices(st)
     rows = "".join(
-        f'<input type=hidden name=lane{n} value="{_e(name)}">'
+        f'<div class=ls-grid2><input type=hidden name=lane{n} value="{_e(name)}">'
         + select_html(
             f"colour{n}",
             [("", f"Default ({LANE_COLOUR_NAMES[default]})")] + [(c, c) for c in LANE_COLOUR_NAMES],
@@ -2328,22 +2332,32 @@ def _colours_form(st: OnePagerSession, model: PageModel) -> str:
             sid=f"lsColour{n}",
             attrs=" data-ls-auto data-no-i18n",
         )
+        + select_html(
+            f"ground{n}",
+            [("", "Swimlane's own tint")] + [(g, g) for g in LANE_GROUND_NAMES],
+            value=grounds.get(colour_key(name), ""),
+            label="Background",
+            sid=f"lsGround{n}",
+            attrs=f' data-ls-auto data-no-i18n aria-label="{_e(name)} — background"',
+        )
+        + "</div>"
         for n, (name, default) in enumerate(lanes, start=1)
     )
     return (
         f'<form action="{base}/colours" method=post class=ls-form id=lsColours>'
-        "<div class=ls-fine>Swimlane colours — the same on both pages and in every export.</div>"
+        "<div class=ls-fine>Swimlane colours and backgrounds — the same on both pages and in "
+        "every export. A background covers the whole swimlane; its bars keep its colour.</div>"
         + rows
         + "<div class=ls-row>"
         + button(
-            "Apply colours",
+            "Apply",
             variant="secondary",
             size="sm",
             kind="submit",
             attrs=" name=action value=apply data-ls-nojs",
         )
         + button(
-            "Default colours",
+            "Default colours and backgrounds",
             variant="ghost",
             size="sm",
             kind="submit",
@@ -3373,7 +3387,7 @@ def _window_section(model: PageModel) -> str:
 
 def _colours_section(st: OnePagerSession, model: PageModel) -> str:
     form = _colours_form(st, model)
-    return _sec("Swimlane colours", form) if form else ""
+    return _sec("Swimlane colours and backgrounds", form) if form else ""
 
 
 #: What every export carries (the rail's "Take it with you" words since R-169), now said in the
@@ -3435,7 +3449,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
         _pane("lsPaneRestore", "Restore a slide", restore),
         _pane("lsPaneTitle", "Title", _title_section(model) if shaped else ""),
         _pane("lsPaneWindow", "Date window", _window_section(model) if shaped else ""),
-        _pane("lsPaneColours", "Swimlane colours", colours),
+        _pane("lsPaneColours", "Swimlane colours and backgrounds", colours),
         _pane(
             "lsPaneHand", "Add a task or milestone", "" if compare else _manual_section(st, model)
         ),
@@ -3504,7 +3518,9 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     format_items = [
         _item_link("Title…", "#lsPaneTitle", pane="lsPaneTitle") if shaped else "",
         _item_link("Date window…", "#lsPaneWindow", pane="lsPaneWindow") if shaped else "",
-        _item_link("Swimlane colours…", "#lsPaneColours", pane="lsPaneColours") if colours else "",
+        _item_link("Swimlane colours and backgrounds…", "#lsPaneColours", pane="lsPaneColours")
+        if colours
+        else "",
         ""
         if compare
         else _item_form(

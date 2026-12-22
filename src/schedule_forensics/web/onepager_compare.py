@@ -89,6 +89,7 @@ from schedule_forensics.web.onepager_common import (
     cached_layout,
     compare_source,
     dates_at_the_bar,
+    ground_choices,
     ids_read,
     lane_choices,
     link_key,
@@ -231,6 +232,7 @@ def onepager_compare_layout(
         link_key(snap.onepager_compare_links),
         snap.onepager_risks,
         snap.onepager_lane_colours,
+        snap.onepager_lane_grounds,
     )
     return cached_layout(st, "compare", key, lambda: _onepager_compare_layout(snap, today, made))
 
@@ -267,6 +269,7 @@ def _onepager_compare_layout(
         risk_impacts=risk_impacts(risks),
         full=change_log_doc(st),
         lane_colours=lane_choices(st),
+        lane_grounds=ground_choices(st),
     )
 
 
@@ -297,6 +300,7 @@ def _cached_compare_deck(
         link_key(snap.onepager_compare_links),
         snap.onepager_risks,
         snap.onepager_lane_colours,
+        snap.onepager_lane_grounds,
     )
     return cached_layout(
         st, "onepager-compare-deck", key, lambda: _onepager_compare_deck(snap, today, made)
@@ -337,6 +341,7 @@ def _compare_deck_inputs(
         "risk_impacts": risk_impacts(risks),
         "full": change_log_doc(st),
         "lane_colours": lane_choices(st),
+        "lane_grounds": ground_choices(st),
     }
 
 

@@ -144,6 +144,7 @@ from schedule_forensics.reports.onepager import (
     label_drop,
     label_width,
     lane_colour,
+    lane_ground,
     layout_notes,
     left_off_note,
     left_off_subtitle,
@@ -159,6 +160,7 @@ from schedule_forensics.reports.onepager import (
     place_label,
     place_legend,
     place_runs,
+    plain_lanes,
     plot_window,
     progress_x,
     risk_label,
@@ -1631,6 +1633,8 @@ class _Scene:
     index: list[int] = field(default_factory=list)
     #: each lane position's COLOUR (LODESTAR 2.8, item 11), as the Timeline's
     colours: list[int] = field(default_factory=list)
+    #: each lane position's BACKGROUND (LODESTAR 2.8.1), as the Timeline's
+    grounds: list[str] = field(default_factory=list)
 
 
 def current_part(r: CompareRow, schedule: bool) -> float | None:
@@ -1701,6 +1705,7 @@ def build_compare_layout(
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
     lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
 ) -> CompareLayout:
     """Place every compared row on the slide. Raises ``ValueError`` with nothing to place.
 
@@ -1732,7 +1737,18 @@ def build_compare_layout(
     included (they are left off in sheet order, so the worst slip can be one of them), and the
     note that counts the rows left off says so (:data:`SUMMARY_COUNTS_ALL`)."""
     e = _compare(
-        doc, today, title, subtitle, window, links, absent, risks, risk_impacts, full, lane_colours
+        doc,
+        today,
+        title,
+        subtitle,
+        window,
+        links,
+        absent,
+        risks,
+        risk_impacts,
+        full,
+        lane_colours,
+        lane_grounds,
     )
     # the whole list when the slide holds it; else the legend's swimlane chips give way before
     # a row does; else the last rows are left off, by name — the Timeline's own decision
@@ -1751,6 +1767,7 @@ def _compare(
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
     lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
 ) -> _Engine[_Scene, CompareLayout]:
     """:func:`build_compare_layout`'s comparison made ready to lay out — its ``scene`` and
     ``draw`` (the old seam's two, byte for byte on ``scene(k, …)``) and the DECK's units
@@ -1949,6 +1966,7 @@ def _compare(
         colours = [
             lane_colour(lane_colours, key, index[li] % LANE_COLORS) for li, key in enumerate(keys)
         ]
+        grounds = [lane_ground(lane_grounds, key) for key in keys]
         if window is not None:
             cut = [r for r in rows if any(a < window[0] or b > window[1] for a, b in _row_spans(r))]
             if cut:
@@ -2186,6 +2204,7 @@ def _compare(
             pick,
             index,
             colours,
+            grounds,
         )
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> CompareLayout:
@@ -2264,6 +2283,7 @@ def _compare(
                     frame.rows[li],
                     sc.colours[li],
                     sc.merged.get(li, []),
+                    sc.grounds[li],
                 )
             )
             for pk in sc.pack(sc.by_lane[li], label_pt, frame.glyph_h, x0)[0]:
@@ -2489,6 +2509,7 @@ def build_compare_deck(
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
     lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
 ) -> Deck:
     """THE PAGES of a comparison (LODESTAR 2.5, stage P): :func:`build_compare_layout`'s
     parameters exactly, laid out as :func:`~.onepager.build_deck` lays a list — one page first
@@ -2508,6 +2529,7 @@ def build_compare_deck(
             risk_impacts,
             full,
             lane_colours,
+            lane_grounds,
         )
     )
 
@@ -2525,6 +2547,7 @@ def compare_deck_trial(
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
     lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
 ) -> Callable[[Sequence[str]], bool]:
     """``deck``'s OWN one-page trial (:func:`~.onepager.pager_trial`) — ``deck`` built by
     :func:`build_compare_deck` from these same parameters."""
@@ -2541,6 +2564,7 @@ def compare_deck_trial(
             risk_impacts,
             full,
             lane_colours,
+            lane_grounds,
         ),
         deck,
     )
@@ -2845,7 +2869,9 @@ def _summary_box(
 
 
 def compare_layout_json(layout: CompareLayout) -> dict[str, Any]:
-    return asdict(layout)
+    """The comparison's layout as the JSON a page is handed — a lane's background written only
+    where one is chosen (:func:`~.onepager.plain_lanes`)."""
+    return plain_lanes(asdict(layout))
 
 
 def compare_subtitle(

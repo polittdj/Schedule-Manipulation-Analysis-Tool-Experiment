@@ -64,7 +64,7 @@ import zlib
 from collections.abc import Sequence
 from typing import Any
 
-from schedule_forensics.reports.onepager import Deck, Layout, Placed, wrap_lines
+from schedule_forensics.reports.onepager import Deck, Layout, Placed, lane_dividers, wrap_lines
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
 from schedule_forensics.reports.pdf_read import check_xref
@@ -108,11 +108,11 @@ from schedule_forensics.reports.pptx import (
     header_blocks,
     inside_ink,
     label_block,
+    lane_fill,
     lane_name_box,
     left_off_text,
     legend_text_box,
     timeline_read_me,
-    tint,
     today_segments,
     year_label_box,
 )
@@ -872,8 +872,9 @@ def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -
 
 
 def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
-    """The swimlane bands: the 16 % tint across the chart, the 28 % name block, the solid edge,
-    the wrapped name."""
+    """The swimlane bands: the 16 % tint across the chart, the 28 % name block — or the background
+    chosen for the swimlane on both (LODESTAR 2.8.1) — the solid edge, the wrapped name, and the
+    hairline under a swimlane on White that nothing else ends (:func:`~.onepager.lane_dividers`)."""
     col_w = lay.lane_col_x1 - lay.lane_col_x0
     for lane in lay.lanes:
         hue = LANE_PALETTE[lane.color % len(LANE_PALETTE)]
@@ -883,7 +884,7 @@ def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
             lane.y0,
             lay.x1 - lay.lane_col_x0,
             h,
-            tint(hue, BAND_TINT),
+            lane_fill(lane, BAND_TINT),
             name=f"Lane: {lane.name}",
         )
         pg.shape(
@@ -891,7 +892,7 @@ def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
             lane.y0,
             col_w,
             h,
-            tint(hue, NAME_TINT),
+            lane_fill(lane, NAME_TINT),
             name=f"Lane label: {lane.name}",
         )
         pg.shape(lay.lane_col_x0, lane.y0, 3, h, hue, name="Lane edge")
@@ -903,6 +904,10 @@ def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
             bold=True,
             name=f"Lane name: {lane.name}",
         )
+    right = lay.summary_x1 if isinstance(lay, CompareLayout) else lay.x1
+    for at, y in lane_dividers(lay.lanes):
+        name = f"Lane divider: {lay.lanes[at].name}"
+        pg.hline(lay.lane_col_x0, right, y, _LINE, 0.6, name=name)
 
 
 def _link_name(ln: PlacedLink) -> str:
@@ -1298,13 +1303,12 @@ def _compare_page(lay: CompareLayout, *, marking: str, source: str) -> _Page:
     )
     _lanes(pg, lay)
     for box in lay.summaries:
-        hue = LANE_PALETTE[lay.lanes[box.lane].color % len(LANE_PALETTE)]
         pg.shape(
             box.x0,
             box.y0,
             box.x1 - box.x0,
             box.y1 - box.y0,
-            tint(hue, 0.10),
+            lane_fill(lay.lanes[box.lane], 0.10),
             name=f"Summary: {lay.lanes[box.lane].name}",
         )
         # the strip's cell: 2.5 pt clear of each edge of its box (the page's own squeeze width)

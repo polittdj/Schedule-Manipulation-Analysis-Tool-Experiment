@@ -390,6 +390,11 @@ class LodestarState:
     #: the analyst's swimlane colours (LODESTAR 2.8, item 11): ONE setting for both pages,
     #: ``(lane key, colour index)`` pairs sorted by key; ``()`` is no choice
     onepager_lane_colours: tuple[tuple[str, int], ...] = ()
+    #: the analyst's swimlane backgrounds (LODESTAR 2.8.1): ONE setting for both pages,
+    #: ``(lane key, "White" | "Grey")`` pairs sorted by key; ``()`` is no choice
+    onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
+    #: whether Compare's CHANGE SUMMARY says what pushed each slipped task (LODESTAR 2.8.1)
+    onepager_compare_push: bool = False
     #: the items added by hand on the Timeline (LODESTAR 2.8, item 8), apart from ``onepager``,
     #: and whether they are drawn with their mark
     onepager_manual: tuple[OnePagerItem, ...] = ()

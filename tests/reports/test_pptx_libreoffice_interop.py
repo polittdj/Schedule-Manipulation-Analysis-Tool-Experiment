@@ -598,6 +598,14 @@ _ELSEWHERE = {
     "onepager_manual_mark": (
         "tests/lodestar/test_lodestar_hand_items.py::test_hand_items_round_trip_on_every_carrier"
     ),
+    # LODESTAR 2.8.1: each a format-7 key, round-tripped on every carrier by its own tests
+    "onepager_lane_grounds": (
+        "tests/lodestar/test_lodestar_lane_grounds.py::test_format_7_round_trips_on_every_carrier"
+    ),
+    "onepager_compare_push": (
+        "tests/lodestar/test_lodestar_lane_grounds.py::"
+        "test_the_push_switch_round_trips_on_every_carrier"
+    ),
 }
 _NOT_THE_SLIDE = frozenset(
     {
