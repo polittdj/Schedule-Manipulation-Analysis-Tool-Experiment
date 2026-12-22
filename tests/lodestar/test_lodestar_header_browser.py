@@ -398,18 +398,23 @@ def test_mutation_a_top_bar_that_scrolls_away_with_the_frame_is_named(browser: A
 def _bars_under_three_messages(
     browser: Any, sheet: Any = None
 ) -> dict[tuple[int, int], dict[str, str]]:
-    """The bars out of view or covered while the page shows three long messages at once (the most
-    it keeps)."""
+    """The bars out of view or covered while the page shows three messages at once (the most it
+    keeps) — each as long as the longest a restore says — in windows of every height up to 900, and
+    in a low one whose frame the keyboard's focus has scrolled (re-verifier A192, N2)."""
     wrong: dict[tuple[int, int], dict[str, str]] = {}
     with _studio(sheet) as (_st, port), _tab(browser, port, scripting=True) as tab:
         for width in (1440, 1000, 580, 360):
-            for height in HEIGHTS:
+            for height in (*HEIGHTS, 512, 614, 633, 768, 900):
                 tab.set_viewport_size({"width": width, "height": height})
+                tab.evaluate(
+                    "() => { const a = [...document.querySelectorAll('.ls-status a')].pop();"
+                    " a.focus(); a.scrollIntoView(); }"
+                )
                 shown = tab.evaluate(
                     "() => { const box = document.getElementById('lsToasts'); box.innerHTML = '';"
                     " for (let i = 0; i < 3; i++) { const n = document.createElement('div');"
                     " n.className = 'aismat-toast aismat-toast--warn'; n.textContent ="
-                    " 'The file was not loaded: it holds no task with both dates. '.repeat(2);"
+                    " 'The file was not loaded: it holds no task with both dates. '.repeat(13);"
                     " box.appendChild(n); } const r = box.lastChild.getBoundingClientRect();"
                     " return r.height > 30 && r.bottom <= innerHeight; }"
                 )
@@ -466,6 +471,17 @@ def test_the_credit_and_the_handling_notice_are_in_reach_at_every_width(browser:
             )
             if not last:
                 wrong[("opened notice", width)] = last
+            for height in (512, 450, 420):  # re-verifier A192, N4: its limits bite only here
+                tab.set_viewport_size({"width": width, "height": height})
+                gap = tab.evaluate(
+                    "() => { const d = document.getElementById('complianceDrawer'); d.open = true;"
+                    " const box = (s) => document.querySelector(s).getBoundingClientRect();"
+                    " const o = box('#complianceDrawer .compliance-body'),"
+                    " f = box('#lsRoot > .ls-mark-bar.bottom');"
+                    " d.open = false; return f.top - o.bottom; }"
+                )
+                if gap < 0:
+                    wrong[(f"opened notice at {height}", width)] = gap
     assert wrong == {}
 
 

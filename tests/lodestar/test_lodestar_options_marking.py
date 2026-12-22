@@ -28,9 +28,11 @@ from typing import Any
 import pytest
 import test_lodestar_hand_items as hand
 import test_lodestar_pushed_by as pushed
+from test_lodestar_deck_studio import dx
 from test_lodestar_join_restore_marking import _pdf_shown, _pdf_streams
 from test_lodestar_lane_colours import _restore, _without_record
 
+from reports import deck_population as pop
 from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import session_payload as sp
 from schedule_forensics.reports.xlsx import render_xlsx
@@ -132,6 +134,66 @@ def test_every_export_that_uses_an_option_carries_the_marking_twice_on_every_sli
     shown = b"\n".join(_pdf_streams(files["pdf"]))
     assert pages and shown.count(_pdf_shown(want)) == 2 * pages, (pages, want)
     assert _pdf_shown(other) not in shown
+
+
+def _long(which: str) -> tuple[Any, str]:
+    """A session whose export runs to three slides, an option in use on EVERY one of them."""
+    if which == "timeline-grey":
+        st, page = dx._cap(), "timeline"
+    elif which == "compare-grey":
+        st, page = dx._cap_pair(), "compare"
+    else:
+        case = next(c for c in pop.deck_cases() if c.ident == "schedule-compare-300-tasks")
+        st, page = pop.session(case), "compare"
+        st.onepager_compare_push = True
+    if which.endswith("grey"):
+        hand.act(st, "colours", page, lane1="Flight", ground1="Grey")
+    return st, page
+
+
+@pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
+@pytest.mark.parametrize("which", ["timeline-grey", "compare-grey", "compare-push"])
+def test_a_deck_of_several_slides_is_marked_on_every_one(which: str, unclassified: bool) -> None:
+    """Re-verifier A192, N1: every session above exports ONE slide, so mutants that blanked the
+    marking from the second slide or page on (L09 the PowerPoint, L10 the PDF) lived through every
+    test there was. Three slides here, the option seen on each before the marking is counted."""
+    want, other = (UNC, CUI) if unclassified else (CUI, UNC)
+    st, page = _long(which)
+    st.unclassified = unclassified
+    deck = (onepager_deck if page == "timeline" else onepager_compare_deck)(st, TODAY)
+    assert deck is not None and len(deck.pages) == 3
+    if which.endswith("grey"):
+        assert all(any(ln.ground == "Grey" for ln in p.lanes) for p in deck.pages)
+    else:
+        said = [" ".join(" ".join(b.lines) for b in p.summaries) for p in deck.pages]
+        # a box says a slip's reason, or who pushed it: the switch shows on every slide
+        assert all(re.search(r"cal d; (pushed by UID|[a-z])", text) for text in said), said
+    files = _exports(st, page)
+    each = {"CUI marking (top)": want, "CUI marking (bottom)": want}
+    assert _strips(files["pptx"]) == [each] * 3
+    shown = b"\n".join(_pdf_streams(files["pdf"]))
+    assert len(re.findall(rb"/Type\s*/Page\b(?!s)", files["pdf"])) >= 3
+    pages = len(re.findall(rb"/Type\s*/Page\b(?!s)", files["pdf"]))
+    assert shown.count(_pdf_shown(want)) == 2 * pages and _pdf_shown(other) not in shown
+
+
+@pytest.mark.parametrize("option", ["colour", "white", "push"])
+def test_a_record_that_uses_an_option_and_says_no_marking_reads_as_cui(option: str) -> None:
+    """Re-verifier A192, N3 (no export writes one): a format-6 or format-7 record without its
+    marking raises an Unclassified session to CUI, as any other record without one does."""
+    page, number = OPTIONS[option]
+    deck = _exports(_session(option, unclassified=True), page)["pptx"]
+    out, cut = io.BytesIO(), 0
+    with zipfile.ZipFile(io.BytesIO(deck)) as z, zipfile.ZipFile(out, "w") as w:
+        for info in z.infolist():
+            data = z.read(info.filename)
+            if info.filename.startswith("customXml/item") and f'"format":{number}'.encode() in data:
+                cut += data.count(b'"marking":"unclassified",')
+                data = data.replace(b'"marking":"unclassified",', b"")
+            w.writestr(info.filename, data)
+    assert cut == 1, "the control: the record's one marking is gone"
+    into, got = _restore(out.getvalue(), "pptx", LodestarState(unclassified=True))
+    assert got.label and into.unclassified is False
 
 
 @pytest.mark.parametrize("kind", KINDS)

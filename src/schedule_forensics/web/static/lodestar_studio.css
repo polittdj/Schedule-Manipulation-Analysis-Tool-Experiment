@@ -146,8 +146,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 #lsRoot>.ls-mark-bar.top{top:0}
 #lsRoot>.ls-mark-bar.bottom{bottom:0}
 /* the open handling notice lies over the menu bar and under the two marking bars, and in a low
-   window it scrolls: it covers no bar, and no line of it is out of reach */
-#lsRoot .compliance-drawer .compliance-body{z-index:32;max-height:calc(100vh - 165px);overflow:auto}
+   window it scrolls: it covers no bar. (Under about 330 px high in the narrowest windows its box is
+   only a sliver: ADR-0581 discloses it) */
+#lsRoot .compliance-drawer .compliance-body{z-index:32;max-height:calc(100vh - 170px);overflow:auto}
 .ls-menubar{display:flex;align-items:stretch;gap:2px;height:30px;padding:0 12px}
 .ls-menu{position:relative;display:flex}
 .ls-menu-head{list-style:none;cursor:pointer;display:flex;align-items:center;padding:0 10px;border-radius:4px;font:500 13px var(--font-sans);color:var(--text-secondary);user-select:none}
@@ -441,12 +442,10 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-tour-dot{width:6px;height:6px;border-radius:50%;background:var(--border-strong)}
 .ls-tour-dot.is-done{background:var(--accent-border)}
 .ls-tour-dot.is-active{background:var(--accent)}
-.ls-toasts{position:absolute;right:20px;bottom:52px;z-index:70;width:380px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+/* a stack of messages stops under the marking bar at the head, in any window: the newest stay. It is
+   fixed to the WINDOW: the frame's overflow can be scrolled by the keyboard's focus in a low one */
+.ls-toasts{position:fixed;right:20px;bottom:52px;z-index:70;width:380px;max-height:calc(100vh - 90px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;pointer-events:none}
 .ls-toasts .aismat-toast{pointer-events:auto;animation:ls-rise .3s ease both}
-/* in a low window a stack of messages stops under the marking bar at the head: the newest stay */
-@media (max-height:450px){
-  .ls-toasts{max-height:calc(100vh - 90px);overflow:hidden;justify-content:flex-end}
-}
 
 /* ═══ the slide (SVG, 960 × 540 points) — every colour a token, so the four views restyle it ═══ */
 /* geometricPrecision: the slide is a scaled drawing, so every glyph advances by its true metric

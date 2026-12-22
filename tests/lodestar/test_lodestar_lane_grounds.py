@@ -736,6 +736,20 @@ def test_a_title_is_held_to_the_records_own_two_rules(
     assert whole.onepager_compare_push is made().onepager_compare_push
 
 
+def test_a_timeline_decks_title_is_held_to_them_too() -> None:
+    """Re-verifier A192, N4: the four above are Compare decks; an empty 7 is no better on a
+    Timeline."""
+    st = example()
+    lane = onepager_deck(st, TODAY).pages[0].lanes[0].name  # type: ignore[union-attr]
+    act(st, "colours", lane1=lane, ground1="Grey")
+    deck = _exports(st)["pptx"]
+    back, got = _restore(_title(deck, {"backgrounds": []}), "pptx", example())
+    assert got.label is None and "carries nothing only format 7 carries" in got.toast
+    assert back.onepager_lane_grounds == ()
+    whole, fine = _restore(_title(deck, {}), "pptx")
+    assert fine.label and "Grey" in dict(whole.onepager_lane_grounds).values()
+
+
 def _compare_rec(change: dict[str, Any], drop: tuple[str, ...] = ()) -> dict[str, Any]:
     """A format-7 Compare record of two schedules — a background and the switch — bent."""
     st = pushed._pair()

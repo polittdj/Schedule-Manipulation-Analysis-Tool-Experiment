@@ -52,3 +52,13 @@ F1 and F2, F3 (LAW 1, ordinary use) REOPEN the stage under the stopping rule. F4
 - **F6** (PRODUCT, constructed): the stripped deck's Title obeys the record's two rules.
 - **F7**: the test build carries its own version line; `VERSION` moves to 2.8.1 at the close-out.
 Then one Fable re-verify of the fix diff, F1-F6 and the LAW 1 mutants.
+
+## Round 2 (fixer Opus c272d995; Fable re-verify, VERIFY-A192-fable-round2.json): F1-F6 hold; 5 new. Ruling R-A192-12
+- **N1** (TEETH, LAW 1: the marking on slides 2+ of a deck that uses an option was held by no test) REOPENS: fixed now, tests only (three slides, the option on each).
+- **N2** (PRODUCT, LAW 1: messages over the top bar for 4 s; 2.8.0's too): fixed now, in the sheet. The stack is fixed to the window and stops under the bar at every
+  height; the oldest message is cut, the newest stays. Not a lower z-index: a message must still show over the full-screen slide.
+- **N3**: no export writes such a record (dismissable), but one cheap test holds it. **N4**: three tests; the first found the open notice 1.25 px under the foot bar at
+  1,020-1,080 px wide: its limit is 170 px, was 165.
+- **N5**: DISCLOSED, not fixed: under about 330 px high the open notice is a sliver, and at 200-220 px high a focus scroll leaves the switch under the top bar (Enter works).
+- The lead's mutants on a scratch copy: L09, L09p, L10, L14, Y7, X7, X12 and three of the message rule, 10 of 10 red by name.
+- One narrow Fable check of this last diff, then the test build.
