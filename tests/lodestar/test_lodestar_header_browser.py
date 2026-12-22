@@ -431,15 +431,21 @@ def test_mutation_messages_stacked_over_the_top_bar_are_named(browser: Any) -> N
 
 
 def test_the_credit_and_the_handling_notice_are_in_reach_at_every_width(browser: Any) -> None:
-    """The credit strip gives way in a narrow window, never the credit or the notice: at an
-    ordinary height both lie wholly in the window at every width, and the opened notice is read to
-    its last line without leaving the window."""
+    """The credit strip gives way in a narrow window — 143 px high at 360 px wide in 2.8.0, whose
+    sheet is the twin — never the credit or the notice: at an ordinary height both lie wholly in
+    the window at every width, and the opened notice is read to its last line without leaving it."""
     parts = {"credit": ".ls-credit .ls-credit-who", "mail": ".ls-credit .ls-credit-who a",
              "notice": "#complianceDrawer > summary"}  # fmt: skip
     wrong: dict[tuple[str, int], Any] = {}
+    strip = "() => document.querySelector('.ls-credit').getBoundingClientRect().height"
+    with _studio(_of_2_8_0) as (_st, port), _tab(browser, port, scripting=True) as tab:
+        tab.set_viewport_size({"width": 360, "height": 720})
+        assert tab.evaluate(strip) > 140
     with _studio() as (_st, port), _tab(browser, port, scripting=True) as tab:
         for width in WIDTHS:
             tab.set_viewport_size({"width": width, "height": 720})
+            if tab.evaluate(strip) > 70:
+                wrong[("strip", width)] = tab.evaluate(strip)
             for name, box in tab.evaluate(
                 "(sel) => Object.fromEntries(Object.entries(sel).map(([n, s]) => { const r ="
                 " document.querySelector(s).getBoundingClientRect(); return [n, [r.left, r.top,"

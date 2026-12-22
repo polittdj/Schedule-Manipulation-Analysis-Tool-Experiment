@@ -183,8 +183,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
    a screen reader), then the header takes a second row — and a third under 580 px — with the
    controls in the order they had. A pane or a menu then opens lower, so each may be only so much
    shorter: neither runs under the marking bar at the foot. The credit strip gives way too: its
-   keys go (Help lists them) and the handling notice takes a row of its own, its words wrapping
-   before they leave the window; opened, it too is so much shorter. Held in Chromium, in 20-px steps, by
+   keys go (Help lists them) and the handling notice's line wraps before it leaves the window;
+   opened, the notice too is so much shorter. Held in Chromium, in 20-px steps, by
    tests/lodestar/test_lodestar_header_browser.py */
 @media (max-width:1300px){
   .ls-cmd{flex:0 1 240px;min-width:40px;overflow:hidden}
@@ -207,9 +207,7 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
   .ls-view{flex:0 1 150px}
   .ls-pane{max-height:calc(100vh - 235px)}
   .ls-menu-list{max-height:calc(100vh - 185px);overflow-y:auto}
-  #lsRoot>.ls-credit{flex-wrap:wrap;gap:0 10px}
   #lsRoot>.ls-credit>.ls-credit-keys{display:none}
-  #lsRoot>.ls-credit>.compliance-drawer{margin-left:auto}
   #lsRoot>.ls-credit summary{white-space:normal}
   #lsRoot .compliance-drawer .compliance-body{max-height:calc(100vh - 230px)}
 }
