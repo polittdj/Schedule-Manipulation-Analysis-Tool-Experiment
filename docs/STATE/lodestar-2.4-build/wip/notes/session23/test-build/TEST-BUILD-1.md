@@ -31,3 +31,7 @@ Unzipped clean, Python 3.10.20: `smoke4.py.txt`, 23 of 23, with `Hard_File_updat
 Edge or real PowerPoint.
 
 ## Result (the operator)
+2026-12-22, on the operator's Windows PC. A first "PASS on all 10" did NOT count: their next message showed the zip was not in Downloads, so this build had never started.
+Run again with a direct download, per line: 1 PASS · **2 changes asked** · 3 PASS · 4 PASS · 5 PASS · 6 PASS · 7 PASS · 8 PASS · 9 PASS · 10 PASS. Line 2, verbatim: "The
+attached menu seems wrong. Just list the Swimlane name and Background color. Not the Swimlane colors and background colors. Its repetitive." (screenshot of the
+pane: eight swimlanes, each with a colour list and a background list).

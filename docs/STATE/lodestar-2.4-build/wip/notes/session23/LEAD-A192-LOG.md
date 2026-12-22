@@ -68,3 +68,7 @@ Then one Fable re-verify of the fix diff, F1-F6 and the LAW 1 mutants.
   P10 (= L10p) red by name, **lead ran**. No further verify round: no product byte changed after 24f2a695 (`src/` and the archive are identical), and the finding's own mutants are red.
 - **N7**: ADR-0581 is written at the close-out.
 - Test build 1 (24f2a695) goes to the operator.
+- Test 1's result: 9 of 10 PASS; line 2 asks for a plainer pane (test-build/TEST-BUILD-1.md). The lead's proposal, shown as a picture and waiting for the operator's yes: two panes,
+  Format > Swimlane backgrounds… (name and background) and Format > Swimlane colours… (2.8.0's, so the bar colours stay choosable), each with one heading row
+  and its own Default. Then test build 2 for lines 1, 2 and 5.
+- LESSON for the close-out: ask for a screenshot of the version line with a PASS; a quick-reply button can say PASS for a build that never ran.
