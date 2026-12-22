@@ -141,6 +141,7 @@ def _every_action(st: LodestarState) -> list[tuple[str, bool]]:
     run("today", True, act(st, "today", today="2026-03-20"))
     run("marking", True, act(st, "marking", marking="unclassified"))
     run("colours", True, act(st, "colours", lane1="Added lane", colour1="Rose"))
+    run("grounds", True, act(st, "grounds", lane1="Added lane", ground1="Grey"))  # 2.8.1
     run("manual", True, act(st, "manual", action="mark", mark="off"))
     # the schedules' own actions: each RE-DERIVES the document — the premise P2 fell on
     run("mapping", True, act(st, "mapping", lane=cc.LANE, include=cc.FLAG, add=cc.PHASE))

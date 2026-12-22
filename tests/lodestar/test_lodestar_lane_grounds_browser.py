@@ -312,6 +312,44 @@ def test_with_scripting_on_a_choice_in_either_pane_commits_at_once_and_its_reset
             ctx.close()
 
 
+def test_the_palette_opens_each_pane_and_each_default_clears_its_own(browser: Any) -> None:
+    """Ctrl+K, the entry's words, Enter: the two panes and the two resets, by the names the menu
+    gives them."""
+    with _server("timeline") as port:
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        ctx.add_init_script(
+            "try { sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
+        )
+        tab = ctx.new_page()
+
+        def run(words: str) -> None:
+            tab.keyboard.press("Control+k")
+            tab.wait_for_function("() => document.activeElement.id === 'lsPaletteQ'")
+            tab.keyboard.type(words)
+            assert tab.locator("#lsPalette .ls-palette-item").count() == 1, words
+            tab.keyboard.press("Enter")
+
+        try:
+            _choose(port, "timeline", ["", "Grey"])
+            tab.goto(f"http://127.0.0.1:{port}/onepager")
+            tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
+            for entry, pane, *_r in DRIVEN.values():
+                run(entry)
+                tab.wait_for_selector(f"#{pane}", state="visible")
+                tab.keyboard.press("Escape")
+                tab.keyboard.press("Escape")
+            tab.goto(f"http://127.0.0.1:{port}/onepager#lsPaneColours")
+            tab.click("#lsColour2")
+            tab.select_option("#lsColour2", "Rose")
+            tab.wait_for_function("() => LSStudio.state().layout.lanes[1].color === 6")
+            for (*_e, reset, back), left in zip(DRIVEN.values(), (["", 6], ["", 1]), strict=True):
+                run(reset)
+                tab.wait_for_function("l => LSStudio.state().undoLabel === l", arg=back)
+                assert tab.evaluate(_LANE2) == left, reset
+        finally:
+            ctx.close()
+
+
 @pytest.mark.parametrize("page", ["timeline", "compare"])
 def test_with_scripting_off_apply_and_default_post_and_land_on_the_pane_that_was_used(
     browser: Any, page: str
