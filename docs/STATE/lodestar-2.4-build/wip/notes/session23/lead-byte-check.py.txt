@@ -1,0 +1,32 @@
+"""lead's byte check: python lb.py TREE OUT SHARD N [plant]  - every deck case, plain; and every 3rd again with a chosen colour (and a hand item on a Timeline)."""
+import sys, json, hashlib, time
+tree,out,k,n=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]); plant=len(sys.argv)>5
+sys.path[:0]=[f"{tree}/src",f"{tree}/tests",f"{tree}/tests/lodestar"]
+import schedule_forensics; assert schedule_forensics.__file__.startswith(tree+"/")
+from reports import deck_population as pop
+from schedule_forensics.web import onepager_actions as oa, onepager as pt, onepager_compare as pc
+from schedule_forensics.reports import session_payload as sp, onepager as op, onepager_compare as oc, pptx, pdf
+from schedule_forensics.reports.xlsx import render_xlsx
+import datetime as dt
+if plant: pptx.NAME_TINT=pdf.NAME_TINT=.29
+h=lambda b: hashlib.sha256(b).hexdigest()
+def ex(st,page,t):
+    o={}; pre="onepager" if page=="timeline" else "compare"
+    for kind in("pptx","pdf"):
+        g=getattr(oa,f"{pre}_{kind}")(st,t,"CUI","LODESTAR 2.8.0",t); o[kind]=g if isinstance(g,str) else h(g.content)
+    w=getattr(oa,f"{pre}_workbook")(st,t,t,"LODESTAR 2.8.0"); o["xlsx"]=w if isinstance(w,str) else h(render_xlsx(w))
+    try: o["record"]=h(sp.payload_bytes(sp.build_payload(st,page,program="LODESTAR 2.8.0",today=st.onepager_today)))
+    except Exception as e: o["record"]=repr(e)[:80]
+    d=(pt.onepager_deck if page=="timeline" else pc.onepager_compare_deck)(st,t,t); j=op.layout_json if page=="timeline" else oc.compare_layout_json
+    o["json"]=h(json.dumps([j(p) for p in d.pages],sort_keys=True).encode()) if d else None
+    return o,d
+r={};types=set();t0=time.time()
+for i,c in enumerate(pop.deck_cases()):
+    if i%n!=k: continue
+    page=c.kind if c.kind=="compare" else "timeline"; st=pop.session(c); types.add(type(st).__module__); t=pop.today(c)
+    r[c.ident],d=ex(st,page,t)
+    if (i//n)%3==0 and d:
+        st=pop.session(c); L=d.pages[0].lanes; st.onepager_lane_colours=tuple(sorted({op.colour_key(L[0].name):6,op.colour_key(L[-1].name):4}.items()))
+        if page=="timeline": st.onepager_manual=(sp.hand_item("m1",L[0].name,"By hand","task",t,t+dt.timedelta(days=30)),)
+        r[c.ident+"|chosen"],_=ex(st,page,t)
+json.dump(r,open(out,"w")); print(k,len(r),types,round(time.time()-t0))

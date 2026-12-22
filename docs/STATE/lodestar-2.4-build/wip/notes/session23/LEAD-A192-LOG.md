@@ -35,3 +35,7 @@
 - Builder 2 returned (158e7671..206dad03, no ruling needed); the lead read the whole src diff. Frozen tree for the verifier: 206dad03.
 - CI on 8a0fb0bf (builder 1's work): the browser job and every shard green but the installer lockstep test (red by design); macOS never got a runner.
 - Running side by side: the lead's own byte comparison (all 761 cases, and every third again with chosen colours and a hand item) and the Fable 5.2 verifier.
+- The lead's byte check (lead-byte-check.py.txt; generator held equal): 1,015 slides (761 cases, 254 of them again with chosen colours and, on the Timeline,
+  a hand item), 5,075 files and layouts, 0 differ from 932d0e8e. A planted name-block tint of 29 % is seen in 27 of 27. The sessions are POLARIS²'s `SessionState`, so
+  its exports are covered by the same run.
+- README, USER-GUIDE and DESIGN-SYSTEM §7c written for 2.8.1 while the verifier ran on the frozen tree.
