@@ -113,7 +113,7 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 /* the marking bars — colours come from the markup (the fixed-hex exception), everything else here */
 .ls-mark-bar{flex:none;text-align:center;font:700 11px/1 var(--font-sans);letter-spacing:2px;text-transform:uppercase;padding:5px 10px}
 
-/* the header (56px) */
+/* the header (56px; taller where it wraps, below) */
 .ls-header{flex:none;height:56px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--bg-panel);border-bottom:1px solid var(--border)}
 .ls-brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap;flex:none;text-decoration:none;color:var(--text-primary)}
 .ls-brand-mark{color:var(--accent-gold);font-size:20px;line-height:1}
@@ -165,6 +165,42 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-rail:empty{display:none}
 @media print{
   .ls-bar{display:none!important}
+}
+
+/* A NARROWER WINDOW (LODESTAR 2.8.1): the marking switch — LAW 1's control — Undo, Redo and Quit
+   stay in view from 1,440 down to 360 px, with scripting on and off (the header takes 1,291 px whole:
+   the switch was cut off at 1,186 and less, and the page never scrolls sideways to it). In this
+   order: the command box gives way, then the tagline, then the box is its icon (its words stay for
+   a screen reader), then the header takes a second row — and a third under 580 px — with the
+   controls in the order they had. A pane or a menu then opens lower, so each may be only so much
+   shorter: neither runs under the marking bar at the foot. Held in Chromium, in 20-px steps, by
+   tests/lodestar/test_lodestar_header_browser.py */
+@media (max-width:1300px){
+  .ls-cmd{flex:0 1 240px;min-width:40px;overflow:hidden}
+  .ls-cmd>*{flex:none}
+  .ls-cmd>.ls-cmd-text{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:1180px){
+  .ls-brand-tag,.ls-cmd .ls-kbd{display:none}
+}
+@media (max-width:1080px){
+  .ls-cmd{flex:none;width:40px;justify-content:center}
+  .ls-cmd>.ls-cmd-text{position:absolute;flex:none;width:1px;height:1px;clip:rect(0 0 0 0)}
+}
+@media (max-width:1000px){
+  .ls-header{height:auto;flex-wrap:wrap;gap:4px 12px;padding:4px 12px 6px}
+  .ls-header .aismat-tabs{align-self:auto}
+  .ls-header .aismat-tab{padding:8px 14px}
+  .ls-header>.ls-spacer{flex:none;width:100%;height:0}
+  .ls-header>.ls-divider{display:none}
+  .ls-view{flex:0 1 150px}
+  .ls-pane{max-height:calc(100vh - 235px)}
+  .ls-menu-list{max-height:calc(100vh - 185px);overflow-y:auto}
+}
+@media (max-width:580px){
+  .ls-header .aismat-tab{padding:8px}
+  .ls-pane{max-height:calc(100vh - 275px)}
+  .ls-menu-list{max-height:calc(100vh - 225px)}
 }
 
 /* the credit strip */
