@@ -393,6 +393,12 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-warnline[hidden]{display:none}
 .ls-grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .ls-form{display:flex;flex-direction:column;gap:6px;margin:0}
+/* Format's two lists of the swimlanes (LODESTAR 2.8.1): one heading row, then a swimlane's name
+   and its one list on a row; the pane's room for its close button is its title's alone */
+.ls-lanes{margin-right:-24px}
+.ls-lanes-head,.ls-lanes>.aismat-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,200px);gap:8px;align-items:center}
+.ls-lanes-head{font-size:var(--fs-xs);color:var(--text-muted);padding-bottom:4px;border-bottom:1px solid var(--border-subtle)}
+.ls-lanes .aismat-label{overflow-wrap:anywhere}
 .ls-kind{border-bottom:1px solid var(--border-subtle)}
 .ls-kind .aismat-tab{padding:7px 12px;font-family:var(--font-mono);font-weight:600}
 .ls-kind-select{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}

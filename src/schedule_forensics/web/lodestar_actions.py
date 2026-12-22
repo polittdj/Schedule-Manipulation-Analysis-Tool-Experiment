@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from schedule_forensics.reports.onepager import (
@@ -70,7 +70,8 @@ PAGES: tuple[str, str] = ("timeline", "compare")
 #: What :func:`perform` accepts (``upload`` is a file — a list, the risk register or an export to
 #: restore, by its ``kind`` field; the rest are small JSON / form bodies; ``risks`` clears the
 #: register, ADR-0544; ``mapping``, ``target`` and ``slack`` are a schedule's, LODESTAR 2.5;
-#: ``colours`` the swimlane colours, LODESTAR 2.8, item 11; ``manual`` the items added by hand on
+#: ``colours`` the colour of each swimlane's bars and milestones, LODESTAR 2.8, item 11; ``grounds``
+#: the colour behind each swimlane, LODESTAR 2.8.1; ``manual`` the items added by hand on
 #: the Timeline and the switch of their mark, LODESTAR 2.8, item 8; ``push`` Compare's "Pushed by /
 #: Why" switch, LODESTAR 2.8.1).
 ACTIONS: frozenset[str] = frozenset(
@@ -90,6 +91,7 @@ ACTIONS: frozenset[str] = frozenset(
         "slack",
         "parts",
         "colours",
+        "grounds",
         "manual",
         "push",
     }
@@ -377,6 +379,8 @@ def perform(
         return _parts(st, history, page, params, before)
     if action == "colours":
         return _colours(st, history, page, params, before)
+    if action == "grounds":
+        return _grounds(st, history, page, params, before)
     if action == "manual":
         return _manual(st, history, page, params, before)
     if action == "push":
@@ -1028,17 +1032,52 @@ def set_unclassified(st: object, value: bool) -> None:
     st.unclassified = value  # type: ignore[attr-defined]
 
 
-# ── the swimlane colours (LODESTAR 2.8, item 11) ──────────────────────────────────────────────
+# ── a swimlane's two colours, each its own action (LODESTAR 2.8, item 11; 2.8.1, R-A192-14) ─────
 
-#: What the colours action says — default words, the operator's to change.
-_COLOURS_ACTION = (
-    "Say whether to apply the swimlane colours or go back to the defaults. Nothing changed."
-)
-_COLOURS_NONE = "Choose a colour for a swimlane. Nothing changed."
-_COLOURS_TOAST = "{what} applied — on both pages, and in every PowerPoint and PDF."
+#: What the two say — default words, the operator's to change: ``{what}`` is the name the menu, the
+#: pane, the palette and the log all give it.
+_COLOURS_WHAT = "Bar and milestone colours"
+_GROUNDS_WHAT = "Swimlane background colours"
+_LANES_ACTION = "Say whether to apply the {what} or go back to the defaults. Nothing changed."
+_LANES_TOAST = "{what} applied — on both pages, and in every PowerPoint and PDF."
+_COLOURS_NONE = "Choose a colour for a swimlane's bars and milestones. Nothing changed."
+_GROUNDS_NONE = "Choose a background colour for a swimlane. Nothing changed."
 _COLOURS_DEFAULT_TOAST = (
-    "Every swimlane is back to its default colour and its own tint, on both pages."
+    "Every swimlane's bars and milestones are back to their default colour, on both pages."
 )
+_GROUNDS_DEFAULT_TOAST = (
+    "Every swimlane's background is back to the light tint of its bar colour, on both pages."
+)
+
+
+def _lane_picks(
+    st: OnePagerSession,
+    page: str,
+    params: Mapping[str, str],
+    field: str,
+    names: Sequence[str],
+    what: str,
+) -> tuple[list[tuple[str, str | None]], str]:
+    """The choices a form of one of the two sent, judged: ``lane1`` / ``{field}1``, ``lane2`` … —
+    a swimlane of THIS page by name and one of ``names``, ``""`` (no choice) or None (not sent) —
+    as ``(lane key, name)`` pairs; or, beside them, the sentence that refuses the lot by name: a
+    swimlane this page does not draw, or a name that is not one of ``names``."""
+    docs = (st.onepager_prior, st.onepager_current) if page == "compare" else (timeline_doc(st),)
+    lanes = page_lanes(docs, st.onepager_risks)
+    picks: list[tuple[str, str | None]] = []
+    for n in range(1, MAX_COLOURS + 1):
+        lane = params.get(f"lane{n}")
+        if lane is None:
+            break
+        sent = params.get(f"{field}{n}")
+        name = None if sent is None else sent.strip()
+        if colour_key(lane) not in lanes:
+            return [], f"The swimlane “{lane[:60]}” is not on this slide. Nothing changed."
+        if name and name not in names:
+            said = f"“{name[:20]}” is not one of the {what}: {', '.join(names)}. Nothing changed."
+            return [], said
+        picks.append((colour_key(lane), name))
+    return picks, ""
 
 
 def _colours(
@@ -1048,89 +1087,66 @@ def _colours(
     params: Mapping[str, str],
     before: tuple[object, ...],
 ) -> Outcome:
-    """``colours``: the swimlane colours (LODESTAR 2.8, item 11) and backgrounds (2.8.1), ONE
-    setting of each for both pages. ``action=default`` clears every choice of both.
-    ``action=apply`` (the default) takes ``lane1`` / ``colour1`` / ``ground1``, ``lane2`` … — a
-    swimlane of THIS page by name; one of the ten colour names, or ``""``: no choice, the colour
-    its place gives it; and ``White`` or ``Grey``, or ``""``: no choice, the tint of its own
-    colour. A ``ground`` not sent leaves that swimlane's background as it is (and a ``colour`` not
-    sent beside one that is, its colour). Everything is judged before any is taken: a swimlane
-    this page does not draw, a colour that is not one of the ten, or a background that is not one
-    of the two, is refused by name and nothing changes. A choice is keyed by the lane's name
-    (:func:`~.reports.onepager.colour_key`), so it follows the swimlane through a re-map and onto
-    the other page. One step of the log; a no-op is none."""
-    get = params.get
-    verb = (get("action") or "apply").strip().lower()
+    """``colours``: the colour of each swimlane's bars and milestones (LODESTAR 2.8, item 11), ONE
+    setting for both pages. ``action=default`` clears every choice of it — and no background.
+    ``action=apply`` (the default) takes ``lane1`` / ``colour1``, ``lane2`` … — a swimlane of THIS
+    page by name, and one of the ten colour names or ``""`` (or none sent): no choice, the colour
+    its place gives it. Everything is judged before any is taken (:func:`_lane_picks`). A choice is
+    keyed by the lane's name (:func:`~.reports.onepager.colour_key`), so it follows the swimlane
+    through a re-map and onto the other page. One step of the log; a no-op is none."""
+    verb = (params.get("action") or "apply").strip().lower()
     if verb == "default":
-        both = " and backgrounds" if st.onepager_lane_grounds else ""
         st.onepager_lane_colours = ()
-        st.onepager_lane_grounds = ()
-        return _logged(
-            history,
-            f"Swimlane colours{both} back to default",
-            before,
-            st,
-            toast=_COLOURS_DEFAULT_TOAST,
-        )
+        label = f"{_COLOURS_WHAT} back to default"
+        return _logged(history, label, before, st, toast=_COLOURS_DEFAULT_TOAST)
+    what = _COLOURS_WHAT[0].lower() + _COLOURS_WHAT[1:]
     if verb != "apply":
-        return _warn(st, page, _COLOURS_ACTION)
-    docs = (st.onepager_prior, st.onepager_current) if page == "compare" else (timeline_doc(st),)
-    lanes = page_lanes(docs, st.onepager_risks)
-    pairs: list[tuple[str, str | None, str | None]] = []
-    for n in range(1, MAX_COLOURS + 1):
-        lane = get(f"lane{n}")
-        if lane is None:
-            break
-        sent, ground = get(f"colour{n}"), get(f"ground{n}")
-        colour = None if sent is None and ground is not None else (sent or "").strip()
-        pairs.append((lane, colour, None if ground is None else ground.strip()))
-    if not pairs:
-        return _warn(st, page, _COLOURS_NONE)
+        return _warn(st, page, _LANES_ACTION.format(what=what))
+    picks, refused = _lane_picks(st, page, params, "colour", LANE_COLOUR_NAMES, what)
+    if refused or not picks:
+        return _warn(st, page, refused or _COLOURS_NONE)
     chosen = dict(st.onepager_lane_colours)
-    grounds = dict(st.onepager_lane_grounds)
-    for lane, colour, ground in pairs:
-        if colour_key(lane) not in lanes:
-            return _warn(
-                st, page, f"The swimlane “{lane[:60]}” is not on this slide. Nothing changed."
-            )
-        if colour and colour not in LANE_COLOUR_NAMES:
-            return _warn(
-                st,
-                page,
-                f"“{colour[:20]}” is not one of the swimlane colours: "
-                f"{', '.join(LANE_COLOUR_NAMES)}. Nothing changed.",
-            )
-        if ground and ground not in LANE_GROUND_NAMES:
-            return _warn(
-                st,
-                page,
-                f"“{ground[:20]}” is not one of the swimlane backgrounds: "
-                f"{', '.join(LANE_GROUND_NAMES)}. Nothing changed.",
-            )
-    for lane, colour, ground in pairs:
-        key = colour_key(lane)
+    for key, colour in picks:
         if colour:
             chosen[key] = LANE_COLOUR_NAMES.index(colour)
-        elif colour is not None:
+        else:
             chosen.pop(key, None)
+    st.onepager_lane_colours = tuple(sorted(chosen.items()))
+    toast = _LANES_TOAST.format(what=_COLOURS_WHAT)
+    return _logged(history, f"{_COLOURS_WHAT} changed", before, st, toast=toast)
+
+
+def _grounds(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``grounds``: the colour BEHIND each swimlane (LODESTAR 2.8.1), ONE setting for both pages,
+    as :func:`_colours` in every rule: ``lane1`` / ``ground1``, ``lane2`` … — ``White`` or
+    ``Grey``, or ``""``: no choice, the light tint of its bar colour; a ``ground`` not sent leaves
+    that swimlane as it is. ``action=default`` clears every background — and no bar's colour."""
+    verb = (params.get("action") or "apply").strip().lower()
+    if verb == "default":
+        st.onepager_lane_grounds = ()
+        label = f"{_GROUNDS_WHAT} back to default"
+        return _logged(history, label, before, st, toast=_GROUNDS_DEFAULT_TOAST)
+    what = _GROUNDS_WHAT[0].lower() + _GROUNDS_WHAT[1:]
+    if verb != "apply":
+        return _warn(st, page, _LANES_ACTION.format(what=what))
+    picks, refused = _lane_picks(st, page, params, "ground", LANE_GROUND_NAMES, what)
+    if refused or not picks:
+        return _warn(st, page, refused or _GROUNDS_NONE)
+    chosen = dict(st.onepager_lane_grounds)
+    for key, ground in picks:
         if ground:
-            grounds[key] = ground
+            chosen[key] = ground
         elif ground is not None:
-            grounds.pop(key, None)
-    after = (tuple(sorted(chosen.items())), tuple(sorted(grounds.items())))
-    recoloured, regrounded = (
-        after[0] != st.onepager_lane_colours,
-        after[1] != st.onepager_lane_grounds,
-    )
-    what = (
-        "Swimlane colours and backgrounds"
-        if recoloured and regrounded
-        else "Swimlane backgrounds"
-        if regrounded
-        else "Swimlane colours"
-    )
-    st.onepager_lane_colours, st.onepager_lane_grounds = after
-    return _logged(history, f"{what} changed", before, st, toast=_COLOURS_TOAST.format(what=what))
+            chosen.pop(key, None)
+    st.onepager_lane_grounds = tuple(sorted(chosen.items()))
+    toast = _LANES_TOAST.format(what=_GROUNDS_WHAT)
+    return _logged(history, f"{_GROUNDS_WHAT} changed", before, st, toast=toast)
 
 
 # ── "Pushed by / Why" on the slide (LODESTAR 2.8.1 — Compare only) ────────────────────────────

@@ -2142,14 +2142,16 @@ def restore_payload(
 HAND_RESTORED = " Added by hand: {n} item(s), each marked so."
 #: What a restore says of the swimlane colours (LODESTAR 2.8, item 11) — default words, the
 #: operator's to change. Nothing of the file is in them but a count.
-COLOURS_RESTORED = " The file's swimlane colours were applied ({n})."
+COLOURS_RESTORED = " The file's bar and milestone colours were applied ({n})."
 COLOURS_DEFAULT = (
-    " This slide's swimlanes are back to the default colours: the file chose none for them."
+    " This slide's bars and milestones are back to their default colours: the file chose none for "
+    "them."
 )
 #: ...of the swimlane backgrounds and of Compare's "Pushed by / Why" (LODESTAR 2.8.1), the same way.
-GROUNDS_RESTORED = " The file's swimlane backgrounds were applied ({n})."
+GROUNDS_RESTORED = " The file's swimlane background colours were applied ({n})."
 GROUNDS_DEFAULT = (
-    " This slide's swimlanes are back to their own tint: the file chose no background for them."
+    " This slide's swimlane backgrounds are back to the light tint of their bar colour: the file "
+    "chose no background colour for them."
 )
 PUSH_ON = " “Pushed by / Why” is on, as in the file: load both schedules again to see it."
 PUSH_OFF = " “Pushed by / Why” is off, as in the file."
