@@ -139,6 +139,15 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-bar{flex:none;position:relative;z-index:30;background:var(--bg-panel);border-bottom:1px solid var(--border-subtle)}
 .ls-bar:empty{display:none}
 .ls-root>.ls-mark-bar{position:relative;z-index:35}
+/* ...and in the studio's frame both are PINNED, one to its head and one to its foot (LAW 1): the
+   frame hides its overflow, so a bar in the plain column left a window too low for the rows above
+   it, and no scrolling reached it. Whatever does not fit goes under the foot's bar */
+#lsRoot>.ls-mark-bar{position:sticky}
+#lsRoot>.ls-mark-bar.top{top:0}
+#lsRoot>.ls-mark-bar.bottom{bottom:0}
+/* the open handling notice lies over the menu bar and under the two marking bars, and in a low
+   window it scrolls: it covers no bar, and no line of it is out of reach */
+#lsRoot .compliance-drawer .compliance-body{z-index:32;max-height:calc(100vh - 165px);overflow:auto}
 .ls-menubar{display:flex;align-items:stretch;gap:2px;height:30px;padding:0 12px}
 .ls-menu{position:relative;display:flex}
 .ls-menu-head{list-style:none;cursor:pointer;display:flex;align-items:center;padding:0 10px;border-radius:4px;font:500 13px var(--font-sans);color:var(--text-secondary);user-select:none}
@@ -173,7 +182,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
    order: the command box gives way, then the tagline, then the box is its icon (its words stay for
    a screen reader), then the header takes a second row — and a third under 580 px — with the
    controls in the order they had. A pane or a menu then opens lower, so each may be only so much
-   shorter: neither runs under the marking bar at the foot. Held in Chromium, in 20-px steps, by
+   shorter: neither runs under the marking bar at the foot. The credit strip gives way too: its
+   keys go (Help lists them) and the handling notice takes a row of its own, its words wrapping
+   before they leave the window; opened, it too is so much shorter. Held in Chromium, in 20-px steps, by
    tests/lodestar/test_lodestar_header_browser.py */
 @media (max-width:1300px){
   .ls-cmd{flex:0 1 240px;min-width:40px;overflow:hidden}
@@ -196,11 +207,17 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
   .ls-view{flex:0 1 150px}
   .ls-pane{max-height:calc(100vh - 235px)}
   .ls-menu-list{max-height:calc(100vh - 185px);overflow-y:auto}
+  #lsRoot>.ls-credit{flex-wrap:wrap;gap:0 10px}
+  #lsRoot>.ls-credit>.ls-credit-keys{display:none}
+  #lsRoot>.ls-credit>.compliance-drawer{margin-left:auto}
+  #lsRoot>.ls-credit summary{white-space:normal}
+  #lsRoot .compliance-drawer .compliance-body{max-height:calc(100vh - 230px)}
 }
 @media (max-width:580px){
   .ls-header .aismat-tab{padding:8px}
   .ls-pane{max-height:calc(100vh - 275px)}
   .ls-menu-list{max-height:calc(100vh - 225px)}
+  #lsRoot .compliance-drawer .compliance-body{max-height:calc(100vh - 310px)}
 }
 
 /* the credit strip */
@@ -428,6 +445,10 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-tour-dot.is-active{background:var(--accent)}
 .ls-toasts{position:absolute;right:20px;bottom:52px;z-index:70;width:380px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .ls-toasts .aismat-toast{pointer-events:auto;animation:ls-rise .3s ease both}
+/* in a low window a stack of messages stops under the marking bar at the head: the newest stay */
+@media (max-height:450px){
+  .ls-toasts{max-height:calc(100vh - 90px);overflow:hidden;justify-content:flex-end}
+}
 
 /* ═══ the slide (SVG, 960 × 540 points) — every colour a token, so the four views restyle it ═══ */
 /* geometricPrecision: the slide is a scaled drawing, so every glyph advances by its true metric

@@ -9,6 +9,10 @@ sheet, served in memory without the narrow window's rules.
 
 A wrapped header is taller, so a pane and a menu open lower: neither may run under the marking bar
 at the foot of the page.
+
+LAW 1 itself is the two marking bars: both are PINNED, wholly in view and under nothing, at every
+width and from 200 px high (verifier A192 F1: the wrapped header pushed the foot's bar out of a
+narrow and short window, whose frame hides its overflow). Held by name, with red twins.
 """
 
 from __future__ import annotations
@@ -241,3 +245,256 @@ def test_mutation_a_pane_as_tall_as_under_a_56_px_header_is_named(browser: Any) 
     wrong = _under_the_foot(browser, tall)
     assert wrong and all(width <= 1000 for _n, width, _h in wrong), wrong
     assert {n.split()[1] for n, _w, _h in wrong} >= {"lsPaneRestore", "File"}, sorted(wrong)
+
+
+# ── both marking bars, by name (verifier A192, F1) ───────────────────────────────────────────────
+HEIGHTS = (*range(200, 451, 25), 330)
+PAGES = ("/onepager", "/onepager-compare")
+#: Is each bar there, wholly inside the window, and on top at fifteen points of it? ``{}`` is the
+#: answer wanted; a bar that fails is NAMED, with its box and what lies over it.
+_BARS = """() => {
+  const out = {};
+  for (const name of ['top', 'bottom']) {
+    const bar = document.querySelector('#lsRoot > .ls-mark-bar.' + name);
+    if (!bar) { out[name] = 'missing'; continue; }
+    const r = bar.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth
+          && r.top >= 0 && r.bottom <= innerHeight && bar.textContent.trim())) {
+      out[name] = 'out of view, y ' + Math.round(r.top) + ' to ' + Math.round(r.bottom); continue; }
+    for (const x of [0.02, 0.25, 0.5, 0.75, 0.98]) for (const y of [0.1, 0.5, 0.9]) {
+      const at = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+      if (!at || !bar.contains(at))
+        out[name] = 'under ' + (at && (at.id || at.className || at.tagName));
+    }
+  }
+  return out;
+}"""
+#: Everything of the menu bar that opens, and the handling notice: ``[kind, id]``.
+_OPENS = """() => [
+  ...[...document.querySelectorAll('#lsBar details.ls-menu')].map(d => ['menu', d.id]),
+  ...[...document.querySelectorAll('#lsBar .ls-pane')].map(p => ['pane', p.id]),
+  ['notice', 'complianceDrawer']]"""
+_OPEN = """([kind, id, on]) => { const e = document.getElementById(id);
+  if (kind === 'pane') e.classList.toggle('is-open', on); else e.open = on; }"""
+
+
+def _bars_at_every_size(tab: Any) -> dict[str, list[tuple[int, int]]]:
+    """``{bar: the windows it is not wholly in view in, or is covered in}`` over the whole grid."""
+    wrong: dict[str, list[tuple[int, int]]] = {}
+    for height in HEIGHTS:
+        for width in WIDTHS:
+            tab.set_viewport_size({"width": width, "height": height})
+            for name in tab.evaluate(_BARS):
+                wrong.setdefault(name, []).append((width, height))
+    return wrong
+
+
+def _more(rule: str) -> Any:
+    """The sheet with one rule after it."""
+    return lambda css: css + "\n" + rule
+
+
+#: The pin, taken off: the bars are where the frame's column puts them (2.8.0's rule).
+_UNPINNED = "#lsRoot>.ls-mark-bar{position:relative!important}"
+
+
+@pytest.mark.parametrize("scripting", [True, False], ids=["script", "no-script"])
+@pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
+def test_the_top_and_the_bottom_marking_bar_are_in_view_at_every_width_and_height(
+    browser: Any, scripting: bool, unclassified: bool
+) -> None:
+    with _studio() as (st, port):
+        st.unclassified = unclassified
+        for page in PAGES:
+            with _tab(browser, port, scripting=scripting, page=page) as tab:
+                assert _bars_at_every_size(tab) == {}, page
+
+
+@pytest.mark.parametrize(
+    ("rule", "named"),
+    [
+        (_UNPINNED, {"bottom"}),
+        ("@media (max-width:1000px){.ls-mark-bar.bottom{display:none}}", {"bottom"}),
+        ("@media (max-width:1000px){.ls-mark-bar.top{display:none}}", {"top"}),
+        (
+            "#lsRoot>.top{z-index:0}.ls-header{position:relative;z-index:1;margin-top:-9px}",
+            {"top"},
+        ),
+    ],
+    ids=["unpinned", "no-bottom", "no-top", "header-over-top"],
+)
+def test_mutation_a_marking_bar_out_of_view_or_covered_is_named(
+    browser: Any, rule: str, named: set[str]
+) -> None:
+    """RED first: the bars not pinned (the foot's bar leaves a narrow, short window), either bar
+    taken away in a narrow window, and the header drawn over the top one. Each names its bar."""
+    with _studio(_more(rule)) as (_st, port), _tab(browser, port, scripting=True) as tab:
+        wrong = _bars_at_every_size(tab)
+    assert set(wrong) == named, {k: v[:5] for k, v in wrong.items()}
+    if rule == _UNPINNED:
+        assert (360, 200) in wrong["bottom"] and (1440, 450) not in wrong["bottom"]
+
+
+def _bars_with_each_thing_open(
+    browser: Any, sheet: Any = None, *, scripting: bool = True
+) -> dict[tuple[str, int, int], dict[str, str]]:
+    """The bars out of view or covered while a menu, a pane or the handling notice is open."""
+    wrong: dict[tuple[str, int, int], dict[str, str]] = {}
+    with _studio(sheet) as (_st, port):
+        for page in PAGES:
+            with _tab(browser, port, scripting=scripting, page=page) as tab:
+                opens = tab.evaluate(_OPENS)
+                assert len(opens) >= 16, (page, opens)
+                for width in (1440, 1301, 1000, 760, 580, 360):
+                    for height in (200, 330, 450, 720):
+                        tab.set_viewport_size({"width": width, "height": height})
+                        for kind, ident in opens:
+                            tab.evaluate(_OPEN, [kind, ident, True])
+                            got = tab.evaluate(_BARS)
+                            tab.evaluate(_OPEN, [kind, ident, False])
+                            if got:
+                                wrong[(f"{page} {ident}", width, height)] = got
+    return wrong
+
+
+@pytest.mark.parametrize("scripting", [True, False], ids=["script", "no-script"])
+def test_no_menu_pane_or_notice_covers_a_marking_bar_or_moves_it(
+    browser: Any, scripting: bool
+) -> None:
+    assert _bars_with_each_thing_open(browser, scripting=scripting) == {}
+
+
+def test_mutation_a_menu_a_pane_and_the_notice_over_a_bar_are_named(browser: Any) -> None:
+    """RED first: the bars not lifted over what opens. A menu, a pane and the handling notice are
+    each named, over the bar at the foot."""
+    wrong = _bars_with_each_thing_open(browser, _more("#lsRoot>.ls-mark-bar{z-index:0}"))
+    assert {b for got in wrong.values() for b in got} == {"bottom"}
+    named = {n.split()[1] for n, _w, _h in wrong}
+    assert named >= {"lsMenuFile", "lsPaneRestore", "complianceDrawer"}, named
+
+
+def _bars_in_a_scrolled_frame(browser: Any, sheet: Any = None) -> dict[str, str]:
+    """The frame hides its overflow but still SCROLLS to what takes the focus: the bars after a
+    keyboard user reached the foot of a low window."""
+    with _studio(sheet) as (_st, port), _tab(browser, port, scripting=True) as tab:
+        tab.set_viewport_size({"width": 360, "height": 200})
+        scrolled = tab.evaluate(
+            "() => { [...document.querySelectorAll('.ls-status a')].pop().focus();"
+            " return document.getElementById('lsRoot').scrollTop; }"
+        )
+        assert scrolled > 0, "the control: this window scrolls its frame"
+        return dict(tab.evaluate(_BARS))
+
+
+def test_both_bars_stay_when_the_focus_scrolls_the_frame(browser: Any) -> None:
+    assert _bars_in_a_scrolled_frame(browser) == {}
+
+
+def test_mutation_a_top_bar_that_scrolls_away_with_the_frame_is_named(browser: Any) -> None:
+    wrong = _bars_in_a_scrolled_frame(browser, _more("#lsRoot>.ls-mark-bar.top{position:relative}"))
+    assert set(wrong) == {"top"}, wrong
+
+
+def _bars_under_three_messages(
+    browser: Any, sheet: Any = None
+) -> dict[tuple[int, int], dict[str, str]]:
+    """The bars out of view or covered while the page shows three long messages at once (the most
+    it keeps)."""
+    wrong: dict[tuple[int, int], dict[str, str]] = {}
+    with _studio(sheet) as (_st, port), _tab(browser, port, scripting=True) as tab:
+        for width in (1440, 1000, 580, 360):
+            for height in HEIGHTS:
+                tab.set_viewport_size({"width": width, "height": height})
+                shown = tab.evaluate(
+                    "() => { const box = document.getElementById('lsToasts'); box.innerHTML = '';"
+                    " for (let i = 0; i < 3; i++) { const n = document.createElement('div');"
+                    " n.className = 'aismat-toast aismat-toast--warn'; n.textContent ="
+                    " 'The file was not loaded: it holds no task with both dates. '.repeat(2);"
+                    " box.appendChild(n); } const r = box.lastChild.getBoundingClientRect();"
+                    " return r.height > 30 && r.bottom <= innerHeight; }"
+                )
+                assert shown, (width, height)
+                got = tab.evaluate(_BARS)
+                if got:
+                    wrong[(width, height)] = got
+    return wrong
+
+
+def test_three_messages_at_once_cover_no_marking_bar(browser: Any) -> None:
+    assert _bars_under_three_messages(browser) == {}
+
+
+def test_mutation_messages_stacked_over_the_top_bar_are_named(browser: Any) -> None:
+    free = "#lsToasts{max-height:none;overflow:visible}"
+    wrong = _bars_under_three_messages(browser, _more(free))
+    assert wrong and {b for got in wrong.values() for b in got} == {"top"}, wrong
+
+
+def test_the_credit_and_the_handling_notice_are_in_reach_at_every_width(browser: Any) -> None:
+    """The credit strip gives way in a narrow window, never the credit or the notice: at an
+    ordinary height both lie wholly in the window at every width, and the opened notice is read to
+    its last line without leaving the window."""
+    parts = {"credit": ".ls-credit .ls-credit-who", "mail": ".ls-credit .ls-credit-who a",
+             "notice": "#complianceDrawer > summary"}  # fmt: skip
+    wrong: dict[tuple[str, int], Any] = {}
+    with _studio() as (_st, port), _tab(browser, port, scripting=True) as tab:
+        for width in WIDTHS:
+            tab.set_viewport_size({"width": width, "height": 720})
+            for name, box in tab.evaluate(
+                "(sel) => Object.fromEntries(Object.entries(sel).map(([n, s]) => { const r ="
+                " document.querySelector(s).getBoundingClientRect(); return [n, [r.left, r.top,"
+                " r.right, r.bottom]]; }))",
+                parts,
+            ).items():
+                left, top, right, bottom = box
+                if not (0 <= left < right <= width and 0 < top < bottom < 720):
+                    wrong[(name, width)] = box
+            last = tab.evaluate(
+                "() => { const d = document.getElementById('complianceDrawer'); d.open = true;"
+                " const b = d.querySelector('.compliance-body'), p = b.lastElementChild;"
+                " b.scrollTop = b.scrollHeight; const r = p.getBoundingClientRect(),"
+                " o = b.getBoundingClientRect(), at = document.elementFromPoint((r.left + r.right)"
+                " / 2, r.bottom - 4);"
+                " const ok = o.left >= 0 && o.right <= innerWidth && p.contains(at);"
+                " b.scrollTop = 0; d.open = false; return ok; }"
+            )
+            if not last:
+                wrong[("opened notice", width)] = last
+    assert wrong == {}
+
+
+def test_a_menu_too_tall_for_the_window_scrolls_to_its_last_entry(browser: Any) -> None:
+    """The box of a menu's list ends above the foot's bar (held above); its ENTRIES must too: where
+    the list is taller than its box it scrolls, and its last entry is then met by the pointer. The
+    twin: without the scrolling the entries run out of the box, under the bar, out of reach."""
+    probe = """() => { const out = {}; let tall = 0;
+      for (const d of document.querySelectorAll('#lsBar details.ls-menu')) {
+        d.open = true;
+        const l = d.querySelector('.ls-menu-list');
+        if (l.scrollHeight > l.clientHeight + 1) tall++;
+        l.scrollTop = l.scrollHeight;
+        const items = [...l.querySelectorAll('.ls-menu-item')], last = items[items.length - 1];
+        const r = last.getBoundingClientRect(), box = l.getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + 12, (r.top + r.bottom) / 2);
+        if (!at || !last.contains(at) || r.bottom > box.bottom + 0.5)
+          out[d.id] = Math.round(r.bottom - box.bottom);
+        d.open = false;
+      }
+      return [tall, out]; }"""
+
+    def beyond(sheet: Any = None) -> tuple[int, dict[tuple[str, int, int], int]]:
+        wrong: dict[tuple[str, int, int], int] = {}
+        tall = 0
+        with _studio(sheet) as (_st, port), _tab(browser, port, scripting=True) as tab:
+            for width in (1000, 760, 580, 360):
+                for height in (330, 450):
+                    tab.set_viewport_size({"width": width, "height": height})
+                    n, out = tab.evaluate(probe)
+                    tall += n
+                    wrong.update({(name, width, height): by for name, by in out.items()})
+        return tall, wrong
+
+    tall, wrong = beyond()
+    assert tall and wrong == {}, wrong
+    _tall, cut = beyond(_more("@media (max-width:1000px){.ls-menu-list{overflow-y:visible}}"))
+    assert ("lsMenuFile", 360, 330) in cut, cut
