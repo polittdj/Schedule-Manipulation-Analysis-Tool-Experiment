@@ -32,3 +32,6 @@
 - 14:10Z: the operator's six new One-Pager requests: PART-G-ONEPAGER-REQUESTS.md. The lead's order: 2.9.0, 2.10.0, 2.11.0, then Parts E and F.
 - Builder 1 returned (7323937c..ada074ce, no ruling needed). The lead read the record diff whole and re-ran the two caption reds on both trees: they fail the same
   way on 932d0e8e. No existing assert was deleted; the format lists, two menu labels and the by-name strips were updated.
+- Builder 2 returned (158e7671..206dad03, no ruling needed); the lead read the whole src diff. Frozen tree for the verifier: 206dad03.
+- CI on 8a0fb0bf (builder 1's work): the browser job and every shard green but the installer lockstep test (red by design); macOS never got a runner.
+- Running side by side: the lead's own byte comparison (all 761 cases, and every third again with chosen colours and a hand item) and the Fable 5.2 verifier.
