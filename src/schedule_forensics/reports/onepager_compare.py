@@ -144,6 +144,7 @@ from schedule_forensics.reports.onepager import (
     label_drop,
     label_width,
     lane_colour,
+    lane_ground,
     layout_notes,
     left_off_note,
     left_off_subtitle,
@@ -159,6 +160,7 @@ from schedule_forensics.reports.onepager import (
     place_label,
     place_legend,
     place_runs,
+    plain_lanes,
     plot_window,
     progress_x,
     risk_label,
@@ -196,7 +198,7 @@ from schedule_forensics.reports.onepager_links import (
     PlacedLink,
     route_links,
 )
-from schedule_forensics.reports.schedule_push import NOT_HELD, pushes
+from schedule_forensics.reports.schedule_push import NOT_HELD, Push, pushes
 from schedule_forensics.reports.schedule_read import Schedule
 from schedule_forensics.reports.schedule_slack import (
     delta_days,
@@ -1631,6 +1633,8 @@ class _Scene:
     index: list[int] = field(default_factory=list)
     #: each lane position's COLOUR (LODESTAR 2.8, item 11), as the Timeline's
     colours: list[int] = field(default_factory=list)
+    #: each lane position's BACKGROUND (LODESTAR 2.8.1), as the Timeline's
+    grounds: list[str] = field(default_factory=list)
 
 
 def current_part(r: CompareRow, schedule: bool) -> float | None:
@@ -1701,6 +1705,8 @@ def build_compare_layout(
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
     lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
 ) -> CompareLayout:
     """Place every compared row on the slide. Raises ``ValueError`` with nothing to place.
 
@@ -1730,9 +1736,26 @@ def build_compare_layout(
     (``left_off``). The CHANGE SUMMARY boxes are NOT recounted over the rows drawn: each states
     its swimlane's counts, worst slip and changes for the comparison given, the rows left off
     included (they are left off in sheet order, so the worst slip can be one of them), and the
-    note that counts the rows left off says so (:data:`SUMMARY_COUNTS_ALL`)."""
+    note that counts the rows left off says so (:data:`SUMMARY_COUNTS_ALL`).
+
+    ``pushed`` (LODESTAR 2.8.1, :func:`push_words`) is "Pushed by / Why": what each SLIPPED row's
+    own line in its CHANGE SUMMARY box ends with, by Unique ID. ``None`` — the switch is off, or
+    the comparison cannot be traced — leaves every box as it was, byte for byte; nothing else on
+    the slide reads it."""
     e = _compare(
-        doc, today, title, subtitle, window, links, absent, risks, risk_impacts, full, lane_colours
+        doc,
+        today,
+        title,
+        subtitle,
+        window,
+        links,
+        absent,
+        risks,
+        risk_impacts,
+        full,
+        lane_colours,
+        lane_grounds,
+        pushed,
     )
     # the whole list when the slide holds it; else the legend's swimlane chips give way before
     # a row does; else the last rows are left off, by name — the Timeline's own decision
@@ -1751,6 +1774,8 @@ def _compare(
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
     lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
 ) -> _Engine[_Scene, CompareLayout]:
     """:func:`build_compare_layout`'s comparison made ready to lay out — its ``scene`` and
     ``draw`` (the old seam's two, byte for byte on ``scene(k, …)``) and the DECK's units
@@ -1949,6 +1974,7 @@ def _compare(
         colours = [
             lane_colour(lane_colours, key, index[li] % LANE_COLORS) for li, key in enumerate(keys)
         ]
+        grounds = [lane_ground(lane_grounds, key) for key in keys]
         if window is not None:
             cut = [r for r in rows if any(a < window[0] or b > window[1] for a, b in _row_spans(r))]
             if cut:
@@ -2186,6 +2212,7 @@ def _compare(
             pick,
             index,
             colours,
+            grounds,
         )
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> CompareLayout:
@@ -2264,6 +2291,7 @@ def _compare(
                     frame.rows[li],
                     sc.colours[li],
                     sc.merged.get(li, []),
+                    sc.grounds[li],
                 )
             )
             for pk in sc.pack(sc.by_lane[li], label_pt, frame.glyph_h, x0)[0]:
@@ -2361,7 +2389,9 @@ def _compare(
                 if counted is None:  # a comparison handed over without its summaries
                     counted = _summary(bare, lane_rows[lane])
                 summaries.append(
-                    _summary_box(counted, lane_rows[lane], li, y, y + h, logged.get(lane, 0))
+                    _summary_box(
+                        counted, lane_rows[lane], li, y, y + h, logged.get(lane, 0), pushed
+                    )
                 )
             y += h + LANE_GAP
         lanes_y1 = y - LANE_GAP
@@ -2489,6 +2519,8 @@ def build_compare_deck(
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
     lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
 ) -> Deck:
     """THE PAGES of a comparison (LODESTAR 2.5, stage P): :func:`build_compare_layout`'s
     parameters exactly, laid out as :func:`~.onepager.build_deck` lays a list — one page first
@@ -2508,6 +2540,8 @@ def build_compare_deck(
             risk_impacts,
             full,
             lane_colours,
+            lane_grounds,
+            pushed,
         )
     )
 
@@ -2525,6 +2559,8 @@ def compare_deck_trial(
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
     lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
 ) -> Callable[[Sequence[str]], bool]:
     """``deck``'s OWN one-page trial (:func:`~.onepager.pager_trial`) — ``deck`` built by
     :func:`build_compare_deck` from these same parameters."""
@@ -2541,6 +2577,8 @@ def compare_deck_trial(
             risk_impacts,
             full,
             lane_colours,
+            lane_grounds,
+            pushed,
         ),
         deck,
     )
@@ -2659,12 +2697,14 @@ SUMMARY_COUNTS_ALL_TASKS = (
 )
 
 
-def summary_line(r: CompareRow) -> str:
+def summary_line(r: CompareRow, pushed: Mapping[str, str] | None = None) -> str:
     """One changed row as its line in the swimlane's CHANGE SUMMARY box — the change log's own
     sentences (:func:`row_changes`) without the dates, which the row's label and the Excel
     export's "Change log" table carry: ``Boots 2: finish +48 cal d``, ``CDR: moved +46 cal d``,
     ``New name (was “Old”)``, ``Fit check: swimlane was “Dallas”``, ``Hot fire: new``. ``""`` for
-    a row with nothing to log."""
+    a row with nothing to log. ``pushed`` (LODESTAR 2.8.1): what a SLIPPED row's line ends with
+    after ``"; "``, by its Unique ID — ``CDR: moved +21 cal d; pushed by UID 22, 23`` — the ONE
+    place it is joined on, so the worst slip's line is always one of :func:`summary_lines`."""
     head, facts = r.name, []
     for said in row_changes(r):
         if said.startswith(("renamed (was ", "respelled (was ")):
@@ -2677,13 +2717,16 @@ def summary_line(r: CompareRow) -> str:
             facts.append(said)
     if not facts:
         return head if head != r.name else ""
-    return f"{head}: {', '.join(facts)}"
+    said = f"{head}: {', '.join(facts)}"
+    why = pushed.get(r.uid, "") if pushed and r.status == SLIPPED else ""
+    return f"{said}; {why}" if why else said
 
 
-def summary_lines(rows: Sequence[CompareRow]) -> list[str]:
+def summary_lines(rows: Sequence[CompareRow], pushed: Mapping[str, str] | None = None) -> list[str]:
     """A swimlane's change lines in the order the box shows them: RENAMES first (the one change
     a reader cannot recover from the bars), then rows that came from another swimlane, then the
-    rest — each group by its largest finish move, rows that tie in sheet order."""
+    rest — each group by its largest finish move, rows that tie in sheet order. ``pushed`` as
+    :func:`summary_line`'s."""
 
     def rank(at: tuple[int, CompareRow]) -> tuple[int, int, int]:
         i, r = at
@@ -2691,7 +2734,15 @@ def summary_lines(rows: Sequence[CompareRow]) -> list[str]:
         return (group, -abs(r.finish_delta_days or 0), i)
 
     ranked = sorted(((i, r) for i, r in enumerate(rows) if row_changes(r)), key=rank)
-    return [summary_line(r) for _i, r in ranked]
+    return [summary_line(r, pushed) for _i, r in ranked]
+
+
+#: "Pushed by / Why" (LODESTAR 2.8.1, ruling R-A192-4): the smallest type at which a CHANGE
+#: SUMMARY box gives the reasons' whole sentences; a box that would need smaller — or would leave
+#: a change to the log — gives their short forms (:func:`~.schedule_push.reason_short`).
+PUSH_FULL_PT = 4.5
+#: What stands for a space a line may not break at while a box's words are wrapped.
+_HOLD = "\ue000"
 
 
 def _summary_box(
@@ -2701,6 +2752,7 @@ def _summary_box(
     y0: float,
     y1: float,
     logged: int | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
 ) -> SummaryBox:
     """The swimlane's CHANGE SUMMARY box (ADR-0545, D3): the COUNTS — every non-zero count, what
     did NOT slip and what column D marks complete included, and the worst slip as its own change
@@ -2720,7 +2772,40 @@ def _summary_box(
     ``N`` is always ``logged`` minus the entries the box shows (the worst slip's line shows its
     entry), so the pointer agrees with the
     log when a date window keeps a changed row of the swimlane off the slide, and a box that
-    shows every line it was given still ends ``+N more in the change log`` then."""
+    shows every line it was given still ends ``+N more in the change log`` then.
+
+    ``pushed`` (LODESTAR 2.8.1, "Pushed by / Why"; :func:`push_words`): every slipped line the box
+    shows ends with what pushed its task. The box gives the reasons' whole sentences when ALL its
+    lines then fit at :data:`PUSH_FULL_PT` or more with nothing left to the log; else their short
+    forms, fitted as any other box is — so another change may move into ``+N more``, whose count
+    stays exact. A box with no such line is the box it was."""
+    given = pushed or {}
+    mine = {r.uid: given[r.uid] for r in rows if r.uid in given}
+    if not mine:
+        return _fit_summary(s, rows, lane, y0, y1, logged)[0]
+
+    def form(at: int) -> dict[str, str]:
+        # "UID" and the first number never part at a line's end
+        hold = PUSHED_BY.rstrip() + _HOLD
+        return {uid: words[at].replace(PUSHED_BY, hold, 1) for uid, words in mine.items()}
+
+    box, left = _fit_summary(s, rows, lane, y0, y1, logged, form(0))
+    if left or box.pt < PUSH_FULL_PT:
+        box, _left = _fit_summary(s, rows, lane, y0, y1, logged, form(1))
+    return box
+
+
+def _fit_summary(
+    s: LaneSummary,
+    rows: Sequence[CompareRow],
+    lane: int,
+    y0: float,
+    y1: float,
+    logged: int | None = None,
+    pushed: Mapping[str, str] | None = None,
+) -> tuple[SummaryBox, int]:
+    """:func:`_summary_box`'s fitting for ONE wording of its lines (``pushed`` as
+    :func:`summary_line`'s) — the box, and how many log entries it leaves to the change log."""
     parts = [
         f"{label} {n}"
         for label, n in (
@@ -2738,7 +2823,7 @@ def _summary_box(
         if n
     ]
     counts = " · ".join(parts) if parts else "no change"
-    entries = summary_lines(rows)
+    entries = summary_lines(rows, pushed)
     # Each task is named ONCE (the operator's request of 2026-12-18). The worst slip's line is
     # its own change line — its name, then its start and finish moves — after ``worst slip:``,
     # and it is not listed again below; a box of ONE changed task says no ``worst slip`` at
@@ -2768,7 +2853,7 @@ def _summary_box(
     elif len(entries) == 1:
         worst = ""
     else:
-        line = summary_line(hit)
+        line = summary_line(hit, pushed)
         entries.remove(line)
         worst, named = f"worst slip: {line}", 1
     strip = f"{counts} · {worst}" if worst else counts
@@ -2785,7 +2870,7 @@ def _summary_box(
     def cut(text: str, pt: float) -> list[str]:
         # a figure stays whole — ``+30 cal d`` is never left with its ``d`` on the next line:
         # its two spaces are held by a placeholder while the words are wrapped
-        mono, hold = MONO_CHAR_W, "\ue000"
+        mono, hold = MONO_CHAR_W, _HOLD
         glued = text.replace(f" {DELTA_UNIT}", hold + DELTA_UNIT.replace(" ", hold))
         lines = wrap_lines(glued, width, lambda t: mono_width(t.replace(hold, " "), pt, mono))
         return [line.replace(hold, " ") for line in lines or []]
@@ -2816,10 +2901,10 @@ def _summary_box(
             else:
                 lo = mid + 1
         pt = min(6.0, h / (lo * SUMMARY_PITCH))
-        return box(whole(pt, lo) or [], pt)
+        return box(whole(pt, lo) or [], pt), beyond
     pt = SUMMARY_MIN
     if (fitted := whole(pt, most)) is not None:
-        return box(fitted, pt)
+        return box(fitted, pt), beyond
     # not all of it, even at the smallest size: the counts, the change lines that fit (in
     # their order — renames first), and how many more the change log holds
     head = cut(strip, pt)
@@ -2833,19 +2918,22 @@ def _summary_box(
             shown += lines
             n += 1
         if n + named < total:
-            return box([*head, *shown, more(total - n - named)], pt)
+            left = total - n - named
+            return box([*head, *shown, more(left)], pt), left
     # the one-line forms: the counts and the pointer on the same line(s), shortest last
     tail = f" · +{total} in the change log" if total else ""
     items = f"{len(rows)} item{'s' if len(rows) != 1 else ''}"
     for text in (f"{strip}{tail}", f"{counts}{tail}", f"{items}{tail}"):
         lines = cut(text, pt)
         if len(lines) <= most:
-            return box(lines, pt)
-    return box(cut(items, pt), pt)
+            return box(lines, pt), total
+    return box(cut(items, pt), pt), total
 
 
 def compare_layout_json(layout: CompareLayout) -> dict[str, Any]:
-    return asdict(layout)
+    """The comparison's layout as the JSON a page is handed — a lane's background written only
+    where one is chosen (:func:`~.onepager.plain_lanes`)."""
+    return plain_lanes(asdict(layout))
 
 
 def compare_subtitle(
@@ -2892,7 +2980,9 @@ SCHEDULE_HEADERS = ("Prior schedule", "Current schedule")
 #: The two columns a pair of SCHEDULES' "Compared items" and "Change log" end with, after
 #: :data:`SCHEDULE_HEADERS` (LODESTAR 2.7, item 2; appended, so no older column moves): the Unique
 #: IDs of the predecessors that pushed a SLIPPED task, and — where none did — why
-#: (:mod:`~.schedule_push`). Unique IDs only (G49). Never on the slide, the PDF or the change box.
+#: (:mod:`~.schedule_push`). Unique IDs only (G49). The slide, the PowerPoint and the PDF carry the
+#: same answer in the CHANGE SUMMARY only while "Pushed by / Why" is on (LODESTAR 2.8.1; off by
+#: default: :func:`push_words`).
 PUSH_HEADERS = ("Pushed by (Unique ID)", "Why")
 
 
@@ -2909,16 +2999,49 @@ def push_cells(doc: CompareDoc, *more: CompareDoc) -> dict[str, tuple[str, str]]
     slipped row says the files are needed again (:data:`~.schedule_push.NOT_HELD`)."""
     if not traces_pushes(doc):
         return {}
-    slipped = {r.uid: None for d in (doc, *more) for r in d.rows if r.status == SLIPPED and r.uid}
+    traced = _traced(doc, *more)
+    if traced is None:
+        return dict.fromkeys(_slipped(doc, *more), ("", NOT_HELD))
+    return {uid: (push.text, push.why) for uid, push in traced.items()}
+
+
+def _slipped(*docs: CompareDoc) -> list[str]:
+    """The Unique IDs of every SLIPPED row of ``docs``, once each, in order."""
+    return list(dict.fromkeys(r.uid for d in docs for r in d.rows if r.status == SLIPPED and r.uid))
+
+
+def _traced(doc: CompareDoc, *more: CompareDoc) -> dict[str, Push] | None:
+    """What pushed every slipped row of ``doc`` and ``more``, by Unique ID — ``None`` when the
+    comparison does not hold both schedules."""
     prior, current = doc.prior_schedule, doc.current_schedule
     if prior is None or current is None:
-        return dict.fromkeys(slipped, ("", NOT_HELD))
-    traced = pushes(prior, current, (int(uid) for uid in slipped if uid.isdigit()))
-    return {
-        uid: (push.text, push.why)
-        for uid in slipped
-        if uid.isdigit() and (push := traced.get(int(uid))) is not None
-    }
+        return None
+    slipped = [uid for uid in _slipped(doc, *more) if uid.isdigit()]
+    traced = pushes(prior, current, (int(uid) for uid in slipped))
+    return {uid: push for uid in slipped if (push := traced.get(int(uid))) is not None}
+
+
+#: How the slide's CHANGE SUMMARY names a pushing predecessor: never a bare number, which would
+#: read as days (ruling R-A192-5).
+PUSHED_BY = "pushed by UID "
+
+
+def push_words(doc: CompareDoc) -> dict[str, tuple[str, str]]:
+    """``{Unique ID: (in full, in short)}`` — what each SLIPPED row's own line in the slide's
+    CHANGE SUMMARY ends with while "Pushed by / Why" is on (LODESTAR 2.8.1): ``pushed by UID 22,
+    23``, spelled as :func:`push_cells` spells it; or the reason, its sentence with a small first
+    letter and no final stop, and its short form (:func:`~.schedule_push.reason_short`). ``{}``
+    for a comparison that cannot be traced — a list on a side, or schedules it does not hold: its
+    boxes are the ones it has with the switch off, and the page says why ONCE. Unique IDs only —
+    no predecessor's name (LAW 1, G49)."""
+    if not traces_pushes(doc):
+        return {}
+    out: dict[str, tuple[str, str]] = {}
+    for uid, push in (_traced(doc) or {}).items():
+        by = PUSHED_BY + push.text
+        why = push.why.removesuffix(".")
+        out[uid] = (by, by) if push.text else (why[:1].lower() + why[1:], push.short)
+    return out
 
 
 #: The day LODESTAR adds to a duration's heading (``web.lodestar_schedule._headed``: `` (d = 8
@@ -2989,7 +3112,8 @@ def compare_tableset(
     LODESTAR 2.7 (item 2): a pair of SCHEDULES' two tables then END with :data:`PUSH_HEADERS` —
     for a SLIPPED row the Unique IDs of the predecessors that pushed it, or why none did
     (:func:`push_cells`), empty on every other row; a pair with a list in it has no such column.
-    Unique IDs only, and never on the slide, the PDF or the slide's change box."""
+    Unique IDs only. These columns never depend on the slide's "Pushed by / Why" switch (LODESTAR
+    2.8.1), which only decides whether the slide's CHANGE SUMMARY says it too."""
 
     def d(value: dt.date | None) -> Cell:
         return value.isoformat() if value else None

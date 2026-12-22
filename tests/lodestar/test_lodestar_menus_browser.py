@@ -45,6 +45,7 @@ PANES = {
         "lsPaneRestore",
         "lsPaneTitle",
         "lsPaneWindow",
+        "lsPaneGrounds",
         "lsPaneColours",
         "lsPaneHand",
         "lsPaneLinks",
@@ -58,6 +59,7 @@ PANES = {
         "lsPaneRestore",
         "lsPaneTitle",
         "lsPaneWindow",
+        "lsPaneGrounds",
         "lsPaneColours",
         "lsPaneLinks",
         "lsPaneColumns",
@@ -88,8 +90,9 @@ def test_with_scripting_off_each_pane_shows_by_its_fragment_and_only_then(
                 tab.goto(f"http://127.0.0.1:{live.port}{_PATH[page]}#{pane}")
                 assert tab.evaluate(_SHOWN, ids) == [pane], pane
             # a 303 landing names a control INSIDE its pane: the pane shows (``:has(:target)``)
-            tab.goto(f"http://127.0.0.1:{live.port}{_PATH[page]}#lsColours")
-            assert tab.evaluate(_SHOWN, ids) == ["lsPaneColours"]
+            for form, pane in (("lsColours", "lsPaneColours"), ("lsGrounds", "lsPaneGrounds")):
+                tab.goto(f"http://127.0.0.1:{live.port}{_PATH[page]}#{form}")
+                assert tab.evaluate(_SHOWN, ids) == [pane]
 
 
 @pytest.mark.parametrize("page", ["timeline", "compare"])

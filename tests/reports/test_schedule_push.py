@@ -612,6 +612,13 @@ def test_a_start_constraint_in_the_one_block_window_is_refused_by_name() -> None
     )
     start = _push(_link(prior, 14, 7, Type="0"), _link(current, 14, 7, Type="0"), 14)
     assert (start.pushed, start.reason, start.count) == ((), "window", 0)
+    # the short form (LODESTAR 2.8.1) is true of BOTH: here the constraint's date is measurable
+    # and the start is not, so a form that named the date alone was untrue (verifier A192, F5)
+    assert (
+        start.short
+        == date.short
+        == ("not traced: the date of its Start No Earlier Than constraint or its start")
+    )
 
 
 def test_the_order_of_the_reasons_is_pinned() -> None:

@@ -96,6 +96,9 @@ OWNED = (
     # LODESTAR 2.8 (item 8): the items added by hand and the switch of their mark
     "onepager_manual",
     "onepager_manual_mark",
+    # LODESTAR 2.8.1: the swimlane backgrounds and Compare's "Pushed by / Why" switch
+    "onepager_lane_grounds",
+    "onepager_compare_push",
     "unclassified",
 )
 

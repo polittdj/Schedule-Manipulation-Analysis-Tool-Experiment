@@ -361,7 +361,7 @@ pages: since **LODESTAR 2.8** a menu bar under the header — **File** (open, ad
 the example, restore a slide, clear, the PowerPoint / Excel / PDF exports, print, quit), **Edit**
 (undo, redo, add a task or milestone by hand and remove those, logic links), **View** (the four
 views, full screen, the DATA table, the change history and the session log), **Format** (the title,
-the date window, the swimlane colours, the "added by hand" mark), **Data** (Excel columns, risks;
+the date window, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on Compare "Pushed by / Why"), **Data** (Excel columns, risks;
 on Compare the swap and driving slack) and **Help** (the tour, the Show me demonstrations, the
 keyboard shortcuts, the handling & export-control drawer) — whose entries that need input open a
 pane under the bar (Esc closes it); a side panel that holds only what is still required — the file
@@ -419,7 +419,11 @@ puts the fields you add in the Excel export only.
 **LODESTAR 2.8** (ADR-0580; build 3) adds tasks and milestones by hand on the Timeline (dashed outline, which Format
 can hide on the slide, PowerPoint and PDF), a colour of your choice per swimlane, the same swimlane colours on the
 screen as in the PowerPoint, a stronger band of that colour across the chart, and the menu bar. An export with hand items or chosen colours is record format 6, which
-2.7 refuses by name. `lodestar/README.md` says all of it in full, with its limits.
+2.7 refuses by name.
+**LODESTAR 2.8.1** (ADR-0581) adds a White or Grey background per swimlane, an option on Compare to say on the slide, the
+PowerPoint and the PDF which Unique IDs pushed each slipped task or why it slipped (off until you switch it on), and keeps the
+marking switch in view in a narrow window. A slide that uses either option is record format 7, which 2.8.0 refuses by name.
+`lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)
 

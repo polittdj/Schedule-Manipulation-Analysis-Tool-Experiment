@@ -468,7 +468,7 @@
   D.addEventListener("pointercancel", function () { view.drag = null; rings(); });
 
   // ── forms: every submit becomes a live call (scripting off, they post as they are) ──────────
-  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, manual: 1 };
+  var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, grounds: 1, manual: 1, push: 1 };
   D.addEventListener("submit", function (ev) {
     var form = ev.target, url = form.getAttribute("action") || "";
     if (url === "/quit") { stopDemo(); return; } // the stopped page is a real navigation
@@ -884,8 +884,10 @@
       { label: "Remove all logic links", hint: "links", run: function () { act("links", { action: "clear" }); } },
       { label: "Add a task or milestone by hand", hint: "Timeline · Edit", run: function () { goThen("timeline", function () { openPane("lsPaneHand"); }); } },
       { label: "Remove the items added by hand", hint: "Timeline · Edit", run: function () { goThen("timeline", function () { act("manual", { action: "clear" }); }); } },
-      { label: "Swimlane colours…", hint: "Format", run: function () { if ($("lsPaneColours")) openPane("lsPaneColours"); else toast("Load a list or a schedule first — there is no swimlane yet.", "warn"); } },
-      { label: "Default swimlane colours", hint: "Format", run: function () { act("colours", { action: "default" }); } },
+      { label: "Swimlane background colour…", hint: "Format", run: function () { if ($("lsPaneGrounds")) openPane("lsPaneGrounds"); else toast("Load a list or a schedule first — there is no swimlane yet.", "warn"); } },
+      { label: "Default background colours", hint: "Format", run: function () { act("grounds", { action: "default" }); } },
+      { label: "Bar and milestone colour…", hint: "Format", run: function () { if ($("lsPaneColours")) openPane("lsPaneColours"); else toast("Load a list or a schedule first — there is no swimlane yet.", "warn"); } },
+      { label: "Default bar and milestone colours", hint: "Format", run: function () { act("colours", { action: "default" }); } },
       { label: "Clear the risks", hint: "risks", run: function () { if (S.loaded.risks) act("risks", { action: "clear" }); else toast("No risk register is loaded.", "info"); } },
       { label: S.marking.flipLabel, hint: "marking", run: function () { act("marking", { marking: S.marking.flip }); } },
       { label: "Start the guided tour", hint: "help", run: function () { startTour(0); } },

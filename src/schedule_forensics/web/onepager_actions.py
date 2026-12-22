@@ -78,9 +78,9 @@ from schedule_forensics.reports.pptx import (
 from schedule_forensics.reports.pptx_read import read_pptx
 from schedule_forensics.reports.session_payload import (
     DERIVED,
-    EXTENDED_FORMAT,
     FORMAT,
     HEADINGS,
+    OPTIONS_KEYS,
     PARTS_FORMAT,
     ROOT,
     SCHEDULE_FORMAT,
@@ -93,7 +93,10 @@ from schedule_forensics.reports.session_payload import (
     base_format,
     build_payload,
     check_format,
+    check_format_read,
     export_refusal,
+    extend_record,
+    options,
     parse_payload,
     payload_bytes,
     payload_from_sheets,
@@ -129,6 +132,7 @@ from schedule_forensics.web.onepager_compare import (
     onepager_compare_deck,
     onepager_compare_doc,
     onepager_compare_view,
+    push_said,
 )
 
 PPTX_MEDIA = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
@@ -1044,20 +1048,26 @@ def _payload_from_deck(
         "risks": None,
     }
     if "colours" in settings:
-        # the swimlane colours the Title carries (LODESTAR 2.8, item 11) — a format-6 record, its
-        # colours judged by the restore's own reader (``colours_of``), refused by name if bent
-        rec.update({"format": EXTENDED_FORMAT, "base": fmt, "colours": settings["colours"]})
+        # the swimlane colours the Title carries (LODESTAR 2.8, item 11), judged by the
+        # restore's own reader (``colours_of``), refused by name if bent
+        rec["colours"] = settings["colours"]
     if "manual" in settings:
         # the items added by hand the Title carries (LODESTAR 2.8, item 8), each marked as one,
         # judged by the restore's own reader (``hand_of``), refused by name if bent
-        rec.update(
-            {
-                "format": EXTENDED_FORMAT,
-                "base": fmt,
-                "manual": settings["manual"],
-                "manual_mark": settings.get("manual_mark"),
-            }
-        )
+        rec["manual"] = settings["manual"]
+        rec["manual_mark"] = settings.get("manual_mark")
+    for key in OPTIONS_KEYS:
+        # the swimlane backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1),
+        # judged the same way (``grounds_of``, ``push_of``)
+        if key in settings:
+            rec[key] = settings[key]
+    extend_record(rec, fmt)  # its format, once every key is in — the record writer's own rule
+    if "format" in settings:
+        # a Title names its record's format from LODESTAR 2.8.1 on, where that is 7 or later: one
+        # this program does not read is refused by name, and so is one its keys do not make
+        check_format_read(settings["format"])
+        if settings["format"] != rec["format"]:
+            raise PayloadError("the deck's Title names a format its settings are not in")
     return {"lodestar": rec}
 
 
@@ -1096,6 +1106,13 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
         # those on the slide), each marked as one, and the mark's switch — as the record has them
         settings["manual"] = rec["manual"]
         settings["manual_mark"] = rec["manual_mark"]
+    if options(rec):
+        # LODESTAR 2.8.1 (format 7): the backgrounds and Compare's "Pushed by / Why" switch, as the
+        # record has them — and the record's FORMAT, so a program that does not know it can refuse
+        # the deck by name even when its record is gone (2.8.0's Title named none, and 2.8.0 reads
+        # none: it drops the two without a word — a disclosed limit)
+        settings["format"] = rec["format"]
+        settings.update({key: rec[key] for key in OPTIONS_KEYS if key in rec})
     if base_format(rec) == PARTS_FORMAT and st.onepager is not None:
         # a Timeline of several schedules (LODESTAR 2.7, item 9): a deck that loses its record
         # can rebuild no schedule from its shapes — one Unique ID may stand in two files, and no
@@ -1432,6 +1449,13 @@ def _deck_notes(deck: Deck | None) -> list[str]:
     return deck_notes(deck)[:1]
 
 
+def _push_notes(st: OnePagerSession) -> list[str]:
+    """What the Compare workbook's Notes say while "Pushed by / Why" (LODESTAR 2.8.1) is on and
+    the slide cannot show it: the page's one note, headed by the switch's name. ``[]`` else."""
+    said = push_said(st)
+    return [f"“Pushed by / Why”: {said}"] if said else []
+
+
 def _deck_link_parts(deck: Deck | None, why: str) -> tuple[list[PlacedLink], list[str]]:
     """The workbook's "Logic links" inputs over EVERY page of the deck (LODESTAR 2.5): the links
     drawn on any slide, and every page's link notes in page order — a link across two slides is
@@ -1486,7 +1510,7 @@ def compare_workbook(
         doc,
         st.onepager_compare_window,
         omitted,
-        extra_notes=_deck_notes(deck),
+        extra_notes=(*_deck_notes(deck), *_push_notes(st)),
         full=change_log_doc(st),
     )
     full = onepager_compare_doc(st)

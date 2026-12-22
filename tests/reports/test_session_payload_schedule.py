@@ -1011,7 +1011,8 @@ def test_a_format_number_that_is_not_whole_is_refused_by_name_at_both_doors() ->
         # several schedules), so the sentence names it beside 1, 2 and 4
         # MOVED BY NAME again (LODESTAR 2.8, item 11): WAS "… formats 1, 2, 4 and 5." — 6 too
         "Nothing restored from x.xlsx: the record is format 2.9; this program reads formats 1, 2, "
-        "4, 5 and 6."
+        # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS "4, 5 and 6."
+        "4, 5, 6 and 7."
     )
     rec = _json(excel, "timeline")
     rec[sp.ROOT]["format"] = 2.9

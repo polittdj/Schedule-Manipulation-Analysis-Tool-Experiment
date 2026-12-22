@@ -178,6 +178,11 @@ class Push:
         """The "Why" cell: the reason's sentence — ``""`` when a predecessor pushed it."""
         return reason_sentence(self.reason, self.named, self.count, self.detail)
 
+    @property
+    def short(self) -> str:
+        """The reason in a few words (:func:`reason_short`) — ``""`` when one pushed it."""
+        return reason_short(self.reason, self.count, self.detail)
+
 
 def _spelled(uids: tuple[int, ...]) -> str:
     shown = ", ".join(str(uid) for uid in uids[:_NAMED])
@@ -249,6 +254,42 @@ def reason_sentence(
     if reason not in sentences:
         raise ValueError(f"A slipped task's reason is one of {', '.join(REASONS)}.")
     return sentences[reason]
+
+
+def reason_short(reason: str, count: int = 0, detail: str = "") -> str:
+    """The reason in a few words (LODESTAR 2.8.1, "Pushed by / Why" on the slide), for a CHANGE
+    SUMMARY box that does not hold the sentence — the ONE function that writes it, each form in
+    :func:`reason_sentence`'s own words and nothing else: a constraint's is its ``detail``
+    phrase. ``""`` for no reason; one that is none of :data:`REASONS` is refused, as there."""
+    if not reason:
+        return ""
+    own = "its own duration or progress"
+    forms = {
+        "summary-task": "a summary task",
+        "lag": f"not traced: the lag on {count} logic link{'' if count == 1 else 's'}",
+        "window": (
+            f"not traced: the date of its {detail} constraint or its start"
+            if detail
+            else "not traced: a calendar with one working block"
+        ),
+        "inactive": "an inactive task",
+        "constraint": detail,
+        "leveling": "a leveling delay",
+        "summary": "logic through a summary",
+        "sequence": "out of sequence",
+        "own": (
+            f"{own}: it started since the earlier file"
+            if detail == _STARTED_SINCE
+            else f"{own}: the same {detail} in both files"
+            if detail
+            else own
+        ),
+        "none": "no predecessor",
+        "undriven": "not driven by its predecessors",
+    }
+    if reason not in forms:
+        raise ValueError(f"A slipped task's reason is one of {', '.join(REASONS)}.")
+    return forms[reason]
 
 
 def _in_network(task: SchedTask) -> bool:

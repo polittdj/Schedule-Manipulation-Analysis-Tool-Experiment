@@ -62,11 +62,13 @@ from schedule_forensics.reports.onepager_compare import (
     compare_subtitle,
     complete_count,
     delta_text,
+    push_words,
     row_label,
     split_problems,
     window_compare,
 )
 from schedule_forensics.reports.onepager_links import gone_reason
+from schedule_forensics.reports.schedule_push import NOT_HELD, NOT_SCHEDULES
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
 from schedule_forensics.web.onepager import (
     COLUMNS_HELP,
@@ -89,6 +91,7 @@ from schedule_forensics.web.onepager_common import (
     cached_layout,
     compare_source,
     dates_at_the_bar,
+    ground_choices,
     ids_read,
     lane_choices,
     link_key,
@@ -211,6 +214,45 @@ def compare_link_idents(st: SessionState) -> dict[str, tuple[str, ...]]:
     }
 
 
+def push_on(st: SessionState) -> bool:
+    """Whether the session shows "Pushed by / Why" in the slide's CHANGE SUMMARY (LODESTAR 2.8.1:
+    ``onepager_compare_push``) — ``False`` where it says nothing."""
+    return bool(getattr(st, "onepager_compare_push", False))
+
+
+def push_key(st: SessionState) -> tuple[bool, ...]:
+    """What "Pushed by / Why" adds to both layout-cache keys: the switch and, while it is on,
+    whether each side HOLDS its schedule. A document does not compare on the schedule it holds
+    (``OnePagerDoc.schedule``), and one the memory bound let go is EQUAL to the same file dropped
+    again — so without this a slide laid out while a side was let go would be served after both
+    files are loaded, asking for them again."""
+    if not push_on(st):
+        return (False,)
+    sides = (st.onepager_prior, st.onepager_current)
+    return (True, *(d is not None and d.schedule is not None for d in sides))
+
+
+def push_needs(st: SessionState) -> str:
+    """What "Pushed by / Why" needs before it can be shown, in one sentence: two schedules, where
+    a slot is empty or holds a list (:data:`~schedule_forensics.reports.schedule_push.
+    NOT_SCHEDULES`); their files again, where a slot's schedule was restored, rebuilt or let go
+    (:data:`~schedule_forensics.reports.schedule_push.NOT_HELD`). ``""`` when it needs nothing."""
+    sides = (st.onepager_prior, st.onepager_current)
+    if any(d is None or not words(d.derived).schedule for d in sides):
+        return NOT_SCHEDULES
+    return NOT_HELD if any(d is not None and d.schedule is None for d in sides) else ""
+
+
+def push_said(st: SessionState) -> str:
+    """The ONE note of a comparison whose "Pushed by / Why" is on and cannot be shown
+    (:func:`push_needs`) — for the page's notes and the workbook's; ``""`` while the switch is
+    off, while the slide shows it, and with nothing compared."""
+    if not push_on(st) or not (needs := push_needs(st)):
+        return ""
+    doc = onepager_compare_doc(st)
+    return needs if doc is not None and doc.rows else ""
+
+
 def onepager_compare_layout(
     st: SessionState, today: dt.date, prepared: dt.date | None = None
 ) -> CompareLayout | None:
@@ -231,6 +273,8 @@ def onepager_compare_layout(
         link_key(snap.onepager_compare_links),
         snap.onepager_risks,
         snap.onepager_lane_colours,
+        snap.onepager_lane_grounds,
+        push_key(snap),
     )
     return cached_layout(st, "compare", key, lambda: _onepager_compare_layout(snap, today, made))
 
@@ -267,6 +311,8 @@ def _onepager_compare_layout(
         risk_impacts=risk_impacts(risks),
         full=change_log_doc(st),
         lane_colours=lane_choices(st),
+        lane_grounds=ground_choices(st),
+        pushed=push_words(doc) if push_on(st) else None,
     )
 
 
@@ -297,6 +343,8 @@ def _cached_compare_deck(
         link_key(snap.onepager_compare_links),
         snap.onepager_risks,
         snap.onepager_lane_colours,
+        snap.onepager_lane_grounds,
+        push_key(snap),
     )
     return cached_layout(
         st, "onepager-compare-deck", key, lambda: _onepager_compare_deck(snap, today, made)
@@ -337,6 +385,8 @@ def _compare_deck_inputs(
         "risk_impacts": risk_impacts(risks),
         "full": change_log_doc(st),
         "lane_colours": lane_choices(st),
+        "lane_grounds": ground_choices(st),
+        "pushed": push_words(doc) if push_on(st) else None,
     }
 
 

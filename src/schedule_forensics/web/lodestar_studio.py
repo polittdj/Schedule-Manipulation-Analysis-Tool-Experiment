@@ -32,7 +32,7 @@ import dataclasses
 import datetime as dt
 import html
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -45,6 +45,7 @@ from schedule_forensics.reports.onepager import (
     HAND_NAME_MAX,
     LANE_COLORS,
     LANE_COLOUR_NAMES,
+    LANE_GROUND_NAMES,
     Deck,
     Layout,
     OnePagerDoc,
@@ -83,7 +84,7 @@ from schedule_forensics.reports.onepager_compare import (
 )
 from schedule_forensics.reports.onepager_links import LINK_NAMES, LINK_TYPES, MAX_LINKS, Link
 from schedule_forensics.reports.onepager_risks import PROB_NAMES, RiskDoc
-from schedule_forensics.reports.schedule_push import NOT_SCHEDULES
+from schedule_forensics.reports.schedule_push import NOT_HELD, NOT_SCHEDULES
 from schedule_forensics.reports.schedule_read import MAX_EXTRAS, MAX_SCHEDULE_BYTES, FieldMapping
 from schedule_forensics.reports.schedule_slack import (
     MINUS,
@@ -150,6 +151,7 @@ from schedule_forensics.web.onepager_common import (
     basis_words,
     compare_source,
     data_date_basis,
+    ground_choices,
     hand_mark,
     lane_choices,
     page_status_date,
@@ -176,6 +178,9 @@ from schedule_forensics.web.onepager_compare import (
     onepager_compare_doc,
     onepager_compare_title,
     onepager_compare_view,
+    push_needs,
+    push_on,
+    push_said,
 )
 from schedule_forensics.web.onepager_compare import empty_head as compare_empty_head
 from schedule_forensics.web.onepager_compare import slide_sentences as compare_sentences
@@ -873,6 +878,9 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
         )
     if lay.today_note:
         notices.append(Notice("today", "info", "Data date", lay.today_note))
+    if pushed := push_said(st):
+        # LODESTAR 2.8.1: the switch is on and nothing can be traced — said ONCE, never per line
+        notices.append(Notice("push", "info", "Pushed by / Why", pushed))
     notices += _link_notices(st.onepager_compare_links, deck)
     notices += _risk_notices(st, win)
     hud = [
@@ -2306,19 +2314,100 @@ def drawn_lanes(deck: Deck | None) -> list[tuple[str, int]]:
     return [(name, index % LANE_COLORS) for index, name in sorted(seen.items())]
 
 
-def _colours_form(st: OnePagerSession, model: PageModel) -> str:
-    """The swimlane colours (LODESTAR 2.8, item 11): one list of the ten named colours per
-    swimlane drawn — "Default (…)" is no choice, the colour its place gives it — Apply (with
-    scripting off; a choice commits at once with it on), and "Default colours", which clears
-    every choice on both pages. A plain form: it works with scripting off."""
+#: The two things a swimlane's looks are chosen by, each named for WHAT it colours and offered in a
+#: pane of its own (LODESTAR 2.8.1, R-A192-14, the operator's words: "They are two different
+#: things"): the pane's title — its Format entry is it and an ellipsis —, the heading row's second
+#: column, the one line under the title and the reset. Default words, the operator's to change.
+GROUNDS_WORDS = (
+    "Swimlane background colour",
+    "Background colour",
+    "The colour behind each swimlane, on both pages and in every export. Its bars and milestones "
+    "do not change.",
+    "Default background colours",
+)
+COLOURS_WORDS = (
+    "Bar and milestone colour",
+    "Bar and milestone colour",
+    "The colour of each swimlane's bars and milestones, and of its left edge, on both pages and in "
+    "every export. A swimlane's light tint follows it.",
+    "Default bar and milestone colours",
+)
+
+
+def _lanes_form(
+    model: PageModel,
+    action: str,
+    ident: str,
+    words: tuple[str, str, str, str],
+    select: Callable[[int, str, int], str],
+) -> str:
+    """One of those two panes' form: the line that says what it colours, ONE heading row, then a
+    row per swimlane drawn — its name, the real label of its one list (``select``: its number,
+    name and default colour) — and Apply (with scripting off; a choice commits at once with it on)
+    and the reset, which clears this form's choices alone, on both pages. ``""`` with no swimlane
+    drawn. A plain form: it works with scripting off."""
     lanes = drawn_lanes(model.deck)
     if not lanes:
         return ""
-    base = PAGES[model.page][0]
-    chosen = lane_choices(st)
+    _title, column, line, reset = words
     rows = "".join(
-        f'<input type=hidden name=lane{n} value="{_e(name)}">'
-        + select_html(
+        f'<input type=hidden name=lane{n} value="{_e(name)}">' + select(n, name, default)
+        for n, (name, default) in enumerate(lanes, start=1)
+    )
+    return (
+        f'<form action="{PAGES[model.page][0]}/{action}" method=post class="ls-form ls-lanes" '
+        f"id={ident}><div class=ls-fine>{_e(line)}</div>"
+        f"<div class=ls-lanes-head><span>Swimlane</span><span>{_e(column)}</span></div>"
+        + rows
+        + "<div class=ls-row>"
+        + button(
+            "Apply",
+            variant="secondary",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=apply data-ls-nojs",
+        )
+        + button(
+            reset,
+            variant="ghost",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=default",
+        )
+        + "</div></form>"
+    )
+
+
+def _grounds_form(st: OnePagerSession, model: PageModel) -> str:
+    """The colour BEHIND each swimlane (LODESTAR 2.8.1): the light tint of its bar colour — no
+    choice —, White or Grey."""
+    chosen = ground_choices(st)
+    return _lanes_form(
+        model,
+        "grounds",
+        "lsGrounds",
+        GROUNDS_WORDS,
+        lambda n, name, _default: select_html(
+            f"ground{n}",
+            [("", "Light tint of its bar colour")] + [(g, g) for g in LANE_GROUND_NAMES],
+            value=chosen.get(colour_key(name), ""),
+            label=name,
+            sid=f"lsGround{n}",
+            attrs=" data-ls-auto data-no-i18n",
+        ),
+    )
+
+
+def _colours_form(st: OnePagerSession, model: PageModel) -> str:
+    """The colour of each swimlane's bars and milestones (LODESTAR 2.8, item 11): one of the ten
+    named colours; "Default (…)" is no choice, the colour its place gives it."""
+    chosen = lane_choices(st)
+    return _lanes_form(
+        model,
+        "colours",
+        "lsColours",
+        COLOURS_WORDS,
+        lambda n, name, default: select_html(
             f"colour{n}",
             [("", f"Default ({LANE_COLOUR_NAMES[default]})")] + [(c, c) for c in LANE_COLOUR_NAMES],
             value=(
@@ -2327,29 +2416,7 @@ def _colours_form(st: OnePagerSession, model: PageModel) -> str:
             label=name,
             sid=f"lsColour{n}",
             attrs=" data-ls-auto data-no-i18n",
-        )
-        for n, (name, default) in enumerate(lanes, start=1)
-    )
-    return (
-        f'<form action="{base}/colours" method=post class=ls-form id=lsColours>'
-        "<div class=ls-fine>Swimlane colours — the same on both pages and in every export.</div>"
-        + rows
-        + "<div class=ls-row>"
-        + button(
-            "Apply colours",
-            variant="secondary",
-            size="sm",
-            kind="submit",
-            attrs=" name=action value=apply data-ls-nojs",
-        )
-        + button(
-            "Default colours",
-            variant="ghost",
-            size="sm",
-            kind="submit",
-            attrs=" name=action value=default",
-        )
-        + "</div></form>"
+        ),
     )
 
 
@@ -3245,7 +3312,7 @@ def _slack_section(st: OnePagerSession) -> str:
 # menus, each a ``<details>`` (the compliance drawer's no-script pattern) holding REAL controls:
 # a pane's link, a plain form, a download link — never a form in a form. A control that needs
 # typing or choosing sits in a PANE under the bar, hidden unless it is the ``:target`` (or holds
-# it: the 303 landings ``#lsLinkForm``, ``#lsColours``, ``#lsManual``, ``#lsSlack``, ``#lsFields*``),
+# it: the 303 landings ``#lsLinkForm``, ``#lsGrounds``, ``#lsColours``, ``#lsManual``, ``#lsSlack``, ``#lsFields*``),
 # which the script shows as a dialog. Every id the rail held lives in ONE place per state.
 
 #: The six menus, in order.
@@ -3371,9 +3438,9 @@ def _window_section(model: PageModel) -> str:
     return _sec("Date window", form)
 
 
-def _colours_section(st: OnePagerSession, model: PageModel) -> str:
-    form = _colours_form(st, model)
-    return _sec("Swimlane colours", form) if form else ""
+def _lanes_section(form: str, words: tuple[str, str, str, str]) -> str:
+    """Format ▸ Swimlane background colour, or Bar and milestone colour: the form under its title."""
+    return _sec(words[0], form) if form else ""
 
 
 #: What every export carries (the rail's "Take it with you" words since R-169), now said in the
@@ -3407,6 +3474,19 @@ def _keys_section() -> str:
     return _sec("Keyboard shortcuts", f"<dl class=ls-keys>{rows}</dl>")
 
 
+def _push_item(st: OnePagerSession) -> str:
+    """Format's Show / Hide "Pushed by / Why" (LODESTAR 2.8.1, Compare only) — a plain form, as
+    the added-by-hand mark's is. Where the comparison cannot be traced the entry itself says what
+    it needs, before it is pressed."""
+    on = push_on(st)
+    needs = {NOT_SCHEDULES: " (needs two schedules)", NOT_HELD: " (load both schedules again)"}
+    return _item_form(
+        f'{"Hide" if on else "Show"} "Pushed by / Why"{needs.get(push_needs(st), "")}',
+        "/onepager-compare/push",
+        (("push", "off" if on else "on"),),
+    )
+
+
 def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     """The MENU BAR's HTML — the third region the script swaps (P9) — and its panes."""
     page = model.page
@@ -3426,7 +3506,8 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     opened = _open_compare(st) if compare else _open_timeline(st)
     columns = _columns_compare(st) if compare else _columns_timeline(st)
     slack = _slack_section(st) if compare else ""
-    colours = _colours_section(st, model) if shaped else ""
+    grounds = _lanes_section(_grounds_form(st, model), GROUNDS_WORDS) if shaped else ""
+    colours = _lanes_section(_colours_form(st, model), COLOURS_WORDS) if shaped else ""
     restore = _restore_section(page).replace(
         "</section>", f"<div class=ls-fine>{_e(EXPORT_FINE)}</div></section>", 1
     )
@@ -3435,7 +3516,8 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
         _pane("lsPaneRestore", "Restore a slide", restore),
         _pane("lsPaneTitle", "Title", _title_section(model) if shaped else ""),
         _pane("lsPaneWindow", "Date window", _window_section(model) if shaped else ""),
-        _pane("lsPaneColours", "Swimlane colours", colours),
+        _pane("lsPaneGrounds", GROUNDS_WORDS[0], grounds),
+        _pane("lsPaneColours", COLOURS_WORDS[0], colours),
         _pane(
             "lsPaneHand", "Add a task or milestone", "" if compare else _manual_section(st, model)
         ),
@@ -3504,8 +3586,13 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     format_items = [
         _item_link("Title…", "#lsPaneTitle", pane="lsPaneTitle") if shaped else "",
         _item_link("Date window…", "#lsPaneWindow", pane="lsPaneWindow") if shaped else "",
-        _item_link("Swimlane colours…", "#lsPaneColours", pane="lsPaneColours") if colours else "",
-        ""
+        _item_link(f"{GROUNDS_WORDS[0]}…", "#lsPaneGrounds", pane="lsPaneGrounds")
+        if grounds
+        else "",
+        _item_link(f"{COLOURS_WORDS[0]}…", "#lsPaneColours", pane="lsPaneColours")
+        if colours
+        else "",
+        _push_item(st)
         if compare
         else _item_form(
             f'{"Hide" if shown else "Show"} the "added by hand" mark',

@@ -809,6 +809,10 @@ class SessionState:
     #: The swimlane colours chosen in LODESTAR (2.8, item 11) — Polaris²'s pages never set them;
     #: a restored LODESTAR export may carry them (``reports.session_payload``, format 6).
     onepager_lane_colours: tuple[tuple[str, int], ...] = ()
+    #: The swimlane backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1) —
+    #: LODESTAR's only; Polaris²'s pages never set them, so its slides are what they were.
+    onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
+    onepager_compare_push: bool = False
     #: Items added by hand (LODESTAR 2.8, item 8) — LODESTAR's Timeline only; Polaris²'s pages
     #: never set them, so its slides draw none, and the mark's switch stays on.
     onepager_manual: tuple[OnePagerItem, ...] = ()

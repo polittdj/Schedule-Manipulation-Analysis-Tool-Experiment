@@ -113,7 +113,7 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 /* the marking bars — colours come from the markup (the fixed-hex exception), everything else here */
 .ls-mark-bar{flex:none;text-align:center;font:700 11px/1 var(--font-sans);letter-spacing:2px;text-transform:uppercase;padding:5px 10px}
 
-/* the header (56px) */
+/* the header (56px; taller where it wraps, below) */
 .ls-header{flex:none;height:56px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--bg-panel);border-bottom:1px solid var(--border)}
 .ls-brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap;flex:none;text-decoration:none;color:var(--text-primary)}
 .ls-brand-mark{color:var(--accent-gold);font-size:20px;line-height:1}
@@ -139,6 +139,16 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-bar{flex:none;position:relative;z-index:30;background:var(--bg-panel);border-bottom:1px solid var(--border-subtle)}
 .ls-bar:empty{display:none}
 .ls-root>.ls-mark-bar{position:relative;z-index:35}
+/* ...and in the studio's frame both are PINNED, one to its head and one to its foot (LAW 1): the
+   frame hides its overflow, so a bar in the plain column left a window too low for the rows above
+   it, and no scrolling reached it. Whatever does not fit goes under the foot's bar */
+#lsRoot>.ls-mark-bar{position:sticky}
+#lsRoot>.ls-mark-bar.top{top:0}
+#lsRoot>.ls-mark-bar.bottom{bottom:0}
+/* the open handling notice lies over the menu bar and under the two marking bars, and in a low
+   window it scrolls: it covers no bar. (Under about 330 px high in the narrowest windows its box is
+   only a sliver: ADR-0581 discloses it) */
+#lsRoot .compliance-drawer .compliance-body{z-index:32;max-height:calc(100vh - 170px);overflow:auto}
 .ls-menubar{display:flex;align-items:stretch;gap:2px;height:30px;padding:0 12px}
 .ls-menu{position:relative;display:flex}
 .ls-menu-head{list-style:none;cursor:pointer;display:flex;align-items:center;padding:0 10px;border-radius:4px;font:500 13px var(--font-sans);color:var(--text-secondary);user-select:none}
@@ -165,6 +175,48 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-rail:empty{display:none}
 @media print{
   .ls-bar{display:none!important}
+}
+
+/* A NARROWER WINDOW (LODESTAR 2.8.1): the marking switch — LAW 1's control — Undo, Redo and Quit
+   stay in view from 1,440 down to 360 px, with scripting on and off (the header takes 1,291 px whole:
+   the switch was cut off at 1,186 and less, and the page never scrolls sideways to it). In this
+   order: the command box gives way, then the tagline, then the box is its icon (its words stay for
+   a screen reader), then the header takes a second row — and a third under 580 px — with the
+   controls in the order they had. A pane or a menu then opens lower, so each may be only so much
+   shorter: neither runs under the marking bar at the foot. The credit strip gives way too: its
+   keys go (Help lists them) and the handling notice's line wraps before it leaves the window;
+   opened, the notice too is so much shorter. Held in Chromium, in 20-px steps, by
+   tests/lodestar/test_lodestar_header_browser.py */
+@media (max-width:1300px){
+  .ls-cmd{flex:0 1 240px;min-width:40px;overflow:hidden}
+  .ls-cmd>*{flex:none}
+  .ls-cmd>.ls-cmd-text{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:1180px){
+  .ls-brand-tag,.ls-cmd .ls-kbd{display:none}
+}
+@media (max-width:1080px){
+  .ls-cmd{flex:none;width:40px;justify-content:center}
+  .ls-cmd>.ls-cmd-text{position:absolute;flex:none;width:1px;height:1px;clip:rect(0 0 0 0)}
+}
+@media (max-width:1000px){
+  .ls-header{height:auto;flex-wrap:wrap;gap:4px 12px;padding:4px 12px 6px}
+  .ls-header .aismat-tabs{align-self:auto}
+  .ls-header .aismat-tab{padding:8px 14px}
+  .ls-header>.ls-spacer{flex:none;width:100%;height:0}
+  .ls-header>.ls-divider{display:none}
+  .ls-view{flex:0 1 150px}
+  .ls-pane{max-height:calc(100vh - 235px)}
+  .ls-menu-list{max-height:calc(100vh - 185px);overflow-y:auto}
+  #lsRoot>.ls-credit>.ls-credit-keys{display:none}
+  #lsRoot>.ls-credit summary{white-space:normal}
+  #lsRoot .compliance-drawer .compliance-body{max-height:calc(100vh - 230px)}
+}
+@media (max-width:580px){
+  .ls-header .aismat-tab{padding:8px}
+  .ls-pane{max-height:calc(100vh - 275px)}
+  .ls-menu-list{max-height:calc(100vh - 225px)}
+  #lsRoot .compliance-drawer .compliance-body{max-height:calc(100vh - 310px)}
 }
 
 /* the credit strip */
@@ -341,6 +393,12 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-warnline[hidden]{display:none}
 .ls-grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .ls-form{display:flex;flex-direction:column;gap:6px;margin:0}
+/* Format's two lists of the swimlanes (LODESTAR 2.8.1): one heading row, then a swimlane's name
+   and its one list on a row; the pane's room for its close button is its title's alone */
+.ls-lanes{margin-right:-24px}
+.ls-lanes-head,.ls-lanes>.aismat-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,200px);gap:8px;align-items:center}
+.ls-lanes-head{font-size:var(--fs-xs);color:var(--text-muted);padding-bottom:4px;border-bottom:1px solid var(--border-subtle)}
+.ls-lanes .aismat-label{overflow-wrap:anywhere}
 .ls-kind{border-bottom:1px solid var(--border-subtle)}
 .ls-kind .aismat-tab{padding:7px 12px;font-family:var(--font-mono);font-weight:600}
 .ls-kind-select{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
@@ -390,7 +448,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-tour-dot{width:6px;height:6px;border-radius:50%;background:var(--border-strong)}
 .ls-tour-dot.is-done{background:var(--accent-border)}
 .ls-tour-dot.is-active{background:var(--accent)}
-.ls-toasts{position:absolute;right:20px;bottom:52px;z-index:70;width:380px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+/* a stack of messages stops under the marking bar at the head, in any window: the newest stay. It is
+   fixed to the WINDOW: the frame's overflow can be scrolled by the keyboard's focus in a low one */
+.ls-toasts{position:fixed;right:20px;bottom:52px;z-index:70;width:380px;max-height:calc(100vh - 90px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;pointer-events:none}
 .ls-toasts .aismat-toast{pointer-events:auto;animation:ls-rise .3s ease both}
 
 /* ═══ the slide (SVG, 960 × 540 points) — every colour a token, so the four views restyle it ═══ */
@@ -422,6 +482,12 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
    0.5-pt white outline: Gold is 2.76:1 on its own band and 3.25:1 against the outline */
 .lss-item .lss-shape{stroke:var(--bg-panel);stroke-width:.5}
 .lss-lane-line{stroke:var(--border-subtle);stroke-width:.5}
+/* LODESTAR 2.8.1: a chosen background covers the whole swimlane — band, name block and, on Compare,
+   its CHANGE SUMMARY box — in place of its tint: one paint, so nothing is composed under the name.
+   White is the slide's own ground (no paint); the hairline is where nothing else ends a White one */
+.lss-ground-white{fill:none}
+.lss-ground-grey{fill:var(--lane-ground-grey)}
+.lss-lane-divider{stroke:var(--lane-divider);stroke-width:.6}
 .lss-lane-name{fill:var(--text-primary);font-family:var(--font-sans);font-weight:600}
 .lss-sum-bg{fill-opacity:.12}
 .lss-sum-text{fill:var(--text-primary);font-family:var(--font-mono)}

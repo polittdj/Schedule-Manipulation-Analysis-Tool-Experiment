@@ -1,0 +1,151 @@
+{
+ "verdict": "NOT CLEAN, narrowly. All six fixes hold on their own reproductions and on my variations, and I found nothing the fix broke. Two things remain on LAW 1: (N1) the new marking test only ever exports one-slide decks, so two mutants that blank the marking on slides 2+ (PowerPoint) and pages 2+ (PDF) of a deck that uses a background survive every test I could find; (N2) a message can still lie over the TOP marking bar for its 4.2 s, in two situations the fix's rule does not reach. The bottom bar held in every measurement.\n\nAnswer to the direct question: at an ordinary window size the pinned bars cover nothing a user cannot reach. At 1366x768, 1366x633, 1093x614, 1093x506, 911x512, 911x422, 1280x720, 1024x768, 1920x1080 and at 13 widths x 900 px (closed, and with each of 6 menus, 11 panes and the notice open; scripting on and off; example and two-schedule sessions) nothing lies under either bar and every control is met by the pointer or by a wheel. Frame content goes under the foot bar only below 317 px high at 360 wide, 250 at 580, 230 at 1000, never from 200 at 1440.\n\nNothing was committed, pushed or posted; the repository and the frozen worktree are untouched (git status empty). Work, probes and NOTES.md: /tmp/claude-0/s/044530189803/scratchpad/fable2/ (NOTES.md, probes/, out/). No memory note was used. Worth remembering (measured here): the header browser file takes 100-210 s per mutant with three copies running; the print files (333 tests) take 10.6 min under that load; my first deck-marking probe could not refute anything (no background was actually set) until I asserted its control.",
+ "per_finding": [
+  {
+   "id": "F1",
+   "holds": true,
+   "evidence": "The pin holds as ruled. probes1/p11_bottom_bar.py on the fixed tree: the foot bar is wholly in view from 200 px at every width, scripting on and off (first round: 400 px at 360 wide). probes/q01_bars.py, 76 widths (360-1440) x 20 heights (200-900) x both pages, each bar exactly once, wholly in view, on top at 15 points, visible, the right words, not clipped; the switch, Undo, Redo and Quit in view and met; no document scroll: 0 failures of 2,880 checks in each of 7 runs (example cui/unclassified x scripting on/off, the empty page, two schedules cui scripted and unclassified unscripted). Red control: the same probe on 206dad03 gives 446 foot-bar failures (heights 200-375, widths 360-1081). q02_under.py with every menu, pane and the notice open: no bar wrong in 816 low-window cases (first-round tree: 363 of 497) nor at the ordinary sizes. q08: Tab through all 59 stops and every scrolling box scrolled to its end (work area up to 3,171 px): bars and the four controls hold; on the base tree tabbing scrolls the page sideways and takes both bars out. q24: real clicks on the switch at 9 sizes down to 360x200 and 1440x200, scripting on and off, flip both bars each time. Panes opened by address with scripting off: 77 checks, 0 bad. Launch page: both bars in view over 22 widths x 12 heights, both markings, as on the base tree; the stopped page's bytes are identical in all three trees. Print: q06_print.py, 46 prints (both markings; one slide, decks of 3, the empty page, the launch page, scripting off, A4 without backgrounds, A5, a 360x300 window with the frame scrolled, the notice and a menu open): exactly two markings on every sheet, and sheets, text and a 40-dpi picture identical to 206dad03; the repo's print guard, print sheets and every-sheet tests: 333 passed. Exceptions are new findings N2 (a message over the top bar) and N5 (lowest windows)."
+  },
+  {
+   "id": "F2",
+   "holds": false,
+   "evidence": "Holds only for one-slide decks. tests/lodestar/test_lodestar_options_marking.py turns L02 (36 tests), L04 (12) and L05 (4) red by name, and my L06 (PDF twin of L05), L07 (bottom strip only) and L15 (the other marking's words on the PDF) too. But all nine options in that file export 1 slide and 1 PDF page (measured), so 'on every slide' is never more than one: L09 and L10 survive. See N1. The product itself is right (q09_deck_marks.py, p27 on the fixed tree)."
+  },
+  {
+   "id": "F3",
+   "holds": true,
+   "evidence": "L01 red (36 tests) and L03 red (28) by test_an_unclassified_file_that_uses_an_option_never_lowers_a_cui_session; my L12 (lowered only when push is in the record), L13 (only with a background and no colour) and L16 (format 6 alone) are red too. Product: p14_marking.py on the fixed tree, 12 combinations, an Unclassified file never lowers a CUI session and a CUI file raises one."
+  },
+  {
+   "id": "F4",
+   "holds": true,
+   "evidence": "R16 red by test_a_long_swimlane_name_keeps_its_background_and_its_colour[xlsx]; H05 red by test_a_menu_too_tall_for_the_window_scrolls_to_its_last_entry; H04 (13 tests) and H07 (12) red by test_the_top_and_the_bottom_marking_bar_are_in_view_at_every_width_and_height. The two new browser files: 47 passed."
+  },
+  {
+   "id": "F5",
+   "holds": true,
+   "evidence": "probes1/p04_window_short.py on the fixed tree: short form 'not traced: the date of its Start No Earlier Than constraint or its start', the same two halves as the full sentence, true of both sub-cases (I read both places that return the reason with a detail: each fires on the constraint's date OR the task's start). Z1 (old form) and Z2 ('and its start') red by the typed table and by test_a_start_constraint_in_the_one_block_window_is_refused_by_name."
+  },
+  {
+   "id": "F6",
+   "holds": true,
+   "evidence": "probes1/p06_hostile.py on the fixed tree: the three Title cases are now refused by the record's own sentences. q05_title.py, 15 more bent Titles (no format named, derived empty / dropped / 'list' / True / a list, backgrounds [] without a format, null backgrounds, page said to be a Timeline, format 6 named with 7's keys): all refused, session capture unchanged; the Title as written restores. A Timeline deck's empty 7 is refused too. No legitimate file is refused: the first round's corpus regenerated on the fixed tree (38 cases x 4 carriers) restores to exactly the first round's results (152 of 152 equal). Y1-Y6 red; Y7 survives (N4). A Title with an empty colours list still restores, as the fixer disclosed (2.8.0's behaviour)."
+  }
+ ],
+ "new_findings": [
+  {
+   "id": "N1",
+   "kind": "TEETH",
+   "law1": true,
+   "reach": "tracked_or_ordinary",
+   "title": "The marking on slides 2+ and pages 2+ of a deck that uses a background is held by no test: the new file exports one-slide decks only",
+   "reproduction": "cd /tmp/claude-0/s/044530189803/scratchpad/fable2/probes && python mut.py mutA L09,L10 opt,mark,lg,wA,wB,wC,wD,wE,wF,wG (results in ../out/mut-results.txt). L09: reports/pptx.py, both deck renderers pass marking='' for k > 0 when a lane of that page has a background. L10: the same in reports/pdf.py. Both SURVIVED test_lodestar_options_marking.py, the three marking files, test_lodestar_lane_grounds.py and 14 more files (reports lane grounds, marking strips, deck exports, both deck render files, deck page, push on slide, painters, pdf export, several schedules, studio api, payload uid, progress page, LibreOffice interop); the only reds are the two known pdfdetach tests, red on the pristine tree too. python q09_deck_marks.py shows the mutants are real: pristine, a 3-slide deck with a Grey swimlane is marked twice on all 3 slides and 6 times in the PDF; under L09 slides 2 and 3 are unmarked ([True, False, False]); under L10 the PDF shows the marking 2 times of 6. The new test's nine options each give 'slides 1 pdf pages 1'.",
+   "suggested_fix": "In test_every_export_that_uses_an_option_carries_the_marking_twice_on_every_slide add a deck of several slides per page kind (tests/reports/test_onepager_deck_exports.py _cap() and _cap_pair() give three slides; set a background on the continued swimlane) and assert the control len(strips) >= 2 and pages >= 2; a pair of schedules whose Compare runs to two slides for push. Seen red on L09 and L10. Test-only."
+  },
+  {
+   "id": "N2",
+   "kind": "PRODUCT",
+   "law1": true,
+   "reach": "tracked_or_ordinary",
+   "title": "A message can still lie over the TOP marking bar for 4.2 s: at ordinary heights with two or three restore messages (also in 2.8.0), and in a 200-225 px window with ONE ordinary message once the focus has scrolled the frame",
+   "reproduction": "(a) python probes/q04_toasts.py (the Restore pane's own file input, a stripped Compare deck, 776-character message, 286-294 px high). Two messages cover part of the top bar at 1366x633, 1093x614, 1093x506, 911x512, 911x451 and 360x640; three at 1366x768 and 1440x900. From about 911 px wide down the message box (380 px, at the right) reaches the bar's words. Same on the base tree with a file both read (648 characters); needs two restores inside 4.2 s, since loading schedules and Undo/Redo give 53-130 character messages that never reach. One message alone never reaches the bar from 451 px high (1,010 characters with long file names: top at y 53). (b) python probes/q11_scrolled_toast.py: focus the last link of the status line (the frame scrolls 77-117 px), press Ctrl+Z: at 360x200, 360x225, 400x200 and 480x200 the one message 'Undid: Slide title changed' lies over the top bar; from 250 px high it does not. Screenshot out/switch-under-top-bar-360x200.png (top bar wholly hidden by the message, foot bar shown). Cause: .ls-toasts is position:absolute inside #lsRoot, which scrolls, at z-index 70 over the bars' 35; the new rule acts only at max-height:450px and with the frame unscrolled, and its test uses 116-character messages. In 2.8.0 and 206dad03 the top bar itself scrolled away in state (b), so neither is a regression; the bottom bar holds throughout.",
+   "suggested_fix": "Put the message box under the bars rather than limiting its height: #lsRoot>.ls-toasts{z-index:34} (the bars are 35), which covers both cases at every height and scroll position; or position:fixed with the existing max-height at every height. Extend _bars_under_three_messages to heights up to 900 with a 776-character message and to a frame scrolled by the focus, red first on the present sheet."
+  },
+  {
+   "id": "N3",
+   "kind": "TEETH",
+   "law1": true,
+   "reach": "constructed_only",
+   "title": "'A marking that is absent reads as CUI' is not tested for a format-7 record",
+   "reproduction": "python probes/mut.py mutA L14: session_payload.py, file_unclassified also true when the marking is None and the record is format 7. SURVIVED the options, marking, lane grounds and record groups (484 passed). The general rule is tested: L14g (the same for every format) is red in 17 tests by name. The product is right: a format-7 record with its marking dropped, null, padded or a number raises an Unclassified session to CUI (measured). No export writes a record without a marking, so this needs a hand-edited file.",
+   "suggested_fix": "One case in test_lodestar_options_marking.py: a format-7 (and a format-6) record with the marking key dropped, restored into an Unclassified session, leaves it CUI and says so. Or dismiss as unreachable on real inputs."
+  },
+  {
+   "id": "N4",
+   "kind": "TEETH",
+   "law1": false,
+   "reach": "tracked_or_ordinary",
+   "title": "Three more survivors on the fix diff: the notice's two height limits and the Title's rules on a Timeline",
+   "reproduction": "python probes/mut.py mutC X7,X12 and mut.py mutA Y7. X7 (the notice's max-height calc(100vh - 165px) removed) and X12 (the 1,000-px rule calc(100vh - 230px) removed) SURVIVED test_lodestar_header_browser.py: test_the_credit_and_the_handling_notice_are_in_reach_at_every_width opens the notice at 720 px high only, where both limits are slack; under X12 the notice would run under the foot bar at about 911x422 to 911x512. Y7 (restore_payload applies the two rules only on Compare) SURVIVED the lane grounds and record groups: the fixer's four Title cases are all Compare decks. The product is right in all three (q03_notice.py; a Timeline deck's empty 7 is refused by name).",
+   "suggested_fix": "Run the opened-notice check at 330, 450 and 512 px high as well as 720; add a Timeline deck to test_a_title_is_held_to_the_records_own_two_rules for the empty 7."
+  },
+  {
+   "id": "N5",
+   "kind": "PRODUCT",
+   "law1": false,
+   "reach": "tracked_or_ordinary",
+   "title": "In the lowest windows two things give way that the sheet's comment and the tests do not say: the opened notice is a 0-20 px sliver, and after a focus scroll the marking switch lies under the top bar",
+   "reproduction": "python probes/q03_notice.py js: the opened handling notice's box is 0 to 20 px high (max-height 0px or 20px, first line not met by the pointer) at 1,000 px wide and less from 200 to 250 px high and at 580 px wide and less up to 330 px high; the sheet's comment says 'no line of it is out of reach'. For scale, on 206dad03 the notice lay over the foot bar in 718 of 1,008 sizes and its last line was out of reach in 692, so the fix is a large gain. python probes/q10_scrolled_switch.py: at 360x200 and 480x200 with scripting on, once the focus has scrolled the frame the switch sits at y 3-33 under the pinned top bar; Enter on it still flips the marking (measured), but the pointer does not meet it and a wheel does not scroll the frame back. From 225 px high it is met again. Both need only the window size.",
+   "suggested_fix": "Give the notice a floor (max-height:max(96px, calc(100vh - 310px))) or say in the comment where it stops; scroll-padding-top and scroll-padding-bottom on #lsRoot equal to the bars' heights, so a focused control is not left under a pinned bar. Low priority."
+  }
+ ],
+ "mutants": [
+  "L01 an Unclassified file with an extended record lowers a CUI session: RED, 36 tests, test_an_unclassified_file_that_uses_an_option_never_lowers_a_cui_session",
+  "L02 PowerPoint marking blank when a background is chosen: RED, 36 tests, test_every_export_that_uses_an_option_carries_the_marking_twice_on_every_slide",
+  "L03 as L01 for format 7 alone: RED, 28 tests, same test as L01",
+  "L04 PDF marking blank when a background is chosen: RED, 12 tests, same test as L02",
+  "L05 PowerPoint marking blank when a box says 'pushed by UID': RED, 4 tests [push-*], same test as L02",
+  "R16 Excel carrier cuts the background's lane name at 40 characters: RED test_a_long_swimlane_name_keeps_its_background_and_its_colour[xlsx]",
+  "H04 bottom bar display:none at 1000 px and less: RED, 13 tests, by test_the_top_and_the_bottom_marking_bar_are_in_view_at_every_width_and_height",
+  "H05 overflow-y:auto off the menu list: RED test_a_menu_too_tall_for_the_window_scrolls_to_its_last_entry",
+  "H07 top bar display:none at 1000 px and less: RED, 12 tests, by the same bar test as H04",
+  "X1 the pin removed: RED, 11 tests",
+  "X2 bottom:0 -> bottom:auto: RED, 10 tests",
+  "X3 top:0 -> top:auto: RED test_both_bars_stay_when_the_focus_scrolls_the_frame",
+  "X4 the pin only at 700 px wide and less: RED, 10 tests",
+  "X5 the notice back at z-index 90: RED test_no_menu_pane_or_notice_covers_a_marking_bar_or_moves_it[script, no-script]",
+  "X6 the notice without overflow:auto: RED test_the_credit_and_the_handling_notice_are_in_reach_at_every_width",
+  "X7 the notice without its max-height calc(100vh - 165px): SURVIVED (header browser file)",
+  "X8 the messages' rule at max-height 300 px in place of 450: RED test_three_messages_at_once_cover_no_marking_bar",
+  "X9 the credit keys kept at 1000 px and less: RED test_the_credit_and_the_handling_notice_are_in_reach_at_every_width",
+  "X10 the notice's line not wrapped: RED same test",
+  "X11 the 580-px notice limit removed: RED same test",
+  "X12 the 1000-px notice limit removed: SURVIVED (header browser file)",
+  "X13 foot bar bottom:-14px: RED, 11 tests",
+  "X14 the bars at z-index 31, under the notice: RED test_no_menu_pane_or_notice_covers_a_marking_bar_or_moves_it",
+  "X15 the messages' box without justify-content:flex-end: RED test_three_messages_at_once_cover_no_marking_bar",
+  "X16 only the foot bar pinned: RED test_both_bars_stay_when_the_focus_scrolls_the_frame",
+  "Y1 restore_payload without _check_push_pair: RED test_a_title_is_held_to_the_records_own_two_rules, 3 cases",
+  "Y2 restore_payload without _check_carries: RED same test [an-empty-7]",
+  "Y3 _check_push_pair accepts one schedule: RED same test, 2 cases, and test_the_unbent_record_is_read_and_push_needs_two_schedules_and_a_compare",
+  "Y4 _check_carries accepts 6's keys for a 7: RED test_a_format_7_record_no_export_writes_is_refused_by_name[neither-key, both-empty]",
+  "Y5 check_format without _check_push_pair: RED test_the_unbent_record_is_read_and_push_needs_two_schedules_and_a_compare",
+  "Y6 check_format without _check_carries: RED, 3 tests",
+  "Y7 the Title's two rules applied on Compare only: SURVIVED (lane grounds and record groups)",
+  "Z1 the short form back to '... constraint': RED, 2 tests",
+  "Z2 '... constraint and its start': RED, 2 tests",
+  "L06 PDF marking blank when a box says 'pushed by UID': RED, 4 tests",
+  "L07 PowerPoint bottom strip alone blank when a background is chosen: RED, 36 tests",
+  "L09 PowerPoint deck: slides 2+ unmarked when the slide has a background: SURVIVED options, marking, lane grounds and 14 more files (real: q09 shows slides 2 and 3 unmarked)",
+  "L10 PDF deck: pages 2+ unmarked when the page has a background: SURVIVED the same files (real: q09 shows the marking 2 times of 6)",
+  "L12 an Unclassified file lowers a CUI session when push is in the record: RED, 8 tests",
+  "L13 ... when it has a background and no colour: RED, 24 tests",
+  "L14 a format-7 record with no marking reads as Unclassified: SURVIVED options, marking, lane grounds, record groups (484 passed)",
+  "L14g control, the same for every format: RED, 17 tests by name",
+  "L15 PDF shows the Unclassified words when a White swimlane is in use: RED, 3 tests",
+  "L16 as L01 for format 6 alone: RED, 8 tests"
+ ],
+ "commands_run": [
+  "git archive c272d995313794ebf0a798bd51ce08419a11f886 | tar -x -C /tmp/claude-0/s/044530189803/scratchpad/fable2/tree ; git archive 932d0e8e and 206dad03 (src tests lodestar tools pyproject.toml) into fable2/base and fable2/r1 ; cp -r fable/probes fable2/probes1 (every run with PYTHONPATH or TREE on the copy; qlib.py and plib.py assert schedule_forensics.__file__ is inside it)",
+  "git diff 206dad03..c272d995 -- src/ tests/ (read whole), then the docs part and FIX-NOTES.md",
+  "python -m pytest -q on the fixed copy: the six first-round files + test_schedule_push.py + test_lodestar_options_marking.py (green); test_lodestar_header_browser.py + test_lodestar_lane_grounds_browser.py (47 passed); print_guard + print_sheets + cui_marking_every_sheet browser files (333 passed); three marking files, options_marking, marking_strips, four record files, menus, studio_api (399 passed); menus, page_space, frame, page_hygiene and launch browser files (198 passed)",
+  "TREE=fable2/tree python probes1/p11_bottom_bar.py ; p04_window_short.py ; p06_hostile.py ; p14_marking.py ; p27_marks_count.py ; p05_gen.py + p05_restore.py (compared with the first round's files and new_by_new.json) ; p16_polaris.py and p16b.py under the fixed, first-round and base trees",
+  "python probes/q01_bars.py <example|empty|pair> <cui|unc> <js|nojs> (7 runs on the fixed copy, 1 on 206dad03 as the red control)",
+  "python probes/q02_under.py <example|pair> <js|nojs> <ordinary|wide900|low> (fixed copy; wide900 and low also on 206dad03, wide900 on the base)",
+  "python probes/q03_notice.py js (fixed copy and 206dad03) ; q04_toasts.py (fixed copy; base with a file both read) ; q05_title.py ; q06_print.py (fixed copy and 206dad03, 46 prints each, pdftotext and pdftoppm) ; q07_other_pages.py js (fixed copy and base) ; q08_keys_scroll.py (fixed copy and base) ; q09_deck_marks.py (pristine, and under L09 and L10) ; q10_scrolled_switch.py ; q11_scrolled_toast.py ; q24_click.py",
+  "python probes/mut.py <mutA|mutB|mutC> <ids> [groups]: 9 first-round mutants and 35 new ones over three scratch copies, each file restored after its run (diff -rq of all three copies against the fixed copy: empty at the end)",
+  "python tools/lodestar/build_lodestar.py --check on the fixed copy (current, 2,253,352 bytes)",
+  "git status --short in the repository and in /home/user/wt/a192-frozen (both empty at the end)"
+ ],
+ "unverified": [
+  "Real Edge, Chrome on Windows, Firefox and Safari: everything ran on Linux with headless Chromium 1243. position:sticky in a frame that hides its overflow was measured in that one engine.",
+  "Display scale was simulated by CSS-pixel window sizes (1366x768 at 125 % as 1093x614 and at 150 % as 911x512; with browser chrome as 1366x633, 1093x506, 911x422), not by a real scaled display or browser zoom.",
+  "The real print dialog: prints were page.pdf() under print media with beforeprint dispatched, as the repo's tests do.",
+  "The first-run tour did not come up in my probe, so the bars under it were not measured; the command palette and the full-screen slide dim both bars, the same as on the base tree (the fixer disclosed this).",
+  "The full suite, CI and Python 3.10 were not run. The fixer's 790-file byte comparison was not re-run: I compared 60 common exports byte for byte with the base tree, 153 with 206dad03 and 16 POLARIS2 outputs across the three trees.",
+  "The released 2.8.0 archive was not run; 2.8.0 here is the tree at 932d0e8e.",
+  "Whether a test outside the files I ran turns L09, L10, L14, X7, X12 or Y7 red. L09 and L10 were run against 20 files chosen by a grep for tests that touch a background, a deck or the marking; the others against their own groups only.",
+  "N2 (a) on the base tree was measured with a different file from the fixed tree's (a format-7 file is refused there): 648 against 776 characters, so the window sizes at which two messages reach the bar differ slightly between the two."
+ ],
+ "lead_ruling_needed": "ADR-0564 says a survivor of the LAW 1 guards reopens the stage unless it is equivalent or unreachable on real inputs. L09 and L10 (N1) are neither: any deck of two or more slides with a background reaches them, and q09_deck_marks.py shows the marking gone. Please rule: (1) is N1 fixed now (test-only, one multi-slide case, then a re-verify) or carried to stage E; (2) is N2 fixed now (one line of the sheet puts the messages under the bars; (a) is 2.8.0's own behaviour, (b) is a 200-225 px window after a focus scroll) or recorded as a known limit; (3) is L14 (N3) dismissed as unreachable on real inputs, since no export writes a record without a marking."
+}

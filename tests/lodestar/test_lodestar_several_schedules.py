@@ -1062,19 +1062,98 @@ ITEM12_MAIN = (
 )
 
 
+#: LODESTAR 2.8.1's NAMED moves on the menu bar (a swimlane's background, R-A192-14): a pane and a
+#: Format entry of its own, and on 2.8.0's colours pane the name of WHAT it colours, one heading row
+#: and the form's row class. ``(new, old, how often)`` — ``how often`` a count per slide with
+#: swimlanes. Undone by name, so every pinned ``controls`` digest holds as it stood and any OTHER
+#: byte that moves is still named.
+GROUND_PANE = re.compile(
+    r'<div class=ls-pane id=lsPaneGrounds role=region aria-label="Swimlane background colour">'
+    r'(?:(?!<div class=ls-pane ).)*?<form action="/onepager(?:-compare)?/grounds" method=post '
+    r'class="ls-form ls-lanes" id=lsGrounds>(?:(?!</form>).)*</form></section></div>',
+    re.S,
+)
+GROUND_ENTRY = (
+    '<a class=ls-menu-item href="#lsPaneGrounds" data-ls-pane=lsPaneGrounds>'
+    "Swimlane background colour…</a>"
+)
+GROUND_WORDS = (
+    (">Bar and milestone colour…</a>", ">Swimlane colours…</a>", 1),
+    (' aria-label="Bar and milestone colour">', ' aria-label="Swimlane colours">', 1),
+    ('aria-label="Close Bar and milestone colour"', 'aria-label="Close Swimlane colours"', 1),
+    (">Bar and milestone colour</div>", ">Swimlane colours</div>", 1),
+    ('class="ls-form ls-lanes" id=lsColours>', "class=ls-form id=lsColours>", 1),
+    (
+        "<div class=ls-fine>The colour of each swimlane&#x27;s bars and milestones, and of its "
+        "left edge, on both pages and in every export. A swimlane&#x27;s light tint follows it."
+        "</div><div class=ls-lanes-head><span>Swimlane</span><span>Bar and milestone colour</span>"
+        "</div>",
+        "<div class=ls-fine>Swimlane colours — the same on both pages and in every export.</div>",
+        1,
+    ),
+    (">Default bar and milestone colours<", ">Default colours<", 1),
+)
+
+
+def without_grounds(bar: str) -> str:
+    """The menu bar with :data:`GROUND_PANE`, :data:`GROUND_ENTRY` and :data:`GROUND_WORDS` undone
+    — a page that draws no swimlane has neither pane, and none of them."""
+    if "id=lsColours" not in bar:
+        assert "ackground" not in bar and "milestone colour" not in bar
+        return bar
+    panes = GROUND_PANE.findall(bar)
+    assert len(panes) == 1 and bar.count(GROUND_ENTRY) == 1, len(panes)
+    lists = panes[0].count("<select name=")
+    bar = GROUND_PANE.sub("", bar).replace(GROUND_ENTRY, "")
+    # the pane taken off holds one list for each swimlane the colours pane names, no more
+    assert lists == bar.count("<input type=hidden name=lane") > 0, lists
+    for new, old, times in GROUND_WORDS:
+        assert bar.count(new) == times and old not in bar, (new, bar.count(new))
+        bar = bar.replace(new, old)
+    form = re.search(r"id=lsColours>.*?</form>", bar, re.S)
+    assert form is not None and form.group(0).count(">Apply</span>") == 1
+    bar = bar.replace(
+        form.group(0), form.group(0).replace(">Apply</span>", ">Apply colours</span>")
+    )
+    assert "ackground" not in bar, "a background word this module does not name"
+    assert "milestone colour" not in bar, "a colour word this module does not name"
+    return bar
+
+
+#: ...and its one entry in Compare's Format menu (LODESTAR 2.8.1, "Pushed by / Why"): the whole
+#: form, off, with the words it has for a pair that can be traced and for one that cannot.
+PUSH_ENTRY = re.compile(
+    r'<form action="/onepager-compare/push" method=post class=ls-menu-form>'
+    r'<input type=hidden name=push value="on"><button type=submit class=ls-menu-item>'
+    r"Show &quot;Pushed by / Why&quot;(?: \((?:needs two schedules|load both schedules again)\))?"
+    r"</button></form>"
+)
+
+
+def without_push(bar: str, page: str) -> str:
+    """The menu bar with :data:`PUSH_ENTRY` taken off — once on Compare, nowhere on a Timeline."""
+    bar, taken = PUSH_ENTRY.subn("", bar)
+    assert taken == (page == "compare"), (page, taken)
+    assert "Pushed by" not in bar and "/push" not in bar, "a push control this does not name"
+    return bar
+
+
 def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     """The studio state split by item 12's move (class PAGE RE-HOMED): its REST — every key, and
     the MAIN region with item 12's one word taken back by name — and its CONTROLS, the side panel
     and the menu bar (``rail`` and ``bar``) that item 12 re-homed. (Until item 12 the rail was
     read with item 9's "Add another schedule", item 11's colours form and item 8's "Added by hand"
-    section taken off by name, ``_without_add_control``: those three now live in the bar.)"""
+    section taken off by name, ``_without_add_control``: those three now live in the bar.) The
+    bar is read with LODESTAR 2.8.1's named moves undone (:func:`without_push`,
+    :func:`without_grounds`)."""
     out = dict(state)
     regions = out.pop("regions")
     new, old = ITEM12_MAIN
     main = str(regions["main"])
     assert main.count(new) <= 1 and old not in main
     rest = {**out, "regions": {"main": main.replace(new, old)}}
-    return rest, {"rail": str(regions["rail"]), "bar": str(regions["bar"])}
+    bar = without_push(str(regions["bar"]), str(state["page"]))
+    return rest, {"rail": str(regions["rail"]), "bar": without_grounds(bar)}
 
 
 #: Verify F6 (lead A189's ruling, after the base tree): a bar in progress whose file stores a Stop

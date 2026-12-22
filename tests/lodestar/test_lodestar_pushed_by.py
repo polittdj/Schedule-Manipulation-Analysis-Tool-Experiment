@@ -1,7 +1,8 @@
 """Where a slipped task's PUSHING predecessors show (LODESTAR 2.7, item 2): the Compare DATA
-drawer, the Excel export's "Compared items" and its "Change log" — Unique IDs only, and nowhere
-else (not the slide, the PDF or the slide's change box: the PPTX / PDF byte pins are the
-negative check, run beside this module).
+drawer, the Excel export's "Compared items" and its "Change log" — Unique IDs only. The slide, the
+PowerPoint and the PDF say it in the slide's change box only while "Pushed by / Why" is on
+(LODESTAR 2.8.1; off by default: ``test_lodestar_push_on_slide.py``) — with it off, nothing of it
+is there (the PPTX / PDF byte pins are the negative check, run beside this module).
 
 * **Appended, never inserted.** A pair of schedules' two tables end with "Prior schedule",
   "Current schedule" (LODESTAR 2.6) and then "Pushed by (Unique ID)" and "Why": every older
@@ -206,7 +207,9 @@ def test_a_pair_with_a_list_in_it_has_no_push_columns() -> None:
 
 
 def test_nothing_of_it_reaches_the_slide_or_its_change_box() -> None:
-    """NOT on the slide, in the PDF or in the slide's change box: the pair's PowerPoint (every
+    """With "Pushed by / Why" OFF — the default (LODESTAR 2.8.1; its twin with the switch on is
+    ``test_lodestar_push_on_slide.py::test_on_it_reaches_the_slide_the_powerpoint_and_the_pdf``) —
+    NOT on the slide, in the PDF or in the slide's change box: the pair's PowerPoint (every
     slide's XML) says nothing of what pushed a task — no "pushed", no reason sentence — though
     seven of its tasks slipped. (The byte-level twin — PPTX and PDF of v3 → v4 and v4 → v5
     identical to the pristine tree's — is the builder's negative check; the PPTX / PDF byte

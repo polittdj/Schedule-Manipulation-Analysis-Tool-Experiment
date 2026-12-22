@@ -270,22 +270,28 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     "/onepager-compare/mapping": ("mapping", "compare"),
     "/onepager-compare/target": ("target", "compare"),
     "/onepager-compare/slack": ("slack", "compare"),
-    # the swimlane colours (LODESTAR 2.8, item 11): ONE setting, either page's form
+    # the colour of each swimlane's bars and milestones (LODESTAR 2.8, item 11) and the colour
+    # behind each swimlane (2.8.1): ONE setting each, either page's form
     "/onepager/colours": ("colours", "timeline"),
     "/onepager-compare/colours": ("colours", "compare"),
+    "/onepager/grounds": ("grounds", "timeline"),
+    "/onepager-compare/grounds": ("grounds", "compare"),
     # the items added by hand (LODESTAR 2.8, item 8): the Timeline's alone — no Compare route
     "/onepager/manual": ("manual", "timeline"),
+    # "Pushed by / Why" in the CHANGE SUMMARY (LODESTAR 2.8.1): Compare's alone
+    "/onepager-compare/push": ("push", "compare"),
 }
 #: Where a form route lands after its redirect (the links pane's own form for a link change — an
 #: element the pane ALWAYS holds: the list of links, ``#lsLinks``, exists only while one is held,
 #: so a refused first link or the removal of the last one landed on nothing, its pane and message
 #: hidden with scripting off, V-A190-4; a schedule's driving-slack section for its target and
-#: switches; the swimlane colours' form).
+#: switches; the form of a swimlane's bar and milestone colour, or of its background's).
 _LANDING = {
     "links": "#lsLinkForm",
     "target": "#lsSlack",
     "slack": "#lsSlack",
     "colours": "#lsColours",
+    "grounds": "#lsGrounds",
     "manual": "#lsManual",
 }
 #: Where a ``mapping`` form lands: on the card of its own slot. The fragment goes into a
@@ -390,6 +396,11 @@ class LodestarState:
     #: the analyst's swimlane colours (LODESTAR 2.8, item 11): ONE setting for both pages,
     #: ``(lane key, colour index)`` pairs sorted by key; ``()`` is no choice
     onepager_lane_colours: tuple[tuple[str, int], ...] = ()
+    #: the analyst's swimlane backgrounds (LODESTAR 2.8.1): ONE setting for both pages,
+    #: ``(lane key, "White" | "Grey")`` pairs sorted by key; ``()`` is no choice
+    onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
+    #: whether Compare's CHANGE SUMMARY says what pushed each slipped task (LODESTAR 2.8.1)
+    onepager_compare_push: bool = False
     #: the items added by hand on the Timeline (LODESTAR 2.8, item 8), apart from ``onepager``,
     #: and whether they are drawn with their mark
     onepager_manual: tuple[OnePagerItem, ...] = ()

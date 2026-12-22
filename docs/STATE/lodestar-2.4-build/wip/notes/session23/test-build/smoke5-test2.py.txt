@@ -1,0 +1,49 @@
+"""Lead A192: test 1 of 2.8.1 through the test pyz's own server (std-lib only). usage: smoke4.py <port> <folder of .mpp>"""
+import io,re,sys,zipfile,json,time,urllib.request,urllib.parse,urllib.error
+B=f"http://127.0.0.1:{sys.argv[1]}"; D=sys.argv[2]; bad=0
+class N(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*a,**k): return None
+op=urllib.request.build_opener(urllib.request.ProxyHandler({}),N)
+def req(p,b=None,h={}):
+    try: r=op.open(urllib.request.Request(B+p,b,h),timeout=200)
+    except urllib.error.HTTPError as e: r=e
+    return r.status,r.read()
+def post(p,**f): return req(p,urllib.parse.urlencode(f).encode())[0]
+def up(p,name,data,**f):
+    b="----a192"; body=b"".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k,v in f.items())+f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()+data+f"\r\n--{b}--\r\n".encode()
+    return req(p,body,{"Content-Type":f"multipart/form-data; boundary={b}"})[0]
+get=lambda p:req(p)[1]; text=lambda p:get(p).decode()
+def slides(b):
+    z=zipfile.ZipFile(io.BytesIO(b)); return [z.read(n).decode() for n in sorted(z.namelist()) if re.fullmatch(r"ppt/slides/slide\d+\.xml",n)]
+def fills(xs): return re.findall(r'name="(Lane|Lane label|Summary): ([^"]*)".*?srgbClr val="([0-9A-F]{6})"',"".join(xs),re.S)
+def ck(n,c):
+    global bad; bad+=not c; print(("PASS " if c else "FAIL ")+n,flush=True)
+s,h=req("/onepager"); ck("the page answers and names the test build","2.8.1 TEST2 2026-12-22 f18470c" in h.decode())
+rd=lambda n:open(f"{D}/{n}.mpp","rb").read()
+# Timeline: a real .mpp
+ck("a .mpp is taken",up("/onepager/upload","Hard_File_updated2.mpp",rd("Hard_File_updated2"))==303)
+post("/onepager/mapping",lane="std:Outline Level",include="std:Active"); p0=get("/export/pptx/onepager"); L=list(dict.fromkeys(n for k,n,_ in fills(slides(p0)) if k=="Lane"))
+ck(f"it draws ({len(L)} swimlanes, {len(slides(p0))} slides)",len(L)>=2)
+L=[x for x in L if "continued" not in x]; pg=text("/onepager"); ck("Format names two entries","Swimlane background colour…" in pg and "Bar and milestone colour…" in pg and "Swimlane colours" not in pg)
+ck("each heading appears once",pg.count("<span>Background colour</span>")==1 and pg.count("<span>Bar and milestone colour</span>")==1)
+post("/onepager/colours",action="apply",lane1=L[0],colour1="Rose"); ck("White and Grey are chosen",post("/onepager/grounds",action="apply",lane1=L[0],ground1="White",lane2=L[1],ground2="Grey")==303)
+p1=get("/export/pptx/onepager"); F=fills(slides(p1)); one=lambda n:{c for k,m,c in F if m.startswith(n)}
+ck("PowerPoint: White is FFFFFF, Grey is E2E2E2",one(L[0])=={"FFFFFF"} and one(L[1])=={"E2E2E2"})
+ck("every slide keeps both CUI strips",all(x.count("Controlled Unclassified Information")>=2 for x in slides(p1)))
+ck("the page offers both backgrounds",'value="White" selected' in text("/onepager") and 'value="Grey" selected' in text("/onepager"))
+ck("the PDF exports",get("/export/pdf/onepager")[:4]==b"%PDF")
+post("/onepager/grounds",action="default"); x="".join(slides(get("/export/pptx/onepager"))); ck("Default background colours leaves the bars Rose","A0334F" in x and "E2E2E2" not in {c for k,m,c in fills([x])})
+post("/onepager/grounds",action="apply",lane2=L[1],lane1=L[0],ground1="",ground2="Grey"); post("/onepager/colours",action="default"); x=slides(get("/export/pptx/onepager")); ck("Default bar and milestone colours leaves the Grey","E2E2E2" in {c for k,m,c in fills(x)} and "A0334F" not in {c for k,m,c in fills(x)})
+post("/onepager/grounds",action="default"); ck("both Defaults put the first slide back, byte for byte",slides(get("/export/pptx/onepager"))==slides(p0))
+ck("restore is accepted",up("/onepager/restore/upload","t.pptx",p1)==303); ck("the restored slide has White and Grey",{c for k,m,c in fills(slides(get("/export/pptx/onepager"))) if m.startswith(L[0])}=={"FFFFFF"})
+# Compare: two real .mpp
+for slot,n in (("prior","Hard_File_updated2"),("current","Hard_File_updated3")):
+    ck(f"{slot} .mpp is taken",up("/onepager-compare/upload",n+".mpp",rd(n),slot=slot)==303); post("/onepager-compare/mapping",slot=slot,lane="std:Outline Level",include="std:Active")
+off=slides(get("/export/pptx/onepager-compare")); ck("switch off: the slide says nothing of pushes","pushed by" not in "".join(off) and len(off)>=1)
+ck("Format offers the switch","Show &quot;Pushed by / Why&quot;" in text("/onepager-compare") or 'Show "Pushed by / Why"' in text("/onepager-compare"))
+post("/onepager-compare/push",push="on"); d=get("/export/pptx/onepager-compare"); on="".join(slides(d)); flat=re.sub(r"<[^>]+>"," ",on)
+ck(f"switch on: {len(re.findall(r'pushed by',on))} 'pushed by', each with UID",len(re.findall(r"pushed by",on))>5 and len(re.findall(r"pushed\s+by\s+UID\s+\d",flat))==len(re.findall(r"pushed\s+by",flat)))
+ck("the same number of slides",len(slides(d))==len(off)); ck("the PDF exports",get("/export/pdf/onepager-compare")[:4]==b"%PDF"); ck("Excel exports",get("/export/xlsx/onepager-compare")[:2]==b"PK")
+ck("Undo turns it off again",post("/undo",next="/onepager-compare")==303 and "pushed by" not in "".join(slides(get("/export/pptx/onepager-compare"))))
+ck("a restored Compare is accepted",up("/onepager-compare/restore/upload","c.pptx",d)==303); pg=text("/onepager-compare"); ck("and says it needs both schedules again","load both schedules again" in pg)
+ck("the marking switch is in the header",'id=lsMarking' in pg.split("</header>")[0]); print("FAILURES",bad)

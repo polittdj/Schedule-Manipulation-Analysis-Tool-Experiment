@@ -1,56 +1,48 @@
-# Handoff — 2026-12-21 (LODESTAR 2.8.0, build 3 of 3, on PR #766: tasks and milestones added by hand, swimlane colours you choose, a title bar with menus · ADR-0580 · v1.0.324)
+# Handoff — 2026-12-22 (LODESTAR 2.8.1 on PR #767: White and Grey swimlane backgrounds, "Pushed by / Why" on the Compare slide, the marking always in view · ADR-0581 · v1.0.325)
 
-> **Next-session card (lead A191's choice):** LODESTAR **2.8.1** = Parts B and D of
-> `docs/STATE/lodestar-2.4-build/wip/notes/session22/NEXT-LEAD-PROMPT.md` (White and Grey swimlane backgrounds; "Pushed by /
-> Why" as an option on the slide and exports) → model **Opus 5.6**, effort **high**, **START IN PLAN MODE**, Ultracode
-> **on** for the build stage, **Fable 5.2** (effort high) as the verifier while its week allows. Then Part E (the rename to Marco
-> with the operator's robot logo), then Part F (one .exe that installs everything), each a build of its own. Close older lead
-> sessions first.
+> **Next-session card (lead A192's choice; the operator left the order to the lead, 2026-12-22):** LODESTAR **2.9.0** = tasks in finish order ("waterfall"), a line between
+> swimlanes, and task splits drawn → model **Opus 5.6**, effort **high**, **START IN PLAN MODE**, Ultracode **on** for the build stage, **Fable 5.2** (effort high) as the
+> verifier while its week allows (ask the operator for its %). Then 2.10.0 (the three-tier timescale), 2.11.0 (moving tasks by hand), then Part E (Marco), then Part F (the .exe).
+> The kickoff is `docs/STATE/lodestar-2.4-build/wip/notes/session23/NEXT-LEAD-PROMPT.md`. Close older lead sessions first.
 
-> Written by lead A191 on `claude/peaceful-pascal-8282le` (PR #766). CI's result and the merge are read off the pull request, never
-> off this file.
+> Written by lead A192 on `claude/wonderful-dijkstra-xfh7pf` (PR #767). CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0580**. Version **1.0.324** (pyproject; the wheel and the nine installers
-rebuilt from this tree). LODESTAR **2.8.0** (`python lodestar/LODESTAR.pyz --version`). `main` was `290c518` (#765) when this
-was written. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0581**. Version **1.0.325** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.8.1**
+(`python lodestar/LODESTAR.pyz --version`). `main` was `932d0e8e` (#766) when this was written. QC-1 / QC-2 / QC-3 bind every session.
 
-## What build 3 did (ADR-0580 is the record)
+## What 2.8.1 did (ADR-0581 is the record)
 
-1. **Item 8 — tasks and milestones added by hand**, on the Timeline. Held apart from the schedule (`st.onepager_manual`), merged
-   at draw time; no Unique ID; at most 50; a new swimlane is drawn last. A dashed outline marks them, and Format can hide the mark on
-   the slide, PowerPoint and PDF. The record, DATA and Excel always mark them.
-2. **Item 11 — swimlane colours.** The screen now paints the exports' ten colours; a choice follows the swimlane's name.
-3. **Item 12 — the title bar and six menus.** Only required fields stay beside the slide; the marking switch is never in a menu.
-4. **A stronger band.** The swimlane's colour across the chart is 16 % (was 7 %) and its name block 28 % (was 16 %), on the page, in the
-   PowerPoint and in the PDF: the operator's report on test 2.
-5. **Record format 6**, written only when a hand item or a chosen colour exists; 2.7.0 refuses it by name. Without one, the Excel export
-   and the record are byte for byte 2.7.0's, and the PowerPoint and PDF differ only by the two tints.
+1. **Swimlane background colour:** a light tint of its bar colour, White or Grey (`E2E2E2`), over the whole swimlane, on the page, in the PowerPoint, the PDF and print. The
+   bars keep theirs, chosen in a second pane, **Bar and milestone colour** (2.8.0's "Swimlane colours"). Each pane has its own reset.
+2. **"Pushed by / Why"** on the Compare slide and its exports: a switch, off by default. Unique IDs only.
+3. **The marking always in view:** the switch, Undo, Redo and Quit from 1,440 down to 360 px; both marking bars pinned, so nothing covers one or pushes it out.
+4. **Record format 7**, written only when a background or the switch is used; 2.8.0 refuses it by name.
 
 ## How it was checked
 
-- QC-3 on the pristine tree: P2, P3, P4, P5, P6, P7 and P9 fell (P10 in part) and the plan was changed.
-- Verifier round 1 (Opus): 8 findings, all fixed (rulings R-A190-1..3).
-- After the weekly reset, one Fable 5.2 re-verifier on the tree of test 2: all eight fixes hold; its own gaps closed. An Opus re-verifier on the
-  band change: 6 findings, 5 fixed, 1 accepted.
-- 761-case population: with 2.7's two tints put back, every export is byte for byte test 2's (2,283 of 2,283).
-- The operator's **PASS on tests 1, 2 (11 of 11 lines) and 3** (7 of 7 lines, 2026-12-21).
+- QC-3: three plan attackers; 9 of 11 premises fell before the first edit, "record it in format 6" (the hand-off's own words) among them.
+- **Lead:** 5,075 files and layouts of 1,015 slides identical to 932d0e8e with the options off.
+- Fable 5.2, four rounds. Round 1 found a LAW 1 defect the builder and the lead had missed (the foot marking bar out of a narrow and short window). All closed or disclosed.
+- The operator: test 1, nine of ten; test 2, **PASS, 5 of 5** (2026-12-22).
 
 ## Open at this writing — read each off the PR, not here
 
-- CI on the close-out head; the squash-merge of #766 by the lead.
+- CI on the close-out head; the squash-merge of #767 by the lead.
+- **GitHub's macOS runners:** starved most of 2026-12-22 ("not acquired by Runner", 0 steps), so `main`'s own run for `932d0e8e` is red on that job alone, its one re-run spent. From 20:45Z they were
+  back. `check` needs that job.
 - **The operator's MS Project Task Path check** for ADR-0578's item 2: not received.
 
 ## NOT done — and where each is recorded
 
-- **Finish variance** is the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. It was never one of the 12-18
-  requests (earlier handoffs said so wrongly). A numbers build of its own.
-- **Parts B, D, E and F** of NEXT-LEAD-PROMPT.md (above; Part C is done).
-- **The marking switch is out of view in a window narrower than about 1,200 px** (2.7: 1,240; Ctrl+K has it): owed in 2.8.1 (LAW 1 control).
-- **Backlog:** a control character in the slide Title breaks the PowerPoint (as in 2.7); the engine's one-block (24 h) calendar
-  ruler (ADR-0578 §8).
-- **Old branches:** A188's three `claude/lodestar-2-7-*` branches are gone from the remote (`git ls-remote`, 2026-12-21).
-  `claude/peaceful-pascal-8282le` can go after the merge.
-- Everything in the archive's top three sections (2.7.0's, 2.6.0's and 2.5.0's NOT-done lists) still stands, except what 2.8.0 did.
+- **The operator's six One-Pager requests of 2026-12-22:** `session23/PART-G-ONEPAGER-REQUESTS.md`, verbatim, with the order above.
+- **Parts E and F** (Marco, the .exe): `session22/NEXT-LEAD-PROMPT.md`.
+- **Finish variance:** the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. A numbers build of its own.
+- **Backlog:** a control character in the slide Title breaks the PowerPoint (as in 2.7); the one-block (24 h) calendar ruler (ADR-0578 §8); with scripting off, a refused choice's sentence
+  lies under its pane (ADR-0581 §7.9); the finished-part tones on pale grounds.
+- **Old branches:** `claude/peaceful-pascal-8282le` can go; `claude/wonderful-dijkstra-xfh7pf` after the merge.
+- Everything in the archive's top three sections still stands, except what 2.8.1 did.
+
+---
 
 # (prior) handoffs — archived
 

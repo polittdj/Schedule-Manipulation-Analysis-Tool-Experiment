@@ -1698,6 +1698,11 @@ LANE_COLOUR_NAMES: tuple[str, ...] = (
     "Steel",
     "Brown",
 )
+#: The swimlane BACKGROUNDS by name (LODESTAR 2.8.1): the whole swimlane — its band, its name block
+#: and, on Compare, its CHANGE SUMMARY box — on white or on a neutral light grey in place of the
+#: tint of its own colour. The bars, the 3-pt edge and the legend keep the swimlane's colour. The
+#: analyst chooses by one of these names; the record carries the name (``""``: its own tint).
+LANE_GROUND_NAMES: tuple[str, ...] = ("White", "Grey")
 
 # ── the FULL-PAGE FILL (ADR-0540) ─────────────────────────────────────────────────────────
 
@@ -1786,6 +1791,11 @@ ADDED_2_5: tuple[str, ...] = ADDED_2_5_ITEMS
 #: ``dashed``, each ``False`` but on an item added by hand — and :func:`layout_json` writes each
 #: ONLY where it is ``True``, so a layout without a hand item is key for key the one before.
 ADDED_2_8_ITEMS: tuple[str, ...] = ("manual", "dashed")
+#: The field LODESTAR 2.8.1 adds to a layout's LANES (:class:`Lane`, both slides'): ``ground``, a
+#: chosen background's name — written by :func:`layout_json` and
+#: :func:`~.onepager_compare.compare_layout_json` ONLY where one is chosen, so a slide with no
+#: background chosen is the JSON it was.
+ADDED_2_8_1_LANES: tuple[str, ...] = ("ground",)
 
 
 def date_runs_on() -> bool:
@@ -1957,6 +1967,27 @@ def lane_colour(choices: Mapping[str, int] | None, key: str, default: int) -> in
     if isinstance(got, int) and not isinstance(got, bool) and 0 <= got < LANE_COLORS:
         return got
     return default
+
+
+def lane_ground(choices: Mapping[str, str] | None, key: str) -> str:
+    """The background a swimlane is drawn on (LODESTAR 2.8.1): the analyst's choice for its ``key``
+    (:func:`colour_key`) when there is one and it is one of :data:`LANE_GROUND_NAMES`, else ``""``
+    — the tint of its own colour, so a session with no choice draws what it always drew."""
+    got = choices.get(key) if choices else None
+    return got if got in LANE_GROUND_NAMES else ""
+
+
+def lane_dividers(lanes: Sequence[Lane]) -> list[tuple[int, float]]:
+    """``(lane position, y)`` of each hairline between swimlanes (LODESTAR 2.8.1): under a swimlane
+    on White that meets another on White, or that is the slide's last — where nothing else would
+    say it ends — in the middle of the gap under it. Every other swimlane is told from the next by
+    its fill; with no White chosen there is none. LODESTAR's page draws the same lines
+    (``lodestar_slide.js``)."""
+    return [
+        (i, ln.y1 + LANE_GAP / 2)
+        for i, ln in enumerate(lanes)
+        if ln.ground == "White" and (i + 1 == len(lanes) or lanes[i + 1].ground == "White")
+    ]
 
 
 def _fit_chars(word: str, width: float, measure: Callable[[str], float]) -> int:
@@ -3288,6 +3319,9 @@ class Lane:
     rows: int
     color: int
     merged_from: list[str]
+    #: LODESTAR 2.8.1 (:data:`ADDED_2_8_1_LANES`): the background chosen for it, one of
+    #: :data:`LANE_GROUND_NAMES`, or ``""`` — the tint of its own colour
+    ground: str = ""
 
 
 @dataclass(frozen=True)
@@ -4105,6 +4139,8 @@ class _Scene:
     #: each lane position's COLOUR (LODESTAR 2.8, item 11): the analyst's choice for its name,
     #: else its deck index modulo :data:`LANE_COLORS` — what the lane and its chip are drawn in
     colours: list[int] = field(default_factory=list)
+    #: each lane position's BACKGROUND (LODESTAR 2.8.1), by the same names as its colour
+    grounds: list[str] = field(default_factory=list)
 
 
 def build_layout(
@@ -4123,6 +4159,7 @@ def build_layout(
     extra_fields: Sequence[tuple[str, str]] = (),
     lane_colours: Mapping[str, int] | None = None,
     hand_mark: bool = True,
+    lane_grounds: Mapping[str, str] | None = None,
 ) -> Layout:
     """Place every item on the slide. Raises ``ValueError`` with nothing to place.
 
@@ -4192,6 +4229,7 @@ def build_layout(
         extra_fields,
         lane_colours,
         hand_mark,
+        lane_grounds,
     )
     return settle_capacity(e.total, e.scene, e.draw)
 
@@ -4212,6 +4250,7 @@ def _timeline(
     extra_fields: Sequence[tuple[str, str]] = (),
     lane_colours: Mapping[str, int] | None = None,
     hand_mark: bool = True,
+    lane_grounds: Mapping[str, str] | None = None,
 ) -> _Engine[_Scene, Layout]:
     """:func:`build_layout`'s list made ready to lay out — its ``scene`` and ``draw`` (the old
     seam's two, byte for byte on ``scene(k, …)``) and the DECK's units (:func:`build_deck`)."""
@@ -4356,6 +4395,7 @@ def _timeline(
         colours = [
             lane_colour(lane_colours, key, index[li] % LANE_COLORS) for li, key in enumerate(keys)
         ]
+        grounds = [lane_ground(lane_grounds, key) for key in keys]
         # the far risks: judged over the list's OWN span — on a deck's page the WHOLE list's
         span = shown if pick is None else all_items
         if risks_in and span:
@@ -4535,6 +4575,7 @@ def _timeline(
             pick,
             index,
             colours,
+            grounds,
         )
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> Layout:
@@ -4588,6 +4629,7 @@ def _timeline(
                     frame.rows[li],
                     sc.colours[li],
                     sc.merged.get(li, []),
+                    sc.grounds[li],
                 )
             )
             for p in sc.pack(sc.by_lane[li], label_pt, frame.glyph_h, x0)[0]:
@@ -4773,6 +4815,7 @@ def build_deck(
     extra_fields: Sequence[tuple[str, str]] = (),
     lane_colours: Mapping[str, int] | None = None,
     hand_mark: bool = True,
+    lane_grounds: Mapping[str, str] | None = None,
 ) -> Deck:
     """THE PAGES of a One-Pager (LODESTAR 2.5, stage P — PLAN-R 1.2): :func:`build_layout`'s
     parameters exactly. ONE PAGE FIRST — the old slide itself wherever it fits at 5.0 pt or more
@@ -4795,6 +4838,7 @@ def build_deck(
             extra_fields,
             lane_colours,
             hand_mark,
+            lane_grounds,
         )
     )
 
@@ -4816,6 +4860,7 @@ def deck_trial(
     extra_fields: Sequence[tuple[str, str]] = (),
     lane_colours: Mapping[str, int] | None = None,
     hand_mark: bool = True,
+    lane_grounds: Mapping[str, str] | None = None,
 ) -> Callable[[Sequence[str]], bool]:
     """``deck``'s OWN one-page trial (:func:`pager_trial`) — ``deck`` built by :func:`build_deck`
     from these same parameters."""
@@ -4836,6 +4881,7 @@ def deck_trial(
             extra_fields,
             lane_colours,
             hand_mark,
+            lane_grounds,
         ),
         deck,
     )
@@ -4957,13 +5003,24 @@ def _logic(
 def layout_json(layout: Layout) -> dict[str, Any]:
     """The layout as the JSON the page hands ``onepager.js`` (dataclasses -> plain dicts) — an
     item's :data:`ADDED_2_8_ITEMS` written only where set (a painter reads a missing one as
-    ``false``), so a slide without a hand item is the JSON it always was."""
+    ``false``), so a slide without a hand item is the JSON it always was — and a lane's
+    :data:`ADDED_2_8_1_LANES` the same way (:func:`plain_lanes`)."""
     out = asdict(layout)
     for item in out["items"]:
         for name in ADDED_2_8_ITEMS:
             if not item.get(name):
                 item.pop(name, None)
-    return out
+    return plain_lanes(out)
+
+
+def plain_lanes(as_json: dict[str, Any]) -> dict[str, Any]:
+    """A layout's plain JSON (either slide's) with each lane's :data:`ADDED_2_8_1_LANES` left out
+    where it is not set: a slide with no background chosen is key for key the one before."""
+    for lane in as_json["lanes"]:
+        for name in ADDED_2_8_1_LANES:
+            if not lane.get(name):
+                lane.pop(name, None)
+    return as_json
 
 
 def subtitle_for(

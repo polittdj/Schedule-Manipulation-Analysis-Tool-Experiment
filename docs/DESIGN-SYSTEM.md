@@ -260,7 +260,9 @@ LODESTAR 2.4) — its start date left of the bar's start and its finish date rig
 beside it, and its label then the name alone (`place_runs`; `start_label` … `finish_w`); a bar
 with no place for a date keeps ONE label, `Name (m/d/yy – m/d/yy)`; a diamond's label is
 `Name (m/d/yy)` — and **no variance run**: how far an item moved is content of
-the **CHANGE SUMMARY** column and the change log, not decoration beside a shape (a risk row keeps
+the **CHANGE SUMMARY** column and the change log, not decoration beside a shape — and so is what PUSHED it: since
+LODESTAR 2.8.1 a switch on Compare (off by default) ends each slipped line of that column with `pushed by UID 22, 23` or the
+reason, Unique IDs only, never a name and never a bare number (a risk row keeps
 its impact; it is a statement about the risk, not a delta). (3) **nothing leaves the slide and no
 text sits on another text or on a foreign shape**: a bar's date run stands beside its own end of
 the bar, else inside the bar at that end; a label goes right of its shape, left of it,
@@ -373,7 +375,15 @@ facts or `—`, theme-following (the A1 views), reduced motion STILL not blank. 
 its Desktop shortcut carry the same picture — a nautical compass since LODESTAR 2.5, the ✦ before
 it (`desktop_icon.lodestar_ico_bytes`).
 
-**The LODESTAR frame** — a 56-px header (the mark, the two pages as `nav` links with
+**A swimlane's background (LODESTAR 2.8.1, ADR-0581)** is its own tint (band 16 %, name block 28 %) or the analyst's choice of
+White or Grey, over the whole swimlane — band, name block, CHANGE SUMMARY box — while its bars, 3-pt edge and legend chip keep its
+colour. White `FFFFFF` and Grey `E2E2E2` in Bright, print, the PowerPoint and the PDF; on the page White paints nothing and Grey is an
+ALPHA token (`--lane-ground-grey`), so the month lines still show, and in the dark views it is the most that keeps every bar at 3:1. A
+White swimlane that meets another White one, or the end, has a hairline under it. The background and the bar and milestone colour are two
+things, chosen in two panes, each named for what it colours (the operator, 2026-12-22): never "swimlane colour" for the bars.
+
+**The LODESTAR frame** — a header 56 px high (taller only in a window of 1,000 px or less, where it wraps: the command box
+gives way first, then the tagline, so the marking switch, Undo, Redo and Quit are in view down to 360 px — ADR-0581; the mark, the two pages as `nav` links with
 `aria-current=page` — not ARIA tabs, they navigate — the command palette, Undo / Redo, the view
 menu, the marking switch, Quit), a menu bar under it, a side panel that holds only the REQUIRED
 fields, a status bar — keeps the compliance chrome whole. **The menu bar (LODESTAR 2.8, item 12)**
@@ -382,7 +392,7 @@ pattern) holding real controls — a plain form per action, never a form in a fo
 as download links; an entry that does not apply to the page or its state is left out. With the
 script: one menu open at a time, a click outside or Esc closes it, ↑ ↓ Home End move in it and
 ← → to the next, choosing an entry closes it; an open menu draws over an open pane. A control
-that needs input (title, date window, swimlane colours, hand items, logic links, Excel columns,
+that needs input (title, date window, swimlane background colour, bar and milestone colour, hand items, logic links, Excel columns,
 risks, restore, driving slack, the session log, the keys) is a **pane** under the bar — hidden
 unless it is the `:target` or holds it (so every 303 landing opens its pane with scripting off),
 a dialog with the script (Esc or its close link shuts it and the keyboard returns to its menu

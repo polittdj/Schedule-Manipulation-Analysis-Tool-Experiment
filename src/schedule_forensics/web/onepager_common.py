@@ -216,6 +216,14 @@ class OnePagerSession(Protocol):
     #: position's colour).
     #: Polaris² never sets it; a restored record may (:mod:`~.reports.session_payload`).
     onepager_lane_colours: tuple[tuple[str, int], ...]
+    #: the analyst's swimlane BACKGROUNDS (LODESTAR 2.8.1) — ONE setting for both pages:
+    #: ``(lane key, "White" | "Grey")`` pairs sorted by key (:data:`~.reports.onepager.
+    #: LANE_GROUND_NAMES`), keyed as the colours are; ``()`` is no choice (every lane the tint of
+    #: its own colour). Polaris² never sets it.
+    onepager_lane_grounds: tuple[tuple[str, str], ...]
+    #: whether Compare's CHANGE SUMMARY says what pushed each slipped task ("Pushed by / Why",
+    #: LODESTAR 2.8.1; ``False`` by default). Compare only; Polaris² never sets it.
+    onepager_compare_push: bool
     #: the items ADDED BY HAND on the Timeline (LODESTAR 2.8, item 8): kept APART from the
     #: derived document ``onepager`` — which no derivation then loses them from — and drawn after
     #: its items (:func:`timeline_doc`); ``()`` is none. Polaris² never sets it.
@@ -264,6 +272,9 @@ class OnePagerSnapshot:
     #: LODESTAR 2.8 (item 8) — defaulted for the same reason: no hand item, the mark on
     onepager_manual: tuple[OnePagerItem, ...] = ()
     onepager_manual_mark: bool = True
+    #: LODESTAR 2.8.1 — defaulted for the same reason: no background chosen, "Pushed by / Why" off
+    onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
+    onepager_compare_push: bool = False
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:
@@ -281,6 +292,12 @@ def lane_choices(st: Any) -> dict[str, int]:
     """The session's swimlane colour choices (:attr:`OnePagerSession.onepager_lane_colours`) as
     the layout reads them, ``{lane key: colour index}`` — ``{}`` when none is chosen."""
     return dict(getattr(st, "onepager_lane_colours", ()) or ())
+
+
+def ground_choices(st: Any) -> dict[str, str]:
+    """The session's swimlane backgrounds (:attr:`OnePagerSession.onepager_lane_grounds`) as the
+    layout reads them, ``{lane key: "White" | "Grey"}`` — ``{}`` when none is chosen."""
+    return dict(getattr(st, "onepager_lane_grounds", ()) or ())
 
 
 def timeline_doc(st: Any) -> OnePagerDoc | None:

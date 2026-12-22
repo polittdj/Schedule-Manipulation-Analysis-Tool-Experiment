@@ -307,7 +307,15 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
             "Change history",
             "Session log…",
         ],
-        "Format": ["Title…", "Date window…", "Swimlane colours…", 'Hide the "added by hand" mark'],
+        # MOVED BY NAME (LODESTAR 2.8.1, R-A192-14): WAS "Swimlane colours…" — two entries, each
+        # named for what it colours (on both pages)
+        "Format": [
+            "Title…",
+            "Date window…",
+            "Swimlane background colour…",
+            "Bar and milestone colour…",
+            'Hide the "added by hand" mark',
+        ],
         "Data": ["Excel columns…", "Risks…"],
     },
     ("compare", "rich"): {
@@ -323,7 +331,15 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
             "Quit",
         ],
         "Edit": ["Undo", "Redo", "Logic links…", "Remove all links"],
-        "Format": ["Title…", "Date window…", "Swimlane colours…"],
+        # ADDED (LODESTAR 2.8.1): Compare's "Pushed by / Why" — on a pair of Excel lists the entry
+        # itself says what it needs
+        "Format": [
+            "Title…",
+            "Date window…",
+            "Swimlane background colour…",
+            "Bar and milestone colour…",
+            'Show "Pushed by / Why" (needs two schedules)',
+        ],
         "Data": ["Excel columns…", "Risks…", "Swap PRIOR and CURRENT"],
     },
     ("timeline", "mapped"): {
@@ -334,6 +350,13 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
         ],
     },
     ("compare", "mapped"): {
+        "Format": [
+            "Title…",
+            "Date window…",
+            "Swimlane background colour…",
+            "Bar and milestone colour…",
+            'Show "Pushed by / Why"',
+        ],
         "Data": ["Excel columns…", "Risks…", "Swap PRIOR and CURRENT", "Driving slack…"],
     },
 }
@@ -353,6 +376,7 @@ PANES = {
     "lsPaneRestore": "lsFileRestore",
     "lsPaneTitle": "lsTitle",
     "lsPaneWindow": "lsWinFrom",
+    "lsPaneGrounds": "lsGrounds",
     "lsPaneColours": "lsColours",
     "lsPaneHand": "lsManual",
     "lsPaneLinks": "lsLinkForm",
@@ -379,8 +403,9 @@ def test_each_pane_entry_names_a_pane_under_the_bar_that_holds_its_controls(stat
             if held and any(a.get("id") == held for _t, a in tree.inside(pane)):
                 seen.add(pane)
     if state == "rich":
-        assert {"lsPaneTitle", "lsPaneWindow", "lsPaneColours", "lsPaneHand", "lsPaneLinks",
-                "lsPaneRisks", "lsPaneRestore", "lsPaneLog"} <= seen, seen  # fmt: skip
+        assert {"lsPaneTitle", "lsPaneWindow", "lsPaneGrounds", "lsPaneColours",
+                "lsPaneHand", "lsPaneLinks", "lsPaneRisks",
+                "lsPaneRestore", "lsPaneLog"} <= seen, seen  # fmt: skip
     else:
         assert {"lsPaneOpen", "lsPaneColumns"} <= seen, seen
 
@@ -393,8 +418,10 @@ LANDINGS = [
     ("example", "timeline", "links", "#lsLinkForm"),
     ("example", "compare", "links", "#lsLinkForm"),
     ("rich", "timeline", "colours", "#lsColours"),
+    ("rich", "timeline", "grounds", "#lsGrounds"),
     ("rich", "timeline", "manual", "#lsManual"),
     ("rich", "compare", "colours", "#lsColours"),
+    ("rich", "compare", "grounds", "#lsGrounds"),
     ("mapped", "compare", "target", "#lsSlack"),
     ("mapped", "compare", "slack", "#lsSlack"),
     ("mapped", "timeline", "mapping", "#lsFields"),
@@ -614,7 +641,10 @@ def test_the_palette_offers_the_hand_items_and_the_colours() -> None:
     for label in (
         "Add a task or milestone by hand",
         "Remove the items added by hand",
-        "Swimlane colours",
-        "Default swimlane colours",
+        # MOVED BY NAME (R-A192-14): WERE "Swimlane colours", "Default swimlane colours"
+        "Swimlane background colour…",
+        "Default background colours",
+        "Bar and milestone colour…",
+        "Default bar and milestone colours",
     ):
         assert f'label: "{label}' in script or f"label: '{label}" in script, label

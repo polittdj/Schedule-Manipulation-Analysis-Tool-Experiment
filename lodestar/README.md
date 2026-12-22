@@ -6,7 +6,7 @@ LODESTAR turns a plain Excel list — or a Microsoft Project schedule, a `.mpp` 
 a swimlane timeline on one slide (on a few slides when one cannot hold it), and a PowerPoint of the
 same slides, built from native, editable shapes. It has two pages:
 
-* **Timeline** — one list becomes one slide (a few, when it is long — see below): a tinted band per swimlane with the swimlane's name
+* **Timeline** — one list becomes one slide (a few, when it is long — see below): a band per swimlane (a light tint of its bar colour, White or Grey) with the swimlane's name
   set **whole** (never shortened — a long name wraps, and the name column widens when it must), a
   bar per activity with its name, its **start date at the bar's left end and its finish date at
   its right end** — beside the bar, or inside it where there is no room beside it (a bar with no
@@ -145,7 +145,8 @@ Every change redraws the slide at once — no page reload.
   slide, clear, export PowerPoint / Excel / PDF, print, quit), **Edit** (undo, redo, add a task or
   milestone by hand and remove those, logic links, remove all links), **View** (the four views, full
   screen, the DATA table, the change history, the session log), **Format** (the title, the date
-  window, the swimlane colours, the "added by hand" mark), **Data** (Excel columns, risks; on
+  window, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on
+  Compare "Pushed by / Why"), **Data** (Excel columns, risks; on
   Compare, swap and driving slack) and **Help** (the tour, the Show me demonstrations, the keyboard
   shortcuts, the handling & export-control notice). An entry that does not apply to the page or to
   what is loaded is not shown. An entry that needs typing or choosing opens a **pane** under the
@@ -206,6 +207,28 @@ each one, showing the pane the form was in; a menu opens and closes by a click o
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
 
+## What changed in 2.8.1
+
+A small build of what the operator asked for while testing 2.8.0. In plain words:
+
+1. **A swimlane can have a White or a Grey background.** **Format ▸ Swimlane background colour…**
+   lists each swimlane with one choice: the light tint of its bar colour (as before), White or Grey. It covers
+   the whole swimlane — the chart, the block behind its name and, on Compare, its CHANGE SUMMARY box — on
+   the screen, in the PowerPoint, in the PDF and in print. The bars, the milestones and the coloured
+   edge do not change: their colour is the entry beside it, now called **Format ▸ Bar and milestone
+   colour…** (it was *Swimlane colours…*). Each has its own reset. A thin line separates two White swimlanes. In the Dark, High
+   contrast and Console views White is the slide's own dark ground and Grey a faint step above it.
+2. **Compare can say on the slide what pushed each slipped task.** **Format ▸ Show "Pushed by / Why"**: each
+   slipped line in the CHANGE SUMMARY then ends with the Unique IDs that pushed it — `pushed by UID 22, 23`
+   — or the reason, on the screen, in the PowerPoint and in the PDF. It is off until you switch it on. A
+   box gives the whole reason where there is room and a few words of it where there is not; on a busy
+   slide more changes move into "+N more in the change log", and N is always exact. The DATA drawer
+   and the Excel export have the two columns either way. Only Unique IDs are written, never a
+   predecessor's name.
+3. **The marking switch stays in view in a narrow window**, with Undo, Redo and Quit, down to 360 pixels.
+4. **A slide that uses either option is saved as record format 7**, which LODESTAR 2.8.0 refuses by name.
+   Without them every export is byte for byte what 2.8.0 writes, but for the program's version.
+
 ## What changed in 2.8.0
 
 The third of three builds of the operator's requests of 2026-12-18 — the interface. In plain words:
@@ -221,7 +244,7 @@ The third of three builds of the operator's requests of 2026-12-18 — the inter
    switch: off, the slide, the PowerPoint and the PDF say nothing of it. The DATA drawer, the Excel
    export and the record inside every export always say which items were added by hand, so a restored
    slide never takes one for schedule data.
-3. **You can choose each swimlane's colour** from ten named colours (**Format ▸ Swimlane colours…**). The
+3. **You can choose each swimlane's colour** from ten named colours (**Format ▸ Swimlane colours…**, since 2.8.1 *Bar and milestone colour…*). The
    choice follows the swimlane's name, on both pages.
 4. **The slide on the screen has the PowerPoint's colours.** Until 2.7 the screen drew six colours of its
    own, so the second swimlane was teal on the screen and orange in the PowerPoint. The colours
@@ -256,8 +279,8 @@ The second of three builds of the operator's requests of 2026-12-18 — numbers 
      progress, a constraint that holds it, a leveling delay that grew, out of sequence, no
      predecessor, an inactive task, a lag or a time of day the program cannot measure, or a summary
      task.
-   * Only Unique IDs leave the program: a predecessor's name is not written, and nothing is added to
-     the slide or the PDF. A Compare restored from a LODESTAR file cannot show these columns; it says
+   * Only Unique IDs leave the program: a predecessor's name is not written. The slide and the PDF say
+     it only since 2.8.1, and only when you switch it on. A Compare restored from a LODESTAR file cannot show these columns; it says
      the two schedule files are needed again.
 2. **A Timeline can be drawn from several schedules.** Load one, choose its swimlane and include
    fields, then **Add another schedule** (up to 6). Every file uses the same two fields; a file that
@@ -492,9 +515,16 @@ Known, and left for a later version:
   name; 2.8 brings the items back either way.
 * **A slide title with an invisible control character can still break the PowerPoint** (it could in
   2.7). A hand item's name with one is refused.
-* **In a window narrower than about 1,200 pixels the marking switch is out of view** (2.7 needed about
-  1,240). A zoomed-in browser or a scaled display can be that narrow. The two marking bars stay in
-  view. Widen the window, zoom out, or press **Ctrl+K**, which offers the same switch.
+* **LODESTAR 2.8.0 can drop a background and the "Pushed by / Why" switch without a word** — only from a
+  2.8.1 PowerPoint that has lost its hidden record. With the record, 2.8.0 refuses the file by name.
+* **A Compare restored from an export cannot show "Pushed by / Why"** until both schedule files are
+  loaded again: the export carries the switch, not the answers. The page and the Excel export's Notes
+  say so.
+* **On a busy Compare slide the CHANGE SUMMARY's type is small** (down to 3.2 points, as before), and with
+  "Pushed by / Why" on more swimlanes reach it. The change log has every line.
+* **On Grey, the finished part of a Gold, Orange or Teal bar and a Gold PRIOR outline are paler against the
+  swimlane** than on its own tint. White is better than either.
+* **In the Dark, High contrast and Console views Grey is faint**: a stronger one would hide bars.
 * **A slide of hand items alone names them as its source** ("Source: Added by hand"), even with the
   mark switched off: it has no file to name.
 * **The light edge around a label shows more** against the stronger band than it did in 2.7.
@@ -572,4 +602,4 @@ Known, and left for a later version:
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.8.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.8.1.

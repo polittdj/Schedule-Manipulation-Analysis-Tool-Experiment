@@ -21772,3 +21772,15 @@ commit, not a rebase. The resolution:
   - New operator requests recorded: one .exe that installs everything (Part F).
 - **Close-out:** ADR-0580, LODESTAR 2.8.0, pyproject 1.0.324, the README's 2.8 sections, USER-GUIDE (2.7 and 2.8), the wheel and nine
   installers rebuilt last (`tests/installer` 76 passed).
+
+## 2026-12-22 — LODESTAR 2.8.1: White and Grey swimlane backgrounds, "Pushed by / Why" on the Compare slide, the marking always in view (ADR-0581; latest ADR-0581) · v1.0.325
+
+- **Lead A192 (Opus 5.6 high; Fable's week under 60 %, operator).** Read `main`'s own run for `932d0e8e` first: red on one job only, macOS, never given a machine (0 steps); one re-run,
+  the same. Plan mode; three Opus attackers; 9 of 11 premises fell. The operator chose from pictures: "Build with light grey".
+- **Builders** 1 (backgrounds, header, record format 7), 2 (Pushed by / Why) and 3 (the two panes), a fixer, all Opus high; 94 mutants of the first two red by name.
+- **The lead's byte check:** 5,075 files and layouts of 1,015 slides identical to 932d0e8e, options off; a planted tint seen in 27 of 27.
+- **Fable 5.2, four rounds:** 7, 5, 2 and 5 findings. LAW 1: the foot marking bar left a narrow and short window; messages and the open handling notice could cover a bar (2.8.0 too); no test held
+  the marking on an export that uses a new option, on its first slide or its later ones. All fixed or disclosed (rulings R-A192-11 to -15).
+- **Tests:** test 1 (`24f2a695`): a PASS that did not count (the zip was never on the operator's computer), then nine of ten and plainer panes asked for. Test 2 (`f18470c7`): **PASS, 5 of 5.**
+- **New requests recorded:** six for the One-Pager (`session23/PART-G-ONEPAGER-REQUESTS.md`); the order is the lead's: 2.9.0, 2.10.0, 2.11.0, then Marco, then the .exe.
+- **Close-out:** ADR-0581, LODESTAR 2.8.1, pyproject 1.0.325, README, USER-GUIDE, DESIGN-SYSTEM §7c, the wheel and nine installers rebuilt last.

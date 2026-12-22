@@ -1540,10 +1540,17 @@ def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
     """A layout's JSON without the keys 2.4 added — to its items and to the slide itself
     (``ADDED_2_4``) — and the four 2.5 added to its items (``ADDED_2_5``, D2a) — and the two 2.8
     added to the Timeline's (``ADDED_2_8_ITEMS``, item 8: taken off BY NAME, the pinned digest
-    unchanged)."""
+    unchanged) — and the one 2.8.1 added to both slides' lanes (``ADDED_2_8_1_LANES``, a chosen
+    background: taken off BY NAME, the pinned digest unchanged; a lane that HAS one keeps it, and
+    so moves the digest)."""
     drop = set(op.ADDED_2_4) | set(op.ADDED_2_5) | set(op.ADDED_2_8_ITEMS)
     items = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
-    return {**{k: v for k, v in as_json.items() if k not in drop}, "items": items}
+    lanes = [
+        {k: v for k, v in ln.items() if k not in op.ADDED_2_8_1_LANES or v}
+        for ln in as_json["lanes"]
+    ]
+    kept = {k: v for k, v in as_json.items() if k not in drop}
+    return {**kept, "items": items, "lanes": lanes}
 
 
 def digest(as_json: dict[str, Any]) -> str:
@@ -1799,6 +1806,10 @@ for case in (*pop.timeline_cases(), *pop.compare_cases()):
     lay, _expect = pop.build(case)
     as_json = {k: v for k, v in dataclasses.asdict(lay).items() if k not in drop}
     as_json["items"] = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
+    lane_drop = getattr(op, "ADDED_2_8_1_LANES", ())  # LODESTAR 2.8.1, by name, where not set
+    as_json["lanes"] = [
+        {k: v for k, v in ln.items() if k not in lane_drop or v} for ln in as_json["lanes"]
+    ]
     text = json.dumps(as_json, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
     out[case.ident] = hashlib.sha256(text.encode("ascii")).hexdigest()
 json.dump(out, sys.stdout)
