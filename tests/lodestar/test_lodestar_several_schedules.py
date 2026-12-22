@@ -1062,47 +1062,51 @@ ITEM12_MAIN = (
 )
 
 
-#: LODESTAR 2.8.1's NAMED moves on the menu bar (the swimlane backgrounds): one list more beside
-#: each swimlane's colour, the pair of them in a two-column row, and the words that now name both.
-#: ``(new, old, how often)`` — ``how often`` a count per slide with swimlanes. Undone by name, so
-#: every pinned ``controls`` digest holds as it stood and any OTHER byte that moves is still named.
-GROUND_ROW = re.compile(
-    r"<div class=ls-grid2>(<input type=hidden name=lane(\d+) .*?)"
-    r'<div class="aismat-field"><label class="aismat-label" for=lsGround\2>Background</label>'
-    r'<div class="aismat-selectwrap"><select name="ground\2" id=lsGround\2 [^>]*>'
-    r'<option value="" selected>Swimlane&#x27;s own tint</option><option value="White">White'
-    r'</option><option value="Grey">Grey</option></select><span class="aismat-selectwrap__chev">'
-    r"<svg.*?</svg></span></div></div></div>",
+#: LODESTAR 2.8.1's NAMED moves on the menu bar (a swimlane's background, R-A192-14): a pane and a
+#: Format entry of its own, and on 2.8.0's colours pane the name of WHAT it colours, one heading row
+#: and the form's row class. ``(new, old, how often)`` — ``how often`` a count per slide with
+#: swimlanes. Undone by name, so every pinned ``controls`` digest holds as it stood and any OTHER
+#: byte that moves is still named.
+GROUND_PANE = re.compile(
+    r'<div class=ls-pane id=lsPaneGrounds role=region aria-label="Swimlane background colour">'
+    r'(?:(?!<div class=ls-pane ).)*?<form action="/onepager(?:-compare)?/grounds" method=post '
+    r'class="ls-form ls-lanes" id=lsGrounds>(?:(?!</form>).)*</form></section></div>',
     re.S,
 )
+GROUND_ENTRY = (
+    '<a class=ls-menu-item href="#lsPaneGrounds" data-ls-pane=lsPaneGrounds>'
+    "Swimlane background colour…</a>"
+)
 GROUND_WORDS = (
-    (">Swimlane colours and backgrounds…</a>", ">Swimlane colours…</a>", 1),
-    (' aria-label="Swimlane colours and backgrounds">', ' aria-label="Swimlane colours">', 1),
+    (">Bar and milestone colour…</a>", ">Swimlane colours…</a>", 1),
+    (' aria-label="Bar and milestone colour">', ' aria-label="Swimlane colours">', 1),
+    ('aria-label="Close Bar and milestone colour"', 'aria-label="Close Swimlane colours"', 1),
+    (">Bar and milestone colour</div>", ">Swimlane colours</div>", 1),
+    ('class="ls-form ls-lanes" id=lsColours>', "class=ls-form id=lsColours>", 1),
     (
-        'aria-label="Close Swimlane colours and backgrounds"',
-        'aria-label="Close Swimlane colours"',
-        1,
-    ),
-    (">Swimlane colours and backgrounds</", ">Swimlane colours</", 1),
-    (
-        "<div class=ls-fine>Swimlane colours and backgrounds — the same on both pages and in every "
-        "export. A background covers the whole swimlane; its bars keep its colour.</div>",
+        "<div class=ls-fine>The colour of each swimlane&#x27;s bars and milestones, and of its "
+        "left edge, on both pages and in every export. A swimlane&#x27;s light tint follows it."
+        "</div><div class=ls-lanes-head><span>Swimlane</span><span>Bar and milestone colour</span>"
+        "</div>",
         "<div class=ls-fine>Swimlane colours — the same on both pages and in every export.</div>",
         1,
     ),
-    (">Default colours and backgrounds<", ">Default colours<", 1),
+    (">Default bar and milestone colours<", ">Default colours<", 1),
 )
 
 
 def without_grounds(bar: str) -> str:
-    """The menu bar with :data:`GROUND_ROW` and :data:`GROUND_WORDS` undone — a page that draws no
-    swimlane has no colours pane, and none of them."""
+    """The menu bar with :data:`GROUND_PANE`, :data:`GROUND_ENTRY` and :data:`GROUND_WORDS` undone
+    — a page that draws no swimlane has neither pane, and none of them."""
     if "id=lsColours" not in bar:
-        assert "ackground" not in bar
+        assert "ackground" not in bar and "milestone colour" not in bar
         return bar
-    rows = bar.count("<input type=hidden name=lane")
-    bar, taken = GROUND_ROW.subn(r"\1", bar)
-    assert taken == rows > 0, (taken, rows)
+    panes = GROUND_PANE.findall(bar)
+    assert len(panes) == 1 and bar.count(GROUND_ENTRY) == 1, len(panes)
+    lists = panes[0].count("<select name=")
+    bar = GROUND_PANE.sub("", bar).replace(GROUND_ENTRY, "")
+    # the pane taken off holds one list for each swimlane the colours pane names, no more
+    assert lists == bar.count("<input type=hidden name=lane") > 0, lists
     for new, old, times in GROUND_WORDS:
         assert bar.count(new) == times and old not in bar, (new, bar.count(new))
         bar = bar.replace(new, old)
@@ -1112,6 +1116,7 @@ def without_grounds(bar: str) -> str:
         form.group(0), form.group(0).replace(">Apply</span>", ">Apply colours</span>")
     )
     assert "ackground" not in bar, "a background word this module does not name"
+    assert "milestone colour" not in bar, "a colour word this module does not name"
     return bar
 
 

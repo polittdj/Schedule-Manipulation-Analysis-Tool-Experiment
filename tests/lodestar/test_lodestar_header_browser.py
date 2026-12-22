@@ -221,6 +221,7 @@ def _under_the_foot(browser: Any, sheet: Any = None) -> dict[tuple[str, int, int
                         tab.set_viewport_size({"width": width, "height": height})
                         opened, out = tab.evaluate(_OPENED)
                         assert opened >= 15, (page, opened)
+                        assert tab.query_selector("#lsBar .ls-pane#lsPaneGrounds"), page
                         for name, by in out.items():
                             wrong[(f"{page} {name}", width, height)] = by
     return wrong
@@ -345,6 +346,7 @@ def _bars_with_each_thing_open(
             with _tab(browser, port, scripting=scripting, page=page) as tab:
                 opens = tab.evaluate(_OPENS)
                 assert len(opens) >= 16, (page, opens)
+                assert {"lsPaneGrounds", "lsPaneColours"} <= {ident for _kind, ident in opens}
                 for width in (1440, 1301, 1000, 760, 580, 360):
                     for height in (200, 330, 450, 720):
                         tab.set_viewport_size({"width": width, "height": height})

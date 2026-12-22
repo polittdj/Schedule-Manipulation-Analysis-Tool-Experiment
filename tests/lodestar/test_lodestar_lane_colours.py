@@ -122,10 +122,10 @@ def test_a_chosen_colour_overrides_the_lane_and_its_chip_and_the_rest_keep_their
     st = example()
     assert timeline(st) == dict(zip(LANES, (0, 1, 2), strict=True))
     got = act(st, "colours", lane1="Dallas", colour1="Rose")
-    assert got.label == "Swimlane colours changed"
+    assert got.label == "Bar and milestone colours changed"
     assert st.onepager_lane_colours == (("dallas", 6),)
     assert timeline(st) == {"Flight Manifests": 0, "Dallas": 6, "Crew Life": 2}
-    assert st.history.labels()[0] == "Swimlane colours changed"
+    assert st.history.labels()[0] == "Bar and milestone colours changed"
 
 
 def test_a_choice_follows_its_swimlane_by_name_onto_a_reordered_list_and_the_other_page() -> None:
@@ -153,7 +153,7 @@ def test_default_restores_every_place_colour_and_an_empty_choice_removes_one() -
     act(st, "colours", lane1="Dallas", colour1="")
     assert st.onepager_lane_colours == (("crewlife", 7),)
     got = act(st, "colours", action="default")
-    assert got.label == "Swimlane colours back to default"
+    assert got.label == "Bar and milestone colours back to default"
     assert st.onepager_lane_colours == () and timeline(st) == {
         "Flight Manifests": 0,
         "Dallas": 1,
@@ -170,19 +170,19 @@ def test_default_restores_every_place_colour_and_an_empty_choice_removes_one() -
         ),
         (
             {"lane1": "Dallas", "colour1": "Pink"},
-            "“Pink” is not one of the swimlane colours: Blue, Orange, Green, Purple, Gold, Teal, "
-            "Rose, Olive, Steel, Brown. Nothing changed.",
+            "“Pink” is not one of the bar and milestone colours: Blue, Orange, Green, Purple, "
+            "Gold, Teal, Rose, Olive, Steel, Brown. Nothing changed.",
         ),
         # the first pair is good, the second is not: NOTHING is taken
         (
             {"lane1": "Dallas", "colour1": "Rose", "lane2": "Crew Life", "colour2": "rose"},
-            "“rose” is not one of the swimlane colours: Blue, Orange, Green, Purple, Gold, Teal, "
-            "Rose, Olive, Steel, Brown. Nothing changed.",
+            "“rose” is not one of the bar and milestone colours: Blue, Orange, Green, Purple, "
+            "Gold, Teal, Rose, Olive, Steel, Brown. Nothing changed.",
         ),
-        ({}, "Choose a colour for a swimlane. Nothing changed."),
+        ({}, "Choose a colour for a swimlane's bars and milestones. Nothing changed."),
         (
             {"action": "paint", "lane1": "Dallas", "colour1": "Rose"},
-            "Say whether to apply the swimlane colours or go back to the defaults. "
+            "Say whether to apply the bar and milestone colours or go back to the defaults. "
             "Nothing changed.",
         ),
     ],
@@ -202,17 +202,20 @@ def test_undo_and_redo_cover_the_colours() -> None:
     st = example()
     act(st, "colours", lane1="Dallas", colour1="Rose")
     act(st, "colours", lane1="Dallas", colour1="Brown")
-    assert st.history.undo(st) == "Swimlane colours changed"
+    assert st.history.undo(st) == "Bar and milestone colours changed"
     assert st.onepager_lane_colours == (("dallas", 6),) and timeline(st)["Dallas"] == 6
-    assert st.history.undo(st) == "Swimlane colours changed"
+    assert st.history.undo(st) == "Bar and milestone colours changed"
     assert st.onepager_lane_colours == () and timeline(st)["Dallas"] == 1
-    assert st.history.redo(st) == "Swimlane colours changed"
+    assert st.history.redo(st) == "Bar and milestone colours changed"
     assert timeline(st)["Dallas"] == 6
 
 
 def test_the_same_choice_again_is_no_step() -> None:
     st = example()
-    assert act(st, "colours", lane1="Dallas", colour1="Rose").label == "Swimlane colours changed"
+    assert (
+        act(st, "colours", lane1="Dallas", colour1="Rose").label
+        == "Bar and milestone colours changed"
+    )
     steps = len(st.history.labels())
     got = act(st, "colours", lane1="Dallas", colour1="Rose")
     assert got.label is None and len(st.history.labels()) == steps
@@ -222,12 +225,12 @@ def test_the_same_choice_again_is_no_step() -> None:
 
 
 def test_the_rail_offers_one_list_per_swimlane_drawn_as_a_plain_form() -> None:
-    """Format ▸ Swimlane colours (a pane since item 12; was "2 · Shape the slide") holds
+    """Format ▸ Bar and milestone colour (a pane since item 12; was "2 · Shape the slide") holds
     ``form#lsColours`` posting to ``/onepager/colours`` (and
     Compare's to ``/onepager-compare/colours``): per swimlane drawn, its name whole in a hidden
     field and a list of the ten colours after "Default (<its place's colour>)", the chosen one
-    selected; an Apply button for no script and a Default colours button. The form route maps to
-    the ``colours`` action and lands on the form."""
+    selected; an Apply button for no script and a Default bar and milestone colours button. The
+    form route maps to the ``colours`` action and lands on the form."""
     st = example()
     act(st, "colours", lane1="Dallas", colour1="Rose")
     rail = lodestar_studio.bar_region(  # PAGE RE-HOMED (item 12): a pane. Was: rail_region
@@ -295,7 +298,7 @@ def test_format_6_round_trips_on_every_carrier(kind: str) -> None:
     assert got.label == f"Restored from export.{kind}", got.toast
     assert back.onepager_lane_colours == (("crewlife", 7), ("dallas", 6), ("elsewhere", 9))
     assert timeline(back) == {"Flight Manifests": 0, "Dallas": 6, "Crew Life": 7}
-    assert got.toast.endswith(" The file's swimlane colours were applied (2).")
+    assert got.toast.endswith(" The file's bar and milestone colours were applied (2).")
 
 
 def test_the_excel_carriers_settings_sheet_names_the_base_format_and_the_colours() -> None:

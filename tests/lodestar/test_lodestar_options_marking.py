@@ -79,7 +79,7 @@ def _session(option: str, *, unclassified: bool) -> LodestarState:
         "both": {"lane1": lanes[0], "ground1": "White", "lane2": lanes[-1], "ground2": "Grey"},
     }.get(option.removeprefix("compare-").removeprefix("push-"))
     if chosen:
-        hand.act(st, "colours", page, **chosen)
+        hand.act(st, "grounds" if "ground1" in chosen else "colours", page, **chosen)
     if option.startswith("push"):
         hand.act(st, "push", "compare", push="on")
     st.unclassified = unclassified
@@ -176,7 +176,7 @@ def _long(which: str) -> tuple[Any, str]:
         st, page = pop.session(case), "compare"
         st.onepager_compare_push = True
     if which.endswith("grey"):
-        hand.act(st, "colours", page, lane1="Flight", ground1="Grey")
+        hand.act(st, "grounds", page, lane1="Flight", ground1="Grey")
     return st, page
 
 

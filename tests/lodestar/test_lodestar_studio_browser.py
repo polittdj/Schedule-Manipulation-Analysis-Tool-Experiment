@@ -262,10 +262,11 @@ def test_mutation_a_studio_that_lets_forms_post_navigates(browser: Any, tmp_path
             # ``parts`` (remove a schedule from a Timeline of several)
             # MOVED BY NAME again (LODESTAR 2.8, item 11): ``colours`` (the swimlane colours)
             # and again (item 8): ``manual`` (the items added by hand)
-            # and again (LODESTAR 2.8.1): ``push`` (Compare's "Pushed by / Why" switch)
+            # and again (LODESTAR 2.8.1): ``push`` (Compare's "Pushed by / Why" switch), and
+            # ``grounds`` (a swimlane's background, its own form: R-A192-14)
             "var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, "
             "example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, "
-            "manual: 1, push: 1 };",
+            "grounds: 1, manual: 1, push: 1 };",
             "var API = {};",
         )
     }
@@ -1489,7 +1490,7 @@ def _contrast_failures(browser: Any, view: str) -> list[str]:
         # session log's count and the logic links' count (the faint-ink mutant's element)
         page.click("#lsMenuFile > summary")
         found += _sweep(page, f"{view} file menu")
-        for ident in ("lsPaneLog", "lsPaneLinks", "lsPaneColours"):
+        for ident in ("lsPaneLog", "lsPaneLinks", "lsPaneGrounds", "lsPaneColours"):
             pane(page, ident)
             found += _sweep(page, f"{view} {ident}")
         close_panes(page)

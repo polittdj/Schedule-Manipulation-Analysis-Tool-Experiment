@@ -2,11 +2,12 @@
 
 The operator's request of 2026-12-21 (White and Grey BACKGROUNDS for a swimlane, never bar
 colours), their choice of the light grey from the pictures (2026-12-22), and lead A192's rulings
-R-A192-1 to -10:
+R-A192-1 to -10 and -14:
 
 * **One choice per swimlane**, White or Grey, or none: the tint of its own colour. ONE setting for
   both pages, keyed by the swimlane's NAME as its colour is, so it follows a merged, a continued, a
-  risk-only and a hand-made swimlane. Chosen in the colours' own form; one change is one step.
+  risk-only and a hand-made swimlane. Chosen in a pane of its own, beside the pane of
+  the bars' and milestones' colour (R-A192-14, after the operator's test 1); one change is one step.
 * **The layout carries it** in ``Lane.ground``, written to the page's JSON only where one is chosen.
 * **The record**: format 7 — a format-6 record that may also hold ``backgrounds`` and Compare's
   ``push`` switch — written ONLY when one of the two applies to the exported page. Otherwise it is
@@ -28,6 +29,7 @@ import re
 import zipfile
 from dataclasses import asdict
 from itertools import product
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -121,9 +123,9 @@ def test_a_chosen_background_is_the_lanes_and_leaves_its_colour_and_the_rest_alo
     st = example()
     assert grounds(st) == {"Flight Manifests": "", "Dallas": "", "Crew Life": ""}
     before = [ln.color for ln in onepager_deck(st, TODAY).pages[0].lanes]  # type: ignore[union-attr]
-    got = act(st, "colours", lane1="Dallas", ground1="White", lane2="Crew Life", ground2="Grey")
-    assert got.label == "Swimlane backgrounds changed"
-    assert got.toast.startswith("Swimlane backgrounds applied — on both pages")
+    got = act(st, "grounds", lane1="Dallas", ground1="White", lane2="Crew Life", ground2="Grey")
+    assert got.label == "Swimlane background colours changed"
+    assert got.toast.startswith("Swimlane background colours applied — on both pages")
     assert st.onepager_lane_grounds == (("crewlife", "Grey"), ("dallas", "White"))
     assert st.onepager_lane_colours == ()
     assert grounds(st) == {"Flight Manifests": "", "Dallas": "White", "Crew Life": "Grey"}
@@ -131,69 +133,106 @@ def test_a_chosen_background_is_the_lanes_and_leaves_its_colour_and_the_rest_alo
     assert after == before
 
 
-def test_a_colour_and_a_background_sent_together_are_one_step_and_undo_and_redo_cover_both() -> (
-    None
-):
+def test_a_colour_and_a_background_are_a_step_each_and_undo_and_redo_cover_both() -> None:
     st = example()
     steps = len(st.history.labels())
-    got = act(st, "colours", lane1="Dallas", colour1="Rose", ground1="Grey")
-    assert got.label == "Swimlane colours and backgrounds changed"
-    assert len(st.history.labels()) == steps + 1
-    assert st.history.undo(st) == got.label
+    said = [
+        act(st, "colours", lane1="Dallas", colour1="Rose").label,
+        act(st, "grounds", lane1="Dallas", ground1="Grey").label,
+    ]
+    assert said == ["Bar and milestone colours changed", "Swimlane background colours changed"]
+    assert len(st.history.labels()) == steps + 2
+    assert st.history.undo(st) == said[1]
+    assert (st.onepager_lane_colours, st.onepager_lane_grounds) == ((("dallas", 6),), ())
+    assert st.history.undo(st) == said[0]
     assert (st.onepager_lane_colours, st.onepager_lane_grounds) == ((), ())
     assert grounds(st)["Dallas"] == ""
-    assert st.history.redo(st) == got.label
+    assert [st.history.redo(st), st.history.redo(st)] == said
     assert st.onepager_lane_colours == (("dallas", 6),)
     assert st.onepager_lane_grounds == (("dallas", "Grey"),) and grounds(st)["Dallas"] == "Grey"
     # the same choice again is no step
-    assert act(st, "colours", lane1="Dallas", colour1="Rose", ground1="Grey").label is None
-    assert len(st.history.labels()) == steps + 1
+    assert act(st, "colours", lane1="Dallas", colour1="Rose").label is None
+    assert act(st, "grounds", lane1="Dallas", ground1="Grey").label is None
+    assert len(st.history.labels()) == steps + 2
 
 
 def test_a_list_not_sent_is_left_as_it_is_and_an_empty_one_is_no_choice() -> None:
     st = example()
-    act(st, "colours", lane1="Dallas", colour1="Rose", ground1="Grey")
-    act(st, "colours", lane1="Dallas", colour1="Teal")  # no ground sent: 2.8.0's own call
+    act(st, "colours", lane1="Dallas", colour1="Rose")
+    act(st, "grounds", lane1="Dallas", ground1="Grey")
+    act(st, "colours", lane1="Dallas", colour1="Teal")  # 2.8.0's own call
     assert st.onepager_lane_grounds == (("dallas", "Grey"),)
-    act(st, "colours", lane1="Dallas", ground1="White")  # no colour sent
+    act(st, "grounds", lane1="Dallas", ground1="White")
     assert st.onepager_lane_colours == (("dallas", 5),)
-    got = act(st, "colours", lane1="Dallas", colour1="Teal", ground1="")
-    assert got.label == "Swimlane backgrounds changed" and st.onepager_lane_grounds == ()
+    assert act(st, "grounds", lane1="Dallas").label is None  # no ground sent
+    assert st.onepager_lane_grounds == (("dallas", "White"),)
+    got = act(st, "grounds", lane1="Dallas", ground1="")
+    assert got.label == "Swimlane background colours changed" and st.onepager_lane_grounds == ()
     assert st.onepager_lane_colours == (("dallas", 5),)
 
 
-def test_default_clears_both_in_one_step_and_clear_keeps_both() -> None:
-    """R-A192-8: "Default" clears the colours AND the backgrounds; File ▸ Clear keeps them, as it
-    keeps the colours."""
+def test_neither_action_takes_the_others_field() -> None:
+    """R-A192-14: a background sent to ``colours``, or a colour sent to ``grounds``, is not read —
+    not taken, and not judged either."""
     st = example()
-    act(st, "colours", lane1="Dallas", colour1="Rose", ground1="Grey")
+    act(st, "grounds", lane1="Dallas", ground1="Grey")
+    for ground in ("White", "", "Black"):
+        got = act(st, "colours", lane1="Dallas", colour1="Rose", ground1=ground)
+        assert st.onepager_lane_grounds == (("dallas", "Grey"),), (ground, got)
+    for colour in ("Teal", "", "Pink"):
+        got = act(st, "grounds", lane1="Dallas", ground1="White", colour1=colour)
+        assert st.onepager_lane_colours == (("dallas", 6),), (colour, got)
+    assert st.onepager_lane_grounds == (("dallas", "White"),)
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_each_default_clears_only_its_own_in_one_step_and_clear_keeps_both(page: str) -> None:
+    """R-A192-14 (it replaces R-A192-8's one Default for both): the backgrounds' reset leaves every
+    bar's colour, the colours' reset every background, from either page; File ▸ Clear keeps both."""
+    st = example()
+    act(st, "example", "compare")
+    act(st, "colours", lane1="Dallas", colour1="Rose")
+    act(st, "grounds", lane1="Dallas", ground1="Grey")
     act(st, "clear")
     assert st.onepager is None and st.onepager_lane_grounds == (("dallas", "Grey"),)
     act(st, "example")
     assert grounds(st)["Dallas"] == "Grey"
-    got = act(st, "colours", action="default")
-    assert got.label == "Swimlane colours and backgrounds back to default"
-    assert (st.onepager_lane_colours, st.onepager_lane_grounds) == ((), ())
-    assert st.history.undo(st) == got.label
-    assert st.onepager_lane_grounds == (("dallas", "Grey"),)
+    both = ((("dallas", 6),), (("dallas", "Grey"),))
+    for action, label, left in (
+        ("grounds", "Swimlane background colours back to default", (both[0], ())),
+        ("colours", "Bar and milestone colours back to default", ((), both[1])),
+    ):
+        assert (st.onepager_lane_colours, st.onepager_lane_grounds) == both
+        steps = len(st.history.labels())
+        got = act(st, action, page, action="default")
+        assert got.label == label and got.toast.endswith("on both pages.")
+        assert (st.onepager_lane_colours, st.onepager_lane_grounds) == left
+        assert len(st.history.labels()) == steps + 1
+        assert act(st, action, page, action="default").label is None  # nothing left: no step
+        assert st.history.undo(st) == got.label
 
 
 @pytest.mark.parametrize(
     ("params", "said"),
     [
         (
-            {"lane1": "Dallas", "colour1": "Rose", "ground1": "Black"},
-            "“Black” is not one of the swimlane backgrounds: White, Grey. Nothing changed.",
+            {"lane1": "Dallas", "ground1": "Black"},
+            "“Black” is not one of the swimlane background colours: White, Grey. Nothing changed.",
         ),
-        # the first swimlane is good, the second is not: NOTHING is taken, its colour neither
+        # the first swimlane is good, the second is not: NOTHING is taken
         (
-            {"lane1": "Dallas", "colour1": "Rose", "ground1": "White", "lane2": "Crew Life",
-             "colour2": "Teal", "ground2": "grey"},
-            "“grey” is not one of the swimlane backgrounds: White, Grey. Nothing changed.",
+            {"lane1": "Dallas", "ground1": "White", "lane2": "Crew Life", "ground2": "grey"},
+            "“grey” is not one of the swimlane background colours: White, Grey. Nothing changed.",
         ),
         (
             {"lane1": "Nowhere", "ground1": "White"},
             "The swimlane “Nowhere” is not on this slide. Nothing changed.",
+        ),
+        ({}, "Choose a background colour for a swimlane. Nothing changed."),
+        (
+            {"action": "paint", "lane1": "Dallas", "ground1": "White"},
+            "Say whether to apply the swimlane background colours or go back to the defaults. "
+            "Nothing changed.",
         ),
     ],
 )  # fmt: skip
@@ -201,9 +240,9 @@ def test_a_refused_background_changes_nothing_and_says_why(
     params: dict[str, str], said: str
 ) -> None:
     st = example()
-    act(st, "colours", lane1="Flight Manifests", ground1="Grey")
+    act(st, "grounds", lane1="Flight Manifests", ground1="Grey")
     steps = len(st.history.labels())
-    got = act(st, "colours", **params)
+    got = act(st, "grounds", **params)
     assert (got.label, got.toast, got.status) == (None, said, "warn")
     assert st.onepager_lane_grounds == (("flightmanifests", "Grey"),)
     assert st.onepager_lane_colours == () and len(st.history.labels()) == steps
@@ -216,7 +255,7 @@ def test_a_background_follows_its_swimlane_by_name_onto_a_reordered_list_and_the
     None
 ):
     st = example()
-    act(st, "colours", lane1="crew  LIFE", ground1="White")
+    act(st, "grounds", lane1="crew  LIFE", ground1="White")
     first = tuple(r for r in TEMPLATE_ROWS if r[0] == "Crew Life")
     rest = tuple(r for r in TEMPLATE_ROWS if r[0] != "Crew Life")
     oa.load_list(st, "reordered.xlsx", la._workbook(first + rest), max_bytes=20 << 20)
@@ -224,9 +263,9 @@ def test_a_background_follows_its_swimlane_by_name_onto_a_reordered_list_and_the
     act(st, "example", "compare")
     assert grounds(st, "compare")["Crew Life"] == "White"
     # ...and a change of it is drawn: a deck is never served from the cache for another choice
-    act(st, "colours", "compare", lane1="Crew Life", ground1="Grey")
+    act(st, "grounds", "compare", lane1="Crew Life", ground1="Grey")
     assert grounds(st, "compare")["Crew Life"] == "Grey"
-    act(st, "colours", "compare", lane1="Crew Life", ground1="White")
+    act(st, "grounds", "compare", lane1="Crew Life", ground1="White")
     # the old one-page seams of both pages read the same choice
     lay, cmp_lay = onepager_layout(st, TODAY), onepager_compare_layout(st, TODAY)
     assert lay is not None and cmp_lay is not None
@@ -238,7 +277,7 @@ def test_a_background_follows_its_swimlane_by_name_onto_a_reordered_list_and_the
 def test_a_continued_swimlane_keeps_its_background_on_every_slide(page: str) -> None:
     """One swimlane over three slides: named "Flight", then "Flight (continued)" — Grey on all."""
     st = dx._cap() if page == "timeline" else dx._cap_pair()
-    act(st, "colours", page, lane1="Flight", ground1="Grey")
+    act(st, "grounds", page, lane1="Flight", ground1="Grey")
     deck = (onepager_deck if page == "timeline" else onepager_compare_deck)(st, TODAY)
     assert deck is not None and len(deck.pages) == 3
     seen = [(ln.name, ln.ground) for p in deck.pages for ln in p.lanes]
@@ -268,7 +307,7 @@ def test_a_merged_a_risk_only_and_a_hand_made_swimlane_take_their_background() -
     ]
     st = example()
     hand.add(st, newlane="Extra")
-    assert act(st, "colours", lane1="Extra", ground1="Grey").label
+    assert act(st, "grounds", lane1="Extra", ground1="Grey").label
     assert grounds(st)["Extra"] == "Grey"
 
 
@@ -291,7 +330,7 @@ def test_a_slide_with_no_background_chosen_writes_no_new_key() -> None:
         lay = seam(st, TODAY)
         assert lay is not None and all("ground" in ln for ln in asdict(lay)["lanes"])
         assert not any("ground" in ln for ln in as_json(lay)["lanes"])  # type: ignore[arg-type]
-    act(st, "colours", lane1="Dallas", ground1="Grey")
+    act(st, "grounds", lane1="Dallas", ground1="Grey")
     for seam, as_json in (
         (onepager_layout, op.layout_json),
         (onepager_compare_layout, compare_layout_json),
@@ -305,31 +344,140 @@ def test_a_slide_with_no_background_chosen_writes_no_new_key() -> None:
 # ── the plain form ────────────────────────────────────────────────────────────────────────────
 
 
+#: The two panes (typed, R-A192-14): the pane, the form, the action and its field; the title — its
+#: Format entry and its aria-label too —, the line under it, the heading row, the reset, and the
+#: choices after which "no choice" stands first.
+LINES = {
+    "grounds": (
+        "The colour behind each swimlane, on both pages and in every export. Its bars and "
+        "milestones do not change."
+    ),
+    "colours": (
+        "The colour of each swimlane&#x27;s bars and milestones, and of its left edge, on both "
+        "pages and in every export. A swimlane&#x27;s light tint follows it."
+    ),
+}
+TWO_PANES = {
+    "grounds": ("lsPaneGrounds", "lsGrounds", "ground", "Swimlane background colour",
+                ("Swimlane", "Background colour"), "Default background colours",
+                ("White", "Grey")),
+    "colours": ("lsPaneColours", "lsColours", "colour", "Bar and milestone colour",
+                ("Swimlane", "Bar and milestone colour"), "Default bar and milestone colours",
+                ("Blue", "Orange", "Green", "Purple", "Gold", "Teal", "Rose", "Olive", "Steel",
+                 "Brown")),
+}  # fmt: skip
+#: ...and what each list says where nothing is chosen, swimlane by swimlane.
+NO_CHOICE = {
+    "grounds": ("Light tint of its bar colour",) * 3,
+    "colours": ("Default (Blue)", "Default (Orange)", "Default (Green)"),
+}
+LANES = ("Flight Manifests", "Dallas", "Crew Life")
+
+
 @pytest.mark.parametrize("page", ["timeline", "compare"])
-def test_the_colours_form_offers_one_background_list_per_swimlane(page: str) -> None:
-    """Beside each swimlane's colour, in the SAME form (``#lsColours``): ``#lsGround{n}``, a list
-    of the swimlane's own tint, White and Grey, the chosen one selected, named for a screen reader
-    by its swimlane."""
+@pytest.mark.parametrize("action", ["grounds", "colours"])
+def test_each_pane_is_one_heading_row_and_one_named_list_per_swimlane(
+    page: str, action: str
+) -> None:
+    """The operator's test 1, line 2: "Just list the Swimlane name and Background color … Its
+    repetitive." So each of the two things has a pane of its own, named for what it colours: its
+    title, one line, ONE heading row, then a row per swimlane — its name, the REAL label of its one
+    list (``for`` / ``id``: what a screen reader says) — and no other label, nothing repeated on a
+    row; its own Apply and its own reset."""
+    pane, ident, field, title, heads, reset, names = TWO_PANES[action]
     st = example()
     act(st, "example", "compare")
-    act(st, "colours", lane1="Dallas", ground1="Grey")
+    act(st, "grounds", lane1="Dallas", ground1="Grey")
+    act(st, "colours", lane1="Dallas", colour1="Rose")
     model = getattr(lodestar_studio, f"{page}_model")(st, TODAY, TODAY)
     bar = lodestar_studio.bar_region(st, model, st.history)
-    form = bar[bar.index("id=lsColours>") :]
-    form = form[: form.index("</form>")]
-    for n, name in enumerate(("Flight Manifests", "Dallas", "Crew Life"), start=1):
-        start = form.index(f'<select name="ground{n}" id=lsGround{n} ')
+    entry = f'<a class=ls-menu-item href="#{pane}" data-ls-pane={pane}>{title}…</a>'
+    assert bar.count(entry) == 1
+    assert bar.count(f'<div class=ls-pane id={pane} role=region aria-label="{title}">') == 1
+    whole = bar[bar.index(f"id={pane} ") :]
+    whole = whole[: whole.index("</form></section></div>")]
+    assert whole.count("<form ") == 1 and f"<div class=ls-kicker>{title}</div>" in whole
+    base = "/onepager" if page == "timeline" else "/onepager-compare"
+    form = whole[whole.index("<form ") :]
+    assert (
+        form.startswith(f'<form action="{base}/{action}" method=post ') and f"id={ident}>" in form
+    )
+    assert f"<div class=ls-fine>{LINES[action]}</div>" in form
+    # ONE heading row, before every swimlane, its words nowhere else in the form
+    head = f"<div class=ls-lanes-head><span>{heads[0]}</span><span>{heads[1]}</span></div>"
+    assert form.count("ls-lanes-head") == form.count(head) == 1
+    assert form.index(head) < form.index("<input type=hidden name=lane1 ")
+    assert form.count(f">{heads[1]}<") == 1
+    # a row per swimlane: its name whole in a hidden field, ONE label — the name — and ONE list
+    labels = re.findall(r"<label [^>]*for=(\w+)>(.*?)</label>", form)
+    assert labels == [(f"ls{field.capitalize()}{n}", x) for n, x in enumerate(LANES, start=1)]
+    assert form.count("<label") == form.count("<select") == len(LANES)
+    assert "aria-label" not in form
+    for n, name in enumerate(LANES, start=1):
+        assert f'<input type=hidden name=lane{n} value="{name}">' in form
+        start = form.index(f'<select name="{field}{n}" id=ls{field.capitalize()}{n} ')
         select = form[start : form.index("</select>", start)]
-        assert f'aria-label="{name} — background"' in select and "data-ls-auto" in select
-        chosen = "Grey" if name == "Dallas" else ""
-        for value, label in (
-            ("", "Swimlane&#x27;s own tint"),
-            ("White", "White"),
-            ("Grey", "Grey"),
-        ):
-            mark = " selected" if value == chosen else ""
-            assert f'<option value="{value}"{mark}>{label}</option>' in select, (name, value)
-    assert server_mod._landing("colours", page, {}) == "#lsColours"
+        assert "data-ls-auto" in select
+        chosen = {"grounds": "Grey", "colours": "Rose"}[action] if name == "Dallas" else ""
+        want = [("", NO_CHOICE[action][n - 1]), *((x, x) for x in names)]
+        assert re.findall(r'<option value="([^"]*)"(?: selected)?>([^<]*)<', select) == want
+        assert re.findall(r'<option value="([^"]*)" selected>', select) == [chosen]
+    # its own buttons: Apply (no script) and the reset that names what it clears
+    assert "name=action value=apply data-ls-nojs" in form and form.count("value=default") == 1
+    assert form.count(f">{reset}<") == 1 and form.count("<button") == 2
+    # the 303 lands on the form that was used
+    assert server_mod._FORM_ROUTES[f"{base}/{action}"] == (action, page)
+    assert server_mod._landing(action, page, {}) == f"#{ident}"
+
+
+def test_the_two_entries_stand_in_the_ruled_order_and_neither_shows_with_no_swimlane() -> None:
+    for page in ("timeline", "compare"):
+        for st, want in ((example(), True), (LodestarState(), False)):
+            if want:
+                act(st, "example", "compare")
+            model = getattr(lodestar_studio, f"{page}_model")(st, TODAY, TODAY)
+            bar = lodestar_studio.bar_region(st, model, st.history)
+            seen = re.findall(r'href="#(lsPane(?:Grounds|Colours))"', bar)
+            assert seen == (["lsPaneGrounds", "lsPaneColours"] if want else []), page
+            assert re.findall(r"<div class=ls-pane id=(lsPane(?:Grounds|Colours)) ", bar) == seen
+
+
+def test_the_two_names_are_the_same_wherever_a_user_reads_them() -> None:
+    """R-A192-14: the menu, the pane, the command palette, the toast, the log and the restore say
+    "Swimlane background colour" of the one and "Bar and milestone colour" of the other — and
+    nothing of LODESTAR says "Swimlane colours" or "own tint" of either any more."""
+    st = example()
+    said = [
+        act(st, "grounds", lane1="Dallas", ground1="Grey"),
+        act(st, "colours", lane1="Dallas", colour1="Rose"),
+    ]
+    whats = ("Swimlane background colours", "Bar and milestone colours")
+    assert [s.toast for s in said] == [
+        f"{what} applied — on both pages, and in every PowerPoint and PDF." for what in whats
+    ]
+    assert list(st.history.labels()[:2]) == [f"{what} changed" for what in reversed(whats)]
+    _back, got = _restore(_exports(st)["pdf"], "pdf")
+    for what in whats:
+        assert f" The file's {what[0].lower()}{what[1:]} were applied (1)." in got.toast
+    _back, got = _restore(_exports(example())["pdf"], "pdf", st)
+    assert got.toast.endswith(sp.COLOURS_DEFAULT + sp.GROUNDS_DEFAULT)
+    root = Path(lodestar_studio.__file__).parents[1]
+    script = (root / "web/static/lodestar_studio.js").read_text(encoding="utf-8")
+    for label in (
+        *(f"{TWO_PANES[a][3]}…" for a in TWO_PANES),
+        *(TWO_PANES[a][5] for a in TWO_PANES),
+    ):
+        assert script.count(f'{{ label: "{label}", hint: "Format"') == 1, label
+    # the page and the script a browser is served, whole: neither old name is in them
+    page = lodestar_studio.bar_region(
+        st, lodestar_studio.timeline_model(st, TODAY, TODAY), st.history
+    )
+    old = re.compile(r"swimlane colours|own tint|colours and backgrounds", re.I)
+    sentences = (sp.COLOURS_RESTORED, sp.COLOURS_DEFAULT, sp.GROUNDS_RESTORED, sp.GROUNDS_DEFAULT)
+    for text in (page, script, *sentences):
+        assert old.search(text) is None, old.search(text)
+    words = [v for k, v in vars(la).items() if isinstance(v, str) and k.startswith("_")]
+    assert len(words) > 20 and not [w for w in words if old.search(w)]
 
 
 # ── the record: format 7 only when used ───────────────────────────────────────────────────────
@@ -394,7 +542,7 @@ def test_format_7_is_a_background_beside_what_the_record_was(base: int, what: st
     st = based_on(base)
     lane = dress(st, what)
     was = _rec(st)
-    act(st, "colours", lane1=lane, ground1="White")
+    act(st, "grounds", lane1=lane, ground1="White")
     rec = _rec(st)
     assert (rec["format"], rec["base"]) == (7, base)
     assert rec["backgrounds"] == [[lane, "White"]] and "push" not in rec
@@ -429,7 +577,7 @@ def test_format_7_round_trips_on_every_carrier(base: int, what: str, kind: str) 
     gone and no word of it. (RED, one at a time, with ``is_extended`` answering 6 alone.)"""
     st = based_on(base)
     lane = dress(st, what)
-    act(st, "colours", lane1=lane, ground1="Grey")
+    act(st, "grounds", lane1=lane, ground1="Grey")
     data, ctype = carried(_exports(st), kind)
     back, got = _restore(data, ctype)
     assert got.label == f"Restored from export.{ctype}", got.toast
@@ -437,7 +585,7 @@ def test_format_7_round_trips_on_every_carrier(base: int, what: str, kind: str) 
     assert back.onepager_lane_colours == st.onepager_lane_colours
     assert back.onepager_manual == st.onepager_manual
     assert back.onepager_manual_mark == st.onepager_manual_mark
-    assert " The file's swimlane backgrounds were applied (1)." in got.toast
+    assert " The file's swimlane background colours were applied (1)." in got.toast
     assert grounds(back)[lane] == "Grey"
     assert back.onepager is not None and st.onepager is not None
     names = sorted(it.name for it in back.onepager.items)
@@ -450,7 +598,8 @@ def test_format_7_round_trips_on_every_carrier(base: int, what: str, kind: str) 
 def test_a_compare_of_two_lists_carries_its_backgrounds(kind: str) -> None:
     st = LodestarState()
     act(st, "example", "compare")
-    act(st, "colours", "compare", lane1="Dallas", ground1="White", colour1="Teal")
+    act(st, "colours", "compare", lane1="Dallas", colour1="Teal")
+    act(st, "grounds", "compare", lane1="Dallas", ground1="White")
     rec = _rec(st, "compare")
     assert (rec["format"], rec["base"]) == (7, 2)
     data, ctype = carried(compare_exports(st), kind)
@@ -474,7 +623,8 @@ def test_a_long_swimlane_name_keeps_its_background_and_its_colour(kind: str) -> 
     book = render_xlsx(TableSet("x", (Table("Sheet1", head, rows),)))
     st = LodestarState()
     oa.load_list(st, "long.xlsx", book, max_bytes=1 << 20)
-    act(st, "colours", lane1=long, colour1="Rose", ground1="Grey", lane2=other, ground2="White")
+    act(st, "colours", lane1=long, colour1="Rose")
+    act(st, "grounds", lane1=long, ground1="Grey", lane2=other, ground2="White")
     data, ctype = carried(_exports(st), kind)
     back, got = _restore(data, ctype)
     assert got.label == f"Restored from export.{ctype}", got.toast
@@ -496,7 +646,7 @@ def test_the_push_switch_round_trips_on_every_carrier(kind: str, ground: str) ->
     st.onepager_compare_push = True
     if ground:
         lane = onepager_compare_deck(st, TODAY).pages[0].lanes[0].name  # type: ignore[union-attr]
-        act(st, "colours", "compare", lane1=lane, ground1=ground)
+        act(st, "grounds", "compare", lane1=lane, ground1=ground)
     rec = _rec(st, "compare")
     assert (rec["format"], rec["base"], rec["push"]) == (7, 4, True)
     assert ("backgrounds" in rec) == bool(ground)
@@ -536,13 +686,13 @@ def test_a_restore_puts_the_files_backgrounds_on_its_own_swimlanes_only() -> Non
     """R-A192-8, the colours' own rule: a swimlane of the restored page takes the file's choice or
     none; a choice for a swimlane of the other page is kept; the sentence says what was done."""
     st = example()
-    act(st, "colours", lane1="Dallas", ground1="White")
+    act(st, "grounds", lane1="Dallas", ground1="White")
     into = LodestarState(
         onepager_lane_grounds=(("crewlife", "Grey"), ("dallas", "Grey"), ("elsewhere", "White"))
     )
     back, got = _restore(_exports(st)["xlsx"], "xlsx", into)
     assert back.onepager_lane_grounds == (("dallas", "White"), ("elsewhere", "White"))
-    assert got.toast.endswith(" The file's swimlane backgrounds were applied (1).")
+    assert got.toast.endswith(" The file's swimlane background colours were applied (1).")
     # a file with none — every file of 2.8.0 — puts this slide's swimlanes back to their tint
     plain = _exports(example())["xlsx"]
     into = LodestarState(onepager_lane_grounds=(("dallas", "Grey"), ("elsewhere", "White")))
@@ -581,7 +731,7 @@ def test_a_format_7_record_over_the_cap_is_refused_at_export(
     with ``base_format`` knowing 6 alone the guard was off for a format-7 record.)"""
     st = based_on(base)
     lane = dress(st, "both")
-    act(st, "colours", lane1=lane, ground1="White")
+    act(st, "grounds", lane1=lane, ground1="White")
     payload = sp.build_payload(st, "timeline", program=GEN)
     assert payload["lodestar"]["format"] == 7 and sp.export_refusal(payload) == ""
     monkeypatch.setattr(sp, "MAX_PAYLOAD_BYTES", len(sp.payload_bytes(payload)) - 1)
@@ -611,7 +761,7 @@ def test_lodestar_2_8_0_refuses_a_format_7_record_by_name(
     """A SIMULATION of 2.8.0's reader — this tree's with 2.8.0's formats — says the sentence the
     released archive was measured to say (above)."""
     st = example()
-    act(st, "colours", lane1="Dallas", ground1="White")
+    act(st, "grounds", lane1="Dallas", ground1="White")
     data = _exports(st)[kind]
     monkeypatch.setattr(sp, "FORMATS", (1, 2, 4, 5, 6))
     back, got = _restore(data, kind)
@@ -622,7 +772,7 @@ def test_lodestar_2_8_0_refuses_a_format_7_record_by_name(
 def _stripped_with(change: dict[str, Any]) -> bytes:
     """A format-7 deck without its record, its Title's settings changed."""
     st = example()
-    act(st, "colours", lane1="Dallas", ground1="White")
+    act(st, "grounds", lane1="Dallas", ground1="White")
     raw = oa._record(st, "onepager", GEN)
     assert not isinstance(raw, str)
     settings = {**raw[1], **change}
@@ -687,7 +837,7 @@ def _title(deck: bytes, change: dict[str, Any], drop: tuple[str, ...] = ()) -> b
 def _two_lists() -> LodestarState:
     st = LodestarState()
     act(st, "example", "compare")
-    act(st, "colours", "compare", lane1="Dallas", ground1="Grey")
+    act(st, "grounds", "compare", lane1="Dallas", ground1="Grey")
     return st
 
 
@@ -695,7 +845,7 @@ def _two_schedules() -> LodestarState:
     st = pushed._pair()
     st.onepager_compare_push = True
     lane = onepager_compare_deck(st, TODAY).pages[0].lanes[0].name  # type: ignore[union-attr]
-    act(st, "colours", "compare", lane1=lane, ground1="Grey")
+    act(st, "grounds", "compare", lane1=lane, ground1="Grey")
     return st
 
 
@@ -741,7 +891,7 @@ def test_a_timeline_decks_title_is_held_to_them_too() -> None:
     Timeline."""
     st = example()
     lane = onepager_deck(st, TODAY).pages[0].lanes[0].name  # type: ignore[union-attr]
-    act(st, "colours", lane1=lane, ground1="Grey")
+    act(st, "grounds", lane1=lane, ground1="Grey")
     deck = _exports(st)["pptx"]
     back, got = _restore(_title(deck, {"backgrounds": []}), "pptx", example())
     assert got.label is None and "carries nothing only format 7 carries" in got.toast
@@ -755,7 +905,8 @@ def _compare_rec(change: dict[str, Any], drop: tuple[str, ...] = ()) -> dict[str
     st = pushed._pair()
     st.onepager_compare_push = True
     lane = onepager_compare_deck(st, TODAY).pages[0].lanes[0].name  # type: ignore[union-attr]
-    act(st, "colours", "compare", lane1=lane, ground1="Grey", colour1="Rose")
+    act(st, "colours", "compare", lane1=lane, colour1="Rose")
+    act(st, "grounds", "compare", lane1=lane, ground1="Grey")
     rec = {**_rec(st, "compare"), **change}
     return {k: v for k, v in rec.items() if k not in drop}
 

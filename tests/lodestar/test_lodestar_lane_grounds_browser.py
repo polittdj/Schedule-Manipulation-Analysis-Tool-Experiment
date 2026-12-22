@@ -14,6 +14,7 @@ import html
 import json
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import pytest
@@ -92,12 +93,15 @@ def _choose(port: int, page: str, grounds: list[str]) -> None:
     """The backgrounds chosen on the plain form, as with scripting off (a 303 on the form)."""
     base = "/onepager-compare" if page == "compare" else "/onepager"
     served = request(port, "GET", base).body.decode("utf-8")
-    names = re.findall(r'<input type=hidden name=lane\d+ value="([^"]*)">', served)
+    pane = served[served.index("id=lsGrounds>") :]
+    names = re.findall(
+        r'<input type=hidden name=lane\d+ value="([^"]*)">', pane[: pane.index("</form>")]
+    )
     fields = {"action": "apply"}
     for n, (name, ground) in enumerate(zip(names, grounds, strict=True), start=1):
-        fields |= {f"lane{n}": html.unescape(name), f"colour{n}": "", f"ground{n}": ground}
-    got = form(port, base + "/colours", fields)
-    assert got.status == 303 and got.headers["location"] == base + "#lsColours", got.status
+        fields |= {f"lane{n}": html.unescape(name), f"ground{n}": ground}
+    got = form(port, base + "/grounds", fields)
+    assert got.status == 303 and got.headers["location"] == base + "#lsGrounds", got.status
 
 
 def _wrong(got: dict[str, Any], img: Png, view: str, grounds: list[str]) -> list[str]:
@@ -243,51 +247,238 @@ def test_mutation_a_surface_left_in_its_tint_is_named(
     assert any(named in w for w in wrong), wrong
 
 
-# ── the form, driven ──────────────────────────────────────────────────────────────────────────
+# ── the two panes, driven (R-A192-14) ──────────────────────────────────────────────────────────
+
+#: Each pane (typed): its Format entry, its form and list, what is chosen, the layout's word for it
+#: on swimlane 2, the step's name, its reset and what the reset's step is called.
+DRIVEN = {
+    "grounds": ("Swimlane background colour…", "lsPaneGrounds", "lsGrounds", "lsGround", "Grey",
+                "Swimlane background colours changed", "Default background colours",
+                "Swimlane background colours back to default"),
+    "colours": ("Bar and milestone colour…", "lsPaneColours", "lsColours", "lsColour", "Rose",
+                "Bar and milestone colours changed", "Default bar and milestone colours",
+                "Bar and milestone colours back to default"),
+}  # fmt: skip
+_LANE2 = """() => { const ln = LSStudio.state().layout.lanes[1];
+  return [ln.ground || '', ln.color]; }"""
+_PATH = {"timeline": "/onepager", "compare": "/onepager-compare"}
 
 
-def test_a_choice_commits_at_once_with_scripting_on_and_with_apply_with_it_off(
-    browser: Any,
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_with_scripting_on_a_choice_in_either_pane_commits_at_once_and_its_reset_is_its_own(
+    browser: Any, page: str
 ) -> None:
-    """The list beside each colour (``#lsGround{n}``): with scripting on a pointer's choice repaints
-    the slide at once, one step of the log, and Undo takes it back; with it off, Apply posts it and
-    lands on the form. The Format menu's entry names it."""
-    with _server("timeline") as port:
-        url = f"http://127.0.0.1:{port}/onepager"
+    """Format's two entries, one after the other: a pointer's choice repaints the slide at once,
+    one step of the log, the toast names it and the pane stays open; the other thing does not
+    move. Each reset puts back its own alone, and Undo gives it back."""
+    with _server(page) as port:
         ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
         ctx.add_init_script(
             "try { sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
         )
         tab = ctx.new_page()
         try:
-            tab.goto(url)
+            tab.goto(f"http://127.0.0.1:{port}{_PATH[page]}")
             tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
-            tab.click("summary:has-text('Format')")
-            tab.click("text=Swimlane colours and backgrounds…")
-            tab.wait_for_selector("#lsGround2", state="visible")
-            tab.click("#lsGround2")  # the pointer's: a change then commits at once
-            tab.select_option("#lsGround2", "Grey")
-            tab.wait_for_function("() => LSStudio.state().layout.lanes[1].ground === 'Grey'")
-            assert tab.input_value("#lsGround2") == "Grey"
-            label = tab.evaluate("() => LSStudio.state().undoLabel")
-            assert label == "Swimlane backgrounds changed", label
-            tab.evaluate("() => document.getElementById('lsUndo').click()")
-            tab.wait_for_function("() => !LSStudio.state().layout.lanes[1].ground")
+            first = tab.evaluate(_LANE2)
+            seen = [first]
+            for entry, pane, _form, sel, choice, label, _reset, _back in DRIVEN.values():
+                tab.click("#lsMenuFormat > summary")
+                tab.click(f"text={entry}")
+                tab.wait_for_selector(f"#{pane}", state="visible")
+                tab.click(f"#{sel}2")  # the pointer's: a change then commits at once
+                tab.select_option(f"#{sel}2", choice)
+                tab.wait_for_function("l => LSStudio.state().undoLabel === l", arg=label)
+                assert tab.input_value(f"#{sel}2") == choice and tab.is_visible(f"#{pane}")
+                what = label.removesuffix(" changed")
+                assert f"{what} applied — on both pages" in tab.inner_text("#lsToasts")
+                seen.append(tab.evaluate(_LANE2))
+                tab.keyboard.press("Escape")
+                tab.keyboard.press("Escape")
+            assert seen == [first, ["Grey", first[1]], ["Grey", 6]] and first[0] == ""
+            both = seen[-1]
+            for (_e, pane, form_id, *_r, reset, back), left in zip(
+                DRIVEN.values(), (["", 6], ["Grey", first[1]]), strict=True
+            ):
+                tab.evaluate(f"() => {{ location.hash = '{pane}'; }}")
+                assert tab.inner_text(f"#{form_id} button[value=default]").strip() == reset
+                tab.click(f"#{form_id} button[value=default]")
+                tab.wait_for_function("l => LSStudio.state().undoLabel === l", arg=back)
+                assert tab.evaluate(_LANE2) == left
+                tab.evaluate("() => document.getElementById('lsUndo').click()")
+                tab.wait_for_function("l => LSStudio.state().undoLabel !== l", arg=back)
+                assert tab.evaluate(_LANE2) == both
         finally:
             ctx.close()
+
+
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_with_scripting_off_apply_and_default_post_and_land_on_the_pane_that_was_used(
+    browser: Any, page: str
+) -> None:
+    """Both panes with no script at all: a choice, Apply — the 303 lands on the form that was used
+    and only its pane is shown, the other's choice untouched —, then its own Default."""
+    with _server(page) as port:
         ctx = browser.new_context(
             viewport={"width": 1440, "height": 900}, java_script_enabled=False
         )
         tab = ctx.new_page()
+        url = f"http://127.0.0.1:{port}{_PATH[page]}"
         try:
-            tab.goto(url + "#lsPaneColours")
-            tab.select_option("#lsGround1", "White")
-            tab.click("#lsColours button[value=apply]")
-            assert tab.url.endswith("/onepager#lsColours")
-            assert tab.input_value("#lsGround1") == "White"
-            page_state = re.search(r'<script[^>]*id="?lsState"?[^>]*>(.*?)</script>', tab.content())
-            if page_state:  # the served page's own state says the same
-                lanes = json.loads(page_state.group(1))["layout"]["lanes"]
-                assert lanes[0]["ground"] == "White"
+            for name, (entry, pane, form_id, sel, choice, *_r) in DRIVEN.items():
+                other = next(d for k, d in DRIVEN.items() if k != name)
+                tab.goto(url)
+                tab.click("#lsMenuFormat > summary")
+                tab.click(f"text={entry}")
+                assert tab.is_visible(f"#{pane}") and not tab.is_visible(f"#{other[1]}")
+                tab.select_option(f"#{sel}1", choice)
+                tab.click(f"#{form_id} button[value=apply]")
+                assert tab.url == f"{url}#{form_id}"
+                assert tab.input_value(f"#{sel}1") == choice
+                assert tab.is_visible(f"#{pane}") and not tab.is_visible(f"#{other[1]}")
+            # the served page's own state says the same
+            served = re.search(r'<script[^>]*id="?lsState"?[^>]*>(.*?)</script>', tab.content())
+            if served:
+                lanes = json.loads(served.group(1))["layout"]["lanes"]
+                assert lanes[0]["ground"] == "Grey" and lanes[0]["color"] == 6
+            assert tab.input_value("#lsGround1") == "Grey"
+            tab.click("#lsColours button[value=default]")
+            assert tab.url == url + "#lsColours"
+            assert (tab.input_value("#lsGround1"), tab.input_value("#lsColour1")) == ("Grey", "")
+            tab.goto(url + "#lsPaneGrounds")
+            tab.click("#lsGrounds button[value=default]")
+            assert tab.url == url + "#lsGrounds"
+            assert (tab.input_value("#lsGround1"), tab.input_value("#lsColour1")) == ("", "")
         finally:
             ctx.close()
+
+
+@pytest.mark.parametrize("scripting", [True, False], ids=["script", "no-script"])
+def test_a_screen_reader_hears_the_swimlane_and_what_is_chosen(
+    browser: Any, scripting: bool
+) -> None:
+    """The browser's own accessibility tree of each pane: one combobox per swimlane, named by the
+    swimlane ALONE, its value the choice in words."""
+    with _server("timeline") as port:
+        _choose(port, "timeline", ["", "Grey"])
+        ctx = browser.new_context(
+            viewport={"width": 1440, "height": 900}, java_script_enabled=scripting
+        )
+        tab = ctx.new_page()
+        try:
+            tab.goto(f"http://127.0.0.1:{port}/onepager")
+            names = tab.eval_on_selector_all(
+                "#lsGrounds input[type=hidden]", "ns => ns.map(n => n.value)"
+            )
+            assert len(names) == 2
+            for pane, title, said in (
+                ("lsPaneGrounds", "Swimlane background colour",
+                 ["Light tint of its bar colour", "Grey"]),
+                ("lsPaneColours", "Bar and milestone colour",
+                 ["Default (Blue)", "Default (Orange)"]),
+            ):  # fmt: skip
+                tab.goto(f"http://127.0.0.1:{port}/onepager#{pane}")
+                region = tab.get_by_role("region", name=title, exact=True)
+                assert region.is_visible() and region.get_by_role("combobox").count() == 2
+                for name, words in zip(names, said, strict=True):
+                    box = region.get_by_role("combobox", name=name, exact=True)
+                    assert box.count() == 1, (pane, name)
+                    chosen = box.evaluate("s => s.selectedOptions[0].textContent")
+                    assert chosen == words, (pane, name)
+        finally:
+            ctx.close()
+
+
+#: A row's geometry: each row's name and list side by side, in line with the heading's two words,
+#: inside the pane, and the longest choice whole in its list. ``[]`` is the answer wanted.
+_ROWS = """(pane) => {
+  const p = document.getElementById(pane), out = [], box = e => e.getBoundingClientRect();
+  const text = e => { const r = document.createRange(); r.selectNodeContents(e); return box(r); };
+  const [h1, h2] = p.querySelectorAll('.ls-lanes-head > span'), edge = box(p);
+  if (p.scrollWidth > p.clientWidth) out.push('the pane scrolls sideways');
+  if (Math.abs(box(h1).top - box(h2).top) > 8) out.push('the heading row is broken');
+  const pen = document.createElement('canvas').getContext('2d');
+  const rows = [...p.querySelectorAll('.aismat-field')];
+  rows.forEach((row, i) => {
+    const label = row.querySelector('label'), sel = row.querySelector('select');
+    const a = text(label), b = box(sel), cs = getComputedStyle(sel);
+    if (a.right > b.left || a.bottom < b.top || a.top > b.bottom)
+      out.push(i + ': not side by side');
+    if (Math.abs(a.left - box(h1).left) > 1 || Math.abs(b.left - box(h2).left) > 1)
+      out.push(i + ': not under its heading');
+    if (b.right > edge.right || a.left < edge.left) out.push(i + ': out of the pane');
+    if (i && a.top < box(rows[i - 1]).bottom) out.push(i + ': over the row before it');
+    pen.font = cs.font;
+    const room = sel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    for (const o of sel.options) if (pen.measureText(o.text).width > room)
+      out.push(i + ': "' + o.text + '" is cut');
+  });
+  return out; }"""
+_LONG = "Integrated avionics, guidance and navigation verification with the vehicle systems teams 1"
+
+
+def _long_names(sheet: Any = None) -> Any:
+    """A Timeline of three swimlanes: a short name, one of 90 characters, and 90 with no space."""
+    from test_lodestar_header_browser import _studio
+
+    from schedule_forensics.web import lodestar_actions as la
+    from schedule_forensics.web import onepager_actions as oa
+    from schedule_forensics.web.onepager import TEMPLATE_ROWS
+
+    names = {"Dallas": _LONG, "Crew Life": "W" * 90}
+    book = la._workbook(tuple((names.get(r[0], r[0]), *r[1:]) for r in TEMPLATE_ROWS))
+
+    @contextmanager
+    def held() -> Iterator[int]:
+        with _studio(sheet) as (st, port):
+            oa.load_list(st, "long.xlsx", book, max_bytes=20 << 20)
+            yield port
+
+    return held()
+
+
+def _broken_rows(browser: Any, scripting: bool, sheet: Any = None) -> dict[tuple[str, int], Any]:
+    wrong: dict[tuple[str, int], Any] = {}
+    with _long_names(sheet) as port:
+        ctx = browser.new_context(
+            viewport={"width": 1440, "height": 900}, java_script_enabled=scripting
+        )
+        tab = ctx.new_page()
+        try:
+            for pane in ("lsPaneGrounds", "lsPaneColours"):
+                tab.goto(f"http://127.0.0.1:{port}/onepager")
+                if scripting:
+                    tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout")
+                tab.goto(f"http://127.0.0.1:{port}/onepager#{pane}")
+                tab.wait_for_selector(f"#{pane}", state="visible")
+                assert tab.locator(f"#{pane} .aismat-field").count() == 3
+                for width in (1440, 1000, 580, 360):
+                    tab.set_viewport_size({"width": width, "height": 720})
+                    if got := tab.evaluate(_ROWS, pane):
+                        wrong[(pane, width)] = got
+        finally:
+            ctx.close()
+    return wrong
+
+
+@pytest.mark.parametrize("scripting", [True, False], ids=["script", "no-script"])
+def test_a_90_character_name_and_a_360_px_window_do_not_break_a_row(
+    browser: Any, scripting: bool
+) -> None:
+    assert len(_LONG) == 90
+    assert _broken_rows(browser, scripting) == {}
+
+
+@pytest.mark.parametrize(
+    ("rule", "named"),
+    [
+        (".ls-lanes>.aismat-field{display:flex}", "not side by side"),
+        (".ls-lanes .aismat-label{overflow-wrap:normal}", "not side by side"),
+        (".ls-lanes>.aismat-field{grid-template-columns:1fr 1.3fr}", "is cut"),
+    ],
+    ids=["the name over its list", "a name that does not wrap", "a list too narrow"],
+)
+def test_mutation_a_broken_row_is_named(browser: Any, rule: str, named: str) -> None:
+    """RED first: the sheet with one rule more — the check names what broke."""
+    wrong = _broken_rows(browser, True, lambda css: css + "\n" + rule)
+    assert any(named in w for got in wrong.values() for w in got), wrong

@@ -240,7 +240,7 @@ def test_white_and_grey_swimlanes_carry_it_too(server: Server) -> None:
     said = texts(server.state)
     lane = onepager_compare_deck(server.state, TODAY).pages[0].lanes[0].name  # type: ignore[union-attr]
     for ground in ("White", "Grey"):
-        server.press("/onepager-compare/colours", {"lane1": lane, "ground1": ground})
+        server.press("/onepager-compare/grounds", {"lane1": lane, "ground1": ground})
         deck = onepager_compare_deck(server.state, TODAY)
         assert deck is not None and deck.pages[0].lanes[0].ground == ground
         assert texts(server.state) == said

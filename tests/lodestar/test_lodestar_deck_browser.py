@@ -92,21 +92,19 @@ CENSUS = """() => {
           pager: document.querySelectorAll('#lsPager, .ls-pager').length,
           sheets: document.querySelectorAll('#lsPrintPages, .ls-print-page').length,
           tabindex: document.getElementById('lsSlideBox').getAttribute('tabindex')}; }"""
-#: LODESTAR 2.8.1's NAMED move on that DOM, taken off the live page before :data:`CENSUS` reads
-#: it, so the pinned lines above stand as they were: beside each of the three swimlanes' colours,
-#: its background list (``#lsGround1`` … ``#lsGround3``: a field, its label, its select of three)
-#: and the two-column row the pair sits in. Returns ``[lists, elements]`` taken off — asserted
-#: too, so an element 2.8.1 did not name still moves the census.
+#: LODESTAR 2.8.1's NAMED moves on that DOM (R-A192-14), taken off the live page before
+#: :data:`CENSUS` reads it, so the pinned lines above stand as they were: the pane of the swimlanes'
+#: background colours (``#lsPaneGrounds``) and its Format entry, and the colours pane's one heading
+#: row (a row of two words). Returns what went: the pane's ids, and the elements of the pane, the
+#: entry and the row — asserted too, so an element 2.8.1 did not name still moves the census.
 WITHOUT_GROUNDS = """() => {
-  const all = () => document.querySelectorAll('body *').length, before = all();
-  const lists = [...document.querySelectorAll('#lsColours select[id^=lsGround]')];
-  lists.forEach(s => {
-    const field = s.closest('.aismat-field'), row = field.parentElement;
-    if (!row.matches('#lsColours > .ls-grid2')) throw new Error('not in a row of the form');
-    field.remove();
-    row.replaceWith(...row.childNodes);
-  });
-  return [lists.map(s => s.id), before - all()]; }"""
+  const all = () => document.querySelectorAll('body *').length;
+  const pane = document.getElementById('lsPaneGrounds');
+  const ids = [pane, ...pane.querySelectorAll('[id]')].map(e => e.id);
+  const gone = [pane, document.querySelector('#lsMenuFormat a[data-ls-pane=lsPaneGrounds]'),
+    document.querySelector('#lsColours > .ls-lanes-head')].map(e => {
+      const before = all(); e.remove(); return before - all(); });
+  return [ids, gone]; }"""
 #: ...and Compare's one new entry in the Format menu ("Pushed by / Why"), the same way: its form,
 #: the field it posts and its button — how many entries, and how many elements went with them.
 WITHOUT_PUSH = """() => {
@@ -179,7 +177,12 @@ def test_one_slide_has_no_pager_and_the_old_dom(browser: Any, path: str) -> None
         sb._load_example(s.page, s.base, path)
         s.page.wait_for_timeout(300)
         named = s.page.evaluate(WITHOUT_GROUNDS)
-        assert named == [["lsGround1", "lsGround2", "lsGround3"], 33], named
+        # MOVED BY NAME (R-A192-14: a pane of its own). Was [["lsGround1", "lsGround2",
+        # "lsGround3"], 33]: the lists beside the colours
+        ids = ["lsPaneGrounds", "lsGrounds", "lsGround1", "lsGround2", "lsGround3"]
+        # 49 is the pane (1), its close link (3), its title (2), the form and its line (2), the
+        # heading row (3), eleven elements a swimlane (33) and the two buttons' row (5)
+        assert named == [ids, [49, 1, 3]], named
         pushed = s.page.evaluate(WITHOUT_PUSH)
         assert pushed == ([1, 3] if path == "/onepager-compare" else [0, 0]), pushed
         got = s.page.evaluate(CENSUS)
