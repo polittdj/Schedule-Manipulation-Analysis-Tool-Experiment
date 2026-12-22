@@ -352,6 +352,25 @@ def options(rec: Mapping[str, Any]) -> bool:
     return bool(rec.get("backgrounds")) or bool(rec.get("push"))
 
 
+def _check_carries(rec: Mapping[str, Any], number: int) -> None:
+    """Refuse an extended record of format ``number`` that carries nothing only it carries."""
+    if not (options(rec) if number == OPTIONS_FORMAT else extended(rec)):
+        raise PayloadError(
+            f"the record is format {number} but carries nothing only format {number} carries"
+        )
+
+
+def _check_push_pair(rec: Mapping[str, Any]) -> None:
+    """Refuse "Pushed by / Why" switched on for two lists that are not both schedules."""
+    lists = rec.get("lists")
+    slots = lists.items() if isinstance(lists, dict) else ()
+    derived = {slot for slot, item in slots if isinstance(item, dict) and "derived" in item}
+    if rec.get("push") is True and derived != {"prior", "current"}:
+        raise PayloadError(
+            "the record switches “Pushed by / Why” on, but its two lists are not both schedules"
+        )
+
+
 def extend_record(rec: dict[str, Any], base: int) -> dict[str, Any]:
     """``rec``, a record of format ``base`` with every key it will carry already in it, given its
     format: :data:`OPTIONS_FORMAT` when it holds one of :data:`OPTIONS_KEYS`, else
@@ -641,10 +660,7 @@ def check_format(rec: Mapping[str, Any]) -> None:
         hand_of(rec)
         grounds_of(rec)
         push_of(rec)
-        if not (options(rec) if number == OPTIONS_FORMAT else extended(rec)):
-            raise PayloadError(
-                f"the record is format {number} but carries nothing only format {number} carries"
-            )
+        _check_carries(rec, number)
     elif "colours" in rec:
         raise PayloadError(
             f"the record is format {got!r} but carries swimlane colours, which only formats 6 and "
@@ -667,10 +683,7 @@ def check_format(rec: Mapping[str, Any]) -> None:
                 f"the record's {slot} slot names a derivation this program does not know"
             )
     derived = [slot for slot, item in items if "derived" in item]
-    if rec.get("push") is True and set(derived) != {"prior", "current"}:
-        raise PayloadError(
-            "the record switches “Pushed by / Why” on, but its two lists are not both schedules"
-        )
+    _check_push_pair(rec)
     if got == SCHEDULE_FORMAT and not derived:
         raise PayloadError(
             "the record is format 4 but none of its lists was derived from a schedule"
@@ -2010,6 +2023,10 @@ def restore_payload(
     # ...and the backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1, format 7)
     grounds = grounds_of(rec) if is_extended(rec) else {}
     push = push_of(rec) if is_extended(rec) else False
+    if rec.get("format") == OPTIONS_FORMAT:
+        # a deck's Title makes a 7 too: held to the record's own two rules of one (F6)
+        _check_carries(rec, OPTIONS_FORMAT)
+        _check_push_pair(rec)
     risks = rec.get("risks")
     read_risks = bool(risks) and risks_reader is not None
     register: Any = None

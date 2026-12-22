@@ -48,7 +48,9 @@ SHORT = {
     ("lag", (), 1, ""): "not traced: the lag on 1 logic link",
     ("lag", (), 3, ""): "not traced: the lag on 3 logic links",
     ("window", (), 2, ""): "not traced: a calendar with one working block",
-    ("window", (), 0, "Must Start On"): "not traced: the date of its Must Start On constraint",
+    ("window", (), 0, "Must Start On"): (
+        "not traced: the date of its Must Start On constraint or its start"
+    ),
     ("inactive", (), 0, ""): "an inactive task",
     ("constraint", (), 0, SNET): SNET,
     ("constraint", (), 0, MFO): MFO,

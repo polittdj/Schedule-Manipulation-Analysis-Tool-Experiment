@@ -21,7 +21,11 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import html
+import io
 import json
+import re
+import zipfile
 from dataclasses import asdict
 from itertools import product
 from typing import Any
@@ -43,6 +47,7 @@ from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_actions as la
 from schedule_forensics.web import lodestar_studio
 from schedule_forensics.web import onepager_actions as oa
+from schedule_forensics.web.lodestar_history import capture
 from schedule_forensics.web.onepager import TEMPLATE_ROWS, onepager_deck, onepager_layout
 from schedule_forensics.web.onepager_compare import onepager_compare_deck, onepager_compare_layout
 
@@ -456,6 +461,28 @@ def test_a_compare_of_two_lists_carries_its_backgrounds(kind: str) -> None:
     assert grounds(back, "compare")["Dallas"] == "White"
 
 
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_long_swimlane_name_keeps_its_background_and_its_colour(kind: str) -> None:
+    """Verifier A192, F4: every name in the round trips above is short, so a workbook row that cut
+    the name at 40 characters lost the choice unseen (its mutant R16). The name is 90 long, and a
+    second one is the same for its first 60."""
+    long = "Integration, verification and validation of the flight vehicle and its ground systems"
+    long += " (A)"
+    other = long[:60] + " elsewhere"
+    head = ("Swimlane Name", "Task", "Start", "Finish", "Complete")
+    rows = ((long, "Test", "5/1/2026", "6/1/2026", ""), (other, "Ship", "6/1/2026", "7/1/2026", ""))
+    book = render_xlsx(TableSet("x", (Table("Sheet1", head, rows),)))
+    st = LodestarState()
+    oa.load_list(st, "long.xlsx", book, max_bytes=1 << 20)
+    act(st, "colours", lane1=long, colour1="Rose", ground1="Grey", lane2=other, ground2="White")
+    data, ctype = carried(_exports(st), kind)
+    back, got = _restore(data, ctype)
+    assert got.label == f"Restored from export.{ctype}", got.toast
+    assert back.onepager_lane_grounds == st.onepager_lane_grounds
+    assert back.onepager_lane_colours == st.onepager_lane_colours
+    assert grounds(back) == {long: "Grey", other: "White"}
+
+
 # ── Compare's "Pushed by / Why" switch in the record ──────────────────────────────────────────
 
 
@@ -632,6 +659,81 @@ def test_a_title_no_export_writes_is_refused_by_name(change: dict[str, Any], sai
     assert back.onepager is None and back.onepager_lane_grounds == ()
     whole, fine = _restore(_stripped_with({}), "pptx")  # the control: the same deck, unchanged
     assert fine.label and whole.onepager_lane_grounds == (("dallas", "White"),)
+
+
+def _title(deck: bytes, change: dict[str, Any], drop: tuple[str, ...] = ()) -> bytes:
+    """``deck`` without its record, the settings its own Title carries changed in every slide."""
+    out = io.BytesIO()
+    head, hits = "LODESTAR slide: ", 0
+    with (
+        zipfile.ZipFile(io.BytesIO(_without_record(deck))) as src,
+        zipfile.ZipFile(out, "w") as dst,
+    ):
+        for info in src.infolist():
+            blob = src.read(info.filename)
+            if re.fullmatch(r"ppt/slides/slide\d+\.xml", info.filename):
+                text = blob.decode("utf-8")
+                was = re.search(rf'descr="{head}([^"]*)"', text)
+                assert was is not None
+                settings = {**json.loads(html.unescape(was.group(1))), **change}
+                bent = json.dumps({k: v for k, v in settings.items() if k not in drop})
+                text = text.replace(was.group(1), html.escape(bent, quote=True))
+                blob, hits = text.encode("utf-8"), hits + 1
+            dst.writestr(info, blob)
+    assert hits
+    return out.getvalue()
+
+
+def _two_lists() -> LodestarState:
+    st = LodestarState()
+    act(st, "example", "compare")
+    act(st, "colours", "compare", lane1="Dallas", ground1="Grey")
+    return st
+
+
+def _two_schedules() -> LodestarState:
+    st = pushed._pair()
+    st.onepager_compare_push = True
+    lane = onepager_compare_deck(st, TODAY).pages[0].lanes[0].name  # type: ignore[union-attr]
+    act(st, "colours", "compare", lane1=lane, ground1="Grey")
+    return st
+
+
+NOT_BOTH = "the record switches “Pushed by / Why” on, but its two lists are not both schedules."
+
+
+@pytest.mark.parametrize(
+    ("made", "change", "drop", "said"),
+    [
+        (_two_lists, {"push": True}, (), NOT_BOTH),
+        (_two_schedules, {"derived": {"current": "schedule"}}, (), NOT_BOTH),
+        (_two_schedules, {"derived": {"prior": "schedule"}}, (), NOT_BOTH),
+        (
+            _two_schedules,
+            {"backgrounds": []},
+            ("push",),
+            "the record is format 7 but carries nothing only format 7 carries.",
+        ),
+    ],
+    ids=["push-on-two-lists", "push-current-alone", "push-prior-alone", "an-empty-7"],
+)
+def test_a_title_is_held_to_the_records_own_two_rules(
+    made: Any, change: dict[str, Any], drop: tuple[str, ...], said: str
+) -> None:
+    """Verifier A192, F6: a deck that lost its record reaches the session by its Title alone, and
+    these four were restored where the same record is refused — the switch went on for two Excel
+    lists, whose toast asked for "both schedules" there never were. Refused by the record's own
+    sentence now, nothing of the session touched; the control is the same deck, its Title as
+    LODESTAR wrote it."""
+    deck = compare_exports(made())["pptx"]
+    into = example()
+    before = capture(into)
+    back, got = _restore(_title(deck, change, drop), "pptx", into)
+    assert got.label is None and got.toast == f"Nothing restored from export.pptx: {said}"
+    assert capture(back) == before
+    whole, fine = _restore(_title(deck, {}), "pptx")
+    assert fine.label and "Grey" in dict(whole.onepager_lane_grounds).values()
+    assert whole.onepager_compare_push is made().onepager_compare_push
 
 
 def _compare_rec(change: dict[str, Any], drop: tuple[str, ...] = ()) -> dict[str, Any]:

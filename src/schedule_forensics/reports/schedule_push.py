@@ -268,7 +268,7 @@ def reason_short(reason: str, count: int = 0, detail: str = "") -> str:
         "summary-task": "a summary task",
         "lag": f"not traced: the lag on {count} logic link{'' if count == 1 else 's'}",
         "window": (
-            f"not traced: the date of its {detail} constraint"
+            f"not traced: the date of its {detail} constraint or its start"
             if detail
             else "not traced: a calendar with one working block"
         ),
