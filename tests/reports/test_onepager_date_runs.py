@@ -186,10 +186,11 @@ def test_added_2_4_is_exactly_what_both_placed_items_gained_after_their_last_fie
     after_2_2 = set(op.ADDED_2_4_ITEMS) | set(op.ADDED_2_5_ITEMS)
     # MOVED BY NAME (LODESTAR 2.8, build 3, item 8): the Timeline's item gained ``manual`` and
     # ``dashed`` (``ADDED_2_8_ITEMS``) too; the compared row did not. Was: ``== after_2_2``
-    # lead note: LODESTAR 2.9 adds a split bar's four to both, and the ghost's one to the compared
+    # lead note: LODESTAR 2.9 adds a split bar's five to both, and the ghost's two to the compared
     # row (``ADDED_2_9_ITEMS``, ``ADDED_2_9_GHOST``). Was: each without them
     split, ghost = set(op.ADDED_2_9_ITEMS), set(op.ADDED_2_9_GHOST)
-    assert split == {"pieces", "dots", "shaded", "mark"} and ghost == {"ghost_pieces"}
+    assert split == {"pieces", "dots", "shaded", "mark", "worked"}
+    assert ghost == {"ghost_pieces", "ghost_worked"}
     assert set(added_fields(op.Placed, PLACED_2_2)) == after_2_2 | set(op.ADDED_2_8_ITEMS) | split
     assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == after_2_2 | split | ghost
     assert len(set(op.ADDED_2_4)) == len(op.ADDED_2_4)

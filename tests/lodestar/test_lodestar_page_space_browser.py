@@ -408,12 +408,12 @@ def test_every_schedule_case_as_painted_keeps_the_page(schedule_page: Any, ident
         [glyphs[(f"item:{i}", "done-span")], glyphs[(f"item:{i}", "done-mark")]]
         for i in range(len(layout["items"]))
     ]
-    # LEAD NOTE FOR BUILDER 3b: LODESTAR 2.9's layout shades a split bar piece by piece and the
-    # painter does not draw that yet, so it paints none of it. When it does, delete these three
-    # lines: the oracle's scene already gives each piece's span and the mark.
-    split = [p.get("pieces") is not None for p in layout["items"]]
-    assert any(split) == (ident in ("t3-ssi-timeline-window", "c3-ssi-compare-window"))
-    want = [[0, 0] if is_split else each for is_split, each in zip(split, want, strict=True)]
+    # lead note: the split bars of these two slides were expected unshaded until the page drew them
+    # (LODESTAR 2.9, builder 3b). Each shows one finished piece here; a bar with several has ONE
+    # span too, clipped to all of them (``test_lodestar_splits_browser.py`` reads its bands)
+    split = [i for i, p in enumerate(layout["items"]) if p.get("pieces") is not None]
+    assert bool(split) == (ident in ("t3-ssi-timeline-window", "c3-ssi-compare-window"))
+    assert all(want[i][0] == len(layout["items"][i]["shaded"]) <= 1 for i in split)
     got = schedule_page.evaluate(_DONE_PARTS)
     assert [[spans, marks] for spans, marks, _tones in got] == want
     toned = []
@@ -449,14 +449,19 @@ def test_the_schedule_population_paints_spans_marks_and_runs() -> None:
     spans = marks = runs = apart = 0
     for ident in SCHEDULES:
         layout, _expect = _schedule_slide(ident)
-        shaded = [p for p in layout["items"] if p.get("progress_x") is not None]
+        shaded = [p for p in layout["items"] if p.get("progress_x") is not None or p.get("shaded")]
         spans += len(shaded)
-        marks += sum(p["progress_x"] < p["x1"] for p in shaded)
+        marks += sum(
+            p.get("mark") is not None if p["progress_x"] is None else p["progress_x"] < p["x1"]
+            for p in shaded
+        )
         runs += sum(bool(p.get("slack")) for p in layout["items"])
         apart += sum(_place_is_not_colour(layout, p) for p in shaded)
     counts = (spans, marks, runs, apart)
     assert len(SCHEDULES) >= 28 and spans >= 20 and marks >= 10 and runs >= 10, counts
-    # was: assert apart >= 4, counts  (3849 / 3858 shaded before C')
+    # was: assert apart >= 4, counts  (3849 / 3858 shaded before C'). Still 0 with both shaded again
+    # (LODESTAR 2.9): since 2.8 the page has ten hues, and their places 22 and 25 name colours 2
+    # and 5, which are theirs
     assert apart == 0, counts
 
 

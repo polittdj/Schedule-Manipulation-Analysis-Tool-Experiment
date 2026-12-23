@@ -48,3 +48,24 @@
 - **Gates (3a).** The 186 modules that name the One-Pager or LODESTAR, a module at a time, four side by side, from a frozen copy; then the 22 the later commits touch or that had been red, on the final source. Red at the end: this
   container's four known ones only (2 `pdfdetach`, 2 `test_onepager_caption_browser`). `test_lodestar_progress_page.py` had two time-outs under load (the verifier ran beside it) and passes on the second run. Python 3.10 and PowerPoint: UNVERIFIED.
 - **Looked at** with a throwaway drawing of the layout (not a painter): the operator's 18 on L, whole and January to March 2025, and Compare L to L2. No text over an edge; 5543's stop reads as a notch of three dots at 2.1 pt a day.
+
+## 3b (the painters and the proof), 2026-12-23
+- **One shape a task.** PowerPoint: `Activity: <name>` is one custom shape, a rounded box a piece (true arcs, DrawingML's own 16.667 % corner), its alt text once; under it one `Work stopped: <name>` (muted ink, `sysDot`, 1 pt); over it one
+  `Done part:` and, where the work ends inside a piece, one `Done mark:`. The PDF is the same, name for name. The page: one `<path>` a bar, one a ghost, one for the dots, and copies of the bar clipped to the layout's runs. No painter computes a date.
+- **A window wholly inside a stop.** The PowerPoint's `Activity:` (and a REMOVED row's `Prior activity:`) is there with neither fill nor outline and keeps the alt text a deck that lost its record is rebuilt from; the dotted line is what one sees
+  and clicks. The PDF draws the dots alone. On the page the hit area and the hover stay.
+- **New layout fields** `worked` and, on Compare, `ghost_worked` (last of `ADDED_2_9_ITEMS`, `ADDED_2_9_GHOST`): every piece's true dates, uncut, for the hover. "worked 2024-07-22 → 2024-11-01, ...", on Compare "prior worked" and "current worked".
+- **Legend** `split`, "Dotted: work stopped", decided in days as the shading's entry is: a stop of a CURRENT bar in view.
+- **One rule of 3a's made stricter** (default taken): a text in a stop leaves a dot at least on each side (`dots_air`, `SplitRow.rooms`). Before, at 8.3 pt and up, a text that just fitted a stop could hide all of its dots, with the legend still
+  saying "Dotted". Judged on 239 slides (869 split bars, every month and quarter of four files): 0 faults, 13 names on rows of their own.
+- **POLARIS²** is never handed a piece: its two pages read Excel lists only. Proved by dropping LODESTAR's three exports of a slide with stops on each of its doors (nothing loads), a real list beside them (it loads), and by `app.py` naming no
+  module that holds a piece.
+- **Proof.** `tests/reports/split_paint.py`: reads the finished pptx, pdf or page back (never the layout) and judges it against MPXJ's table and the raw Start, Finish, Stop and percent, by a ruler that is itself a bar on the slide.
+  `tests/reports/test_onepager_split_exports.py` (44) and `tests/lodestar/test_lodestar_splits_browser.py` (19): all 130 split bars and 205 stops of four files in each of the three painters; Compare, 20 split bars and 24 split outlines, 6 of them
+  of removed tasks; the four bars of MS Project's screen rendered by LibreOffice and poppler, pixel by pixel; both markings on a deck of two slides with splits on each; four views, reveal, reduced motion, print.
+- **Oracles.** `page_space_oracle`: `split_legend` (48 kinds), and every stop must show dots, not only a text. `deck_oracle` asks the `split` entry per page.
+- **Tests changed, each with a lead note:** `stopped_tasks` (3849 and 3858 are shaded on their pieces; `Done part:` 7; the notice's words, since the slide's legend says "work stopped"), `progress_exports` (SSI spans 5 and marks 3: 3849's done point
+  lies in a stop; the PDF's re-stroke judged a piece at a time), `splits` (two more field names), `progress_oracle` (the count of kinds).
+- **Looked at:** the operator's 18 and Compare L to L2, whole and January to March 2025: page (Bright; Compare also Dark, High contrast, Console), PowerPoint through LibreOffice, PDF, print; File2's 100 on two slides at 5 pt (PowerPoint, PDF). Pieces,
+  dots and shading agree in all. 5543's stop is a notch of one to three dots; the dots of a stop under a prior outline run through it, as ruled. PowerPoint itself and Edge: UNVERIFIED.
+- **For the lead.** V1-7 (a restored PRIOR with no pieces beside a CURRENT with stops: a whole outline beside a broken bar, and the page says nothing) is live now that ghosts are drawn in pieces. Not built: no ruling in the log. V1-1 likewise.
