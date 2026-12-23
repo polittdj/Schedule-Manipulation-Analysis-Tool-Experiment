@@ -41,7 +41,8 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 import pytest
-from schedule_page import Server, map_slot
+from lodestar_probe import multipart, request
+from schedule_page import PATH, Server, map_slot
 from test_lodestar_studio_schedule_controls import FLAG, FLAG1, LANE, MARKS, NS, TEXT1, TEXT2
 
 from reports import split_paint
@@ -540,8 +541,8 @@ def test_the_timeline_page_names_the_drawn_bars_and_nothing_leaves_it() -> None:
     other: not a stopped bar, which the slide draws (1, 4, 12 — lead note: named until LODESTAR
     2.9), not one with nothing to lose (11), never a task that is not drawn (8, 9). The
     unselected field reaches nothing. None of the notice's words reach any export (each member,
-    each PDF stream inflated); a restore of that deck (no schedule) draws
-    the same done parts and says nothing of them."""
+    each PDF stream inflated); a restore of that deck (no schedule) draws the same done parts, and
+    names the same bars without the reader's reason (lead note: it said nothing until R-A193-24)."""
     s = Server.start()
     try:
         s.drop("plan.xml", plan_xml())
@@ -597,7 +598,88 @@ def test_the_timeline_page_names_the_drawn_bars_and_nothing_leaves_it() -> None:
         assert {it.uid: it.done_part for it in back.items} == {
             it.uid: it.done_part for it in live.items
         }
-        assert _notice(s.page("timeline").text) == ""
+        # lead note: WAS "" — a bar that is solid for want of a reading was named by nothing here
+        assert _named(_notice(s.page("timeline").text)) == [
+            f"Unique ID 5 — {MARKS} again — not read",
+            "Unique ID 10 — Complete, withheld — not read",
+        ]
+    finally:
+        s.close()
+
+
+def _both(markup: str) -> list[tuple[str, list[str]]]:
+    """Each of the two notices: its sentence, and its lines without the reader's reason."""
+    out = []
+    for which in ("unshaded", "stops-unread"):
+        notice = html.unescape(_notice(markup, which))
+        said = " ".join(re.sub(r"<[^>]+>", " ", notice.split("<ul")[0]).split())
+        lines = [line.split(" — not read")[0] + " — not read" for line in _named(notice)]
+        out.append((said, lines))
+    return out
+
+
+@pytest.mark.parametrize("fmt", ["pptx", "pdf", "xlsx"])
+@pytest.mark.parametrize("page", ["timeline", "several", "compare"])
+def test_a_restored_slide_names_the_bars_it_names_live(page: str, fmt: str) -> None:
+    """R-A193-24, through every door: the same two notices, the same sentences, the same bars by
+    Unique ID and name — a Timeline, one of two schedules (each bar with its file's name) and
+    Compare's CURRENT, beside other tasks that ARE split. Only the reader's reason is gone. Swap
+    then names the other side's. Red until then: a list with one split task said nothing."""
+    first = plan_xml({**PLAN, 11: (*PLAN[11][:4], False)})  # 11 not drawn: two bars, not three
+    where = "compare" if page == "compare" else "timeline"
+    s = Server.start()
+    try:
+        if page == "compare":
+            for slot, data in (("prior", first), ("current", plan_xml())):
+                s.drop(f"{slot}.xml", data, slot)
+                map_slot(s, slot)
+        else:
+            s.drop("first.xml", plan_xml())
+            map_slot(s, "list")
+        if page == "several":
+            body, ctype = multipart({"add": "1"}, "second.xml", first)
+            head = [("Content-Type", ctype)]
+            got = request(s.port, "POST", "/onepager/upload", body=body, headers=head, timeout=60)
+            assert got.status == 303 and len(ls.timeline_parts(s.state)) == 2
+        live = _both(s.page(where).text)
+        assert [len(lines) for _said, lines in live] == ([4, 1] if page == "several" else [2, 1])
+        assert all(said for said, _lines in live)
+        export = s.export(fmt, where)
+        s.press(f"{PATH[where]}/clear", {})
+        s.drop(f"export.{fmt}", export, "x" if page == "compare" else "", kind="restore")
+        markup = s.page(where).text
+        assert _both(markup) == live
+        assert sr.SEGMENTS_REVERSED not in markup and "not read:" not in markup
+        assert 'data-notice="restored-stops"' not in markup  # the file says where work stopped
+        if page == "compare":
+            s.press("/onepager-compare/swap", {})
+            assert [len(lines) for _said, lines in _both(s.page(where).text)] == [2, 0]
+    finally:
+        s.close()
+
+
+def test_the_hard_files_unread_task_is_named_after_a_restore() -> None:
+    """The first verifier's V1-1, on the real file: 210 complete and not read beside 187 and 269,
+    split. A date window that leaves it off the slide leaves it unnamed; a schedule the session let
+    go names it too, from the document."""
+    s = Server.start()
+    try:
+        s.drop("hard.xml", gzip.decompress(HARD2_XML.read_bytes()))
+        map_slot(s, "list", lane="std:Critical", include="std:Active")
+        live = _both(s.page("timeline").text)
+        doc = s.state.onepager
+        assert doc is not None
+        (held,) = [it for it in doc.items if it.uid == "210"]
+        assert live[0][1] == [f"Unique ID 210 — {held.name} — not read"] and live[1][1] == []
+        s.drop("export.pptx", s.export("pptx", "timeline"), kind="restore")
+        assert s.state.onepager is not None and s.state.onepager.schedule is None
+        assert _both(s.page("timeline").text) == live
+        late = held.finish + dt.timedelta(days=1)
+        s.state.onepager_window = (late, late + dt.timedelta(days=60))
+        assert _both(s.page("timeline").text) == [("", []), ("", [])]
+        assert ls.unshaded_named(dataclasses.replace(doc, schedule=None), [held.key]) == (
+            (210, held.name, ""),
+        )
     finally:
         s.close()
 
@@ -715,3 +797,5 @@ def test_the_documents_carried_fields_do_not_change_beside_the_done_part() -> No
         dataclasses.replace(it, done_part=None) for it in b.items
     ]
     assert (a.notes, a.problems, a.rows, a.left_out) == (b.notes, b.problems, b.rows, b.left_out)
+    # lead note: ...and the Unique IDs of the drawn tasks that could not be read (R-A193-24)
+    assert (a.unread, b.unread) == (("5", "10", "11"), ())

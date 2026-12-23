@@ -85,6 +85,8 @@ FORBIDDEN = frozenset({*range(8797, 8814), 47931})
 #: ``p1`` at H6, the same on both programs (as canonical JSON), on this clock.
 DECKS = {
     "timeline-006-many-lanes": (2, [36, 33]),
+    # lead note: was [35, 30, 32]: LODESTAR 2.9 orders by finish and packs its rows anew, so the
+    # pages are cut at other rows; the same 97 rows, each once
     "compare-068-many-lanes+long-lanes": (3, [36, 32, 29]),
 }
 #: The five marks in a TASK and its SWIMLANE, and in a FILE's name (no slash: the server keeps a

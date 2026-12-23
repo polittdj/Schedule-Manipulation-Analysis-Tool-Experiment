@@ -682,7 +682,12 @@ class OnePagerDoc:
 
     ``files`` (LODESTAR 2.7, build 2, item 9): the shown names of the schedules a Timeline drawn
     from SEVERAL schedules merges, in their order — set only on that merged document
-    (``web.lodestar_schedule.merge``), which holds no single schedule; ``()`` on every other."""
+    (``web.lodestar_schedule.merge``), which holds no single schedule; ``()`` on every other.
+
+    ``unread`` (LODESTAR 2.9, R-A193-24): the Unique IDs of a schedule's SELECTED tasks whose work
+    records could not be read, so that where their work stops is not known, in the order of the
+    rows — kept beside the schedule so that a restored document, which holds none, still names
+    them; ``()`` on every Excel list's document and on a merged one (each part has its own)."""
 
     source: str
     sheet: str
@@ -710,6 +715,7 @@ class OnePagerDoc:
     #: DD (R-84 (3)): the schedule's own StatusDate, its calendar date; None for every Excel list
     status_date: dt.date | None = field(default=None, repr=False)
     files: tuple[str, ...] = ()
+    unread: tuple[str, ...] = ()
 
     @property
     def completion(self) -> bool:

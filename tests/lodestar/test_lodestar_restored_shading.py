@@ -54,7 +54,16 @@ from typing import Any
 import pytest
 from lodestar_probe import PRIOR_ROWS, ROWS, multipart, request, upload
 from schedule_page import PATH, Server, built, map_slot, without_record
-from test_lodestar_stopped_tasks import DRAWN_TOKEN, MAP, QUIET, plan_xml
+from test_lodestar_stopped_tasks import (
+    DRAWN_TOKEN,
+    LATE,
+    MAP,
+    PLAN,
+    QUIET,
+    _at,
+    _block,
+    plan_xml,
+)
 
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.web import lodestar_schedule as ls
@@ -66,8 +75,18 @@ SENTENCE = (
     "This slide was restored from a file that may not say where work stopped (LODESTAR 2.8.1 and "
     "earlier never recorded it), so a solid bar may hide a stop. Load the schedule file to check."
 )
-#: Pieces of it that no other sentence of the program says: never in an export, record or note.
-PIECES = ("may not say where work stopped", "never recorded it", "may hide a stop")
+#: ...and Compare's of the PRIOR alone, typed from ruling R-A193-25.
+PRIOR_SENTENCE = (
+    "The prior dates on this slide were restored from a file that may not say where work stopped, "
+    "so a stop that looks new may not be. Load the prior schedule to check."
+)
+#: Pieces of them that no other sentence of the program says: never in an export, record or note.
+PIECES = (
+    "may not say where work stopped",
+    "never recorded it",
+    "may hide a stop",
+    "a stop that looks new",
+)
 
 REPO = Path(__file__).resolve().parents[2]
 TWIN_XML = REPO / "tests" / "fixtures" / "golden" / "ssi_uid152" / "Large_Test_File.mspdi.xml.gz"
@@ -108,14 +127,14 @@ def _visible(markup: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", " ", text))
 
 
-def _said_on_page(s: Server, page: str) -> int:
+def _said_on_page(s: Server, page: str, sentence: str = SENTENCE) -> int:
     """How often the served page (scripting off) says the sentence — and its boot state the same."""
     markup = s.page(page).text
     boot = re.search(r'<script type="application/json" id=lsState>(.*?)</script>', markup, re.S)
     assert boot is not None
     state = json.loads(boot.group(1))
-    in_state = sum(n["text"] == SENTENCE for n in state["notices"])
-    shown = _visible(markup).count(SENTENCE)
+    in_state = sum(n["text"] == sentence for n in state["notices"])
+    shown = _visible(markup).count(sentence)
     assert in_state == shown, (in_state, shown)  # the script boots from what the page shows
     return shown
 
@@ -503,6 +522,131 @@ def test_a_list_with_pieces_does_not_speak_for_the_list_beside_it(
     assert _said_on_page(s, "compare") == 0
 
 
+# --- LODESTAR 2.9: the PRIOR of a Compare, drawn beside stops the CURRENT has (R-A193-25) --------
+
+
+def _moved(*uids: int) -> dict[int, Any]:
+    """The plan with the tasks ``uids`` nine weeks later, their stop with them."""
+    later = tuple(
+        _block(kind, _at(a + LATE), _at(b + LATE, "17:00"))
+        for kind, a, b in ((2, 3, 7), (1, 17, 21))
+    )
+    stop = _at(12 + LATE, "17:00")
+    return {
+        u: (n, 50, stop, later, f) if u in uids else (n, p, s, b, f)
+        for u, (n, p, s, b, f) in PLAN.items()
+    }
+
+
+def _beside(s: Server, prior: bytes, current: bytes, *, kind: str = "restore") -> tuple[int, int]:
+    """PRIOR put in its slot (a restored deck's, or ``kind`` "": the file read), CURRENT read from
+    its file: how often the page says CURRENT's sentence, and PRIOR's."""
+    s.drop("export.pptx" if kind else "March.xml", prior, "prior", kind=kind)
+    if not kind:
+        map_slot(s, "prior")
+    s.drop("April.xml", current, "current")
+    map_slot(s, "current")
+    return _said_on_page(s, "compare"), _said_on_page(s, "compare", PRIOR_SENTENCE)
+
+
+#: What CURRENT is beside a PRIOR restored from a file that records no stop -> whether the page
+#: says PRIOR's sentence.
+BESIDE = {
+    # its outline whole in March, the CURRENT bar in two pieces in May: the stop looks new
+    "a task moved": (plan_xml(_moved(1), frozenset({1})), 1),
+    # a REMOVED task: its outline is all there is of it
+    "a task removed": (plan_xml({u: t for u, t in PLAN.items() if u != 7}), 1),
+    # every bar where it was: each drawn once, at its CURRENT dates, and nothing of PRIOR's is there
+    "nothing moved": (SPLIT, 0),
+}
+
+
+@pytest.mark.parametrize("which", list(BESIDE))
+def test_a_restored_prior_beside_a_schedule_read_here_is_doubted_where_it_is_drawn(
+    s: Server, exports: tuple[Exports, dict[str, dict[str, float]]], which: str
+) -> None:
+    """The first verifier's V1-7. PRIOR restored from a file that says nothing of stops, CURRENT
+    read here with stops: PRIOR's own sentence, once, where a bar of PRIOR's is on the slide. Swap
+    makes it the CURRENT's: that sentence then, and not both. Red until R-A193-25: nothing."""
+    made, _live = exports
+    current, want = BESIDE[which]
+    assert _beside(s, made["compare"]["pptx"], current) == (0, want)
+    prior, now = s.state.onepager_prior, s.state.onepager_current
+    assert prior is not None and prior.schedule is None and not any(i.pieces for i in prior.items)
+    assert now is not None and now.schedule is not None and any(i.pieces for i in now.items)
+    s.press("/onepager-compare/swap", {})
+    assert (_said_on_page(s, "compare"), _said_on_page(s, "compare", PRIOR_SENTENCE)) == (1, 0)
+
+
+def test_the_prior_is_not_doubted_where_its_bars_are_off_the_slide(
+    s: Server, exports: tuple[Exports, dict[str, dict[str, float]]]
+) -> None:
+    """A window of May: the CURRENT bar alone is there. One of the spring: both, and said."""
+    made, _live = exports
+    current = plan_xml(_moved(1), frozenset({1}))
+    assert _beside(s, made["compare"]["pptx"], current) == (0, 1)
+    for start, end, want in (("2025-04-20", "2025-06-30", 0), ("2025-03-01", "2025-06-30", 1)):
+        s.press("/onepager-compare/window", {"start": start, "end": end, "action": "apply"})
+        assert s.state.onepager_compare_window is not None
+        assert _said_on_page(s, "compare", PRIOR_SENTENCE) == want, start
+
+
+@pytest.mark.parametrize("prior", ["read", "restored with its stops", "let go", "an Excel list"])
+def test_a_prior_that_says_where_work_stopped_is_not_doubted(
+    s: Server,
+    exports: tuple[Exports, dict[str, dict[str, float]]],
+    split_exports: Exports,
+    prior: str,
+) -> None:
+    """The same slide, a bar of PRIOR's on it, with a PRIOR read from its file (with no stop),
+    restored with its pieces, let go by the session (it WAS read), or an Excel list's."""
+    made, _live = exports
+    current = plan_xml(_moved(1), frozenset({1}))
+    if prior == "read":
+        assert _beside(s, SILENT, current, kind="") == (0, 0)
+    elif prior == "restored with its stops":
+        assert _beside(s, split_exports["compare"]["pptx"], current) == (0, 0)
+    else:
+        assert _beside(s, made["compare"]["pptx"], current) == (0, 1)
+        change = {"schedule_digest": "d"} if prior == "let go" else {"derived": ""}
+        s.state.onepager_prior = dataclasses.replace(s.state.onepager_prior, **change)  # type: ignore[type-var]
+        said = _said_on_page(s, "compare"), _said_on_page(s, "compare", PRIOR_SENTENCE)
+        assert said == (0, 0)
+
+
+def test_two_restored_sides_make_one_notice(
+    s: Server, exports: tuple[Exports, dict[str, dict[str, float]]]
+) -> None:
+    """Both sides from files that say nothing of stops, a bar moved between them: the one sentence
+    of the whole slide, never two. No stop is drawn, so none looks new."""
+    s.drop("March.xml", SILENT, "prior")
+    quiet = {u: (*t[:3], (), t[4]) for u, t in _moved(1).items()}
+    s.drop("April.xml", plan_xml(quiet, frozenset({1})), "current")
+    map_slot(s, "prior")
+    map_slot(s, "current")
+    deck = s.export("pptx", "compare")
+    s.press("/onepager-compare/clear", {})
+    s.drop("export.pptx", deck, "x", kind="restore")
+    assert (_said_on_page(s, "compare"), _said_on_page(s, "compare", PRIOR_SENTENCE)) == (1, 0)
+    assert s.page("compare").text.count('data-notice="restored-stops"') == 1
+
+
+def test_a_prior_milestone_that_moved_hides_no_stop(
+    s: Server, exports: tuple[Exports, dict[str, dict[str, float]]]
+) -> None:
+    """The only thing of PRIOR's on the slide is a diamond: nothing is said."""
+    made, _live = exports
+    current = plan_xml(_moved(1), frozenset({1}))
+    assert _beside(s, made["compare"]["pptx"], current) == (0, 1)
+    prior = s.state.onepager_prior
+    assert prior is not None
+    diamond = [
+        dataclasses.replace(it, shape="milestone") if it.uid == "1" else it for it in prior.items
+    ]
+    s.state.onepager_prior = dataclasses.replace(prior, items=tuple(diamond))
+    assert _said_on_page(s, "compare", PRIOR_SENTENCE) == 0
+
+
 # --- page only ----------------------------------------------------------------------------------
 
 
@@ -553,6 +697,12 @@ def test_the_sentence_never_leaves_the_page(
     for key in ("layout", "pages"):
         blob = json.dumps(state.get(key))
         assert [p for p in PIECES if p in blob] == [], key
+    if record == "compare":  # ...and PRIOR's own sentence, no more than the other
+        assert _beside(s, made[record]["pptx"], BESIDE["a task moved"][0]) == (0, 1)
+        for fmt in DOORS:
+            text = _members(s.export(fmt, record))
+            assert DRAWN_TOKEN.encode() in text, fmt
+            assert [p for p in PIECES if p.encode() in text] == [], fmt
 
 
 # --- loop 1 (RS-V1's V6 / V7 / V11): the page that does not hold it, and the page's own settings -

@@ -82,7 +82,9 @@ load the schedule itself to use its status date. A schedule's slide restores
 with its bars shaded and split as the export recorded them. A file that holds no split task may come
 from a version that never recorded where work stopped, and the page then says so: "This slide was
 restored from a file that may not say where work stopped (LODESTAR 2.8.1 and earlier never recorded
-it), so a solid bar may hide a stop. Load the schedule file to check." A PDF
+it), so a solid bar may hide a stop. Load the schedule file to check." On Compare, where only the PRIOR
+was restored from such a file, it says: "The prior dates on this slide were restored from a file that may
+not say where work stopped, so a stop that looks new may not be. Load the prior schedule to check." A PDF
 saved from the browser's **Print** dialog carries no slide data — use the **PDF** export. Exports
 from LODESTAR 2.0 carry no record.
 
@@ -250,24 +252,25 @@ What the operator asked for on 2026-12-22 and 23, plus the drawing of work stopp
      stops changed while its dates did not reads **unchanged**: Compare compares dates.
    * If LODESTAR cannot read a task's work records, the bar is drawn solid, with no shading, and the
      page names it, under "Work stops that could not be read" (a task not started) or "Bars drawn without
-     shading" (any other).
+     shading" (any other). After a restore the page still names it, without the reason.
    * Only schedules (`.mpp` or MS Project XML) have pieces. An Excel list never does.
 6. **A slide with a split task is saved as record format 8.** That is so whenever any selected task of
    any schedule, on either side of Compare, has a split — even if a date window leaves it off the
    slide. LODESTAR 2.8.1 refuses such a PowerPoint, Excel or PDF by name ("the record is format 8; this
    program reads formats 1, 2, 4, 5, 6 and 7") rather than draw it wrong. What newly travels in an
-   export is the dates of each selected split task's pieces and its finished part, and which Unique ID's
-   summary stands over a task; no name, and nothing of a task you did not select. A record holds at most
-   5,000 pieces of work; an export of more is refused by name. The Excel export gains the sheets "Work
-   pieces (restore)" and "Summaries (restore)" where there is something to put in them. Without a split,
-   the format is the one 2.8.1 would use.
+   export is the dates of each selected split task's pieces and its finished part, which Unique ID's
+   summary stands over a task, and the Unique IDs of the tasks whose work records could not be read; no
+   name, and nothing of a task you did not select. A record holds at most 5,000 pieces of work; an
+   export of more is refused by name. The Excel export gains the sheets "Work pieces (restore)",
+   "Summaries (restore)" and "Work not read (restore)", each where there is something to put in it.
+   Without a split, the format is the one 2.8.1 would use.
 
 **Opening a 2.x export in LODESTAR 2.9.** Every earlier export restores. It is drawn in the new order,
 with the new line, so it can take more slides or smaller type than it did. An export from 2.8.1 or
 earlier does not record where work stopped, so its bars are solid; a restored schedule slide says so
 (above), and loading the schedule file draws the splits. A Compare restored from such a file, then
-given a schedule on one side only, can show a solid outline or bar beside a broken one, which looks
-like a new stop: load both schedule files to compare. **Opening a 2.9 export in 2.8.1:** a slide with
+given a schedule on one side only, can show a solid outline or bar beside a broken one; the page says
+that the restored side may hide a stop. Load both schedule files to compare. **Opening a 2.9 export in 2.8.1:** a slide with
 a split is refused (item 6). One without a split opens, and 2.8.1 draws it in its own order.
 
 ## What changed in 2.8.1
@@ -580,9 +583,11 @@ New in 2.9:
   A waterfall can make a list longer, so there can be more of these.
 * **A slide rebuilt from a PowerPoint that has lost its hidden record** draws a split task as one solid
   bar ("Where work stopped was in the record this deck has lost, so a split task comes back as one
-  solid bar."), and no longer keeps a summary above its own tasks.
-* **After a restore, a bar whose work records could not be read is not named** when the same list holds
-  a split task: it is solid, with no warning. Load the schedule file to see it named.
+  solid bar."), no longer keeps a summary above its own tasks, and does not name a bar whose work
+  records could not be read.
+* **On Compare the page names only the CURRENT bars whose work records could not be read.** A PRIOR task
+  it could not read has a solid outline, so a stop beside it may look new. Swap the two sides to see the
+  PRIOR's named.
 * **A date edited by hand in the "Work pieces (restore)" sheet**, still in order and inside its task's
   dates, is taken as written, like a date edited in any restore sheet.
 

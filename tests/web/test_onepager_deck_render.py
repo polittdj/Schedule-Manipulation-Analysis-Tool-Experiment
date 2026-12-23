@@ -122,6 +122,8 @@ DECKS = {
     ),
     "compare-068-many-lanes+long-lanes": (
         3,
+        # lead note: was [35, 30, 32]: LODESTAR 2.9 orders by finish and packs its rows anew, so
+        # the pages are cut at other rows; the same 97 rows, each once
         [36, 32, 29],
         "Prior: prior-068.xlsx · Current: current-068.xlsx · 97 rows · moves in calendar days ·"
         " generated 2027-09-01 by ",

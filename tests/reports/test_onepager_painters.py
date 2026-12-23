@@ -417,6 +417,7 @@ def test_mutation_an_exporter_that_paints_the_label_on_the_shapes_row_is_named(
     # just under the ink of its row — 25.84 pt: half the 27.2-pt bar, 3 pt, the halo and rise of
     # the 14-pt label. The
     # mutant still paints it on the SHAPE's row, 25.84 pt above where the layout says
+    # lead note: was ``> 50``: one task a row since LODESTAR 2.9, so the rows are lower
     assert wrapped.label_y == _pt(wrapped.y + 25.84) and lay.row_h > 40
     got = _block(_stream(_pdf(lay)), f"Label: {wrapped.name}")
     assert len(got) == 1 and got[0][4], got  # ... and the PDF has to squeeze the one run

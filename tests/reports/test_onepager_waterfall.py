@@ -317,6 +317,34 @@ def test_a_deck_that_reads_well_keeps_one_task_a_row(
     assert len(eager.pages) == 2 and eager.size[1] > 8
 
 
+@pytest.mark.parametrize(("n", "alone", "per_row"), [(35, 7.14, 1), (36, 6.942, 2)])
+def test_type_is_small_below_seven_points(
+    n: int, alone: float, per_row: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The ruling's own number (R-A193-21), a hair to either side of it: both lists fit one slide
+    and both gain 5 pt from sharing, and only the one whose type is under 7 pt shares — the deck and
+    the old one-page seam alike. MUTANTS: 6.0 and 7.4 for 7.0, each red on one of the two."""
+    monkeypatch.setattr(op, "SHARE_MOST", 1)
+    strict = op.build_deck(_wide(n), TODAY, "T")
+    assert (len(strict.pages), round(strict.size[1], 3)) == (1, alone)
+    monkeypatch.undo()
+    deck = op.build_deck(_wide(n), TODAY, "T")
+    assert (len(deck.pages), deck.per_row, bool(_shared(deck))) == (1, per_row, per_row > 1)
+    assert op.layout_json(op.build_layout(_wide(n), TODAY, "T")) == op.layout_json(deck.pages[0])
+
+
+def test_the_old_seam_past_one_slide_takes_the_packing_that_leaves_fewer_rows_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """300 short bars fit no slide either way, and no deck draws this one: two a row leave 73 off,
+    one a row 185, at one type size. MUTANT: more rows no reason, a larger type alone."""
+    two = op.build_layout(_wide(300), TODAY, "T")
+    monkeypatch.setattr(op, "SHARE_MOST", 1)
+    one = op.build_layout(_wide(300), TODAY, "T")
+    assert (len(one.items), len(two.items)) == (115, 227)
+    assert one.label_pt == two.label_pt
+
+
 def test_mutation_a_third_item_on_a_row_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
     doc = _tasks(LTF, "Handoff")
     expect = _expect(doc, _outline(LTF))
@@ -532,6 +560,15 @@ def test_a_window_that_hides_the_inner_summary_leaves_its_tasks_under_the_outer_
     assert [i.uid for i in _down(deck)] == ["1", "3", "6"]
 
 
+def test_a_window_leaves_a_task_under_the_next_summary_out_not_the_outermost() -> None:
+    """Four levels, the third outside the window: task 4 stands under 2, the next one out, and not
+    under 1. MUTANT: the chain read from its far end."""
+    rows = (("1", 0, 300, ""), ("2", 0, 250, "1"), ("3", 0, 30, "2"), ("4", 0, 120, "3"))
+    kept, gone = op.window_items(_under(rows), (D(2026, 3, 2), D(2026, 12, 31)))
+    assert [i.uid for i in gone] == ["3"]
+    assert {i.uid: i.parent for i in kept} == {"1": "", "2": "1", "4": "2"}
+
+
 def test_an_outline_that_loops_or_nests_without_end_drops_nothing_and_ends() -> None:
     """No file has one; a damaged record may (it carries ``parent``)."""
     loop = _under((("1", 0, 10, "2"), ("2", 0, 20, "1"), ("3", 0, 5, "2"), ("4", 0, 15, "4")))
@@ -576,6 +613,44 @@ def test_a_removed_outer_summary_is_found_past_one_that_stayed() -> None:
     now = [r if r[3] != "1" else (*r[:3], "") for r in NEST if r[0] != "1"]
     got = [uid for uid, _s in _uids(_sides(NEST, now))]
     assert got == ["6", "1", "5", "2", "3", "7", "4"]
+
+
+#: What a flagged summary stands above on Compare, by hand: ``(prior, current, the order)``. By
+#: finish alone each reads the other way round.
+OWN = {
+    # MUTANT: a NEW row under nothing (``from_current`` without ``under``)
+    "a new task of its own": (
+        (("1", 0, 300, ""),),
+        (("1", 0, 300, ""), ("2", 0, 50, "1")),
+        [("1", oc.UNCHANGED), ("2", oc.ADDED)],
+    ),
+    # MUTANTS: a REMOVED row under nothing; a summary that stayed looked for among the removed
+    "a removed task of its own": (
+        (("1", 0, 300, ""), ("2", 0, 50, "1")),
+        (("1", 0, 300, ""),),
+        [("1", oc.UNCHANGED), ("2", oc.REMOVED)],
+    ),
+    # 1 is new over 2, which stayed; 3 stood under 2 and is gone. MUTANT: the outline not followed
+    # to its end (``over_all``) knows nothing of 1 over 3
+    "a removed task under a new outer summary": (
+        (("2", 0, 250, ""), ("3", 0, 50, "2")),
+        (("1", 0, 300, ""), ("2", 0, 250, "1")),
+        [("1", oc.ADDED), ("2", oc.UNCHANGED), ("3", oc.REMOVED)],
+    ),
+    # 2 left 1 between the lists, and 1 stayed: it is 1's own no more. MUTANT: a matched row given
+    # its whole PRIOR outline
+    "not a task that left it": (
+        (("1", 0, 300, ""), ("2", 0, 50, "1")),
+        (("1", 0, 300, ""), ("2", 0, 50, "")),
+        [("2", oc.UNCHANGED), ("1", oc.UNCHANGED)],
+    ),
+}
+
+
+@pytest.mark.parametrize("which", list(OWN))
+def test_a_summary_of_a_comparison_stands_above_its_own_and_no_others(which: str) -> None:
+    prior, current, want = OWN[which]
+    assert _uids(_sides(prior, current)) == want
 
 
 def test_no_summary_of_the_operators_pair_stands_below_a_task_it_sums() -> None:

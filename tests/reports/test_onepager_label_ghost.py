@@ -147,6 +147,8 @@ def test_review_f1_boots_2_stands_under_its_own_diamond_not_left_of_its_ghost() 
     # under the ink of its row: half the slide's 27.2-pt bar, the 3-pt label gap, the 14-pt
     # label's halo (0.21 em) and the rise of its text (0.45 em)
     assert p.label_y == pytest.approx(p.y + lay.bar_h / 2 + op.LABEL_GAP + 0.66 * lay.label_pt)
+    # lead note: was ``> 60`` (67 pt): one task a row since LODESTAR 2.9, so the rows are lower. It
+    # only says that a pitch is far more than the 25.84 pt under the ink
     assert p.label_y - p.y == pytest.approx(25.84) and lay.row_h > 55
     x0, x1 = _box(p)
     assert x1 == pytest.approx(lay.x1 - 1) and x0 < now[0] < x1

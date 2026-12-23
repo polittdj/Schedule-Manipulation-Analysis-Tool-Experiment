@@ -96,6 +96,9 @@ NEW_DOC: dict[str, Any] = {
     # LODESTAR 2.7 (build 2, item 9): the files a Timeline of several schedules merges — LAST,
     # () on every Excel list's document (and every one-file one's), its repr unprinted
     "files": (),
+    # lead note: LODESTAR 2.9 (R-A193-24): the tasks whose work could not be read — LAST, () on
+    # every Excel list's document, its repr unprinted
+    "unread": (),
 }
 
 #: Excel lists as LODESTAR has always read them: the current layout with a status column, a

@@ -71,6 +71,7 @@ from schedule_forensics.reports.onepager_compare import (
     CompareDoc,
     CompareLayout,
     CompareRow,
+    PlacedCompare,
     change_log,
     change_log_scope,
     compare_layout_json,
@@ -433,7 +434,9 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     """The bars the slide DRAWS without shading because LODESTAR could not read their work records
     or tell how much of them is done — PAGE ONLY, while the schedule is held
     (``lodestar_schedule.unshaded_named``, built as the left-out list is: its cap, ``_e`` in
-    :func:`caveat`); it enters no export, record, workbook or document. Since LODESTAR 2.7 (debt
+    :func:`caveat`); it enters no export, record, workbook or document. A restored list still
+    names the bars whose work records could not be read, by the Unique IDs its record carries
+    (R-A193-24). Since LODESTAR 2.7 (debt
     A) it also names a bar in progress whose file records no Stop date (``NO_STOP``: never
     shaded, no span derived), with a sentence and a reason of its own. The schedule is the
     Timeline's, and on Compare the CURRENT one: only the current bar is shaded there. A task
@@ -500,7 +503,7 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
             return "in progress, the file records no Stop date"
         if why == STOP_NOT_AFTER:
             return "in progress, the file's Stop date is not after its Start"
-        return f"not read: {why}"
+        return _not_read(why)
 
     # the bars with no Stop, then a Stop not after the Start, then the unread — as the sentences
     rank = {NO_STOP: 0, STOP_NOT_AFTER: 1}
@@ -518,6 +521,12 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     return [shading, *notices]
 
 
+def _not_read(why: str) -> str:
+    """How a bar whose work records could not be read is named: with the reader's reason, which a
+    restored list does not carry (``""``)."""
+    return f"not read: {why}" if why else "not read"
+
+
 def _not_started(doc: OnePagerDoc) -> set[str]:
     """The Unique IDs of ``doc``'s tasks at 0 %, or with no percent at all."""
     return {it.uid for it in doc.items if not it.percent}
@@ -532,7 +541,7 @@ def _stops_unread(named: Sequence[tuple[int, str, str, str]]) -> list[Notice]:
     if len(named) > 1:
         text = STOPS_UNREAD.replace("this bar", f"these {len(named):,} bars")
     items = [
-        " — ".join([f"{file}Unique ID {uid}", *([name] if name else []), f"not read: {why}"])
+        " — ".join([f"{file}Unique ID {uid}", *([name] if name else []), _not_read(why)])
         for uid, name, why, file in named[:LEFT_OUT_CAP]
     ]
     if len(named) > LEFT_OUT_CAP:
@@ -597,13 +606,18 @@ RESTORED_STOPS = (
     "This slide was restored from a file that may not say where work stopped (LODESTAR 2.8.1 and "
     "earlier never recorded it), so a solid bar may hide a stop. Load the schedule file to check."
 )
+#: ...and on Compare of the PRIOR side alone (R-A193-25): its outline drawn whole beside a CURRENT
+#: bar drawn in pieces reads as a stop that is new.
+RESTORED_PRIOR_STOPS = (
+    "The prior dates on this slide were restored from a file that may not say where work stopped, "
+    "so a stop that looks new may not be. Load the prior schedule to check."
+)
 
 
-def stops_unrecorded(doc: OnePagerDoc | None, keys: Collection[str]) -> bool:
+def _restored_silent(doc: OnePagerDoc | None) -> bool:
     """Whether ``doc`` is a schedule's list RESTORED from a file that may not say where work
-    stopped, with a bar among the items the slide draws (``keys``, the document's own). Read off
-    the document alone: it holds no schedule AND no digest — one read from its file holds its
-    schedule, and one the session log let go past ``MAX_HELD`` keeps the digest
+    stopped. Read off the document alone: it holds no schedule AND no digest — one read from its
+    file holds its schedule, and one the session log let go past ``MAX_HELD`` keeps the digest
     (``lodestar_schedule.not_held`` tells the same states apart the same way) — and no item of it
     has pieces: a file that recorded one stop recorded them all. Never an Excel list."""
     return (
@@ -612,17 +626,39 @@ def stops_unrecorded(doc: OnePagerDoc | None, keys: Collection[str]) -> bool:
         and doc.schedule is None
         and not doc.schedule_digest
         and not any(it.pieces for it in doc.items)
+    )
+
+
+def stops_unrecorded(doc: OnePagerDoc | None, keys: Collection[str]) -> bool:
+    """Whether ``doc`` is a :func:`_restored_silent` list with a bar among the items the slide
+    draws (``keys``, the document's own)."""
+    return (
+        doc is not None
+        and _restored_silent(doc)
         and any(it.key in keys and not it.milestone for it in doc.items)
+    )
+
+
+def _draws_prior(deck: Deck) -> bool:
+    """Whether a Compare deck draws a bar at its PRIOR dates: the outline beside a bar that moved,
+    or a REMOVED task's own. A task that did not move is drawn once, at its CURRENT dates, and a
+    milestone's diamond hides no stop."""
+    return any(
+        isinstance(p, PlacedCompare) and p.ghost_x0 is not None and not p.ghost_milestone
+        for lay in deck.pages
+        for p in lay.items
     )
 
 
 def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     """:data:`RESTORED_STOPS`, ONCE, while a list whose bars the slide draws is
     :func:`stops_unrecorded`: on the Timeline ANY of the schedules it draws from, each asked for
-    itself — one list's stops say nothing of another's — and on Compare the CURRENT (its bars are
-    the slide's; Swap moves a restored PRIOR into it). PAGE ONLY, as :func:`_unshaded_notices` is:
-    computed from the session on every render, so a reload keeps it and reading the file again
-    takes it away; it enters no export, record, workbook, document note or the slide's layout."""
+    itself — one list's stops say nothing of another's — and on Compare the CURRENT. Where on
+    Compare that is not so but the PRIOR is :func:`_restored_silent` and a bar stands at its dates
+    (:func:`_draws_prior`), :data:`RESTORED_PRIOR_STOPS` instead (R-A193-25): one notice, never two.
+    PAGE ONLY, as :func:`_unshaded_notices` is: computed from the session on every render, so a
+    reload keeps it and reading the file again takes it away; it enters no export, record, workbook,
+    document note or the slide's layout."""
     if model.deck is None:
         return []
     keys = {p.key for lay in model.deck.pages for p in lay.items if p.kind == "item" and p.key}
@@ -638,9 +674,15 @@ def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         silent = stops_unrecorded(
             st.onepager_current if model.page == "compare" else st.onepager, keys
         )
-    if not silent:
+    if silent:
+        said = RESTORED_STOPS
+    elif (
+        model.page == "compare" and _restored_silent(st.onepager_prior) and _draws_prior(model.deck)
+    ):
+        said = RESTORED_PRIOR_STOPS
+    else:
         return []
-    return [Notice("restored-stops", "warn", RESTORED_STOPS_TITLE, RESTORED_STOPS)]
+    return [Notice("restored-stops", "warn", RESTORED_STOPS_TITLE, said)]
 
 
 #: What the Compare page says over two schedules that head one field differently (E-11-F1, lead

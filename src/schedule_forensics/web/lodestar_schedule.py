@@ -47,10 +47,10 @@ segments its recorded work falls into (``SchedTask.segments``) or names why it c
 (``SchedTask.segments_withheld``). A task whose segments are withheld is one solid bar with NO done
 part — no span, no mark, an eleven-cell record row — since nobody knows where its work stopped
 (:func:`unshaded_why`). The PAGE names the drawn tasks so treated (:func:`unshaded_named`, the
-studio's notice); nothing that leaves does — not the record, an export, the workbook's Notes nor
-the document's notes — so a document restored from its record draws those bars unshaded and cannot
-say why. (LODESTAR 2.5.0 to 2.8.1 drew no stop, and left a bar unshaded wherever the shading would
-have crossed one: lead rulings R-86 and R-90.) Since
+studio's notice); no slide, note or workbook's Notes sheet does. The record carries their Unique
+IDs alone (``OnePagerDoc.unread``, R-A193-24), never the reader's reason, so the page names them
+after a restore too, and cannot say why. (LODESTAR 2.5.0 to 2.8.1 drew no stop, and left a bar
+unshaded wherever the shading would have crossed one: lead rulings R-86 and R-90.) Since
 LODESTAR 2.7 (build 2, debt A) the page also names a task IN PROGRESS whose file records no Stop
 date (:data:`NO_STOP`): it was never shaded — no span is derived — and is now said, page only.
 
@@ -261,6 +261,7 @@ def document(
         schedule=schedule,
         schedule_digest=digest,
         status_date=schedule.status_date.date() if schedule.status_date is not None else None,
+        unread=tuple(str(task.uid) for task in chosen.tasks if task.segments_withheld),
     )
     if pair is None:
         return doc
@@ -1294,15 +1295,20 @@ def _in_progress_without_stop(task: SchedTask) -> bool:
 
 def unshaded_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, str, str], ...]:
     """``(Unique ID, name, why)`` of each item of ``doc`` whose ``key`` is in ``keys`` — the
-    items a slide DRAWS — that :func:`unshaded_why` leaves without shading: for the PAGE only,
-    and only while the document holds its schedule (``()`` after a restore: the reasons need the
-    file again), exactly as :func:`left_out_named`. ``why`` is :data:`NO_STOP`,
-    :data:`STOP_NOT_AFTER` or the reader's reason; the name is the one the file stores, ``""``
-    when it stores none — a drawn task's, whose name is on the slide already. An item not drawn
-    is neither named nor counted."""
-    if doc.schedule is None:
-        return ()
+    items a slide DRAWS — that :func:`unshaded_why` leaves without shading: for the PAGE only.
+    ``why`` is :data:`NO_STOP`, :data:`STOP_NOT_AFTER` or the reader's reason; the name is the one
+    the file stores, ``""`` when it stores none — a drawn task's, whose name is on the slide
+    already. An item not drawn is neither named nor counted.
+
+    A document that holds no schedule (restored, or let go) names the tasks whose work records
+    could not be read, which it carries (``OnePagerDoc.unread``; R-A193-24), by its own rows'
+    names and with no reason (``""``): the reason, and every other one, needs the file again."""
     drawn = set(keys)
+    if doc.schedule is None:
+        held = set(doc.unread)
+        return tuple(
+            (int(it.uid), it.name, "") for it in doc.items if it.key in drawn and it.uid in held
+        )
     tasks = {str(task.uid): task for task in doc.schedule.tasks}
     out: list[tuple[int, str, str]] = []
     for it in doc.items:

@@ -6,7 +6,8 @@ rulings R-A193-5, 12, 13, 14 and 23). Nothing on a slide draws a piece in this s
 * **Format 8** is written whenever ANY selected task of ANY list of the record has pieces: outside
   the date window, in the second schedule of a Timeline, in Compare's PRIOR alone. 2.8.1 refuses it
   by name; handed the pieces under a smaller number it would drop them and draw a solid bar.
-* **``parents``**, the flagged summary over a task, travels beside it and raises no number.
+* **``parents``**, the flagged summary over a task, travels beside it and raises no number; nor does
+  **``unread``**, the Unique IDs of the tasks whose work records could not be read (R-A193-24).
 * **Every way in refuses a record no export writes**, by name, with the session untouched — and an
   Excel sheet with a line deleted, doubled, moved or misnamed.
 
@@ -78,6 +79,10 @@ FILES = {
 #: The operator's swimlane field and include flag on the Large Test File ("UCP-9", 16 tasks), and
 #: a longer list of it ("Handoff", 113 tasks: slides past the first).
 TEXT30, UCP9, HANDOFF = "ext:188744016", "ext:188743979", "ext:188743760"
+#: ...and of the Hard File, which has neither: every active task, by whether it is critical. Its
+#: second update holds two split tasks (187, 269) and one, complete, whose work records cannot be
+#: read (210): the first verifier's V1-1.
+HARD_FIELDS = {"lane": "std:Critical", "include": "std:Active"}
 #: The four bars MS Project's own screen shows split among the twin's sixteen.
 SHOWN = ("6997", "5541", "5540", "5543")
 KINDS = ("pptx", "pdf", "xlsx", "stripped")
@@ -140,13 +145,42 @@ def _windowed() -> LodestarState:
 
 def _quiet(st: LodestarState, slot: str) -> LodestarState:
     """``slot``'s schedule with none of its split tasks: a list that has no pieces."""
-    doc = getattr(st, slot)
+    setattr(st, slot, _without_splits(getattr(st, slot)))
+    return st
+
+
+def _without_splits(doc: Any) -> Any:
     items = tuple(it for it in doc.items if not it.pieces)
     assert 0 < len(items) < len(doc.items)
     gone = {str(it.row) for it in doc.items if it.pieces}
     rows = [cells for n, cells in doc.rows if str(n) not in gone]
     kept = [replace(it, row=n) for n, it in enumerate(items, start=2)]
-    setattr(st, slot, replace(doc, items=tuple(kept), rows=tuple(enumerate(rows, start=1))))
+    return replace(doc, items=tuple(kept), rows=tuple(enumerate(rows, start=1)))
+
+
+def _second_only() -> LodestarState:
+    """Two schedules on one Timeline, split tasks in the SECOND alone."""
+    st = timeline("twin", "ltf2")
+    first, second = ls.timeline_parts(st)
+    pairs = [(first.ordinal, _without_splits(first.doc)), (second.ordinal, second.doc)]
+    st.onepager_parts, st.onepager = ls.assemble(pairs)
+    return st
+
+
+def hard() -> LodestarState:
+    st = LodestarState()
+    drop(st, "hard2")
+    hand.act(st, "mapping", **HARD_FIELDS)
+    return st
+
+
+def hard_pair() -> LodestarState:
+    """The Hard File's second update as PRIOR, its first as CURRENT: split tasks on both sides,
+    unread work in PRIOR alone."""
+    st = LodestarState()
+    for slot, name in (("prior", "hard2"), ("current", "hard1")):
+        drop(st, name, "compare", slot=slot)
+        hand.act(st, "mapping", "compare", slot=slot, **HARD_FIELDS)
     return st
 
 
@@ -184,6 +218,7 @@ SESSIONS: dict[str, tuple[str, Callable[[], LodestarState], int, tuple[str, ...]
     "timeline": ("timeline", lambda: timeline("twin"), 4, ("list",)),
     "windowed": ("timeline", _windowed, 4, ("list",)),
     "several": ("timeline", lambda: timeline("twin", "ltf2"), 5, ("list", "list 2")),
+    "second-only": ("timeline", _second_only, 5, ("list 2",)),
     "compare": ("compare", lambda: pair("twin", "ltf2"), 4, ("prior", "current")),
     "prior-only": (
         "compare",
@@ -194,6 +229,13 @@ SESSIONS: dict[str, tuple[str, Callable[[], LodestarState], int, tuple[str, ...]
     "swapped": ("compare", _swapped, 4, ("current",)),
     "dressed": ("timeline", _dressed_timeline, 5, ("list", "list 2")),
     "dressed-pair": ("compare", _dressed_pair, 4, ("prior", "current")),
+    "unread": ("timeline", hard, 4, ("list",)),
+    "unread-prior": ("compare", hard_pair, 4, ("prior", "current")),
+}
+#: The Unique IDs of the tasks whose work could not be read, by slot: MPXJ's own table says so too.
+UNREAD: dict[str, dict[str, list[str]]] = {
+    "unread": {"list": ["210"]},
+    "unread-prior": {"prior": ["210"]},
 }
 
 
@@ -221,11 +263,13 @@ def _docs(st: LodestarState, page: str) -> dict[str, Any]:
 
 
 def _told(doc: Any) -> list[tuple[Any, ...]]:
-    """What a schedule's item must bring back through every door."""
-    return [
+    """What a schedule's items, and its list of the tasks whose work could not be read, must bring
+    back through every door."""
+    told: list[tuple[Any, ...]] = [
         (it.row, it.uid, it.start, it.finish, it.shape, it.done_part, it.parent, it.pieces)
         for it in doc.items
     ]
+    return [*told, doc.unread]
 
 
 # ── the data ──────────────────────────────────────────────────────────────────────────────────
@@ -333,9 +377,10 @@ def test_a_document_that_differs_in_its_pieces_alone_is_another_document() -> No
 
 @pytest.mark.parametrize("name", list(SESSIONS))
 def test_any_selected_split_task_makes_the_record_format_8(name: str) -> None:
-    """In ANY list, drawn or not: the date window hides every split bar of "windowed", and
-    "prior-only" has them in Compare's PRIOR alone. Red on ``pieced`` asking the first list, or
-    Compare's CURRENT, and on a record written from the slide's items."""
+    """In ANY list, drawn or not: the date window hides every split bar of "windowed",
+    "prior-only" has them in Compare's PRIOR alone and "second-only" in the second schedule of a
+    Timeline alone. Red on ``pieced`` asking the first list, or no second schedule, or Compare's
+    CURRENT, and on a record written from the slide's items."""
     page, _make, base, slots = SESSIONS[name]
     st, _files = _made(name)
     rec = _record(st, page)
@@ -387,6 +432,32 @@ def test_a_tasks_flagged_summary_travels_by_the_files_own_outline() -> None:
     assert "pieces" not in rec["lists"]["list"]
 
 
+@pytest.mark.parametrize("name", list(SESSIONS))
+def test_the_tasks_whose_work_could_not_be_read_travel_by_unique_id(name: str) -> None:
+    """R-A193-24: a list names them, by Unique ID alone, only where it has any. By MPXJ's table the
+    file has one more run of work there than its task's dates hold. Red with the key not written."""
+    page = SESSIONS[name][0]
+    lists = _record(_made(name)[0], page)["lists"]
+    got = {slot: item["unread"] for slot, item in lists.items() if "unread" in item}
+    assert got == UNREAD.get(name, {})
+    if got:
+        assert {str(uid) for uid in so.MPXJ_W[FILES["hard2"][1]].withheld} == {"210"}
+
+
+def test_unread_work_raises_no_number() -> None:
+    """The same list with no split task: format 4, with the key; every door brings it back, and
+    the record it writes again is the same."""
+    st = _quiet(hard(), "onepager")
+    rec = _record(st, "timeline")
+    assert rec["format"] == 4 and "base" not in rec
+    assert rec["lists"]["list"]["unread"] == ["210"] and "pieces" not in rec["lists"]["list"]
+    files = _exports(st, "timeline")
+    for kind in WHOLE:
+        back, got = _restore(files[kind], kind)
+        assert got.label and _told(back.onepager) == _told(st.onepager), kind
+        assert _record(back, "timeline") == rec, kind
+
+
 #: The record the RELEASED 2.8.1 writes of these sessions (sha256, 16 hex; the module docstring).
 RECORDS_OF_2_8_1 = {
     "timeline": "eede8a1c5fd4144a",
@@ -397,14 +468,17 @@ RECORDS_OF_2_8_1 = {
     "swapped": "7fc484457e206ff3",
     "dressed": "e403c54a7b04dca2",
     "dressed-pair": "fa5d8dea6e868c07",
+    "second-only": "7a306b7139d72625",
+    "unread": "008e3ce8d418c434",
+    "unread-prior": "a7fc1c5e331cc97f",
 }
 
 
 @pytest.mark.parametrize("name", list(SESSIONS))
-def test_beside_the_two_keys_the_record_is_2_8_1s(
+def test_beside_the_three_keys_the_record_is_2_8_1s(
     name: str, old_rules: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With the two keys put back the record is 2.8.1's, byte for byte — and what the two keys add
+    """With the three keys put back the record is 2.8.1's, byte for byte — and what the keys add
     is themselves and the number, nothing else (LAW 1: no name, no time of day, no task left
     out) — but, on the row of a task whose work stopped before its done point, the done part.
 
@@ -434,6 +508,9 @@ def test_beside_the_two_keys_the_record_is_2_8_1s(
             for row, uid, said in item.pop(key, []):
                 assert (row, uid) in rows  # a selected task's, and no other's
                 news += [said] if key == "parents" else [day for run in said for day in run]
+        unread = item.pop("unread", [])
+        assert {uid for _row, uid in rows}.issuperset(unread)
+        news += unread
     assert news and all(re.fullmatch(r"\d+|\d{4}-\d\d-\d\d", said) for said in news)
     if "base" in was:
         stripped["format"] = was["format"]
@@ -461,6 +538,7 @@ def test_every_door_brings_the_pieces_and_the_summaries_back(name: str, kind: st
         assert _told(theirs[slot]) == _told(mine[slot]), slot
     assert any(it.pieces for doc in theirs.values() for it in doc.items)
     assert any(it.parent for doc in theirs.values() for it in doc.items)
+    assert {s: list(d.unread) for s, d in theirs.items() if d.unread} == UNREAD.get(name, {})
     assert sp.payload_bytes(sp.build_payload(back, page, program=GEN)) == sp.payload_bytes(
         sp.build_payload(st, page, program=GEN)
     )
@@ -595,7 +673,33 @@ def _unscheduled(rec: dict[str, Any]) -> None:
     rec["lists"]["prior"] = {k: item[k] for k in ("source", "sheet", "layout", "rows", "pieces")}
 
 
+def _unread(said: Any) -> Callable[[dict[str, Any]], None]:
+    def change(rec: dict[str, Any]) -> None:
+        rec["lists"]["list"]["unread"] = said
+
+    return change
+
+
+def _split_and_unread(rec: dict[str, Any]) -> None:
+    """187, split, with its done part taken off: the pieces alone say its work was read."""
+    item = rec["lists"]["list"]
+    del next(row for row in item["values"] if row[1] == "187")[11:]
+    item["unread"] = ["187"]
+
+
+def _only(slot: str, key: str) -> Callable[[dict[str, Any]], None]:
+    """``slot``'s list an Excel one, but for ``key``."""
+
+    def change(rec: dict[str, Any]) -> None:
+        item = rec["lists"][slot]
+        rec["lists"][slot] = {k: item[k] for k in ("source", "sheet", "layout", "rows", key)}
+
+    return change
+
+
 OF = "of the record's list schedule"
+HELD = "a task whose work could not be read"
+WAS_READ = f" is {HELD}, but it is a milestone or carries work that was"
 #: name -> (session, what is done to its record, the refusal)
 BENT: dict[str, tuple[str, Callable[[dict[str, Any]], None], str]] = {
     "one-piece": (
@@ -754,7 +858,62 @@ BENT: dict[str, tuple[str, Callable[[dict[str, Any]], None], str]] = {
         _parent(1, "5538"),
         "the task under a summary at row {first} " + OF + " carries another Unique ID than the row",
     ),
+    "parents-on-an-excel-list": (
+        "compare",
+        _only("prior", "parents"),
+        "the record's prior slot carries its tasks' summaries, but its list was not derived from a "
+        "schedule",
+    ),
+    "unread-on-an-excel-list": (
+        "unread-prior",
+        _only("prior", "unread"),
+        "the record's prior slot carries tasks whose work could not be read, but its list was not "
+        "derived from a schedule",
+    ),
+    "unread-of-nobody": (
+        "unread",
+        _unread([]),
+        f"the record's list schedule holds an empty list where {HELD} should be",
+    ),
+    "unread-no-list": (
+        "unread",
+        _unread("210"),
+        f"the record's list schedule holds an empty list where {HELD} should be",
+    ),
+    "unread-a-stranger": (
+        "unread",
+        _unread(["210", "424242"]),
+        f"the record's list schedule names {HELD} that is no row of its list",
+    ),
+    "unread-a-number": (
+        "unread",
+        _unread([210]),
+        f"the record's list schedule names {HELD} that is no row of its list",
+    ),
+    "unread-twice": (
+        "unread",
+        _unread(["210", "210"]),
+        f"row {{held}} {OF} is {HELD} twice",
+    ),
+    "unread-and-split": ("unread", _split_and_unread, f"row {{split}} {OF}{WAS_READ}"),
+    "unread-and-shaded": ("unread", _unread(["{shaded}"]), f"row {{shaded}} {OF}{WAS_READ}"),
+    "unread-a-milestone": ("unread", _unread(["{diamond}"]), f"row {{diamond}} {OF}{WAS_READ}"),
 }
+
+
+def _of_hard() -> dict[str, tuple[str, str]]:
+    """Some tasks of "unread", ``{what: (row, Unique ID)}``."""
+    doc = _made("unread")[0].onepager
+    assert doc is not None
+    rows = {it.uid: str(it.row) for it in doc.items}
+    shaded = next(it for it in doc.items if it.done_part and not it.pieces)
+    diamond = next(it for it in doc.items if it.shape == "milestone")
+    return {
+        "held": (rows["210"], "210"),
+        "split": (rows["187"], "187"),
+        "shaded": (str(shaded.row), shaded.uid),
+        "diamond": (str(diamond.row), diamond.uid),
+    }
 
 
 @pytest.mark.parametrize("name", list(BENT))
@@ -763,9 +922,18 @@ def test_a_record_no_export_writes_is_refused_by_name(name: str) -> None:
     handed one without passing it — a deck's Title comes that way — with the session untouched."""
     session, change, said = BENT[name]
     rec = _bent(change, session)
+    hard_rows = _of_hard()
+    for item in rec["lists"].values():
+        if isinstance(item.get("unread"), list):
+            item["unread"] = [
+                uid.format(**{k: v[1] for k, v in hard_rows.items()}) if "{" in str(uid) else uid
+                for uid in item["unread"]
+            ]
     good = _record(_made("timeline")[0], "timeline")["lists"]["list"]
     row = next(e[0] for e in good["pieces"] if e[1] == "5541")
-    said = said.format(row=row, first=good["parents"][0][0])
+    said = said.format(
+        row=row, first=good["parents"][0][0], **{k: v[0] for k, v in hard_rows.items()}
+    )
     into = hand.example()
     before = capture(into)
     with pytest.raises(sp.PayloadError) as refused:
@@ -859,9 +1027,22 @@ def test_a_record_holds_at_most_five_thousand_pieces_at_both_ends() -> None:
         sp.parse_payload(raw)
 
 
+def test_the_cap_is_the_records_not_a_lists() -> None:
+    """2,600 pieces in each of two schedules, which no one list's count forbids: refused by the
+    reader and at export. MUTANT: the most pieces of any ONE list held to the cap."""
+    rec = copy.deepcopy(_record(_made("several")[0], "timeline"))
+    days = [(dt.date(1990, 1, 1) + dt.timedelta(days=2 * n)).isoformat() for n in range(2_600)]
+    for item in rec["lists"].values():
+        item["pieces"][0][2] = [[day, day] for day in days]
+    with pytest.raises(sp.PayloadError, match=r"^the record carries more than 5,000 pieces of w"):
+        sp.check_format(rec)
+    assert sp.export_refusal({"lodestar": rec}).startswith("the slide's split tasks were worked in")
+
+
 # ── the workbook's sheets ─────────────────────────────────────────────────────────────────────
 
 PIECES_SHEET, PARENTS_SHEET = "Work pieces (restore)", "Summaries (restore)"
+UNREAD_SHEET = "Work not read (restore)"
 
 
 def _sheets(name: str) -> dict[str, list[tuple[int, list[str]]]]:
@@ -886,7 +1067,16 @@ def test_the_workbook_says_where_work_stopped_one_line_a_piece() -> None:
     assert len(sheets[PARENTS_SHEET]) == 7
     plain = _exports(hand.example(), "timeline")["xlsx"]
     names = read_xlsx_numbered(plain, max_columns=13)
-    assert PIECES_SHEET not in names and PARENTS_SHEET not in names
+    assert not {PIECES_SHEET, PARENTS_SHEET, UNREAD_SHEET} & set(names)
+    assert UNREAD_SHEET not in sheets
+    sheets = _sheets("unread-prior")
+    assert [cells for _n, cells in sheets[UNREAD_SHEET]] == [
+        ["List", "Unique ID"],
+        ["prior", "210"],
+    ]
+    settings = dict(cells[:2] for _n, cells in sheets["LODESTAR"] if len(cells) >= 2)
+    assert settings["prior tasks whose work could not be read"] == "1"
+    assert "current tasks whose work could not be read" not in settings
 
 
 Lines = list[tuple[int, list[str]]]
@@ -909,6 +1099,7 @@ UNNUMBERED = (
     "writes them — a line was deleted, added or moved"
 )
 SPLIT = {"sheet": PIECES_SHEET, "what": "split tasks", "slot": "list"}
+UNREAD_COUNT = {"sheet": UNREAD_SHEET, "what": "tasks whose work could not be read", "slot": "list"}
 #: name -> (session, sheet, what is done to its lines, the refusal)
 BENT_SHEETS: dict[str, tuple[str, str, Callable[[Lines], Lines], str]] = {
     "one-tasks-lines-deleted": (
@@ -976,6 +1167,24 @@ BENT_SHEETS: dict[str, tuple[str, str, Callable[[Lines], Lines], str]] = {
         PARENTS_SHEET,
         lambda ls_: [*ls_[:-1], (ls_[-1][0], ["lst", *ls_[-1][1][1:]])],
         "a line of the workbook's “Summaries (restore)” sheet names no list of it",
+    ),
+    "an-unread-tasks-line-deleted": (
+        "unread",
+        UNREAD_SHEET,
+        lambda ls_: ls_[:1],
+        COUNTED.format(**UNREAD_COUNT),
+    ),
+    "an-unread-tasks-line-doubled": (
+        "unread",
+        UNREAD_SHEET,
+        lambda ls_: [*ls_, ls_[-1]],
+        COUNTED.format(**UNREAD_COUNT),
+    ),
+    "an-unread-tasks-list-mistyped": (
+        "unread",
+        UNREAD_SHEET,
+        lambda ls_: [ls_[0], (2, ["lst", "210"])],
+        "a line of the workbook's “Work not read (restore)” sheet names no list of it",
     ),
 }
 

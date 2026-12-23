@@ -229,11 +229,11 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     draws one task per row (two on a long list) and rules a darker line between every two
     swimlanes, which moves every PowerPoint, PDF and layout; it draws a split task in its pieces,
     and shades one whose work stopped before its done point, which 2.8.1 left unshaded; and a
-    schedule's record says where the work of a split task stopped and which flagged summary a task
-    stands under. A test that
-    holds a slide to the bytes an EARLIER tree wrote uses this and keeps its old digest: it then
-    says "these changes and nothing else". ``patch`` is ``monkeypatch.setattr`` (the fixture
-    :func:`as_2_8_1`), or ``setattr`` in a script that draws nothing else.
+    schedule's record says where the work of a split task stopped, which flagged summary a task
+    stands under and which tasks' work could not be read. A test that holds a slide to the bytes an
+    EARLIER tree wrote uses this and keeps its old digest: it then says "these changes and nothing
+    else". ``patch`` is ``monkeypatch.setattr`` (the fixture :func:`as_2_8_1`), or
+    ``setattr`` in a script that draws nothing else.
 
     It cannot see a program that went back to the old rules, so nothing but a byte pin may use it,
     and each name it puts back has a partner test WITHOUT it (``tests/reports/
@@ -351,8 +351,8 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
             patch(module, name, was)
     patch(op, "SHARE_MOST", 1)  # the old packing has no choice to make
     patch(lodestar_schedule, "_done_part", unshaded_past_a_stop)
-    # ...and the record's two keys, which the one module that writes a record asks for by name
-    for name in ("_pieces_record", "_parents_record"):
+    # ...and the record's three keys, which the one module that writes a record asks for by name
+    for name in ("_pieces_record", "_parents_record", "_unread_record"):
         assert callable(getattr(session_payload, name))
         patch(session_payload, name, lambda _doc: [])
 

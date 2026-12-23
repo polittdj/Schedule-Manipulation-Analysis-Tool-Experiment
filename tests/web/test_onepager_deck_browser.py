@@ -888,6 +888,7 @@ def test_a_deck_blob_that_does_not_parse_keeps_the_notice_and_slide_one(browser:
         context.close()
     assert blob == "{" and errors == []
     assert note == DECK_NOTE.format(k=2) and pagers == 0
+    # lead note: was 58 of the 110: LODESTAR 2.9 orders by finish, so slide 1 ends at another row
     assert painted == _keys(one) and len(painted) == 64
     _drawn_as_before_the_deck(full, "a deck blob that does not parse")
 
@@ -1672,6 +1673,7 @@ def test_a_host_without_a_source_prints_no_source_line(browser: Any) -> None:
     assert errors == [] and len(sheets) == 2
     for sheet in sheets:
         assert sheet["order"] == ["mark", "slide", "mark"] and sheet["source"] == []
+        # lead note: was (58, 52): the same 110 rows, cut at another one (LODESTAR 2.9's order)
         assert len(sheet["strips"]) == 2 and len(sheet["keys"]) in (64, 46)
 
 
