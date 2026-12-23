@@ -589,7 +589,13 @@ class OnePagerItem:
     ``parent`` (LODESTAR 2.9, R-A193-22): the Unique ID of the nearest flagged SUMMARY task this
     task stands under in the outline of its own file, looked past the summaries nobody flagged;
     ``""`` under none, and on every item no schedule gave. It draws nothing: the slide's order
-    reads it (:func:`waterfall`), so a summary bar stands above the tasks it sums."""
+    reads it (:func:`waterfall`), so a summary bar stands above the tasks it sums.
+
+    ``pieces`` (LODESTAR 2.9, R-A193-5): where the schedule's own work records say the task was
+    WORKED, as ``(start, finish)`` dates in order — two or more, the first starting at the item's
+    start and the last ending at its finish; two may touch on one date. ``()`` for a task worked
+    in one run, one whose records could not be read, a summary, a milestone, an Excel list's item
+    and a hand item."""
 
     lane: str
     name: str
@@ -607,6 +613,7 @@ class OnePagerItem:
     file: str = ""
     manual: bool = False
     parent: str = ""
+    pieces: tuple[tuple[dt.date, dt.date], ...] = ()
 
     @property
     def milestone(self) -> bool:

@@ -1,4 +1,16 @@
-"""LODESTAR 2.5.0, lane RS (lead rulings R-139 Q6, R-160; LAW 2): a slide RESTORED from a record
+"""LODESTAR 2.9 (lead A193, R-A193-13), on the page of a slide RESTORED from a file: a record with
+no split task may come from LODESTAR 2.8.1 or earlier, which never recorded a stop, so the page
+says ONCE that a solid bar may hide one, and to load the schedule file to check. The sentence
+replaced R-160's, below, about the SHADING of such a slide, and took its place, its doors and its
+tests: what they hold — every door, both pages, both ways of serving, a reload, Swap, undo, the
+settings, never in an export — holds of it. Three answers changed with the rule, each at its test
+with a lead note: a deck that lost its record says it (its bars come back solid too), so does a
+record with no done part, and a slide with no bar on it does not. New: it is asked of EACH list,
+and never of one that has pieces.
+
+WHAT FOLLOWS IS 2.5.0's REASON FOR THE SENTENCE THAT STOOD HERE.
+
+LODESTAR 2.5.0, lane RS (lead rulings R-139 Q6, R-160; LAW 2): a slide RESTORED from a record
 draws the shading the record carries, and LODESTAR cannot tell from a record which build wrote it —
 one written before C', or with a converter that wrote no work records (the July class, R-132 /
 R-135), shades bars across a stop exactly as a correct one shades its bars. So whenever the page
@@ -12,7 +24,7 @@ work record removed each export 9 done parts; every one of their 18 exports rest
 
 The oracles, none of them the module's output:
 
-* R-160's default words, typed here from the ruling (:data:`SENTENCE`);
+* the ruling's words, typed here (:data:`SENTENCE`; R-160's until LODESTAR 2.9);
 * the facts of construction: which slot was restored from a record and which was read from its
   file is what each test DID through the real routes; whether a record carries a done part is read
   off the restored document's items (the record's own twelfth cell, ``session_payload``'s reader)
@@ -48,14 +60,14 @@ from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import lodestar_studio as studio
 
-#: R-160's default words (the operator's to change at close-out), typed from the ruling.
+#: The sentence, typed from the brief of 2.9 (lead note: it WAS R-160's "The shading on these bars
+#: comes from the file you restored, … Load the .mpp to have it checked.").
 SENTENCE = (
-    "The shading on these bars comes from the file you restored, not from reading the schedule: "
-    "LODESTAR cannot tell from a restored file whether work stopped before the Stop date. Load "
-    "the .mpp to have it checked."
+    "This slide was restored from a file that may not say where work stopped (LODESTAR 2.8.1 and "
+    "earlier never recorded it), so a solid bar may hide a stop. Load the schedule file to check."
 )
 #: Pieces of it that no other sentence of the program says: never in an export, record or note.
-PIECES = ("you restored", "cannot tell from a restored file", "to have it checked")
+PIECES = ("may not say where work stopped", "never recorded it", "may hide a stop")
 
 REPO = Path(__file__).resolve().parents[2]
 TWIN_XML = REPO / "tests" / "fixtures" / "golden" / "ssi_uid152" / "Large_Test_File.mspdi.xml.gz"
@@ -346,59 +358,149 @@ def test_a_restored_list_carries_no_done_part_and_says_nothing(
 
 
 @pytest.mark.parametrize("record", ["timeline", "compare"])
-def test_a_deck_that_lost_its_record_carries_no_done_part_and_says_nothing(
+def test_a_deck_that_lost_its_record_carries_no_done_part_and_says_it(  # lead note: WAS "nothing"
     s: Server, exports: tuple[Exports, dict[str, dict[str, float]]], record: str
 ) -> None:
     """A deck re-saved without its record is rebuilt from its shapes, which carry no finished part
-    (the restore's own sentence names it as lost): no done part, nothing said."""
+    (the restore's own sentence names it as lost). Lead note: until LODESTAR 2.9 the page then said
+    nothing, there being no shading to speak of; but its split bars come back solid."""
     made, _live = exports
     deck = without_record(made[record]["pptx"])
     s.drop("deck.pptx", deck, "x" if record == "compare" else "", kind="restore")
     doc = _drawn_doc(s, record)
     assert doc is not None and doc.schedule is None and doc.items and not _parts(doc)
-    assert _said_on_page(s, record) == 0
+    assert _said_on_page(s, record) == 1  # lead note: WAS 0
 
 
 @pytest.mark.parametrize("state", ["t-restored", "c-restored", "c-rebuilt", "c-prior-restored"])
-def test_a_restored_schedule_record_with_no_done_part_says_nothing(state: str) -> None:
+def test_a_restored_schedule_record_with_no_done_part_says_it_too(state: str) -> None:
     """The page registry's restored states: schedules with no task in progress, so their records
-    carry no done part — restored from their records, nothing is said."""
+    carry no done part. Lead note: that was why nothing was said (WAS 0 in all four); since
+    LODESTAR 2.9 the question is where work stopped, and a bar with no shading can hide a stop as
+    well. ``c-prior-restored`` still says nothing: its CURRENT was read from its file."""
     s = built(state)
     page = "compare" if state.startswith("c-") else "timeline"
     for doc in (s.state.onepager, s.state.onepager_prior, s.state.onepager_current):
         assert doc is None or not _parts(doc)
-    assert _said_on_page(s, page) == 0
+    assert _said_on_page(s, page) == (0 if state == "c-prior-restored" else 1)
 
 
 def test_the_rule_reads_the_document_alone() -> None:
-    """The four combinations, on one document of the silent plan (its done parts the live
-    derivation's): only a document holding NO schedule and NO digest — a restore — with a done
-    part answers yes. One holding its schedule never does, whatever its digest; one let go keeps
-    its digest; one with no done part has nothing to say. (A document holding its schedule with no
-    digest is not made by any route — every live document carries its upload's sha256 — so this is
-    the one place that combination is judged.)"""
+    """The combinations, on one document of the silent plan: only a schedule's document holding NO
+    schedule and NO digest — a restore — with no pieces and a bar ON THE SLIDE answers yes. One
+    holding its schedule never does, whatever its digest; one let go keeps its digest; an Excel
+    list's is no schedule's; one that says where one task stopped says it of all. Lead note: "no
+    done part" answers yes since LODESTAR 2.9 (WAS no: the sentence was about shading). (A document
+    holding its schedule with no digest is not made by any route — every live document carries its
+    upload's sha256 — so this is the one place that combination is judged.)"""
     live = ls.document(sr.read_mspdi(SILENT, "plan.xml"), MAP, source="plan.xml", digest="d")
     assert _parts(live)
     bare = dataclasses.replace(
         live, items=tuple(dataclasses.replace(it, done_part=None) for it in live.items)
     )
     assert not _parts(bare)
+    lost = dataclasses.replace(live, schedule=None, schedule_digest="")
+    first, *rest = live.items
+    split = dataclasses.replace(
+        first, pieces=((first.start, first.start), (first.finish, first.finish))
+    )
+    diamonds = tuple(dataclasses.replace(it, shape="milestone") for it in live.items)
+    every = {it.key for it in live.items}
     cases = {
         "held, digest": live,
         "held, no digest": dataclasses.replace(live, schedule_digest=""),
         "let go": dataclasses.replace(live, schedule=None),
-        "restored": dataclasses.replace(live, schedule=None, schedule_digest=""),
+        "restored": lost,
         "restored, no done part": dataclasses.replace(bare, schedule=None, schedule_digest=""),
+        "restored, one task split": dataclasses.replace(lost, items=(split, *rest)),
+        "restored, milestones alone": dataclasses.replace(lost, items=diamonds),
+        "an Excel list": dataclasses.replace(lost, derived=""),
     }
-    said = {name: studio.restored_shading(doc) for name, doc in cases.items()}
+    said = {name: studio.stops_unrecorded(doc, every) for name, doc in cases.items()}
     assert said == {
         "held, digest": False,
         "held, no digest": False,
         "let go": False,
         "restored": True,
-        "restored, no done part": False,
+        "restored, no done part": True,
+        "restored, one task split": False,
+        "restored, milestones alone": False,
+        "an Excel list": False,
     }
-    assert studio.restored_shading(None) is False
+    assert studio.stops_unrecorded(None, every) is False
+    assert studio.stops_unrecorded(lost, set()) is False  # no bar of it is on the slide
+    assert studio.stops_unrecorded(lost, {first.key}) is True
+
+
+# --- LODESTAR 2.9: a list that says where work stopped, and one beside it that may not -----------
+
+#: The same plan WITH its work records: tasks 1, 2, 3, 4 and 12 are split.
+SPLIT = plan_xml()
+
+
+@pytest.fixture(scope="module")
+def split_exports() -> Iterator[Exports]:
+    """The split plan's Timeline and Compare, in every format: format 8."""
+    s = Server.start()
+    try:
+        s.drop("plan.xml", SPLIT)
+        map_slot(s, "list")
+        for slot, name in (("prior", "March.xml"), ("current", "April.xml")):
+            s.drop(name, SPLIT, slot)
+            map_slot(s, slot)
+        made = {p: {fmt: s.export(fmt, p) for fmt in DOORS} for p in ("timeline", "compare")}
+    finally:
+        s.close()
+    yield made
+
+
+@pytest.mark.parametrize("door", DOORS)
+@pytest.mark.parametrize("record", ["timeline", "compare"])
+def test_a_file_that_says_where_work_stopped_is_not_doubted(
+    s: Server, split_exports: Exports, record: str, door: str
+) -> None:
+    """Restored through any door the list has its pieces, and nothing is said. The same deck with
+    its record gone has none: said."""
+    slot = "x" if record == "compare" else ""
+    s.drop(f"export.{door}", split_exports[record][door], slot, kind="restore")
+    doc = _drawn_doc(s, record)
+    assert (
+        doc is not None and doc.schedule is None and sum(bool(it.pieces) for it in doc.items) == 5
+    )
+    assert _said_on_page(s, record) == 0
+    if door == "pptx":
+        s.drop("deck.pptx", without_record(split_exports[record][door]), slot, kind="restore")
+        assert not any(it.pieces for it in _drawn_doc(s, record).items)
+        assert _said_on_page(s, record) == 1
+
+
+def test_a_list_with_pieces_does_not_speak_for_the_list_beside_it(
+    s: Server, exports: tuple[Exports, dict[str, dict[str, float]]], split_exports: Exports
+) -> None:
+    """The plan's attack: "say it when NO list has pieces" was silent for a list restored from an
+    old file beside one that has them. A Timeline of two schedules, the first restored from a file
+    of its own that records no stop, the second read here WITH stops; and a Compare whose PRIOR is
+    read with stops and whose CURRENT is the old file's. Said on both — and not with the sides of
+    the Compare the other way round, whose bars are the live schedule's."""
+    made, _live = exports
+    s.drop("export.pptx", made["timeline"]["pptx"], kind="restore")
+    body, ctype = multipart({"add": "1"}, "second.xml", SPLIT)
+    got = request(
+        s.port, "POST", "/onepager/upload", body=body, headers=[("Content-Type", ctype)], timeout=60
+    )
+    assert got.status == 303
+    old, new = ls.timeline_parts(s.state)
+    assert old.doc.schedule is None and not any(it.pieces for it in old.doc.items)
+    assert new.doc.schedule is not None and any(it.pieces for it in new.doc.items)
+    assert _said_on_page(s, "timeline") == 1
+    s.drop("export.pptx", made["compare"]["pptx"], "x", kind="restore")
+    s.drop("April.xml", SPLIT, "prior")
+    prior, current = s.state.onepager_prior, s.state.onepager_current
+    assert prior is not None and any(it.pieces for it in prior.items) and prior.schedule
+    assert current is not None and not any(it.pieces for it in current.items)
+    assert _said_on_page(s, "compare") == 1
+    s.press("/onepager-compare/swap", {})
+    assert _said_on_page(s, "compare") == 0
 
 
 # --- page only ----------------------------------------------------------------------------------
@@ -488,7 +590,8 @@ def test_each_page_says_it_only_for_the_document_it_draws(
 
 #: The settings a reader makes on a restored slide: a date window wide enough to draw its bars, a
 #: window that leaves every bar off, a typed data date, a changed title. None of them is reading
-#: the schedule, so none takes the sentence away (the shading is still the record's).
+#: the schedule, so none takes the sentence away — but the empty window, which leaves no bar to
+#: doubt (lead note: until LODESTAR 2.9 it was said over an empty slide too).
 SETTINGS = {
     "window": ("window", {"start": "2000-01-01", "end": "2099-12-31", "action": "apply"}),
     "window-empty": ("window", {"start": "1990-01-01", "end": "1990-01-31", "action": "apply"}),
@@ -524,6 +627,7 @@ def test_a_setting_made_after_a_restore_keeps_the_sentence(
         held = s.state.onepager_compare_title if record == "compare" else s.state.onepager_title
         assert held == fields["title"], held  # the title was taken...
         assert fields["title"] in s.page(record).text  # ...and is the one the page shows
-    assert _said_on_page(s, record) == 1
+    want = 0 if setting == "window-empty" else 1
+    assert _said_on_page(s, record) == want
     scripted = json.loads(request(s.port, "GET", f"/api/state?page={record}").body)
-    assert scripted["page"] == record and _said_in_state(scripted) == 1
+    assert scripted["page"] == record and _said_in_state(scripted) == want

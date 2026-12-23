@@ -178,6 +178,10 @@ WHY = {
     10: sr.SEGMENTS_OUTSIDE,
     12: ls.STOPPED,
 }
+#: ...and the withheld task at 0 % (LODESTAR 2.9, R-A193-13): nothing to lose, but a solid bar now
+#: says the file records no stop, which cannot be said of it.
+IDLE = {11: sr.SEGMENTS_REVERSED}
+IDLE_WORDS = "LODESTAR could not read where work stops on this bar."
 
 
 def plan_xml(
@@ -269,7 +273,8 @@ def test_the_one_helper_answers_why_for_the_slide_and_the_page_alike() -> None:
     is None for each of them and today's for every other task."""
     tasks = {t.uid: t for t in sr.read_mspdi(plan_xml(), "plan.xml").tasks}
     why = {uid: ls.unshaded_why(t) for uid, t in tasks.items() if ls.unshaded_why(t)}
-    assert why == {**WHY, 8: ls.STOPPED, 9: sr.SEGMENTS_REVERSED}
+    # lead note: 11 joined with LODESTAR 2.9 (WAS ``{**WHY, 8: …, 9: …}``), its done part unmoved
+    assert why == {**WHY, **IDLE, 8: ls.STOPPED, 9: sr.SEGMENTS_REVERSED}
     for uid, task in tasks.items():
         assert ls._done_part(task) == (None if uid in why else TODAY.get(uid, 0.5)), uid
 
@@ -470,10 +475,10 @@ def test_the_record_writes_eleven_cells_on_an_unshaded_row() -> None:
     assert widths == {uid: 11 if WANT[uid] is None else 12 for uid in WANT}
 
 
-def _notice(markup: str) -> str:
-    """The page's notice of unshaded bars ("" when it has none)."""
+def _notice(markup: str, which: str = "unshaded") -> str:
+    """The page's notice of unshaded bars — or another — ("" when it has none)."""
     found = re.search(
-        r'<div class="aismat-caveat[^"]*" role=note data-notice="unshaded">.*?</ul>', markup, re.S
+        rf'<div class="aismat-caveat[^"]*" role=note data-notice="{which}">.*?</ul>', markup, re.S
     )
     return found.group(0) if found else ""
 
@@ -524,6 +529,12 @@ def test_the_timeline_page_names_the_drawn_bars_and_nothing_leaves_it() -> None:
             f"Unique ID 10 — Complete, withheld — not read: {sr.SEGMENTS_OUTSIDE}",
         ]
         assert "<b>'s" not in notice and html.escape(MARKS) in notice
+        # LODESTAR 2.9: the withheld bar at 0 % in a notice of its own, never "without shading"
+        idle = _notice(markup, "stops-unread")
+        assert _named(idle) == [
+            f"Unique ID 11 — Not started, withheld — not read: {sr.SEGMENTS_REVERSED}"
+        ]
+        assert IDLE_WORDS in html.unescape(idle) and "shading" not in idle
         assert [u for u in (*UNDRAWN, "Unique ID 8", "Unique ID 9") if u in markup] == []
         assert "ZQXREMARKQZX" not in markup
         assert live.notes == ls.schedule_sentences(MAP, live.left_out, len(live.items))[1]
@@ -532,7 +543,13 @@ def test_the_timeline_page_names_the_drawn_bars_and_nothing_leaves_it() -> None:
         for fmt, blob in exports.items():
             text = _members(blob)
             assert DRAWN_TOKEN.encode() in text, fmt  # the grep sees the slide's words
-            for words in ("drawn without shading", "work stoppages", "work stopped", "not read:"):
+            for words in (
+                "drawn without shading",
+                "work stoppages",
+                "work stopped",
+                "not read:",
+                "could not read where",
+            ):
                 assert words.encode() not in text, (fmt, words)
             assert b"ZQXREMARKQZX" not in text and not [u for u in UNDRAWN if u.encode() in text]
         slide = zipfile.ZipFile(io.BytesIO(exports["pptx"])).read("ppt/slides/slide1.xml").decode()
@@ -628,11 +645,36 @@ def test_one_bar_is_one_bar() -> None:
         s.close()
 
 
+def test_the_withheld_bars_at_0_percent_are_counted_and_only_the_drawn_ones() -> None:
+    """Two of them on the slide and one a date window leaves off: "these 2 bars", two named, and no
+    word of shading where no bar lost any. Red with ``unshaded_why`` asking for a done point first
+    (2.8.1's: none named)."""
+    idle = {n: (f"Idle {n}", 0, "", REVERSED, True) for n in (1, 2)}
+    late = {3: ("Idle in May", 0, "", (_block(2, _at(7 + LATE, "17:00"), _at(3 + LATE)),), True)}
+    s = Server.start()
+    try:
+        s.drop("plan.xml", plan_xml({**idle, **late}, frozenset({3})))
+        map_slot(s, "list")
+        assert len(_named(_notice(s.page("timeline").text, "stops-unread"))) == 3
+        s.state.onepager_window = (dt.date(2025, 3, 1), dt.date(2025, 3, 31))
+        markup = s.page("timeline").text
+        notice = _notice(markup, "stops-unread")
+        assert [n.split(" — ")[0] for n in _named(notice)] == ["Unique ID 1", "Unique ID 2"]
+        assert "LODESTAR could not read where work stops on these 2 bars." in notice
+        assert _notice(markup) == ""
+    finally:
+        s.close()
+
+
 def test_the_documents_carried_fields_do_not_change_beside_the_done_part() -> None:
     """Beside the done parts, the document of the plan is the document of the same plan with no
-    work blocks: no note, problem, row or item field is added for an unshaded bar (R-90 (2))."""
+    work blocks: no note, problem, row or item field is added for an unshaded bar (R-90 (2)).
+    Lead note: but where its work stopped, since LODESTAR 2.9 — of the split tasks alone (never of
+    a withheld one), whether their shading is lost (1, 4, 12) or not (2, 3)."""
     a, b = _derive(plan_xml()), _derive(plan_xml(QUIET))
-    assert [dataclasses.replace(it, done_part=None) for it in a.items] == [
+    assert [int(it.uid) for it in a.items if it.pieces] == [1, 2, 3, 4, 12]
+    assert not any(it.pieces for it in b.items)
+    assert [dataclasses.replace(it, done_part=None, pieces=()) for it in a.items] == [
         dataclasses.replace(it, done_part=None) for it in b.items
     ]
     assert (a.notes, a.problems, a.rows, a.left_out) == (b.notes, b.problems, b.rows, b.left_out)

@@ -300,8 +300,9 @@ def test_mutation_a_record_with_the_wrong_format_is_refused(live: Live) -> None:
     # MOVED BY NAME again (LODESTAR 2.7, build 2, item 9): format 5 is read too
     # MOVED BY NAME again (LODESTAR 2.8, item 11): WAS "… formats 1, 2, 4 and 5" — 6 is read too
     # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS "… formats 1, 2, 4, 5 and 6"
+    # lead note: LODESTAR 2.9 reads format 8: WAS "… 4, 5, 6 and 7"
     with pytest.raises(
-        sp.PayloadError, match="format 3; this program reads formats 1, 2, 4, 5, 6 and 7"
+        sp.PayloadError, match="format 3; this program reads formats 1, 2, 4, 5, 6, 7 and 8"
     ):
         sp.parse_payload(bad)
 

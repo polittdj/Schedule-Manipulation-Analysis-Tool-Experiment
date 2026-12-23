@@ -32,7 +32,7 @@ import dataclasses
 import datetime as dt
 import html
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -97,6 +97,7 @@ from schedule_forensics.web.lodestar_actions import item_name
 from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_icons import icon
 from schedule_forensics.web.lodestar_schedule import (
+    DERIVED,
     LEFT_OUT_CAP,
     MAX_PARTS,
     NO_STOP,
@@ -422,6 +423,13 @@ def _link_notices(links: Sequence[Link], deck: Deck) -> list[Notice]:
     ]
 
 
+#: The notice of the bars at 0 % whose work records could not be read (LODESTAR 2.9, R-A193-13;
+#: default words): they have no shading to lose, but from 2.9 on a solid bar says the file records
+#: no stop, which LODESTAR cannot say of these.
+STOPS_UNREAD_TITLE = "Work stops that could not be read"
+STOPS_UNREAD = "LODESTAR could not read where work stops on this bar."
+
+
 def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     """The bars the slide DRAWS without the shading they had before LODESTAR read where work stops
     (lead rulings R-86, R-90: no gap is drawn yet) — PAGE ONLY, while the schedule is held
@@ -430,7 +438,8 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     A) it also names a bar in progress whose file records no Stop date (``NO_STOP``: never
     shaded, no span derived), with a sentence and a reason of its own. The schedule is the
     Timeline's, and on Compare the CURRENT one: only the current bar is shaded there. A task
-    that is not drawn is neither named nor counted."""
+    that is not drawn is neither named nor counted. A bar at 0 % whose work records could not be
+    read stands in a notice of its own (:data:`STOPS_UNREAD`)."""
     doc = st.onepager_current if model.page == "compare" else st.onepager
     if doc is None or model.deck is None:
         return []
@@ -440,8 +449,8 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         # file's name before each Unique ID
         parts = timeline_parts(st)
         names = shown_names(part.doc.source for part in parts)
-        named = tuple(
-            (uid, name, why, f"{shown}: ")
+        found = tuple(
+            (uid, name, why, f"{shown}: ", str(uid) in _not_started(part.doc))
             for part, shown in zip(parts, names, strict=True)
             for uid, name, why in unshaded_named(
                 part.doc,
@@ -449,9 +458,15 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
             )
         )
     else:
-        named = tuple((uid, name, why, "") for uid, name, why in unshaded_named(doc, keys))
+        idle = _not_started(doc)
+        found = tuple(
+            (uid, name, why, "", str(uid) in idle) for uid, name, why in unshaded_named(doc, keys)
+        )
+    unread = [line[:4] for line in found if line[4]]  # at 0 %: only withheld records name one
+    named = [line[:4] for line in found if not line[4]]
+    notices = _stops_unread(unread)
     if not named:
-        return []
+        return notices
 
     def bars(n: int) -> tuple[str, str]:
         return (f"{n:,} bar is", "it") if n == 1 else (f"{n:,} bars are", "them")
@@ -510,7 +525,30 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         more[reason(why)] = more.get(reason(why), 0) + 1
     if more:
         items.append(f"And more, by reason: {', '.join(f'{n:,} {w}' for w, n in more.items())}.")
-    return [Notice("unshaded", "warn", "Bars drawn without shading", " ".join(said), tuple(items))]
+    shading = Notice("unshaded", "warn", "Bars drawn without shading", " ".join(said), tuple(items))
+    return [shading, *notices]
+
+
+def _not_started(doc: OnePagerDoc) -> set[str]:
+    """The Unique IDs of ``doc``'s tasks at 0 %, or with no percent at all."""
+    return {it.uid for it in doc.items if not it.percent}
+
+
+def _stops_unread(named: Sequence[tuple[int, str, str, str]]) -> list[Notice]:
+    """The notice of the drawn bars at 0 % whose work records could not be read — ``(Unique ID,
+    name, the reader's reason, file)`` each; none without one."""
+    if not named:
+        return []
+    text = STOPS_UNREAD
+    if len(named) > 1:
+        text = STOPS_UNREAD.replace("this bar", f"these {len(named):,} bars")
+    items = [
+        " — ".join([f"{file}Unique ID {uid}", *([name] if name else []), f"not read: {why}"])
+        for uid, name, why, file in named[:LEFT_OUT_CAP]
+    ]
+    if len(named) > LEFT_OUT_CAP:
+        items.append(f"And {len(named) - LEFT_OUT_CAP:,} more.")
+    return [Notice("stops-unread", "warn", STOPS_UNREAD_TITLE, text, tuple(items))]
 
 
 #: What the page says of a list whose rows carry a year before 1000 (LODESTAR 2.7, build 2, debt
@@ -560,48 +598,60 @@ def _early_year_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     return [Notice("early-year", "warn", EARLY_YEAR_TITLE, text, tuple(items))]
 
 
-#: What the page says over a slide whose shading came back with a RESTORED record (lead ruling
-#: R-160, lane RS; the operator's words to change at close-out): a record carries no build
-#: identity, so one written before C' — or after a converter that wrote no work records — shades a
-#: bar across a stop exactly as a right one shades it, and LODESTAR cannot tell them apart.
-RESTORED_SHADING = (
-    "The shading on these bars comes from the file you restored, not from reading the schedule: "
-    "LODESTAR cannot tell from a restored file whether work stopped before the Stop date. Load "
-    "the .mpp to have it checked."
+#: What the page says over a slide RESTORED from a file that holds no split task (LODESTAR 2.9,
+#: R-A193-13; it replaces R-160's sentence about the shading, whose question it answers). No record
+#: says which version wrote it, and one 2.9 writes for a schedule with no split is, byte for byte,
+#: what 2.8.1 — which never recorded a stop — would have written for one that has some. So it says
+#: "may", and it is true of both.
+RESTORED_STOPS_TITLE = "Work stops the restored file may not hold"
+RESTORED_STOPS = (
+    "This slide was restored from a file that may not say where work stopped (LODESTAR 2.8.1 and "
+    "earlier never recorded it), so a solid bar may hide a stop. Load the schedule file to check."
 )
 
 
-def restored_shading(doc: OnePagerDoc | None) -> bool:
-    """Whether ``doc`` was RESTORED from a record that carries a done part — read off the document
-    alone, no new field: it holds no schedule AND no digest. A document read from its file holds
-    its schedule; one the session log let go past ``MAX_HELD`` holds none but KEEPS the digest of
-    the uploaded bytes (``lodestar_schedule.not_held`` tells the same three states apart the same
-    way); a restore — from the record or from a deck's shapes — keeps neither. A deck rebuilt from
-    its shapes and an Excel list carry no done part, so they never answer yes."""
+def stops_unrecorded(doc: OnePagerDoc | None, keys: Collection[str]) -> bool:
+    """Whether ``doc`` is a schedule's list RESTORED from a file that may not say where work
+    stopped, with a bar among the items the slide draws (``keys``, the document's own). Read off
+    the document alone: it holds no schedule AND no digest — one read from its file holds its
+    schedule, and one the session log let go past ``MAX_HELD`` keeps the digest
+    (``lodestar_schedule.not_held`` tells the same states apart the same way) — and no item of it
+    has pieces: a file that recorded one stop recorded them all. Never an Excel list."""
     return (
         doc is not None
+        and doc.derived == DERIVED
         and doc.schedule is None
         and not doc.schedule_digest
-        and any(it.done_part is not None for it in doc.items)
+        and not any(it.pieces for it in doc.items)
+        and any(it.key in keys and not it.milestone for it in doc.items)
     )
 
 
 def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
-    """R-160's sentence, ONCE, while the document whose shading the slide draws — the Timeline's,
-    and on Compare the CURRENT one (only the current bar is shaded there; Swap moves a restored
-    PRIOR into it) — is :func:`restored_shading`. PAGE ONLY, as :func:`_unshaded_notices` is: it
-    is computed from the session on every render, so a reload keeps it and reading the file again
-    takes it away; it enters no export, record, workbook, document note or the slide's layout.
-    The shading itself is drawn as the record wrote it."""
-    doc = st.onepager_current if model.page == "compare" else st.onepager
-    if model.page != "compare" and holds_parts(st):
-        # a Timeline of several schedules (item 9): its merged document holds no schedule of its
-        # own — whether its shading was restored is each part's to say
-        if not any(restored_shading(part.doc) for part in timeline_parts(st)):
-            return []
-    elif not restored_shading(doc):
+    """:data:`RESTORED_STOPS`, ONCE, while a list whose bars the slide draws is
+    :func:`stops_unrecorded`: on the Timeline ANY of the schedules it draws from, each asked for
+    itself — one list's stops say nothing of another's — and on Compare the CURRENT (its bars are
+    the slide's; Swap moves a restored PRIOR into it). PAGE ONLY, as :func:`_unshaded_notices` is:
+    computed from the session on every render, so a reload keeps it and reading the file again
+    takes it away; it enters no export, record, workbook, document note or the slide's layout."""
+    if model.deck is None:
         return []
-    return [Notice("restored-shading", "warn", "Shading from a restored file", RESTORED_SHADING)]
+    keys = {p.key for lay in model.deck.pages for p in lay.items if p.kind == "item" and p.key}
+    if model.page != "compare" and holds_parts(st):
+        silent = any(
+            stops_unrecorded(
+                part.doc,
+                {it.key for it in part.doc.items if part_key(part.ordinal, it.key) in keys},
+            )
+            for part in timeline_parts(st)
+        )
+    else:
+        silent = stops_unrecorded(
+            st.onepager_current if model.page == "compare" else st.onepager, keys
+        )
+    if not silent:
+        return []
+    return [Notice("restored-stops", "warn", RESTORED_STOPS_TITLE, RESTORED_STOPS)]
 
 
 #: What the Compare page says over two schedules that head one field differently (E-11-F1, lead

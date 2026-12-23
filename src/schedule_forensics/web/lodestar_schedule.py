@@ -50,7 +50,9 @@ before the done point the slide draws (:func:`unshaded_why`): the shading would 
 day or more the file records no work on (R-80). Every other task's done part is what it was. The
 PAGE names the drawn tasks so treated (:func:`unshaded_named`, the studio's notice); nothing
 that leaves does — not the record, an export, the workbook's Notes nor the document's notes —
-so a document restored from its record draws those bars unshaded and cannot say why. Since
+so a document restored from its record draws those bars unshaded and cannot say why. What a split
+task's item does carry since LODESTAR 2.9 is WHERE its work stopped, as dates
+(``OnePagerItem.pieces``, :func:`_pieces`), and its record with it. Since
 LODESTAR 2.7 (build 2, debt A) the page also names a task IN PROGRESS whose file records no Stop
 date (:data:`NO_STOP`): it was never shaded — no span is derived — and is now said, page only.
 
@@ -239,6 +241,7 @@ def document(
                 extras=tuple((key, display(schedule, task, key)) for key in mapping.extras),
                 done_part=_done_part(task),
                 parent=above.get(task.uid, ""),
+                pieces=_pieces(task),
             )
         )
     left_out = tuple((uid, reason) for uid, _name, reason in chosen.left_out)
@@ -282,6 +285,23 @@ def _summaries(schedule: Schedule, drawn: set[int]) -> dict[int, str]:
         if task.summary:
             open_.append((task.outline_level, str(task.uid) if task.uid in drawn else over))
     return out
+
+
+def _pieces(task: SchedTask) -> tuple[tuple[dt.date, dt.date], ...]:
+    """``OnePagerItem.pieces``: the DATES of the task's worked segments (``SchedTask.segments``,
+    two or more; none of a summary, a milestone or a withheld task), held inside the task's own
+    dates — the reader allows work a minute outside them — and to its two ends: the first piece
+    starts at the stored start and the last ends at the stored finish, as an unsplit bar does
+    whatever its first work record says."""
+    if not task.segments:
+        return ()
+    first, last = _stored_dates(task)
+    held = [
+        (min(max(a.date(), first), last), min(max(b.date(), first), last)) for a, b in task.segments
+    ]
+    held[0] = (first, held[0][1])
+    held[-1] = (held[-1][0], last)
+    return tuple(held)
 
 
 def schedule_sentences(
@@ -1256,15 +1276,20 @@ def unshaded_why(task: SchedTask) -> str:
     whose file stores no Stop, or a Stop not after its Start, has no shading to lose: it was
     never shaded (:func:`_shading`'s LAW 2 ``None``) and the page said nothing of it until
     LODESTAR 2.7. It answers :data:`NO_STOP` (debt A) — :data:`STOP_NOT_AFTER` where the file
-    stores a Stop that is not after the Start (verify F6) — and its done part stays ``None``."""
+    stores a Stop that is not after the Start (verify F6) — and its done part stays ``None``.
+
+    A WITHHELD task is asked for FIRST, whatever its percent (LODESTAR 2.9, R-A193-13): from 2.9
+    on a solid bar says the file records no stop, so a bar whose records could not be read is
+    named even at 0 %, where there is no shading to lose. (The reader withholds nothing of a
+    summary or a milestone.)"""
+    if task.segments_withheld:
+        return task.segments_withheld
     shading = _shading(task)
     if shading is None:
         if not _in_progress_without_stop(task):
             return ""
         stop = _parse_datetime(value(task, "std:Stop") or None)
         return NO_STOP if stop is None or task.start is None else STOP_NOT_AFTER
-    if task.segments_withheld:
-        return task.segments_withheld
     done = shading[1]
     if done is not None and any(end.date() < done for _start, end in task.segments[:-1]):
         return STOPPED
