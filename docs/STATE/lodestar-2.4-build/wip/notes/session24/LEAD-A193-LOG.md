@@ -34,3 +34,11 @@
 - **R-A193-22 (the operator's answer 4).** A flagged summary stands directly above the first of its OWN selected tasks in the same swimlane (outer summary above inner); every own task is on a lower row, shared rows
   included. All other items keep the finish order. Own tasks = descendants in the file's outline, through unselected levels. A summary with no selected task of its own there is ordered like any item.
   `OnePagerItem.parent`: the Unique ID of the nearest selected summary above it in its own file, "" for none; it travels in the record (builder 2) so a restored slide keeps the order.
+
+## Stage 1 (order, sharing, summaries, the line), 2026-12-23: DONE at 800b4f40
+- Attack on R-A193-21 / 22 first: both held with fixes. R-21's "as many at a larger type" applies only where one-per-row type is under 7 pt; summaries are looked up by (file, Unique ID), held back until their first own
+  task, re-pointed before a date window cuts, and a REMOVED summary on Compare stands above the tasks it owned in PRIOR. All built.
+- **Lead ran:** byte check, 1,015 cases, 5,075 cells, 0 differ from `efa90cea` with 2.8.1's rules put back; lead-order-check.py.txt (raw XML only, OutlineNumber): the operator's 18, and 46, 39, 75 and 185 tasks: 0 bad.
+- Red by design until builder 2: 3 `test_lodestar_restore_api`, 2 `test_session_payload_schedule` (the record does not carry `parent`); the installer lockstep test until the close-out.
+- **R-A193-23** `parent` travels as a list's own key (`parents`), written only where a list has one. It does not raise the format by itself: 2.8.1 drops it and draws its own order, nothing false. Builder 2 proves that on
+  the released archive through every door; if any door refuses or misreads it, `parents` forces format 8 too.
