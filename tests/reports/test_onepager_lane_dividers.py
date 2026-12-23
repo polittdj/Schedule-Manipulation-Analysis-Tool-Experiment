@@ -73,11 +73,10 @@ def _json(lay: Any) -> dict[str, Any]:
 
 def _problems(slide: dict[str, Any]) -> list[str]:
     """What is wrong with one slide's lines, from its JSON alone."""
-    lanes, got = slide["lanes"], slide.get("dividers")
+    lanes, got = slide["lanes"], slide["dividers"]
     want = [[i, (a["y1"] + b["y0"]) / 2] for i, (a, b) in enumerate(pairwise(lanes))]
     white = lanes[-1].get("ground") == "White"
-    out = [] if got is None or got else ["an empty key"]
-    got = got or []
+    out = []
     between = [d for d in got if d[0] < len(lanes) - 1]
     if [i for i, _y in between] != [i for i, _y in want]:
         out.append(f"lines under {[i for i, _y in between]} of {len(lanes)} swimlanes")
@@ -101,10 +100,10 @@ def test_every_slide_of_a_deck_has_a_line_between_every_two_swimlanes() -> None:
             slide = _json(lay)
             assert _problems(slide) == [], (ident, k)
             seen["slides"] += 1
-            seen["lines"] += len(slide.get("dividers", []))
+            seen["lines"] += len(slide["dividers"])
             seen["white last"] += slide["lanes"][-1].get("ground") == "White"
             seen["later slides"] += k > 0
-            seen["one swimlane"] += "dividers" not in slide
+            seen["one swimlane"] += slide["dividers"] == []
     assert min(seen.values()) >= 5 and seen["lines"] > 300, seen
 
 

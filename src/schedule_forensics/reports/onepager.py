@@ -1806,7 +1806,7 @@ ADDED_2_8_ITEMS: tuple[str, ...] = ("manual", "dashed")
 #: background chosen is the JSON it was.
 ADDED_2_8_1_LANES: tuple[str, ...] = ("ground",)
 #: The field LODESTAR 2.9 adds to a layout itself (both slides'): ``dividers``, the lines between
-#: the swimlanes (:func:`lane_dividers`) — in the JSON only where the slide has one.
+#: the swimlanes (:func:`lane_dividers`) — in every slide's JSON, empty where it has none.
 ADDED_2_9_SLIDE: tuple[str, ...] = ("dividers",)
 
 
@@ -5232,11 +5232,7 @@ def layout_json(layout: Layout) -> dict[str, Any]:
 
 def plain_lanes(as_json: dict[str, Any]) -> dict[str, Any]:
     """A layout's plain JSON (either slide's) with each lane's :data:`ADDED_2_8_1_LANES` left out
-    where it is not set, so a slide with no background chosen has no key for one, and
-    :data:`ADDED_2_9_SLIDE` left out of a slide that has no line between swimlanes."""
-    for name in ADDED_2_9_SLIDE:
-        if not as_json.get(name):
-            as_json.pop(name, None)
+    where it is not set: a slide with no background chosen has no key for one."""
     for lane in as_json["lanes"]:
         for name in ADDED_2_8_1_LANES:
             if not lane.get(name):
