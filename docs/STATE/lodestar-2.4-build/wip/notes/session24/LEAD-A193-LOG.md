@@ -23,3 +23,14 @@
 ## Step 1, pictures (2026-12-23)
 - Five sheets from a scratch copy by the real server and page painter; an independent checker re-measured every bar, piece, gap, shading end, order, line and caption: no picture false (PICTURES-REPORT.json).
 - main's CI: the macOS job passed on its one re-run.
+
+## The operator's answers to the pictures (2026-12-23, verbatim)
+"1. yes...but for long lists I don't care if you put two per row. 2. yes 3. yes 4. no"
+(1 one task per row; 2 the grey line; 3 dotted splits; 4 a flagged summary bar may sit below its own tasks.)
+- **R-A193-21 (replaces plan rule 2's "strictly one per row"; the operator's answer 1).** ONE item per row. Only when that needs more than one slide, or type under 7 pt, may TWO items share a row, and only if the deck
+  then has fewer slides, or as many at a larger type. One choice per deck (`Deck.per_row`), both slides. The pattern: items in order; each goes to the first row at or after the last shared row that holds
+  one item ending 4 pt before it begins, else to a new row. So each swimlane reads as one waterfall and a second to its right, both downward. Measured (pictures/rows.py.txt): 75 tasks 1 slide (strict 2),
+  185 tasks 3 (4), 46 tasks 5.7 pt (5.0), 51 sample decks 65 slides (76). The lead's "sharing saved no slide" had tried one pattern only (sharing the LAST row); it was wrong as a general claim.
+- **R-A193-22 (the operator's answer 4).** A flagged summary stands directly above the first of its OWN selected tasks in the same swimlane (outer summary above inner); every own task is on a lower row, shared rows
+  included. All other items keep the finish order. Own tasks = descendants in the file's outline, through unselected levels. A summary with no selected task of its own there is ordered like any item.
+  `OnePagerItem.parent`: the Unique ID of the nearest selected summary above it in its own file, "" for none; it travels in the record (builder 2) so a restored slide keeps the order.
