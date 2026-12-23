@@ -276,7 +276,8 @@ def test_the_operators_four_bars_stop_where_ms_projects_screen_shows_it() -> Non
 def test_the_pieces_are_held_to_the_tasks_own_dates() -> None:
     """By hand. The reader takes work a minute outside a task: task 1's first block starts at 23:59
     of the day BEFORE its start, task 2's last ends a minute past midnight of the day AFTER its
-    finish; task 3's work starts two days late and ends two days early. Each row's pieces still
+    finish; task 3's work starts two days late and ends two days early; and task 4's first stretch
+    is over half a minute before its start. Each row's pieces still
     start and end with the row — unheld, the record would be refused by its own reader. The task
     runs 2025-03-03 to 03-21, stopped from 03-07 to 03-17."""
     first, last = (_at(3), _at(7, "17:00")), (_at(17), _at(21, "17:00"))
@@ -284,10 +285,13 @@ def test_the_pieces_are_held_to_the_tasks_own_dates() -> None:
         1: (_block(2, _at(2, "23:59"), first[1]), _block(1, *last)),
         2: (_block(2, *first), _block(1, _at(17), _at(22, "00:01"))),
         3: (_block(2, _at(5), first[1]), _block(1, _at(17), _at(19, "17:00"))),
+        4: (_block(2, _at(2, "23:59"), f"{_at(2, '23:59')[:-2]}30", "PT0H0M30S"), _block(1, *last)),
     }
     plan = {uid: (f"T{uid}", 0, "", found, True) for uid, found in blocks.items()}
     data = plan_xml(plan)
-    data = data.replace(b"T08:00:00</Start>", b"T00:00:00</Start>", 1)  # task 1 starts at midnight
+    for uid in (b"<UID>1</UID>", b"<UID>4</UID>"):  # tasks 1 and 4 start at midnight
+        at = data.index(uid, data.index(b"<Tasks>"))
+        data = data[:at] + data[at:].replace(b"T08:00:00</Start>", b"T00:00:00</Start>", 1)
     late = f"<Finish>{_at(21, '17:00')}</Finish>".encode()
     at = data.index(b"<UID>2</UID>")
     data = data[:at] + data[at:].replace(late, f"<Finish>{_at(22, '00:00')}</Finish>".encode(), 1)
@@ -296,11 +300,13 @@ def test_the_pieces_are_held_to_the_tasks_own_dates() -> None:
     assert all(len(found) == 2 for found in raw.values()), raw
     march = lambda n: dt.date(2025, 3, n)  # noqa: E731
     assert raw[1][0][0].date() == march(2), "the control: the work itself starts the day before"
+    assert raw[4][0][1].date() == march(2), "...and task 4's first stretch ends there too"
     doc = ls.document(schedule, sr.FieldMapping(LANE, FLAG), source="p", digest="d")
     assert {it.uid: it.pieces for it in doc.items} == {
         "1": ((march(3), march(7)), (march(17), march(21))),
         "2": ((march(3), march(7)), (march(17), march(22))),
         "3": ((march(3), march(7)), (march(17), march(21))),
+        "4": ((march(3), march(3)), (march(17), march(21))),
     }
     st = LodestarState(onepager=doc)
     back, got = _restore(_exports(st, "timeline")["pptx"], "pptx")
@@ -884,7 +890,8 @@ def _relist(lines: Lines) -> Lines:
 
 
 COUNTED = (
-    "the workbook's “{sheet}” sheet does not hold the {what} its settings count for the {slot} list"
+    "the workbook's “{sheet}” sheet does not hold the {what} its settings count for the record's "
+    "{slot} schedule"
 )
 UNNUMBERED = (
     "the pieces in the workbook's “Work pieces (restore)” sheet are not numbered as LODESTAR "

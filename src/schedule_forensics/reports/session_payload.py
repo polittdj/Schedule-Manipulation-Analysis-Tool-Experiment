@@ -1962,7 +1962,7 @@ def check_sheets(
             if settings.get(f"{slot} {setting}", "0") != str(found):
                 raise PayloadError(
                     f"the workbook's “{sheet}” sheet does not hold the {setting} its settings "
-                    f"count for the {slot} list"
+                    f"count for the record's {slot} schedule"
                 )
     lines = _lines(sheets, PIECES_SHEET, 6)
     numbers = [cells[3] for cells in lines]
