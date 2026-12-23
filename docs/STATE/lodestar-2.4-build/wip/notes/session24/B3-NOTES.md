@@ -74,3 +74,5 @@
 - **Byte check, final source:** 1,015 cases, 5,075 cells, 0 differ from `efa90cea` with 2.8.1's rules put back. Seen when planted: the pieces left in (PowerPoint, PDF, layout of the two cases that hold splits), the done parts left in (all five
   carriers), a tint (458 cells), the line's colour (128).
 - **At the cap:** one task of 5,000 pieces: layout 0.2 s, PowerPoint 0.3 s (0.5 MB), PDF 0.7 s.
+- **Gates (3b).** The 186 modules that name the One-Pager or LODESTAR, a module at a time, four side by side, from a frozen copy of the first full source; then, on the final source, the 73 that the build touches or that read its exports, oracles
+  or painted page. Red at the end: this container's known ones only (2 `pdfdetach`, 2 `test_onepager_caption_browser`; the latter ran in the first round). Python 3.10, PowerPoint and Edge: UNVERIFIED.
