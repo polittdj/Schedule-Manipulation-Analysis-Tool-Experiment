@@ -42,3 +42,15 @@
 - Red by design until builder 2: 3 `test_lodestar_restore_api`, 2 `test_session_payload_schedule` (the record does not carry `parent`); the installer lockstep test until the close-out.
 - **R-A193-23** `parent` travels as a list's own key (`parents`), written only where a list has one. It does not raise the format by itself: 2.8.1 drops it and draws its own order, nothing false. Builder 2 proves that on
   the released archive through every door; if any door refuses or misreads it, `parents` forces format 8 too.
+
+## Stages 2 and 3 (splits as data, format 8, drawn), 2026-12-23: built at b4a747fb
+- **Lead ran** on b4a747fb: byte check 1,015 cases, 5,075 cells, 0 differ from `efa90cea` with 2.8.1's rules put back; lead-order-check 0 bad on 18, 46, 39, 75 and 185 tasks; the operator's 18 drawn by the built
+  program and looked at (as the approved picture; 6997's one-day piece now a bar's own 3 pt).
+- Blind verifier of stages 1 and 2 (Opus, VERIFY-A193-opus1.json): order, sharing, the line, round trips and the released 2.8.1 hold; one PRODUCT finding (V1-1), five TEETH, two TEXT. Stage 3's own verifier is next.
+- Builder 3a's deviation is confirmed: under a date window a date stands only at the bar's true end, or in the stop at the window's edge, never at another piece's end.
+- **R-A193-24 (V1-1).** A schedule list carries `unread`: the Unique IDs of its selected tasks whose work records could not be read, written only where there are any (own Excel lines, a count). Like `parents` it does not
+  raise the format. After any restore the page names those bars as it does live. The README limit goes.
+- **R-A193-25 (V1-7).** The restored-stops sentence also asks PRIOR on Compare, wherever PRIOR's bars or ghosts are on the slide: "The prior dates on this slide were restored from a file that may not say where work stopped,
+  so a stop that looks new may not be. Load the prior schedule to check." Both sides: one notice. The README limit goes.
+- **R-A193-26** V1-2 to V1-6 are fixed now, tests and notes only, each red on its mutant.
+- To tell the operator: on 60 made-up lists (10 to 199 tasks) 2.9.0 takes 95 slides against 75; 19 take more, none fewer; of the 41 others 34 have smaller type.
