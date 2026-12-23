@@ -475,9 +475,7 @@ RECORDS_OF_2_8_1 = {
 
 
 @pytest.mark.parametrize("name", list(SESSIONS))
-def test_beside_the_three_keys_the_record_is_2_8_1s(
-    name: str, old_rules: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_beside_the_three_keys_the_record_is_2_8_1s(name: str, old_rules: Any) -> None:
     """With the three keys put back the record is 2.8.1's, byte for byte — and what the keys add
     is themselves and the number, nothing else (LAW 1: no name, no time of day, no task left
     out) — but, on the row of a task whose work stopped before its done point, the done part.
@@ -487,8 +485,7 @@ def test_beside_the_three_keys_the_record_is_2_8_1s(
     page, make, base, _slots = SESSIONS[name]
     st, _files = _made(name)
     now = _record(st, page)
-    with monkeypatch.context() as m:
-        old_rules(m.setattr)
+    with old_rules():
         was = _record(make(), page)
     digest = hashlib.sha256(sp.payload_bytes({"lodestar": was})).hexdigest()[:16]
     assert digest == RECORDS_OF_2_8_1[name]

@@ -12,6 +12,7 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -232,8 +233,8 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     schedule's record says where the work of a split task stopped, which flagged summary a task
     stands under and which tasks' work could not be read. A test that holds a slide to the bytes an
     EARLIER tree wrote uses this and keeps its old digest: it then says "these changes and nothing
-    else". ``patch`` is ``monkeypatch.setattr`` (the fixture :func:`as_2_8_1`), or
-    ``setattr`` in a script that draws nothing else.
+    else". ``patch`` is ``MonkeyPatch.setattr`` (:func:`as_2_8_1`, :func:`old_rules`),
+    or ``setattr`` in a script that draws nothing else.
 
     It cannot see a program that went back to the old rules, so nothing but a byte pin may use it,
     and each name it puts back has a partner test WITHOUT it (``tests/reports/
@@ -351,23 +352,62 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
             patch(module, name, was)
     patch(op, "SHARE_MOST", 1)  # the old packing has no choice to make
     patch(lodestar_schedule, "_done_part", unshaded_past_a_stop)
+    patch(lodestar_schedule, "_piece_over", lambda _task, _stop: None)  # by whole days alone
     # ...and the record's three keys, which the one module that writes a record asks for by name
     for name in ("_pieces_record", "_parents_record", "_unread_record"):
         assert callable(getattr(session_payload, name))
         patch(session_payload, name, lambda _doc: [])
 
 
+#: Every test file stands under this folder.
+_TESTS = Path(__file__).resolve().parent
+
+
+def forget_test_caches() -> int:
+    """Empty every ``functools`` cache a loaded test module holds, and say how many there were.
+
+    A test module keeps what it builds (``@cache``): documents, slides, whole decks. What it kept
+    while :func:`old_rules` was on would be read by a later test as today's — in CI ten tests of
+    ``test_onepager_progress_exports.py`` read a schedule with no split task shaded, because another
+    module had built it under the old rules (run on 158f1101, shard 4 of 6; each passed alone). And
+    what it kept BEFORE would hand a pin of the old rules today's slide."""
+    held = {
+        id(value): value
+        for module in list(sys.modules.values())
+        if (at := getattr(module, "__file__", None)) and _TESTS in Path(at).parents
+        for value in list(vars(module).values())
+        if callable(getattr(value, "cache_clear", None))
+    }
+    for value in held.values():
+        value.cache_clear()
+    return len(held)
+
+
+@contextmanager
+def _under_2_8_1() -> Iterator[pytest.MonkeyPatch]:
+    """:func:`put_back_2_8_1` while the block runs. The test modules' caches are emptied as it
+    begins and again when it is over (:func:`forget_test_caches`)."""
+    forget_test_caches()
+    try:
+        with pytest.MonkeyPatch.context() as patched:
+            put_back_2_8_1(patched.setattr)
+            yield patched
+    finally:
+        forget_test_caches()
+
+
 @pytest.fixture(scope="session")
-def old_rules() -> Callable[[Callable[[Any, str, Any], None]], None]:
-    """:func:`put_back_2_8_1` itself, for a test that patches in a context of its own (this module
-    cannot be imported by name: ``tests/lodestar`` has a ``conftest`` too)."""
-    return put_back_2_8_1
+def old_rules() -> Callable[[], AbstractContextManager[pytest.MonkeyPatch]]:
+    """``with old_rules():`` — :func:`put_back_2_8_1` for a part of a test (this module cannot be
+    imported by name: ``tests/lodestar`` has a ``conftest`` too)."""
+    return _under_2_8_1
 
 
 @pytest.fixture
-def as_2_8_1(monkeypatch: pytest.MonkeyPatch) -> None:
+def as_2_8_1() -> Iterator[None]:
     """:func:`put_back_2_8_1` for one test — for byte pins only."""
-    put_back_2_8_1(monkeypatch.setattr)
+    with _under_2_8_1():
+        yield
 
 
 @pytest.fixture

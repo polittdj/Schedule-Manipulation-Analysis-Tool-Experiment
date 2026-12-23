@@ -26,6 +26,7 @@ import pytest
 
 from reports import deck_oracle as do
 from reports import deck_population as pop
+from reports import test_onepager_schedule_tables as schedule_tables
 from reports.deck_population import outline_of
 from reports.test_onepager_lane_grounds import _pdf_ops, _pptx_shapes
 from schedule_forensics.reports import onepager as op
@@ -698,15 +699,44 @@ def test_the_old_rules_draw_the_old_order_and_the_old_packing(as_2_8_1: None) ->
     }
 
 
+@cache
+def _shaded_splits() -> int:
+    """How many split tasks of the SSI pair's CURRENT schedule the builders of another test module
+    (``test_onepager_schedule_tables._ssi``, a ``@cache``) hand over with a done part."""
+    _prior, current, _was, _now = schedule_tables._ssi()
+    return sum(i.done_part is not None for i in current.items if i.pieces)
+
+
+def test_the_old_rules_leave_nothing_in_a_test_modules_cache(
+    old_rules: Callable[..., Any],
+) -> None:
+    """In one process: a builder kept before the old rules is made again under them, one kept under
+    them is made again after them, and the two answers differ. Red without the clearing: CI's shard
+    4 of 6 on 158f1101, ten tests of ``test_onepager_progress_exports.py``, each green alone."""
+    today = _shaded_splits()
+    with old_rules():
+        old = _shaded_splits()
+    assert old < 10 < today == _shaded_splits()  # 2.8.1 shaded none stopped before its done point
+
+
+def test_a_builder_first_asked_under_the_old_rules_keeps_their_answer_for_that_test_only(
+    as_2_8_1: None,
+) -> None:
+    assert 0 < _shaded_splits() < 10
+
+
+def test_the_test_after_it_reads_todays() -> None:
+    assert _shaded_splits() > 10
+
+
 def test_the_old_rules_refuse_a_session_that_holds_a_new_deck(
-    old_rules: Callable[..., None],
+    old_rules: Callable[..., Any],
 ) -> None:
     for kind, seam in (("timeline", onepager_deck), ("compare", onepager_compare_deck)):
         case = next(c for c in pop.deck_cases() if c.kind == kind)
         held, fresh = pop.session(case), pop.session(case)
         assert seam(held, pop.today(case)) is not None
-        with pytest.MonkeyPatch.context() as patch:
-            old_rules(patch.setattr)
+        with old_rules():
             with pytest.raises(AssertionError, match="already holds a slide"):
                 seam(held, pop.today(case))
             first = seam(fresh, pop.today(case))

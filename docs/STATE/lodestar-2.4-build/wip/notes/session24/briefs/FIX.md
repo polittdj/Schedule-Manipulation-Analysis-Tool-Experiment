@@ -8,3 +8,8 @@ archive still says DID NOT RAISE (`uv python install 3.10`, `LODESTAR_PYTHON310=
 slides, every export, every restore, both markings, version line; `TEST-BUILD-1.md` in session23's form with at most ten checks, each one action and one thing to see, in words a 13-year-old follows: version; waterfall;
 summaries above their own tasks; two a row on a long list and one a row on a short one; the line (White, Grey, tint; Compare); split bars against his MS Project screen (6997, 5541, 5540, 5543); PowerPoint in real
 PowerPoint; PDF or print; restore an export; the marking. His fields: swimlane Text4, include flag Flag13. Commit it; do not push.
+
+**F2, always (from CI on 158f1101, shard 4/6 on 3.13: 10 reds in `test_onepager_progress_exports`, green alone):** the tests' own `@cache` builders (`test_onepager_schedule_tables._ssi` first among them) keep what they built
+while `as_2_8_1` was on, so a later module reads documents with no split shaded. **Lead proved it** in one process: 0 shaded splits after the helper is undone, right again after `cache_clear`. Fix it in the fixture, not in
+each test: `as_2_8_1` clears every `functools` cache held by a module under `tests/` when it starts AND when it ends (a builder cached before it would feed new rules to an old pin). A test of its own, red without the
+clearing, in one process. Then run shard 4's modules in CI's order (`python tools/ci_shard.py --shard 4 --of 6`) up to `test_onepager_progress_exports`.

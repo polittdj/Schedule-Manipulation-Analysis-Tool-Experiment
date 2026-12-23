@@ -187,13 +187,12 @@ def test_the_line_is_seen_on_every_background() -> None:
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
 def test_the_old_rules_put_back_draw_2_8_1s_lines_and_say_none(
-    kind: str, old_rules: Callable[..., None]
+    kind: str, old_rules: Callable[..., Any]
 ) -> None:
     """The helper itself (``tests/conftest.py``): White over White and a White last, each a point
     under its swimlane, in 2.8.1's grey — and no word of them in the slide's JSON."""
     old = {"timeline": [0, 6, 7], "compare": [1, 2]}[kind]
-    with pytest.MonkeyPatch.context() as patched:
-        old_rules(patched.setattr)
+    with old_rules():
         data, lay = _export(kind, "pptx", PICKED[kind])
         assert "dividers" not in _json(lay)
         rules = [s for s in _pptx_shapes(data) if s[0].startswith("Lane divider: ")]

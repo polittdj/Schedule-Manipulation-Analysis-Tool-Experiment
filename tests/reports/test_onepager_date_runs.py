@@ -1861,11 +1861,10 @@ def switched_on() -> dict[str, dict[str, Any]]:
 
 
 @pytest.fixture(scope="module")
-def switched_off(old_rules: Callable[..., None]) -> dict[str, str]:
+def switched_off(old_rules: Callable[..., Any]) -> dict[str, str]:
     """``{case: digest}`` of the population laid out with the switch OFF, the new keys stripped."""
-    with pytest.MonkeyPatch.context() as patched:
+    with old_rules() as patched:  # 2.2's order and packing too (LODESTAR 2.9 changed both)
         patched.setattr(op, "DATE_RUNS", False)
-        old_rules(patched.setattr)  # 2.2's order and packing too (LODESTAR 2.9 changed both)
         return {ident: digest(strip_added(lay)) for ident, lay in _layouts()}
 
 
