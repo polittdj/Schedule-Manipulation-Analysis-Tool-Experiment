@@ -44,6 +44,7 @@ import pytest
 from schedule_page import Server, map_slot
 from test_lodestar_studio_schedule_controls import FLAG, FLAG1, LANE, MARKS, NS, TEXT1, TEXT2
 
+from reports import split_paint
 from reports import splits_oracle as so
 from reports.test_onepager_progress_exports import _paint_extents, _render, _ssi_c, _ssi_t
 from schedule_forensics.reports import onepager as op
@@ -447,19 +448,16 @@ SSI_SHADED = ("6673", "7199")
 
 @pytest.mark.parametrize("case", ["SSI-T", "SSI-C"])
 @pytest.mark.parametrize("fmt", ["pptx", "pdf"])
-def test_the_ssi_slides_paint_no_done_part_and_no_done_mark_on_3849_and_3858(
-    fmt: str, case: str
-) -> None:
+def test_the_ssi_slides_shade_3849_and_3858_on_their_pieces_alone(fmt: str, case: str) -> None:
     """R-95 (3): on the windowed SSI slides — Timeline and Compare, as the export tests draw them
-    — 3849 and 3858 are drawn (their ``Activity:`` bar is painted) with NO ``Done part:`` and NO
-    ``Done mark:`` shape, in the PPTX and in the PDF, because S0's table ends a segment of each
-    strictly before its drawn done point (``SSI_STOPPED``, by hand). 6673 and 7199, which the
-    table does not split, keep both shapes (so the search can see one). Red on S1's tree (before
-    C'), where both carry a span and a mark.
+    — 3849 and 3858 are drawn (their ``Activity:`` bar is painted) in pieces, because S0's table
+    ends a segment of each strictly before its drawn done point (``SSI_STOPPED``, by hand), and
+    carry their ``Done part:`` in the PPTX and in the PDF like 6673 and 7199, which the table does
+    not split: one finished run on each piece the work reached, none on a stop. The ``Done mark:``
+    stands only where the done point lies inside a piece (3849's lies in a stop).
 
-    LEAD NOTE FOR BUILDER 3b: the LAYOUT of LODESTAR 2.9 shades both on their pieces (asserted
-    below) and the painters do not draw that yet. When they do, both carry their shapes too, on
-    the pieces alone, and this test must say so."""
+    Lead note: RENAMED (LODESTAR 2.9). Was ``..._paint_no_done_part_and_no_done_mark_on_3849_and_
+    3858``: a stop could not be drawn, so R-95 left both unshaded."""
     for uid, end in SSI_STOPPED.items():
         first_end = so.MPXJ_W[LEVELED].segments[int(uid)][0].split("/")[1]
         assert first_end[:10] == end and dt.date.fromisoformat(end) < dt.date(2025, 2, 7)
@@ -474,12 +472,18 @@ def test_the_ssi_slides_paint_no_done_part_and_no_done_mark_on_3849_and_3858(
     bars = {s["name"] for s in _paint_extents(fmt, data, "Activity: ")}
     parts = {s["name"] for s in _paint_extents(fmt, data, "Done part: ")}
     marks = {s["name"] for s in _paint_extents(fmt, data, "Done mark: ")}
+    painted = split_paint.from_pptx(split_paint.slides(data)[0]) if fmt == "pptx" else None
+    painted = painted or split_paint.from_pdf(split_paint.pages(data)[0])
     for uid, name in names.items():
-        assert f"Activity: {name}" in bars, uid
-        shaded = uid in SSI_SHADED
-        assert (f"Done part: {name}" in parts, f"Done mark: {name}" in marks) == (shaded, shaded), (
-            uid
-        )
+        assert {f"Activity: {name}"} <= bars and {f"Done part: {name}"} <= parts, uid
+        # the table: 3849 worked to 2025-01-10 and again from 02-25, so 02-07 lies in a stop
+        assert (f"Done mark: {name}" in marks) == (uid != "3849"), uid
+        bar = painted.bars[name]
+        assert bool(bar.dots) == (uid in SSI_STOPPED) and bar.pieces, uid
+        assert 1 <= len(bar.shaded) <= len(bar.pieces), uid
+        for a, b in bar.shaded:
+            on = [q for q in bar.pieces if q[0] - 0.02 <= a and b <= q[1] + 0.02]
+            assert len(on) == 1 and a == pytest.approx(on[0][0], abs=0.02), (uid, a, b)
 
 
 # --- the Compare slide, the record, the page, the exports and a restore -----------------------
@@ -571,16 +575,21 @@ def test_the_timeline_page_names_the_drawn_bars_and_nothing_leaves_it() -> None:
             for words in (
                 "drawn without shading",
                 "work stoppages",
-                "work stopped",
+                # lead note: was "work stopped", which the slide's own legend says since LODESTAR
+                # 2.9; the notices' words round it are these
+                "where work stopped",
+                "Work stops that",
+                "Work stops the",
                 "not read:",
                 "could not read where",
             ):
                 assert words.encode() not in text, (fmt, words)
             assert b"ZQXREMARKQZX" not in text and not [u for u in UNDRAWN if u.encode() in text]
         slide = zipfile.ZipFile(io.BytesIO(exports["pptx"])).read("ppt/slides/slide1.xml").decode()
-        # lead note: was 4 (2, 3, 6 and 7). LODESTAR 2.9's layout shades a stopped bar (1, 2, 3, 4
-        # and 12) on its pieces, which no painter draws until builder 3b: then this count is 7
-        assert slide.count('name="Done part: ') == 2  # 6 and 7: no stop
+        # lead note: was 4 (2, 3, 6 and 7): LODESTAR 2.9 shades a stopped bar too, on its pieces
+        # (1, 2, 3, 4 and 12), and says what the dotted line is
+        assert slide.count('name="Done part: ') == 7
+        assert slide.count('name="Work stopped: ') == 5 and "Dotted: work stopped" in slide
         s.press("/onepager/clear", {})
         s.drop("export.pptx", exports["pptx"], kind="restore")
         back = s.state.onepager

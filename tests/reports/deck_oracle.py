@@ -646,7 +646,7 @@ def _d13_legend_not_page(d: _Deck) -> None:
     """d.13 — a page's legend is THAT page's: one chip per swimlane on it, each its DRAWN name, in
     the DECK colour (``Lane.index`` the swimlane's first-seen place in the whole list,
     ``Lane.color`` and the chip's colour that index modulo ``LANE_COLORS``, on every page);
-    the risk, link, progress and slack entries present iff an item of the page needs them;
+    the risk, link, progress, split and slack entries present iff an item of the page needs them;
     the done entry present when a check is drawn on the page (one way: a list's status
     column carries it with no check)."""
     colours = int(_const("LANE_COLORS", 10))
@@ -679,6 +679,7 @@ def _d13_legend_not_page(d: _Deck) -> None:
             "link": bool(_list(page, "links")),
             # a split bar is shaded piece by piece (LODESTAR 2.9: ``shaded``)
             "progress": any(_get(i, "progress_x") is not None or _get(i, "shaded") for i in items),
+            "split": any(bool(_get(i, "dots")) for i in items),  # a dotted line over a stop
             "slack": any(bool(_get(i, "slack")) for i in items),
         }
         for kind, needed in needs.items():

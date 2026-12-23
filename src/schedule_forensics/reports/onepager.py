@@ -68,6 +68,7 @@ from schedule_forensics.reports.onepager_links import (
     route_links,
 )
 from schedule_forensics.reports.onepager_splits import (
+    DOTS_MIN,
     Pieces,
     Run,
     SplitBar,
@@ -1829,8 +1830,8 @@ ADDED_2_9_SLIDE: tuple[str, ...] = ("dividers",)
 #: drawn (:mod:`~schedule_forensics.reports.onepager_splits`) — and, on Compare, its prior ghost.
 #: Each is ``None`` or empty but on such an item, and then in no JSON (:func:`plain_items`), so
 #: every other item is the JSON it was.
-ADDED_2_9_ITEMS: tuple[str, ...] = ("pieces", "dots", "shaded", "mark")
-ADDED_2_9_GHOST: tuple[str, ...] = ("ghost_pieces",)
+ADDED_2_9_ITEMS: tuple[str, ...] = ("pieces", "dots", "shaded", "mark", "worked")
+ADDED_2_9_GHOST: tuple[str, ...] = ("ghost_pieces", "ghost_worked")
 
 
 def date_runs_on() -> bool:
@@ -2809,6 +2810,11 @@ def name_air(name: str, date: DateRun, label_pt: float, *, tag_far: bool = False
     return air
 
 
+def dots_air(label_pt: float) -> float:
+    """What the dotted line keeps off a text that stands in a stop: its halo and half a point."""
+    return LABEL_HALO * label_pt + 0.5
+
+
 @dataclass(frozen=True)
 class SplitRow:
     """A SPLIT bar's row, as its texts see it (LODESTAR 2.9, R-A193-18, 19). A text stands wholly
@@ -2829,12 +2835,17 @@ class SplitRow:
 
     def rooms(self, taken: Iterable[Run] = ()) -> list[tuple[bool, float, float]]:
         """``(in a piece, x0, x1)``: every stretch of the bar a text may fill, left to right,
-        clear of the texts already there (``taken``)."""
-        held = [(a - DATE_SPLIT, b + DATE_SPLIT) for a, b in taken]
+        clear of the texts already there (``taken``). A text in a stop leaves a dot at least on
+        each side of it, so a stop never shows as a text alone."""
+        spans, dot = list(taken), dots_air(self.label_pt) + DOTS_MIN
+        apart = max(DATE_SPLIT, dots_air(self.label_pt) + dot)
         clear = max(GHOST_CLEAR, self.label_pt)
-        in_piece = [*held, *([self.shaft] if self.shaft is not None else [])]
+        in_piece = [
+            *((a - DATE_SPLIT, b + DATE_SPLIT) for a, b in spans),
+            *([self.shaft] if self.shaft is not None else []),
+        ]
         in_stop = [
-            *held,
+            *((a - apart, b + apart) for a, b in spans),
             *((a - clear, b + clear) for a, b in self.ghosts),
             *([self.low] if self.low is not None else []),
         ]
@@ -2844,8 +2855,8 @@ class SplitRow:
             if cell.worked:
                 a, b = cell.true[0] + DATE_PAD, cell.true[1] - DATE_PAD
             else:  # the pad a text keeps from a shape beside it; a window's edge is no shape
-                a = cell.drawn[0] + (LABEL_GAP if n else DATE_PAD)
-                b = cell.drawn[1] - (LABEL_GAP if n < last else DATE_PAD)
+                a = cell.drawn[0] + (max(LABEL_GAP, dot) if n else DATE_PAD)
+                b = cell.drawn[1] - (max(LABEL_GAP, dot) if n < last else DATE_PAD)
             for u, v in sorted(in_piece if cell.worked else in_stop):
                 if u >= b or v <= a:
                     continue
@@ -3584,10 +3595,13 @@ class Placed:
     #: milestone — and EMPTY where a date window lies wholly inside a stop: the dotted line alone,
     #: never a solid bar. ``x0`` / ``x1`` are the bar's own ends as ever. A split bar's
     #: ``progress_x`` is ``None``: a run from the bar's left end would cross its stops.
+    #: ``worked`` is not drawn: every piece's true ``(start, finish)`` dates, those a date window
+    #: hides included, for the page's hover.
     pieces: list[Run] | None = None
     dots: list[Run] = field(default_factory=list)
     shaded: list[Run] = field(default_factory=list)
     mark: Run | None = None
+    worked: list[tuple[str, str]] = field(default_factory=list)
 
 
 class _Dated(Protocol):
@@ -3639,8 +3653,14 @@ def date_spans(p: _Dated) -> list[tuple[float, float]]:
     return out
 
 
+def worked_dates(pieces: Pieces) -> list[tuple[str, str]]:
+    """The pieces' own dates as a layout says them (``Placed.worked``), uncut and never widened."""
+    return [(start.isoformat(), finish.isoformat()) for start, finish in pieces]
+
+
 def split_fields(
     split: SplitBar | None,
+    pieces: Pieces,
     spot: LabelSpot,
     label_pt: float,
     done: int | None,
@@ -3649,8 +3669,9 @@ def split_fields(
     done_r: float = 0.0,
 ) -> dict[str, Any]:
     """A placed split bar as the layout fields of :data:`ADDED_2_9_ITEMS` — ``{}`` for a bar that
-    shows no stop. ``done``: the day its finished part reaches (``None``: nothing is shaded). The
-    dots are broken under each text of the row and the check, by its halo and half a point."""
+    shows no stop. ``pieces``: the task's own, as dates. ``done``: the day its finished part
+    reaches (``None``: nothing is shaded). The dots are broken under each text of the row and the
+    check, by its halo and half a point."""
     if split is None:
         return {}
     texts = [run.span for run in (spot.start, spot.finish) if run is not None]
@@ -3665,9 +3686,10 @@ def split_fields(
     shaded, mark = split.shade(done) if done is not None else ([], None)
     return {
         "pieces": split.pieces,
-        "dots": split.dots(texts, LABEL_HALO * label_pt + 0.5),
+        "dots": split.dots(texts, dots_air(label_pt)),
         "shaded": shaded,
         "mark": mark,
+        "worked": worked_dates(pieces),
     }
 
 
@@ -3858,6 +3880,8 @@ def item_done(it: OnePagerItem) -> bool | None:
 #: file's Stop (CONTRACT ruling 24) — a task 51 % complete can be 74 % shaded — so the words say
 #: what is drawn. The operator's to change: ONE constant, which no test repeats.
 PROGRESS_LEGEND = "Shaded: work done through the Stop date"
+#: ... and for the dotted line over a stop of a split bar (LODESTAR 2.9, R-A193-9).
+SPLIT_LEGEND = "Dotted: work stopped"
 
 
 def shade_part(
@@ -4917,6 +4941,12 @@ def _timeline(
                 if any(shade_shows(*drawn_dates(i), part_of(i), window, i.pieces) for i in shown)
                 else []
             ),
+            # the dotted line over a stop: a stop IN VIEW, as :meth:`draw` decides each bar's
+            *(
+                [("split", SPLIT_LEGEND, -1)]
+                if any(stretches(i.pieces, window) for i in shown)
+                else []
+            ),
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
@@ -5169,6 +5199,7 @@ def _timeline(
                         dashed=it.manual and hand_mark,
                         **split_fields(
                             p.split,
+                            it.pieces,
                             spot,
                             label_pt,
                             None if part is None else done_day(part, *drawn_dates(it)),

@@ -103,6 +103,7 @@ from schedule_forensics.reports.onepager import (
     PROGRESS_LEGEND,
     RISK_LEGEND,
     RISK_PROBS,
+    SPLIT_LEGEND,
     SUB_PT,
     TEXT_UP,
     TITLE_PT,
@@ -192,6 +193,7 @@ from schedule_forensics.reports.onepager import (
     when_drawn,
     window_text,
     words,
+    worked_dates,
     wrap_lines,
     year_labels,
 )
@@ -207,7 +209,14 @@ from schedule_forensics.reports.onepager_links import (
     PlacedLink,
     route_links,
 )
-from schedule_forensics.reports.onepager_splits import Pieces, Run, SplitBar, done_day, split_x
+from schedule_forensics.reports.onepager_splits import (
+    Pieces,
+    Run,
+    SplitBar,
+    done_day,
+    split_x,
+    stretches,
+)
 from schedule_forensics.reports.schedule_push import NOT_HELD, Push, pushes
 from schedule_forensics.reports.schedule_read import Schedule
 from schedule_forensics.reports.schedule_slack import (
@@ -1501,12 +1510,15 @@ class PlacedCompare:
     #: them, for the CURRENT bar; and ``ghost_pieces`` (:data:`~.onepager.ADDED_2_9_GHOST`), the
     #: PRIOR ghost's pieces, each an outline like the ghost's own, with nothing over its stops:
     #: ``None`` for a ghost that shows no stop (one outline, ``ghost_x0`` .. ``ghost_x1``), EMPTY
-    #: where a date window lies wholly inside one (no outline).
+    #: where a date window lies wholly inside one (no outline). ``ghost_worked`` is its pieces'
+    #: own dates, as ``worked`` is the current bar's.
     pieces: list[Run] | None = None
     dots: list[Run] = field(default_factory=list)
     shaded: list[Run] = field(default_factory=list)
     mark: Run | None = None
+    worked: list[tuple[str, str]] = field(default_factory=list)
     ghost_pieces: list[Run] | None = None
+    ghost_worked: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -2086,6 +2098,12 @@ def _compare(
                 else []
             ),
             *([("slack", slack_legend(doc, SUMMARY_X1), -1)] if slacked(seq) else []),
+            # a stop of a CURRENT bar, in view: a prior outline has nothing over its stops
+            *(
+                [("split", SPLIT_LEGEND, -1)]
+                if any(stretches(r.current_pieces, window) for r in seq)
+                else []
+            ),
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
@@ -2504,9 +2522,16 @@ def _compare(
                         slack="" if risky else slack_run(r, doc),
                         done_part=part,
                         **split_fields(
-                            pk.split, spot, label_pt, done, tag_w=pk.bw, done_r=pk.done_r
+                            pk.split,
+                            r.current_pieces,
+                            spot,
+                            label_pt,
+                            done,
+                            tag_w=pk.bw,
+                            done_r=pk.done_r,
                         ),
                         ghost_pieces=None if pk.was is None else pk.was.pieces,
+                        ghost_worked=[] if pk.was is None else worked_dates(r.prior_pieces),
                     )
                 )
             # the SWIMLANE's box on every part of it: a deck's page names it by its bare name

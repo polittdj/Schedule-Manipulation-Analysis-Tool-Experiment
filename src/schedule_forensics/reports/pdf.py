@@ -61,12 +61,13 @@ from __future__ import annotations
 
 import datetime as dt
 import zlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from schedule_forensics.reports.onepager import Deck, Layout, Placed, wrap_lines
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
+from schedule_forensics.reports.onepager_splits import Run
 from schedule_forensics.reports.pdf_read import check_xref
 from schedule_forensics.reports.pptx import (
     _CUI,
@@ -100,6 +101,8 @@ from schedule_forensics.reports.pptx import (
     NAME_TINT,
     PRODUCT,
     RISK_COLORS,
+    SPLIT_GLYPH_W,
+    STOP_W,
     caption_box,
     compare_read_me,
     cross_slide_notes,
@@ -113,6 +116,7 @@ from schedule_forensics.reports.pptx import (
     lane_name_box,
     left_off_text,
     legend_text_box,
+    piece_with,
     timeline_read_me,
     today_segments,
     year_label_box,
@@ -145,8 +149,9 @@ _HALO_W = 1.2
 #: The Bézier arc constant for a quarter circle.
 _KAPPA = 0.5522847498
 #: Dash patterns in multiples of the line width: ``sysDot`` is a dot and two widths of gap,
-#: ``dash`` four on and three off (DrawingML's presets, as LibreOffice renders them).
-_DASHES = {"sysDot": (1.0, 2.0), "dash": (4.0, 3.0)}
+#: ``dash`` four on and three off (DrawingML's presets, as LibreOffice renders them), ``stop`` the
+#: page's own dots over a stop of a split bar (``.lss-stop``).
+_DASHES = {"sysDot": (1.0, 2.0), "dash": (4.0, 3.0), "stop": (1.0, 1.6)}
 #: The legend's risk triangle: the page's ``triangle(e.x + 5, cy, 3.6)`` (``lodestar_slide.js``).
 _LEGEND_RISK_DX, _LEGEND_RISK_H = 5.0, 3.6
 #: The legend's slip / pull-in arrowhead (``onepager_compare.js`` draws it 2.2 pt long).
@@ -431,15 +436,44 @@ class _Page:
         ``clip[1]`` (slide x; the clip runs the shape's height and the stroke's width over it) —
         a bar's FINISHED part and its done mark (LODESTAR 2.5): ``q <clip> re W n <state> <path>
         <op> Q``. A clip of no width (a done point on the bar's left end) paints NOTHING — no
-        mark, no operator (LAW 2), as the deck writer paints no empty outline."""
+        mark, no operator (LAW 2), as the deck writer paints no empty outline. An empty ``name``
+        goes on with the shape before it (the second finished piece of a split bar)."""
         x0, x1 = clip
         if x1 <= x0 or w <= 0 or h <= 0:
             return
-        self._mark(name)
+        if name:
+            self._mark(name)
         state, op = self._paint(fill, line, line_pt, None)
         pad = line_pt if line else 0.0
         box = f"{_n(x0)} {_n(self._py(y + h + pad))} {_n(x1 - x0)} {_n(h + 2 * pad)} re W n"
         self.ops.append(f"q {box} {state} {self._path(prst, x, y, w, h)} {op} Q".encode("ascii"))
+
+    def pieces(
+        self,
+        runs: Sequence[Run],
+        y: float,
+        h: float,
+        fill: str | None,
+        *,
+        line: str,
+        line_pt: float = 0.5,
+        dash: str | None = None,
+        name: str,
+    ) -> None:
+        """Several rounded boxes side by side painted as ONE path, each as wide as its run: a split
+        bar's pieces (LODESTAR 2.9), each with a whole bar's corners."""
+        self._mark(name)
+        state, op = self._paint(fill, line, line_pt, dash)
+        path = " ".join(self._path("roundRect", a, y, b - a, h) for a, b in runs)
+        self.ops.append(f"q {state} {path} {op} Q".encode("ascii"))
+
+    def dotted(self, runs: Sequence[Run], y: float, *, name: str) -> None:
+        """Level dotted lines at height ``y``, one a run, as ONE path: a split bar's stops."""
+        self._mark(name)
+        state, op = self._paint(None, _MUTED, STOP_W, "stop")
+        at = _n(self._py(y))
+        path = " ".join(f"{_n(a)} {at} m {_n(b)} {at} l" for a, b in runs)
+        self.ops.append(f"q {state} {path} {op} Q".encode("ascii"))
 
     def arrow(
         self,
@@ -1003,6 +1037,60 @@ def _finished_part(
         )
 
 
+def _split_bar(
+    pg: _Page,
+    lay: Layout | CompareLayout,
+    p: Placed | PlacedCompare,
+    pieces: Sequence[Run],
+    color: int,
+    outline: Mapping[str, Any],
+) -> None:
+    """A split bar (LODESTAR 2.9), the deck writer's twin, from the layout's runs alone: the dotted
+    line over its stops, its pieces as one path, then the finished run of each piece and the mark,
+    clipped from that piece's own outline. A window wholly inside a stop leaves the dots alone."""
+    y0, hue = p.y - lay.bar_h / 2, LANE_PALETTE[color % len(LANE_PALETTE)]
+    if p.dots:
+        pg.dotted(p.dots, p.y, name=f"Work stopped: {p.name}")
+    if not pieces:
+        return
+    pg.pieces(pieces, y0, lay.bar_h, hue, **outline, name=f"Activity: {p.name}")
+
+    def cut(run: Run, fill: str, line: str | None, name: str) -> None:
+        a, b = piece_with(pieces, run)
+        pg.clipped(run, a, y0, b - a, lay.bar_h, fill, line=line, name=name)
+
+    for n, run in enumerate(r for r in p.shaded if r[1] > r[0]):
+        tone = LANE_TONE[color % len(LANE_TONE)]
+        cut(run, tone, _WHITE, "" if n else f"Done part: {p.name}")
+    if p.mark:
+        cut(p.mark, inside_ink(lay, hue), None, f"Done mark: {p.name}")
+
+
+def _activity(
+    pg: _Page,
+    lay: Layout | CompareLayout,
+    p: Placed | PlacedCompare,
+    color: int,
+    outline: Mapping[str, Any],
+) -> None:
+    """A task's bar and its finished part: whole, or in its pieces where the slide shows a stop."""
+    if p.pieces is not None:
+        _split_bar(pg, lay, p, p.pieces, color, outline)
+        return
+    assert p.x0 is not None and p.x1 is not None
+    pg.shape(
+        p.x0,
+        p.y - lay.bar_h / 2,
+        p.x1 - p.x0,
+        lay.bar_h,
+        LANE_PALETTE[color % len(LANE_PALETTE)],
+        prst="roundRect",
+        **outline,
+        name=f"Activity: {p.name}",
+    )
+    _finished_part(pg, lay, p, color)
+
+
 def _dates(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
     """A bar's two date runs in the deck writer's cells (``date_run_blocks``): beside the bar in
     the label ink, haloed like a label outside its bar; inside it in Helvetica-Bold, in the
@@ -1063,6 +1151,11 @@ def _legend_glyph(
     elif kind == "progress":
         pg.shape(x, cy - 2.5, 10, 5, LANE_PALETTE[0], prst="roundRect", name=f"Legend: {label}")
         pg.clipped((x, x + 6), x, cy - 2.5, 10, 5, LANE_TONE[0], name=f"Legend: {label}")
+    elif kind == "split":  # the ends of two pieces and the dotted line between them
+        w = SPLIT_GLYPH_W
+        pg.dotted([(x + w, x + 10 - w)], cy, name="Legend: work stopped")
+        for at in (x, x + 10 - w):
+            pg.shape(at, cy - 2.5, w, 5, _SYMBOL, prst="roundRect", name="Legend: work stopped")
     elif kind == "slack":
         pg.text(
             x,
@@ -1221,17 +1314,7 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
                 name=f"Milestone: {p.name}",
             )
         else:
-            pg.shape(
-                p.x0,
-                p.y - lay.bar_h / 2,
-                p.x1 - p.x0,
-                lay.bar_h,
-                hue,
-                prst="roundRect",
-                **hand_line(p),
-                name=f"Activity: {p.name}",
-            )
-            _finished_part(pg, lay, p, lay.lanes[p.lane].color)
+            _activity(pg, lay, p, lay.lanes[p.lane].color, hand_line(p))
         if p.done and p.done_x is not None:
             _done_badge(pg, p.done_x, p.y, p.done_r, name=p.name)
         impact = str(getattr(p, "impact", "") or "") if risk else ""
@@ -1344,7 +1427,18 @@ def _compare_page(lay: CompareLayout, *, marking: str, source: str) -> _Page:
                     dash="dash",
                     name=f"Prior milestone: {p.name}",
                 )
-            else:
+            elif p.ghost_pieces:  # in its own pieces, and nothing over its stops
+                pg.pieces(
+                    p.ghost_pieces,
+                    p.y - lay.bar_h / 2,
+                    lay.bar_h,
+                    None,
+                    line=hue,
+                    line_pt=0.75,
+                    dash="dash",
+                    name=f"Prior activity: {p.name}",
+                )
+            elif p.ghost_pieces is None:  # [] : the window lies inside one of its stops
                 pg.shape(
                     p.ghost_x0,
                     p.y - lay.bar_h / 2,
@@ -1394,17 +1488,7 @@ def _compare_page(lay: CompareLayout, *, marking: str, source: str) -> _Page:
                     name=f"Milestone: {p.name}",
                 )
             else:
-                pg.shape(
-                    p.x0,
-                    p.y - lay.bar_h / 2,
-                    p.x1 - p.x0,
-                    lay.bar_h,
-                    hue,
-                    prst="roundRect",
-                    line=_WHITE,
-                    name=f"Activity: {p.name}",
-                )
-                _finished_part(pg, lay, p, lay.lanes[p.lane].color)
+                _activity(pg, lay, p, lay.lanes[p.lane].color, {"line": _WHITE})
         if p.done and p.done_x is not None:
             _done_badge(pg, p.done_x, p.y, p.done_r, name=p.name)
         if risk:

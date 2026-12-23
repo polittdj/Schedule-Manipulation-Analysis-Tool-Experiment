@@ -87,8 +87,8 @@ def test_the_progress_kinds_are_faults_not_advisories() -> None:
     assert (*TWINS, *SLACK) == oracle.PROGRESS_FAULT_KINDS
     assert set(oracle.PROGRESS_FAULT_KINDS) <= set(oracle.FAULT_KINDS)
     assert not set(oracle.PROGRESS_FAULT_KINDS) & set(oracle.ADVISORY_KINDS)
-    # lead note: ``== 38 + 6`` until LODESTAR 2.9's three of a split bar (``SPLIT_FAULT_KINDS``)
-    assert len(oracle.FAULT_KINDS) == len(set(oracle.FAULT_KINDS)) == 38 + 6 + 3
+    # lead note: ``== 38 + 6`` until LODESTAR 2.9's four of a split bar (``SPLIT_FAULT_KINDS``)
+    assert len(oracle.FAULT_KINDS) == len(set(oracle.FAULT_KINDS)) == 38 + 6 + 4
     assert oracle.DONE_KINDS == ("done-span", "done-mark")
 
 

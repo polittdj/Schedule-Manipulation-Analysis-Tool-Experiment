@@ -217,19 +217,23 @@ FIXTURES: dict[str, Any] = {
 #: 69304800 * 802 = 767.24 -> k 767, 2023-01-02 + 767 d; 3858: 11610000 / 14613600 * 169 =
 #: 134.26 -> k 134, 2024-09-26 + 134 d — and the table ends a segment strictly before it (3849:
 #: 2024-09-27, 11-01, 11-27, 2025-01-10; 3858: 2024-11-01, 11-27): no work is recorded across
-#: those stops, so neither is shaded now. The lane's own module
-#: (``tests/lodestar/test_lodestar_stopped_tasks.py``) holds that they paint NO "Done part" and NO
-#: "Done mark" in the PPTX and the PDF. 6673, 7195 and 7199 have no entry in the table.
-SSI_SPANS = {"6673", "7195", "7199"}
+#: those stops. 6673, 7195 and 7199 have no entry in the table.
+#: Lead note: LODESTAR 2.9 draws the stops, and 3849 and 3858 are back, each shaded and marked on
+#: the pieces it was worked in (WAS ``{"6673", "7195", "7199"}``): :data:`SSI_SPLIT`.
+SSI_SPLIT = {"3849", "3858"}
+SSI_SPANS = {"6673", "7195", "7199"} | SSI_SPLIT
+#: 7195 is complete; 3849's work ended on 2025-01-10 and began again on 2025-02-25, so its done
+#: point, 2025-02-07, lies in a stop: neither has a mark.
+SSI_MARKS = SSI_SPANS - {"7195", "3849"}
 #: ``(spans, marks, checks)`` by Unique ID — each from the hand work above (TL, CMP), D2c-attack's
-#: printed census (SSI: ``spans 5 marks 4`` — all but 7195, 100 % — before C'; ``spans 3 marks
-#: 2`` since: 3849 and 3858, above), and LAW 2 (SLK 2 / INS 1: 50 % with no Stop; TL 4: 0 %;
+#: printed census (SSI: ``spans 5 marks 4`` — all but 7195, 100 % — before C', and again since
+#: LODESTAR 2.9), and LAW 2 (SLK 2 / INS 1: 50 % with no Stop; TL 4: 0 %;
 #: TL 6 / CMP 6: a complete summary).
 EXPECTED: dict[str, tuple[set[str], set[str], set[str] | None]] = {
     "TL": ({"1", "2", "3", "5"}, {"1", "2"}, {"3", "6"}),
     "CMP": ({"1", "2", "3", "7"}, {"1", "2", "3"}, {"6", "7"}),
-    "SSI-T": (SSI_SPANS, SSI_SPANS - {"7195"}, None),
-    "SSI-C": (SSI_SPANS, SSI_SPANS - {"7195"}, None),
+    "SSI-T": (SSI_SPANS, SSI_MARKS, None),
+    "SSI-C": (SSI_SPANS, SSI_MARKS, None),
     "SLK": ({"1"}, set(), {"1"}),
     "INS": (set(), set(), None),
     "LONG": ({"1"}, {"1"}, set()),
@@ -688,6 +692,11 @@ FMTS = ("pptx", "pdf")
 SPAN_IDS = ("TL", "CMP", "SSI-T", "SSI-C", "SLK", "INS", "LONG")
 
 
+def _begins(p: Any) -> float:
+    """Where a bar's first work was done: its drawn left end, or its first piece in view."""
+    return float(p.pieces[0][0] if p.pieces else p.x0)
+
+
 @pytest.mark.parametrize("case", SPAN_IDS)
 @pytest.mark.parametrize("fmt", FMTS)
 def test_each_exporter_paints_one_done_span_per_shaded_item(fmt: str, case: str) -> None:
@@ -699,8 +708,12 @@ def test_each_exporter_paints_one_done_span_per_shaded_item(fmt: str, case: str)
     and NO span (L-1). Seen red: no span painted."""
     lay = FIXTURES[case]()
     spans, _marks, checks = EXPECTED[case]
-    shaded = [p for p in lay.items if p.progress_x is not None]
+    # lead note: a split bar (LODESTAR 2.9) has no ``progress_x``: its finished runs run from its
+    # first piece's start to where its work ended, and ``test_onepager_split_exports.py`` holds
+    # each of them to its own piece
+    shaded = [p for p in lay.items if p.progress_x is not None or p.shaded]
     assert {p.uid for p in shaded} == spans  # the case's teeth, on the layout first
+    assert {p.uid for p in shaded if p.progress_x is None} == (SSI_SPLIT & spans)
     if case == "TL":
         assert {p.uid: p.done_part for p in lay.items} == {
             "1": 0.428571,
@@ -727,7 +740,8 @@ def test_each_exporter_paints_one_done_span_per_shaded_item(fmt: str, case: str)
         top, bot = _bar_top(lay, p)
         x0, y0, x1, y1 = s["ext"]
         assert s["clip"]
-        assert x0 == pytest.approx(p.x0, abs=0.01) and x1 == pytest.approx(p.progress_x, abs=0.01)
+        end = p.progress_x if p.progress_x is not None else p.shaded[-1][1]
+        assert x0 == pytest.approx(_begins(p), abs=0.01) and x1 == pytest.approx(end, abs=0.01)
         assert top - 0.01 <= y0 and y1 <= bot + 0.01
         assert s["fill"] == pp.LANE_TONE[lay.lanes[p.lane].color % 10]
         assert order[s["i"] - 1] == f"Activity: {p.name}"
@@ -754,7 +768,7 @@ def test_each_exporter_paints_one_done_mark_per_bar_done_short_of_its_end(
     Seen red: none painted; the mark at ``px < x1 - 0.5`` (mutants N3 / N3p) on LONG."""
     lay = FIXTURES[case]()
     _spans, marks, _checks = EXPECTED[case]
-    marked = [p for p in lay.items if p.progress_x is not None and p.progress_x < p.x1]
+    marked = [p for p in lay.items if p.mark or (p.progress_x is not None and p.progress_x < p.x1)]
     assert {p.uid for p in marked} == marks
     if case == "LONG":  # the case's teeth: a done point within half a point of the bar's end
         (p,) = marked
@@ -770,8 +784,9 @@ def test_each_exporter_paints_one_done_mark_per_bar_done_short_of_its_end(
     for p, s in zip(marked, painted, strict=True):
         top, bot = _bar_top(lay, p)
         x0, y0, x1, y1 = s["ext"]
-        assert x0 == pytest.approx(max(p.x0, p.progress_x - 1), abs=0.01)
-        assert x1 == pytest.approx(p.progress_x, abs=0.01)
+        end = p.progress_x if p.progress_x is not None else p.shaded[-1][1]
+        assert x0 == pytest.approx(max(p.x0, end - 1), abs=0.01)
+        assert x1 == pytest.approx(end, abs=0.01)
         assert top - 0.01 <= y0 and y1 <= bot + 0.01
         assert s["fill"] == INK[lay.lanes[p.lane].color % 10]
         assert order[s["i"] - 1] == f"Done part: {p.name}"
@@ -812,14 +827,21 @@ def test_the_pdf_span_restrokes_the_bars_white_edge_on_the_bars_own_path(case: s
         elif name.startswith("Done part: "):
             bar = bars[name.removeprefix("Done part: ")]
             assert WHITE_EDGE in bar.split("\n")[0]
-            assert WHITE_EDGE in ops.split("\n")[0]
-            assert _after_state(ops) == _after_state(bar)
-            assert _after_state(ops).endswith(" B Q")
+            # lead note: a split bar's finished part (LODESTAR 2.9) is one operator a finished
+            # piece, each on that piece's own path — one of those its bar is made of
+            for op_line in ops.split("\n"):
+                assert WHITE_EDGE in op_line
+                path = _after_state(op_line)
+                assert path.endswith(" B Q") and path.count(" m ") == 1
+                assert path.removesuffix(" B Q") in _after_state(bar)
+                assert path == _after_state(bar) or _after_state(bar).count(" m ") > 1
             spans += 1
         elif name.startswith("Done mark: "):
             bar = bars[name.removeprefix("Done mark: ")]
             assert " RG " not in ops.split("\n")[0]
-            assert _after_state(ops) == _after_state(bar).removesuffix(" B Q") + " f Q"
+            path = _after_state(ops)
+            assert path.endswith(" f Q") and path.removesuffix(" f Q") in _after_state(bar)
+            assert _after_state(bar).count(" m ") > 1 or path[:-4] == _after_state(bar)[:-4]
             marks += 1
     assert (spans, marks) == (len(EXPECTED[case][0]), len(EXPECTED[case][1]))
 

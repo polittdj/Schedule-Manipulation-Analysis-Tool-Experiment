@@ -433,6 +433,7 @@ def test_a_window_wholly_inside_a_stop_shows_the_dotted_line_the_name_and_both_d
     assert not (p.start_inside or p.finish_inside or p.inside or p.lines)
     assert lay.x0 < p.start_x < p.label_x < p.finish_x < lay.x1
     assert len(p.dots) == 2 and p.dots[0][0] > p.start_x and p.dots[-1][1] < p.finish_x
+    assert p.worked == [(a.isoformat(), b.isoformat()) for a, b in LONG]  # every one, uncut
     assert "progress" not in {e.kind for e in lay.legend}
 
 
@@ -750,7 +751,8 @@ def test_an_item_that_shows_no_stop_carries_no_key_of_one() -> None:
     kept = _item("Valves", [(D(2025, 1, 6), D(2025, 9, 12))], "2", part=0.4, percent=40)
     late = replace(kept, finish=D(2025, 9, 30))
     names = {*op.ADDED_2_9_ITEMS, *op.ADDED_2_9_GHOST}
-    assert names == {"pieces", "dots", "shaded", "mark", "ghost_pieces"}
+    # lead note: the two ``worked`` keys came with the painters: the pieces' dates, for the hover
+    assert names == {"pieces", "dots", "shaded", "mark", "worked", "ghost_pieces", "ghost_worked"}
     split = _item("Pumps", LONG)
     page = op.layout_json(_deck([split, kept])[0])
     by = {i["uid"]: set(i) for i in page["items"]}
@@ -839,6 +841,13 @@ def test_the_page_oracle_names_each_way_a_split_bar_can_be_wrong() -> None:
     assert _broken(lay, pieces=[(b0, b1), (a0, a1), (c0, c1)]) >= {"split_field"}
     assert _broken(lay, dots=[(a1 - 5, b0), *p.dots[1:]]) == {"split_field"}
     assert _broken(lay, dots=p.dots[1:]) == {"split_field"}
+    # split_legend: no entry for the dots; an entry in other words; an entry and no dots
+    split = next(e for e in lay.legend if e.kind == "split")
+    for legend in ([], [replace(split, label="Dotted")], [split, split]):
+        rest = [e for e in lay.legend if e.kind != "split"]
+        kinds = {f.kind for f in po.faults(replace(lay, legend=[*rest, *legend]))}
+        assert "split_legend" in kinds, legend
+    assert "split_legend" in _broken(lay, dots=[])
     assert _broken(lay, pieces=None) == {"split_field"}
     # split_text: across an edge; in a stop in the inside ink; in a piece in the outside ink
     assert _broken(lay, label_x=a1 - 5, inside=True) >= {"split_text"}

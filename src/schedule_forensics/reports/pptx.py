@@ -84,6 +84,15 @@ darkest ink of a light slide — the one with the highest WCAG 2 contrast ratio 
 and so is a NAME set inside its bar (flag G9: every text inside a bar; :func:`inside_ink`). A
 slide laid out with the switch off (its layout's ``date_runs``, flag G20) is painted exactly as
 before, colour included: white inside every bar.
+
+**A task whose work stopped (LODESTAR 2.9).** The layout hands a SPLIT bar over in finished x runs
+(``pieces``, ``dots``, ``shaded``, ``mark``) and this module draws them as they are. The task is
+still ONE shape, ``Activity: <name>``, a custom geometry of one rounded box a piece with its alt
+text once, so one click selects all of it; under it one dotted line, ``Work stopped: <name>``;
+over it one ``Done part:`` and, where the work ends inside a piece, one ``Done mark:``. Where a
+date window lies wholly inside a stop nothing was worked on, so the task's shape is there with
+neither fill nor outline: the dotted line is what shows, and the shape keeps the alt text a deck
+that lost its record is rebuilt from. A prior ghost follows the same rule, without dots.
 """
 
 from __future__ import annotations
@@ -112,6 +121,7 @@ from schedule_forensics.reports.onepager import (
 )
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
+from schedule_forensics.reports.onepager_splits import Run
 
 _EMU_PER_PT = 12700
 _SLIDE_W, _SLIDE_H = 12192000, 6858000  # 13.333 x 7.5 in — 16:9
@@ -172,6 +182,9 @@ _INK, _MUTED, _LINE, _GRID = "1C2330", "5B6675", "C9D1DC", "9AA5B5"
 #: White and on Grey. LODESTAR's page draws it in the same grey in Bright and in print.
 LANE_DIVIDER = _MUTED
 _TODAY, _WHITE, _CUI, _SYMBOL = "C00000", "FFFFFF", "4B2E83", "6B7280"
+#: The width of the dotted line over a stop of a split bar (LODESTAR 2.9), in the muted ink: wider
+#: than a month line and dotted where a logic link is solid and a hand item's outline dashed.
+STOP_W = 1.0
 #: The CUI marking strips' type size, top and bottom of every slide and of every PDF page — both
 #: writers, POLARIS²'s exports with them, set the strips at this (LODESTAR 2.6: the operator's
 #: "font size 9 by default"; it was 6). Bold, centred, in :data:`_CUI`.
@@ -585,6 +598,24 @@ def _run(text: str, size_pt: float, color: str, bold: bool, glow: bool = False) 
     )
 
 
+def _round_box(x: float, w: float, h: float) -> str:
+    """One closed rounded box of a custom path, ``x`` from the shape's left edge and ``w`` wide."""
+    r = _emu(min(w, h) * _ROUND_F)
+    left, right, low = _emu(x), _emu(x + w), _emu(h)
+
+    def turn(start: int) -> str:
+        return f'<a:arcTo wR="{r}" hR="{r}" stAng="{start * 60000}" swAng="5400000"/>'
+
+    def to(at_x: int, at_y: int) -> str:
+        return f'<a:lnTo><a:pt x="{at_x}" y="{at_y}"/></a:lnTo>'
+
+    return (
+        f'<a:moveTo><a:pt x="{left}" y="{r}"/></a:moveTo>{turn(180)}'
+        f"{to(right - r, 0)}{turn(270)}{to(right, low - r)}{turn(0)}"
+        f"{to(left + r, low)}{turn(90)}<a:close/>"
+    )
+
+
 #: One shape's position and size as :meth:`_Slide.group` reads them back out of its XML.
 _XFRM_RE = re.compile(r'<a:off x="(-?\d+)" y="(-?\d+)"/><a:ext cx="(\d+)" cy="(\d+)"/>')
 
@@ -817,29 +848,104 @@ class _Slide:
         name: str,
     ) -> None:
         """One custom-geometry shape through ``points`` (slide points): an OPEN path is a line
-        (a logic link's shaft, round-joined), a CLOSED one a filled polygon (its arrowhead). The
-        path's own coordinates are the points less the shape's offset, in EMU, so the shape lands
-        exactly where the page draws it. A degenerate extent (a straight vertical or horizontal
-        leg) is widened to one EMU — a zero-size path box has no scale."""
-        xs = [x for x, _y in points]
-        ys = [y for _x, y in points]
-        x0, y0 = min(xs), min(ys)
-        w = max(_emu(max(xs) - x0), 1)
-        h = max(_emu(max(ys) - y0), 1)
-        path = "".join(
-            ("<a:moveTo>" if i == 0 else "<a:lnTo>")
-            + f'<a:pt x="{_emu(x - x0)}" y="{_emu(y - y0)}"/>'
-            + ("</a:moveTo>" if i == 0 else "</a:lnTo>")
-            for i, (x, y) in enumerate(points)
-        ) + ("<a:close/>" if closed else "")
+        (a logic link's shaft, round-joined), a CLOSED one a filled polygon (its arrowhead)."""
         ln = (
             f'<a:ln w="{_emu(line_pt)}" cap="rnd">{_fill(line)}<a:round/></a:ln>'
             if line
             else "<a:ln><a:noFill/></a:ln>"
         )
+        self._lines([points], ln, fill=fill, closed=closed, name=name)
+
+    def polygons(self, rings: list[list[tuple[float, float]]], fill: str, *, name: str) -> None:
+        """Several closed polygons as ONE shape, filled, with no outline — the finished runs of a
+        split bar."""
+        self._lines(rings, "<a:ln><a:noFill/></a:ln>", fill=fill, closed=True, name=name)
+
+    def dotted(self, runs: Sequence[Run], y: float, *, name: str) -> None:
+        """Level dotted lines at height ``y``, one a run, as ONE shape: a split bar's stops."""
+        self._lines(
+            [[(a, y), (b, y)] for a, b in runs],
+            _ln(_MUTED, STOP_W, "sysDot"),
+            fill=None,
+            closed=False,
+            name=name,
+        )
+
+    def _lines(
+        self,
+        paths: list[list[tuple[float, float]]],
+        ln: str,
+        *,
+        fill: str | None,
+        closed: bool,
+        name: str,
+    ) -> None:
+        """One custom-geometry shape of straight-sided ``paths``. The path's own coordinates are
+        the points less the shape's offset, in EMU, so the shape lands exactly where the page
+        draws it. A degenerate extent (a straight vertical or horizontal leg) is widened to one
+        EMU — a zero-size path box has no scale."""
+        xs = [x for points in paths for x, _y in points]
+        ys = [y for points in paths for _x, y in points]
+        x0, y0 = min(xs), min(ys)
+        body = "".join(
+            "".join(
+                ("<a:moveTo>" if i == 0 else "<a:lnTo>")
+                + f'<a:pt x="{_emu(x - x0)}" y="{_emu(y - y0)}"/>'
+                + ("</a:moveTo>" if i == 0 else "</a:lnTo>")
+                for i, (x, y) in enumerate(points)
+            )
+            + ("<a:close/>" if closed else "")
+            for points in paths
+        )
+        self._custom(
+            (x0, y0, max(xs) - x0, max(ys) - y0), body, ln, fill=fill, closed=closed, name=name
+        )
+
+    def pieces(
+        self,
+        runs: Sequence[Run],
+        y: float,
+        h: float,
+        fill: str | None,
+        *,
+        line: str,
+        line_pt: float = 0.5,
+        dash: str | None = None,
+        name: str,
+        descr: str = "",
+    ) -> None:
+        """One shape of several rounded boxes side by side, each ``h`` high from ``y`` and as wide
+        as its run — a split bar's pieces, each with the corners DrawingML's ``roundRect`` gives a
+        whole bar (:data:`_ROUND_F`, as true arcs)."""
+        x0 = runs[0][0]
+        body = "".join(_round_box(a - x0, b - a, h) for a, b in runs)
+        self._custom(
+            (x0, y, runs[-1][1] - x0, h),
+            body,
+            _ln(line, line_pt, dash),
+            fill=fill,
+            closed=True,
+            name=name,
+            descr=descr,
+        )
+
+    def _custom(
+        self,
+        box: tuple[float, float, float, float],
+        path: str,
+        ln: str,
+        *,
+        fill: str | None,
+        closed: bool,
+        name: str,
+        descr: str = "",
+    ) -> None:
+        """One ``custGeom`` shape: ``path`` in EMU from the corner of ``box``, outlined ``ln``."""
+        x0, y0 = box[0], box[1]
+        w, h = max(_emu(box[2]), 1), max(_emu(box[3]), 1)
         fill_mode = "" if closed else ' fill="none"'
         self.parts.append(
-            f"<p:sp><p:nvSpPr>{self._cnv(name)}"
+            f"<p:sp><p:nvSpPr>{self._cnv(name, descr)}"
             "<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>"
             f'<a:xfrm><a:off x="{_emu(x0)}" y="{_emu(y0)}"/><a:ext cx="{w}" cy="{h}"/></a:xfrm>'
             "<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/>"
@@ -1519,6 +1625,71 @@ def _slack_ink(lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str)
     return inside_ink(lay, hue) if p.inside else _MUTED
 
 
+def piece_with(pieces: Sequence[Run], run: Run) -> Run:
+    """The piece of a split bar that ``run`` lies in: its outline is the one ``run`` is cut from."""
+    return next(q for q in pieces if q[0] <= run[0] and run[1] <= q[1])
+
+
+def _split_bar(
+    s: _Slide,
+    lay: Layout | CompareLayout,
+    p: Placed | PlacedCompare,
+    pieces: Sequence[Run],
+    color: int,
+    outline: Mapping[str, Any],
+    descr: str,
+) -> None:
+    """A split bar (LODESTAR 2.9; the module doc), from the layout's runs alone: the dotted line
+    over its stops, then the task's one shape, then its finished part and mark."""
+    y0, hue, name = p.y - lay.bar_h / 2, LANE_PALETTE[color % len(LANE_PALETTE)], p.name
+    if p.dots:
+        s.dotted(p.dots, p.y, name=f"Work stopped: {name}")
+    if not pieces:
+        assert p.x0 is not None and p.x1 is not None
+        width = p.x1 - p.x0
+        s.shape(p.x0, y0, width, lay.bar_h, None, name=f"Activity: {name}", descr=descr)
+        return
+    s.pieces(pieces, y0, lay.bar_h, hue, **outline, name=f"Activity: {name}", descr=descr)
+
+    def cut(run: Run, left: float | None = None) -> list[tuple[float, float]]:
+        a, b = piece_with(pieces, run)
+        return done_span_points(a, b, y0, lay.bar_h, run[1], left=left)
+
+    rings = [ring for ring in map(cut, p.shaded) if ring]
+    if rings:
+        s.polygons(rings, LANE_TONE[color % len(LANE_TONE)], name=f"Done part: {name}")
+    mark = cut(p.mark, p.mark[0]) if p.mark else []
+    if mark:
+        s.polygons([mark], inside_ink(lay, hue), name=f"Done mark: {name}")
+
+
+def _activity(
+    s: _Slide,
+    lay: Layout | CompareLayout,
+    p: Placed | PlacedCompare,
+    color: int,
+    outline: Mapping[str, Any],
+    descr: str,
+) -> None:
+    """A task's bar and its finished part: whole, or in its pieces where the slide shows a stop."""
+    if p.pieces is not None:
+        _split_bar(s, lay, p, p.pieces, color, outline, descr)
+        return
+    assert p.x0 is not None and p.x1 is not None
+    s.shape(
+        p.x0,
+        p.y - lay.bar_h / 2,
+        p.x1 - p.x0,
+        lay.bar_h,
+        LANE_PALETTE[color % len(LANE_PALETTE)],
+        prst="roundRect",
+        **outline,
+        name=f"Activity: {p.name}",
+        descr=descr,
+    )
+    _finished_part(s, lay, p, color)
+
+
 def _finished_part(
     s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare, color: int
 ) -> None:
@@ -1548,6 +1719,8 @@ def _finished_part(
 
 #: The legend's slack glyph: the run's own two letters, and its constant name (no task's name).
 _SLACK_GLYPH, _SLACK_GLYPH_NAME = "DS", "Legend: driving slack"
+#: ... and its split bar (LODESTAR 2.9): each of the two pieces' width in the 10-pt cell.
+SPLIT_GLYPH_W, _SPLIT_GLYPH_NAME = 2.8, "Legend: work stopped"
 
 
 def _progress_legend(s: _Slide, x: float, cy: float, label: str) -> None:
@@ -1562,6 +1735,13 @@ def _progress_legend(s: _Slide, x: float, cy: float, label: str) -> None:
         closed=True,
         name=f"Legend: {label}",
     )
+
+
+def _split_legend(s: _Slide, x: float, cy: float) -> None:
+    """The legend's ``split`` glyph: the ends of two pieces and the dotted line between them."""
+    s.dotted([(x + SPLIT_GLYPH_W, x + 10 - SPLIT_GLYPH_W)], cy, name=_SPLIT_GLYPH_NAME)
+    for at in (x, x + 10 - SPLIT_GLYPH_W):
+        s.shape(at, cy - 2.5, SPLIT_GLYPH_W, 5, _SYMBOL, prst="roundRect", name=_SPLIT_GLYPH_NAME)
 
 
 def _dates(s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
@@ -1786,18 +1966,7 @@ def _timeline_slide(
                 descr=descr,
             )
         else:
-            s.shape(
-                p.x0,
-                p.y - lay.bar_h / 2,
-                p.x1 - p.x0,
-                lay.bar_h,
-                hue,
-                prst="roundRect",
-                **hand_line(p),
-                name=f"Activity: {p.name}",
-                descr=descr,
-            )
-            _finished_part(s, lay, p, lay.lanes[p.lane].color)
+            _activity(s, lay, p, lay.lanes[p.lane].color, hand_line(p), descr)
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
         # a risk's impact follows its label in the probability's colour — the Compare slide's
@@ -1842,6 +2011,8 @@ def _timeline_slide(
             _risk_legend(s, e.kind, e.x, cy)
         elif e.kind == "progress":
             _progress_legend(s, e.x, cy, e.label)
+        elif e.kind == "split":
+            _split_legend(s, e.x, cy)
         elif e.kind == "slack":
             s.text(
                 e.x,
@@ -2087,7 +2258,20 @@ def _compare_slide(
                     name=f"Prior milestone: {p.name}",
                     descr=ghost_descr,
                 )
+            elif p.ghost_pieces:  # in its own pieces, and nothing over its stops
+                s.pieces(
+                    p.ghost_pieces,
+                    p.y - lay.bar_h / 2,
+                    lay.bar_h,
+                    None,
+                    line=hue,
+                    line_pt=0.75,
+                    dash="dash",
+                    name=f"Prior activity: {p.name}",
+                    descr=ghost_descr,
+                )
             else:
+                outlined = p.ghost_pieces is None  # [] : the window lies inside one of its stops
                 s.shape(
                     p.ghost_x0,
                     p.y - lay.bar_h / 2,
@@ -2095,7 +2279,7 @@ def _compare_slide(
                     lay.bar_h,
                     None,
                     prst="roundRect",
-                    line=hue,
+                    line=hue if outlined else None,
                     line_pt=0.75,
                     dash="dash",
                     name=f"Prior activity: {p.name}",
@@ -2147,18 +2331,7 @@ def _compare_slide(
                     descr=descr,
                 )
             else:
-                s.shape(
-                    p.x0,
-                    p.y - lay.bar_h / 2,
-                    p.x1 - p.x0,
-                    lay.bar_h,
-                    hue,
-                    prst="roundRect",
-                    line=_WHITE,
-                    name=f"Activity: {p.name}",
-                    descr=descr,
-                )
-                _finished_part(s, lay, p, lay.lanes[p.lane].color)
+                _activity(s, lay, p, lay.lanes[p.lane].color, {"line": _WHITE}, descr)
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
         # the run after the label: a risk's impact in its probability's colour (the layout
@@ -2246,6 +2419,8 @@ def _compare_slide(
             _risk_legend(s, e.kind, e.x, cy)
         elif e.kind == "progress":
             _progress_legend(s, e.x, cy, e.label)
+        elif e.kind == "split":
+            _split_legend(s, e.x, cy)
         elif e.kind == "slack":
             s.text(
                 e.x,

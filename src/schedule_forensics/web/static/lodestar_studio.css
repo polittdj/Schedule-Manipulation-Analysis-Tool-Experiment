@@ -516,6 +516,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
    the dates at the bar, else 2.2's) — and a Compare row's driving-slack run in the neutral muted ink,
    or, inside its bar, in that bar's ink like the label it follows */
 .lss-done-span,.lss-done-mark,.lss-legend-done{stroke:none;pointer-events:none}
+/* a split bar's stops (LODESTAR 2.9): dotted, where a link is solid and a hand item's outline dashed */
+.lss-stop{fill:none;stroke:var(--text-muted);stroke-width:1;stroke-dasharray:1 1.6;pointer-events:none}
 .lss-done-mark{fill:var(--bar-ink,var(--accent-contrast))}
 .lss-slack{font-family:var(--font-mono);font-weight:600;fill:var(--text-muted)}
 .lss-label.is-in .lss-slack{fill:var(--bar-ink,var(--accent-contrast))}

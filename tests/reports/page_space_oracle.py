@@ -195,8 +195,8 @@ so every rule above holds of the pieces and not of the stops between them. These
 
 * ``split_field`` — the pieces run left to right with a stop of some width between every two (none
   closes), from the bar's own left end to its own right end, save where a date window's edge cuts a
-  stop; the dots lie in the stops only, and no stop is bare: it shows dots, or the text that broke
-  them. No piece at all is a window wholly inside a stop.
+  stop; the dots lie in the stops only, and no stop is bare: it shows dots, on one side at least of
+  a text that stands in it. No piece at all is a window wholly inside a stop.
 * ``split_text`` — a text on the bar's row (its label, a date, a tag) or its check stands wholly in
   ONE piece, wholly in ONE stop, or off the bar, and never on a dot. One set in the inside ink is in
   a piece; one in the outside ink is not. A date set in the stop a window's edge cuts stands
@@ -206,6 +206,8 @@ so every rule above holds of the pieces and not of the stops between them. These
   point is finished whole and one after it not at all; a 1-pt mark where the work done ends INSIDE a
   piece, held to that piece, and none elsewhere. A piece no wider than :data:`PIECE_FLOOR` may have
   been widened to it, so its edges are asked to that much. ``progress_x`` is empty on a split bar.
+* ``split_legend`` — ONE legend entry of kind ``split`` exactly when some bar has dots, in words
+  that name them: "Dotted: work stopped" (R-A193-9).
 
 What it cannot say: whether a piece stands at its DATES — no field carries them. The tests that
 read the schedule do.
@@ -401,6 +403,7 @@ SPLIT_FAULT_KINDS: tuple[str, ...] = (
     "split_field",  # pieces out of order, touching, not at the bar's own ends, or dots on a piece
     "split_text",  # a text or a check across the edge of a piece, or dots under one
     "split_shade",  # a finished run on a stop, off its piece's start, or not ending at the Stop
+    "split_legend",  # dots and no "Dotted: work stopped" entry, or the entry and no dots
 )
 #: The most a short piece is widened to: past this a piece stands exactly at its dates.
 PIECE_FLOOR = 3.0
@@ -1843,11 +1846,13 @@ def _split_faults(sc: Scene, out: list[Fault]) -> None:
                 out.append(Fault("split_text", s.owner, detail))
             if any(min(hi, b) - max(lo, a) > EPS for a, b in s.dots):
                 out.append(Fault("split_text", s.owner, f"dots under {what}"))
-        for a, b in stops:  # a stop shows: dots, or the text that broke them
-            seen = [*s.dots, *((lo, hi) for _w, lo, hi, _i in held)]
-            if not any(min(b, v) - max(a, u) > 0 for u, v in seen):
+        for a, b in stops:  # a stop shows its dots, whatever text stands in it
+            if not any(min(b, v) - max(a, u) > 0 for u, v in s.dots):
                 out.append(Fault("split_field", s.owner, f"{s.name!r}: bare {a:.2f}..{b:.2f}"))
         _split_shade(sc, s, out)
+    entries = [label for kind, label in sc.legend if kind == "split"]
+    if entries != (["Dotted: work stopped"] if any(s.dots for s in sc.shading) else []):
+        out.append(Fault("split_legend", "legend", f"{entries!r} is not what the bars' dots ask"))
 
 
 def _split_shade(sc: Scene, s: Shading, out: list[Fault]) -> None:
