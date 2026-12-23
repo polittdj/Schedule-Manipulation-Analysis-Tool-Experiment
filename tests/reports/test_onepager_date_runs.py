@@ -200,8 +200,12 @@ def test_added_2_4_is_exactly_what_both_placed_items_gained_after_their_last_fie
 def test_the_slide_itself_gained_exactly_the_one_field_that_says_where_its_dates_are() -> None:
     """Flag G20: what the browser painters read to know whether the dates are at the bar."""
     assert len(LAYOUT_2_2) == 47 and len(COMPARE_LAYOUT_2_2) == 53
-    assert added_fields(op.Layout, LAYOUT_2_2) == op.ADDED_2_4_SLIDE
-    assert added_fields(oc.CompareLayout, COMPARE_LAYOUT_2_2) == op.ADDED_2_4_SLIDE
+    # lead note: ``== op.ADDED_2_4_SLIDE`` until LODESTAR 2.9, which adds ``dividers`` after it (the
+    # lines between the swimlanes, ``ADDED_2_9_SLIDE``) to both slides and nothing else
+    assert op.ADDED_2_9_SLIDE == ("dividers",)
+    want = (*op.ADDED_2_4_SLIDE, *op.ADDED_2_9_SLIDE)
+    assert added_fields(op.Layout, LAYOUT_2_2) == want
+    assert added_fields(oc.CompareLayout, COMPARE_LAYOUT_2_2) == want
 
 
 def test_the_slide_says_whether_its_dates_are_at_the_bar_as_the_switch_says(
