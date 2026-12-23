@@ -69,3 +69,8 @@
 - **Looked at:** the operator's 18 and Compare L to L2, whole and January to March 2025: page (Bright; Compare also Dark, High contrast, Console), PowerPoint through LibreOffice, PDF, print; File2's 100 on two slides at 5 pt (PowerPoint, PDF). Pieces,
   dots and shading agree in all. 5543's stop is a notch of one to three dots; the dots of a stop under a prior outline run through it, as ruled. PowerPoint itself and Edge: UNVERIFIED.
 - **For the lead.** V1-7 (a restored PRIOR with no pieces beside a CURRENT with stops: a whole outline beside a broken bar, and the page says nothing) is live now that ghosts are drawn in pieces. Not built: no ruling in the log. V1-1 likewise.
+- **Mutants.** 35 in the program (each in a scratch copy; `mut.py` in the scratchpad's `b3b`), all red by name; two lived at first (no dot kept beside a text; a corner's arc turned the wrong way) and have a witness each now. Besides them 28 planted
+  faults stand in the tests themselves: the same rules broken in each painter and named by the judge.
+- **Byte check, final source:** 1,015 cases, 5,075 cells, 0 differ from `efa90cea` with 2.8.1's rules put back. Seen when planted: the pieces left in (PowerPoint, PDF, layout of the two cases that hold splits), the done parts left in (all five
+  carriers), a tint (458 cells), the line's colour (128).
+- **At the cap:** one task of 5,000 pieces: layout 0.2 s, PowerPoint 0.3 s (0.5 MB), PDF 0.7 s.

@@ -573,6 +573,21 @@ def test_a_text_in_a_piece_breaks_no_dots() -> None:
     assert bar.dots([(105, 160)], 5) == [(165, 200)]  # nothing of a speck's width before it
 
 
+@pytest.mark.parametrize("label_pt", [5.0, 8.0, 9.6, 14.0])
+def test_a_text_that_fills_a_stop_still_leaves_dots_on_each_side(label_pt: float) -> None:
+    """At every size of type: a stop with a text in it and no dot would read as a gap in the
+    program, and the legend would name a dotted line that is not there."""
+    bar = _bar(_days((1, 11), (21, 31)), 10)
+    ((_in, a, b),) = [room for room in op.SplitRow(bar, label_pt).rooms() if not room[0]]
+    (left, right) = bar.dots([(a, b)], op.dots_air(label_pt))
+    assert left[0] == 100 and right[1] == 200
+    assert min(left[1] - left[0], right[1] - right[0]) >= sx.DOTS_MIN - 1e-9
+    # ... and between two texts in it
+    taken = (a, a + 30)
+    ((_in, c, _d),) = [room for room in op.SplitRow(bar, label_pt).rooms([taken]) if not room[0]]
+    assert len(bar.dots([taken, (c, b)], op.dots_air(label_pt))) == 3
+
+
 def test_text_is_measured_against_true_widths() -> None:
     """A one-day piece is drawn 3 pt wide and gives no text room; a stop has only the room the
     widening left it."""

@@ -261,6 +261,9 @@ def test_the_pieces_corners_are_a_whole_bars() -> None:
             continue
         runs = sp._pptx_runs(shape.find(f"{sp.P}spPr"))  # type: ignore[arg-type]
         assert len(bars) == 4 * len(runs)
+        # clockwise from the left edge: each quarter begins where the edge before it ends
+        turns = [(int(arc.get("stAng", "")) // 60000, arc.get("swAng")) for arc in bars]
+        assert turns == [(at, "5400000") for at in (180, 270, 0, 90)] * len(runs)
         for n, (a, b) in enumerate(runs):
             want = round(min(b - a, deck.pages[0].bar_h) * 0.16667 * sp.EMU)
             assert {
