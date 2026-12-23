@@ -531,7 +531,13 @@ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
             st, data = plain, old_bytes
         if st.onepager is not None and st.onepager.schedule is not None:
             tasks = {str(t.uid): t for t in st.onepager.schedule.tasks}
-            unshaded = [it.uid for it in st.onepager.items if ls.unshaded_why(tasks[it.uid])]
+            # lead note: ``if ls.unshaded_why(tasks[it.uid])`` until LODESTAR 2.9, which names a
+            # stopped task no more; here 2.8.1's rules are put back, and it has no done part
+            unshaded = [
+                it.uid
+                for it in st.onepager.items
+                if it.done_part is None and ls._shading(tasks[it.uid]) is not None
+            ]
             assert unshaded == ([F3_MOVED[ident][0]] if ident in F3_MOVED else []), ident
         if ident in F3_MOVED:
             moved[ident] = hashlib.sha256(data).hexdigest()

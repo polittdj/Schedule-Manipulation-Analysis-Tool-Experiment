@@ -30,3 +30,16 @@
   6997 its start "11/1/24" at the head of a piece that began 1/6/25: each reads as that piece's own date (LAW 2). So where a date window's edge cuts a STOP, the date stands in that stop at the edge, as in the approved
   sketch (its `cells[0]`, `cells[-1]`) and the attack's words ("the first piece or gap in view"), and where it does not fit there the bar keeps one label with both dates. Cost on 132 monthly views of the 27: 7 names on rows of
   their own against 1. To go back: `SplitRow.dates`' first line.
+- **A name under a move** (Compare, R-A193-19). In a stop the connector may run above a name only where the name's halo leaves half of its line (`stop_clear`): so 6997's name stands in its gap as in the approved picture (d) up to a label
+  of about 11.8 pt, and takes a row of its own at larger sizes. The rule for a text between a ghost and its bar (the whole line) is untouched.
+- **Rules asked on their own** (lead note where an old answer changed). New `tests/reports/test_onepager_splits.py` (50): pieces and stops at MPXJ's table on four files (130 split bars, 205 stops), the four bars at MS Project's screen, no stop over
+  a raw `TimephasedData` block, the shading's end worked from the raw Start, Finish, Stop and percent; the geometry by hand and on 4,000 made-up bars; windows; texts; Compare; the oracles' own teeth. Every slide in it is also judged by
+  `page_space_oracle`, which learned pieces (`split_field`, `split_text`, `split_shade`; 47 kinds); `deck_oracle` counts `shaded`.
+- **Judged besides, not kept as tests** (page oracle, 0 faults): every month, quarter and year of Large_Test_File, File2, Hard_File_updated and _updated2; Compare L to L2, L2 to L, Hard_File to _updated by quarter and year, with a third and a half of
+  the tasks removed; 369 NEW split rows by month. Found and fixed on the way: a REMOVED row's label under a stop where nothing is drawn; a NEW tag across a piece's edge.
+- **Mutants** (`mut.py` in the scratchpad, each in a scratch copy): 46, 45 red by name. Nine lived at first and each has a witness now. The one alive is equivalent: "text measured on the widened piece" (a widened piece is at most 3 pt and
+  a text needs 4 pt of pad).
+- **Old rules put back** (`put_back_2_8_1`): no stop shows (`stretches` answers `()`) and `_done_part` withholds as 2.8.1 did; checked against a clean `efa90cea` on 9,817 tasks of 15 files (0 differ; 99 done parts came back in 2.9.0).
+- **Speed.** At the record's cap: one task of 5,000 pieces 0.17 s; 100 tasks of 50 pieces 3.8 s (0.4 s with none); JSON 0.5 MB. Large_Test_File2's 100: 1.8 s.
+- **Not covered.** A bar with fewer days than stops (no real file) shares its 3 pt out equally. A one-day piece between two stops of under 1 pt has no width and shows nothing: seen on no real file (the smallest piece drawn is 1.22 pt).
+  A name that a slide's own row cannot hold under a low connector: as above.
