@@ -1070,18 +1070,18 @@ def _activity(
     pg: _Page,
     lay: Layout | CompareLayout,
     p: Placed | PlacedCompare,
+    bar: Run,
     color: int,
     outline: Mapping[str, Any],
 ) -> None:
-    """A task's bar and its finished part: whole, or in its pieces where the slide shows a stop."""
+    """A task's ``bar`` and its finished part: whole, or in its pieces where a stop shows."""
     if p.pieces is not None:
         _split_bar(pg, lay, p, p.pieces, color, outline)
         return
-    assert p.x0 is not None and p.x1 is not None
     pg.shape(
-        p.x0,
+        bar[0],
         p.y - lay.bar_h / 2,
-        p.x1 - p.x0,
+        bar[1] - bar[0],
         lay.bar_h,
         LANE_PALETTE[color % len(LANE_PALETTE)],
         prst="roundRect",
@@ -1314,7 +1314,7 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
                 name=f"Milestone: {p.name}",
             )
         else:
-            _activity(pg, lay, p, lay.lanes[p.lane].color, hand_line(p))
+            _activity(pg, lay, p, (p.x0, p.x1), lay.lanes[p.lane].color, hand_line(p))
         if p.done and p.done_x is not None:
             _done_badge(pg, p.done_x, p.y, p.done_r, name=p.name)
         impact = str(getattr(p, "impact", "") or "") if risk else ""
@@ -1488,7 +1488,7 @@ def _compare_page(lay: CompareLayout, *, marking: str, source: str) -> _Page:
                     name=f"Milestone: {p.name}",
                 )
             else:
-                _activity(pg, lay, p, lay.lanes[p.lane].color, {"line": _WHITE})
+                _activity(pg, lay, p, (p.x0, p.x1), lay.lanes[p.lane].color, {"line": _WHITE})
         if p.done and p.done_x is not None:
             _done_badge(pg, p.done_x, p.y, p.done_r, name=p.name)
         if risk:

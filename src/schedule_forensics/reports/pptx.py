@@ -1635,6 +1635,7 @@ def _split_bar(
     lay: Layout | CompareLayout,
     p: Placed | PlacedCompare,
     pieces: Sequence[Run],
+    bar: Run,
     color: int,
     outline: Mapping[str, Any],
     descr: str,
@@ -1645,9 +1646,8 @@ def _split_bar(
     if p.dots:
         s.dotted(p.dots, p.y, name=f"Work stopped: {name}")
     if not pieces:
-        assert p.x0 is not None and p.x1 is not None
-        width = p.x1 - p.x0
-        s.shape(p.x0, y0, width, lay.bar_h, None, name=f"Activity: {name}", descr=descr)
+        x0, width = bar[0], bar[1] - bar[0]
+        s.shape(x0, y0, width, lay.bar_h, None, name=f"Activity: {name}", descr=descr)
         return
     s.pieces(pieces, y0, lay.bar_h, hue, **outline, name=f"Activity: {name}", descr=descr)
 
@@ -1667,19 +1667,19 @@ def _activity(
     s: _Slide,
     lay: Layout | CompareLayout,
     p: Placed | PlacedCompare,
+    bar: Run,
     color: int,
     outline: Mapping[str, Any],
     descr: str,
 ) -> None:
-    """A task's bar and its finished part: whole, or in its pieces where the slide shows a stop."""
+    """A task's ``bar`` and its finished part: whole, or in its pieces where a stop shows."""
     if p.pieces is not None:
-        _split_bar(s, lay, p, p.pieces, color, outline, descr)
+        _split_bar(s, lay, p, p.pieces, bar, color, outline, descr)
         return
-    assert p.x0 is not None and p.x1 is not None
     s.shape(
-        p.x0,
+        bar[0],
         p.y - lay.bar_h / 2,
-        p.x1 - p.x0,
+        bar[1] - bar[0],
         lay.bar_h,
         LANE_PALETTE[color % len(LANE_PALETTE)],
         prst="roundRect",
@@ -1966,7 +1966,7 @@ def _timeline_slide(
                 descr=descr,
             )
         else:
-            _activity(s, lay, p, lay.lanes[p.lane].color, hand_line(p), descr)
+            _activity(s, lay, p, (p.x0, p.x1), lay.lanes[p.lane].color, hand_line(p), descr)
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
         # a risk's impact follows its label in the probability's colour — the Compare slide's
@@ -2331,7 +2331,7 @@ def _compare_slide(
                     descr=descr,
                 )
             else:
-                _activity(s, lay, p, lay.lanes[p.lane].color, {"line": _WHITE}, descr)
+                _activity(s, lay, p, (p.x0, p.x1), lay.lanes[p.lane].color, {"line": _WHITE}, descr)
         if p.done and p.done_x is not None:
             _done_badge(s, p.done_x, p.y, p.done_r, name=p.name)
         # the run after the label: a risk's impact in its probability's colour (the layout
