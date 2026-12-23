@@ -1,0 +1,12 @@
+# Notes (pictures agent)
+- [1] read plan, attack, readers, onepager.py, lodestar_slide.js. Nothing patched yet.
+- [2] work/patch.py rebuilds mock from base (idempotent). Run it after any edit.
+- [3] work/drive.py + work/all.sh JOB [JOB2] -> shots/JOB-{base,mock}-N.png; a looks right
+- [4] measured: a 1/13.88 -> 1/14.0; c 1/5.0 -> 2/7.0 (0.60: 2/6.0); d 1/9.61 -> 1/10.57; plng 1/6.02 -> 1/5.47 (0.60: 5.0); b 1/14 both.
+- FINDING: at LABEL_F 0.66 descenders of names INSIDE bars may poke out of the bar (0.57em > half bar). compare crops.
+- DECISION: pictures use LABEL_F 0.60 (0.66 chops y/p/q/g tails inside bars, seen in shots/desc.png)
+- [5] all shots at 0.60 done, work/check.py clean; composing with work/compose.py
+- [6] all pictures composed and looked at; only the final report is left
+- [checker] work in chk/. base == efa90cea (git archive diff) OK
+- [checker] dates a/c/d/b vs raw XML: all pieces/shades ok; order+line+text next
+- [checker] DONE: a-e verified; sheets re-render identical; no false picture; wording points only (see structured report)

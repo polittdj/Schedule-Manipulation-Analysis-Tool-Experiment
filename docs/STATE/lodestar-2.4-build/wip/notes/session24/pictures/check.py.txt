@@ -1,0 +1,29 @@
+import json
+def L(n): return json.load(open(f'shots/{n}.json'))
+A=['a-mock','b-mock','c-mock','d-mock','plng-mock060','plng-mock066']
+for n in A:
+    for k,p in enumerate(L(n),1):
+        rows={}; bad=[]
+        for i in p['items']: rows.setdefault((i['lane'],i['row']),[]).append(i['name'])
+        shared=[r for r in rows.values() if len(r)>1]
+        order=0
+        for l in range(len(p['lanes'])):
+            f=[( i.get('current_finish') or i.get('finish')) for i in sorted((i for i in p['items'] if i['lane']==l),key=lambda i:i['row'])]
+            order+= f!=sorted(f)
+        div=[round(y-ln['y1'],2) for y,ln in zip(p['dividers'],p['lanes'])]
+        for i in p['items']:
+            if not i.get('pieces'): continue
+            w=[b-a for a,b in i['pieces']]; edges=[e for q in i['pieces'] for e in q]
+            if abs(i['pieces'][0][0]-i['x0'])>1e-6 or abs(i['pieces'][-1][1]-i['x1'])>1e-6: bad.append(('outer',i['name']))
+            if min(w)<1.49: bad.append(('thin',i['name'],min(w)))
+            T=[]
+            for s in('start','finish'):
+                if i[s+'_label']:
+                    x,a,wd=i[s+'_x'],i[s+'_anchor'],i[s+'_w']; T.append((x-wd,x) if a=='end' else (x,x+wd))
+            if not i['lines']:
+                x,wd=i['label_x'],i['label_w']; T.append((x-wd,x) if i['label_anchor']=='end' else (x,x+wd))
+            for t in T:
+                if any(t[0]<e<t[1] for e in edges): bad.append(('text over edge',i['name'],t))
+                if any(t[0]<d1 and t[1]>d0 for d0,d1 in i['dots']): bad.append(('dots under text',i['name']))
+            print('   ',n,k,i['name'][:8],'pieces',[(round(a,1),round(b,1)) for a,b in i['pieces']],'shades',[(round(a,1),round(b,1)) for a,b in i['shades']],'mark',i['mark'] and [round(v,2) for v in i['mark']],'ghost',[(round(a,1),round(b,1)) for a,b in i.get('ghost_pieces',[])])
+        print(n,k,'items',len(p['items']),'shared rows',len(shared),'lanes out of order',order,'dividers dy',div,'of',len(p['lanes']),'lanes; type',round(p['label_pt'],2),'BAD',bad)

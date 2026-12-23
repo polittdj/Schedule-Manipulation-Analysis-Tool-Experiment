@@ -1,0 +1,70 @@
+import json,html
+from pathlib import Path
+S=Path('/tmp/claude-0/s/111675134855/scratchpad'); SH=S/'shots'; OUT=S/'pics'
+def L(n): return json.load(open(SH/f'{n}.json'))
+CSS='''<meta charset=utf-8><style>body{margin:0;background:#fff;color:#111;font:23px/1.4 "Liberation Sans",Arial,sans-serif}
+#p{width:1600px;box-sizing:border-box;padding:28px 40px 36px;background:#fff}h1{font-size:36px;margin:0 0 6px}p{margin:6px 0}
+.tag{display:inline-block;font-weight:700;font-size:26px;color:#fff;padding:4px 18px;border-radius:6px;margin:22px 14px 8px 0}.b{background:#666}.a{background:#0b6b3a}
+.s{display:block;border:1px solid #888}.m{font-size:24px;font-weight:700;margin:8px 0 0}.wrap{position:relative}
+.co{position:absolute;font-size:20px;font-weight:700;white-space:nowrap;transform:translateY(-50%)}
+.co:before{content:"";display:inline-block;width:34px;height:3px;margin-right:8px;vertical-align:middle;background:currentColor}
+.sp{color:#b3261e}.su{color:#6a1b9a}table{border-collapse:collapse;margin-top:14px}td,th{border:1px solid #999;padding:7px 14px;text-align:left;font-size:22px}
+li{margin:3px 0}ul{margin:6px 0 0 0;padding-left:28px}.d{background:#111;color:#eee}</style>'''
+def meas(n):
+    P=L(n); k=len(P); return f"{k} slide{'s' if k>1 else ''}, type size {P[0]['label_pt']:.1f} pt"
+def img(f,w=1518): return f'<img class=s style="width:{w}px" src="file://{SH}/{f}">'
+def tag(k,t): return f'<div><span class="tag {k}">{"BEFORE" if k=="b" else "AFTER"}</span><b style="font-size:26px">{t}</b></div>'
+def m(n,extra=''): return f'<p class=m>Measured: {meas(n)}.{extra}</p>'
+A=L('a-mock')[0]; ys={}
+base=json.load(open(SH/'a-mock.json'))[0]
+UID={i['uid']:i for i in base['items']}
+W=1340
+def co(uid,cls,t): return f'<div class="co {cls}" style="left:{W+6}px;top:{UID[uid]["y"]/540*W*540/960:.1f}px">{t}</div>'
+call=''.join(co(u,'sp',f'{u} split') for u in('6997','5541','5540','5543'))+''.join(co(u,'su',f'{u} sum.') for u in('6528','6446','5570'))
+nm=lambda u:html.escape(UID[u]['label'])
+a=f'''<h1>(a) Your 18 tasks</h1><p>Large Test File, one swimlane. The test copy of the file has scrambled task names.</p>
+{tag('b','Version 2.8.1, as it is today: ordered by start')}{img('a-base-1.png',W)}{m('a-base')}
+{tag('a','Earliest finish at the top, latest at the bottom; one task per row; stops drawn dotted')}<div class=wrap>{img('a-mock-1.png',W)}{call}</div>{m('a-mock')}
+<ul><li><b class=sp>Red marks: the four tasks whose work stops and starts again.</b> 5541 ({nm('5541')}), 5540 ({nm('5540')}), 5543 ({nm('5543')}), 6997 ({nm('6997')}). Their finished part is now shaded; in 2.8.1 it was not.</li>
+<li><b class=su>Purple marks: three summary bars.</b> 6528 ({nm('6528')}), 6446 ({nm('6446')}), 5570 ({nm('5570')}). They are ordered by finish like any task, so 5570 (finish 7/30/25) stands last, below its own four tasks on this slide.</li>
+<li>The marks on the right are not part of the slide.</li></ul>'''
+b=f'''<h1>(b) A line between swimlanes</h1><p>Example plan with six swimlanes. Electrical and Mechanical have a White background, Interior fit-out and Commissioning a Grey one, the other two their usual tint.</p>
+{tag('b','Version 2.8.1: only a white gap or a very faint line')}{img('b-base-1.png')}{m('b-base')}
+{tag('a','A thin dark grey line between every two swimlanes, from the name column to the right edge')}{img('b-mock-1.png')}{m('b-mock',' Nothing else moved: this list was already in finish order.')}'''
+P=L('c-mock')
+c=f'''<h1>(c) A long list: 75 tasks</h1><p>Large Test File, 75 selected tasks in 5 swimlanes (scrambled names). One task per row takes more room, so this list goes from one slide to two.</p>
+{tag('b','Version 2.8.1: several tasks share a row')}{img('c-base-1.png')}{m('c-base')}
+{tag('a',f'Slide 1 of 2: the first {len(P[0]["items"])} tasks')}{img('c-mock-1.png')}
+{tag('a',f'Slide 2 of 2: the other {len(P[1]["items"])} tasks')}{img('c-mock-2.png')}{m('c-mock',' The first swimlane goes on to the second slide in the same order.')}'''
+d=f'''<h1>(d) Compare, with stops</h1><p>Prior: Large Test File (data date 2/7/25). Current: Large Test File2 (data date 3/10/25). The same 18 tasks, scrambled names.</p>
+{tag('b','Version 2.8.1: every bar is solid')}{img('d-base-1.png')}{m('d-base')}
+{tag('a','Ordered by the current finish; the current bars and the prior outlines are drawn in pieces')}{img('d-mock-1.png')}{m('d-mock')}
+<ul><li>Solid pieces: the current schedule. Dotted grey line: its work is stopped.</li><li>Dashed outline: where the work stood in the prior schedule. It has its own gaps where the prior also stopped.</li>
+<li>7 of the 18 tasks have a stop in the current file; 4 had one in the prior.</li></ul>'''
+# e : crop from the 4x shot
+from PIL import Image
+im=Image.open(SH/'a-big-1.png').convert('RGB'); k=im.width/960
+rh=base['row_h']; y0=UID['5541']['y']-rh/2; y1=UID['6997']['y']+rh/2
+x0,x1=118,890
+hd=im.crop((int(x0*k),int(48*k),int(x1*k),int(74*k))); bd=im.crop((int(x0*k),int(y0*k),int(x1*k),int(y1*k)))
+o=Image.new('RGB',(hd.width,hd.height+bd.height),'white'); o.paste(hd,(0,0)); o.paste(bd,(0,hd.height)); o.save(SH/'e-crop.png')
+import sys; sys.path.insert(0,str(S/'mock/tests/reports'))
+from splits_oracle import SCREEN
+import datetime as dt
+f=lambda s:(lambda q:f'{q.month}/{q.day}/{q:%y}')(dt.date.fromisoformat(s))
+row=''.join(f'<tr><td><b>{u}</b></td><td>{nm(str(u))}</td>'+''.join(f'<td>{f(p[0])} to {f(p[1])}</td>' if p[0]!=p[1] else f'<td>{f(p[0])} (one day)</td>' for p in SCREEN[u])+'<td></td>'*(3-len(SCREEN[u]))+'</tr>' for u in(5541,5540,5543,6997))
+e=f'''<h1>(e) The four tasks whose work stops, close up</h1><p>Cut from the AFTER slide of picture (a). Dark: work done. Lighter blue: work still to do. Dotted: work stopped. Red: the data date, 2/7/25.</p>
+{img('e-crop.png')}
+<p class=m style="margin-top:22px">The dates MS Project's own screen shows for each piece (read from your screenshot, to within one day)</p>
+<table><tr><th>Unique ID</th><th>Task</th><th>Piece 1</th><th>Piece 2</th><th>Piece 3</th></tr>{row}</table>
+<p>The dates LODESTAR reads from the file for these pieces are the same, day for day.</p><p>The row between 5543 and 6997 is task 6998, which has no stop. The first piece of 6997 is a single day, so it is a very thin bar.</p>'''
+def lab(v,n): 
+    return f'<h1>Lead only: label size {v} of the row</h1>{tag("a","75-task list, slide 1")}{img(f"c-mock{n}-1.png")}{m(f"c-mock{n}")}{tag("a","46-task list")}{img(f"plng-mock{n}-1.png")}{m(f"plng-mock{n}")}'
+dk=f'<h1>Lead only: picture (a), AFTER, Dark view</h1>{img("a-dark-1.png")}{m("a-dark")}'
+J={'a-your-18-tasks':a,'b-swimlane-line':b,'c-long-list':c,'d-compare':d,'e-split-closeup':e,'lead-a-dark':dk,'lead-label-060':lab('0.60','060'),'lead-label-066':lab('0.66','066')}
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    br=p.chromium.launch(executable_path='/opt/pw-browsers/chromium'); pg=br.new_page(viewport={'width':1600,'height':1000},device_scale_factor=2,reduced_motion='reduce')
+    for n,h in J.items():
+        q=S/f'work/{n}.html'; q.write_text(CSS+f'<div id=p>{h}</div>'); pg.goto(f'file://{q}'); pg.wait_for_timeout(300)
+        pg.locator('#p').screenshot(path=str(OUT/f'{n}.png')); print(n,pg.locator('#p').bounding_box())
