@@ -2119,6 +2119,9 @@ def _compare(
             head, lift = arrow_fit(row_h, bar_h, label_pt)
             shaft_clear = lift - MOVE_W / 2 >= (TEXT_UP + LABEL_HALO) * label_pt
             bar_clear = lift - max(head, MOVE_W) / 2 >= TEXT_UP * label_pt
+            # ... and in a STOP of a split bar (R-A193-19) where the halo leaves at least half the
+            # connector's line: it runs above the text there, not beside it
+            stop_clear = lift >= (TEXT_UP + LABEL_HALO) * label_pt
             for s in lane_rows:
                 r = whole[s]
                 cur: tuple[float, float] | None = None
@@ -2183,7 +2186,7 @@ def _compare(
                         tuple(seen if was_split is None else was_split.pieces),
                         shaft,
                         None
-                        if shaft_clear or arrow_ends is None
+                        if stop_clear or arrow_ends is None
                         else (min(arrow_ends), max(arrow_ends)),
                     )
                 risk = risk_of.get(r.key)

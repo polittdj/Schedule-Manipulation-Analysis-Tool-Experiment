@@ -1551,9 +1551,15 @@ def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
     unchanged) — and the one 2.8.1 added to both slides' lanes (``ADDED_2_8_1_LANES``, a chosen
     background: taken off BY NAME, the pinned digest unchanged; a lane that HAS one keeps it, and
     so moves the digest) — and the one 2.9 added to both slides (``ADDED_2_9_SLIDE``, the lines
-    between the swimlanes: 2.8.1's painters worked theirs out)."""
+    between the swimlanes: 2.8.1's painters worked theirs out) — and the five of a split bar
+    (``ADDED_2_9_ITEMS``, ``ADDED_2_9_GHOST``: only where not set, so a slide that draws a stop
+    moves its digest)."""
     drop = {*op.ADDED_2_4, *op.ADDED_2_5, *op.ADDED_2_8_ITEMS, *op.ADDED_2_9_SLIDE}
-    items = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
+    unset = {*op.ADDED_2_9_ITEMS, *op.ADDED_2_9_GHOST}
+    items = [
+        {k: v for k, v in p.items() if k not in drop and (k not in unset or v)}
+        for p in as_json["items"]
+    ]
     lanes = [
         {k: v for k, v in ln.items() if k not in op.ADDED_2_8_1_LANES or v}
         for ln in as_json["lanes"]
@@ -1811,6 +1817,7 @@ from schedule_forensics.reports import onepager as op
 drop = set(getattr(op, "ADDED_2_4", ())) | set(getattr(op, "ADDED_2_5", ()))
 drop |= set(getattr(op, "ADDED_2_8_ITEMS", ()))  # LODESTAR 2.8 (item 8), by name
 drop |= set(getattr(op, "ADDED_2_9_SLIDE", ()))  # LODESTAR 2.9 (the lines), by name
+unset = {*getattr(op, "ADDED_2_9_ITEMS", ()), *getattr(op, "ADDED_2_9_GHOST", ())}  # a split bar's
 drop |= set(sys.argv[2].split(",")) if len(sys.argv) > 2 else set()  # the slide keys left out
 if hasattr(op, "DATE_RUNS"):
     op.DATE_RUNS = False
@@ -1818,7 +1825,10 @@ out = {"__file__": schedule_forensics.__file__}
 for case in (*pop.timeline_cases(), *pop.compare_cases()):
     lay, _expect = pop.build(case)
     as_json = {k: v for k, v in dataclasses.asdict(lay).items() if k not in drop}
-    as_json["items"] = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
+    as_json["items"] = [
+        {k: v for k, v in p.items() if k not in drop and (k not in unset or v)}
+        for p in as_json["items"]
+    ]
     lane_drop = getattr(op, "ADDED_2_8_1_LANES", ())  # LODESTAR 2.8.1, by name, where not set
     as_json["lanes"] = [
         {k: v for k, v in ln.items() if k not in lane_drop or v} for ln in as_json["lanes"]

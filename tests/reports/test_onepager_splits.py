@@ -625,6 +625,42 @@ def test_a_stop_that_changed_while_the_dates_did_not_is_unchanged() -> None:
     assert len(p.pieces) == 2 and p.ghost_x0 is None and p.ghost_pieces is None
 
 
+def _under_a_move(rows: int) -> tuple[Any, Any]:
+    """A split bar as wide as the slide, slipped past its second stop: the connector runs over
+    that stop, the only one that holds the name. ``rows - 1`` other rows set the size."""
+    was = _item("Fit the four big pumps in hall 2", LONG[:2])
+    now = _item("Fit the four big pumps in hall 2", LONG)
+    rest = [
+        _item(f"V{n}", [(D(2025, 1, 6), D(2025, 1, 20 + n % 9))], str(n)) for n in range(2, rows)
+    ]
+    lay = _slide(_compared([was, *rest], [now, *rest]))
+    (p,) = [i for i in lay.items if i.uid == "1"]
+    assert p.arrow_x0 is not None and p.arrow_x0 <= p.pieces[1][1] + 1e-6 < p.pieces[2][0]
+    return lay, p
+
+
+def test_a_name_stands_in_a_stop_under_the_move_only_where_the_connector_still_shows() -> None:
+    """R-A193-19, as in the approved picture (d): under the connector where the name's halo leaves
+    half of its line, and on a row of its own where it would hide more."""
+    lay, p = _under_a_move(26)
+    a, b = _around(p)
+    assert not p.lines and p.pieces[1][1] < a < b < p.pieces[2][0], lay.label_pt
+    assert p.y - p.arrow_y >= 0.66 * lay.label_pt
+    lay, p = _under_a_move(20)
+    assert p.lines and lay.label_pt > 11.8, lay.label_pt
+
+
+def test_the_tag_of_a_name_on_a_row_of_its_own_stands_on_one_piece() -> None:
+    """A NEW split task that fills the slide, its first piece in view shorter than its tag."""
+    kept = _item("Valves", [(D(2025, 1, 6), D(2025, 9, 12))], "2")
+    long = _item("Install the four big pumps in the south hall " * 4, LONG)
+    lay = _slide(_compared([kept], [long, kept]), (D(2025, 2, 10), D(2025, 8, 20)))
+    (p,) = [i for i in lay.items if i.status == oc.ADDED]
+    first, second = p.pieces[0], p.pieces[1]
+    assert p.lines and p.badge == "NEW" and first[0] == lay.x0 and first[1] - first[0] < p.badge_w
+    assert second[0] <= p.badge_x and p.badge_x + p.badge_w <= second[1]
+
+
 def test_a_text_in_a_stop_keeps_clear_of_the_prior_ghost() -> None:
     """R-A193-19: the part of a stop that is clear of the ghost may hold a text."""
     bar = _bar(_days((1, 2), (22, 30)), 20)

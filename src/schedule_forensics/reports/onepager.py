@@ -2818,7 +2818,7 @@ class SplitRow:
 
     ``ghosts`` are the prior ghost's shapes on that row (Compare): a text in a stop keeps
     ``max(GHOST_CLEAR, label_pt)`` off each. ``shaft`` is the move's connector where it runs too
-    low for a text inside a bar, ``low`` where it runs too low for an outside text, which has a
+    low for a text inside a bar, ``low`` where it runs too low for a text in a stop, which has a
     halo: neither is ever under one."""
 
     bar: SplitBar
@@ -2902,8 +2902,8 @@ class SplitRow:
         """``spot`` — where :func:`place_label` puts ``label`` when it is given no bar to set it
         in — unless that is on rows of its own and the bar still has a place for it: a piece that
         holds the whole of it (``pieces``; ``first``: such a piece comes before the bar's sides),
-        else a stop that does, in the middle of what is free.
-        A check with no room beside the bar stands wholly on one piece."""
+        else a stop that does, in the middle of what is free. A check with no room beside the bar
+        stands wholly on one piece, and so does the tag of a label on rows of its own."""
         if spot.below is None and not first:
             return spot
         pt, taken = self.label_pt, [run.span for run in dates]
@@ -2922,17 +2922,24 @@ class SplitRow:
                     return LabelSpot("start", lx, ext0, ext1, True, at, lx + lw + 2, lw)
         if spot.below is None:
             return spot
-        if on_bar:
-            rooms = sorted(self.rooms(taken), key=lambda room: not room[0])  # the pieces first
-            done_x = next((a + done_r for _p, a, b in rooms if 2 * done_r <= b - a), spot.done_x)
-            if done_x is not None:
-                taken.append((done_x - done_r, done_x + done_r))
+
+        def on(width: float, else_at: float) -> float:
+            """Where a mark ``width`` wide begins: in the first piece with room, else a stop."""
+            rooms = sorted(self.rooms(taken), key=lambda room: not room[0])
+            return next((a for _p, a, b in rooms if width <= b - a), else_at)
+
+        if on_bar and spot.done_x is not None:
+            done_x = on(2 * done_r, spot.done_x - done_r) + done_r
+            taken.append((done_x - done_r, done_x + done_r))
         lw = label_width(label, pt) + extra_w
         for piece, a, b in self.rooms(taken):
             if not piece and lw + tag <= b - a:
                 lx = (a + b - lw - tag) / 2
                 return LabelSpot("start", lx, ext0, ext1, False, done_x, lx + lw + 2, lw)
-        return replace(spot, done_x=done_x)
+        at = spot.tag_x
+        if tag_w and left <= at + 1e-6 and at + tag_w <= right + 1e-6:
+            at = on(tag_w, at)
+        return replace(spot, done_x=done_x, tag_x=at)
 
 
 def place_runs(
