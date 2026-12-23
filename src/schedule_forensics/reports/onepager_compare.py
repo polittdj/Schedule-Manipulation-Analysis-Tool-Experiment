@@ -145,6 +145,7 @@ from schedule_forensics.reports.onepager import (
     label_drop,
     label_width,
     lane_colour,
+    lane_dividers,
     lane_ground,
     layout_notes,
     left_off_note,
@@ -1559,6 +1560,9 @@ class CompareLayout:
     #: LODESTAR 2.4 — as :class:`~.onepager.Layout`: whether the slide was laid out with its
     #: dates at the bar (:data:`~.onepager.DATE_RUNS`, :data:`~.onepager.ADDED_2_4_SLIDE`)
     date_runs: bool = False
+    #: LODESTAR 2.9 — as :class:`~.onepager.Layout`: the lines between the swimlanes
+    #: (:func:`~.onepager.lane_dividers`), here drawn on to ``summary_x1``
+    dividers: list[tuple[int, float]] = field(default_factory=list)
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -2533,6 +2537,7 @@ def _compare(
             left_off=gone,
             legend_note=legend_note,
             date_runs=date_runs_on(),
+            dividers=lane_dividers(lanes),
         )
 
     return _Engine(

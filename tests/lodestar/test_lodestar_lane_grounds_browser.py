@@ -4,8 +4,9 @@ White is the slide's own ground: no band is painted, so the slide is white where
 Grey is an alpha over that ground, seen as the exports' E2E2E2 in Bright and in print and as the
 ruled step in the dark views (R-A192-1) — and the month lines still show through both. The whole
 swimlane takes it: the chart, the name block and Compare's CHANGE SUMMARY box. The oracle is the
-screen's own pixels against the values typed here; the hairlines are held to where the exporters
-draw theirs. The twins serve a painter that forgets one surface, in memory.
+screen's own pixels against the values typed here; the lines between the swimlanes (LODESTAR 2.9)
+are held to the swimlanes' own edges and to a colour typed per view. The twins serve
+a painter that forgets one surface, in memory.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import json
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -23,7 +25,6 @@ from png_pixels import Png
 from test_lodestar_lane_bands_browser import VIEWS, _mode, _server
 from test_lodestar_lane_tokens import GREY
 
-from schedule_forensics.reports import onepager as op
 from web.browser_chrome import chrome_kwargs
 
 _SLIDE_JS = "lodestar_slide.js"
@@ -33,6 +34,14 @@ GROUND = {
     "dark": (0x0E, 0x15, 0x20),
     "contrast": (8, 8, 8),
     "console": (6, 0x11, 0x14),
+}
+#: The line between two swimlanes per view, typed (R-A193-16): in Bright and print the exports'
+#: 5B6675, in a dark view its muted ink.
+RULE = {
+    "bright": "rgb(91, 102, 117)",
+    "dark": "rgb(124, 144, 172)",
+    "contrast": "rgb(207, 207, 207)",
+    "console": "rgb(94, 167, 158)",
 }
 
 
@@ -59,6 +68,7 @@ _READ = r"""() => {
       sums: (L.summaries || []).map(s => [s.lane, s.x0, s.x1, s.y0, s.y1])},
     rules: [...svg.querySelectorAll('.lss-lane-divider')].map(line),
     plain: svg.querySelectorAll('.lss-lane-line').length,
+    wide: [...svg.querySelectorAll('.lss-lane-divider')].map(e => getComputedStyle(e).strokeWidth),
     edges: [...svg.querySelectorAll('g.lss-lane')].map(g => getComputedStyle(
       [...g.querySelectorAll('rect')].find(e => e.getAttribute('width') === '3')).fill),
     rect: [r.x, r.y, r.width, r.height], ctm: [m.a, m.e - r.x, m.f - r.y]};
@@ -152,6 +162,23 @@ def _wrong(got: dict[str, Any], img: Png, view: str, grounds: list[str]) -> list
     return out
 
 
+def _lines_wrong(got: dict[str, Any], seen: str) -> list[str]:
+    """What is wrong with the lines the page drew, judged from the swimlanes' own edges: one in the
+    middle of every gap, one half a point under the last only when it is White, each from the name
+    column to the slide's right edge (Compare: the CHANGE SUMMARY's), in the view's colour, 0.6 pt
+    — and none of 2.8.1's faint ones beside them."""
+    lanes, L = got["L"]["lanes"], got["L"]
+    want = [(a["y1"] + b["y0"]) / 2 for a, b in pairwise(lanes)]
+    if lanes[-1].get("ground") == "White":
+        want.append(lanes[-1]["y1"] + 0.5)
+    out = [f"{got['plain']} faint lines"] if got["plain"] else []
+    if [r["y"] for r in got["rules"]] != pytest.approx(want, abs=1e-6):
+        out.append(f"heights {[r['y'] for r in got['rules']]}, want {want}")
+    out += [f"runs {r['x']}" for r in got["rules"] if r["x"] != [L["x0"], L["right"]]]
+    out += [f"colour {r['ink']}" for r in got["rules"] if r["ink"] != RULE[seen]]
+    return out + [f"width {w}" for w in got["wide"] if w != "0.6px"]
+
+
 #: What is chosen, swimlane by swimlane (the Timeline draws two, Compare three).
 PICKED = {
     "timeline": (["White", "White"], ["Grey", "White"]),
@@ -165,8 +192,8 @@ CASES = [*((v, "screen") for v in VIEWS), ("bright", "print"), ("dark", "print")
 def test_the_whole_swimlane_is_its_background(
     browser: Any, page: str, view: str, media: str
 ) -> None:
-    """White over White, Grey over White, a tint between — by pixels, exactly — and White as the
-    last. Print is Bright's whatever view is on screen."""
+    """White over White, Grey over White, a tint between — by pixels, exactly — and White or Grey
+    as the last. Print is Bright's whatever view is on screen."""
     seen = "bright" if media == "print" else view
     with _server(page) as port:
         for grounds in PICKED[page]:
@@ -176,26 +203,17 @@ def test_the_whole_swimlane_is_its_background(
             assert _wrong(got, img, seen, grounds) == []
             # the 3-pt edges keep their swimlanes' own colours
             assert len(set(got["edges"])) == len(grounds)
-            # the hairlines: where the exporters draw them, and nowhere else
-            lanes = [
-                op.Lane(ln["name"], [], 0, i, ln["y0"], ln["y1"], 1, 0, [], ln.get("ground", ""))
-                for i, ln in enumerate(got["L"]["lanes"])
-            ]
-            want = [
-                {"y": y, "x": [got["L"]["x0"], got["L"]["right"]]}
-                for _i, y in op.lane_dividers(lanes)
-            ]
-            assert [{k: r[k] for k in ("y", "x")} for r in got["rules"]] == want != []
-            assert got["plain"] == len(grounds) - len(want)
+            assert _lines_wrong(got, seen) == []
 
 
 @pytest.mark.parametrize("page", ["timeline", "compare"])
-def test_with_no_background_chosen_the_page_paints_no_ground_and_no_hairline(
+def test_with_no_background_chosen_the_page_paints_no_ground_but_the_lines_between(
     browser: Any, page: str
 ) -> None:
     with _server(page) as port:
         got, _img = _look(browser, port, page, "bright")
-        assert (got["rules"], got["plain"]) == ([], len(got["L"]["lanes"]))
+        # lead note: no line of this class and one faint `.lss-lane-line` a swimlane until 2.9
+        assert _lines_wrong(got, "bright") == [] and len(got["rules"]) == len(got["L"]["lanes"]) - 1
         assert all("ground" not in ln for ln in got["L"]["lanes"])
 
 

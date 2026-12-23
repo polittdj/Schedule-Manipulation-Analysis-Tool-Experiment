@@ -217,6 +217,12 @@ row. Only where that needs more slides, or type under 7 pt, may two share a row,
 larger type (`paginate`, `Deck.per_row`: one choice for the whole deck): the first items of the rows still run down in order, and so do
 the second. A flagged summary stands directly above the first of its own tasks in its swimlane, never beside or under one.
 
+**A line between every two swimlanes (LODESTAR 2.9; the operator, 2026-12-23)**, 0.6 pt, in the middle of the 2-pt gap, from the name
+column to the chart's right edge (Compare: to the CHANGE SUMMARY's). Under the last swimlane only when it is White, half a point below
+it, clear of the data-date caption. One rule says where (`reports/onepager.py` `lane_dividers`); its answer travels in the layout
+(`dividers`), so no painter works out a line. The colour is `5B6675` in the PowerPoint, the PDF, Bright and print (`--lane-divider`),
+the muted ink (`--text-muted`) in LODESTAR's dark views and `--muted` on Polaris²'s two pages.
+
 **The slide fills the page (ADR-0540; operator rulings 2026-09-29), and every requested link is
 drawn (ADR-0543).** The rows always fill the lane area — fewer items, larger bars and text; more
 items, smaller — the row pitch never capped, the text capped at `LABEL_MAX` (14 pt; a label larger
@@ -384,8 +390,7 @@ it (`desktop_icon.lodestar_ico_bytes`).
 **A swimlane's background (LODESTAR 2.8.1, ADR-0581)** is its own tint (band 16 %, name block 28 %) or the analyst's choice of
 White or Grey, over the whole swimlane — band, name block, CHANGE SUMMARY box — while its bars, 3-pt edge and legend chip keep its
 colour. White `FFFFFF` and Grey `E2E2E2` in Bright, print, the PowerPoint and the PDF; on the page White paints nothing and Grey is an
-ALPHA token (`--lane-ground-grey`), so the month lines still show, and in the dark views it is the most that keeps every bar at 3:1. A
-White swimlane that meets another White one, or the end, has a hairline under it. The background and the bar and milestone colour are two
+ALPHA token (`--lane-ground-grey`), so the month lines still show, and in the dark views it is the most that keeps every bar at 3:1. The background and the bar and milestone colour are two
 things, chosen in two panes, each named for what it colours (the operator, 2026-12-22): never "swimlane colour" for the bars.
 
 **The LODESTAR frame** — a header 56 px high (taller only in a window of 1,000 px or less, where it wraps: the command box

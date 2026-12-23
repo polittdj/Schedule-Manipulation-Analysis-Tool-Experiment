@@ -1542,8 +1542,9 @@ def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
     added to the Timeline's (``ADDED_2_8_ITEMS``, item 8: taken off BY NAME, the pinned digest
     unchanged) — and the one 2.8.1 added to both slides' lanes (``ADDED_2_8_1_LANES``, a chosen
     background: taken off BY NAME, the pinned digest unchanged; a lane that HAS one keeps it, and
-    so moves the digest)."""
-    drop = set(op.ADDED_2_4) | set(op.ADDED_2_5) | set(op.ADDED_2_8_ITEMS)
+    so moves the digest) — and the one 2.9 added to both slides (``ADDED_2_9_SLIDE``, the lines
+    between the swimlanes: 2.8.1's painters worked theirs out)."""
+    drop = {*op.ADDED_2_4, *op.ADDED_2_5, *op.ADDED_2_8_ITEMS, *op.ADDED_2_9_SLIDE}
     items = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
     lanes = [
         {k: v for k, v in ln.items() if k not in op.ADDED_2_8_1_LANES or v}
@@ -1801,6 +1802,7 @@ from reports import page_space_population as pop
 from schedule_forensics.reports import onepager as op
 drop = set(getattr(op, "ADDED_2_4", ())) | set(getattr(op, "ADDED_2_5", ()))
 drop |= set(getattr(op, "ADDED_2_8_ITEMS", ()))  # LODESTAR 2.8 (item 8), by name
+drop |= set(getattr(op, "ADDED_2_9_SLIDE", ()))  # LODESTAR 2.9 (the lines), by name
 drop |= set(sys.argv[2].split(",")) if len(sys.argv) > 2 else set()  # the slide keys left out
 if hasattr(op, "DATE_RUNS"):
     op.DATE_RUNS = False

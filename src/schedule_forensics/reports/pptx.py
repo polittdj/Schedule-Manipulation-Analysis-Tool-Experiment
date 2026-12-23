@@ -107,7 +107,6 @@ from schedule_forensics.reports.onepager import (
     Layout,
     LegendEntry,
     Placed,
-    lane_dividers,
     record_complete,
     wrap_lines,
 )
@@ -169,6 +168,9 @@ LANE_TONE = (
     "5B472E",
 )
 _INK, _MUTED, _LINE, _GRID = "1C2330", "5B6675", "C9D1DC", "9AA5B5"
+#: The line between two swimlanes (LODESTAR 2.9): the muted ink, at least 3.6:1 on every tint, on
+#: White and on Grey. LODESTAR's page draws it in the same grey in Bright and in print.
+LANE_DIVIDER = _MUTED
 _TODAY, _WHITE, _CUI, _SYMBOL = "C00000", "FFFFFF", "4B2E83", "6B7280"
 #: The CUI marking strips' type size, top and bottom of every slide and of every PDF page — both
 #: writers, POLARIS²'s exports with them, set the strips at this (LODESTAR 2.6: the operator's
@@ -1482,12 +1484,11 @@ def _lane_name(s: _Slide, lay: Layout | CompareLayout, lane: Lane) -> None:
 
 
 def _lane_dividers(s: _Slide, lay: Layout | CompareLayout, right: float) -> None:
-    """The hairline under each swimlane on White that nothing else ends (LODESTAR 2.8.1,
-    :func:`~.onepager.lane_dividers`), to the slide's ``right`` edge of the swimlanes — none on a
-    slide with no White chosen."""
-    for at, y in lane_dividers(lay.lanes):
+    """The layout's lines between the swimlanes (:func:`~.onepager.lane_dividers`), to the slide's
+    ``right`` edge of the swimlanes."""
+    for at, y in lay.dividers:
         name = f"Lane divider: {lay.lanes[at].name}"
-        s.hline(lay.lane_col_x0, right, y, _LINE, 0.6, name=name)
+        s.hline(lay.lane_col_x0, right, y, LANE_DIVIDER, 0.6, name=name)
 
 
 def _label(

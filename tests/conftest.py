@@ -222,22 +222,29 @@ def tints_of_2_7(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
-    """LODESTAR 2.8.1's order and packing of a One-Pager slide, in every module that holds them.
+    """LODESTAR 2.8.1's order, packing and lines of a One-Pager slide, in every module that holds
+    them.
 
-    LODESTAR 2.9 orders a swimlane by FINISH, sets a flagged summary above its own tasks and draws
-    one task per row (two on a long list), which moves every PowerPoint, PDF and layout. A test that
+    LODESTAR 2.9 orders a swimlane by FINISH, sets a flagged summary above its own tasks,
+    draws one task per row (two on a long list) and rules a darker line between every two
+    swimlanes, which moves every PowerPoint, PDF and layout. A test that
     holds a slide to the bytes an EARLIER tree wrote uses this and keeps its old digest: it then
     says "these changes and nothing else". ``patch`` is ``monkeypatch.setattr`` (the fixture
     :func:`as_2_8_1`), or ``setattr`` in a script that draws nothing else.
 
     It cannot see a program that went back to the old rules, so nothing but a byte pin may use it,
     and each name it puts back has a partner test WITHOUT it (``tests/reports/
-    test_onepager_waterfall.py``). A session that already holds a deck the current rules drew is
-    refused, never silently compared."""
+    test_onepager_waterfall.py`` for the order and the packing, ``test_onepager_lane_dividers.py``
+    and ``test_onepager_lane_grounds.py`` for the lines). A session that already holds a deck
+    the current rules drew is refused, never silently compared."""
     import math
 
     from schedule_forensics.reports import onepager as op
-    from schedule_forensics.reports import onepager_compare  # noqa: F401 (holds the names too)
+    from schedule_forensics.reports import (
+        onepager_compare,  # noqa: F401 (holds the names too)
+        pdf,  # noqa: F401
+        pptx,
+    )
     from schedule_forensics.web import onepager as page  # noqa: F401
     from schedule_forensics.web import onepager_common as common
     from schedule_forensics.web import onepager_compare as page_compare  # noqa: F401
@@ -288,9 +295,31 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
         drawn.append(now(st, slot, key, compute))
         return drawn[-1]
 
-    old = {"waterfall": by_start, "take_row": first_fit, "cached_layout": cached}
+    def under_white(lanes: Any) -> list[tuple[int, float]]:
+        """``lane_dividers`` as 2.8.1 shipped it: White over White, and a White last."""
+        return [
+            (i, ln.y1 + op.LANE_GAP / 2)
+            for i, ln in enumerate(lanes)
+            if ln.ground == "White" and (i + 1 == len(lanes) or lanes[i + 1].ground == "White")
+        ]
+
+    plain = op.plain_lanes
+
+    def unsaid(as_json: dict[str, Any]) -> dict[str, Any]:
+        """2.8.1's painters worked the lines out: its layout JSON did not say them."""
+        return {k: v for k, v in plain(as_json).items() if k not in op.ADDED_2_9_SLIDE}
+
+    old = {
+        "waterfall": by_start,
+        "take_row": first_fit,
+        "cached_layout": cached,
+        "lane_dividers": under_white,
+        "plain_lanes": unsaid,
+        "LANE_DIVIDER": "C9D1DC",
+    }
     for name, was in old.items():
-        current = getattr(common if name == "cached_layout" else op, name)
+        home = {"cached_layout": common, "LANE_DIVIDER": pptx}.get(name, op)
+        current = getattr(home, name)
         holders = [
             m
             for at, m in sorted(sys.modules.items())

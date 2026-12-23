@@ -54,6 +54,7 @@ import time
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -1192,3 +1193,79 @@ def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
     assert any("a group carries '--bar-ink:var(--lane-" in p for p in problems), problems
     recoloured = [p for p in problems if "inside its bar in" in p]
     assert bool(recoloured) is (theme == "daylight"), recoloured
+
+
+# ── the lines between the swimlanes (LODESTAR 2.9, R-A193-4 and 16) ────────────────────────────
+
+#: Each theme's muted ink, typed: the line is the slide's, in the page's own grey.
+_LINE_INK = {
+    "console": "rgb(130, 149, 171)",
+    "daylight": "rgb(91, 106, 126)",
+    "apollo": "rgb(110, 138, 87)",
+    "jarvis": "rgb(98, 145, 172)",
+}
+_LINES = """() => [...document.querySelectorAll('svg.op-svg .op-lane-divider')].map(e => [
+  +e.getAttribute('y1'), +e.getAttribute('y2'), +e.getAttribute('x1'), +e.getAttribute('x2'),
+  getComputedStyle(e).stroke, getComputedStyle(e).strokeWidth])"""
+
+
+def _line_problems(found: list[list[Any]], layout: dict[str, Any], theme: str) -> list[str]:
+    """What is wrong with the lines painted, judged from the swimlanes' own edges: one in the middle
+    of every gap (these pages offer no White, so none under the last), from the name column to the
+    slide's right edge — on Compare the CHANGE SUMMARY's — in the theme's muted ink, 0.6 pt."""
+    want = [(a["y1"] + b["y0"]) / 2 for a, b in pairwise(layout["lanes"])]
+    out = []
+    if [y for y, *_r in found] != pytest.approx(want, abs=1e-6):
+        out.append(f"heights {[y for y, *_r in found]}, want {want}")
+    right = layout.get("summary_x1", layout["x1"])
+    for y, y2, x1, x2, ink, wide in found:
+        if (y2, x1, x2) != (y, layout["lane_col_x0"], right):
+            out.append(f"runs {(y2, x1, x2)}")
+        if (ink, wide) != (_LINE_INK[theme], "0.6px"):
+            out.append(f"colour {ink} {wide}")
+    return out
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_a_line_stands_between_every_two_swimlanes_as_in_the_exports(
+    browser: Any, served: tuple[str, SessionState], tmp_path: Path, kind: str, theme: str
+) -> None:
+    """These pages show the slide their PowerPoint and PDF carry, so they draw its lines too."""
+    page, layout, errors = _open(browser, served, _case(kind, "long-lanes"), tmp_path, theme=theme)
+    found = page.evaluate(_LINES)
+    page.close()
+    assert errors == [] and len(layout["lanes"]) >= 3
+    assert _line_problems(found, layout, theme) == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "script", "named"),
+    [
+        # 2.8.1's page: no line at all
+        ("timeline", ("onepager.js", "(L.dividers || [])", "[]"), "heights"),
+        ("compare", ("onepager_compare.js", "(L.dividers || [])", "[]"), "heights"),
+        # Compare's line stopped at the chart, short of the CHANGE SUMMARY
+        ("compare", ("onepager_compare.js", "x2: L.summary_x1, y2: d[1]", "x2: L.x1, y2: d[1]"),
+         "runs"),
+        # the header rule's lighter grey
+        ("timeline", ("onepager.js", 'class: "op-lane-divider" }',
+                      'class: "op-lane-divider", style: "stroke:var(--line)" }'), "colour"),
+    ],
+)  # fmt: skip
+def test_mutation_a_page_without_the_swimlane_lines_is_named(
+    browser: Any,
+    served: tuple[str, SessionState],
+    tmp_path: Path,
+    kind: str,
+    script: tuple[str, str, str],
+    named: str,
+) -> None:
+    """RED first: the served script with one thing wrong."""
+    page, layout, _errors = _open(
+        browser, served, _case(kind, "long-lanes"), tmp_path, script=script, theme="daylight"
+    )
+    found = page.evaluate(_LINES)
+    page.close()
+    problems = _line_problems(found, layout, "daylight")
+    assert problems and all(p.startswith(named) for p in problems), problems

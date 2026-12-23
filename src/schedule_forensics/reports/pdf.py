@@ -64,7 +64,7 @@ import zlib
 from collections.abc import Sequence
 from typing import Any
 
-from schedule_forensics.reports.onepager import Deck, Layout, Placed, lane_dividers, wrap_lines
+from schedule_forensics.reports.onepager import Deck, Layout, Placed, wrap_lines
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
 from schedule_forensics.reports.pdf_read import check_xref
@@ -90,6 +90,7 @@ from schedule_forensics.reports.pptx import (
     _YEAR_SHADE,
     BAND_TINT,
     FOOT_PT,
+    LANE_DIVIDER,
     LANE_PALETTE,
     LANE_TONE,
     MARKING_BOTTOM_UP,
@@ -874,7 +875,7 @@ def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -
 def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
     """The swimlane bands: the 16 % tint across the chart, the 28 % name block — or the background
     chosen for the swimlane on both (LODESTAR 2.8.1) — the solid edge, the wrapped name, and the
-    hairline under a swimlane on White that nothing else ends (:func:`~.onepager.lane_dividers`)."""
+    layout's lines between the swimlanes (:func:`~.onepager.lane_dividers`)."""
     col_w = lay.lane_col_x1 - lay.lane_col_x0
     for lane in lay.lanes:
         hue = LANE_PALETTE[lane.color % len(LANE_PALETTE)]
@@ -905,9 +906,9 @@ def _lanes(pg: _Page, lay: Layout | CompareLayout) -> None:
             name=f"Lane name: {lane.name}",
         )
     right = lay.summary_x1 if isinstance(lay, CompareLayout) else lay.x1
-    for at, y in lane_dividers(lay.lanes):
+    for at, y in lay.dividers:
         name = f"Lane divider: {lay.lanes[at].name}"
-        pg.hline(lay.lane_col_x0, right, y, _LINE, 0.6, name=name)
+        pg.hline(lay.lane_col_x0, right, y, LANE_DIVIDER, 0.6, name=name)
 
 
 def _link_name(ln: PlacedLink) -> str:

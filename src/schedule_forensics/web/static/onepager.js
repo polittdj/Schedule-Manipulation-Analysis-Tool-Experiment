@@ -125,6 +125,10 @@
         fits.push([svg.appendChild(el("text", { x: L.lane_col_x0 + 7, y: top + i * lh + ln.name_pt * 0.35, class: "op-lane-name", style: "font-size:" + ln.name_pt + "px" }, line)), L.lane_col_x1 - L.lane_col_x0 - 8]);
       });
     });
+    // the lines between the swimlanes, where the LAYOUT put them (reports/onepager.py lane_dividers)
+    (L.dividers || []).forEach(function (d) {
+      svg.appendChild(el("line", { x1: L.lane_col_x0, y1: d[1], x2: L.x1, y2: d[1], class: "op-lane-divider" }));
+    });
     var barH = L.bar_h, ms = L.ms;
     L.items.forEach(function (p) {
       var fill = laneVar(L.lanes[p.lane].color), g = el("g", { class: "op-item" + (p.milestone ? " op-ms" : " op-act"), "data-key": p.key || null, style: L.date_runs ? "--bar-ink:" + laneInk(L.lanes[p.lane].color) : null }); // --bar-ink: a text inside its bar (G19), only with the switch on (G20)

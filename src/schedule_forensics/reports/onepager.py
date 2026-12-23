@@ -1669,6 +1669,9 @@ LEGEND_Y0 = H - BOTTOM - LEGEND_H
 CAPTION_ZONE = 7.5
 LANES_Y1 = LEGEND_Y0 - CAPTION_ZONE
 LANE_PAD, LANE_GAP = 2.5, 2.0
+#: The line under a slide's LAST swimlane, below its band (:func:`lane_dividers`): 0.6 pt wide it
+#: ends 0.8 under the band, and the data-date caption's ink begins 1.08 under it.
+LAST_DIVIDER_DY = 0.5
 #: The data-date caption's baseline below the last swimlane band (ADR-0541; was 4.5): at 4.5 the
 #: 6-pt caption's text box sat 0.66 pt INTO the last band on every render (measured in Chromium,
 #: ADR-0540's review), its ink 0.09 pt clear; at 5.5 the box clears the band by 0.34 pt and the
@@ -1802,6 +1805,9 @@ ADDED_2_8_ITEMS: tuple[str, ...] = ("manual", "dashed")
 #: :func:`~.onepager_compare.compare_layout_json` ONLY where one is chosen, so a slide with no
 #: background chosen is the JSON it was.
 ADDED_2_8_1_LANES: tuple[str, ...] = ("ground",)
+#: The field LODESTAR 2.9 adds to a layout itself (both slides'): ``dividers``, the lines between
+#: the swimlanes (:func:`lane_dividers`) — in the JSON only where the slide has one.
+ADDED_2_9_SLIDE: tuple[str, ...] = ("dividers",)
 
 
 def date_runs_on() -> bool:
@@ -1984,15 +1990,16 @@ def lane_ground(choices: Mapping[str, str] | None, key: str) -> str:
 
 
 def lane_dividers(lanes: Sequence[Lane]) -> list[tuple[int, float]]:
-    """``(lane position, y)`` of each hairline between swimlanes (LODESTAR 2.8.1): under a swimlane
-    on White that meets another on White, or that is the slide's last — where nothing else would
-    say it ends — in the middle of the gap under it. Every other swimlane is told from the next by
-    its fill; with no White chosen there is none. LODESTAR's page draws the same lines
-    (``lodestar_slide.js``)."""
+    """``(lane position, y)`` of each line that rules a slide's swimlanes off (LODESTAR 2.9) — THE
+    rule: under every swimlane but the slide's last, in the middle of the gap to the next, and
+    under the last only when it is on White, where nothing else would say it ends. That one stands
+    :data:`LAST_DIVIDER_DY` under its swimlane, not in a gap: there is none, and lower it would cut
+    the top of the data-date caption. Both layouts carry the answer (``dividers``) and every
+    painter draws it from there: none works out a line."""
     return [
-        (i, ln.y1 + LANE_GAP / 2)
+        (i, ln.y1 + (LAST_DIVIDER_DY if i + 1 == len(lanes) else LANE_GAP / 2))
         for i, ln in enumerate(lanes)
-        if ln.ground == "White" and (i + 1 == len(lanes) or lanes[i + 1].ground == "White")
+        if i + 1 < len(lanes) or ln.ground == "White"
     ]
 
 
@@ -3524,6 +3531,9 @@ class Layout:
     #: bar's contrast ink only when it is, and paints 2.2's slide when it is not. The default
     #: says what 2.2's slide said: nothing.
     date_runs: bool = False
+    #: LODESTAR 2.9 (:data:`ADDED_2_9_SLIDE`) — ``(lane position, y)`` of each line between the
+    #: swimlanes (:func:`lane_dividers`), drawn from ``lane_col_x0`` to ``x1``
+    dividers: list[tuple[int, float]] = field(default_factory=list)
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -4988,6 +4998,7 @@ def _timeline(
             left_off=gone,
             legend_note=legend_note,
             date_runs=DATE_RUNS,
+            dividers=lane_dividers(lanes),
         )
 
     return _Engine(
@@ -5221,7 +5232,11 @@ def layout_json(layout: Layout) -> dict[str, Any]:
 
 def plain_lanes(as_json: dict[str, Any]) -> dict[str, Any]:
     """A layout's plain JSON (either slide's) with each lane's :data:`ADDED_2_8_1_LANES` left out
-    where it is not set: a slide with no background chosen is key for key the one before."""
+    where it is not set, so a slide with no background chosen has no key for one, and
+    :data:`ADDED_2_9_SLIDE` left out of a slide that has no line between swimlanes."""
+    for name in ADDED_2_9_SLIDE:
+        if not as_json.get(name):
+            as_json.pop(name, None)
     for lane in as_json["lanes"]:
         for name in ADDED_2_8_1_LANES:
             if not lane.get(name):

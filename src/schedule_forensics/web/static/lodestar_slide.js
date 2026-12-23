@@ -309,17 +309,17 @@
     L.lanes.forEach(function (ln, i) {
       var c = laneColor(L, i), lh = ln.name_pt * 1.2, top = (ln.y0 + ln.y1) / 2 - (ln.lines.length - 1) * lh / 2;
       var g = el("g", { class: "lss-lane", style: "--d:" + (i * 70) + "ms" });
-      var ground = laneGround(ln), next = L.lanes[i + 1];
+      var ground = laneGround(ln);
       if (ground) g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.x1 - L.lane_col_x0, height: ln.y1 - ln.y0, class: ground }));
       else {
         g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-band" }));
         g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.lane_col_x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-namebg" }));
       }
       g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: 3, height: ln.y1 - ln.y0, fill: c }));
-      // the hairline under a White swimlane that meets another, or that is the last: where the
-      // exporters draw it (reports/onepager.py lane_dividers), in the middle of the 2-pt gap
-      var ends = ln.ground === "White" && (!next || next.ground === "White"), at = ends ? ln.y1 + 1 : ln.y1;
-      g.appendChild(el("line", { x1: L.lane_col_x0, y1: at, x2: right, y2: at, class: ends ? "lss-lane-divider" : "lss-lane-line" }));
+      // the line to the next swimlane, where the LAYOUT put it (reports/onepager.py lane_dividers)
+      (L.dividers || []).forEach(function (d) {
+        if (d[0] === i) g.appendChild(el("line", { x1: L.lane_col_x0, y1: d[1], x2: right, y2: d[1], class: "lss-lane-divider" }));
+      });
       // as many lines as the name needs (ADR-0545: never abbreviated), each held to the name's
       // cell — 7 pt into the column, 1 pt short of its edge (the exporters' text box)
       ln.lines.forEach(function (line, j) {
