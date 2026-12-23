@@ -99,6 +99,9 @@ def truth(name: str) -> dict[str, Truth]:
             share = Fraction((dt.datetime.fromisoformat(at["Stop"]) - start) / (finish - start))
             k = min(int(share * days + Fraction(1, 2)), days)
             done = start.date() + dt.timedelta(days=k) if k > 0 else None
+            # lead note: a piece over by the Stop's instant is finished (V2-2), WAS the days alone
+            over = layout._over(table.segments[uid], at["Stop"])
+            done = max((d for d in (done, over) if d is not None), default=None)
         out[str(uid)] = Truth([(a, b) for a, b in runs], done)
     return out
 

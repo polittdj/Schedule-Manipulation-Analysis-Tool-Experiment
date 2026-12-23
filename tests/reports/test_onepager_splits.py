@@ -222,12 +222,20 @@ def test_no_stop_covers_a_day_the_file_records_work_on(name: str) -> None:
     assert seen == FILES[name][2]
 
 
+def _over(segments: tuple[str, ...], stop: str) -> dt.date | None:
+    """The date the last piece but the task's own last ended on that was over by ``stop``: MPXJ's
+    instants against the raw Stop's."""
+    ends = [dt.datetime.fromisoformat(run.split("/")[1]) for run in segments[:-1]]
+    return max((e.date() for e in ends if e <= dt.datetime.fromisoformat(stop)), default=None)
+
+
 @pytest.mark.parametrize("name", FILES)
 def test_the_shading_ends_at_the_files_stop_and_lies_on_the_pieces_alone(name: str) -> None:
     """The done point is worked HERE from the raw Start, Finish, Stop and percent: ruling 24's
     share of the bar, in whole days half up. Every piece that ends on or before it is shaded whole,
     one it falls inside is shaded to it and marked there, and nothing lies on a stop."""
-    raw, shaded, inside, between = _raw(name), 0, 0, 0
+    raw, shaded, inside, between, early = _raw(name), 0, 0, 0, 0
+    table = so.MPXJ_W[f"00_REFERENCE_INTAKE/mpp/{FILES[name][0]}"]
     pages = _deck(_split(name))
     for lay, p in _placed(pages):
         at = raw[p.uid]
@@ -239,6 +247,12 @@ def test_the_shading_ends_at_the_files_stop_and_lies_on_the_pieces_alone(name: s
             share = Fraction((dt.datetime.fromisoformat(at["Stop"]) - start) / (finish - start))
             k = int(share * days + Fraction(1, 2))
             done = start.date() + dt.timedelta(days=min(k, days)) if k > 0 else None
+            # lead note: WAS that alone. A piece that ended by the Stop's own instant is finished,
+            # whatever the whole days round to (the second verifier's V2-2: File2's 4593, one day
+            # of 32 worked, was drawn as not begun)
+            over = _over(table.segments[int(p.uid)], at["Stop"])
+            done = max((d for d in (done, over) if d is not None), default=None)
+            early += k == 0 and over is not None
         if done is None:
             assert p.shaded == [] and p.mark is None and p.progress is None, p.uid
             continue
@@ -263,7 +277,8 @@ def test_the_shading_ends_at_the_files_stop_and_lies_on_the_pieces_alone(name: s
         inside += partial is not None
         between += partial is None
         assert p.progress == min(100, at["percent"]) and p.progress_x is None
-    counts = {LTF: (25, 11), LTF2: (95, 2), HARD2: (0, 0)}
+    assert early == (name == LTF2)
+    counts = {LTF: (25, 11), LTF2: (96, 2), HARD2: (0, 0)}  # lead note: LTF2 WAS 95, and 4593
     if name in counts:
         assert shaded >= counts[name][0] and inside == counts[name][1], (shaded, inside, between)
 
@@ -483,6 +498,67 @@ def test_no_shaded_entry_where_the_done_point_lies_in_the_stop_the_window_opens_
     assert [q.shaded for q in lay.items] == [[]] and "progress" not in {e.kind for e in lay.legend}
 
 
+#: The day work resumed on, to a day the same piece was still worked, and to one past a later stop.
+RESUMED = [(D(2025, 4, 7), D(2025, 5, 10)), (D(2025, 4, 7), D(2025, 8, 20))]
+
+
+@pytest.mark.parametrize("window", RESUMED)
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_a_window_that_opens_on_the_day_work_resumed_shows_no_stop_there_and_no_date_at_the_piece(
+    page: str, window: op.Window
+) -> None:
+    """The stop ended as the window begins (V2-4): no dot, no part of the bar is given up to it, and
+    no legend entry for it. And the task's start date does not head the piece that begins there
+    (V2-3; R-A193-9 as ruled: a date never stands at the end of a piece that is not the task's own):
+    the bar has one label, with both dates, off the bar."""
+    item = _item("Pumps", LONG)
+    if page == "timeline":
+        lay, p = _one(item, window)
+    else:
+        lay = _slide(_compared([item], [item]), window)
+        (p,) = lay.items
+    split = window == RESUMED[1]
+    assert p.x0 == lay.x0 and (p.pieces is not None) is split
+    if split:
+        assert len(p.pieces) == 2 and p.pieces[0] == pytest.approx((lay.x0, _x(lay, LONG[1][1])))
+        assert len(p.dots) and all(a >= p.pieces[0][1] for a, _b in p.dots)
+    assert ("split" in {e.kind for e in lay.legend}) is split
+    said = " ".join(p.lines) or p.label
+    assert said == "Pumps (1/6/25 \u2013 9/12/25)" and not p.inside
+    assert p.start_label == p.finish_label == ""
+
+
+def test_a_window_that_opens_a_day_later_or_a_day_sooner_keeps_the_dates_as_they_were() -> None:
+    """A day sooner the stop's last day is in view; a day later the window cuts the piece, as it
+    cuts any bar, and the bar is the plain one's."""
+    lay, p = _one(_item("Pumps", LONG), (D(2025, 4, 6), D(2025, 5, 10)))
+    assert p.pieces and p.dots and p.pieces[0][0] > lay.x0
+    window = (D(2025, 4, 8), D(2025, 5, 10))
+    lay, p = _one(_item("Pumps", LONG), window)
+    assert p.pieces is None and p.start_label == "1/6/25" and p.start_inside
+    # ... and so does one on the task's own first day
+    lay, p = _one(_item("Pumps", LONG), (LONG[0][0], D(2025, 2, 10)))
+    assert p.start_label == "1/6/25"
+
+
+def test_no_start_date_heads_a_piece_on_any_day_work_resumed() -> None:
+    """Every day a task of File2 resumed on as the first day of a window of 60 days, with the tasks
+    that did."""
+    days: dict[dt.date, list[op.OnePagerItem]] = {}
+    for item in _split(LTF2):
+        for (_a, stopped), (resumed, _b) in pairwise(item.pieces):
+            if resumed > stopped:  # inside one date it is drawn resuming the day after
+                days.setdefault(resumed, []).append(item)
+    seen = 0
+    for day, items in days.items():
+        for lay in _deck(items, (day, day + dt.timedelta(days=59))):
+            assert not po.faults(lay), (day, po.faults(lay)[:3])
+            for p in lay.items:
+                seen += 1
+                assert p.x0 == lay.x0 and p.start_label == "" and not p.inside, (day, p.uid)
+    assert len(days) >= 40 and seen >= 130, (len(days), seen)
+
+
 def test_a_piece_is_in_view_when_a_day_of_it_is() -> None:
     """One that ends on the window's first day is there (3 pt of it, as a bar would be), and
     one that begins the day after its last is not."""
@@ -497,6 +573,19 @@ def test_a_one_day_piece_on_the_done_day_is_finished() -> None:
     day = D(2025, 1, 8).toordinal()
     one = next(s for s in sx.stretches(_days((1, 2), (8, 8), (20, 30))) if s.start == day)
     assert one.worked and [sx.piece_done(one, day + n) for n in (-1, 0, 1)] == [0.0, 1.0, 1.0]
+
+
+def test_the_least_done_part_shades_a_one_day_first_piece_and_nothing_else() -> None:
+    """One day worked and over, and of the 249 days of the bar none is whole (V2-2): the first piece
+    is finished, no mark stands anywhere, and the legend says so where that piece is in view."""
+    item = _item("Pumps", [(D(2025, 1, 6), D(2025, 1, 6)), *LONG[1:]], part=0.000001, percent=1)
+    lay, p = _one(item)
+    assert p.shaded == p.pieces[:1] and p.mark is None and p.progress == 1
+    assert "progress" in {e.kind for e in lay.legend}
+    for window in ((D(2025, 1, 7), D(2025, 4, 30)), (D(2025, 4, 8), D(2025, 4, 30))):
+        lay, p = _one(item, window)  # that day is out of view: the stop and a piece, or a piece
+        assert not p.shaded and p.progress is None and p.progress_x is None, window
+        assert "progress" not in {e.kind for e in lay.legend}, window
 
 
 def test_a_widened_piece_is_shaded_by_its_share_as_a_short_bar_is() -> None:
@@ -626,6 +715,22 @@ def test_the_check_with_no_room_beside_the_bar_is_moved_off_the_stop() -> None:
     assert piece[0] <= got.done_x - 3 and got.done_x + 3 <= piece[1]
 
 
+JUNE = (D(2025, 6, 1), D(2025, 6, 30))
+
+
+def _clear_of(p: Any, a: float, b: float, air: float) -> None:
+    """No dot under ``a..b`` nor within ``air`` of it, and dots go on at both sides of it."""
+    assert all(v <= a - air + 1e-6 or u >= b + air - 1e-6 for u, v in p.dots), (p.dots, a, b)
+    assert any(v <= a for _u, v in p.dots) and any(u >= b for u, _v in p.dots), (p.dots, a, b)
+
+
+def test_the_dots_break_under_a_check_that_stands_in_a_stop() -> None:
+    """A complete task in a window wholly inside its stop: there is no piece to stand on (V2-5)."""
+    lay, p = _one(_item("Install the pumps", LONG, part=1.0, percent=100), JUNE)
+    assert p.done and p.pieces == [] and p.done_r > 0
+    _clear_of(p, p.done_x - p.done_r, p.done_x + p.done_r, op.dots_air(lay.label_pt))
+
+
 # ── Compare ───────────────────────────────────────────────────────────────────────────────────
 
 
@@ -740,6 +845,16 @@ def test_the_tag_of_a_name_on_a_row_of_its_own_stands_on_one_piece() -> None:
     first, second = p.pieces[0], p.pieces[1]
     assert p.lines and p.badge == "NEW" and first[0] == lay.x0 and first[1] - first[0] < p.badge_w
     assert second[0] <= p.badge_x and p.badge_x + p.badge_w <= second[1]
+
+
+def test_the_dots_break_under_a_tag_that_stands_in_a_stop() -> None:
+    """A NEW task in a window wholly inside its stop: its name and its tag stand in it (V2-5)."""
+    kept = _item("Valves", [(D(2025, 1, 6), D(2025, 9, 12))], "2")
+    lay = _slide(_compared([kept], [_item("Install the pumps", LONG), kept]), JUNE)
+    (p,) = [i for i in lay.items if i.status == oc.ADDED]
+    assert p.badge == "NEW" and p.pieces == [] and not p.lines
+    assert lay.x0 < p.badge_x < p.badge_x + p.badge_w < lay.x1
+    _clear_of(p, p.badge_x, p.badge_x + p.badge_w, op.dots_air(lay.label_pt))
 
 
 def test_a_text_in_a_stop_keeps_clear_of_the_prior_ghost() -> None:

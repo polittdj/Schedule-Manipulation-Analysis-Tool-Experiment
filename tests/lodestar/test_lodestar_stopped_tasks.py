@@ -41,7 +41,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 import pytest
-from lodestar_probe import multipart, request
+from lodestar_probe import multipart, request, twin_xlsx
 from schedule_page import PATH, Server, map_slot
 from test_lodestar_studio_schedule_controls import FLAG, FLAG1, LANE, MARKS, NS, TEXT1, TEXT2
 
@@ -508,6 +508,91 @@ def test_the_record_writes_eleven_cells_on_an_unshaded_row() -> None:
     assert widths == {uid: 11 if WANT[uid] is None else 12 for uid in WANT}
 
 
+#: One day worked, 03-03, and the rest booked from 03-17; the same with work that began at 16:00 and
+#: ran through the nights to 01:00 of 03-06.
+ONE_DAY = (_block(2, _at(3), _at(3, "17:00")), _block(1, _at(17), _at(21, "17:00")))
+NIGHTS = (_block(2, _at(3, "16:00"), _at(6, "01:00")), _block(1, _at(17), _at(21, "17:00")))
+
+
+@pytest.mark.parametrize(
+    ("blocks", "stop", "want"),
+    [
+        # 9 of 441 hours: 18 * 9 / 441 = 0.37, day 0; but the first piece was over by then
+        (ONE_DAY, _at(3, "17:00"), 0.000001),
+        (ONE_DAY, _at(10), round(7 / 18, 6)),  # a Stop in the stop: 168 h, day 6.86 -> 7
+        (ONE_DAY, _at(3, "16:59"), None),  # a minute before its end: it was not over
+        # 65 of 441 hours: 2.65, day 3; the piece ended on day 3 as well
+        (NIGHTS, _at(6, "01:00"), round(3 / 18, 6)),
+    ],
+)
+def test_a_piece_that_was_over_by_the_stop_is_finished_whatever_the_days_round_to(
+    blocks: tuple[str, ...], stop: str, want: float | None
+) -> None:
+    """The second verifier's V2-2. Hours by hand from the task's Start, 03-03 08:00."""
+    doc = _derive(plan_xml({1: ("Dig", 1, stop, blocks, True)}))
+    (item,) = doc.items
+    assert len(item.pieces) == 2 and item.done_part == want
+
+
+@pytest.mark.parametrize(
+    ("blocks", "stop", "days"),
+    [
+        # 57 of 433 hours is 2.37 of 18 days, day 2; the first piece ended on day 3
+        (NIGHTS, _at(6, "01:00"), 3),
+        # the second of three: 225 hours, 9.35, day 9; it ended on day 10
+        (
+            (
+                _block(2, _at(3, "16:00"), _at(3, "17:00")),
+                _block(2, _at(10), _at(13, "01:00")),
+                _block(1, _at(20), _at(21, "17:00")),
+            ),
+            _at(13, "01:00"),
+            10,
+        ),
+        # the last piece is drawn to the task's Finish, so it was not over: 393 hours, day 16
+        (
+            (
+                _block(2, _at(3, "16:00"), _at(3, "17:00")),
+                _block(2, _at(17), _at(20, "01:00")),
+            ),
+            _at(20, "01:00"),
+            16,
+        ),
+    ],
+)
+def test_a_piece_that_ends_a_day_later_than_the_days_say_is_finished(
+    blocks: tuple[str, ...], stop: str, days: int
+) -> None:
+    """The bar begins at 16:00 and a piece ends at 01:00, so the whole days round to the day before.
+    It was over by the Stop: the done day is the day it ended."""
+    data = plan_xml({1: ("Dig", 90, stop, blocks, True)}).replace(
+        f"<Start>{_at(3)}</Start><Finish>".encode(),
+        f"<Start>{_at(3, '16:00')}</Start><Finish>".encode(),
+        1,
+    )
+    (item,) = _derive(data).items
+    assert len(item.pieces) == len(blocks) and item.done_part == round(days / 18, 6)
+
+
+@pytest.mark.parametrize("fmt", ["pptx", "pdf", "xlsx"])
+def test_the_least_done_part_comes_back_from_every_export(fmt: str) -> None:
+    s = Server.start()
+    try:
+        s.drop("plan.xml", plan_xml({1: ("Dig", 1, _at(3, "17:00"), ONE_DAY, True)}))
+        map_slot(s, "list")
+        assert s.state.onepager is not None
+        live = s.state.onepager.items
+        assert [i.done_part for i in live] == [0.000001]
+        s.drop(f"export.{fmt}", s.export(fmt, "timeline"), kind="restore")
+        back = s.state.onepager
+        assert back is not None and back.schedule is None
+        assert [(i.done_part, i.pieces) for i in back.items] == [
+            (i.done_part, i.pieces) for i in live
+        ]
+    finally:
+        s.close()
+
+
 def _notice(markup: str, which: str = "unshaded") -> str:
     """The page's notice of unshaded bars — or another — ("" when it has none)."""
     found = re.search(
@@ -704,6 +789,92 @@ def test_compare_names_the_current_schedule_s_bars_only(stopped: str) -> None:
         ]
         compare = s.export("pptx", "compare")
         assert b"drawn without shading" not in _members(compare)
+    finally:
+        s.close()
+
+
+#: What the page says of the PRIOR's outlines (LODESTAR 2.9, the second verifier's V2-1).
+PRIOR_WORDS = (
+    "LODESTAR could not read where work stopped on this prior outline, so it is drawn whole. "
+    "A stop that looks new beside it may not be."
+)
+
+
+def _prior_named(s: Server) -> list[str]:
+    return _named(_notice(s.page("compare").text, "prior-stops-unread"))
+
+
+def test_the_hard_pairs_prior_outline_that_could_not_be_read_is_named() -> None:
+    """The second verifier's V2-1, on the real pair: Hard_File_updated2 as PRIOR, _updated as
+    CURRENT. 210 moved, and PRIOR's record of its work cannot be read, so its outline is whole for
+    want of a reading: named, with the reason, once; without it after a restore. Swapped, it is a
+    CURRENT bar and the other notice's. Red until then: no notice at all."""
+    hard1 = HARD2_XML.with_name("Hard_File_updated.mspdi.xml.gz")
+    s = Server.start()
+    try:
+        for slot, path in (("prior", HARD2_XML), ("current", hard1)):
+            s.drop(f"{slot}.xml", gzip.decompress(path.read_bytes()), slot)
+            map_slot(s, slot, lane="std:Critical", include="std:Active")
+        prior = s.state.onepager_prior
+        assert prior is not None
+        (held,) = [it for it in prior.items if it.uid == "210"]
+        line = f"Unique ID 210 — {held.name} — not read"
+        notice = html.unescape(_notice(s.page("compare").text, "prior-stops-unread"))
+        assert _prior_named(s) == [f"{line}: {sr.SEGMENTS_REVERSED}"] and PRIOR_WORDS in notice
+        assert _both(s.page("compare").text) == [("", []), ("", [])]
+        deck = s.export("pptx", "compare")
+        assert b"prior outline" not in _members(deck)  # the page alone says it
+        s.press("/onepager-compare/swap", {})
+        assert _prior_named(s) == [] and _both(s.page("compare").text)[0][1] == [line]
+        s.drop("export.pptx", deck, "x", kind="restore")
+        assert _prior_named(s) == [line]
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("current", ["a schedule", "an Excel list"])
+def test_only_a_prior_outline_on_the_slide_is_named(current: str) -> None:
+    """PRIOR's 5, 10 and 11 could not be read. In CURRENT 5 is nine weeks later, 10 is gone and 11
+    has not moved (drawn once, at its CURRENT dates): 5 and 10 are named, and in a window of May,
+    where neither outline is, nothing. The same of a CURRENT Excel list, which has no Unique ID."""
+    s = Server.start()
+    try:
+        s.drop("March.xml", plan_xml(), "prior")
+        map_slot(s, "prior")
+        if current == "a schedule":
+            kept = {uid: spec for uid, spec in QUIET.items() if uid != 10}
+            s.drop("April.xml", plan_xml(kept, frozenset({5})), "current")
+            map_slot(s, "current")
+        else:
+            rows = [
+                ("Build", PLAN[5][0], "5/5/2025", "5/23/2025"),
+                ("Build", PLAN[11][0], "3/3/2025", "3/21/2025"),
+            ]
+            s.drop(
+                "April.xlsx", twin_xlsx([("Swimlane", "Task", "Start", "Finish"), *rows]), "current"
+            )
+        assert [n.split(" — ")[0] for n in _prior_named(s)] == ["Unique ID 5", "Unique ID 10"]
+        notice = html.unescape(_notice(s.page("compare").text, "prior-stops-unread"))
+        assert "on these 2 prior outlines, so they are drawn whole." in notice
+        s.state.onepager_compare_window = (dt.date(2025, 5, 1), dt.date(2025, 5, 31))
+        assert _prior_named(s) == []
+    finally:
+        s.close()
+
+
+def test_the_prior_outlines_named_are_capped_and_the_rest_counted() -> None:
+    many = {
+        uid: (f"Unread {uid}", 50, _at(12, "17:00"), REVERSED, True)
+        for uid in range(1, ls.LEFT_OUT_CAP + 4)
+    }
+    s = Server.start()
+    try:
+        s.drop("March.xml", plan_xml(many), "prior")
+        s.drop("April.xml", plan_xml({7: PLAN[7]}), "current")
+        map_slot(s, "prior")
+        map_slot(s, "current")
+        named = _prior_named(s)
+        assert len(named) == ls.LEFT_OUT_CAP + 1 and named[-1] == "And 2 more."
     finally:
         s.close()
 

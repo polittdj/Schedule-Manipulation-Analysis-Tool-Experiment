@@ -350,7 +350,8 @@ true width. One geometry function (`reports/onepager_splits.py`) makes the lists
 `pieces` absent is a solid bar, `pieces` empty (a date window inside a stop) is the dots alone. The
 done part is shaded on the pieces, and the 1-pt mark stands only strictly inside one. A text stands
 whole on a piece, beside the bar or whole in a stop (the dots broken around it, at least one dot each
-side), never across an edge. A PowerPoint task stays ONE shape (`Activity: …`), its dots a separate
+side), never across an edge; the task's start date never heads a piece the work RESUMED with (a date
+window that opens on that day gives the bar one label with both dates). A PowerPoint task stays ONE shape (`Activity: …`), its dots a separate
 shape under it (`Work stopped: …`). The legend's "Dotted: work stopped" stands only on a slide that
 shows a stop. On Compare the PRIOR outline is drawn in its own pieces, without dots.
 

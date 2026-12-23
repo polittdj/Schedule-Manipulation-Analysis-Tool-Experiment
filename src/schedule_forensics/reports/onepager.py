@@ -74,6 +74,7 @@ from schedule_forensics.reports.onepager_splits import (
     SplitBar,
     done_day,
     done_days,
+    opens_on_resumed_work,
     piece_done,
     split_x,
     stretches,
@@ -584,7 +585,10 @@ class OnePagerItem:
     rounds to at least one day (``1.0`` for a complete one: the whole bar), ``None`` for a
     summary at ANY percent — MS Project's Gantt Chart view draws no progress on a summary — for
     a task in progress whose file stores no Stop (LAW 2: no guess), whose share rounds to no day
-    or whose ``k / days`` rounds to nothing at six places, and for every Excel list's item.
+    or whose ``k / days`` rounds to nothing at six places, and for every Excel list's item. On a
+    task with ``pieces`` the done day is never before the day a piece that was over by the Stop
+    ended; where that is the bar's first day the part is the least six places can say, 0.000001
+    (LODESTAR 2.9).
 
     ``file`` (LODESTAR 2.7, build 2, item 9): the name of the schedule the task came from, as a
     Timeline drawn from SEVERAL schedules shows it (``Schedule.mpp``, a second file of the same
@@ -5013,7 +5017,7 @@ def _timeline(
                 spot: LabelSpot | None = None
                 split = split_x(it.pieces, bar, lambda d: x_of(d, x0), window) if bar else None
                 on_split = SplitRow(split, label_pt) if split is not None else None
-                if bar is not None:
+                if bar is not None and not opens_on_resumed_work(it.pieces, window):
                     name = slide_label(it.name, it.start, it.finish, runs=True)
                     spot = place_runs(
                         name,
@@ -5030,7 +5034,8 @@ def _timeline(
                         label = name
                 # ... every other item ONE label, as 2.2 drew it: a milestone, a risk, a bar
                 # with no place for a date, and every bar with the switch off. A BAR whose
-                # dates have no place keeps that label beside it, never inside it (ruling 5)
+                # dates have no place keeps that label beside it, never inside it (ruling 5): so
+                # does one whose start date would head a piece work RESUMED with (LODESTAR 2.9)
                 if spot is None:
                     spot = place_label(
                         label,

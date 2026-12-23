@@ -242,17 +242,21 @@ What the operator asked for on 2026-12-22 and 23, plus the drawing of work stopp
    * The task's start and finish do not move. A stop too short to show on a slide's days is drawn one
      day wide, and a very short piece is widened so that it can be seen (3 points, like any short bar).
    * **The finished part is shaded on the pieces**, up to the file's Stop date, as MS Project does. A bar
-     whose work stopped before its Stop date had no shading from 2.5 to 2.8.1; it has it again.
+     whose work stopped before its Stop date had no shading from 2.5 to 2.8.1; it has it again. A piece
+     that was over by the Stop date is shaded whole, even one day of a long task.
    * The legend says **Dotted: work stopped**, only on a slide that shows a stop. Pointing at a bar on
      the page lists the dates of each piece.
    * The PowerPoint keeps one shape for each task, so one click selects all its pieces.
    * A name or a date may stand in a stop, with the dots broken around it. A date window that lies
-     wholly inside a stop shows the dotted line with the task's name and dates.
+     wholly inside a stop shows the dotted line with the task's name and dates (a REMOVED task: its name
+     and dates alone). Where a window opens on the very day the work resumed, the start date does not
+     stand at that piece: the bar has one label with both dates.
    * On Compare, the current bar and the PRIOR outline are each drawn in their own pieces. A task whose
      stops changed while its dates did not reads **unchanged**: Compare compares dates.
    * If LODESTAR cannot read a task's work records, the bar is drawn solid, with no shading, and the
      page names it, under "Work stops that could not be read" (a task not started) or "Bars drawn without
-     shading" (any other). After a restore the page still names it, without the reason.
+     shading" (any other). On Compare a PRIOR outline it could not read is drawn whole and named too,
+     because a stop beside it may look new. After a restore the page still names each, without the reason.
    * Only schedules (`.mpp` or MS Project XML) have pieces. An Excel list never does.
 6. **A slide with a split task is saved as record format 8.** That is so whenever any selected task of
    any schedule, on either side of Compare, has a split — even if a date window leaves it off the
@@ -585,9 +589,6 @@ New in 2.9:
   bar ("Where work stopped was in the record this deck has lost, so a split task comes back as one
   solid bar."), no longer keeps a summary above its own tasks, and does not name a bar whose work
   records could not be read.
-* **On Compare the page names only the CURRENT bars whose work records could not be read.** A PRIOR task
-  it could not read has a solid outline, so a stop beside it may look new. Swap the two sides to see the
-  PRIOR's named.
 * **A date edited by hand in the "Work pieces (restore)" sheet**, still in order and inside its task's
   dates, is taken as written, like a date edited in any restore sheet.
 

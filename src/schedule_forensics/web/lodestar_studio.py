@@ -125,6 +125,7 @@ from schedule_forensics.web.lodestar_schedule import (
     target_name,
     timeline_parts,
     timeline_waits,
+    unread_named,
     unshaded_named,
 )
 from schedule_forensics.web.lodestar_shell import NAME, VIEWS, frame, json_block, marking_info
@@ -439,8 +440,8 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     (R-A193-24). Since LODESTAR 2.7 (debt
     A) it also names a bar in progress whose file records no Stop date (``NO_STOP``: never
     shaded, no span derived), with a sentence and a reason of its own. The schedule is the
-    Timeline's, and on Compare the CURRENT one: only the current bar is shaded there. A task
-    that is not drawn is neither named nor counted. A bar at 0 % whose work records could not be
+    Timeline's, and on Compare the CURRENT one: only the current bar is shaded there (the PRIOR's
+    outlines: :func:`_prior_unread_notices`). A task that is not drawn is neither named nor counted. A bar at 0 % whose work records could not be
     read stands in a notice of its own (:data:`STOPS_UNREAD`)."""
     doc = st.onepager_current if model.page == "compare" else st.onepager
     if doc is None or model.deck is None:
@@ -521,6 +522,50 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     return [shading, *notices]
 
 
+#: The PRIOR's side of it (default words): a prior outline is drawn whole when nobody could read
+#: where its work stopped, and beside a CURRENT bar in pieces it reads as a stop that is new.
+PRIOR_UNREAD = (
+    "LODESTAR could not read where work stopped on this prior outline, so it is drawn whole. "
+    "A stop that looks new beside it may not be."
+)
+
+
+def _prior_unread_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
+    """:data:`PRIOR_UNREAD`: the PRIOR tasks whose work records could not be read and whose OUTLINE
+    the Compare slide draws — beside a bar that moved, or a REMOVED task's own; a task that did not
+    move has none. By the PRIOR's Unique ID and name, live or restored; capped, and PAGE ONLY, as
+    :func:`_unshaded_notices`, which asks the CURRENT side. A comparison pairs a row to the
+    PRIOR's by its place in that list, so a CURRENT Excel list with no Unique IDs is asked too."""
+    prior = st.onepager_prior
+    if model.page != "compare" or model.deck is None or prior is None or not prior.unread:
+        return []
+    drawn = {
+        (p.key, p.uid, p.name, p.prior_start, p.prior_finish)
+        for lay in model.deck.pages
+        for p in lay.items
+        if isinstance(p, PlacedCompare) and p.ghost_x0 is not None and not p.ghost_milestone
+    }
+    compared = onepager_compare_doc(st)
+    outlined = {
+        r.prior_row
+        for r in (compared.rows if compared is not None else ())
+        if r.prior_start is not None
+        and r.prior_finish is not None
+        and (r.key, r.uid, r.name, r.prior_start.isoformat(), r.prior_finish.isoformat()) in drawn
+    }
+    named = unread_named(prior, (it.key for it in prior.items if it.row in outlined))
+    if not named:
+        return []
+    text = PRIOR_UNREAD
+    if len(named) > 1:
+        text = (
+            f"LODESTAR could not read where work stopped on these {len(named):,} prior outlines, "
+            "so they are drawn whole. A stop that looks new beside one may not be."
+        )
+    lines = _unread_lines([(uid, name, why, "") for uid, name, why in named])
+    return [Notice("prior-stops-unread", "warn", STOPS_UNREAD_TITLE, text, lines)]
+
+
 def _not_read(why: str) -> str:
     """How a bar whose work records could not be read is named: with the reader's reason, which a
     restored list does not carry (``""``)."""
@@ -540,13 +585,18 @@ def _stops_unread(named: Sequence[tuple[int, str, str, str]]) -> list[Notice]:
     text = STOPS_UNREAD
     if len(named) > 1:
         text = STOPS_UNREAD.replace("this bar", f"these {len(named):,} bars")
+    return [Notice("stops-unread", "warn", STOPS_UNREAD_TITLE, text, _unread_lines(named))]
+
+
+def _unread_lines(named: Sequence[tuple[int, str, str, str]]) -> tuple[str, ...]:
+    """One line a bar, and how many more past the cap."""
     items = [
         " — ".join([f"{file}Unique ID {uid}", *([name] if name else []), _not_read(why)])
         for uid, name, why, file in named[:LEFT_OUT_CAP]
     ]
     if len(named) > LEFT_OUT_CAP:
         items.append(f"And {len(named) - LEFT_OUT_CAP:,} more.")
-    return [Notice("stops-unread", "warn", STOPS_UNREAD_TITLE, text, tuple(items))]
+    return tuple(items)
 
 
 #: What the page says of a list whose rows carry a year before 1000 (LODESTAR 2.7, build 2, debt
@@ -978,6 +1028,7 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
 def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) -> PageModel:
     model = compare_model(st, today, made) if page == "compare" else timeline_model(st, today, made)
     model.notices += _unshaded_notices(st, model)
+    model.notices += _prior_unread_notices(st, model)
     model.notices += _restored_notices(st, model)
     model.notices += _early_year_notices(st, model)
     if model.page == "compare":

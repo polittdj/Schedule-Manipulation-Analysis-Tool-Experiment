@@ -1303,12 +1303,9 @@ def unshaded_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, st
     A document that holds no schedule (restored, or let go) names the tasks whose work records
     could not be read, which it carries (``OnePagerDoc.unread``; R-A193-24), by its own rows'
     names and with no reason (``""``): the reason, and every other one, needs the file again."""
-    drawn = set(keys)
     if doc.schedule is None:
-        held = set(doc.unread)
-        return tuple(
-            (int(it.uid), it.name, "") for it in doc.items if it.key in drawn and it.uid in held
-        )
+        return unread_named(doc, keys)
+    drawn = set(keys)
     tasks = {str(task.uid): task for task in doc.schedule.tasks}
     out: list[tuple[int, str, str]] = []
     for it in doc.items:
@@ -1319,11 +1316,40 @@ def unshaded_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, st
     return tuple(out)
 
 
+def unread_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, str, str], ...]:
+    """``(Unique ID, name, why)`` of each item of ``doc`` whose ``key`` is in ``keys`` and whose
+    work records could not be read (``OnePagerDoc.unread``); ``why`` is the reader's reason while
+    the document holds its schedule, else ``""``."""
+    drawn, held = set(keys), set(doc.unread)
+    tasks = doc.schedule.tasks if doc.schedule is not None else ()
+    why = {str(task.uid): task.segments_withheld for task in tasks}
+    return tuple(
+        (int(it.uid), it.name, why.get(it.uid, ""))
+        for it in doc.items
+        if it.key in drawn and it.uid in held
+    )
+
+
 def _done_part(task: SchedTask) -> float | None:
     """``OnePagerItem.done_part``: :func:`_shading`'s share of the bar, or ``None`` — no span, no
     mark, an eleven-cell record row — for a task :func:`unshaded_why` leaves without shading
     (its work records could not be read). Every other task's answer is :func:`_shading`'s."""
     return None if unshaded_why(task) else _shading(task)
+
+
+#: The done part of a split task of which one piece is over and no whole day: the smallest share
+#: the six places of a record can say. It rounds to day 0 of any bar of under 500,000 days, the day
+#: that piece began and ended on, so the slide shades the piece whole and nothing after it.
+LEAST_PART = 0.000001
+
+
+def _piece_over(task: SchedTask, stop: dt.datetime) -> dt.date | None:
+    """The date the last piece of a split ``task`` that was over by ``stop`` ended on, by the
+    file's own instants — of those before a work stop, never the task's last — or ``None``."""
+    ends = [end for _start, end in task.segments[:-1] if end <= stop]
+    if not ends or task.start is None or task.finish is None:
+        return None
+    return min(max(max(ends).date(), task.start.date()), task.finish.date())
 
 
 def _shading(task: SchedTask) -> float | None:
@@ -1347,7 +1373,11 @@ def _shading(task: SchedTask) -> float | None:
     guess), one whose share rounds to no whole day, and one whose ``k / days`` rounds to nothing
     at six places (one day of a bar of more than about 2,000,000 days: a part of ``0.0`` would
     draw nothing yet write a cell no door restores). A COMPLETE task is ``1.0``, the whole bar,
-    and so is a share that rounds to every day of the bar."""
+    and so is a share that rounds to every day of the bar.
+
+    A PIECE that was over by the Stop (LODESTAR 2.9, :func:`_piece_over`) is finished whatever the
+    share rounds to: the done day is never before the day it ended. Where that is the bar's own
+    first day the part is :data:`LEAST_PART`: that one piece, and no day of the bar beside it."""
     if task.summary or task.milestone or task.percent is None or task.percent <= 0:
         return None
     if task.percent >= 100:  # complete: the whole bar
@@ -1364,6 +1394,11 @@ def _shading(task: SchedTask) -> float | None:
     if days <= 0:  # a same-day bar (drawn 3 pt): whole or nothing
         return 1.0 if 2 * num >= den else None
     k = (2 * num * days + den) // (2 * den)  # half up, exact integers: no float rounding at .5
+    over = _piece_over(task, stop)
+    if over is not None:
+        k = max(k, (over - start.date()).days)
+        if k <= 0:  # a one-day first piece is over, and no whole day of the bar is
+            return LEAST_PART
     if k <= 0:
         return None
     if k >= days:

@@ -214,6 +214,7 @@ from schedule_forensics.reports.onepager_splits import (
     Run,
     SplitBar,
     done_day,
+    opens_on_resumed_work,
     split_x,
     stretches,
 )
@@ -2243,7 +2244,8 @@ def _compare(
                     at, solid = (ghost, False) if ghost[0] != ghost[1] else (None, True)
                 starts, ends = _shown_dates(r)
                 spot: LabelSpot | None = None
-                if at is not None and starts is not None and ends is not None:
+                mid_task = at is bar and opens_on_resumed_work(r.current_pieces, window)
+                if at is not None and starts is not None and ends is not None and not mid_task:
                     name = slide_label(r.name, starts, ends, runs=True)
                     spot = place_runs(
                         name,

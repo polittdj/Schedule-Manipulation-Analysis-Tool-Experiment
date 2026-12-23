@@ -125,8 +125,15 @@ def test_the_page_draws_every_split_bar_as_the_files_record_it(browser: Any) -> 
 def test_the_compare_page_draws_each_side_in_its_own_pieces(browser: Any) -> None:
     deck, now, was, ends = exports._compare()
     with _served(browser) as page:
-        got, _raw = _read(page, _json(deck))
+        got, raw = _read(page, _json(deck))
+        hue = page.evaluate(_INK, "var(--lane-1)")
     assert sp.problems(got, now, was, ends=ends) == []
+    # V2-6: dashed, in the swimlane's hue, with nothing in it: filled it would read as a bar
+    outlines = [p for i in raw["items"] for p in i["parts"] if p["kind"] == "ghost"]
+    assert len(outlines) == 24
+    assert {(p["fill"], p["stroke"], p["dash"]) for p in outlines} == {
+        ("none", hue, "1.6px, 1.2px")
+    }
     split = sum(len(b.pieces) > 1 for b in got.bars.values())
     ghosts = sum(len(b.ghost) > 1 for b in got.bars.values())
     assert split == len(now) == 20 and ghosts == len(was) == 24

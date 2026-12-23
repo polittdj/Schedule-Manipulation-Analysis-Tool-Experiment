@@ -96,6 +96,16 @@ def stretches(pieces: Pieces, window: tuple[dt.date, dt.date] | None = None) -> 
     return tuple(out) if any(not s.worked for s in out) else ()
 
 
+def opens_on_resumed_work(pieces: Pieces, window: tuple[dt.date, dt.date] | None) -> bool:
+    """Whether the first day of ``window`` is the day a task's work resumed on after a stop: the
+    stop is then out of view, and the bar begins at the window's edge with a piece of its own. The
+    task's start date is not that piece's, so it may not stand at its head (R-A193-9)."""
+    if window is None:
+        return False
+    first = window[0].toordinal()
+    return any(s.worked and s.start == first for s in stretches(pieces)[1:])
+
+
 def done_days(part: float, days: int) -> int:
     """The whole days of a bar ``days`` long that its finished ``part`` covers: half up, in exact
     decimal arithmetic on the part AS WRITTEN (``onepager.shade_shows`` says why)."""

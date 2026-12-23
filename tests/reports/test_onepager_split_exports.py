@@ -104,7 +104,7 @@ def test_every_split_bar_of_the_real_files_is_drawn_as_the_file_records_it(
     print(name, fmt, "split bars", tasks, "stops", stops, "shaded", shaded)
     assert found == []
     assert (tasks, stops) == layout.FILES[name][1:]
-    assert shaded >= {LTF: 25, LTF2: 95}.get(name, 0)
+    assert shaded >= {LTF: 25, LTF2: 96}.get(name, 0)
 
 
 @pytest.mark.parametrize("fmt", FMTS)
@@ -271,6 +271,39 @@ def test_the_pieces_corners_are_a_whole_bars() -> None:
             } == {True}
             seen += 1
     assert seen >= 14
+
+
+def test_a_prior_outline_in_pieces_is_dashed_empty_and_says_its_task() -> None:
+    """V2-6: an outline filled or solid would read as a bar, and its alt text is what a deck that
+    lost its record is rebuilt from: PRIOR's own dates, by Unique ID and side."""
+    deck, _now, was, _ends = _compare()
+    shapes = _shapes(_export("pptx", deck, settings={"title": "T"}))
+    outlines = [s for s in shapes if s[0].startswith("Prior activity: ")]
+    assert len(outlines) == len(was) == 24
+    dates = {i.uid: (i.start.isoformat(), i.finish.isoformat()) for i in layout._split(LTF)}
+    for name, descr, shape in outlines:
+        uid = name.removeprefix("Prior activity: T")
+        body = shape.find(f"{sp.P}spPr")
+        assert body is not None and body.find(f"{sp.A}custGeom") is not None  # in pieces
+        assert body.find(f"{sp.A}noFill") is not None and body.find(f"{sp.A}solidFill") is None
+        line = body.find(f"{sp.A}ln")
+        assert line is not None
+        assert [e.get("val") for e in line.iter() if e.get("val")] == ["2E5C9A", "dash"]
+        assert descr.startswith(pp.ITEM_DESCR), name
+        said = json.loads(descr.removeprefix(pp.ITEM_DESCR))
+        assert (said["uid"], said["name"], said["side"]) == (uid, f"T{uid}", "prior")
+        assert (said["start"], said["finish"]) == dates[uid]
+    blocks = [
+        ops
+        for page in sp.pages(_export("pdf", deck))
+        for name, ops in page
+        if name.startswith("Prior activity: ")
+    ]
+    assert len(blocks) == 24
+    ink = " ".join(pd._n(int("2E5C9A"[i : i + 2], 16) / 255) for i in (0, 2, 4))
+    for ops in blocks:  # stroked, dashed, never filled
+        assert ops.split()[:11] == f"q {ink} RG 0.75 w [3 2.25] 0 d".split()
+        assert ops.split()[-3:] == ["h", "S", "Q"] and not {"f", "B", "rg"} & set(ops.split())
 
 
 # ── a window wholly inside a stop ─────────────────────────────────────────────────────────────
