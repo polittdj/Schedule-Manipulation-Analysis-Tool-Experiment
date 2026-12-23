@@ -30,6 +30,7 @@ from typing import Any
 
 import pytest
 
+from reports import deck_oracle, deck_population
 from reports import page_space_oracle as po
 from reports import splits_oracle as so
 from schedule_forensics.reports import onepager as op
@@ -467,6 +468,44 @@ def test_the_legend_says_shaded_only_where_a_shaded_piece_is_in_view(
     assert op.shade_shows(LONG[0][0], LONG[-1][1], 0.4, window, tuple(LONG)) is entry
 
 
+def test_no_shaded_entry_where_the_done_point_lies_in_the_stop_the_window_opens_in() -> None:
+    """Done through 3/9/25 (0.25 of 249 days: 62.25, day 62), in the first stop; the window opens in
+    that stop on 3/1, so the only pieces in view are not begun. As one solid bar it would be shaded
+    to 3/9, on both slides."""
+    window = (D(2025, 3, 1), D(2025, 6, 30))
+    item = _item("Install the pumps", LONG, part=0.25, percent=30)
+    assert op.shade_shows(item.start, item.finish, 0.25, window) is True  # the solid bar's answer
+    lay, p = _one(item, window)
+    assert p.pieces and p.shaded == [] and p.progress is None
+    assert "progress" not in {e.kind for e in lay.legend}
+    lay = _slide(_compared([replace(item, pieces=())], [item]), window)
+    assert [q.shaded for q in lay.items] == [[]] and "progress" not in {e.kind for e in lay.legend}
+
+
+def test_a_piece_is_in_view_when_a_day_of_it_is() -> None:
+    """One that ends on the window's first day is there (3 pt of it, as a bar would be), and
+    one that begins the day after its last is not."""
+    lay, p = _one(_item("Pumps", LONG), (D(2025, 2, 14), D(2025, 4, 6)))
+    assert p.pieces == [(lay.x0, lay.x0 + 3)] and p.dots[-1][1] <= lay.x1
+    lay, p = _one(_item("Pumps", LONG), (D(2025, 2, 15), D(2025, 4, 7)))
+    assert len(p.pieces) == 1 and p.pieces[0][0] == pytest.approx(_x(lay, D(2025, 4, 7)))
+
+
+def test_a_one_day_piece_on_the_done_day_is_finished() -> None:
+    """It has no width at its date, so nothing but its own end says that it is done."""
+    day = D(2025, 1, 8).toordinal()
+    one = next(s for s in sx.stretches(_days((1, 2), (8, 8), (20, 30))) if s.start == day)
+    assert one.worked and [sx.piece_done(one, day + n) for n in (-1, 0, 1)] == [0.0, 1.0, 1.0]
+
+
+def test_a_widened_piece_is_shaded_by_its_share_as_a_short_bar_is() -> None:
+    """Two days at half a point each, one of them done: half of the 3 pt it is drawn at."""
+    bar = _bar(_days((1, 11), (21, 23)), 0.5)
+    assert bar.pieces == [(0, 5), (8, 11)]
+    shaded, mark = bar.shade(D(2025, 1, 22).toordinal())
+    assert shaded == [(0, 5), (8, 9.5)] and mark == (8.5, 9.5)
+
+
 def test_a_date_never_stands_at_the_end_of_a_piece_that_is_not_the_tasks_own_end() -> None:
     """The view ends in a stop: the finish date stands at the view's edge, in the stop, as an
     outside text. Inside the piece it would read as the day that piece ended."""
@@ -525,6 +564,14 @@ def test_a_name_with_no_room_beside_the_bar_stands_in_a_stop_with_the_dots_broke
     assert p.lines and p.label_x == lay.x0 + 1 and len(p.dots) == 2
 
 
+def test_a_text_in_a_piece_breaks_no_dots() -> None:
+    """Not even one that ends nearer the stop than the air a text in the stop is given."""
+    bar = _bar(_days((1, 11), (21, 31)), 10)
+    assert bar.dots([(20, 98)], 5) == [(100, 200)]
+    assert bar.dots([(20, 98), (130, 160)], 5) == [(100, 125), (165, 200)]
+    assert bar.dots([(105, 160)], 5) == [(165, 200)]  # nothing of a speck's width before it
+
+
 def test_text_is_measured_against_true_widths() -> None:
     """A one-day piece is drawn 3 pt wide and gives no text room; a stop has only the room the
     widening left it."""
@@ -539,6 +586,9 @@ def test_a_complete_split_bars_check_stands_beside_it_or_wholly_on_one_piece() -
     lay, p = _one(item, (D(2025, 1, 1), D(2025, 12, 31)))
     assert p.done and (p.done_x - p.done_r > p.x1 or p.done_x + p.done_r < p.x0)
     assert p.shaded == p.pieces and p.mark is None
+    # its name keeps beside the check, though a piece would hold it: as on any complete bar
+    _lay, q = _one(replace(item, name="Pumps"), (D(2025, 1, 1), D(2025, 12, 31)))
+    assert q.pieces[0][1] - q.pieces[0][0] > q.label_w + 4 and not q.inside and q.done
     # the bar fills the slide and ends in a stop: no side has room, so it stands on a piece
     window = (D(2025, 3, 1), D(2025, 6, 30))
     lay, p = _one(item, window)
@@ -623,6 +673,21 @@ def test_a_stop_that_changed_while_the_dates_did_not_is_unchanged() -> None:
     assert [r.status for r in doc.rows] == [oc.UNCHANGED] and oc.change_log(doc) == ()
     (p,) = _slide(doc).items
     assert len(p.pieces) == 2 and p.ghost_x0 is None and p.ghost_pieces is None
+
+
+def test_a_name_in_a_stop_stands_beside_the_prior_ghost_that_lies_in_it() -> None:
+    """On the slide itself: the middle of the long stop is where the prior was worked; the name
+    takes the part before it."""
+    was = _item("Fit the four big pumps", [LONG[0], (D(2025, 5, 15), D(2025, 6, 10))])
+    now = _item("Fit the four big pumps", [LONG[0], (D(2025, 8, 25), D(2025, 9, 12))])
+    rest = [_item(f"V{n}", [(D(2025, 1, 6), D(2025, 1, 20 + n % 9))], str(n)) for n in range(2, 26)]
+    (p,) = [i for i in _slide(_compared([was, *rest], [now, *rest])).items if i.uid == "1"]
+    a, b = _around(p)
+    ghost = p.ghost_pieces[1]
+    assert p.pieces[0][1] < ghost[0] < ghost[1] < p.pieces[1][0]
+    middle = (p.pieces[0][1] + p.pieces[1][0]) / 2
+    assert ghost[0] - p.label_w / 2 < middle < ghost[1] + p.label_w / 2  # where it would stand
+    assert not p.lines and p.pieces[0][1] < a and b <= ghost[0] - 6
 
 
 def _under_a_move(rows: int) -> tuple[Any, Any]:
@@ -785,3 +850,36 @@ def test_the_page_oracle_names_each_way_a_split_bar_can_be_wrong() -> None:
     assert _broken(lay, shaded=p.shaded[1:]) == {"split_shade"}
     assert _broken(lay, mark=None) == {"split_shade"}
     assert _broken(lay, mark=(p.mark[0] - 1, p.mark[1])) == {"split_shade"}
+
+
+def test_the_deck_oracle_counts_a_split_bars_shading_as_shading() -> None:
+    """A page whose only shaded bars are split ones needs its "Shaded" entry, and a page that shades
+    none may not have it: the oracle asks both kinds of field."""
+    (case,) = [c for c in deck_population.deck_cases() if c.ident == "t3-ssi-timeline-window"]
+    st = deck_population.session(case)
+    expect = deck_population.deck_expect(case, st, deck_population.old_layout(case))
+    pages = _deck_of(st, case)
+    at = next(n for n, lay in enumerate(pages) if any(p.shaded for p in lay.items))
+    entry = {e.label for e in pages[at].legend}
+    assert op.PROGRESS_LEGEND in entry
+
+    def faults(keep: bool) -> list[str]:
+        items = [
+            replace(p, progress_x=None, **({} if keep else {"shaded": [], "mark": None}))
+            for p in pages[at].items
+        ]
+        deck = {"pages": [*pages[:at], replace(pages[at], items=items), *pages[at + 1 :]]}
+        d = deck_oracle._Deck(deck, expect)
+        deck_oracle._d13_legend_not_page(d)
+        return [str(f) for f in d.out if "'progress'" in str(f)]
+
+    assert faults(keep=True) == [] and len(faults(keep=False)) == 1
+
+
+def _deck_of(st: Any, case: Any) -> list[Any]:
+    from schedule_forensics.web.onepager import onepager_deck
+
+    today = deck_population.today(case)
+    deck = onepager_deck(st, today, today)
+    assert deck is not None
+    return list(deck.pages)

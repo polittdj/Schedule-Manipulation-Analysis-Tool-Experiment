@@ -677,7 +677,8 @@ def _d13_legend_not_page(d: _Deck) -> None:
                 d.fault("legend_not_page", _where(k), f"entry {kind!r} without / for its risks")
         needs = {
             "link": bool(_list(page, "links")),
-            "progress": any(_get(i, "progress_x") is not None for i in items),
+            # a split bar is shaded piece by piece (LODESTAR 2.9: ``shaded``)
+            "progress": any(_get(i, "progress_x") is not None or _get(i, "shaded") for i in items),
             "slack": any(bool(_get(i, "slack")) for i in items),
         }
         for kind, needed in needs.items():
