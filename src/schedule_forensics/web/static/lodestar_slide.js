@@ -198,6 +198,13 @@
     return parts.join(" · ");
   }
 
+  // ── the line under swimlane ``i``, where the LAYOUT put it (reports/onepager.py lane_dividers) ──
+  function laneLine(parent, L, right, i) {
+    (L.dividers || []).forEach(function (d) {
+      if (d[0] === i) parent.appendChild(el("line", { x1: L.lane_col_x0, y1: d[1], x2: right, y2: d[1], class: "lss-lane-divider" }));
+    });
+  }
+
   // ── the data-date marker: a dashed red line, a downward triangle at its top, its caption ──
   // ``gaps`` (ADR-0545): the layout's `today_gaps` — sorted, disjoint y-spans where the line
   // would cross a label, a tag or a timescale label. The line is drawn BETWEEN them, never
@@ -316,10 +323,7 @@
         g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.lane_col_x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-namebg" }));
       }
       g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: 3, height: ln.y1 - ln.y0, fill: c }));
-      // the line to the next swimlane, where the LAYOUT put it (reports/onepager.py lane_dividers)
-      (L.dividers || []).forEach(function (d) {
-        if (d[0] === i) g.appendChild(el("line", { x1: L.lane_col_x0, y1: d[1], x2: right, y2: d[1], class: "lss-lane-divider" }));
-      });
+      if (i < L.lanes.length - 1) laneLine(g, L, right, i);
       // as many lines as the name needs (ADR-0545: never abbreviated), each held to the name's
       // cell — 7 pt into the column, 1 pt short of its edge (the exporters' text box)
       ln.lines.forEach(function (line, j) {
@@ -424,6 +428,8 @@
     var ddLayer = el("g", { class: "lss-dd-layer" });
     svg.appendChild(ddLayer);
     if (L.today_x !== null && L.today_x !== undefined) dataDate(ddLayer, L, L.today_x, L.today_label, L.today_label_x, L.today_label_anchor, L.today_gaps);
+    // the line under a White last swimlane, over the caption's halo: under it, it was cut away
+    laneLine(svg, L, right, L.lanes.length - 1);
     // ── the legend ──
     legend(svg, L, right, fits, clip, sid);
     // ── the overlays: rings (picks, hover, demo) and the drag lead — never printed ──
