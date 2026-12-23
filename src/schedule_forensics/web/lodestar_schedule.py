@@ -40,19 +40,17 @@ its reason (G51, ruling 13). The file's Title, Subject, Author, Company, Manager
 Keywords and Comments and its project-level Name enter nothing, and nor do the reader's own
 ``Schedule.notes``: those are the page's (G23 as amended, attack SK1-02).
 
-**A bar whose recorded work stops before its done point is not shaded** (LODESTAR 2.5.0, lead
-rulings R-86 and R-90; the operator's "save this for later": no gap in a bar is drawn yet). The
-reader gives a task the worked segments its recorded work falls into (``SchedTask.segments``) or
-names why it could not read them (``SchedTask.segments_withheld``). A task a slide would shade is
-given NO done part — no span, no mark, an eleven-cell record row, the slide's words unchanged —
-when its segments are withheld, or when a segment other than the last ends on a date strictly
-before the done point the slide draws (:func:`unshaded_why`): the shading would cross a working
-day or more the file records no work on (R-80). Every other task's done part is what it was. The
-PAGE names the drawn tasks so treated (:func:`unshaded_named`, the studio's notice); nothing
-that leaves does — not the record, an export, the workbook's Notes nor the document's notes —
-so a document restored from its record draws those bars unshaded and cannot say why. What a split
-task's item does carry since LODESTAR 2.9 is WHERE its work stopped, as dates
-(``OnePagerItem.pieces``, :func:`_pieces`), and its record with it. Since
+**Where a task's work stopped is on its item, as dates** (LODESTAR 2.9, R-A193-5:
+``OnePagerItem.pieces``, :func:`_pieces`), and in its record with it: the slide draws the pieces,
+a dotted line over each stop, and shades the pieces alone. The reader gives a task the worked
+segments its recorded work falls into (``SchedTask.segments``) or names why it could not read them
+(``SchedTask.segments_withheld``). A task whose segments are withheld is one solid bar with NO done
+part — no span, no mark, an eleven-cell record row — since nobody knows where its work stopped
+(:func:`unshaded_why`). The PAGE names the drawn tasks so treated (:func:`unshaded_named`, the
+studio's notice); nothing that leaves does — not the record, an export, the workbook's Notes nor
+the document's notes — so a document restored from its record draws those bars unshaded and cannot
+say why. (LODESTAR 2.5.0 to 2.8.1 drew no stop, and left a bar unshaded wherever the shading would
+have crossed one: lead rulings R-86 and R-90.) Since
 LODESTAR 2.7 (build 2, debt A) the page also names a task IN PROGRESS whose file records no Stop
 date (:data:`NO_STOP`): it was never shaded — no span is derived — and is now said, page only.
 
@@ -1242,16 +1240,13 @@ def _stored_dates(task: SchedTask) -> tuple[dt.date, dt.date]:
     return start.date(), finish.date()
 
 
-#: Why a task a slide would shade is drawn WITHOUT SHADING because its recorded work STOPS
-#: (:func:`unshaded_why`; lead rulings R-86, R-90): fixed words, nothing of the file (LAW 1). A
-#: task whose segments the reader WITHHELD is told by the reader's own reason instead
-#: (``SchedTask.segments_withheld``, one of ``schedule_read.SEGMENTS_WITHHELD``).
-STOPPED = "its recorded work stops for a working day or more before its done point"
 #: Why a task IN PROGRESS is drawn without shading when its file records no Stop date (LODESTAR
 #: 2.7, build 2, debt A; REVIEW-B N2; the operator's ruling of 2026-12-20: name it, no shading, no
 #: invented number). Ruling 24 shades to the Stop and nothing else: no span is derived (a percent
 #: of the duration is not where MS Project's progress bar ends). Fixed words, nothing of the file
-#: (LAW 1); the page names it, like :data:`STOPPED`.
+#: (LAW 1); the page names it, like a task whose work records the reader WITHHELD, which is told
+#: by the reader's own reason (``SchedTask.segments_withheld``, one of
+#: ``schedule_read.SEGMENTS_WITHHELD``).
 NO_STOP = "it is in progress and the file records no Stop date"
 #: ...and when the file DOES record a Stop, on or before the task's Start (verify F6: MS Project
 #: writes one — EVM1's UID 17, 99 % with its Stop on its Start): the same unshaded bar, said as
@@ -1260,17 +1255,14 @@ STOP_NOT_AFTER = "it is in progress and the Stop date the file records is not af
 
 
 def unshaded_why(task: SchedTask) -> str:
-    """Why ``task`` is drawn WITHOUT the shading a slide gave it before LODESTAR 2.5.0 read where
-    work stops, or ``""`` — nothing changes (lead rulings R-86, R-90; the operator's "save this
-    for later": no gap is drawn yet). The ONE answer :func:`_done_part` and the studio's notice
-    both read, so the slide and the page cannot disagree. Only a task that would be shaded asks
-    (:func:`_shading`: a non-summary, non-milestone task with a done point); it is unshaded when
-    the reader WITHHELD its segments (it names why: ``SchedTask.segments_withheld``), or when a
-    segment other than the last ENDS on a date strictly before its DRAWN done point — the bar's
-    start date plus the ``k`` whole days the shading reaches, the finish date for a complete task
-    (:data:`STOPPED`): the shading would run over a working day or more the file records no work
-    on (R-80). A stop that begins at the done point or after it leaves the shading as it is; a
-    complete task keeps its check (that reads its percent, not its done part).
+    """Why the page must name ``task``: it is drawn WITHOUT the shading a reader would look for, or
+    solid though nobody could read where its work stops — or ``""``. The ONE answer
+    :func:`_done_part` and the studio's notice both read, so the slide and the page cannot
+    disagree.
+
+    A task whose work stopped has been shaded since LODESTAR 2.9, on the pieces it was worked in
+    (``OnePagerItem.pieces``), and so is named no more: from 2.5.0 to 2.8.1, which drew no stop,
+    one whose done point lay past a stop had no shading (lead rulings R-86, R-90).
 
     An IN-PROGRESS task — not a summary, not a milestone, more than 0 % and less than 100 % —
     whose file stores no Stop, or a Stop not after its Start, has no shading to lose: it was
@@ -1284,16 +1276,10 @@ def unshaded_why(task: SchedTask) -> str:
     summary or a milestone.)"""
     if task.segments_withheld:
         return task.segments_withheld
-    shading = _shading(task)
-    if shading is None:
-        if not _in_progress_without_stop(task):
-            return ""
-        stop = _parse_datetime(value(task, "std:Stop") or None)
-        return NO_STOP if stop is None or task.start is None else STOP_NOT_AFTER
-    done = shading[1]
-    if done is not None and any(end.date() < done for _start, end in task.segments[:-1]):
-        return STOPPED
-    return ""
+    if _shading(task) is not None or not _in_progress_without_stop(task):
+        return ""
+    stop = _parse_datetime(value(task, "std:Stop") or None)
+    return NO_STOP if stop is None or task.start is None else STOP_NOT_AFTER
 
 
 def _in_progress_without_stop(task: SchedTask) -> bool:
@@ -1310,7 +1296,7 @@ def unshaded_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, st
     """``(Unique ID, name, why)`` of each item of ``doc`` whose ``key`` is in ``keys`` — the
     items a slide DRAWS — that :func:`unshaded_why` leaves without shading: for the PAGE only,
     and only while the document holds its schedule (``()`` after a restore: the reasons need the
-    file again), exactly as :func:`left_out_named`. ``why`` is :data:`STOPPED`, :data:`NO_STOP`,
+    file again), exactly as :func:`left_out_named`. ``why`` is :data:`NO_STOP`,
     :data:`STOP_NOT_AFTER` or the reader's reason; the name is the one the file stores, ``""``
     when it stores none — a drawn task's, whose name is on the slide already. An item not drawn
     is neither named nor counted."""
@@ -1330,16 +1316,12 @@ def unshaded_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, st
 def _done_part(task: SchedTask) -> float | None:
     """``OnePagerItem.done_part``: :func:`_shading`'s share of the bar, or ``None`` — no span, no
     mark, an eleven-cell record row — for a task :func:`unshaded_why` leaves without shading
-    (lead rulings R-86, R-90). Every other task's answer is :func:`_shading`'s, unchanged."""
-    shading = _shading(task)
-    if shading is None or unshaded_why(task):
-        return None
-    return shading[0]
+    (its work records could not be read). Every other task's answer is :func:`_shading`'s."""
+    return None if unshaded_why(task) else _shading(task)
 
 
-def _shading(task: SchedTask) -> tuple[float, dt.date | None] | None:
-    """``(part, done point)`` — the share of ``task``'s bar that is DONE, as a slide shades it
-    when its work is one run, and the DATE its shading reaches; ``None``: nothing shaded.
+def _shading(task: SchedTask) -> float | None:
+    """The share of ``task``'s bar that is DONE, as a slide shades it; ``None``: nothing shaded.
 
     The share (``OnePagerItem.done_part``): MS Project's Gantt progress bar runs from the bar's
     start to the task's Stop (CONTRACT ruling 24, the operator's "At the Stop date"), so the share
@@ -1350,9 +1332,8 @@ def _shading(task: SchedTask) -> tuple[float, dt.date | None] | None:
     The operator's "round it to whole days for now" (A176 L-15): the share is then ROUNDED TO
     WHOLE DRAWN DAYS — ``k`` of the bar's ``days`` calendar days (its stored dates, as it is
     drawn), half up in exact integer arithmetic — and the part is ``k / days`` to six places; a
-    same-day bar is whole or nothing. The done point is the start DATE plus ``k`` days — where
-    the drawn shading ends — and the finish date for a whole bar (a complete task's; ``None``
-    only for a complete task that stores no finish, which no slide draws).
+    same-day bar is whole or nothing. The shading then ends at the start DATE plus ``k`` days; on
+    a task whose work stopped it covers the pieces up to that day, and no stop.
 
     ``None`` — nothing shaded — for a summary at ANY percent (MS Project's Gantt Chart view draws
     no progress on a summary, ruling 24), a milestone, a task not started, a task in progress
@@ -1364,7 +1345,7 @@ def _shading(task: SchedTask) -> tuple[float, dt.date | None] | None:
     if task.summary or task.milestone or task.percent is None or task.percent <= 0:
         return None
     if task.percent >= 100:  # complete: the whole bar
-        return 1.0, None if task.finish is None else task.finish.date()
+        return 1.0
     stop = _parse_datetime(value(task, "std:Stop") or None)
     start, finish = task.start, task.finish
     if stop is None or start is None or finish is None or finish <= start:
@@ -1375,16 +1356,16 @@ def _shading(task: SchedTask) -> tuple[float, dt.date | None] | None:
     if num <= 0:
         return None
     if days <= 0:  # a same-day bar (drawn 3 pt): whole or nothing
-        return (1.0, finish.date()) if 2 * num >= den else None
+        return 1.0 if 2 * num >= den else None
     k = (2 * num * days + den) // (2 * den)  # half up, exact integers: no float rounding at .5
     if k <= 0:
         return None
     if k >= days:
-        return 1.0, finish.date()
+        return 1.0
     part = round(k / days, 6)
     if part <= 0:  # a share that rounds to nothing at 6 places draws nothing
         return None
-    return part, start.date() + dt.timedelta(days=k)
+    return part
 
 
 def _series(parts: list[str]) -> str:

@@ -406,18 +406,29 @@ def test_beside_the_two_keys_the_record_is_2_8_1s(
 ) -> None:
     """With the two keys put back the record is 2.8.1's, byte for byte — and what the two keys add
     is themselves and the number, nothing else (LAW 1: no name, no time of day, no task left
-    out)."""
-    page, _make, base, _slots = SESSIONS[name]
+    out) — but, on the row of a task whose work stopped before its done point, the done part.
+
+    Lead note: LODESTAR 2.9's drawing stage gives such a task its done part again (2.8.1: none),
+    so the session itself is made a second time with 2.8.1's rules."""
+    page, make, base, _slots = SESSIONS[name]
     st, _files = _made(name)
     now = _record(st, page)
     with monkeypatch.context() as m:
         old_rules(m.setattr)
-        was = _record(st, page)
+        was = _record(make(), page)
     digest = hashlib.sha256(sp.payload_bytes({"lodestar": was})).hexdigest()[:16]
     assert digest == RECORDS_OF_2_8_1[name]
     stripped = copy.deepcopy(now)
     news: list[Any] = []
-    for item in stripped["lists"].values():
+    for slot, item in stripped["lists"].items():
+        split = {uid for _row, uid, _runs in item.get("pieces", [])}
+        for at, (mine, old) in enumerate(
+            zip(item["values"], was["lists"][slot]["values"], strict=True)
+        ):
+            if mine != old:  # one cell more, the last, on a split task's row
+                assert mine[:-1] == old and item["rows"][at + 1][1][1] in split
+                assert 0 < float(mine[-1]) <= 1
+                item["values"][at] = old
         rows = {(str(n), cells[1]) for n, cells in item["rows"][1:]}
         for key in ("pieces", "parents"):
             for row, uid, said in item.pop(key, []):
@@ -457,17 +468,17 @@ def test_every_door_brings_the_pieces_and_the_summaries_back(name: str, kind: st
 
 
 def test_a_stopped_tasks_done_part_can_travel() -> None:
-    """2.9 will shade a stopped task on its pieces (the next stage): the record already carries the
-    share, beside the pieces, through every door. 14 of 19 days of 6997."""
+    """The record carries a stopped task's share, beside the pieces, through every door: 98 of the
+    133 days of 6997. Lead note: the share was planted here until 2.9's own rule gave it."""
     st = timeline("twin")
     doc = st.onepager
-    assert doc is not None and all(it.done_part is None for it in doc.items if it.uid in SHOWN)
-    st.onepager = replace(
-        doc,
-        items=tuple(
-            replace(it, done_part=0.736842) if it.uid == "6997" else it for it in doc.items
-        ),
-    )
+    assert doc is not None
+    assert {it.uid: it.done_part for it in doc.items if it.uid in SHOWN} == {
+        "6997": 0.736842,  # 98 / 133, 2024-11-01 .. 2025-02-07 of 2025-03-14
+        "5541": 0.767857,  # 172 / 224, 2024-07-22 .. 2025-01-10 of 2025-03-03
+        "5540": 0.767857,
+        "5543": 0.892857,  # 200 / 224, .. 2025-02-07
+    }
     files = _exports(st, "timeline")
     for kind in WHOLE:
         back, got = _restore(files[kind], kind)

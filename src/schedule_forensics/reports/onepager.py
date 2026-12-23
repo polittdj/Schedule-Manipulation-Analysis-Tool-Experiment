@@ -51,7 +51,7 @@ import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
 
@@ -66,6 +66,16 @@ from schedule_forensics.reports.onepager_links import (
     Obstacle,
     PlacedLink,
     route_links,
+)
+from schedule_forensics.reports.onepager_splits import (
+    Pieces,
+    Run,
+    SplitBar,
+    done_day,
+    done_days,
+    piece_done,
+    split_x,
+    stretches,
 )
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 
@@ -1815,6 +1825,12 @@ ADDED_2_8_1_LANES: tuple[str, ...] = ("ground",)
 #: The field LODESTAR 2.9 adds to a layout itself (both slides'): ``dividers``, the lines between
 #: the swimlanes (:func:`lane_dividers`) — in every slide's JSON, empty where it has none.
 ADDED_2_9_SLIDE: tuple[str, ...] = ("dividers",)
+#: The fields LODESTAR 2.9 adds to a layout's ITEMS (both slides'), each LAST: a SPLIT bar as it is
+#: drawn (:mod:`~schedule_forensics.reports.onepager_splits`) — and, on Compare, its prior ghost.
+#: Each is ``None`` or empty but on such an item, and then in no JSON (:func:`plain_items`), so
+#: every other item is the JSON it was.
+ADDED_2_9_ITEMS: tuple[str, ...] = ("pieces", "dots", "shaded", "mark")
+ADDED_2_9_GHOST: tuple[str, ...] = ("ghost_pieces",)
 
 
 def date_runs_on() -> bool:
@@ -2698,17 +2714,8 @@ def place_label(
     # ends with it, else in the gap between it and its ghost, else at the row's end, else on it
     done_x, ext0, ext1, lead = None, left, right, 0.0
     if done_r:
-        room = LABEL_GAP + 2 * done_r
-        fits_right, fits_left = right + room <= x1 + 1, left - room >= x0 - 1
-        at_right, at_left = cr >= right - 1e-6, cl <= left + 1e-6
-        in_gap = gap is not None and gap[1] - gap[0] >= room + max(GHOST_CLEAR, label_pt)
-        if fits_right and (at_right or not ((fits_left and at_left) or in_gap)):
-            done_x, ext1 = right + LABEL_GAP + done_r, right + room
-        elif fits_left and (at_left or not in_gap):
-            done_x, ext0 = left - LABEL_GAP - done_r, left - room
-        elif gap is not None and in_gap:
-            done_x = cl - LABEL_GAP - done_r if gap[1] <= cl + 1e-6 else cr + LABEL_GAP + done_r
-        else:
+        done_x, ext0, ext1 = _check_beside(left, right, (cl, cr), chart, label_pt, done_r, gap)
+        if done_x is None:
             lead = chk
             done_x = (bar[0] if bar is not None else cl) + 2 + done_r
     if inside and bar is not None and full_in + 4 + lead <= bar_w:
@@ -2746,6 +2753,32 @@ def place_label(
     )
 
 
+def _check_beside(
+    left: float,
+    right: float,
+    own: tuple[float, float],
+    chart: tuple[float, float],
+    label_pt: float,
+    done_r: float,
+    gap: tuple[float, float] | None,
+) -> tuple[float | None, float, float]:
+    """``(done_x, ext0, ext1)``: the check of an item whose label is not beside its shape, and what
+    the row then holds — beside the CURRENT shape ``own`` where the row ends with it, else in the
+    ``gap`` between it and its ghost, else at the row's end. ``None``: only ON the shape."""
+    room = LABEL_GAP + 2 * done_r
+    fits_right, fits_left = right + room <= chart[1] + 1, left - room >= chart[0] - 1
+    at_right, at_left = own[1] >= right - 1e-6, own[0] <= left + 1e-6
+    in_gap = gap is not None and gap[1] - gap[0] >= room + max(GHOST_CLEAR, label_pt)
+    if fits_right and (at_right or not ((fits_left and at_left) or in_gap)):
+        return right + LABEL_GAP + done_r, left, right + room
+    if fits_left and (at_left or not in_gap):
+        return left - LABEL_GAP - done_r, left - room, right
+    if gap is not None and in_gap:
+        beside = gap[1] <= own[0] + 1e-6
+        return (own[0] - LABEL_GAP - done_r if beside else own[1] + LABEL_GAP + done_r), left, right
+    return None, left, right
+
+
 def inside_width(text: str, pt: float) -> float:
     """The width a DATE RUN set inside its bar is given: the widest of the faces a painter sets
     an inside text in — a label's own and the bolder one of the two exporters and the Polaris²
@@ -2776,6 +2809,132 @@ def name_air(name: str, date: DateRun, label_pt: float, *, tag_far: bool = False
     return air
 
 
+@dataclass(frozen=True)
+class SplitRow:
+    """A SPLIT bar's row, as its texts see it (LODESTAR 2.9, R-A193-18, 19). A text stands wholly
+    in one piece (in the bar's inside ink), beside the bar, or wholly in one stop (as an OUTSIDE
+    text, the dotted line broken under it) — never across an edge. A piece holds what its TRUE
+    width holds, never what it was widened to; a stop what the widening left of it.
+
+    ``ghosts`` are the prior ghost's shapes on that row (Compare): a text in a stop keeps
+    ``max(GHOST_CLEAR, label_pt)`` off each. ``shaft`` is the move's connector where it runs too
+    low for a text inside a bar, ``low`` where it runs too low for an outside text, which has a
+    halo: neither is ever under one."""
+
+    bar: SplitBar
+    label_pt: float
+    ghosts: tuple[Run, ...] = ()
+    shaft: Run | None = None
+    low: Run | None = None
+
+    def rooms(self, taken: Iterable[Run] = ()) -> list[tuple[bool, float, float]]:
+        """``(in a piece, x0, x1)``: every stretch of the bar a text may fill, left to right,
+        clear of the texts already there (``taken``)."""
+        held = [(a - DATE_SPLIT, b + DATE_SPLIT) for a, b in taken]
+        clear = max(GHOST_CLEAR, self.label_pt)
+        in_piece = [*held, *([self.shaft] if self.shaft is not None else [])]
+        in_stop = [
+            *held,
+            *((a - clear, b + clear) for a, b in self.ghosts),
+            *([self.low] if self.low is not None else []),
+        ]
+        out: list[tuple[bool, float, float]] = []
+        last = len(self.bar.cells) - 1
+        for n, cell in enumerate(self.bar.cells):
+            if cell.worked:
+                a, b = cell.true[0] + DATE_PAD, cell.true[1] - DATE_PAD
+            else:  # the pad a text keeps from a shape beside it; a window's edge is no shape
+                a = cell.drawn[0] + (LABEL_GAP if n else DATE_PAD)
+                b = cell.drawn[1] - (LABEL_GAP if n < last else DATE_PAD)
+            for u, v in sorted(in_piece if cell.worked else in_stop):
+                if u >= b or v <= a:
+                    continue
+                if u > a:
+                    out.append((cell.worked, a, u))
+                a = v
+            if b > a:
+                out.append((cell.worked, a, b))
+        return out
+
+    def dates(
+        self, start: str | None, finish: str | None
+    ) -> tuple[DateRun | None, DateRun | None] | None:
+        """The date runs that have no room beside the bar (``None``: it stands there), each at
+        its own END of the bar in view, wholly in the stretch that ends there — the piece, or the
+        stop a date window's edge cuts. Never in a piece further in: at a piece's end a date reads
+        as that piece's own, and the task's is another. ``None``: no place."""
+        rooms, first, last = self.rooms(), self.bar.cells[0], self.bar.cells[-1]
+        one = two = None
+        if start is not None:
+            wide = (inside_width if first.worked else label_width)(start, self.label_pt)
+            one = DateRun(start, first.true[0] + DATE_PAD, "start", first.worked, wide)
+        if finish is not None:
+            wide = (inside_width if last.worked else label_width)(finish, self.label_pt)
+            two = DateRun(finish, last.true[1] - DATE_PAD, "end", last.worked, wide)
+        for run in (one, two):
+            if run is not None and not any(
+                a - 1e-6 <= run.span[0] and run.span[1] <= b + 1e-6
+                for piece, a, b in rooms
+                if piece is run.inside
+            ):
+                return None
+        if one is not None and two is not None and one.span[1] + DATE_SPLIT > two.span[0] + 1e-6:
+            return None
+        return one, two
+
+    def settle(
+        self,
+        spot: LabelSpot,
+        label: str,
+        left: float,
+        right: float,
+        own: Run,
+        chart: Run,
+        *,
+        extra_w: float = 0.0,
+        tag_w: float = 0.0,
+        done_r: float = 0.0,
+        gap: Run | None = None,
+        dates: Iterable[DateRun] = (),
+        first: bool = False,
+        pieces: bool = True,
+    ) -> LabelSpot:
+        """``spot`` — where :func:`place_label` puts ``label`` when it is given no bar to set it
+        in — unless that is on rows of its own and the bar still has a place for it: a piece that
+        holds the whole of it (``pieces``; ``first``: such a piece comes before the bar's sides),
+        else a stop that does, in the middle of what is free.
+        A check with no room beside the bar stands wholly on one piece."""
+        if spot.below is None and not first:
+            return spot
+        pt, taken = self.label_pt, [run.span for run in dates]
+        done_x: float | None = None
+        ext0, ext1 = left, right
+        if done_r:
+            done_x, ext0, ext1 = _check_beside(left, right, own, chart, pt, done_r, gap)
+        on_bar = bool(done_r) and done_x is None
+        lead = 2 * done_r + DONE_GAP if on_bar else 0.0
+        tag = tag_w + 2 if tag_w else 0.0
+        if pieces:
+            lw = max(label_width(label, pt), om.text_width(label, pt, om.HELVETICA_BOLD)) + extra_w
+            for piece, a, b in self.rooms(taken):
+                if piece and lead + lw + tag <= b - a:
+                    lx, at = a + lead, a + done_r if on_bar else done_x
+                    return LabelSpot("start", lx, ext0, ext1, True, at, lx + lw + 2, lw)
+        if spot.below is None:
+            return spot
+        if on_bar:
+            rooms = sorted(self.rooms(taken), key=lambda room: not room[0])  # the pieces first
+            done_x = next((a + done_r for _p, a, b in rooms if 2 * done_r <= b - a), spot.done_x)
+            if done_x is not None:
+                taken.append((done_x - done_r, done_x + done_r))
+        lw = label_width(label, pt) + extra_w
+        for piece, a, b in self.rooms(taken):
+            if not piece and lw + tag <= b - a:
+                lx = (a + b - lw - tag) / 2
+                return LabelSpot("start", lx, ext0, ext1, False, done_x, lx + lw + 2, lw)
+        return replace(spot, done_x=done_x)
+
+
 def place_runs(
     name: str,
     start: str,
@@ -2793,6 +2952,7 @@ def place_runs(
     inside_first: bool = False,
     gap: tuple[float, float] | None = None,
     shaft: tuple[float, float] | None = None,
+    split: SplitRow | None = None,
 ) -> LabelSpot | None:
     """THE THREE RUNS OF A BAR (:data:`DATE_RUNS`; operator ruling of 2026-12-01) — its start
     date at its left end, its finish date at its right end, and its ``name`` — or ``None``: the
@@ -2833,7 +2993,12 @@ def place_runs(
     date, :func:`name_air` beyond the name: the next item then stands further from the name
     than the name's own date does, in every face a painter sets them in. Between a date and
     the PRIOR ghost (``gap``) the name holds that ghost ``LABEL_GAP + 1 +`` its air off, where
-    that is more than ``max(GHOST_CLEAR, label_pt)``."""
+    that is more than ``max(GHOST_CLEAR, label_pt)``.
+
+    A SPLIT bar (``split``, LODESTAR 2.9): beside it nothing changes. A date with no room there
+    goes where :meth:`SplitRow.dates` finds one; the name first in a piece where a solid bar would
+    take it first (``inside_first``), then beside the bar, then where :meth:`SplitRow.settle` finds
+    it a place, and only then on rows of its own."""
     if not DATE_RUNS:
         return None
     x0, x1 = chart
@@ -2851,12 +3016,17 @@ def place_runs(
         f_out = b1 + DATE_GAP + fw <= x1 + 1
     else:
         f_out = gap is not None and gap[0] >= b1 - 1e-6 and b1 + DATE_GAP + fw <= gap[1] - clear
-    if not (s_out and f_out):
+    held_in: tuple[DateRun | None, DateRun | None] | None = None
+    if split is not None:
+        held_in = split.dates(None if s_out else start, None if f_out else finish)
+        if held_in is None:
+            return None
+    elif not (s_out and f_out):
         if not solid:
             return None
         held = (0.0 if s_out else sw_in) + (0.0 if f_out else fw_in)
-        split = 0.0 if s_out or f_out else DATE_SPLIT
-        if 2 * DATE_PAD + held + split > b1 - b0:
+        apart = 0.0 if s_out or f_out else DATE_SPLIT
+        if 2 * DATE_PAD + held + apart > b1 - b0:
             return None
         if shaft is not None:
             if not (s_out or b0 + DATE_PAD + sw_in <= shaft[0] or b0 + DATE_PAD >= shaft[1]):
@@ -2873,12 +3043,14 @@ def place_runs(
         if f_out
         else DateRun(finish, b1 - DATE_PAD, "end", True, fw_in)
     )
+    if held_in is not None:
+        s_run, f_run = held_in[0] or s_run, held_in[1] or f_run
     # the name's shape: the bar and the dates beside it; its bar: the room the inside dates
     # leave (place_label sets an inside label 2 pt in from each end of the bar it is given —
     # DATE_PAD — so the name stands DATE_SPLIT from an inside date)
     own = (s_run.span[0] if s_out else b0, f_run.span[1] if f_out else b1)
     room: tuple[float, float] | None = None
-    if solid:
+    if solid and split is None:
         room = (
             b0 if s_out else b0 + sw_in + DATE_SPLIT,
             b1 if f_out else b1 - fw_in - DATE_SPLIT,
@@ -2893,10 +3065,10 @@ def place_runs(
         if f_out and b1 < row_r - 1e-6:
             air = name_air(name, f_run, label_pt, tag_far=tag_w > 0)
             gap = (own[1], gap[1] - max(0.0, LABEL_GAP + 1.0 + air - clear))
+    whole = (min(row_l, own[0]), max(row_r, own[1]))
     spot = place_label(
         name,
-        min(row_l, own[0]),
-        max(row_r, own[1]),
+        *whole,
         room,
         chart,
         label_pt,
@@ -2909,6 +3081,20 @@ def place_runs(
         shaft=shaft,
         under=b0,
     )
+    if split is not None:
+        spot = split.settle(
+            spot,
+            name,
+            *whole,
+            own,
+            chart,
+            extra_w=extra_w,
+            tag_w=tag_w,
+            done_r=done_r,
+            gap=gap,
+            dates=(s_run, f_run),
+            first=inside_first and solid and not done_r,
+        )
     marks: list[tuple[float, float]] = []
     if spot.below is None:  # the name (and a tag before an end-anchored one) on the bar's row
         if spot.anchor == "end":
@@ -3382,6 +3568,19 @@ class Placed:
     #: absent from :func:`layout_json`.
     manual: bool = False
     dashed: bool = False
+    #: LODESTAR 2.9 (:data:`ADDED_2_9_ITEMS`) — a SPLIT bar, drawn from these four lists and from
+    #: nothing else: ``pieces``, the x-extent of each piece it was worked in, in order; ``dots``,
+    #: each dotted run over a stop, on the bar's centre line, already broken under every text that
+    #: stands there; ``shaded``, the finished run of each piece the work done reaches; ``mark``,
+    #: the 1-pt mark where that work ends INSIDE a piece (``None``: it ends at a piece's end or in
+    #: a stop). ``pieces`` is ``None`` for every item that shows no stop — a solid bar, a
+    #: milestone — and EMPTY where a date window lies wholly inside a stop: the dotted line alone,
+    #: never a solid bar. ``x0`` / ``x1`` are the bar's own ends as ever. A split bar's
+    #: ``progress_x`` is ``None``: a run from the bar's left end would cross its stops.
+    pieces: list[Run] | None = None
+    dots: list[Run] = field(default_factory=list)
+    shaded: list[Run] = field(default_factory=list)
+    mark: Run | None = None
 
 
 class _Dated(Protocol):
@@ -3431,6 +3630,38 @@ def date_spans(p: _Dated) -> list[tuple[float, float]]:
         if text and x is not None:
             out.append((x - w, x) if anchor == "end" else (x, x + w))
     return out
+
+
+def split_fields(
+    split: SplitBar | None,
+    spot: LabelSpot,
+    label_pt: float,
+    done: int | None,
+    *,
+    tag_w: float = 0.0,
+    done_r: float = 0.0,
+) -> dict[str, Any]:
+    """A placed split bar as the layout fields of :data:`ADDED_2_9_ITEMS` — ``{}`` for a bar that
+    shows no stop. ``done``: the day its finished part reaches (``None``: nothing is shaded). The
+    dots are broken under each text of the row and the check, by its halo and half a point."""
+    if split is None:
+        return {}
+    texts = [run.span for run in (spot.start, spot.finish) if run is not None]
+    if spot.below is None:
+        texts.append(
+            (spot.x - spot.width, spot.x) if spot.anchor == "end" else (spot.x, spot.x + spot.width)
+        )
+    if tag_w:
+        texts.append((spot.tag_x, spot.tag_x + tag_w))
+    if spot.done_x is not None:
+        texts.append((spot.done_x - done_r, spot.done_x + done_r))
+    shaded, mark = split.shade(done) if done is not None else ([], None)
+    return {
+        "pieces": split.pieces,
+        "dots": split.dots(texts, LABEL_HALO * label_pt + 0.5),
+        "shaded": shaded,
+        "mark": mark,
+    }
 
 
 @dataclass(frozen=True)
@@ -3639,7 +3870,13 @@ def shade_part(
     return 1.0 if percent >= 100 else None
 
 
-def shade_shows(start: dt.date, finish: dt.date, part: float | None, window: Window | None) -> bool:
+def shade_shows(
+    start: dt.date,
+    finish: dt.date,
+    part: float | None,
+    window: Window | None,
+    pieces: Pieces = (),
+) -> bool:
     """Whether a bar from ``start`` to ``finish`` (its drawn dates) shows any of its shaded
     ``part`` — decided in DAYS, scale-free, so the legend (decided before the slide's x scale is
     known) and the span (drawn after) are one computation. With no window every positive part
@@ -3658,17 +3895,23 @@ def shade_shows(start: dt.date, finish: dt.date, part: float | None, window: Win
     grid (only a hand-made record carries one: the restore checks no part against its row's
     dates) is decided at its nearest whole day, half up — ``0.58`` of 25 days is day 15. Past
     1,000,000 days (a slide draws up to about 3,650,000) a grid part can land a day off ``k``
-    (measured: ``1 / 1,500,001`` is ``0.000001``, day 2)."""
-    if part is None:
+    (measured: ``1 / 1,500,001`` is ``0.000001``, day 2).
+
+    A bar that shows a stop (``pieces``, LODESTAR 2.9) is shaded on its pieces alone, so it shows
+    its part only where a piece IN VIEW was worked before the done point: a window whose pieces
+    all lie after it shows no shading, and needs no legend entry for one."""
+    if part is None or (window is not None and not overlaps(start, finish, window)):
         return False
+    days = stretches(pieces, window)
+    if days:
+        done = done_day(part, start, finish)
+        return any(piece_done(s, done) > 0 for s in days)
     if window is None:
         return True  # part > 0, so a + part * (b - a) > a, the drawn left end
-    if not overlaps(start, finish, window):
-        return False
     if part >= 1.0 or start >= window[0]:
         return True  # the bar's left end is not cut
-    done = (Decimal(repr(part)) * (finish - start).days).to_integral_value(ROUND_HALF_UP)
-    return done > (window[0] - start).days  # whole days, half up, exactly
+    # whole days, half up, exactly
+    return done_days(part, (finish - start).days) > (window[0] - start).days
 
 
 def progress_x(part: float, a: float, b: float, drawn: tuple[float, float]) -> float:
@@ -3813,6 +4056,7 @@ class _Row:
     label: str
     impact: str
     done_r: float
+    split: SplitBar | None = None
 
 
 #: Column D's check (ADR-0526): a disc this fraction of the label size in radius, drawn BESIDE the
@@ -4663,7 +4907,7 @@ def _timeline(
             # the finished part: decided in DAYS, as :meth:`draw` decides each span
             *(
                 [("progress", PROGRESS_LEGEND, -1)]
-                if any(shade_shows(*drawn_dates(i), part_of(i), window) for i in shown)
+                if any(shade_shows(*drawn_dates(i), part_of(i), window, i.pieces) for i in shown)
                 else []
             ),
             ("today", f"Data date ({mdy(today)})", -1),
@@ -4724,6 +4968,8 @@ def _timeline(
                 inside_first = bar is not None and not done and bar_h >= label_pt
                 # a BAR draws its dates at its two ends and its name apart (DATE_RUNS) ...
                 spot: LabelSpot | None = None
+                split = split_x(it.pieces, bar, lambda d: x_of(d, x0), window) if bar else None
+                on_split = SplitRow(split, label_pt) if split is not None else None
                 if bar is not None:
                     name = slide_label(it.name, it.start, it.finish, runs=True)
                     spot = place_runs(
@@ -4735,6 +4981,7 @@ def _timeline(
                         label_pt,
                         done_r=check_r,
                         inside_first=inside_first,
+                        split=on_split,
                     )
                     if spot is not None:
                         label = name
@@ -4746,7 +4993,7 @@ def _timeline(
                         label,
                         left,
                         right,
-                        bar,
+                        bar if on_split is None else None,
                         (x0, x1),
                         label_pt,
                         extra_w=extra_w,
@@ -4754,11 +5001,22 @@ def _timeline(
                         inside_first=inside_first,
                         inside=not (DATE_RUNS and bar is not None),
                     )
+                    if on_split is not None:
+                        spot = on_split.settle(
+                            spot,
+                            label,
+                            left,
+                            right,
+                            (left, right),
+                            (x0, x1),
+                            done_r=check_r,
+                            pieces=not DATE_RUNS,
+                        )
                 floor = max((row_of[p] + 1 for p in over[s] if p in row_of), default=0)
                 row = take_row(row_end, label_rows, spot, label_pt, row_h, held, per_row, floor)
                 row_of[s] = row
                 end = xs if it.milestone else xe
-                out.append(_Row(it, row, xs, end, spot, label, impact, done_r))
+                out.append(_Row(it, row, xs, end, spot, label, impact, done_r, split))
             return out, len(row_end)
 
         cache: dict[tuple[float, float, float], dict[int, int]] = {}
@@ -4861,8 +5119,9 @@ def _timeline(
                 # the finished part: the SAME decision the legend made in :meth:`scene`, then
                 # its x on the UNCUT bar, held to the bar as drawn
                 part = part_of(it)
+                shows = shade_shows(*drawn_dates(it), part, window, it.pieces)
                 shaded: float | None = None
-                if part is not None and shade_shows(*drawn_dates(it), part, window):
+                if part is not None and shows and p.split is None:
                     a = x_of(drawn_dates(it)[0], x0)
                     b = max(x_of(drawn_dates(it)[1], x0), a + 3)
                     shaded = progress_x(part, a, b, (p.x0, p.x1))
@@ -4895,14 +5154,19 @@ def _timeline(
                         uid="" if risky else it.uid,
                         **date_fields(spot),
                         progress=(
-                            min(100.0, it.percent)
-                            if shaded is not None and it.percent is not None
-                            else None
+                            min(100.0, it.percent) if shows and it.percent is not None else None
                         ),
                         progress_x=shaded,
                         done_part=part,
                         manual=it.manual,
                         dashed=it.manual and hand_mark,
+                        **split_fields(
+                            p.split,
+                            spot,
+                            label_pt,
+                            None if part is None else done_day(part, *drawn_dates(it)),
+                            done_r=p.done_r,
+                        ),
                     )
                 )
             y += h + LANE_GAP
@@ -5228,13 +5492,25 @@ def layout_json(layout: Layout) -> dict[str, Any]:
     """The layout as the JSON the page hands ``onepager.js`` (dataclasses -> plain dicts) — an
     item's :data:`ADDED_2_8_ITEMS` written only where set (a painter reads a missing one as
     ``false``), so a slide without a hand item is the JSON it always was — and a lane's
-    :data:`ADDED_2_8_1_LANES` the same way (:func:`plain_lanes`)."""
+    :data:`ADDED_2_8_1_LANES` the same way (:func:`plain_lanes`), and a split bar's fields
+    (:func:`plain_items`)."""
     out = asdict(layout)
     for item in out["items"]:
         for name in ADDED_2_8_ITEMS:
             if not item.get(name):
                 item.pop(name, None)
-    return plain_lanes(out)
+    return plain_lanes(plain_items(out))
+
+
+def plain_items(as_json: dict[str, Any]) -> dict[str, Any]:
+    """A layout's plain JSON (either slide's) with each item's :data:`ADDED_2_9_ITEMS` left out
+    where its bar shows no stop, and its :data:`ADDED_2_9_GHOST` where its ghost shows none."""
+    for item in as_json["items"]:
+        for names in (ADDED_2_9_ITEMS, ADDED_2_9_GHOST):
+            if item.get(names[0]) is None:
+                for name in names:
+                    item.pop(name, None)
+    return as_json
 
 
 def plain_lanes(as_json: dict[str, Any]) -> dict[str, Any]:

@@ -121,6 +121,7 @@ from schedule_forensics.reports.onepager import (
     RiskLike,
     RowsAt,
     SlackInfo,
+    SplitRow,
     Tick,
     Turn,
     W,
@@ -164,6 +165,7 @@ from schedule_forensics.reports.onepager import (
     place_label,
     place_legend,
     place_runs,
+    plain_items,
     plain_lanes,
     plot_window,
     progress_x,
@@ -176,6 +178,7 @@ from schedule_forensics.reports.onepager import (
     shade_shows,
     size_notes,
     slide_label,
+    split_fields,
     status_label,
     summaries_over,
     take_row,
@@ -204,6 +207,7 @@ from schedule_forensics.reports.onepager_links import (
     PlacedLink,
     route_links,
 )
+from schedule_forensics.reports.onepager_splits import Pieces, Run, SplitBar, done_day, split_x
 from schedule_forensics.reports.schedule_push import NOT_HELD, Push, pushes
 from schedule_forensics.reports.schedule_read import Schedule
 from schedule_forensics.reports.schedule_slack import (
@@ -316,6 +320,11 @@ class CompareRow:
     #: whose dates order the row, and each summary only PRIOR still has that it stood under there.
     #: Never shown: the slide's order reads it (:func:`~.onepager.waterfall`)
     under: tuple[tuple[int, int], ...] = ()
+    #: where each side's work was done, as its item has it (``OnePagerItem.pieces``; LODESTAR 2.9,
+    #: R-A193-6): what the slide draws the current bar and the prior ghost in. Never read for a
+    #: status: a stop that moved while the two dates did not leaves the row "unchanged" (R-A193-11)
+    prior_pieces: Pieces = ()
+    current_pieces: Pieces = ()
 
     @property
     def renamed(self) -> bool:
@@ -902,6 +911,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             current_percent=it.percent,
             current_done_part=it.done_part,
             under=over_now[id(it)],
+            current_pieces=it.pieces,
         )
 
     def from_prior(it: OnePagerItem, status: str) -> CompareRow:
@@ -926,6 +936,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             prior_slack_days=it.slack_days,
             prior_extras=it.extras,
             under=over_then[id(it)],
+            prior_pieces=it.pieces,
         )
 
     # the slack change is a number only between two sides counted in days of one length
@@ -974,6 +985,8 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 current_percent=cur.percent,
                 current_done_part=cur.done_part,
                 under=(*over_now[id(cur)], *(up for up in over_then[id(pri)] if up[0])),
+                prior_pieces=pri.pieces,
+                current_pieces=cur.pieces,
             )
         )
         placed = here(cur)
@@ -1310,6 +1323,10 @@ def compare_json(doc: CompareDoc) -> dict[str, Any]:
             row[k] = row[k].isoformat() if row[k] else None
         for k in ("prior_slack_days", "current_slack_days", "slack_change_days"):
             row[k] = slack_cell(row[k])
+        for k in ("prior_pieces", "current_pieces"):  # only on a split task's row
+            pieces = [[a.isoformat(), b.isoformat()] for a, b in row.pop(k)]
+            if pieces:
+                row[k] = pieces
     return out
 
 
@@ -1480,6 +1497,16 @@ class PlacedCompare:
     progress_x: float | None = None
     slack: str = ""
     done_part: float | None = None
+    #: LODESTAR 2.9 (:data:`~.onepager.ADDED_2_9_ITEMS`), as :class:`~.onepager.Placed` carries
+    #: them, for the CURRENT bar; and ``ghost_pieces`` (:data:`~.onepager.ADDED_2_9_GHOST`), the
+    #: PRIOR ghost's pieces, each an outline like the ghost's own, with nothing over its stops:
+    #: ``None`` for a ghost that shows no stop (one outline, ``ghost_x0`` .. ``ghost_x1``), EMPTY
+    #: where a date window lies wholly inside one (no outline).
+    pieces: list[Run] | None = None
+    dots: list[Run] = field(default_factory=list)
+    shaded: list[Run] = field(default_factory=list)
+    mark: Run | None = None
+    ghost_pieces: list[Run] | None = None
 
 
 @dataclass(frozen=True)
@@ -1638,6 +1665,8 @@ class _Packed:
     badge: str
     bw: float
     done_r: float
+    split: SplitBar | None = None
+    was: SplitBar | None = None
 
 
 @dataclass(frozen=True)
@@ -1686,7 +1715,7 @@ def current_shade(r: CompareRow, window: Window | None, schedule: bool) -> float
     if part is None or r.current_start is None or r.current_finish is None:
         return None
     start, finish = when_drawn(r.current_start, r.current_finish, r.current_milestone)
-    return part if shade_shows(start, finish, part, window) else None
+    return part if shade_shows(start, finish, part, window, r.current_pieces) else None
 
 
 def slack_run(r: CompareRow, doc: CompareDoc) -> str:
@@ -2138,6 +2167,25 @@ def _compare(
                         shaft = (min(arrow_ends), max(arrow_ends))
                 left = min(e[0] for e in ext)
                 right = max(e[1] for e in ext)
+                # each side in its own pieces; a text in a stop of the current bar keeps clear of
+                # what the ghost draws there, and of a connector too low for it
+                split = was_split = None
+                if cur is not None and cur[0] != cur[1]:
+                    split = split_x(r.current_pieces, cur, lambda d: x_of(d, x0), window)
+                if ghost is not None and ghost[0] != ghost[1]:
+                    was_split = split_x(r.prior_pieces, ghost, lambda d: x_of(d, x0), window)
+                on_split: SplitRow | None = None
+                if split is not None:
+                    seen = [] if ghost is None else [ext[1]]
+                    on_split = SplitRow(
+                        split,
+                        label_pt,
+                        tuple(seen if was_split is None else was_split.pieces),
+                        shaft,
+                        None
+                        if shaft_clear or arrow_ends is None
+                        else (min(arrow_ends), max(arrow_ends)),
+                    )
                 risk = risk_of.get(r.key)
                 if risk is not None:
                     label, delta, badge = risk_label(risk), impacts.get(r.key, ""), ""
@@ -2192,6 +2240,7 @@ def _compare(
                         inside_first=inside_first,
                         gap=gap,
                         shaft=shaft,
+                        split=on_split,
                     )
                     if spot is not None:
                         label = name
@@ -2204,7 +2253,7 @@ def _compare(
                         label,
                         left,
                         right,
-                        bar,
+                        bar if on_split is None else None,
                         (x0, x1),
                         label_pt,
                         extra_w=extra_w,
@@ -2214,12 +2263,35 @@ def _compare(
                         own=own,
                         gap=gap,
                         shaft=shaft,
+                        # a REMOVED row's label stands under an outline, never under a stop
+                        # before the first: nothing is drawn there
+                        under=was_split.pieces[0][0]
+                        if cur is None and own is None and was_split and was_split.pieces
+                        else None,
                         inside=not (date_runs_on() and bar is not None),
                     )
+                    if on_split is not None:
+                        spot = on_split.settle(
+                            spot,
+                            label,
+                            left,
+                            right,
+                            (left, right) if own is None else own,
+                            (x0, x1),
+                            extra_w=extra_w,
+                            tag_w=bw,
+                            done_r=check_r,
+                            gap=gap,
+                            pieces=not date_runs_on(),
+                        )
                 floor = max((row_of[p] + 1 for p in over[s] if p in row_of), default=0)
                 row = take_row(row_end, label_rows, spot, label_pt, row_h, held, per_row, floor)
                 row_of[s] = row
-                out.append(_Packed(r, row, cur, ghost, spot, label, delta, badge, bw, done_r))
+                out.append(
+                    _Packed(
+                        r, row, cur, ghost, spot, label, delta, badge, bw, done_r, split, was_split
+                    )
+                )
             return out, len(row_end)
 
         cache: dict[tuple[float, float, float], dict[int, int]] = {}
@@ -2354,17 +2426,20 @@ def _compare(
                 # the CURRENT bar's finished part: the legend's decision, then its x on the
                 # UNCUT current bar, held to the bar as drawn
                 part = current_part(r, schedule)
+                shows = pk.cur is not None and current_shade(r, window, schedule) is not None
                 shaded: float | None = None
+                done: int | None = None
                 if (
                     pk.cur is not None
                     and r.current_start is not None
                     and r.current_finish is not None
-                    and current_shade(r, window, schedule) is not None
+                    and shows
                     and part is not None
                 ):
+                    done = done_day(part, r.current_start, r.current_finish)
                     a = x_of(r.current_start, x0)
                     b = max(x_of(r.current_finish, x0), a + 3)
-                    shaded = progress_x(part, a, b, pk.cur)
+                    shaded = progress_x(part, a, b, pk.cur) if pk.split is None else None
                 placed.append(
                     PlacedCompare(
                         r.name,
@@ -2419,12 +2494,16 @@ def _compare(
                         **date_fields(spot),
                         progress=(
                             min(100.0, r.current_percent)
-                            if shaded is not None and r.current_percent is not None
+                            if shows and r.current_percent is not None
                             else None
                         ),
                         progress_x=shaded,
                         slack="" if risky else slack_run(r, doc),
                         done_part=part,
+                        **split_fields(
+                            pk.split, spot, label_pt, done, tag_w=pk.bw, done_r=pk.done_r
+                        ),
+                        ghost_pieces=None if pk.was is None else pk.was.pieces,
                     )
                 )
             # the SWIMLANE's box on every part of it: a deck's page names it by its bare name
@@ -2980,8 +3059,9 @@ def _fit_summary(
 
 def compare_layout_json(layout: CompareLayout) -> dict[str, Any]:
     """The comparison's layout as the JSON a page is handed — a lane's background written only
-    where one is chosen (:func:`~.onepager.plain_lanes`)."""
-    return plain_lanes(asdict(layout))
+    where one is chosen (:func:`~.onepager.plain_lanes`), a split bar's fields only where a stop
+    shows (:func:`~.onepager.plain_items`)."""
+    return plain_lanes(plain_items(asdict(layout)))
 
 
 def compare_subtitle(

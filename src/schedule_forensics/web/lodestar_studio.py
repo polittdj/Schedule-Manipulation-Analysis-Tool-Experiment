@@ -102,7 +102,6 @@ from schedule_forensics.web.lodestar_schedule import (
     MAX_PARTS,
     NO_STOP,
     STOP_NOT_AFTER,
-    STOPPED,
     Part,
     card_line,
     chosen_labels,
@@ -431,8 +430,8 @@ STOPS_UNREAD = "LODESTAR could not read where work stops on this bar."
 
 
 def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
-    """The bars the slide DRAWS without the shading they had before LODESTAR read where work stops
-    (lead rulings R-86, R-90: no gap is drawn yet) — PAGE ONLY, while the schedule is held
+    """The bars the slide DRAWS without shading because LODESTAR could not read their work records
+    or tell how much of them is done — PAGE ONLY, while the schedule is held
     (``lodestar_schedule.unshaded_named``, built as the left-out list is: its cap, ``_e`` in
     :func:`caveat`); it enters no export, record, workbook or document. Since LODESTAR 2.7 (debt
     A) it also names a bar in progress whose file records no Stop date (``NO_STOP``: never
@@ -471,16 +470,9 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     def bars(n: int) -> tuple[str, str]:
         return (f"{n:,} bar is", "it") if n == 1 else (f"{n:,} bars are", "them")
 
-    stopped = sum(why == STOPPED for _uid, _name, why, _file in named)
     no_stop = sum(why == NO_STOP for _uid, _name, why, _file in named)
     not_after = sum(why == STOP_NOT_AFTER for _uid, _name, why, _file in named)
     said = []
-    if stopped:
-        head, them = bars(stopped)
-        said.append(
-            f"{head} drawn without shading: the file records that work on {them} stopped for a "
-            "working day or more before the Stop date. LODESTAR does not draw work stoppages yet."
-        )
     if no_stop:  # debt A (LODESTAR 2.7): in progress, no Stop — named, never a derived span
         head, _them = bars(no_stop)
         each = "it is" if no_stop == 1 else "each is"
@@ -496,26 +488,23 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
             "records for it is not after its Start, so LODESTAR cannot tell how much of the bar "
             "is done."
         )
-    if len(named) > stopped + no_stop + not_after:
-        head, them = bars(len(named) - stopped - no_stop - not_after)
+    if len(named) > no_stop + not_after:
+        head, them = bars(len(named) - no_stop - not_after)
         said.append(
             f"{head} drawn without shading: the file's records of the work on {them} could not "
             "be read."
         )
 
     def reason(why: str) -> str:
-        if why == STOPPED:
-            return "work stopped before the Stop date"
         if why == NO_STOP:
             return "in progress, the file records no Stop date"
         if why == STOP_NOT_AFTER:
             return "in progress, the file's Stop date is not after its Start"
         return f"not read: {why}"
 
-    # the stops first, then the bars with no Stop, then a Stop not after the Start, then the
-    # unread — as the sentences
-    rank = {STOPPED: 0, NO_STOP: 1, STOP_NOT_AFTER: 2}
-    ordered = sorted(named, key=lambda n: rank.get(n[2], 3))
+    # the bars with no Stop, then a Stop not after the Start, then the unread — as the sentences
+    rank = {NO_STOP: 0, STOP_NOT_AFTER: 1}
+    ordered = sorted(named, key=lambda n: rank.get(n[2], 2))
     items = [
         " — ".join([f"{file}Unique ID {uid}", *([name] if name else []), reason(why)])
         for uid, name, why, file in ordered[:LEFT_OUT_CAP]

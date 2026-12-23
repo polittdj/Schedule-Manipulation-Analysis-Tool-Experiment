@@ -227,8 +227,10 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
 
     LODESTAR 2.9 orders a swimlane by FINISH, sets a flagged summary above its own tasks,
     draws one task per row (two on a long list) and rules a darker line between every two
-    swimlanes, which moves every PowerPoint, PDF and layout; and a schedule's record says where the
-    work of a split task stopped and which flagged summary a task stands under. A test that
+    swimlanes, which moves every PowerPoint, PDF and layout; it draws a split task in its pieces,
+    and shades one whose work stopped before its done point, which 2.8.1 left unshaded; and a
+    schedule's record says where the work of a split task stopped and which flagged summary a task
+    stands under. A test that
     holds a slide to the bytes an EARLIER tree wrote uses this and keeps its old digest: it then
     says "these changes and nothing else". ``patch`` is ``monkeypatch.setattr`` (the fixture
     :func:`as_2_8_1`), or ``setattr`` in a script that draws nothing else.
@@ -236,7 +238,8 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     It cannot see a program that went back to the old rules, so nothing but a byte pin may use it,
     and each name it puts back has a partner test WITHOUT it (``tests/reports/
     test_onepager_waterfall.py`` for the order and the packing, ``test_onepager_lane_dividers.py``
-    and ``test_onepager_lane_grounds.py`` for the lines, ``test_record_pieces.py`` for the record).
+    and ``test_onepager_lane_grounds.py`` for the lines, ``test_onepager_splits.py`` for the pieces
+    and their shading, ``test_lodestar_record_pieces.py`` for the record).
     A session that already holds a deck
     the current rules drew is refused, never silently compared."""
     import math
@@ -244,10 +247,12 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     from schedule_forensics.reports import onepager as op
     from schedule_forensics.reports import (
         onepager_compare,  # noqa: F401 (holds the names too)
+        onepager_splits,
         pdf,  # noqa: F401
         pptx,
         session_payload,
     )
+    from schedule_forensics.web import lodestar_schedule
     from schedule_forensics.web import onepager as page  # noqa: F401
     from schedule_forensics.web import onepager_common as common
     from schedule_forensics.web import onepager_compare as page_compare  # noqa: F401
@@ -312,7 +317,19 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
         """2.8.1's painters worked the lines out: its layout JSON did not say them."""
         return {k: v for k, v in plain(as_json).items() if k not in op.ADDED_2_9_SLIDE}
 
+    shaded_now = lodestar_schedule._done_part
+
+    def unshaded_past_a_stop(task: Any) -> float | None:
+        """``_done_part`` as 2.8.1 shipped it: none where work stopped before the done point."""
+        part = shaded_now(task)
+        if part is None or not task.segments:
+            return part
+        done = onepager_splits.done_day(part, task.start.date(), task.finish.date())
+        stopped = any(end.date().toordinal() < done for _start, end in task.segments[:-1])
+        return None if stopped else part
+
     old = {
+        "stretches": lambda _pieces, _window=None: (),  # no stop shows: every bar is solid
         "waterfall": by_start,
         "take_row": first_fit,
         "cached_layout": cached,
@@ -321,7 +338,8 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
         "LANE_DIVIDER": "C9D1DC",
     }
     for name, was in old.items():
-        home = {"cached_layout": common, "LANE_DIVIDER": pptx}.get(name, op)
+        homes = {"cached_layout": common, "LANE_DIVIDER": pptx, "stretches": onepager_splits}
+        home = homes.get(name, op)
         current = getattr(home, name)
         holders = [
             m
@@ -332,6 +350,7 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
         for module in holders:
             patch(module, name, was)
     patch(op, "SHARE_MOST", 1)  # the old packing has no choice to make
+    patch(lodestar_schedule, "_done_part", unshaded_past_a_stop)
     # ...and the record's two keys, which the one module that writes a record asks for by name
     for name in ("_pieces_record", "_parents_record"):
         assert callable(getattr(session_payload, name))

@@ -203,8 +203,31 @@ def _table_stop(rel: str, uid: int, done: dt.date | None) -> str | None:
     return next((end for end in ends[:-1] if dt.date.fromisoformat(end) < done), None)
 
 
+def _shading_ends_right(lay: Any, p: Any, it: op.OnePagerItem, part: float, rel: str) -> None:
+    """A bar's shading ends at the test's own x of its done point — a SPLIT one's (LODESTAR 2.9) at
+    the end of the last segment S0's table begins before that point, or at the point inside it, with
+    a mark there and only there; and none of it lies on a stop."""
+    x = _expected_x(lay, it.start, it.finish, part)
+    segments = so.MPXJ_W[TABLE[rel]].segments.get(int(it.uid))
+    if segments is None:
+        assert p.pieces is None and p.progress_x is not None and abs(p.progress_x - x) < 1e-9
+        return
+    ends = [tuple(dt.date.fromisoformat(end[:10]) for end in s.split("/")) for s in segments]
+    done = it.start + dt.timedelta(days=round(part * (it.finish - it.start).days))
+    begun = [(s, f) for s, f in ends if s < done or f <= done]
+    s, f = begun[-1]
+    assert p.progress_x is None and [a for a, _b in p.shaded] == [
+        a for a, _b in p.pieces[: len(begun)]
+    ]
+    want = _x(lay, min(f, done))
+    short = p.pieces[len(begun) - 1][1] - p.pieces[len(begun) - 1][0] <= 3 + 1e-9
+    assert abs(p.shaded[-1][1] - want) < (3 if short else 1e-9), (it.uid, p.shaded, want)
+    assert (p.mark is not None) == (s < done < f)
+
+
 #: The witnesses below whose drawn done point lies PAST a stop the table records -> the END date
-#: of the segment the stop follows: since C' each draws NO done part (lead rulings R-90, R-95).
+#: of the segment the stop follows: each is shaded on more pieces than one, or up to the stop its
+#: done point lies in (LODESTAR 2.9; from C' to 2.8.1 each drew NO done part: rulings R-90, R-95).
 #: Every other witness: ``None`` here — the table records no stop before its done point.
 TABLE_STOPS = {
     (SSI_PAIR[0], 6997): "2024-11-01",
@@ -251,6 +274,11 @@ def test_added_2_5_is_the_four_new_fields_of_both_placed_items_after_2_4s() -> N
     assert op.ADDED_2_5 == op.ADDED_2_5_ITEMS
     for cls in (op.Placed, oc.PlacedCompare):
         names = [f.name for f in fields(cls)]
+        # MOVED BY NAME (LODESTAR 2.9, R-A193-6): a split bar's four, and on Compare its ghost's
+        # one, stand LAST now. lead note: 2.8's two (2.5's four on the compared row) were last
+        added = [*op.ADDED_2_9_ITEMS, *(op.ADDED_2_9_GHOST if cls is oc.PlacedCompare else ())]
+        assert names[-len(added) :] == added, cls
+        names = names[: -len(added)]
         if cls is op.Placed:
             # MOVED BY NAME (LODESTAR 2.8, build 3, item 8): the Timeline's item gained its two
             # (``ADDED_2_8_ITEMS``: ``manual``, ``dashed``) LAST, after 2.5's four; the compared
@@ -270,9 +298,11 @@ def test_added_2_5_is_the_four_new_fields_of_both_placed_items_after_2_4s() -> N
         *["done_part", "file", "manual"],
         *["parent", "pieces"],
     ]
-    assert [f.name for f in fields(oc.CompareRow)][-3:] == [
+    # lead note: ... and each side's ``pieces`` after it (LODESTAR 2.9, R-A193-6)
+    assert [f.name for f in fields(oc.CompareRow)][-5:] == [
         *["current_percent", "current_done_part"],
         "under",
+        *["prior_pieces", "current_pieces"],
     ]
 
 
@@ -458,28 +488,28 @@ SSI_WITNESSES = [
         (32400, 12474000, 144),
         None,
     ),
-    # 8499600 / 11523600 * 133 = 98.10 -> k 98: 98 / 133 = 0.736842 (51 % complete) BEFORE C'.
-    # C' (R-90, R-95): the drawn done point is 2024-11-01 + 98 d = 2025-02-07; S0's table
-    # (Large_Test_File.mpp) ends 6997's first segment 2024-11-01, strictly before it — no work
-    # 2024-11-04 .. 2025-01-03 (R-80) — so None: C' takes 0.736842 away.
+    # 8499600 / 11523600 * 133 = 98.10 -> k 98: 98 / 133 = 0.736842 (51 % complete).
+    # The drawn done point is 2024-11-01 + 98 d = 2025-02-07; S0's table (Large_Test_File.mpp)
+    # ends 6997's first segment 2024-11-01, strictly before it — no work 2024-11-04 .. 2025-01-03
+    # (R-80): the share is drawn on both pieces. lead note: None from C' (R-90) to LODESTAR 2.8.1.
     (
         "prior",
         6997,
         51.0,
         ("2024-11-01T08:00:00", "2025-03-14T17:00:00", "2025-02-07T17:00:00"),
         (8499600, 11523600, 133),
-        None,
+        0.736842,
     ),
-    # 23274000 / 84618000 * 979 = 269.27 -> k 269: 269 / 979 = 0.27477 BEFORE C'. C': the done
-    # point 2023-09-05 + 269 d = 2024-05-31; the table ends 4136's first segment 2023-12-01 (the
-    # next starts 2026-04-20), strictly before it -> None: C' takes 0.27477 away.
+    # 23274000 / 84618000 * 979 = 269.27 -> k 269: 269 / 979 = 0.27477. The done point
+    # 2023-09-05 + 269 d = 2024-05-31 lies IN a stop: the table ends 4136's first segment
+    # 2023-12-01 and the next starts 2026-04-20. lead note: None until LODESTAR 2.9.
     (
         "prior",
         4136,
         80.0,
         ("2023-09-05T08:00:00", "2026-05-11T17:00:00", "2024-05-31T17:00:00"),
         (23274000, 84618000, 979),
-        None,
+        0.27477,
     ),
     # R-95's UNSTOPPED witness for 6997, SPLIT: 34246800 / 40899600 * 473 = 396.06 -> k 396:
     # 396 / 473 = 0.837209 (95 % complete); the done point 2023-12-04 + 396 d = 2025-01-03, and
@@ -512,27 +542,27 @@ SSI_WITNESSES = [
         (32400, 12465240, 144),
         None,
     ),
-    # 8499600 / 11924700 * 138 = 98.36 -> k 98: 98 / 138 = 0.710145 BEFORE C'. C': the done point
+    # 8499600 / 11924700 * 138 = 98.36 -> k 98: 98 / 138 = 0.710145. The done point
     # 2024-11-01 + 98 d = 2025-02-07; S0's table (Large Test File Leveled.mpp) ends 6997's first
-    # segment 2024-11-01, strictly before it -> None: C' takes 0.710145 away.
+    # segment 2024-11-01, strictly before it. lead note: None until LODESTAR 2.9.
     (
         "current",
         6997,
         49.0,
         ("2024-11-01T08:00:00", "2025-03-19T08:25:00", "2025-02-07T17:00:00"),
         (8499600, 11924700, 138),
-        None,
+        0.710145,
     ),
-    # 23274000 / 84185280 * 974 = 269.27 -> k 269: 269 / 974 = 0.276181 BEFORE C'. C': the done
-    # point 2023-09-05 + 269 d = 2024-05-31; the table ends 4136's first segment 2023-12-01,
-    # strictly before it -> None: C' takes 0.276181 away.
+    # 23274000 / 84185280 * 974 = 269.27 -> k 269: 269 / 974 = 0.276181. The done point
+    # 2023-09-05 + 269 d = 2024-05-31 lies in the stop after 4136's first segment (2023-12-01).
+    # lead note: None until LODESTAR 2.9.
     (
         "current",
         4136,
         83.0,
         ("2023-09-05T08:00:00", "2026-05-06T16:48:00", "2024-05-31T17:00:00"),
         (23274000, 84185280, 974),
-        None,
+        0.276181,
     ),
     # R-95's UNSTOPPED witness for 6997, SPLIT: 34246800 / 41137320 * 476 = 396.27 -> k 396:
     # 396 / 476 = 0.831933 (95 %); the done point 2023-12-04 + 396 d = 2025-01-03 = the END of
@@ -575,15 +605,14 @@ def test_the_committed_file_s_witnesses(
     (:data:`~.onepager.PROGRESS_LEGEND`). The reader's dates are the printed ones; laid out alone
     the span ends at the test's own x.
 
-    C' (lead rulings R-90, R-95): 6997 and 4136 are drawn WITHOUT shading now — S0's table records
-    a stop before each one's drawn done point (``TABLE_STOPS``) — and 3951 (split, its stop
-    beginning AT its done point) and 4074 (not split) keep the hand-worked share, so the document
-    still has as many numeric witnesses as before. Each row's stop is read off the TABLE at the
-    test's own done point.
+    A split bar's shading (LODESTAR 2.9) ends where :func:`_shaded_to` reads it off S0's table:
+    6997's inside its second piece, 4136's at the end of its first (its done point lies in the
+    stop), 3951's at the end of its first (the stop begins there); 4074 is not split. Each row's
+    stop is read off the TABLE at the test's own done point. Lead note: 6997 and 4136 had no done
+    part from C' (R-90, R-95) to 2.8.1.
 
-    Red on the tree before L-15 (the unrounded share: 0.737582, 0.002597 ...) and before D2a;
-    the None rows on S1's tree (before C': 0.736842 ...); 3951 under C2A's "at or before"
-    mutant."""
+    Red on the tree before L-15 (the unrounded share: 0.737582, 0.002597 ...), before D2a, and
+    6997's and 4136's rows on 2.8.1's rule."""
     rel = SSI_PAIR[0 if side == "prior" else 1]
     printed, task = _reader_dates(rel, uid)
     assert printed == dates and task.percent == pct
@@ -600,8 +629,7 @@ def test_the_committed_file_s_witnesses(
         assert p.progress_x is None and p.progress is None
         assert "progress" not in _kinds(lay)
         return
-    x = _expected_x(lay, it.start, it.finish, part)
-    assert p.progress_x is not None and abs(p.progress_x - x) < 1e-9
+    _shading_ends_right(lay, p, it, part, rel)
     assert p.progress == pct
 
 
@@ -644,17 +672,16 @@ COMMITTED = [
         (86400, 115200, 2),
         1.0,
     ),
-    # 8499600 / 92894280 * 1075 = 98.36 -> k 98: 98 / 1075 = 0.091163 (52 % complete) BEFORE C'.
-    # C' (R-90, R-95): the done point 2024-11-01 + 98 d = 2025-02-07; S0's table (Large Test
-    # File2.mpp) ends 6997's first of three segments 2024-11-01, strictly before it -> None: C'
-    # takes 0.091163 away.
+    # 8499600 / 92894280 * 1075 = 98.36 -> k 98: 98 / 1075 = 0.091163 (52 % complete).
+    # The done point 2024-11-01 + 98 d = 2025-02-07 ENDS 6997's second of three segments; the first
+    # ended 2024-11-01. lead note: None until LODESTAR 2.9.
     (
         LTF2,
         6997,
         52.0,
         ("2024-11-01T08:00:00", "2027-10-12T11:58:00", "2025-02-07T17:00:00"),
         (8499600, 92894280, 1075),
-        None,
+        0.091163,
     ),
     # 32400 / 14171820 * 164 = 0.37 -> k 0: nothing.
     (
@@ -665,16 +692,16 @@ COMMITTED = [
         (32400, 14171820, 164),
         None,
     ),
-    # 23274000 / 141186960 * 1634 = 269.36 -> k 269: 269 / 1634 = 0.164627 BEFORE C'. C': the
-    # done point 2023-09-05 + 269 d = 2024-05-31; the table ends 4136's first segment 2023-12-01,
-    # strictly before it -> None: C' takes 0.164627 away.
+    # 23274000 / 141186960 * 1634 = 269.36 -> k 269: 269 / 1634 = 0.164627. The done point
+    # 2023-09-05 + 269 d = 2024-05-31 lies in the stop after 4136's first segment (2023-12-01).
+    # lead note: None until LODESTAR 2.9.
     (
         LTF2,
         4136,
         79.0,
         ("2023-09-05T08:00:00", "2028-02-25T10:36:00", "2024-05-31T17:00:00"),
         (23274000, 141186960, 1634),
-        None,
+        0.164627,
     ),
     # R-95's UNSTOPPED witnesses for 6997 and 4136 — Large Test File 2 has no unsplit task in
     # progress with a done day (C2A's probe: 0), so both are SPLIT, each stop beginning AT its done
@@ -716,16 +743,16 @@ def test_the_committed_24h_file_and_large_test_file_2_witnesses(
     UIDs 302 and 385 are 99 % with their Stop AT the Finish instant: the whole bar, ``progress_x``
     EXACTLY the bar's drawn right end — no done mark (it is ``progress_x < x1``) and no check
     (they are not complete). UID 389 (67 %) is 1.5 of its 2 drawn days — an exact half, rounded
-    up to the whole bar (L-15). Large Test File 2's UID 6997 is 52 % complete and was 98 of 1075
-    days shaded — the other side of the legend's case — until C' (lead rulings R-90, R-95): S0's
-    table records a stop before its drawn done point, and 4136's (``TABLE_STOPS``), so both draw
-    nothing now; 1468 and 3981, each split with its stop beginning AT its done point, keep the share
-    worked by hand. Each row's stop is read off the TABLE at the test's own done point.
+    up to the whole bar (L-15). Large Test File 2's UID 6997 is 52 % complete and 98 of 1075
+    days shaded — the other side of the legend's case: S0's table records a stop before its drawn
+    done point, and 4136's (``TABLE_STOPS``), so each is shaded on its pieces up to it; 1468 and
+    3981 are split with the stop beginning AT the done point. Each row's stop is read off the TABLE
+    at the test's own done point. Lead note: 6997 and 4136 drew nothing from C' to 2.8.1.
 
     Red under the mutant that keeps a ``0.0`` part (267 draws a zero-width span and a legend
     entry), under the float ``round()`` mutant (389: ``round(1.5)`` is 2 too — NOT its teeth;
-    the hand case is), and on the tree before L-15 and before D2a; the None rows on S1's tree
-    (before C'); 1468 and 3981 under C2A's "at or before" mutant."""
+    the hand case is), and on the tree before L-15 and before D2a; 6997's and 4136's rows on 2.8.1's
+    rule."""
     printed, task = _reader_dates(rel, uid)
     assert printed == dates and task.percent == pct
     assert _seconds(*dates) == seconds
@@ -744,8 +771,7 @@ def test_the_committed_24h_file_and_large_test_file_2_witnesses(
         assert p.progress_x == p.x1  # exactly: never re-derived
         assert p.done is False  # no check: 99 % is not complete
     else:
-        x = _expected_x(lay, it.start, it.finish, part)
-        assert p.progress_x is not None and abs(p.progress_x - x) < 1e-9
+        _shading_ends_right(lay, p, it, part, rel)
 
 
 def _whole_days(t: sr.SchedTask) -> int | None:
@@ -786,15 +812,13 @@ def test_only_non_summary_tasks_with_a_done_day_carry_a_done_part() -> None:
     never shaded, at any percent (A176's L-1: MS Project's Gantt Chart draws no progress on a
     summary).
 
-    C' (lead rulings R-90, R-95): of those, the tasks S0's table records a stop for before the
-    drawn done point — the start date plus the test's own whole days, the finish date for a
-    complete task — or withholds, carry NONE: 23 in each document, the set derived HERE from the
-    table and each task's own dates (``_table_stop``), never from ``unshaded_why`` or
-    ``_done_part``.
+    Of those, 23 in each document have a stop before the drawn done point — the start date plus the
+    test's own whole days, the finish date for a complete task — by S0's table and each task's own
+    dates (``_table_stop``); the table withholds none. They carry their done part like any other
+    (LODESTAR 2.9). Lead note: they carried NONE from C' (rulings R-90, R-95) to 2.8.1.
 
     Red under mutant 2 (summaries not excluded), under A176's mutant (``task.summary`` dropped from
-    the complete path: the 117 carry 1.0), and on the tree before D2a; on S1's tree (before C':
-    the 23 carry a done part)."""
+    the complete path: the 117 carry 1.0), on the tree before D2a, and on 2.8.1's rule (the 23)."""
     for rel, doc in zip(SSI_PAIR, _ssi_docs(), strict=True):
         tasks = {str(t.uid): t for t in _read(rel).tasks}
         items = {it.uid: it for it in doc.items}
@@ -810,14 +834,15 @@ def test_only_non_summary_tasks_with_a_done_day_carry_a_done_part() -> None:
             if _table_stop(rel, int(u), _census_done_point(tasks[u])) is not None
         }
         got = {u for u, it in items.items() if it.done_part is not None}
-        assert got == (want_progress | want_complete) - stopped
+        assert got == want_progress | want_complete
+        assert not so.MPXJ_W[TABLE[rel]].withheld
         counts = (len(with_stop), len(want_progress), len(want_complete))
         print(Path(rel).name, "with a Stop, done days >= 1, complete:", counts)
         print(Path(rel).name, "stopped before the done point:", sorted(stopped, key=int))
         assert counts == (108, 107, 609)
         assert len(stopped) == 23
-        assert all(items[u].done_part is None for u in stopped)
-        assert all(items[u].done_part == 1.0 for u in want_complete - stopped)
+        assert all(len(items[u].pieces) > 1 for u in stopped)
+        assert all(items[u].done_part == 1.0 for u in want_complete)
         summaries = [u for u in items if tasks[u].summary]
         in_progress = [u for u in summaries if 0 < tasks[u].percent < 100]
         complete = [u for u in summaries if tasks[u].percent >= 100]

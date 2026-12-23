@@ -1,13 +1,17 @@
-"""LODESTAR 2.5.0, C' (lead rulings R-80, R-84 (1), R-86, R-90): a bar whose recorded work STOPS
-before the point its shading would reach is drawn WITHOUT SHADING, and the studio PAGE — nothing
-that leaves it — says which drawn bars and why.
+"""A task whose recorded work STOPPED, and one whose records could not be read: what each one's done
+part is, and which drawn bars the studio PAGE — nothing that leaves it — names, and why.
 
-The rule (``web.lodestar_schedule.unshaded_why``, read by ``_done_part`` and by the page): a task
-a slide would shade is given NO done part when the reader WITHHELD its segments
-(``SchedTask.segments_withheld``), or when a segment other than the last ENDS on a date strictly
-before the DRAWN done point — the bar's start date plus the ``k`` whole days its shading reaches;
-the finish date for a complete task. A stop that begins at the done point or after it leaves
-today's answer, and so does every other task. The slide gets no new words (R-90 (2)).
+The rule since LODESTAR 2.9 (R-A193-5 to 9; ``web.lodestar_schedule.unshaded_why``, read by
+``_done_part`` and by the page): a stopped task keeps its done part, which the slide draws on the
+pieces the work was done in (``tests/reports/test_onepager_splits.py``), and the page has nothing to
+say of it. A task whose segments the reader WITHHELD (``SchedTask.segments_withheld``) is given NO
+done part, and is named.
+
+Lead note: LODESTAR 2.5.0 to 2.8.1 (C'; rulings R-80, R-84 (1), R-86, R-90) drew no stop, so a task
+with a segment other than the last ENDING before the DRAWN done point — the bar's start date plus
+the ``k`` whole days its shading reaches; the finish date for a complete task — was given no done
+part either, and the page named it. ``WANT_2_8_1`` keeps that rule's answers, asked with that
+version's rules put back.
 
 The oracles, none of them the module's output:
 
@@ -18,7 +22,7 @@ The oracles, none of them the module's output:
   task of the reference schedules stops; the file's own Start, Stop, Finish and percent say where
   its done point is (worked here in exact fractions, not by the module's integer arithmetic).
 
-Seen red on S1's tree (``_done_part`` before C2A) and under each mutant C2A's notes name.
+Seen red on 2.8.1's rule: 1, 4 and 12 without a done part, 3 bars named as stopped.
 """
 
 from __future__ import annotations
@@ -69,11 +73,9 @@ SENTINEL = "ZQXREMARKQZX<b>&\"'"
 UNDRAWN = ("ZQXUNDRAWNSTOPQZX", "ZQXUNDRAWNHELDQZX")
 #: A token in a DRAWN stopped task's name: on the slide (a positive control for every grep).
 DRAWN_TOKEN = "ZQXSTOPPEDDRAWNQZX"
-#: The page's words (R-90 (3), the default the operator may change at close-out).
-STOP_WORDS = (
-    "bars are drawn without shading: the file records that work on them stopped for a working "
-    "day or more before the Stop date. LODESTAR does not draw work stoppages yet."
-)
+#: The page's words (R-90 (3), the default the operator may change at close-out). Lead note: the
+#: sentence of the stopped bars ("... LODESTAR does not draw work stoppages yet.") went with
+#: LODESTAR 2.9, which draws them.
 UNREAD_WORDS = (
     "bars are drawn without shading: the file's records of the work on them could not be read."
 )
@@ -122,12 +124,8 @@ WHOLE = (_block(2, _at(3), _at(7, "17:00")), _block(1, _at(10), _at(21, "17:00")
 REVERSED = (_block(2, _at(7, "17:00"), _at(3)), _block(1, _at(17), _at(21, "17:00")))
 #: Work recorded a week past the task's Finish: WITHHELD too.
 OUTSIDE = (_block(2, _at(3), _at(7, "17:00")), _block(1, _at(24), _at(28, "17:00")))
-#: Nine weeks later (63 days): a task of May, 05-05 .. 05-23, stopped as STOPPED is.
+#: Nine weeks later (63 days): a task of May, 05-05 .. 05-23.
 LATE = 63
-STOPPED_LATE = (
-    _block(2, _at(3 + LATE), _at(7 + LATE, "17:00")),
-    _block(1, _at(17 + LATE), _at(21 + LATE, "17:00")),
-)
 
 #: The plan: Unique ID -> (name, percent, Stop, blocks, flagged). Every bar runs 2025-03-03 08:00
 #: .. 03-21 17:00: drawn over 18 calendar days, 441 hours long (18 days and 9 hours).
@@ -165,19 +163,16 @@ TODAY = {
     11: None,
     12: 0.277778,
 }
-#: The segments are 03-03 .. 03-07 and 03-17 .. 03-21, so the first ENDS 03-07: before the done
-#: point of 1 (03-12), 4 (03-21) and 12 (03-08) -> None; not before 2's (03-07: the stop begins
-#: there) nor 3's (03-05) -> today's. 5 and 10 are withheld -> None; 6 (no blocks) and 7 (a
-#: weekend hole, one segment) -> today's; 11 had nothing to lose.
-WANT = {**TODAY, 1: None, 4: None, 5: None, 10: None, 12: None}
+#: 5 and 10 are withheld -> None; every other task has its own answer, stopped (1 to 4, 12) or not
+#: (6, no blocks; 7, a weekend hole, one segment); 11 had nothing to lose.
+WANT = {**TODAY, 5: None, 10: None}
+#: ...as LODESTAR 2.5.0 to 2.8.1 answered. The segments are 03-03 .. 03-07 and 03-17 .. 03-21, so
+#: the first ENDS 03-07: before the done point of 1 (03-12), 4 (03-21) and 12 (03-08) -> None; not
+#: before 2's (03-07: the stop begins there) nor 3's (03-05).
+WANT_2_8_1 = {**WANT, 1: None, 4: None, 12: None}
 #: Why, for each DRAWN task that loses its shading (and for no other task).
-WHY = {
-    1: ls.STOPPED,
-    4: ls.STOPPED,
-    5: sr.SEGMENTS_REVERSED,
-    10: sr.SEGMENTS_OUTSIDE,
-    12: ls.STOPPED,
-}
+#: Lead note: 1, 4 and 12 were here too, as stopped before their done point.
+WHY = {5: sr.SEGMENTS_REVERSED, 10: sr.SEGMENTS_OUTSIDE}
 #: ...and the withheld task at 0 % (LODESTAR 2.9, R-A193-13): nothing to lose, but a solid bar now
 #: says the file records no stop, which cannot be said of it.
 IDLE = {11: sr.SEGMENTS_REVERSED}
@@ -253,13 +248,12 @@ def test_the_reader_gives_the_plan_the_segments_the_cases_rest_on() -> None:
     assert tasks[6].segments == tasks[7].segments == ()
 
 
-def test_a_bar_whose_work_stops_before_its_drawn_done_point_is_not_shaded() -> None:
-    """Each drawn task's done part is the hand-worked WANT: None where a stop lies before the
-    drawn done point (1, and 12, whose Stop's DATE is the segment's end but whose drawn done
-    point is a day later), a complete task included (4), and wherever the segments are
-    withheld (5, 10); today's answer where the stop begins at the done point (2) or after it
-    (3), where the file records no blocks (6) and where its only hole is a weekend (7). A
-    complete task keeps its check (4, 10). Red on S1's tree: there every TODAY is drawn."""
+# lead note: RENAMED (LODESTAR 2.9). Was:
+#     test_a_bar_whose_work_stops_before_its_drawn_done_point_is_not_shaded
+def test_a_stopped_bar_keeps_its_done_part_and_a_withheld_one_has_none() -> None:
+    """Each drawn task's done part is the hand-worked WANT: None wherever the segments are withheld
+    (5, 10), and the share of the bar everywhere else, wherever the work stopped. A complete task
+    keeps its check (4, 10). Red on 2.8.1's rule: 1, 4 and 12 have none."""
     doc = _derive(plan_xml())
     assert {int(it.uid): it.done_part for it in doc.items} == WANT
     assert {int(it.uid) for it in doc.items if op.item_done(it)} == {4, 10}
@@ -267,43 +261,51 @@ def test_a_bar_whose_work_stops_before_its_drawn_done_point_is_not_shaded() -> N
         assert op.shade_part(it.milestone, it.percent, it.done_part, True) == WANT[int(it.uid)]
 
 
+def test_with_the_rules_of_2_8_1_put_back_a_stop_before_the_done_point_unshades(
+    as_2_8_1: None,
+) -> None:
+    """The byte pins' own helper gives 2.8.1's answers, worked by hand — and no stop shows."""
+    doc = _derive(plan_xml())
+    assert {int(it.uid): it.done_part for it in doc.items} == WANT_2_8_1
+    lays = op.build_deck(doc.items, dt.date(2025, 3, 12), "T", derived=doc.derived).pages
+    assert [p.pieces for lay in lays for p in lay.items] == [None] * len(WANT)
+
+
 def test_the_one_helper_answers_why_for_the_slide_and_the_page_alike() -> None:
-    """``unshaded_why`` names exactly the tasks that lose their shading — drawn or not (8 and 9
-    are flagged off, so no slide draws them; the rule still holds of them) — and ``_done_part``
-    is None for each of them and today's for every other task."""
+    """``unshaded_why`` names exactly the tasks whose records could not be read — drawn or not (9
+    is flagged off, so no slide draws it; the rule still holds of it) — and ``_done_part`` is None
+    for each of them and its own answer for every other task."""
     tasks = {t.uid: t for t in sr.read_mspdi(plan_xml(), "plan.xml").tasks}
     why = {uid: ls.unshaded_why(t) for uid, t in tasks.items() if ls.unshaded_why(t)}
-    # lead note: 11 joined with LODESTAR 2.9 (WAS ``{**WHY, 8: …, 9: …}``), its done part unmoved
-    assert why == {**WHY, **IDLE, 8: ls.STOPPED, 9: sr.SEGMENTS_REVERSED}
+    # lead note: 11 joined with LODESTAR 2.9 (WAS ``{**WHY, 8: …, 9: …}``), its done part unmoved;
+    # 1, 4, 8 and 12 (stopped) left with it: a stop is drawn now
+    assert why == {**WHY, **IDLE, 9: sr.SEGMENTS_REVERSED}
     for uid, task in tasks.items():
         assert ls._done_part(task) == (None if uid in why else TODAY.get(uid, 0.5)), uid
 
 
 def test_a_schedule_with_no_stopped_task_keeps_every_done_part() -> None:
-    """With no work blocks, every task's done part is today's: C' moves nothing it cannot
-    name."""
+    """With no work blocks, nothing is withheld: every task has its own done part."""
     doc = _derive(plan_xml(QUIET))
     assert {int(it.uid): it.done_part for it in doc.items} == TODAY
 
 
-def test_an_in_progress_bar_shaded_to_its_whole_length_is_judged_at_its_finish_date() -> None:
-    """The in-progress bar whose shading rounds to EVERY drawn day (k = days): its done point is
-    its FINISH date, as a complete task's is — so a stop inside it unshades it like any other.
-    BY HAND: 99 %, Stop 03-21 17:00 = the Finish, 441 of 441 hours: k = floor(18 * 441 / 441 +
-    1/2) = 18 = the bar's 18 calendar days -> the whole bar, done point 03-21. Task 1 (STOPPED)
-    has a segment ending 03-07, before 03-21 -> None; task 2 (WHOLE: a weekend hole, one run of
-    work) -> today's 1.0.
+def test_an_in_progress_bar_shaded_to_its_whole_length_is_done_through_its_finish_date() -> None:
+    """The in-progress bar whose shading rounds to EVERY drawn day (k = days): its done part is the
+    whole bar, stopped or not. BY HAND: 99 %, Stop 03-21 17:00 = the Finish, 441 of 441 hours: k =
+    floor(18 * 441 / 441 + 1/2) = 18 = the bar's 18 calendar days.
 
-    Seen red (SPL-V1's surviving mutant C2A-MY, SPL-FIX1): that bar's done point taken as its
-    START date (03-03, before every segment's end) — task 1 then keeps its whole shading."""
+    Lead note: a stopped one (1) had none until LODESTAR 2.9 (its first segment ends 03-07, before
+    03-21); with 2.8.1's rules put back it has none again."""
     whole = {
         1: ("Whole bar, stopped", 99, _at(21, "17:00"), STOPPED, True),
         2: ("Whole bar, one run", 99, _at(21, "17:00"), WHOLE, True),
     }
     doc = _derive(plan_xml(whole))
-    assert {int(it.uid): it.done_part for it in doc.items} == {1: None, 2: 1.0}
+    assert {int(it.uid): it.done_part for it in doc.items} == {1: 1.0, 2: 1.0}
+    assert [len(it.pieces) for it in doc.items] == [2, 0]
     tasks = {t.uid: t for t in sr.read_mspdi(plan_xml(whole), "plan.xml").tasks}
-    assert ls.unshaded_why(tasks[1]) == ls.STOPPED and ls.unshaded_why(tasks[2]) == ""
+    assert ls.unshaded_why(tasks[1]) == ls.unshaded_why(tasks[2]) == ""
 
 
 # --- the reference schedules, against MPXJ's table --------------------------------------------
@@ -338,21 +340,19 @@ def _done_point(task: sr.SchedTask) -> dt.date | None:
     return task.start.date() + dt.timedelta(days=min(k, days))
 
 
-def _table_why(entry: so.OracleFile, task: sr.SchedTask) -> bool:
-    """Whether MPXJ's table leaves ``task`` unshaded: withheld, or a segment other than the last
-    ENDS on a date strictly before the drawn done point."""
+def _stopped_before_done(entry: so.OracleFile, task: sr.SchedTask) -> bool:
+    """Whether MPXJ's table ENDS a segment of ``task``, other than the last, on a date strictly
+    before the drawn done point: its shading then lies on more than one piece."""
     done = _done_point(task)
-    if done is None:
+    if done is None or task.uid in entry.withheld:
         return False
-    if task.uid in entry.withheld:
-        return True
     ends = [
         dt.date.fromisoformat(seg.split("/")[1][:10]) for seg in entry.segments.get(task.uid, ())
     ]
     return any(end < done for end in ends[:-1])
 
 
-#: table -> the Unique IDs that must be among the bars a reference schedule draws unshaded
+#: table -> the Unique IDs that must be among the bars whose shading crosses a stop
 _WITNESSES = {so.TWIN: SHOWN, LTF: (3948,), HARD2: (187,)}
 
 
@@ -361,51 +361,73 @@ _WITNESSES = {so.TWIN: SHOWN, LTF: (3948,), HARD2: (187,)}
     [(TWIN_XML, so.TWIN), (LTF_XML, LTF), (HARD2_XML, HARD2)],
     ids=["twin", "large-test-file", "hard-file-updated2"],
 )
-def test_a_reference_schedules_unshaded_bars_are_the_tables(path: Path, table: str) -> None:
+def test_a_reference_schedules_done_parts_are_the_done_points_but_where_the_table_withholds(
+    path: Path, table: str
+) -> None:
     """On the committed conversions of three reference ``.mpp`` files, every task flagged to be
-    drawn: a task loses its shading EXACTLY where MPXJ's table puts a stop before its drawn
-    done point (or withholds it) — the operator's four bars among them on the twin, 3948 on
-    ``Large Test File``, 187 on ``Hard_File_updated2`` (complete; its one-day stop at 08:00 to
-    17:00 of a Wednesday, R-99) — and every other task keeps a done part that is the done point's
-    own ``k / days``.
+    drawn: a task has no shading EXACTLY where MPXJ's table withholds it (or nothing is done) —
+    and every other one's done part is the done point's own ``k / days``, those among them whose
+    work stopped before it: the operator's four bars on the twin, 3948 on ``Large Test File``, 187
+    on ``Hard_File_updated2`` (complete; its one-day stop at 08:00 to 17:00 of a Wednesday, R-99).
 
-    Seen red (SPL-FIX1, successor; the hard-file case): the reader's boundary rule removed (the
-    first verifier's F1: only the dates strictly between a pause's ends counted) — 187 then keeps
-    its whole shading while the regenerated table puts a stop inside it."""
+    Lead note: until LODESTAR 2.9 those stopped ones had none (the test was
+    ``..._unshaded_bars_are_the_tables``); WHERE each is shaded is ``test_onepager_splits.py``'s."""
     schedule = _read(path)
     doc = ls.document(
         schedule, sr.FieldMapping(lane="std:Name", include="std:Active"), source="x", digest="d"
     )
     tasks = {str(t.uid): t for t in schedule.tasks}
-    lost = []
+    withheld, stopped = [], []
     for it in doc.items:
         task = tasks[it.uid]
-        if _table_why(so.MPXJ_W[table], task):
-            lost.append(task.uid)
-            assert it.done_part is None, task.uid
-            continue
         done = _done_point(task)
-        if done is None:
+        if done is None or task.uid in so.MPXJ_W[table].withheld:
+            withheld += [task.uid] if done is not None else []
             assert it.done_part is None, task.uid
             continue
         assert task.start is not None and task.finish is not None
         days = (task.finish.date() - task.start.date()).days
         k = (done - task.start.date()).days
         assert it.done_part == (1.0 if k >= days else round(k / days, 6)), task.uid
-    assert set(_WITNESSES[table]) <= set(lost), lost
-    print(table, "unshaded:", sorted(lost))
+        if _stopped_before_done(so.MPXJ_W[table], task):
+            assert len(it.pieces) > 1, task.uid
+            stopped.append(task.uid)
+    assert set(_WITNESSES[table]) <= set(stopped), stopped
+    assert withheld == ([210] if table == HARD2 else []), withheld
+    print(table, "stopped before their done point:", sorted(stopped))
 
 
-def test_the_operator_s_bar_6997_is_shaded_no_more_across_nine_weeks_with_no_work() -> None:
+def test_the_operator_s_bar_6997_is_shaded_to_its_stop_and_not_across_nine_weeks_with_no_work() -> (
+    None
+):
     """R-80's witness, by hand: 6997 runs 2024-11-01 08:00 .. 2025-03-14 17:00, 133 calendar
     days; its Stop 2025-02-07 17:00 is 98 days 9 hours in, of 133 days 9 hours: 133 * 2361 /
-    3201 = 98.1 -> k = 98, so it was shaded 98/133 = 0.736842 to 2025-02-07 — across
-    2024-11-04 .. 2025-01-03, where the file records no work (its first segment ENDS
-    2024-11-01). Its done part is None now."""
+    3201 = 98.1 -> k = 98: 98/133 = 0.736842, to 2025-02-07. The file records no work 2024-11-04
+    .. 2025-01-03, and the slide shades none of it: its first piece whole, then 2025-01-06 .. 02-07.
+
+    Lead note: LODESTAR 2.5.0 to 2.8.1 gave it no done part (the ruling: no gap was drawn)."""
     (task,) = [t for t in _read(TWIN_XML).tasks if t.uid == 6997]
     assert task.segments[0][1].date() == dt.date(2024, 11, 1)
     assert _done_point(task) == dt.date(2025, 2, 7)
-    assert ls._done_part(task) is None and ls.unshaded_why(task) == ls.STOPPED
+    assert ls._done_part(task) == 0.736842 and ls.unshaded_why(task) == ""
+    doc = ls.document(
+        _read(TWIN_XML),
+        sr.FieldMapping(lane="std:Name", include="std:Active"),
+        source="x",
+        digest="d",
+    )
+    items = [i for i in doc.items if i.uid == "6997"]
+    (lay,) = op.build_deck(items, dt.date(2025, 2, 7), "T", derived=doc.derived).pages
+    (p,) = lay.items
+    t0, t1 = dt.date.fromisoformat(lay.t0), dt.date.fromisoformat(lay.t1)
+
+    def day(x: float) -> float:
+        return (x - lay.x0) / (lay.x1 - lay.x0) * (t1 - t0).days
+
+    assert p.shaded[0] == p.pieces[0] and len(p.shaded) == 2
+    assert day(p.pieces[0][0]) == pytest.approx((dt.date(2024, 11, 1) - t0).days)
+    assert day(p.shaded[1][0]) == pytest.approx((dt.date(2025, 1, 6) - t0).days)
+    assert day(p.shaded[1][1]) == pytest.approx((dt.date(2025, 2, 7) - t0).days)
 
 
 #: S0's table entry of the CURRENT document the SSI slides of the export tests shade
@@ -433,13 +455,18 @@ def test_the_ssi_slides_paint_no_done_part_and_no_done_mark_on_3849_and_3858(
     ``Done mark:`` shape, in the PPTX and in the PDF, because S0's table ends a segment of each
     strictly before its drawn done point (``SSI_STOPPED``, by hand). 6673 and 7199, which the
     table does not split, keep both shapes (so the search can see one). Red on S1's tree (before
-    C'), where both carry a span and a mark."""
+    C'), where both carry a span and a mark.
+
+    LEAD NOTE FOR BUILDER 3b: the LAYOUT of LODESTAR 2.9 shades both on their pieces (asserted
+    below) and the painters do not draw that yet. When they do, both carry their shapes too, on
+    the pieces alone, and this test must say so."""
     for uid, end in SSI_STOPPED.items():
         first_end = so.MPXJ_W[LEVELED].segments[int(uid)][0].split("/")[1]
         assert first_end[:10] == end and dt.date.fromisoformat(end) < dt.date(2025, 2, 7)
     assert not {int(u) for u in SSI_SHADED} & set(so.MPXJ_W[LEVELED].segments)
     lay = (_ssi_t if case == "SSI-T" else _ssi_c)()
     drawn = [p for p in lay.items if p.x0 is not None]
+    assert all(p.shaded and p.progress_x is None for p in drawn if p.uid in SSI_STOPPED)
     names = {p.uid: p.name for p in drawn if p.uid in {*SSI_STOPPED, *SSI_SHADED}}
     assert set(names) == {*SSI_STOPPED, *SSI_SHADED}
     assert all(sum(p.name == n for p in drawn) == 1 for n in names.values())  # each name once
@@ -458,9 +485,10 @@ def test_the_ssi_slides_paint_no_done_part_and_no_done_mark_on_3849_and_3858(
 # --- the Compare slide, the record, the page, the exports and a restore -----------------------
 
 
-def test_the_compare_slide_does_not_shade_a_stopped_current_bar() -> None:
-    """The Compare slide shades the CURRENT bar by the current document's done part: a stopped
-    or withheld task is not shaded there either; the others are as on the Timeline."""
+# lead note: RENAMED (LODESTAR 2.9). Was: ..._does_not_shade_a_stopped_current_bar
+def test_the_compare_slide_shades_the_current_bar_by_its_done_part() -> None:
+    """The Compare slide shades the CURRENT bar by the current document's done part: a withheld
+    task is not shaded there either; the others are as on the Timeline."""
     doc = _derive(plan_xml())
     pair = oc.compare_onepager_docs(_derive(plan_xml(QUIET)), doc)
     assert {int(r.uid): oc.current_part(r, True) for r in pair.rows if r.uid} == WANT
@@ -503,12 +531,12 @@ def _members(blob: bytes) -> bytes:
 
 
 def test_the_timeline_page_names_the_drawn_bars_and_nothing_leaves_it() -> None:
-    """Through the real routes. The Timeline page says, once: three bars stopped (1, 4, 12) and
-    two whose records could not be read (5, 10), each by Unique ID and name — the five marks
-    arrive as TEXT — and names no other: not a bar shaded as today, not one with nothing to
-    lose (11), never a task that is not drawn (8, 9). The unselected field reaches nothing.
-    The deck draws a done part on the shaded bars only and none of the notice's words reach any
-    export (each member, each PDF stream inflated); a restore of that deck (no schedule) draws
+    """Through the real routes. The Timeline page says, once: two bars whose records could not be
+    read (5, 10), each by Unique ID and name — the five marks arrive as TEXT — and names no
+    other: not a stopped bar, which the slide draws (1, 4, 12 — lead note: named until LODESTAR
+    2.9), not one with nothing to lose (11), never a task that is not drawn (8, 9). The
+    unselected field reaches nothing. None of the notice's words reach any export (each member,
+    each PDF stream inflated); a restore of that deck (no schedule) draws
     the same done parts and says nothing of them."""
     s = Server.start()
     try:
@@ -519,15 +547,12 @@ def test_the_timeline_page_names_the_drawn_bars_and_nothing_leaves_it() -> None:
         assert [int(it.uid) for it in live.items] == [1, 2, 3, 4, 5, 6, 7, 10, 11, 12]
         markup = s.page("timeline").text
         notice = _notice(markup)
-        assert f"3 {STOP_WORDS}" in html.unescape(notice), notice
         assert f"2 {UNREAD_WORDS}" in html.unescape(notice), notice
         assert _named(notice) == [
-            f"Unique ID 1 — {MARKS} {DRAWN_TOKEN} — work stopped before the Stop date",
-            "Unique ID 4 — Complete, stopped — work stopped before the Stop date",
-            "Unique ID 12 — Rounded past the stop — work stopped before the Stop date",
             f"Unique ID 5 — {MARKS} again — not read: {sr.SEGMENTS_REVERSED}",
             f"Unique ID 10 — Complete, withheld — not read: {sr.SEGMENTS_OUTSIDE}",
         ]
+        assert "work stop" not in notice.lower()
         assert "<b>'s" not in notice and html.escape(MARKS) in notice
         # LODESTAR 2.9: the withheld bar at 0 % in a notice of its own, never "without shading"
         idle = _notice(markup, "stops-unread")
@@ -553,7 +578,9 @@ def test_the_timeline_page_names_the_drawn_bars_and_nothing_leaves_it() -> None:
                 assert words.encode() not in text, (fmt, words)
             assert b"ZQXREMARKQZX" not in text and not [u for u in UNDRAWN if u.encode() in text]
         slide = zipfile.ZipFile(io.BytesIO(exports["pptx"])).read("ppt/slides/slide1.xml").decode()
-        assert slide.count('name="Done part: ') == 4  # 2, 3, 6 and 7: the bars still shaded
+        # lead note: was 4 (2, 3, 6 and 7). LODESTAR 2.9's layout shades a stopped bar (1, 2, 3, 4
+        # and 12) on its pieces, which no painter draws until builder 3b: then this count is 7
+        assert slide.count('name="Done part: ') == 2  # 6 and 7: no stop
         s.press("/onepager/clear", {})
         s.drop("export.pptx", exports["pptx"], kind="restore")
         back = s.state.onepager
@@ -582,7 +609,7 @@ def test_compare_names_the_current_schedule_s_bars_only(stopped: str) -> None:
             assert notice == ""
             return
         assert [n.split(" — ")[0] for n in _named(notice)] == [
-            f"Unique ID {uid}" for uid in (1, 4, 12, 5, 10)
+            f"Unique ID {uid}" for uid in (5, 10)
         ]
         compare = s.export("pptx", "compare")
         assert b"drawn without shading" not in _members(compare)
@@ -594,7 +621,7 @@ def test_the_page_lists_at_most_the_left_out_cap_and_counts_the_rest() -> None:
     """The notice lists at most ``LEFT_OUT_CAP`` bars, as the left-out list does, and counts the
     rest by reason — every drawn unshaded bar still counted in the sentence."""
     many = {
-        uid: (f"Stopped {uid}", 50, _at(12, "17:00"), STOPPED, True)
+        uid: (f"Unread {uid}", 50, _at(12, "17:00"), REVERSED, True)
         for uid in range(1, ls.LEFT_OUT_CAP + 4)
     }
     s = Server.start()
@@ -602,28 +629,29 @@ def test_the_page_lists_at_most_the_left_out_cap_and_counts_the_rest() -> None:
         s.drop("plan.xml", plan_xml(many))
         map_slot(s, "list")
         notice = _notice(s.page("timeline").text)
-        assert f"{ls.LEFT_OUT_CAP + 3} {STOP_WORDS}" in html.unescape(notice)
+        assert f"{ls.LEFT_OUT_CAP + 3} {UNREAD_WORDS}" in html.unescape(notice)
         named = _named(notice)
         assert len(named) == ls.LEFT_OUT_CAP + 1
-        assert named[-1] == "And more, by reason: 3 work stopped before the Stop date."
+        assert named[-1] == f"And more, by reason: 3 not read: {sr.SEGMENTS_REVERSED}."
     finally:
         s.close()
 
 
 def test_a_bar_a_date_window_leaves_off_the_slide_is_neither_named_nor_counted() -> None:
-    """A task of March and a task of May, both stopped: with no window both are drawn and both
-    named; with a window of March the May bar is not on the slide, and the page neither names
-    nor counts it."""
-    may = ("ZQXMAYSTOPQZX", 50, _at(12 + LATE, "17:00"), STOPPED_LATE, True)
+    """A task of March and a task of May, neither one's records read: with no window both are
+    drawn and both named; with a window of March the May bar is not on the slide, and the page
+    neither names nor counts it."""
+    back = (_block(2, _at(7 + LATE, "17:00"), _at(3 + LATE)),)
+    may = ("ZQXMAYSTOPQZX", 50, _at(12 + LATE, "17:00"), back, True)
     s = Server.start()
     try:
-        s.drop("plan.xml", plan_xml({1: PLAN[1], 13: may}, frozenset({13})))
+        s.drop("plan.xml", plan_xml({5: PLAN[5], 13: may}, frozenset({13})))
         map_slot(s, "list")
         both = _named(_notice(s.page("timeline").text))
-        assert [n.split(" — ")[0] for n in both] == ["Unique ID 1", "Unique ID 13"]
+        assert [n.split(" — ")[0] for n in both] == ["Unique ID 5", "Unique ID 13"]
         s.state.onepager_window = (dt.date(2025, 3, 1), dt.date(2025, 3, 31))
         notice = _notice(s.page("timeline").text)
-        assert [n.split(" — ")[0] for n in _named(notice)] == ["Unique ID 1"]
+        assert [n.split(" — ")[0] for n in _named(notice)] == ["Unique ID 5"]
         assert "ZQXMAYSTOPQZX" not in notice and "1 bar is drawn" in html.unescape(notice)
     finally:
         s.close()
@@ -633,14 +661,14 @@ def test_one_bar_is_one_bar() -> None:
     """The sentence's number agrees with its noun."""
     s = Server.start()
     try:
-        s.drop("plan.xml", plan_xml({1: PLAN[1], 2: PLAN[2]}))
+        s.drop("plan.xml", plan_xml({1: PLAN[1], 5: PLAN[5]}))
         map_slot(s, "list")
         notice = html.unescape(_notice(s.page("timeline").text))
         assert (
-            "1 bar is drawn without shading: the file records that work on it stopped for a "
-            "working day or more before the Stop date. LODESTAR does not draw work stoppages yet."
+            "1 bar is drawn without shading: the file's records of the work on it could not be "
+            "read."
         ) in notice
-        assert "could not be read" not in notice
+        assert "stop" not in notice.lower()
     finally:
         s.close()
 
@@ -670,7 +698,7 @@ def test_the_documents_carried_fields_do_not_change_beside_the_done_part() -> No
     """Beside the done parts, the document of the plan is the document of the same plan with no
     work blocks: no note, problem, row or item field is added for an unshaded bar (R-90 (2)).
     Lead note: but where its work stopped, since LODESTAR 2.9 — of the split tasks alone (never of
-    a withheld one), whether their shading is lost (1, 4, 12) or not (2, 3)."""
+    a withheld one)."""
     a, b = _derive(plan_xml()), _derive(plan_xml(QUIET))
     assert [int(it.uid) for it in a.items if it.pieces] == [1, 2, 3, 4, 12]
     assert not any(it.pieces for it in b.items)

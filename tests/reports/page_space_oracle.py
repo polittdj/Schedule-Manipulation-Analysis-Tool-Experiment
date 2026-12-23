@@ -187,6 +187,29 @@ The done part's shading is two shapes of its item (:data:`DONE_KINDS`), drawn ri
 a 1-pt ``done-mark`` ending at ``progress_x`` — inside their own bar, which is judged, so the
 overlap sweep skips them.
 
+WHERE A TASK'S WORK STOPPED (LODESTAR 2.9 — rulings R-A193-6 to 11 and 17 to 19). A split task's
+bar is its PIECES, with dots over each stop: the layout emits ``pieces``, ``dots``, ``shaded`` and
+``mark`` (and ``ghost_pieces``) as finished x runs. Each piece is modelled as a ``bar`` of its item,
+so every rule above holds of the pieces and not of the stops between them. These rules
+(:data:`SPLIT_FAULT_KINDS`) are written from the rulings, not from the layout:
+
+* ``split_field`` — the pieces run left to right with a stop of some width between every two (none
+  closes), from the bar's own left end to its own right end, save where a date window's edge cuts a
+  stop; the dots lie in the stops only, and no stop is bare: it shows dots, or the text that broke
+  them. No piece at all is a window wholly inside a stop.
+* ``split_text`` — a text on the bar's row (its label, a date, a tag) or its check stands wholly in
+  ONE piece, wholly in ONE stop, or off the bar, and never on a dot. One set in the inside ink is in
+  a piece; one in the outside ink is not. A date set in the stop a window's edge cuts stands
+  :data:`DATE_INSET` from that edge (``date_run_outside_bar``, as inside a piece).
+* ``split_shade`` — the finished runs, by the oracle's own done point (``done_part`` of the task's
+  days, half up): each begins where its piece does, none lies on a stop, a piece before the done
+  point is finished whole and one after it not at all; a 1-pt mark where the work done ends INSIDE a
+  piece, held to that piece, and none elsewhere. A piece no wider than :data:`PIECE_FLOOR` may have
+  been widened to it, so its edges are asked to that much. ``progress_x`` is empty on a split bar.
+
+What it cannot say: whether a piece stands at its DATES — no field carries them. The tests that
+read the schedule do.
+
 FIELDS THE LAYOUT MAY ADD (read with today's behaviour as the default, so the oracle judges the
 tree before and after the layout stage):
 
@@ -263,6 +286,8 @@ CAPTION_PT = 6.0
 LEGEND_SYM_W, LEGEND_SYM_H, LEGEND_SYM_DY, LEGEND_TEXT_DX = 10.0, 6.0, 2.5, 13.0
 #: Stroke widths: the data-date line, a slip / pull-in connector, a logic link's shaft.
 TODAY_W, MOVE_W, SHAFT_W = 1.0, 0.9, 0.8
+#: The dotted line over a stop (LODESTAR 2.9), on the bar's centre line.
+DOTS_W = 1.0
 #: The data-date marker's triangle (``dataDate`` in the painter): ``x - 3 .. x + 3`` along
 #: ``year_y0``, its apex 4 pt below.
 MARK_HALF, MARK_DEPTH = 3.0, 4.0
@@ -370,6 +395,16 @@ SLACK_LEGEND = re.compile("^DS: driving slack to (.+) \\(working days\\)$")
 #: A Compare row's status when only its ghost is drawn (the oracle reads the layout's word).
 REMOVED_STATUS = "removed"
 
+# ── a split bar (LODESTAR 2.9: the module docstring, WHERE A TASK'S WORK STOPPED) ──────────────
+
+SPLIT_FAULT_KINDS: tuple[str, ...] = (
+    "split_field",  # pieces out of order, touching, not at the bar's own ends, or dots on a piece
+    "split_text",  # a text or a check across the edge of a piece, or dots under one
+    "split_shade",  # a finished run on a stop, off its piece's start, or not ending at the Stop
+)
+#: The most a short piece is widened to: past this a piece stands exactly at its dates.
+PIECE_FLOOR = 3.0
+
 FAULT_KINDS: tuple[str, ...] = (
     "off_slide",  # a text's ink box leaves the slide
     "shape_off_slide",  # a bar, diamond, triangle, ghost, check or connector leaves the slide
@@ -399,6 +434,7 @@ FAULT_KINDS: tuple[str, ...] = (
     "caption_on_legend",  # the data-date caption lies on the legend's rule or on a legend symbol
     *DATE_FAULT_KINDS,  # a bar's two date runs (LODESTAR 2.4)
     *PROGRESS_FAULT_KINDS,  # the finished part and the slack run (LODESTAR 2.5)
+    *SPLIT_FAULT_KINDS,  # a split bar's pieces, dots, texts and shading (LODESTAR 2.9)
 )
 ADVISORY_KINDS: tuple[str, ...] = (
     "link_shaft_on_text",  # F5: a logic link's shaft passes behind a text
@@ -521,6 +557,8 @@ class Dated:
     start: str | None
     finish: str | None
     runs: tuple[DateRun, ...] = ()
+    #: a split bar's pieces (LODESTAR 2.9; ``None``: one solid bar)
+    pieces: tuple[tuple[float, float], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -546,6 +584,14 @@ class Shading:
     progress_x: float | None
     done_part: float | None
     slack: str
+    #: LODESTAR 2.9 — the CURRENT bar's pieces, dots, finished runs and mark as emitted
+    #: (``pieces`` ``None``: a solid bar), and the prior ghost's extent and pieces
+    pieces: tuple[tuple[float, float], ...] | None = None
+    dots: tuple[tuple[float, float], ...] = ()
+    shaded: tuple[tuple[float, float], ...] = ()
+    mark: tuple[float, float] | None = None
+    ghost: tuple[float, float] | None = None
+    ghost_pieces: tuple[tuple[float, float], ...] | None = None
 
 
 @dataclass
@@ -681,7 +727,8 @@ def _dated(
         elif current[1] is None:  # a REMOVED row: its ghost is its bar, its dates the prior's
             gx1 = _num(p, "ghost_x1", float(gx0))
             what, own, dates = "ghost bar", (min(gx0, gx1), max(gx0, gx1)), prior
-    return Dated(owner, name, label, what, own, _mdy(dates[0]), _mdy(dates[1]), runs)
+    pieces = _runs(p, "pieces") if what == "bar" else None
+    return Dated(owner, name, label, what, own, _mdy(dates[0]), _mdy(dates[1]), runs, pieces)
 
 
 def _opt(obj: Any, name: str) -> float | None:
@@ -710,7 +757,21 @@ def _shading(p: Any, owner: str, name: str, slack: str) -> Shading:
         _opt(p, "progress_x"),
         _opt(p, "done_part"),
         slack,
+        _runs(p, "pieces"),
+        _runs(p, "dots") or (),
+        _runs(p, "shaded") or (),
+        (_runs(p, "mark", one=True) or (None,))[0],
+        None if _opt(p, "ghost_x0") is None else (_num(p, "ghost_x0", 0), _num(p, "ghost_x1", 0)),
+        _runs(p, "ghost_pieces"),
     )
+
+
+def _runs(p: Any, key: str, *, one: bool = False) -> tuple[tuple[float, float], ...] | None:
+    """A field that lists x runs (``one``: that is a single run), ``None`` where it says none."""
+    got = _get(p, key)
+    if got is None:
+        return None
+    return tuple((float(a), float(b)) for a, b in ([got] if one else got))
 
 
 class _Builder:
@@ -876,8 +937,10 @@ def scene(
             if _get(p, "ghost_milestone"):
                 half = (_num(p, "ghost_ms", 0.0) or ms) / 2
                 b.glyph("ghost", owner, gx0 - half, y - half, gx0 + half, y + half, "diamond")
-            else:
-                b.glyph("ghost", owner, gx0, y - bar_h / 2, _num(p, "ghost_x1", gx0), y + bar_h / 2)
+            else:  # one outline, or one a piece (none where a window lies inside a stop)
+                was = _runs(p, "ghost_pieces")
+                for u, v in ((gx0, _num(p, "ghost_x1", gx0)),) if was is None else was:
+                    b.glyph("ghost", owner, u, y - bar_h / 2, v, y + bar_h / 2)
         ax0 = _get(p, "arrow_x0")
         if ax0 is not None:
             # the connector: a 0.9-pt line and, at its far end, a head as long as it is tall
@@ -894,7 +957,15 @@ def scene(
                 b.glyph(kind, owner, px0 - half, y - half, px0 + half, y + half, kind)
             else:
                 px1 = _num(p, "x1", px0)
-                b.glyph("bar", owner, px0, y - bar_h / 2, px1, y + bar_h / 2)
+                worked = _runs(p, "pieces")
+                for u, v in ((px0, px1),) if worked is None else worked:
+                    b.glyph("bar", owner, u, y - bar_h / 2, v, y + bar_h / 2)
+                for u, v in _runs(p, "dots") or ():
+                    b.glyph("dots", owner, u, y - DOTS_W / 2, v, y + DOTS_W / 2)
+                for u, v in _runs(p, "shaded") or ():
+                    b.glyph("done-span", owner, u, y - bar_h / 2, v, y + bar_h / 2)
+                for u, v in _runs(p, "mark", one=True) or ():
+                    b.glyph("done-mark", owner, u, y - bar_h / 2, v, y + bar_h / 2)
                 bar = (min(px0, px1), max(px0, px1))
                 # LODESTAR 2.5: its finished part, RIGHT AFTER the bar — so the bar stays the
                 # item's first shape wherever a rule names the first one it meets
@@ -1198,6 +1269,8 @@ def _sweep(sc: Scene, out: list[Fault], notes: list[Fault]) -> None:
                     out.append(Fault("date_run_on_glyph", text.owner, f"{detail} (its own)"))
             elif text.owner != shape.owner:
                 out.append(Fault("label_on_glyph", text.owner, detail))
+            elif shape.kind == "dots":
+                pass  # its own: _split_faults
             elif not (shape.kind == "bar" and text.owner in inside_of):
                 notes.append(Fault("label_on_own_glyph", text.owner, detail))
 
@@ -1340,7 +1413,7 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
             continue
         mine = of.get(owner, [])
         ghosts = [g for g in mine if g.kind == "ghost"]
-        body = [g for g in mine if g.kind in ITEM_KINDS]
+        body = [g for g in mine if g.kind in (*ITEM_KINDS, "dots")]  # a stop is its own bar's
         if not body and owner in sc.moved_to:  # beyond a window's edge: its connector's far end
             tail, tip = sc.moved_to[owner]
             em = boxes[0].pt if tip >= tail else -boxes[0].pt
@@ -1390,7 +1463,9 @@ def _whose_label_faults(sc: Scene, out: list[Fault]) -> None:
         level = [
             g
             for g in shapes
-            if (g.kind in (*ITEM_KINDS, "ghost") or (g.kind == "check" and g.owner != owner))
+            if (
+                g.kind in (*ITEM_KINDS, "ghost", "dots") or (g.kind == "check" and g.owner != owner)
+            )
             and min(y1, g.y1) - max(y0, g.y0) > EPS
         ]
         at = body if body[0].kind == "connector end" else [g for g in level if g in body]
@@ -1481,13 +1556,25 @@ def _date_faults(sc: Scene, expect: Expect | None, out: list[Fault], notes: list
                 continue
             edge, side = (d.bar[0], "left") if start else (d.bar[1], "right")
             said = []
-            if r.inside:
+            own = d.bar
+            if d.pieces and r.inside:  # wholly in the first or last PIECE — at the BAR's end: a
+                own = d.pieces[0] if start else d.pieces[-1]  # date further in reads as a piece's
+            # ... or the stop a date window's edge cuts: set as an OUTSIDE text, at that edge
+            in_stop = d.pieces is not None and not r.inside
+            in_stop = in_stop and (t.x0 >= edge - EPS if start else t.x1 <= edge + EPS)
+            if in_stop:
+                want = "start" if start else "end"
+                inset = t.x0 - edge if start else edge - t.x1
+                if abs(inset - DATE_INSET) > DATE_TOL:
+                    said.append(f"{inset:.2f} pt inside its {side} end, not {DATE_INSET:g}")
+                lo, hi = _widest(t, r.anchor, LABEL_FACES)
+            elif r.inside:
                 want = "start" if start else "end"
                 inset = t.x0 - edge if start else edge - t.x1
                 if abs(inset - DATE_INSET) > DATE_TOL:
                     said.append(f"{inset:.2f} pt inside its {side} end, not {DATE_INSET:g}")
                 lo, hi = _widest(t, r.anchor, INSIDE_FACES)
-                if lo < d.bar[0] - EPS or hi > d.bar[1] + EPS:
+                if lo < own[0] - EPS or hi > own[1] + EPS:
                     said.append(f"its ink x {lo:.1f}..{hi:.1f} passes the bar's other end")
             else:
                 want = "end" if start else "start"
@@ -1598,8 +1685,10 @@ def _progress_faults(sc: Scene, expect: Expect | None, out: list[Fault]) -> None
         px = s.progress_x
         # ── the fields, one against another ──
         said = []
-        if (s.progress is None) != (px is None):
-            said.append(f"progress {s.progress!r} with progress_x {px!r}")
+        if (s.progress is None) != (px is None and not s.shaded):
+            said.append(f"progress {s.progress!r} with progress_x {px!r}, shaded {s.shaded!r}")
+        if s.pieces is not None and px is not None:  # it would run across the stops
+            said.append(f"progress_x {px!r} on a split bar")
         if s.progress is not None and not 0 < s.progress <= 100:
             said.append(f"progress {s.progress!r} is not in (0, 100]")
         if s.done_part is not None and not 0 < s.done_part <= 1:
@@ -1616,7 +1705,7 @@ def _progress_faults(sc: Scene, expect: Expect | None, out: list[Fault]) -> None
         if said:
             out.append(Fault("progress_field", s.owner, f"{who}: {'; '.join(said)}"))
         # ── where the shading ends ──
-        want = _expected_x(sc, s)
+        want = None if s.pieces is not None else _expected_x(sc, s)  # a split: _split_faults
         if isinstance(want, str):
             out.append(Fault("progress_x", s.owner, f"{who}: {want}"))
         elif want is None or px is None:
@@ -1666,7 +1755,7 @@ def _progress_faults(sc: Scene, expect: Expect | None, out: list[Fault]) -> None
         detail = f"{len(targets)} runs read (target): {', '.join(targets)}"
         out.append(Fault("slack_text", "slide", detail))
     # ── the legend ──
-    shaded = any(s.progress_x is not None for s in sc.shading)
+    shaded = any(s.progress_x is not None or s.shaded for s in sc.shading)
     entries = [label for kind, label in sc.legend if kind == "progress"]
     if len(entries) != (1 if shaded else 0):
         detail = f"{len(entries)} 'progress' entr(ies), and {'a' if shaded else 'no'} shaded bar"
@@ -1683,6 +1772,120 @@ def _progress_faults(sc: Scene, expect: Expect | None, out: list[Fault]) -> None
                 f"{label!r} does not name the target (DS: driving slack to <name> (working days))"
             )
             out.append(Fault("slack_legend", "legend", detail))
+
+
+def _split_faults(sc: Scene, out: list[Fault]) -> None:
+    """A split bar (the module docstring, WHERE A TASK'S WORK STOPPED)."""
+    texts: dict[str, list[Box]] = {}
+    for t in sc.texts:
+        texts.setdefault(t.owner, []).append(t)
+    inside = {f"item:{i}" for i, _n, _l, _t, flag, _bar in sc.items if flag}
+    own_rows = {f"item:{i}" for i, _label, _lines in sc.wrapped}
+    dated = {(d.owner, r.role): r for d in sc.dated for r in d.runs}
+
+    def order(s: Shading, what: str, bar: tuple[float, float], runs: Any) -> None:
+        said = []
+        for (a, b), (c, _d) in pairwise(runs):
+            if c - b <= 0:
+                said.append(f"no stop between x {a:.2f}..{b:.2f} and {c:.2f}")
+        if any(b < a for a, b in runs) or (runs and not bar[0] <= runs[0][0] <= runs[-1][1]):
+            said.append("out of order")
+        # the bar's own ends are a piece's — unless a date window's edge cuts a stop there
+        for got, end, edge in ((0, bar[0], sc.chart[0]), (-1, bar[1], sc.chart[1])):
+            if runs and runs[got][got] != end and abs(end - edge) > EPS:
+                said.append(f"ends at x {runs[got][got]:.2f}, its bar at {end:.2f}")
+        if len(runs) < 2 and all(abs(a - b) > EPS for a, b in zip(bar, sc.chart, strict=True)):
+            said.append(f"{len(runs)} piece(s) of a bar no window cuts")
+        if said:
+            out.append(Fault("split_field", s.owner, f"{s.name!r} {what}: {'; '.join(said)}"))
+
+    for s in sc.shading:
+        if s.ghost is not None and s.ghost_pieces is not None:
+            order(s, "ghost", s.ghost, s.ghost_pieces)
+        if s.pieces is None:
+            if s.dots or s.shaded or s.mark:
+                out.append(Fault("split_field", s.owner, f"{s.name!r}: split fields, no pieces"))
+            continue
+        assert s.x0 is not None and s.x1 is not None
+        order(s, "bar", (s.x0, s.x1), s.pieces)
+        edges = [s.x0, *(x for piece in s.pieces for x in piece), s.x1]
+        stops = [(a, b) for a, b in zip(edges[::2], edges[1::2], strict=True) if b > a]
+        for a, b in s.dots:
+            if not any(u - 1e-6 <= a < b <= v + 1e-6 for u, v in stops):
+                out.append(Fault("split_field", s.owner, f"{s.name!r}: dots {a:.2f}..{b:.2f}"))
+        # ── its texts, each wholly in one piece, wholly in one stop, or off the bar ──
+        held: list[tuple[str, float, float, bool | None]] = []
+        for t in texts.get(s.owner, []):
+            if t.role == "label" and s.owner in own_rows:
+                continue
+            run = dated.get((s.owner, t.role))
+            in_piece = run.inside if run is not None else t.role == "label" and s.owner in inside
+            faces = INSIDE_FACES if in_piece else LABEL_FACES
+            lo, hi = (t.x0, t.x1)
+            if t.role != "badge" and t.face == om.SANS_400 and run is not None:
+                lo, hi = _widest(t, run.anchor, faces)
+            held.append((_show(t), lo, hi, None if t.role == "badge" else in_piece))
+        held += [
+            ("its check", g.x0, g.x1, None)
+            for g in sc.glyphs
+            if g.owner == s.owner and g.kind == "check"
+        ]
+        for what, lo, hi, in_piece in held:
+            if hi <= s.x0 + EPS or lo >= s.x1 - EPS:
+                if in_piece:
+                    out.append(Fault("split_text", s.owner, f"{what} is off its bar, set inside"))
+                continue
+            on = [p for p in s.pieces if p[0] - EPS <= lo and hi <= p[1] + EPS]
+            off = [p for p in stops if p[0] - EPS <= lo and hi <= p[1] + EPS]
+            if not (on or off) or (in_piece is not None and bool(on) != in_piece):
+                where = "in one piece" if on else "in one stop" if off else "across an edge"
+                detail = f"{what} x {lo:.1f}..{hi:.1f} stands {where}, inside ink {in_piece}"
+                out.append(Fault("split_text", s.owner, detail))
+            if any(min(hi, b) - max(lo, a) > EPS for a, b in s.dots):
+                out.append(Fault("split_text", s.owner, f"dots under {what}"))
+        for a, b in stops:  # a stop shows: dots, or the text that broke them
+            seen = [*s.dots, *((lo, hi) for _w, lo, hi, _i in held)]
+            if not any(min(b, v) - max(a, u) > 0 for u, v in seen):
+                out.append(Fault("split_field", s.owner, f"{s.name!r}: bare {a:.2f}..{b:.2f}"))
+        _split_shade(sc, s, out)
+
+
+def _split_shade(sc: Scene, s: Shading, out: list[Fault]) -> None:
+    """The finished runs of a split bar, by the oracle's own arithmetic: the done point is a whole
+    day of the task (``done_part`` of its days, half up), whose x the slide's own scale gives."""
+    start, finish, t0, t1 = _day(s.start), _day(s.finish), _day(sc.t0), _day(sc.t1)
+    assert s.pieces is not None
+    said = []
+    if s.done_part is None or None in (start, finish, t0, t1):
+        if s.shaded or s.mark:
+            said.append(f"shaded {s.shaded!r} with done_part {s.done_part!r}")
+    else:
+        assert start is not None and finish is not None and t0 is not None and t1 is not None
+        part = Decimal(repr(s.done_part))
+        k = (part * (finish - start).days).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+        whole = s.done_part >= 1
+        x = sc.chart[0] + ((start - t0).days + int(k)) / (t1 - t0).days * (
+            sc.chart[1] - sc.chart[0]
+        )
+        runs = {a: (a, b) for a, b in s.shaded}
+        if len(runs) != len(s.shaded):
+            said.append("two finished runs from one x")
+        inner = None
+        for a, b in s.pieces:
+            run = runs.pop(a, None)
+            slack = 1e-6 if b - a > PIECE_FLOOR + 1e-6 else PIECE_FLOOR + EPS
+            done = a if run is None else run[1]
+            want = b if whole else min(max(x, a), b)
+            if abs(done - want) > slack or done > b:
+                said.append(f"piece {a:.2f}..{b:.2f} is finished to {done:.2f}, not {want:.2f}")
+            if run is not None and run[1] < b - 1e-9:
+                inner = run
+        if runs:
+            said.append(f"a finished run at no piece's start: {sorted(runs)}")
+        if s.mark != (None if inner is None else (max(inner[0], inner[1] - DONE_MARK_W), inner[1])):
+            said.append(f"mark {s.mark!r}, the work done ends inside {inner!r}")
+    if said:
+        out.append(Fault("split_shade", s.owner, f"{s.name!r}: {'; '.join(said)}"))
 
 
 def _names_row(entry: str, lane: str, name: str) -> bool:
@@ -1829,6 +2032,7 @@ def judge(
     _whose_label_faults(sc, out)
     _date_faults(sc, expect, out, notes)
     _progress_faults(sc, expect, out)
+    _split_faults(sc, out)
     if expect is not None:
         _expect_faults(sc, expect, out)
     # the advisory report: links (flag F5), an inside label wider than its bar, short reserves
