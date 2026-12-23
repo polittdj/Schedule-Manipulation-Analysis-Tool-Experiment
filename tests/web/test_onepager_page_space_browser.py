@@ -392,6 +392,38 @@ def _population(kind: str) -> list[tuple[str, dict[str, Any], oracle.Expect]]:
     return out
 
 
+def _squeezed_alone(
+    browser: Any, served: tuple[str, SessionState], tmp: Path, kind: str, face: str, layout: Any
+) -> list[tuple[str, int, str]]:
+    """The texts of ONE slide the painter's backstop holds, on a page that painted no other list.
+
+    Lead note (LODESTAR 2.9). Chromium keeps a font per device size cut to 1/100 px and hands it to
+    every later text of that bucket, so what a text measures hangs on what was painted before it: at
+    1.225 px a unit a 3.4411-unit text of 45.013 units measures 45.179 once a 3.45-unit text was
+    drawn (measured in an empty page, 2026-12-23), 0.05 over its cell. So the walk under
+    named 25 names on two slides, by 0.1 %, at sizes no deck draws (3.44 and 4.07 pt). Asked again
+    alone, a text that is truly too wide is still named: the mutation twin under."""
+    page, _layout, errors = _open(browser, served, _case(kind, "operator"), tmp)
+    if FACES[face]:
+        page.add_style_tag(content=FACES[face])
+    page.evaluate(_PAINT, [layout, kind == "compare"])
+    held = _measure(page, layout).squeezed
+    page.close()
+    assert errors == []
+    return held
+
+
+def test_mutation_a_name_one_percent_over_its_cell_is_squeezed_on_a_page_of_its_own(
+    browser: Any, served: tuple[str, SessionState], tmp_path: Path
+) -> None:
+    layout = json.loads(json.dumps(compare_layout_json(pop.build(pop.compare_cases()[269])[0])))
+    assert layout["label_pt"] < 4
+    assert _squeezed_alone(browser, served, tmp_path, "compare", "arial", layout) == []
+    for item in layout["items"]:
+        item["label_w"] *= 0.99
+    assert len(_squeezed_alone(browser, served, tmp_path, "compare", "arial", layout)) > 10
+
+
 @pytest.mark.parametrize("face", list(FACES))
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
 def test_no_painted_slide_of_the_population_has_a_fault_or_needs_the_squeeze(
@@ -411,7 +443,9 @@ def test_no_painted_slide_of_the_population_has_a_fault_or_needs_the_squeeze(
         painted = _measure(page, layout)
         texts += len(painted.placed)
         faults += [f"{ident}: {line}" for line in _report(painted, expect)]
-        squeezed += [f"{ident}: {role}:{n} {text!r}" for role, n, text in painted.squeezed]
+        if painted.squeezed:  # ... on this page, after every slide before it: asked again alone
+            held = _squeezed_alone(browser, served, tmp_path, kind, face, layout)
+            squeezed += [f"{ident}: {role}:{n} {text!r}" for role, n, text in held]
     page.close()
     assert errors == []
     assert texts > 20_000, texts  # a population that painted nothing proves nothing
@@ -519,11 +553,12 @@ def test_every_slide_of_every_deck_of_the_population_is_painted_through_the_page
     assert errors == []
     assert (decks, slides) == (
         # lead note: 44 and 64 decks, 96 and 139 slides until LODESTAR 2.9's taller lists
-        {"timeline": 56, "compare": 72},
-        {"timeline": 120, "compare": 161},
+        {"timeline": 56, "compare": 71},
+        {"timeline": 120, "compare": 159},
     ), (decks, slides)
     assert texts > 15_000, texts
-    assert namesakes == 23, namesakes  # decks holding two rows with one swimlane and one name
+    # (lead note: 23 until LODESTAR 2.9, of fewer decks)
+    assert namesakes == 29, namesakes  # decks holding two rows with one swimlane and one name
     assert faults == [], f"{len(faults)} fault(s), e.g. {faults[:5]}"
     assert squeezed == [], f"{len(squeezed)} text(s) held only by the backstop: {squeezed[:5]}"
 

@@ -880,7 +880,8 @@ def test_every_page_of_every_deck_of_the_population_is_painted_by_lodestar(brows
             if pps._union(blob) != want:
                 faults.append(f"{case.ident}: the deck's rows are not the case's, each once")
     print(f"C4: {len(decks)} decks, {slides} slides, {texts} texts measured")
-    assert slides == 254, slides  # the builder's first green run at H6: 117 decks, 254 slides
+    # lead note: 254 slides of 117 decks at H6; LODESTAR 2.9's lists are taller
+    assert slides == 304, slides
     assert texts > 15_000, texts
     assert faults == [], f"{len(faults)} fault(s), e.g. {faults[:5]}"
     assert squeezed == [], f"{len(squeezed)} text(s) held only by the backstop: {squeezed[:5]}"
