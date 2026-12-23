@@ -366,10 +366,10 @@ def _tone(layout: dict[str, Any], p: dict[str, Any]) -> str:
 
 def _place_is_not_colour(layout: dict[str, Any], p: dict[str, Any]) -> bool:
     """A shaded bar whose swimlane's PLACE on the slide and COLOUR name different hues — the
-    items that tell a span toned by its swimlane's colour from one toned by its place."""
-    return (
-        p.get("progress_x") is not None and p["lane"] % 6 != layout["lanes"][p["lane"]]["color"] % 6
-    )
+    items that tell a span toned by its swimlane's colour from one toned by its place. (Lead note:
+    ten hues, WAS six, since 2.8; and a split bar's shading counts, since 2.9.)"""
+    shaded = p.get("progress_x") is not None or bool(p.get("shaded"))
+    return shaded and p["lane"] % 10 != layout["lanes"][p["lane"]]["color"] % 10
 
 
 def _schedule_slide(ident: str) -> tuple[dict[str, Any], oracle.Expect]:
