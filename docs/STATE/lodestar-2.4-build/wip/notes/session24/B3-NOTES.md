@@ -43,3 +43,8 @@
 - **Speed.** At the record's cap: one task of 5,000 pieces 0.17 s; 100 tasks of 50 pieces 3.8 s (0.4 s with none); JSON 0.5 MB. Large_Test_File2's 100: 1.8 s.
 - **Not covered.** A bar with fewer days than stops (no real file) shares its 3 pt out equally. A one-day piece between two stops of under 1 pt has no width and shows nothing: seen on no real file (the smallest piece drawn is 1.22 pt).
   A name that a slide's own row cannot hold under a low connector: as above.
+- **Byte check, final source:** 1,015 cases, 5,075 cells, 0 differ from `efa90cea` with 2.8.1's rules put back. Plants on the two cases that hold split tasks (t3, c3): the pieces left in move the PowerPoint, the PDF and the layout; the done
+  parts left in move the workbook and the record too.
+- **Gates (3a).** The 186 modules that name the One-Pager or LODESTAR, a module at a time, four side by side, from a frozen copy; then the 22 the later commits touch or that had been red, on the final source. Red at the end: this
+  container's four known ones only (2 `pdfdetach`, 2 `test_onepager_caption_browser`). `test_lodestar_progress_page.py` had two time-outs under load (the verifier ran beside it) and passes on the second run. Python 3.10 and PowerPoint: UNVERIFIED.
+- **Looked at** with a throwaway drawing of the layout (not a painter): the operator's 18 on L, whole and January to March 2025, and Compare L to L2. No text over an edge; 5543's stop reads as a notch of three dots at 2.1 pt a day.
