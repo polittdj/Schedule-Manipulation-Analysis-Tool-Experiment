@@ -32,7 +32,7 @@ for i,c in enumerate(pop.deck_cases()):
     if i%n!=k: continue
     page=c.kind if c.kind=="compare" else "timeline"; st=pop.session(c); types.add(type(st).__module__); t=pop.today(c)
     r[c.ident],d=ex(st,page,t)
-    if (i//n)%3==0 and d:
+    if i%3==0 and d:  # the same cases whatever the shards
         st=pop.session(c); L=d.pages[0].lanes; key=[op.colour_key(L[0].name),op.colour_key(L[-1].name)]
         st.onepager_lane_colours=tuple(sorted({key[0]:6,key[1]:4}.items())); st.onepager_lane_grounds=tuple(sorted({key[0]:"White",key[1]:"Grey"}.items()))
         if page=="timeline": st.onepager_manual=(sp.hand_item("m1",L[0].name,"By hand","task",t,t+dt.timedelta(days=30)),)

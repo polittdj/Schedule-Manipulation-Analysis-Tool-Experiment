@@ -2219,31 +2219,20 @@ def _compare(
             return out, len(row_end)
 
         cache: dict[tuple[float, float, float], dict[int, int]] = {}
-        # a deck's page: each swimlane part's rows kept across the trials
-        parts = (
-            {}
-            if pick is None
-            else {
-                li: tuple(u for u in pick.units if units[u].lane == d) for li, d in enumerate(index)
-            }
-        )
+        # each swimlane part's rows kept across the trials (the same items pack the same rows at
+        # the same sizes, whatever else the page holds)
+        parts = {li: tuple(by_lane[li]) for li in range(n_lanes)}
 
         def rows_at(gutter: float, label_pt: float, row_h: float) -> dict[int, int]:
             at = (gutter, label_pt, row_h)
             if at not in cache:
-                x0 = gutter + CHART_GAP
-                if pick is None:
-                    cache[at] = {
-                        li: pack(by_lane[li], label_pt, row_h, x0)[1] for li in range(n_lanes)
-                    }
-                else:
-                    got: dict[int, int] = {}
-                    for li in range(n_lanes):
-                        part = (parts[li], gutter, label_pt, row_h, per_row)
-                        if part not in lane_cache:
-                            lane_cache[part] = pack(by_lane[li], label_pt, row_h, x0)[1]
-                        got[li] = lane_cache[part]
-                    cache[at] = got
+                got: dict[int, int] = {}
+                for li, items in parts.items():
+                    part = (items, gutter, label_pt, row_h, per_row)
+                    if part not in lane_cache:
+                        lane_cache[part] = pack(items, label_pt, row_h, gutter + CHART_GAP)[1]
+                    got[li] = lane_cache[part]
+                cache[at] = got
             return cache[at]
 
         return _Scene(
