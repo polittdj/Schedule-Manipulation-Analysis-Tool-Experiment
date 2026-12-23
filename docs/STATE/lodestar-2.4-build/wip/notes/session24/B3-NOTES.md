@@ -76,3 +76,11 @@
 - **At the cap:** one task of 5,000 pieces: layout 0.2 s, PowerPoint 0.3 s (0.5 MB), PDF 0.7 s.
 - **Gates (3b).** The 186 modules that name the One-Pager or LODESTAR, a module at a time, four side by side, from a frozen copy of the first full source; then, on the final source, the 73 that the build touches or that read its exports, oracles
   or painted page. Red at the end: this container's known ones only (2 `pdfdetach`, 2 `test_onepager_caption_browser`; the latter ran in the first round). Python 3.10, PowerPoint and Edge: UNVERIFIED.
+
+## 3c (the words)
+- Written: `lodestar/README.md` (intro, "A list too long", "Restore a slide", "What changed in 2.9.0" with "Opening a 2.x export", "Limits of 2.9"), `docs/USER-GUIDE.md` (12c and the LODESTAR history), `docs/DESIGN-SYSTEM.md` 7c (splits),
+  `schedule_read.py`'s docstring (the sentence that still said a stopped bar is left unshaded). Not VERSION, not the ADR. The README's last line still says Version 2.8.1.
+- Checked by running: order and a summary above its tasks; two a row at 46 to 300 tasks, one a row at 18 and 30; a zero-width stop one day wide; a window inside a stop (dots, hover dates, legend); Compare "unchanged" and a REMOVED row's
+  outline in pieces; 2.8.1 (`git show efa90cea:lodestar/LODESTAR.pyz`) refuses a split Timeline's PowerPoint by name; 2.9 restores 2.8.1's with the "may not say where work stopped" notice; the record-lost sentence.
+- Measured: 60 made-up lists of 10 to 199 tasks in 1 to 6 swimlanes: 19 take more slides than in 2.8.1, 0 fewer (95 slides against 75); of the 41 with the same count, 34 have smaller type, 1 larger.
+- Disclosed as limits, both live (VERIFY-A193-opus1 V1-1 and V1-7): a restored withheld bar beside a split task is not named; a restored PRIOR beside a live CURRENT with stops draws whole, unsaid. If either is fixed, take its sentence out.

@@ -337,7 +337,22 @@ where the done part ends; the shade is a TOKEN per hue and view — `--lane-N-do
 hue mixed 35 % per channel toward white when its contrast ink (`--lane-N-ink` / `--viz-N-contrast`)
 is darker than the bar, else toward black, rounded half-up in integers
 (`(13 * hue + 7 * pole + 10) // 20`), so the inside ink keeps 4.5:1 on the shade too;
-`tests/web/test_onepager_bar_ink.py` recomputes every one per hue and view.
+`tests/web/test_onepager_bar_ink.py` recomputes every one per hue and view. On a split bar (below)
+it is shaded on the pieces only.
+
+**A stop in a task's work is a gap with a dotted line (LODESTAR 2.9; the operator, 2026-12-23).** A
+schedule's task whose work stopped for a whole working day or more is drawn as its pieces, each a
+rounded box, joined by a dotted line in the muted ink; the task's own start and finish never move, a
+stop with no width on the day grid is one day wide, and a piece under 3 pt is widened to 3 pt
+(the floor every bar has) into the wider gap beside it, every gap keeping at least 1 pt or half its
+true width. One geometry function (`reports/onepager_splits.py`) makes the lists the layout carries
+(`pieces`, `dots`, `shaded`, `mark`, and on Compare `ghost_pieces`); no painter computes a date.
+`pieces` absent is a solid bar, `pieces` empty (a date window inside a stop) is the dots alone. The
+done part is shaded on the pieces, and the 1-pt mark stands only strictly inside one. A text stands
+whole on a piece, beside the bar or whole in a stop (the dots broken around it, at least one dot each
+side), never across an edge. A PowerPoint task stays ONE shape (`Activity: …`), its dots a separate
+shape under it (`Work stopped: …`). The legend's "Dotted: work stopped" stands only on a slide that
+shows a stop. On Compare the PRIOR outline is drawn in its own pieces, without dots.
 
 **A table that is the record gets its own panel, not a tooltip (ADR-0545).** The Compare page's
 **Change log** — one row per item that is not plainly unchanged — is a §3 table panel (head, a

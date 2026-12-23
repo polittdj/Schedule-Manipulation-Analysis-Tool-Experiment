@@ -10,7 +10,8 @@ same slides, built from native, editable shapes. It has two pages:
   set **whole** (never shortened — a long name wraps, and the name column widens when it must), a
   bar per activity with its name, its **start date at the bar's left end and its finish date at
   its right end** — beside the bar, or inside it where there is no room beside it (a bar with no
-  room for its dates either way keeps both after its name) — a diamond per
+  room for its dates either way keeps both after its name; a schedule's task whose work stopped is
+  drawn in pieces with a dotted line over each stop — *What changed in 2.9.0*) — a diamond per
   milestone labelled with its name and its date, a check beside what is complete, a month/year
   header and a red line at the **data date** — the schedule's own **status date** when the file
   has one (on Compare, the later of the two schedules' status dates, whichever slot holds it;
@@ -78,8 +79,10 @@ CURRENT status date is earlier than the PRIOR's shows again. An export made by L
 earlier recorded only the CURRENT's: restored, it draws as 2.5 drew it, and the warning cannot
 show. A page whose status date the export did not record draws the computer's date and says so —
 load the schedule itself to use its status date. A schedule's slide restores
-with its bars shaded as the export recorded them: LODESTAR cannot tell from a restored file whether
-work stopped before the Stop date, and the page says so — load the `.mpp` to have it checked. A PDF
+with its bars shaded and split as the export recorded them. A file that holds no split task may come
+from a version that never recorded where work stopped, and the page then says so: "This slide was
+restored from a file that may not say where work stopped (LODESTAR 2.8.1 and earlier never recorded
+it), so a solid bar may hide a stop. Load the schedule file to check." A PDF
 saved from the browser's **Print** dialog carries no slide data — use the **PDF** export. Exports
 from LODESTAR 2.0 carry no record.
 
@@ -119,8 +122,9 @@ tasks came back as milestones. (Measured on 2026-12-18 with the two latest 2.2 r
 
 The slide always fills the page: a short list gets large bars and text, a long one smaller. **A list
 too long for one slide becomes a deck** (new in 2.5): when one slide could hold it only with text
-smaller than 5 points, LODESTAR draws it on the fewest slides that keep the text that size or larger —
-every row drawn once, nothing left off (a list of 300 rows made 6 slides). Each slide's subtitle ends
+smaller than 5 points — even with two items sharing a row, which 2.9 allows on long lists — LODESTAR
+draws it on the fewest slides that keep the text that size or larger —
+every row drawn once, nothing left off. Each slide's subtitle ends
 "slide 1 of 6", and so on; a swimlane that runs on to the next slide is named again there with
 "(continued)". The page shows one slide at a time — step through them with ‹ and › under the slide
 — and the PowerPoint, the PDF and **Print** carry every slide. **Nothing runs off a slide and nothing
@@ -206,6 +210,65 @@ dates, data date, links, swap, undo/redo, marking and the exports — and the pa
 each one, showing the pane the form was in; a menu opens and closes by a click on its name, and a
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
+
+## What changed in 2.9.0
+
+What the operator asked for on 2026-12-22 and 23, plus the drawing of work stoppages. In plain words:
+
+1. **A swimlane reads like a waterfall.** Its tasks, milestones and risks run from top to bottom by
+   **finish date**, the earliest first; two that finish on the same day go by start date. A milestone
+   or a risk stands at its own date. On Compare the date used is the finish the item's label states
+   (for a REMOVED item, the one it had in PRIOR). There is one item on a row. The order of the
+   swimlanes and of the rows in the DATA drawer and the Excel export does not change.
+2. **A long list may put two items on a row.** Only when one item a row would need more than one slide,
+   or type smaller than 7 points, and only if that gains something: fewer slides, or the same number of
+   slides with larger type. Each swimlane then reads as one waterfall with a second one to its right.
+   One choice is made for the whole deck. **The waterfall takes more room than the old packing:** the
+   same list can come out in smaller type, or on more slides, than in 2.8.1.
+3. **A summary stands above its own tasks.** A summary task that your Flag marks is drawn directly above
+   the first of its own flagged tasks in the same swimlane, even though it finishes later than they do.
+   A summary with none of its tasks drawn there is placed like any other task. An Excel list has no
+   summaries.
+4. **A line rules off every swimlane.** A thin dark grey line runs between every two swimlanes, across
+   the name column and the chart (on Compare, the CHANGE SUMMARY too). Under the last swimlane it is
+   drawn only when that swimlane is White. It is on the page in all four views, in print, in the
+   PowerPoint and in the PDF, and on POLARIS²'s two One-Pager pages. 2.8.1 drew a thinner, fainter line
+   for White swimlanes only.
+5. **A task whose work stopped is drawn in pieces.** If a schedule's work records show that a task stood
+   still for at least one whole working day of its calendar, its bar is drawn as separate pieces with a
+   dotted grey line over each stop. A weekend or a night alone is not a stop.
+   * The task's start and finish do not move. A stop too short to show on a slide's days is drawn one
+     day wide, and a very short piece is widened so that it can be seen (3 points, like any short bar).
+   * **The finished part is shaded on the pieces**, up to the file's Stop date, as MS Project does. A bar
+     whose work stopped before its Stop date had no shading from 2.5 to 2.8.1; it has it again.
+   * The legend says **Dotted: work stopped**, only on a slide that shows a stop. Pointing at a bar on
+     the page lists the dates of each piece.
+   * The PowerPoint keeps one shape for each task, so one click selects all its pieces.
+   * A name or a date may stand in a stop, with the dots broken around it. A date window that lies
+     wholly inside a stop shows the dotted line with the task's name and dates.
+   * On Compare, the current bar and the PRIOR outline are each drawn in their own pieces. A task whose
+     stops changed while its dates did not reads **unchanged**: Compare compares dates.
+   * If LODESTAR cannot read a task's work records, the bar is drawn solid, with no shading, and the
+     page names it, under "Work stops that could not be read" (a task not started) or "Bars drawn without
+     shading" (any other).
+   * Only schedules (`.mpp` or MS Project XML) have pieces. An Excel list never does.
+6. **A slide with a split task is saved as record format 8.** That is so whenever any selected task of
+   any schedule, on either side of Compare, has a split — even if a date window leaves it off the
+   slide. LODESTAR 2.8.1 refuses such a PowerPoint, Excel or PDF by name ("the record is format 8; this
+   program reads formats 1, 2, 4, 5, 6 and 7") rather than draw it wrong. What newly travels in an
+   export is the dates of each selected split task's pieces and its finished part, and which Unique ID's
+   summary stands over a task; no name, and nothing of a task you did not select. A record holds at most
+   5,000 pieces of work; an export of more is refused by name. The Excel export gains the sheets "Work
+   pieces (restore)" and "Summaries (restore)" where there is something to put in them. Without a split,
+   the format is the one 2.8.1 would use.
+
+**Opening a 2.x export in LODESTAR 2.9.** Every earlier export restores. It is drawn in the new order,
+with the new line, so it can take more slides or smaller type than it did. An export from 2.8.1 or
+earlier does not record where work stopped, so its bars are solid; a restored schedule slide says so
+(above), and loading the schedule file draws the splits. A Compare restored from such a file, then
+given a schedule on one side only, can show a solid outline or bar beside a broken one, which looks
+like a new stop: load both schedule files to compare. **Opening a 2.9 export in 2.8.1:** a slide with
+a split is refused (item 6). One without a split opens, and 2.8.1 draws it in its own order.
 
 ## What changed in 2.8.1
 
@@ -504,9 +567,26 @@ CUI marking by default — switch it with the button at the top when your list i
 In the PowerPoint and the PDF the marking at the top and bottom of every slide and page is set in
 **9-point** bold type (LODESTAR 2.6; it was 6 point).
 
-## Limits of 2.8
+## Limits of 2.9
 
-Known, and left for a later version:
+New in 2.9:
+
+* **Work stops are read from the schedule's work records.** For a task whose work pauses only over
+  nights and weekends, what MS Project itself draws has not been compared. Check a task you rely on
+  against MS Project.
+* **On a crowded slide a short stop is a small notch**, not a long dotted line, and a widened short
+  piece can look a little longer than its days.
+* **A link between two items on different slides is not drawn**; the page and the speaker notes name it.
+  A waterfall can make a list longer, so there can be more of these.
+* **A slide rebuilt from a PowerPoint that has lost its hidden record** draws a split task as one solid
+  bar ("Where work stopped was in the record this deck has lost, so a split task comes back as one
+  solid bar."), and no longer keeps a summary above its own tasks.
+* **After a restore, a bar whose work records could not be read is not named** when the same list holds
+  a split task: it is solid, with no warning. Load the schedule file to see it named.
+* **A date edited by hand in the "Work pieces (restore)" sheet**, still in order and inside its task's
+  dates, is taken as written, like a date edited in any restore sheet.
+
+Known since 2.8:
 
 * **Hand items are on the Timeline only**, and one cannot be edited: remove it and add it again.
   Swimlanes cannot be put in another order; a new one is drawn last.
@@ -594,7 +674,7 @@ Known, and left for a later version:
 * **Two LODESTARs that share one temporary folder** (two computers using one network folder, say)
   must keep their clocks within 5 minutes of each other: one whose clock runs ahead can remove a
   `.mpp` copy the other is still converting.
-* **Not in 2.8:** a finish-variance column (Finish minus a date field you pick, in working days, as MS
+* **Not in 2.9:** a finish-variance column (Finish minus a date field you pick, in working days, as MS
   Project's Finish Variance). The operator asked for it on 2026-12-04 and put it off on 2026-12-05; it
   is not one of the requests of 2026-12-18, and it gets a build of its own.
 
