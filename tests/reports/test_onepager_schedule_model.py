@@ -78,6 +78,9 @@ NEW_ITEM: dict[str, Any] = {
     # LODESTAR 2.9 (R-A193-22): the flagged summary a schedule's task stands under — LAST, "" on
     # every list's item, its repr unprinted
     "parent": "",
+    # lead note: LODESTAR 2.9 (R-A193-5): the dates a split task was worked between — LAST, () on
+    # every list's item, its repr unprinted
+    "pieces": (),
 }
 NEW_DOC: dict[str, Any] = {
     "derived": "",

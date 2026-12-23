@@ -1922,18 +1922,22 @@ def _lines(
     ]
 
 
-def _pieces_from_sheets(
-    sheets: Mapping[str, Sequence[tuple[int, Sequence[str]]]], slot: str
-) -> list[list[Any]]:
-    """One list's ``pieces`` out of :data:`PIECES_SHEET`: consecutive lines of one row and Unique
-    ID are one task's, every cell as it is — the positional reader judges it."""
-    out: list[list[Any]] = []
+def _entries_from_sheets(
+    sheets: Mapping[str, Sequence[tuple[int, Sequence[str]]]],
+) -> dict[str, dict[str, list[list[Any]]]]:
+    """The two sheets of LODESTAR 2.9 back to the record's entries, ``{key: {list: entries}}``,
+    each sheet read once: consecutive lines of one row and Unique ID in :data:`PIECES_SHEET` are
+    one task's pieces. Every cell as it is — the positional reader judges it."""
+    pieces: dict[str, list[list[Any]]] = {}
     for name, row, uid, _nth, start, finish, *_more in _lines(sheets, PIECES_SHEET, 6):
-        if name == slot:
-            if not out or out[-1][:2] != [row, uid]:
-                out.append([row, uid, []])
-            out[-1][2].append([start, finish])
-    return out
+        tasks = pieces.setdefault(name, [])
+        if not tasks or tasks[-1][:2] != [row, uid]:
+            tasks.append([row, uid, []])
+        tasks[-1][2].append([start, finish])
+    parents: dict[str, list[list[Any]]] = {}
+    for name, *entry in _lines(sheets, PARENTS_SHEET, 4):
+        parents.setdefault(name, []).append(entry[:3])
+    return {"pieces": pieces, "parents": parents}
 
 
 def check_sheets(
@@ -1960,10 +1964,11 @@ def check_sheets(
                     f"the workbook's “{sheet}” sheet does not hold the {setting} its settings "
                     f"count for the {slot} list"
                 )
-    numbers = [cells[3] for cells in _lines(sheets, PIECES_SHEET, 6)]
+    lines = _lines(sheets, PIECES_SHEET, 6)
+    numbers = [cells[3] for cells in lines]
     wanted = [
         f"{n} of {len(runs)}"
-        for slot in dict.fromkeys(cells[0] for cells in _lines(sheets, PIECES_SHEET, 6))
+        for slot in dict.fromkeys(cells[0] for cells in lines)
         for _row, _uid, runs in lists[slot]["pieces"]
         for n in range(1, len(runs) + 1)
     ]
@@ -1999,6 +2004,7 @@ def payload_from_sheets(
         raise PayloadError("the settings sheet names no page")
     window_text = settings.get("window", "")
     window = window_text.split(" to ", 1) if " to " in window_text else None
+    entries = _entries_from_sheets(sheets)
     lists: dict[str, Any] = {}
     for slot, sheet_name in LIST_SHEETS.items():
         if sheet_name not in sheets:
@@ -2011,12 +2017,9 @@ def payload_from_sheets(
         }
         if settings.get(f"{slot} derived"):
             lists[slot].update(_schedule_from_sheets(settings, sheets, slot))
-        for key, entries in (
-            ("pieces", _pieces_from_sheets(sheets, slot)),
-            ("parents", [c[1:4] for c in _lines(sheets, PARENTS_SHEET, 4) if c[0] == slot]),
-        ):
-            if entries:
-                lists[slot][key] = entries
+        for key, by_list in entries.items():  # LODESTAR 2.9, only where it has one
+            if slot in by_list:
+                lists[slot][key] = by_list[slot]
     links: list[dict[str, Any]] = []
     for _n, cells in sheets.get(LINKS_SHEET, ()):
         c = list(cells) + [""] * 13

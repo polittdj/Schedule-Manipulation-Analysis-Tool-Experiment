@@ -265,9 +265,10 @@ def test_added_2_5_is_the_four_new_fields_of_both_placed_items_after_2_4s() -> N
     # last now, ``file`` right before it. Was: ``[-2:] == ["done_part", "file"]``
     # MOVED BY NAME again (LODESTAR 2.9, R-A193-22): ``parent`` (the flagged summary a task stands
     # under) is the item's last field, and ``under`` (every such summary) the compared row's
-    assert [f.name for f in fields(op.OnePagerItem)][-4:] == [
+    # lead note: and ``pieces`` (LODESTAR 2.9, R-A193-5: where the task's work stopped) after it
+    assert [f.name for f in fields(op.OnePagerItem)][-5:] == [
         *["done_part", "file", "manual"],
-        "parent",
+        *["parent", "pieces"],
     ]
     assert [f.name for f in fields(oc.CompareRow)][-3:] == [
         *["current_percent", "current_done_part"],
