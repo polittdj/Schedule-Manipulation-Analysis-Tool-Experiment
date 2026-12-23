@@ -1,0 +1,40 @@
+"""lead's byte check of 2.9.0 (session 23's script on tests/conftest.py's put_back_2_8_1): python lb.py TREE OUT SHARD N [plant]
+Every deck case plain; every 3rd again with chosen colours, backgrounds and (a Timeline) a hand item. A tree that has the helper is run under it, so all that may differ
+from a clean efa90cea tree is what 2.9.0 did not mean to change. Compare: python lb.py diff OLD_PREFIX NEW_PREFIX N."""
+import sys, json, hashlib, time
+if sys.argv[1]=="diff":
+    a,b=({k:v for i in range(int(sys.argv[4])) for k,v in json.load(open(f"{p}{i}.json")).items()} for p in sys.argv[2:4])
+    bad=[(k,x) for k in a for x in a[k] if a[k][x]!=b.get(k,{}).get(x)]; print("cases",len(a),len(b),"same keys",a.keys()==b.keys(),"cells",sum(map(len,a.values())),"differ",len(bad),bad[:6]); sys.exit(bool(bad))
+tree,out,k,n=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]); plant=len(sys.argv)>5
+sys.path[:0]=[f"{tree}/src",f"{tree}/tests",f"{tree}/tests/lodestar"]
+import schedule_forensics; assert schedule_forensics.__file__.startswith(tree+"/")
+from reports import deck_population as pop
+from schedule_forensics.web import onepager_actions as oa, onepager as pt, onepager_compare as pc
+from schedule_forensics.reports import session_payload as sp, onepager as op, onepager_compare as oc, pptx, pdf
+from schedule_forensics.reports.xlsx import render_xlsx
+import datetime as dt, conftest
+back=getattr(conftest,"put_back_2_8_1",None)
+if back: back(setattr)
+if plant: pptx.NAME_TINT=pdf.NAME_TINT=.29
+h=lambda b: hashlib.sha256(b).hexdigest()
+def ex(st,page,t):
+    o={}; pre="onepager" if page=="timeline" else "compare"
+    for kind in("pptx","pdf"):
+        g=getattr(oa,f"{pre}_{kind}")(st,t,"CUI","LODESTAR 2.8.0",t); o[kind]=g if isinstance(g,str) else h(g.content)
+    w=getattr(oa,f"{pre}_workbook")(st,t,t,"LODESTAR 2.8.0"); o["xlsx"]=w if isinstance(w,str) else h(render_xlsx(w))
+    try: o["record"]=h(sp.payload_bytes(sp.build_payload(st,page,program="LODESTAR 2.8.0",today=st.onepager_today)))
+    except Exception as e: o["record"]=repr(e)[:80]
+    d=(pt.onepager_deck if page=="timeline" else pc.onepager_compare_deck)(st,t,t); j=op.layout_json if page=="timeline" else oc.compare_layout_json
+    o["json"]=h(json.dumps([j(p) for p in d.pages],sort_keys=True).encode()) if d else None
+    return o,d
+r={};types=set();t0=time.time()
+for i,c in enumerate(pop.deck_cases()):
+    if i%n!=k: continue
+    page=c.kind if c.kind=="compare" else "timeline"; st=pop.session(c); types.add(type(st).__module__); t=pop.today(c)
+    r[c.ident],d=ex(st,page,t)
+    if (i//n)%3==0 and d:
+        st=pop.session(c); L=d.pages[0].lanes; key=[op.colour_key(L[0].name),op.colour_key(L[-1].name)]
+        st.onepager_lane_colours=tuple(sorted({key[0]:6,key[1]:4}.items())); st.onepager_lane_grounds=tuple(sorted({key[0]:"White",key[1]:"Grey"}.items()))
+        if page=="timeline": st.onepager_manual=(sp.hand_item("m1",L[0].name,"By hand","task",t,t+dt.timedelta(days=30)),)
+        r[c.ident+"|chosen"],_=ex(st,page,t)
+json.dump(r,open(out,"w")); print(k,len(r),types,"helper" if back else "no helper",round(time.time()-t0))

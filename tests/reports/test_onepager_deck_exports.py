@@ -280,7 +280,7 @@ def _f3_sessions() -> Iterator[tuple[str, str, Any, dt.date]]:
     yield "record_2_2-compare", "compare", st, r22.TODAY
     population = [dc for dc in dp.deck_cases() if dc.family == "population"][::20]
     for dc in population:
-        if dc.ident.startswith(dp.AT_THE_FLOOR_PREFIXES):
+        if dc.ident.startswith(dp.AT_THE_FLOOR_2_8_1):
             continue
         yield dc.ident, dc.kind, dp.session(dc), dp.today(dc)
     for ident in ("schedule-30-tasks-3-lanes-0-extras", "schedule-30-tasks-3-lanes-6-extras"):
@@ -500,7 +500,7 @@ def _dd_delta(new: bytes, old: bytes, kind: str) -> dict[str, Any]:
     return out
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])
 def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
     """F3 (the 2.4 compatibility promise): wherever the deck is ONE page, every export is the

@@ -1082,13 +1082,15 @@ def test_a_bar_with_no_date_runs_is_its_old_label_and_nothing_after_it(ident: st
     layout, expect, case = _schedule(ident)
     data = layout_json(layout) if ident.endswith("timeline") else compare_layout_json(layout)
     assert data["items"][0]["label"] == S8_LABEL and not data["items"][0].get("lines")
-    assert [bool(it.get("start_label")) for it in data["items"]] == [False, True, False]
+    # lead note: page order is Activity 1, 3, 2 since LODESTAR 2.9 (Activity 2 finishes last)
+    assert [it["name"] for it in data["items"]] == ["Activity 1", "Activity 3", "Activity 2"]
+    assert [bool(it.get("start_label")) for it in data["items"]] == [False, False, True]
     assert expect.extras == () and faults(data, expect=expect) == []
     old = dataclasses.replace(expect, extras=pop.extras_expectation(case, layout))
     assert len(old.extras) == 3
     assert {(f.kind, f.where) for f in faults(data, expect=old)} == {
         ("dates_not_once", "item:0"),
-        ("dates_not_once", "item:2"),
+        ("dates_not_once", "item:1"),
     }
 
 

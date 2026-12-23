@@ -20,19 +20,20 @@ page) and, when ``deck_population.build_deck`` made the dict, :data:`OBJECT_NOTE
 typed from the CASE (the rows a population module wrote, the session's own record of the links,
 the OLD seam's one-page answer) — never from the deck's read-back.
 
-THE RULES (:data:`KINDS`, one function each, ``_d01_page_fault`` … ``_d20_slide_minimal``):
+THE RULES (:data:`KINDS`, one function each, ``_d01_page_fault`` … ``_d22_summary_below``):
 ``page_fault`` (every page by the page oracle, each continued part's swimlane written as the page
 draws it), ``left_off_on_deck``, ``task_twice``, ``task_missing``, ``task_unknown``,
 ``timescale_differs``, ``size_differs``, ``page_mark``, ``continued_mark``, ``split_order``,
 ``lane_order``, ``room_left``, ``one_page_not_tried``, ``legend_not_page``, ``field_shown``
 (LAW 1 — the lead's model checks this; ``field_not_shown`` until LODESTAR 2.7's item 10),
 ``link_wrong``, ``headline_count`` (NUMBERS — the lead's model checks this), ``deck_words``,
-``slide_small``, ``slide_pair``, ``slide_minimal``.
+``slide_small``, ``slide_pair``, ``slide_minimal`` — and LODESTAR 2.9's two (R-A193-1, 21, 22),
+``row_order`` and ``summary_below``.
 
 ADVISORY (:data:`ADVISORY_KINDS`): ``room_left`` and ``slide_minimal`` are counted and reported on
 the population, never failed there, until the paginating stage (Pa) shows they hold; ``judge(...,
 strict=True)`` fails them too (the hand-built twins use it). ``room_left`` is a NECESSARY test of
-"fewest slides", not a sufficient one (a gutter chosen per page and first-fit rows move a lane's
+"fewest slides", not a sufficient one (a gutter chosen per page and a shared row move a lane's
 rows); ``slide_minimal``'s part (a) is the layout's OWN one-page trial, so it is NOT independent.
 
 YIELDED (:data:`YIELD_KINDS`, A177's R-8): ``old_slide_fault`` — on a K = 1 deck that d.12 holds to
@@ -87,6 +88,8 @@ KINDS: tuple[str, ...] = (
     "slide_small",  # ruling 28: a page under the 5.0-pt label / 7.0-pt row floor
     "slide_pair",  # Compare: a matched row's ghost and current shape on different pages
     "slide_minimal",  # (ADVISORY) a slide the deck did not need
+    "row_order",  # d.21 a part's rows do not read as a waterfall, or a row holds a third item
+    "summary_below",  # d.22 a summary bar is not above every task it sums
 )
 ADVISORY_KINDS: tuple[str, ...] = ("room_left", "slide_minimal")
 
@@ -154,7 +157,9 @@ class DeckExpect:
     CASE'S INPUT date window as ``(first day, last day)`` ISO, both inclusive (``None``: none);
     ``sides`` per MATCHED row of the case its PRIOR and its CURRENT side as ``(start ISO, finish
     ISO, milestone)``, read from the case's own files (d.19 judges a side against ``window`` from
-    these — A177's R-16; a row with no entry has both sides asked for)."""
+    these — A177's R-16; a row with no entry has both sides asked for); ``summaries`` each
+    ``(summary, task)`` pair of the case's rows where the task stands under the summary in its own
+    file's outline — read from the FILE, never from the product's ``parent`` (d.9, d.21, d.22)."""
 
     items: tuple[CaseItem, ...]
     lanes: tuple[str, ...]
@@ -170,6 +175,7 @@ class DeckExpect:
     trial: Callable[[Sequence[str]], bool] | None = None
     window: tuple[str, str] | None = None
     sides: tuple[tuple[CaseItem, Side, Side], ...] = ()
+    summaries: tuple[tuple[CaseItem, CaseItem], ...] = ()
 
 
 # ── reading ───────────────────────────────────────────────────────────────────────────────────
@@ -290,6 +296,12 @@ class _Deck:
         for (_k, _item, ident), whole in zip(self.drawn, self.whole, strict=True):
             named = alone.get(ident, [])
             self.row.append(whole if whole in self.want else named[0] if len(named) == 1 else None)
+        #: 2.9 — ``(summary, task)`` of ONE swimlane, by whole identity
+        self.sums = [
+            (a, b)
+            for a, b in ((case_identity(s), case_identity(t)) for s, t in expect.summaries)
+            if a[0] == b[0]
+        ]
 
     @staticmethod
     def identity(item: Any, lane: str) -> Identity:
@@ -516,14 +528,23 @@ def _d08_continued_mark(d: _Deck) -> None:
                 d.fault("continued_mark", _where(k), f"{name!r}: deck.more does not say it goes on")
 
 
+def _turn(item: Any, row: Identity) -> tuple[str, str]:
+    """What a row of the case is ordered by since LODESTAR 2.9 (R-A193-1): its FINISH, then its
+    start — a milestone stands at its finish. The CASE's dates, never the item's own."""
+    return row[3], row[3] if _get(item, "milestone") else row[2]
+
+
 def _d09_split_order(d: _Deck) -> None:
-    """d.9 — inside a split swimlane, part i's items all sort before part i+1's by ``(start,
-    finish)`` — the CASE's dates, of the case's row each drawn item is (``_Deck.row``, R-7: two
-    namesakes are judged each by its own dates; an item that is no row of the case is d.4's)."""
+    """d.9 — inside a split swimlane, part i's items all sort before part i+1's by ``(finish,
+    start)`` (lead note: ``(start, finish)`` until LODESTAR 2.9, whose swimlanes read as a
+    waterfall) — the CASE's dates, of the case's row each drawn item is (``_Deck.row``, R-7: two
+    namesakes are judged each by its own dates; an item that is no row of the case is d.4's). A
+    summary with a task of its own in the swimlane stands above that task instead: d.22's."""
+    summing = {a for a, _task in d.sums}
     parts: dict[str, dict[int, list[tuple[str, str]]]] = {}
-    for (k, _item, ident), row in zip(d.drawn, d.row, strict=True):
-        if row is not None:
-            parts.setdefault(ident[0], {}).setdefault(k, []).append((row[2], row[3]))
+    for (k, item, ident), row in zip(d.drawn, d.row, strict=True):
+        if row is not None and row not in summing:
+            parts.setdefault(ident[0], {}).setdefault(k, []).append(_turn(item, row))
     for lane, by_page in parts.items():
         pages = sorted(by_page)
         for a, b in pairwise(pages):
@@ -577,7 +598,7 @@ def _d11_room_left(d: _Deck) -> None:
     need(k)``, ``need = Σ lane.rows x size[0] + n x 2·LANE_PAD + (n - 1)·LANE_GAP``, ``room =
     legend_y0 - CAPTION_ZONE - LANES_Y0`` — is less than one more row when page k+1 continues page
     k's last swimlane, else less than ``size[0] + 2·LANE_PAD + LANE_GAP``. A NECESSARY test, not a
-    sufficient one: a gutter chosen per page and first-fit rows can move a lane's rows (ADVISORY on
+    sufficient one: a gutter chosen per page and a shared row can move a lane's rows (ADVISORY on
     the population)."""
     pad, gap = float(_const("LANE_PAD", 2.5)), float(_const("LANE_GAP", 2.0))
     y0, zone = float(_const("LANES_Y0", 75.0)), float(_const("CAPTION_ZONE", 7.5))
@@ -890,6 +911,54 @@ def _d20_slide_minimal(d: _Deck) -> None:
         d.fault("slide_minimal", "deck", f"the measured shape fits one page; the deck has {d.k}")
 
 
+def _d21_row_order(d: _Deck) -> None:
+    """d.21 (LODESTAR 2.9, R-A193-1 and 21) — each swimlane's part of a page reads as a waterfall:
+    the FIRST items of its rows, top to bottom, are in the order of the case's finishes, and so are
+    the SECOND ones. (The rows as wholes are not: a row's second item may finish after a row under
+    it.) A row holds two items at most, and which of them is first is read off where they are
+    drawn. A summary with a task of its own there is d.22's."""
+    summing = {a for a, _task in d.sums}
+    rows: dict[tuple[int, str], dict[int, list[tuple[float, tuple[str, str] | None]]]] = {}
+    for (k, item, ident), row in zip(d.drawn, d.row, strict=True):
+        if row is None:
+            continue
+        edges = [_get(item, n) for n in ("x0", "ghost_x0") if _get(item, n) is not None]
+        turn = None if row in summing else _turn(item, row)
+        rows.setdefault((k, ident[0]), {}).setdefault(int(_get(item, "row", 0)), []).append(
+            (float(min(edges, default=math.inf)), turn)
+        )
+    for (k, lane), held in rows.items():
+        for at, on in held.items():
+            if len(on) > 2:
+                d.fault("row_order", _where(k), f"swimlane {lane!r}, row {at + 1}: {len(on)} items")
+        for place, which in enumerate(("first", "second")):
+            column = [sorted(held[at])[place][1] for at in sorted(held) if len(held[at]) > place]
+            turns = [t for t in column if t is not None]
+            if turns != sorted(turns):
+                d.fault(
+                    "row_order",
+                    _where(k),
+                    f"swimlane {lane!r}: the {which} items of its rows are not in finish order",
+                )
+
+
+def _d22_summary_below(d: _Deck) -> None:
+    """d.22 (LODESTAR 2.9, R-A193-22; the operator, 2026-12-23: a flagged summary may not stand
+    below its own tasks) — every task a summary sums, in the summary's swimlane, stands on a lower
+    ROW than the summary, or on a later page."""
+    at: dict[Identity, list[tuple[int, int]]] = {}
+    for (k, item, _ident), row in zip(d.drawn, d.row, strict=True):
+        if row is not None:
+            at.setdefault(row, []).append((k, int(_get(item, "row", 0))))
+    for summary, task in d.sums:
+        if summary in at and task in at and max(at[summary]) >= min(at[task]):
+            d.fault(
+                "summary_below",
+                _where(max(at[summary])[0]),
+                f"swimlane {summary[0]!r}: {summary[1]!r} is not above its own {task[1]!r}",
+            )
+
+
 RULES: tuple[Callable[[_Deck], None], ...] = (
     _d01_page_fault,
     _d02_left_off_on_deck,
@@ -911,6 +980,8 @@ RULES: tuple[Callable[[_Deck], None], ...] = (
     _d18_slide_small,
     _d19_slide_pair,
     _d20_slide_minimal,
+    _d21_row_order,
+    _d22_summary_below,
 )
 
 

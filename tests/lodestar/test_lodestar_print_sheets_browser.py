@@ -11,7 +11,7 @@ page area's height after the paper, the margins and the scale (``100vh`` in prin
 is ONE sheet. What is held, on the PRINTED PDF read by the repo's std-lib reader (``_Paper``; CI
 has no poppler):
 
-* **W1** — a deck of three slides (the 130-row list) and a SCHEDULE's deck of two (the committed
+* **W1** — a deck of three slides (the 130-row list) and a SCHEDULE's of three (the committed
   twin ``00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp`` through the page's own upload door and
   fields form; Java-gated like ``test_lodestar_server.py``'s ``_needs_java``: a skip of it on CI
   is a finding, R-85's rule) print EXACTLY K sheets on every paper and scale of :data:`CASES`, and
@@ -202,7 +202,8 @@ def open_page(
 
 def load_twin(page: Any) -> None:
     """The committed twin through the REAL upload door (``#lsFile``), then the page's own fields
-    form: swimlane Text9, include Flag9 — a schedule's deck of two slides."""
+    form: swimlane Text9, include Flag9 — a schedule's deck of three slides (two until LODESTAR 2.9,
+    whose lists are taller)."""
     page.set_input_files("#lsFile", str(TWIN))
     page.wait_for_function("() => !!document.getElementById('lsInclude')", timeout=180_000)
     page.evaluate(
@@ -212,7 +213,7 @@ def load_twin(page: Any) -> None:
         [TWIN_LANE, TWIN_INCLUDE],
     )
     page.wait_for_function(
-        "() => window.LSStudio && (LSStudio.state().pages || []).length === 2", timeout=60_000
+        "() => window.LSStudio && (LSStudio.state().pages || []).length === 3", timeout=60_000
     )
 
 
@@ -350,13 +351,13 @@ def test_a_schedules_deck_prints_one_marked_sheet_a_slide_on_every_paper_and_sca
     browser: Any,
 ) -> None:
     """W1, a SCHEDULE (R-169 Q-f): the committed twin, read through the page's upload door and
-    mapped by its fields form to two slides, prints two marked sheets on every case. Red before
+    mapped by its fields form to three slides, prints three marked sheets on every case. Red before
     lane P (5 sheets [1, 0, 2, 0, 1] on A5; 4 sheets of one strip at Letter 106 %). Java-gated:
     a skip on CI is a finding."""
     with serving(LodestarState()) as base:
         page = open_page(browser, base + "/onepager")
         load_twin(page)
-        assert _deck_faults(page, CUI_MARKING, 2, CASES) == []
+        assert _deck_faults(page, CUI_MARKING, 3, CASES) == []
         page.context.close()
 
 

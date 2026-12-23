@@ -210,8 +210,9 @@ def test_mutation_a_tag_sized_at_the_calibri_width_is_caught(
     assert dup.badge_w < need, "the mutant was not caught"
 
 
-def test_a_strip_steps_below_the_floor_only_to_stay_whole() -> None:
-    """ADR-0524's dense one-row lane: six moves in a lane packed into ONE row on a 56-row slide.
+def test_a_strip_steps_below_the_floor_only_to_stay_whole(two_per_row: None) -> None:
+    """ADR-0524's dense one-row lane, on a 56-row slide. Lead note (LODESTAR 2.9): a row holds two
+    items at most, so the lane is two moves — one slipped and complete, one removed — not six.
     In the monospace face the whole strip no longer fits two 3.6-pt lines; it steps below the
     floor rather than cut. The size never passes ``SUMMARY_MIN``.
 
@@ -220,15 +221,10 @@ def test_a_strip_steps_below_the_floor_only_to_stay_whole() -> None:
     whole, then how many changes the change log holds, at ``SUMMARY_MIN``; no ellipsis, and no
     change line half-shown. (It was the counts and the worst slip at 3.5 pt.)"""
     moving_prior = [
-        ("L", f"Item {i}", f"{1 + 2 * i}/1/2027", f"{1 + 2 * i}/1/2027", "") for i in range(5)
+        ("L", "Item 1", "3/1/2027", "3/1/2027", ""),
+        ("L", "Gone", "9/1/2027", "9/1/2027", ""),
     ]
-    moving_current = [
-        ("L", "Item 0", "1/1/2027", "1/1/2027", "Done"),
-        ("L", "Item 1", "3/9/2027", "3/9/2027", ""),
-        ("L", "Item 2", "4/25/2027", "4/25/2027", ""),
-        ("L", "Item 3", "7/1/2027", "7/1/2027", "Complete"),
-        ("L", "Fresh", "11/15/2027", "11/15/2027", ""),
-    ]
+    moving_current = [("L", "Item 1", "3/9/2027", "3/9/2027", "Done")]
     filler = [
         (f"Filler {lane}", f"Long activity {lane}-{k}", "1/1/2027", "3/1/2027", "")
         for lane in range(7)
@@ -241,10 +237,13 @@ def test_a_strip_steps_below_the_floor_only_to_stay_whole() -> None:
     box = next(b for b in lay.summaries if lay.lanes[b.lane].name == "L")
     assert lay.lanes[box.lane].rows == 1 and lay.row_h < oc.FLOORS[0][0]
     text = " ".join(box.lines)
-    for part in ("slipped 1", "pulled in 1", "unchanged 2", "new 1", "removed 1", "complete 2"):
+    for part in ("slipped 1", "removed 1", "complete 1"):
         assert part in text, (part, box.lines, box.pt)
     assert "…" not in text and oc.SUMMARY_MIN <= box.pt < oc.SUMMARY_FLOOR, box.pt
-    assert text.endswith("+4 in the change log") and box.pt == oc.SUMMARY_MIN
-    assert not any(name in text for name in ("Item 1", "Item 2", "Fresh", "Item 4"))
+    assert text.endswith("+2 in the change log") and box.pt == oc.SUMMARY_MIN
+    # lead note: with three counts and not six the strip has room for the worst slip, whole — and
+    # still for no change line: neither "Item 1: moved …" again nor "Gone: removed"
+    assert text.count("Item 1") == 1 and "worst slip: Item 1: moved +8 cal d ·" in text
+    assert "Gone" not in text
     assert _overflows(lay) == []
     assert len(box.lines) * box.pt * 1.25 <= (box.y1 - box.y0) - 1.5 + 0.01

@@ -147,7 +147,7 @@ def test_review_f1_boots_2_stands_under_its_own_diamond_not_left_of_its_ghost() 
     # under the ink of its row: half the slide's 27.2-pt bar, the 3-pt label gap, the 14-pt
     # label's halo (0.21 em) and the rise of its text (0.45 em)
     assert p.label_y == pytest.approx(p.y + lay.bar_h / 2 + op.LABEL_GAP + 0.66 * lay.label_pt)
-    assert p.label_y - p.y == pytest.approx(25.84) and lay.row_h > 60
+    assert p.label_y - p.y == pytest.approx(25.84) and lay.row_h > 55
     x0, x1 = _box(p)
     assert x1 == pytest.approx(lay.x1 - 1) and x0 < now[0] < x1
     # nothing else of the slide moved off its shape: the slipped CDR still reads to the RIGHT of
@@ -241,7 +241,8 @@ AS_2_2 = "@2.2"
         "compare-001",
         "compare-013",
         "timeline-031@2.2",
-        "timeline-081@2.2",
+        "timeline-267@2.2",
+        "timeline-223@2.2",
         "compare-008@2.2",
     ],
 )
@@ -257,7 +258,8 @@ def test_review_f2_a_row_that_holds_a_label_holds_no_shape(
     witnesses are the slides on which the OLD first-fit still packs a shape onto a label's row
     (the mutation below names it there): timeline-267 — the one Timeline slide of the 324 —
     compare-001 and compare-013. The three slides as they were pinned are kept on the
-    switch-off layout (``@2.2``)."""
+    switch-off layout (``@2.2``). Lead note (LODESTAR 2.9): timeline-081@2.2 sets no such label
+    any more; timeline-267@2.2 (five of them) and timeline-223@2.2 (a wrapped one) do."""
     slide, _, as_2_2 = slide.partition("@")
     monkeypatch.setattr(op, "DATE_RUNS", not as_2_2)
     if slide == "ghostcross":
@@ -447,35 +449,45 @@ def test_the_check_of_a_label_not_beside_its_shape_stands_by_the_current_shape()
 
 
 def test_a_shape_is_never_packed_onto_a_label_row_nor_a_label_onto_a_shape_row() -> None:
+    """``take_row``'s answers, derived by hand from the ruling (R-A193-21; lead note: they were
+    first-fit's until LODESTAR 2.9). Items come in the swimlane's order; two a row; the first row
+    with room at or after the last one shared, else a new one."""
+
     def spot(ext: tuple[float, float], below: tuple[float, float] | None = None) -> op.LabelSpot:
         lines = ("x",) if below else ()
         return op.LabelSpot("start", ext[0], ext[0], ext[1], False, None, 0.0, 10.0, lines, below)
 
     row_end: list[float] = []
     label_rows: set[int] = set()
+    held: dict[int, int] = {}
 
-    def take(ext: tuple[float, float], below: tuple[float, float] | None = None) -> int:
-        return op.take_row(row_end, label_rows, spot(ext, below), 10.0, 20.0)
+    def take(ext: tuple[float, float], below: tuple[float, float] | None = None, **kw: int) -> int:
+        most, floor = kw.get("most", 2), kw.get("floor", 0)
+        return op.take_row(row_end, label_rows, spot(ext, below), 10.0, 20.0, held, most, floor)
 
     assert take((100.0, 150.0)) == 0
-    assert take((100.0, 150.0)) == 1  # the same span: the next row
-    # a label on a row of its own, its shape free on row 0 and its text free on row 1 beside
-    # ANOTHER item's shape: first-fit read only each row's rightmost extent and set it there
-    # (review F2). Row 1 holds a shape, so the label's row is a new one — and its shape's row 1
+    assert take((100.0, 150.0)) == 1  # no room beside the first: a new row
+    # a label on a row of its own: its shape has room on row 0, but its text would stand on row 1,
+    # where ANOTHER item's shape is (review F2: it read as that item's label) — so on row 1, whose
+    # next row is a new one, and row 0 is not taken again: row 1 is the last one shared
     assert take((300.0, 350.0), (300.0, 400.0)) == 1
     assert label_rows == {2} and row_end == [150.0, 350.0, 400.0]
-    assert take((500.0, 700.0)) == 0
-    assert take((420.0, 520.0)) == 1
-    # a shape wholly right of that label is NOT packed onto the label's row (it was): row 3
-    assert take((510.0, 515.0)) == 3
+    # a shape wholly right of everything: row 0 lies above the last shared row, row 1 holds two,
+    # row 2 is a label's — a new row
+    assert take((500.0, 700.0)) == 3
     assert label_rows == {2} and row_end[2] == 400.0
     # two labels on rows of their own may share a label row, each under its own shape
-    assert take((720.0, 760.0), (720.0, 790.0)) == 1
-    assert label_rows == {2} and row_end[2] == 790.0
-    # ... but not where the first one's text is: the next free pair of rows
-    assert take((765.0, 780.0), (765.0, 795.0)) == 3
-    assert label_rows == {2, 4} and len(row_end) == 5
-    assert all(math.isfinite(e) for e in row_end)
+    assert take((90.0, 95.0), (90.0, 200.0)) == 4 and label_rows == {2, 5}
+    assert take((720.0, 760.0), (720.0, 790.0)) == 4 and row_end[5] == 790.0
+    # ... but not where the first one's text is: its shape has room there, its label has not
+    assert take((90.0, 95.0), (90.0, 300.0)) == 6
+    assert take((765.0, 780.0), (295.0, 795.0)) == 8
+    assert label_rows == {2, 5, 7, 9} and len(row_end) == 10
+    assert not label_rows & set(held) and all(math.isfinite(e) for e in row_end)
+    # one a row: always a new row, whatever room there is — and never above the floor
+    assert take((900.0, 910.0), most=1) == 10
+    assert take((950.0, 960.0), floor=11) == 11
+    assert take((970.0, 980.0), floor=11) == 11
 
 
 def _clears_when_drawn_taller() -> tuple[int, int]:
@@ -575,9 +587,16 @@ def test_mutation_the_ghosts_side_taken_again_is_named_by_the_oracle(
     )
 
 
-def _first_fit(row_end: list[float], _rows: set[int], spot: op.LabelSpot, *args: Any) -> int:
+def _first_fit(
+    row_end: list[float],
+    _rows: set[int],
+    spot: op.LabelSpot,
+    label_pt: float,
+    row_h: float,
+    *_: Any,
+) -> int:
     """``take_row`` as it stood before the review: the rows' rightmost extents alone."""
-    span = op.rows_below(len(spot.lines), *args) if spot.below is not None else 0
+    span = op.rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
     row = 0
     while not (
         (row >= len(row_end) or row_end[row] + 4 <= spot.ext0)
@@ -615,14 +634,17 @@ def _population_slide(slide: str) -> Any:
 # With the dates at the bar it is named on 98 of the 648 population slides — ONE of them a
 # Timeline, timeline-267 — and on compare-001 and, still, compare-013. The three witnesses as
 # they were pinned are kept on the switch-off layout (``@2.2``).
+#
+# LEAD NOTE (LODESTAR 2.9, finish order and two items a row at most): timeline-081@2.2 and
+# compare-008@2.2 name it no more, and no Timeline slide of the 324 does with the switch off;
+# compare-005@2.2 takes their place. The Timeline is held by timeline-267.
 @pytest.mark.parametrize(
     "slide",
     [
         "timeline-267",
         "compare-001",
         "compare-013",
-        "timeline-081@2.2",
-        "compare-008@2.2",
+        "compare-005@2.2",
         "compare-013@2.2",
     ],
 )
@@ -635,6 +657,59 @@ def test_mutation_label_rows_not_remembered_are_named_by_the_oracle(
     monkeypatch.setattr(oc, "take_row", _first_fit)
     found = by_kind(faults(_population_slide(slide)))
     assert found.get("label_row_shared", 0) >= 1, found
+
+
+def _forgetful(row_end: list[float], _rows: set[int], *rest: Any) -> int:
+    """Today's ``take_row`` that does not know which rows hold a label."""
+    return _TAKE_ROW(row_end, set(), *rest)
+
+
+_TAKE_ROW = op.take_row
+
+
+@pytest.mark.parametrize(
+    "slide",
+    ["compare-024", "compare-048", "compare-066", "compare-005@2.2", "compare-023@2.2"],
+)
+def test_mutation_todays_packing_blind_to_the_label_rows_is_named_by_the_oracle(
+    monkeypatch: pytest.MonkeyPatch, slide: str
+) -> None:
+    """LODESTAR 2.9's own way to break the rule: the packing as it is, its label rows forgotten."""
+    slide, _, as_2_2 = slide.partition("@")
+    monkeypatch.setattr(op, "DATE_RUNS", not as_2_2)
+    assert faults(_population_slide(slide)) == []
+    monkeypatch.setattr(oc, "take_row", _forgetful)
+    found = by_kind(faults(_population_slide(slide)))
+    assert found.get("label_row_shared", 0) >= 1, found
+
+
+def test_mutation_todays_packing_blind_to_the_label_rows_is_named_on_the_timeline_too(
+    monkeypatch: pytest.MonkeyPatch, two_per_row: None
+) -> None:
+    """No Timeline slide of the population's 324 names it, so this one is built: a bar whose long
+    name stands on the row under it, a bar beside the first on its row, and a third, right of that
+    name, which must not stand on the name's row — on a slide dense enough (34 bars more) that the
+    name stands at its row's height."""
+
+    def day(n: int) -> dt.date:
+        return D(2027, 1, 4) + dt.timedelta(days=n)
+
+    name = "A name that fits on neither side of its bar nor inside it, whatever the slide does " * 2
+    bars = [("A", name[:142], 234, 452), ("A", "Bee", 569, 579), ("A", "Cee", 754, 769)]
+    bars += [("A", "Whole", 0, 860), *(("B", f"F{k}", 0, 850) for k in range(34))]
+    items = [
+        op.OnePagerItem(lane, what, day(a), day(b), n)
+        for n, (lane, what, a, b) in enumerate(bars, start=2)
+    ]
+
+    def slide() -> Any:
+        return op.build_layout(items, day(100), "T")
+
+    lay = slide()
+    assert faults(lay) == [] and _named(lay, name[:142]).lines
+    assert [p.row for p in lay.items if p.lane == 0] == [0, 0, 2, 3]
+    monkeypatch.setattr(op, "take_row", _forgetful)
+    assert by_kind(faults(slide())) == {"label_row_shared": 1}
 
 
 def test_mutation_on_roomy_rows_the_old_first_fit_is_named_with_the_label_a_pitch_under(
@@ -715,41 +790,50 @@ def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_by_the_oracle(
     'Before' keeps 1.57 pt of air beyond itself at this slide's 4.2 pt, and NO day of 100-599
     shows the mutation with it. The bar is now named :data:`NO_AIR_NAME` (air 0.0, so the next
     diamond is packed exactly 4 pt off the name, as the class needs): days 259-283 (it is day
-    271, the only one of days 100-599, found by walking them all)."""
-    family = range(259, 284)
-    lists = {d: _compared_with_itself(d, NO_AIR_NAME) for d in family}
-    assert [d for d in family if faults(lists[d])] == []
-    monkeypatch.setattr(op, "diamond_reserve", _nominal)
-    monkeypatch.setattr(oc, "diamond_reserve", _nominal)
-    named = {d: faults(_compared_with_itself(d, NO_AIR_NAME)) for d in family}
-    named = {d: found for d, found in named.items() if found}
-    assert named, "no list of the family names the mutation"
-    for found in named.values():
-        assert [f.kind for f in found] == ["label_not_by_own_shape"]
-        assert f"'{NO_AIR_NAME}'" in found[0].detail
-        assert "from the diamond of item:73" in found[0].detail
-    monkeypatch.setattr(op, "DATE_RUNS", False)
-    found = faults(pop.build(pop.compare_cases()[215])[0])
-    assert found and {f.kind for f in found} == {"label_not_by_own_shape"}
-    assert all("from the diamond of item:" in f.detail for f in found)
+    271, the only one of days 100-599, found by walking them all).
+
+    LEAD NOTE (LODESTAR 2.9, finish order): the lists are rebuilt (:func:`_bar_then_milestone`), so
+    it is day 264 with the dates at the bar and day 306 with the switch off, whose witness is the
+    family too: compare-215 packs no milestone beside a label any more."""
+    for date_runs, family, name, label in (
+        (True, range(259, 270), NO_AIR_NAME, f"'{NO_AIR_NAME}'"),
+        (False, range(301, 312), "Before", "'Before ("),
+    ):
+        monkeypatch.setattr(op, "DATE_RUNS", date_runs)
+        assert [d for d in family if faults(_compared_with_itself(d, name))] == []
+        with monkeypatch.context() as broken:
+            broken.setattr(op, "diamond_reserve", _nominal)
+            broken.setattr(oc, "diamond_reserve", _nominal)
+            named = {d: faults(_compared_with_itself(d, name)) for d in family}
+        named = {d: found for d, found in named.items() if found}
+        assert named, "no list of the family names the mutation"
+        for found in named.values():
+            assert [f.kind for f in found] == ["label_not_by_own_shape"]
+            assert label in found[0].detail
+            assert "from the diamond of item:1 " in found[0].detail
 
 
 def _bar_then_milestone(days_after: int, name: str = "Before") -> list[op.OnePagerItem]:
-    """One swimlane of 5.8-pt rows (72 bars that each need a row) and, past them, a bar
-    (``name``) labelled to its right with a milestone ``days_after`` its finish — on a
+    """One swimlane: a bar (``name``) labelled to its right, a milestone ``days_after`` its
+    finish on the bar's row, 72 bars that each need a row, and 72 more past those — on a
     timescale of ten years, so a day is a quarter of a point and the milestone can be set
-    anywhere after the label to that precision."""
+    anywhere after the label to that precision.
+
+    LEAD NOTE (LODESTAR 2.9): rows are taken in FINISH order and shared only by a long list, so the
+    pair comes FIRST in that order (it took the last places before), and the second 72 are what
+    makes two a row worth taking."""
 
     def day(n: int) -> dt.date:
         return D(2027, 1, 4) + dt.timedelta(days=n)
 
-    rows = [
-        op.OnePagerItem("Lane", f"Row {k:03d}", day(k % 3), day(1400), k + 2) for k in range(72)
-    ]
-    rows.append(op.OnePagerItem("Lane", name, day(1800), day(2000), 900))
     late = day(2000 + days_after)
+    rows = [op.OnePagerItem("Lane", name, day(1800), day(2000), 900)]
     rows.append(op.OnePagerItem("Lane", "Milestone", late, late, 901))
-    rows.append(op.OnePagerItem("Lane", "End", day(3600), day(3600), 902))
+    for first, last, at, word in ((0, 2500, 2, "Row"), (3200, 3500, 100, "Late")):
+        rows += [
+            op.OnePagerItem("Lane", f"{word} {k:03d}", day(first + k % 3), day(last), k + at)
+            for k in range(72)
+        ]
     return op.keyed(rows)
 
 
@@ -767,8 +851,8 @@ def _compared_with_itself(days_after: int, name: str = "Before") -> Any:
 @pytest.mark.parametrize(
     ("date_runs", "family", "name", "label"),
     [
-        (True, range(219, 244), NO_AIR_NAME, f"'{NO_AIR_NAME}'"),
-        (False, range(255, 280), "Before", "'Before ("),
+        (True, range(220, 231), NO_AIR_NAME, f"'{NO_AIR_NAME}'"),
+        (False, range(255, 266), "Before", "'Before ("),
     ],
     ids=["dates-at-the-bar", "switch-off"],
 )
@@ -796,7 +880,10 @@ def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_on_the_timeline_
 
     FAMILY MOVED BY NAME AGAIN (D1c, 2026-12-02 — the name's air): with 'Before''s 1.57 pt of
     air no day of 100-599 shows the mutation; the bar is :data:`NO_AIR_NAME` (air 0.0) and the
-    family days 219-243 (it is day 231, the only one of days 100-599)."""
+    family days 219-243 (it is day 231, the only one of days 100-599).
+
+    LEAD NOTE (LODESTAR 2.9, finish order): the lists are rebuilt; it is day 225 with the dates at
+    the bar and day 260 with the switch off (days 205-299 walked; eleven days a family)."""
     monkeypatch.setattr(op, "DATE_RUNS", date_runs)
     today = D(2027, 3, 1)
 
@@ -811,4 +898,4 @@ def test_mutation_a_diamond_packed_at_its_nominal_size_is_named_on_the_timeline_
     assert named, "no list of the family names the mutation"
     for found in named.values():
         assert [f.kind for f in found] == ["label_not_by_own_shape"]
-        assert label in found[0].detail and "from the diamond of item:73" in found[0].detail
+        assert label in found[0].detail and "from the diamond of item:1 " in found[0].detail

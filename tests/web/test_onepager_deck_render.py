@@ -122,7 +122,7 @@ DECKS = {
     ),
     "compare-068-many-lanes+long-lanes": (
         3,
-        [35, 30, 32],
+        [36, 32, 29],
         "Prior: prior-068.xlsx · Current: current-068.xlsx · 97 rows · moves in calendar days ·"
         " generated 2027-09-01 by ",
     ),
@@ -853,10 +853,10 @@ def test_every_page_of_every_deck_of_the_population_is_painted_by_lodestar(brows
     by the page-space oracle against its own Expect (the deck oracle's ``_page_expect``): no
     painter problem, no fault, no text held by the backstop, no label under 5.0 pt; over each
     deck the drawn rows are the case's rows, each once. NUMBERS (the builder's probe ``p4`` at
-    H6): 49 Timeline and 68 Compare decks, 254 slides (its first run; 93 s on the build machine)."""
+    H6): 63 Timeline and 76 Compare decks, 304 slides (lead note: 49, 68 and 254 until 2.9)."""
     decks = _population_decks()
     count = Counter(case.kind for case, _b, _e in decks)
-    assert count == {"timeline": 49, "compare": 68}, count
+    assert count == {"timeline": 63, "compare": 76}, count
     faults: list[str] = []
     squeezed: list[str] = []
     texts = slides = 0

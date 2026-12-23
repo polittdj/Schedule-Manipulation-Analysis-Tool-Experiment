@@ -263,8 +263,16 @@ def test_added_2_5_is_the_four_new_fields_of_both_placed_items_after_2_4s() -> N
     # task's schedule on a Timeline of several); ``done_part`` stands right before it
     # MOVED BY NAME again (LODESTAR 2.8, build 3, item 8): ``manual`` (an item added by hand) is
     # last now, ``file`` right before it. Was: ``[-2:] == ["done_part", "file"]``
-    assert [f.name for f in fields(op.OnePagerItem)][-3:] == ["done_part", "file", "manual"]
-    assert [f.name for f in fields(oc.CompareRow)][-2:] == ["current_percent", "current_done_part"]
+    # MOVED BY NAME again (LODESTAR 2.9, R-A193-22): ``parent`` (the flagged summary a task stands
+    # under) is the item's last field, and ``under`` (every such summary) the compared row's
+    assert [f.name for f in fields(op.OnePagerItem)][-4:] == [
+        *["done_part", "file", "manual"],
+        "parent",
+    ]
+    assert [f.name for f in fields(oc.CompareRow)][-3:] == [
+        *["current_percent", "current_done_part"],
+        "under",
+    ]
 
 
 # --- a schedule with nothing new to draw --------------------------------------------------------
@@ -308,7 +316,7 @@ def _zero_plan() -> bytes:
     )
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("case", ["Z1", "Z2", "Z3"])
 def test_a_schedule_with_nothing_new_to_draw_is_drawn_as_the_stage_c_head_drew_it(
     case: str,

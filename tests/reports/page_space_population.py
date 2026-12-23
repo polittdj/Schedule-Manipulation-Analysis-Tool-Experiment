@@ -932,3 +932,35 @@ def extras_expectation(case: ScheduleCase, lay: Any) -> tuple[tuple[int, tuple[A
         and getattr(p, "kind", "item") != "risk"
         and getattr(p, "current_finish", "") is not None
     )
+
+
+# ── a label on rows of its own under a bar, on a roomy slide (no case of the population) ───────
+
+#: The hand-made witness — on Compare one list loaded as both the prior and the current one (every
+#: row unchanged — no ghost, no connector) — six rows in three swimlanes, so the rows stand 57.5
+#: pt apart (80.5 until LODESTAR 2.9) at the 14-pt cap. Its first row's NAME — 310.3 pt at 14 pt —
+#: fits neither beside its bar and dates (183.7 pt of chart left of them, 185.0 right), nor inside
+#: the 225.3-pt bar: it is set on rows of its own, beginning under the bar's left end; its two
+#: dates stand beside the bar. The data date (4/19/27) stands left of that bar, clear of the strip
+#: the pixels are read down. (Measured on the layout as built, 2026-12-02.)
+_UNDER_NAME = "Integrated propulsion qualification test campaign"
+_UNDER_PAIR = (
+    ("101", "Propulsion", _UNDER_NAME, (2027, 5, 3), (2027, 8, 27)),
+    ("102", "Propulsion", "Hot fire", (2027, 10, 4), (2027, 11, 12)),
+    ("201", "Avionics", "Bench build", (2027, 1, 11), (2027, 3, 19)),
+    ("202", "Avionics", "SIL", (2027, 9, 6), (2027, 9, 6)),
+    ("301", "Structures", "Tank weld", (2027, 2, 1), (2027, 4, 2)),
+    ("302", "Structures", "Proof", (2027, 11, 22), (2027, 12, 17)),
+)
+
+
+def under_case(kind: str) -> Case:
+    """That list as a slide of either kind: what the painters, the renders and both pages measure a
+    label's place under its bar on."""
+    rows = tuple(
+        (uid, lane, name, dt.date(*a), dt.date(*b), "") for uid, lane, name, a, b in _UNDER_PAIR
+    )
+    pair = kind == "compare"
+    files = ("prior.xlsx", "current.xlsx") if pair else ("list.xlsx",)
+    today = dt.date(2027, 4, 19)
+    return Case(f"{kind}-under", kind, ("under",), today, files, rows, rows if pair else ())

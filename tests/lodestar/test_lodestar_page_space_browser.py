@@ -805,8 +805,13 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
     )
     # MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): the Compare slide's swimlane
     # names are set at 6.5 pt where 2.2 set them at 6.57 (the rows the dates moved), so the cap
-    # cuts the 90-character name's second line shorter there; the Timeline's cut is unchanged
-    tail = {"timeline": "Flight Software Verificatio\u2026", "compare": "Flight Softwar\u2026"}
+    # cuts the 90-character name's second line shorter there; the Timeline's cut is unchanged.
+    # Lead note: both cut elsewhere since LODESTAR 2.9 ("Flight Software Verificatio" and "Flight
+    # Softwar" before): the rows moved, and the names' size with them
+    tail = {
+        "timeline": "Software Verification an\u2026",
+        "compare": "Flight Software Verificatio\u2026",
+    }
     for kind in ("timeline", "compare"):
         case = _case(kind, "long-lanes")
         with _served(browser, case.today) as (srv, page):
@@ -834,7 +839,9 @@ def test_mutation_a_label_left_clipped_beside_its_shape_is_named(
     """MUTATION: the layout's last resort taken away — a label that fits neither side of its
     shape nor inside it is end-anchored left of the shape whatever room there is, as LODESTAR
     2.1 did (it then clipped it). As painted: on Compare the label's cell itself is off the
-    slide and over a swimlane's name; on the Timeline the backstop is all that holds it (the
+    slide and over a swimlane's name (compare-004; lead note: compare-051 until LODESTAR 2.9, whose
+    label now lies on a tag and another label); on the Timeline the backstop is all that holds it
+    (the
     squeeze count names the label) and, without the backstop, it lies on the swimlane's name."""
     real = op.place_label
 
@@ -857,7 +864,7 @@ def test_mutation_a_label_left_clipped_beside_its_shape_is_named(
         assert not any(p["lines"] for p in layout["items"])
         return layout, expect, own_rows
 
-    compare, timeline = _case("compare", "wrapped"), _case("timeline", "wrapped")
+    compare, timeline = pop.compare_cases()[4], _case("timeline", "wrapped")
     with _served(browser, compare.today) as (srv, page):
         _open(srv, page, _case("timeline", "operator"))
         layout, expect, own_rows = mutant(compare)
@@ -938,6 +945,8 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
         "today_line_on_label",
         "off_slide",
         "date_run_on_text",
+        # lead note (LODESTAR 2.9): the runs also bring a label nearer another item's ghost
+        "label_not_by_own_shape",
     }
     # every fault names a label that was given a run — the overflow is the run's
     named = [f for faults in found.values() for f in faults]
@@ -945,6 +954,7 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
 
 
 # ── a label on rows of its own, measured where it is painted (ADR-0545) ───────────────────────
+
 
 #: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR.
 #: WITNESSES MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): they were the template
@@ -955,21 +965,11 @@ def test_mutation_the_variance_run_restored_overflows_its_row_and_is_named(brows
 #: population does, so the Compare witness is the template pair with ONE name lengthened by
 #: three words (:data:`_UNDER_NAME`): it then fits nowhere beside its bar and takes rows of its
 #: own, its first letter under the bar's left end (names of 35 to 60 characters all do).
-_UNDER = {"compare": 0, "timeline": 111}
-_UNDER_NAME = "Uncrewed Lander Campaign Integrated Descent Stage"
-
-
-def _under_case(kind: str) -> pop.Case:
-    if kind == "timeline":
-        return pop.timeline_cases()[_UNDER[kind]]
-    base = pop.compare_cases()[_UNDER[kind]]
-
-    def named(rows: tuple[pop.Row, ...]) -> tuple[pop.Row, ...]:
-        return tuple((r[0], r[1], _UNDER_NAME, *r[3:]) if r[0] == "103" else r for r in rows)
-
-    return replace(
-        base, ident=f"{base.ident}-long-name", rows=named(base.rows), prior=named(base.prior)
-    )
+#:
+#: LEAD NOTE (LODESTAR 2.9): one task per row sets both slides' rows 50 pt apart, too near for the
+#: mutation below to be told by 35 pt of empty slide. Both pages take the hand-made list of
+#: ``page_space_population.under_case`` now (rows 57.5 pt apart, one such label under
+#: its bar), on Compare as the prior and the current list alike.
 
 
 def _air_as_painted(page: Any, layout: dict[str, Any]) -> float:
@@ -992,9 +992,9 @@ def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
 ) -> None:
     """The lead's finding of 2026-12-01, as LODESTAR paints it (the painter was not changed: it
     reads ``label_y``): the label's ink box begins 5.94 pt under its bar's foot — the 3-pt gap
-    and the halo of a 14-pt label — on slides whose rows are 67 pt apart (the witnesses: see
-    :data:`_UNDER`)."""
-    case = _under_case(kind)
+    and the halo of a 14-pt label — on slides whose rows are 57.5 pt apart (the witness: see
+    ``pop.under_case``)."""
+    case = pop.under_case(kind)
     with _served(browser, case.today) as (srv, page):
         layout = _open(srv, page, case)
         air = _air_as_painted(page, layout)
@@ -1010,7 +1010,7 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
     empty slide, and the oracle names the painted label."""
     monkeypatch.setattr(op, "label_drop", lambda row_h, _ink, _pt: row_h)
     monkeypatch.setattr(oc, "label_drop", lambda row_h, _ink, _pt: row_h)
-    case = _under_case(kind)
+    case = pop.under_case(kind)
     with _served(browser, case.today) as (srv, page):
         layout = _open(srv, page, case)
         air = _air_as_painted(page, layout)

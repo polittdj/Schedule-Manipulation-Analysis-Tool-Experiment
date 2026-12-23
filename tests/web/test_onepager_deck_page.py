@@ -49,16 +49,19 @@ from web.onepager_twin import twin_xlsx
 #: The cases this module reads, by the population's own names (the K each needs, measured at H).
 TIMELINE_K1 = "timeline-008-full-span+links"  # K 1, 3 links, all drawn
 COMPARE_K1 = "compare-039-one-word+links+renames"  # K 1, 4 links, all drawn
-TIMELINE_K2 = "timeline-005-dense+long-tasks"  # K 2 (58 + 52 of 110), nothing left off at H
+TIMELINE_K2 = "timeline-005-dense+long-tasks"  # K 2 (64 + 46 of 110), nothing left off at H
 TIMELINE_LANES = "timeline-006-many-lanes"  # K 2 (36 + 33 of 69), H left 5 rows off
-TIMELINE_LINKS = "timeline-017-capacity+links"  # K 2, one link on page 1, one across the slides
-COMPARE_K3 = "compare-068-many-lanes+long-lanes"  # K 3 (35 + 30 + 32 of 97), H left 26 off
-COMPARE_LINKS = "compare-053-capacity+links+renames"  # K 2 (82 + 73), 5 links: 2 join the slides
+#: K 2, one link on page 1, one across the slides (timeline-017 until LODESTAR 2.9, whose two links
+#: now each stay on a slide)
+TIMELINE_LINKS = "timeline-149-dense+long-tasks+links"
+COMPARE_K3 = "compare-068-many-lanes+long-lanes"  # K 3 (36 + 32 + 29 of 97), H left 26 off
+COMPARE_LINKS = "compare-053-capacity+links+renames"  # K 2 (78 + 77), 5 links: 2 join the slides
 #: K 2, 4 links: 3 join the slides, the 4th is drawn on page 2 ONLY (its ends both on page 2)
 TIMELINE_LATER = "timeline-014-many-lanes+long-lanes+links"
-#: The five lists the old slide drew at 4.6 pt that fit ONE page at the deck's 5.0 pt (A178's
-#: R-25 (2), ATK-Pq-03): their K = 1 page is the deck's, not the old slide's.
-AT_THE_FLOOR = ("timeline-228", "compare-030", "compare-066", "compare-084", "compare-282")
+#: The lists the old slide drew at 4.6 pt that fit ONE page at the deck's 5.0 pt (A178's R-25 (2),
+#: ATK-Pq-03): their K = 1 page is the deck's, not the old slide's. (Lead note: five until LODESTAR
+#: 2.9 — ``deck_population.AT_THE_FLOOR``.)
+AT_THE_FLOOR = ("timeline-264", "compare-066", "compare-138")
 #: The words of the page's own notice at K >= 2 (A178's R-33 — the operator's to change).
 DECK_NOTE = (
     "This page draws slide 1 of {k}. ⤓ POWERPOINT holds all {k} slides, and ▦ DATA lists every "
@@ -152,8 +155,8 @@ def _deck_json(st: SessionState, kind: str) -> tuple[Any, Any]:
 
 
 def _sample(kind: str) -> list[str]:
-    """Every 20th case of the population (by index) that fits one slide and is not one of the
-    five at the floor — the K = 1 control's sample (the count is printed)."""
+    """Every 20th case of the population (by index) that fits one slide and is not one of
+    those at the floor — the K = 1 control's sample (the count is printed)."""
     cases = pop.timeline_cases() if kind == "timeline" else pop.compare_cases()
     out = []
     for case in cases[::20]:
@@ -269,10 +272,10 @@ def test_a_list_that_fits_one_slide_draws_the_page_it_drew(kind: str) -> None:
     assert "not drawn (see below)" not in page and "Logic links not drawn" not in page
 
 
-def test_the_five_lists_at_the_floor_draw_the_decks_one_page() -> None:
-    """The five lists the old slide drew at 4.6 pt fit ONE page at the deck's 5.0 pt (A178's R-25
-    (2)): the page draws the deck's page — not the old slide — with no pages blob, and
-    compare-030's old 4.6-pt sentence is gone with the old slide."""
+def test_the_lists_at_the_floor_draw_the_decks_one_page() -> None:
+    """The lists the old slide drew at 4.6 pt fit ONE page at the deck's 5.0 pt (A178's R-25 (2)):
+    the page draws the deck's page — not the old slide — with no pages blob, and compare-066's old
+    4.6-pt sentence (compare-030's until LODESTAR 2.9) is gone with the old slide."""
     for prefix in AT_THE_FLOOR:
         case = next(
             c for c in (*pop.timeline_cases(), *pop.compare_cases()) if c.ident.startswith(prefix)
@@ -285,7 +288,7 @@ def test_the_five_lists_at_the_floor_draw_the_decks_one_page() -> None:
         assert old.label_pt < 5.0 <= deck.pages[0].label_pt, (case.ident, old.label_pt)
         assert _blob(page, f"{p}Data") == dj["pages"][0] != old_json, case.ident
         assert f"id={p}Pages" not in page and f"id={p}DeckNote" not in page, case.ident
-        if prefix == "compare-030":
+        if prefix == "compare-066":
             assert any("4.6 pt" in n for n in old.notes), old.notes
             assert "4.6 pt" not in _text(page)
 
@@ -369,7 +372,7 @@ def test_the_link_listing_reads_the_deck() -> None:
     items = [x for x in _listed(page, "op") if "op-link-remove" in x]
     marked = [x for x in items if "not drawn (see below)" in x]
     assert len(items) == 2 and len(marked) == 1 and page.count("not drawn (see below)") == 1
-    assert "Checkout · Checkout Avionics" in _text(marked[0])
+    assert "Interface Mechanism · Simulation Operations" in _text(marked[0])
     assert "Logic links not drawn — 1 of 2" in page
     notes = _notice(page, "Logic links not drawn") or []
     assert len(notes) == 2 and len(set(notes)) == 2, notes

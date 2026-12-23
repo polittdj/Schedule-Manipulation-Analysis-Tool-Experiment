@@ -218,6 +218,7 @@ def document(
     labels = {field.key: field.label for field in schedule.fields}
     rows: list[tuple[int, tuple[str, ...]]] = [(1, HEADINGS)]
     items: list[OnePagerItem] = []
+    above = _summaries(schedule, {task.uid for task in chosen.tasks})
     for row, (task, lane) in enumerate(zip(chosen.tasks, chosen.lanes, strict=True), start=2):
         start, finish = _stored_dates(task)
         name = value(task, "std:Name")
@@ -237,6 +238,7 @@ def document(
                 shape="milestone" if task.milestone else "task",
                 extras=tuple((key, display(schedule, task, key)) for key in mapping.extras),
                 done_part=_done_part(task),
+                parent=above.get(task.uid, ""),
             )
         )
     left_out = tuple((uid, reason) for uid, _name, reason in chosen.left_out)
@@ -262,6 +264,24 @@ def document(
     if pair is None:
         return doc
     return _with_state(doc, pair.target, pair.show_slack, pair.show_change)
+
+
+def _summaries(schedule: Schedule, drawn: set[int]) -> dict[int, str]:
+    """The nearest DRAWN summary task over each task that has one, as its Unique ID
+    (``OnePagerItem.parent``): the file's outline — its tasks in file order and each one's
+    OutlineLevel, never the WBS, which a project may write as it likes — looked past the summaries
+    that are not drawn."""
+    out: dict[int, str] = {}
+    open_: list[tuple[int, str]] = []  # the summaries a task stands in: level, nearest drawn
+    for task in schedule.tasks:
+        while open_ and open_[-1][0] >= task.outline_level:
+            open_.pop()
+        over = open_[-1][1] if open_ else ""
+        if over:
+            out[task.uid] = over
+        if task.summary:
+            open_.append((task.outline_level, str(task.uid) if task.uid in drawn else over))
+    return out
 
 
 def schedule_sentences(

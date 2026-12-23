@@ -75,6 +75,9 @@ NEW_ITEM: dict[str, Any] = {
     # LODESTAR 2.8 (build 3, item 8): an item ADDED BY HAND on the Timeline — LAST, False on every
     # list's and schedule's item, its repr unprinted (the list grew by name; it ended at "file")
     "manual": False,
+    # LODESTAR 2.9 (R-A193-22): the flagged summary a schedule's task stands under — LAST, "" on
+    # every list's item, its repr unprinted
+    "parent": "",
 }
 NEW_DOC: dict[str, Any] = {
     "derived": "",

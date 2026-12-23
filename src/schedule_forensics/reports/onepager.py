@@ -584,7 +584,12 @@ class OnePagerItem:
     ``manual`` (LODESTAR 2.8, build 3, item 8): an item ADDED BY HAND on the Timeline — no file
     holds it: its key is ``m{n}`` (:func:`hand_key`), its Unique ID empty, its ``file``
     :data:`HAND_FILE`, its ``row`` 0 (no sheet has it). ``False`` on every item of a file, so
-    such an item is what it was — and prints as it did."""
+    such an item is what it was — and prints as it did.
+
+    ``parent`` (LODESTAR 2.9, R-A193-22): the Unique ID of the nearest flagged SUMMARY task this
+    task stands under in the outline of its own file, looked past the summaries nobody flagged;
+    ``""`` under none, and on every item no schedule gave. It draws nothing: the slide's order
+    reads it (:func:`waterfall`), so a summary bar stands above the tasks it sums."""
 
     lane: str
     name: str
@@ -601,6 +606,7 @@ class OnePagerItem:
     done_part: float | None = None
     file: str = ""
     manual: bool = False
+    parent: str = ""
 
     @property
     def milestone(self) -> bool:
@@ -2967,38 +2973,143 @@ def label_drop(row_h: float, ink: float, label_pt: float) -> float:
     return min(row_h, ink + LABEL_GAP + (TEXT_UP + LABEL_HALO) * label_pt)
 
 
-def take_row(
-    row_end: list[float], label_rows: set[int], spot: LabelSpot, label_pt: float, row_h: float
-) -> int:
-    """First-fit: the first row whose last extent ends 4 pt before this item's own begins — and,
-    for a label on rows of its own, whose next rows are free where the label goes. ``row_end``
-    (each row's rightmost extent so far) is updated; items arrive sorted by start.
+#: The most items one row of a slide holds, and the label size under which a deck may take that
+#: many (LODESTAR 2.9, R-A193-21): one task per row, unless the list then needs more slides than it
+#: has to, or type smaller than this (:func:`paginate`). Both are read at CALL time.
+SHARE_MOST = 2
+SHARE_UNDER = 7.0
+#: Two label sizes closer than this are one size (pt): a rounding error is no gain in type.
+_SAME_PT = 1e-6
 
-    A row holds SHAPES — each with its label beside or inside it — or LABELS on rows of their
-    own, never both (review of 2026-12-01: a label set on a row where another item's shapes
-    stood read as THAT item's label). ``label_rows`` are the rows of the second kind, updated
-    with ``row_end``: no shape is packed onto one, and a label's rows are rows no shape holds
-    (two such labels may share a row, each under its own shape)."""
+
+def take_row(
+    row_end: list[float],
+    label_rows: set[int],
+    spot: LabelSpot,
+    label_pt: float,
+    row_h: float,
+    held: dict[int, int],
+    per_row: int,
+    floor: int = 0,
+) -> int:
+    """The row the NEXT item of a swimlane stands on; items arrive in the swimlane's own order
+    (:func:`waterfall`), so the slide reads as a waterfall, top to bottom (LODESTAR 2.9).
+
+    One item per row (``per_row`` 1): always a new row. Two (R-A193-21): the first row, at or
+    after the last row already shared, that holds ONE item ending 4 pt before this one begins —
+    else a new row. The first items of the rows then run down in order, and so do the second.
+    ``held`` counts the items of each row that holds any. No row above ``floor`` is taken: it is
+    the row under the lowest summary bar that sums this item (R-A193-22).
+
+    ``row_end`` is each row's rightmost extent so far. A row holds SHAPES — each with its label
+    beside or inside it — or LABELS on rows of their own, never both (review of 2026-12-01: a
+    label set on a row where another item's shapes stood read as THAT item's label).
+    ``label_rows`` are the rows of the second kind: no shape is ever set on one, and a label's rows
+    are the ones directly under its shape's (two such labels may share a row, each under its own
+    shape). An item whose label's rows are not free there takes a new row."""
     span = rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
-    row = 0
-    while True:
-        if row >= len(row_end) or (row not in label_rows and row_end[row] + 4 <= spot.ext0):
-            below = spot.below
-            if below is None or all(
-                row + j >= len(row_end)
-                or (row + j in label_rows and row_end[row + j] + 4 <= below[0])
-                for j in range(1, span + 1)
-            ):
-                break
-        row += 1
+
+    def free(row: int) -> bool:
+        if row in label_rows or held.get(row, 0) >= per_row or row_end[row] + 4 > spot.ext0:
+            return False
+        below = spot.below
+        return below is None or all(
+            row + j >= len(row_end) or (row + j in label_rows and row_end[row + j] + 4 <= below[0])
+            for j in range(1, span + 1)
+        )
+
+    new = len(row_end)
+    row = new
+    if per_row > 1:
+        shared = max((r for r, n in held.items() if n > 1), default=0)
+        row = next((r for r in range(max(floor, shared), new) if free(r)), new)
     while len(row_end) < row + span + 1:
         row_end.append(-math.inf)
     row_end[row] = spot.ext1
+    held[row] = held.get(row, 0) + 1
     if spot.below is not None:
         for j in range(1, span + 1):
             row_end[row + j] = spot.below[1]
             label_rows.add(row + j)
     return row
+
+
+# ── the order inside a swimlane (LODESTAR 2.9, R-A193-1 and 22) ──────────────────────────────
+
+#: What orders one item: its two dates AS DRAWN, which list its row number is of (0; a Compare's
+#: prior-only row 1 — the two lists' numbers are never compared with each other), and that number.
+Turn = tuple[dt.date, dt.date, int, int]
+
+
+def turn_key(turn: Turn) -> tuple[dt.date, dt.date, int, int]:
+    """The waterfall's sort key: earliest FINISH first, then the earlier start, then the row."""
+    start, finish, side, row = turn
+    return finish, start, side, row
+
+
+def waterfall(
+    members: Sequence[int], turns: Sequence[Turn], over: Sequence[Sequence[int]]
+) -> list[int]:
+    """One swimlane's items, by position, in the order the slide draws them: THE one place either
+    slide's order comes from, asked once for the WHOLE swimlane — a page of a deck keeps it.
+
+    Earliest finish first (:func:`turn_key`; then the place in the list, so the order is total).
+    One exception, the operator's (R-A193-22): a flagged SUMMARY bar stands directly above the
+    first of its OWN items of this swimlane, the outer summary above the inner — not where its own
+    finish, the latest of them all, would put it. ``over[i]`` are the summaries item ``i`` stands
+    under, all of them (:func:`over_all`); a summary with no item of its own here is ordered like
+    any other. An outline that loops (no file has one, a damaged record may) drops nothing."""
+    here = set(members)
+    ordered = sorted(members, key=lambda i: turn_key(turns[i]))
+    summing = {j for i in members for j in over[i]}
+    out: dict[int, None] = {}
+    # a summary waits for the first item under it; what is still out after that is a loop's
+    for i in [*(i for i in ordered if i not in summing), *ordered]:
+        if i in out:
+            continue
+        for j in sorted((j for j in over[i] if j in here), key=lambda j: len(over[j])):
+            out.setdefault(j)  # the outer one stands under fewer
+        out.setdefault(i)
+    return list(out)
+
+
+def over_all(direct: Sequence[Iterable[int]]) -> list[tuple[int, ...]]:
+    """Every summary each item stands under — ``direct`` followed to its end, an item never its
+    own (:func:`waterfall`'s ``over``)."""
+    out: list[tuple[int, ...]] = []
+    for i, first in enumerate(direct):
+        seen: dict[int, None] = dict.fromkeys(first)
+        todo = list(seen)
+        while todo:
+            for j in direct[todo.pop()]:
+                if j not in seen:
+                    seen[j] = None
+                    todo.append(j)
+        seen.pop(i, None)
+        out.append(tuple(seen))
+    return out
+
+
+def summaries_over(items: Sequence[OnePagerItem]) -> list[tuple[int, ...]]:
+    """The flagged summaries of ``items`` each one stands under (:attr:`OnePagerItem.parent`),
+    nearest first, by position. A Unique ID names a task of its own FILE only: two schedules on
+    one Timeline may both hold it."""
+    at: dict[tuple[str, str], int] = {}
+    for n, it in enumerate(items):
+        if it.uid:
+            at.setdefault((it.file, it.uid), n)
+    out: list[tuple[int, ...]] = []
+    for n, it in enumerate(items):
+        found: dict[int, None] = {}
+        up = it
+        while up.parent:
+            p = at.get((it.file, up.parent))
+            if p is None or p == n or p in found:
+                break
+            found[p] = None
+            up = items[p]
+        out.append(tuple(found))
+    return out
 
 
 # ── the legend, the title and the data-date line's gaps ──────────────────────────────────────
@@ -3441,10 +3552,17 @@ def window_items(
 ) -> tuple[list[OnePagerItem], list[OnePagerItem]]:
     """``(kept, omitted)``: an item touching the window stays (a straddler is cut when drawn);
     only an item WHOLLY outside it is omitted — and the caller names every one of those. A
-    milestone is its finish (:func:`drawn_dates`)."""
-    kept = [i for i in items if overlaps(*drawn_dates(i), window)]
-    omitted = [i for i in items if not overlaps(*drawn_dates(i), window)]
-    return kept, omitted
+    milestone is its finish (:func:`drawn_dates`). A kept item whose nearest flagged summary is
+    omitted stands under the next one out that is kept (:attr:`OnePagerItem.parent`)."""
+    inside = [overlaps(*drawn_dates(i), window) for i in items]
+    kept: list[OnePagerItem] = []
+    for it, stays, over in zip(items, inside, summaries_over(items), strict=True):
+        if not stays:
+            continue
+        if over and not inside[over[0]]:
+            it = replace(it, parent=next((items[p].uid for p in over if inside[p]), ""))
+        kept.append(it)
+    return kept, [i for i, stays in zip(items, inside, strict=True) if not stays]
 
 
 def window_text(window: Window) -> str:
@@ -3750,12 +3868,15 @@ class Deck:
     — the deck's ONE ``(row pitch floor, label)`` (a one-slide deck: its own ``(row_h,
     label_pt)``); ``continued[k]`` / ``more[k]`` — the lane POSITIONS on page ``k`` that continue
     a swimlane FROM an earlier page / ONTO a later one (a later part's drawn name carries
-    :data:`CONTINUED`; its bare name is the swimlane's — read it by these, never by the suffix)."""
+    :data:`CONTINUED`; its bare name is the swimlane's — read it by these, never by the suffix);
+    ``per_row`` — the most items a row of it may hold, ONE choice for the deck (:func:`paginate`:
+    1, or :data:`SHARE_MOST`)."""
 
     pages: tuple[Any, ...]
     size: tuple[float, float]
     continued: tuple[tuple[int, ...], ...]
     more: tuple[tuple[int, ...], ...]
+    per_row: int = 1
 
 
 @dataclass(frozen=True)
@@ -3803,6 +3924,8 @@ class _PickScene(_Trial, Protocol):
 
     @property
     def index(self) -> list[int]: ...
+    @property
+    def seq(self) -> Sequence[object]: ...
 
 
 _PickSceneT = TypeVar("_PickSceneT", bound=_PickScene)
@@ -3814,10 +3937,11 @@ class _Engine(Generic[_PickSceneT, _PageT]):
     """A list made ready to lay out, for the old seam AND the deck: ``scene(k | pick, chips)`` and
     ``draw(scene, frame, saved)`` (the old seam's own two), the ``units`` in DECK order (the
     swimlanes first-seen in the whole list — the items in sheet order, then a risk-only swimlane;
-    inside a swimlane the packer's own date order), the deck swimlanes' ``names`` (first
+    inside a swimlane :func:`waterfall`'s order), the deck swimlanes' ``names`` (first
     spelling), the operator's ``links``, the ``subtitle``, the document's words (``said``),
     whether it is a comparison (``compare``) and whether a date window is set (``windowed``) —
-    the last three for :func:`slides_note`."""
+    the last three for :func:`slides_note`. ``scene`` packs at most ``per_row`` items on a row;
+    ``packed(n)`` is the scene at ``n``, and :meth:`at` the whole engine."""
 
     total: int
     scene: Callable[[int | _Pick, bool], _PickSceneT]
@@ -3828,7 +3952,13 @@ class _Engine(Generic[_PickSceneT, _PageT]):
     subtitle: str
     said: Words
     compare: bool
-    windowed: bool = False
+    windowed: bool
+    packed: Callable[[int], Callable[[int | _Pick, bool], _PickSceneT]]
+    per_row: int = 1
+
+    def at(self, per_row: int) -> _Engine[_PickSceneT, _PageT]:
+        """This list with at most ``per_row`` items on a row."""
+        return replace(self, scene=self.packed(per_row), per_row=per_row)
 
 
 def deck_gutter(names: Sequence[str]) -> float:
@@ -3936,7 +4066,8 @@ class _Pager(Generic[_PickSceneT, _PageT]):
         self, size: tuple[float, float], cap: int | None = None
     ) -> list[tuple[int, int]] | None:
         """FEWEST slides at ``size``: each page the longest run in deck order that fits — a
-        swimlane cut at its longest date-ordered prefix. ``None`` past ``cap`` slides."""
+        swimlane cut at the longest prefix of its own order (:func:`waterfall`). ``None`` past
+        ``cap`` slides."""
         runs: list[tuple[int, int]] = []
         i = 0
         while i < self.n:
@@ -3950,7 +4081,7 @@ class _Pager(Generic[_PickSceneT, _PageT]):
     def lanes_whole(self, size: tuple[float, float], cap: int) -> list[tuple[int, int]] | None:
         """The whole-swimlane cut at ``size`` (planP b.3): a swimlane goes on the page while it
         fits there; one that does not but fits an EMPTY page starts the next page; one taller than
-        an empty page fills the room left with its longest date-ordered prefix and goes on.
+        an empty page fills the room left with the longest prefix of its own order and goes on.
         ``None`` once it needs more than ``cap`` slides."""
         spans: list[tuple[int, int]] = []
         for u, unit in enumerate(self.e.units):
@@ -4039,22 +4170,90 @@ class _Pager(Generic[_PickSceneT, _PageT]):
             more.append(tuple(p for p, d in enumerate(sc.index) if d == onto))
         if count == 1:
             size = (pages[0].row_h, pages[0].label_pt)
-        return Deck(tuple(pages), size, tuple(continued), tuple(more))
+        return Deck(tuple(pages), size, tuple(continued), tuple(more), e.per_row)
+
+
+def one_page(
+    engine: _Engine[_PickSceneT, _PageT],
+) -> tuple[_PickSceneT, Frame] | None:
+    """The whole list on ONE slide a deck may draw — its whole legend (the chips KEPT), the old
+    ladder down to :data:`DECK_FLOOR` and no lower — or ``None``: it needs more."""
+    whole = engine.scene(engine.total, True)
+    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at, floor=DECK_FLOOR)
+    return None if frame is None else (whole, frame)
+
+
+@dataclass(frozen=True)
+class _Plan:
+    """A deck decided and not yet drawn (:func:`paginate` compares two): its slide count, its
+    label size and what draws it."""
+
+    slides: int
+    label_pt: float
+    draw: Callable[[], Deck]
+
+
+def _plan(engine: _Engine[_PickSceneT, _PageT]) -> _Plan:
+    """ONE PAGE FIRST (PLAN-R 1.2, ruling 28; :func:`one_page`): that slide is the old seam's, byte
+    for byte, wherever the old seam fits at 5.0 pt or more. Else THE PAGES (:class:`_Pager`):
+    nothing is left off, every item on exactly one page. The rows are COUNTED here; nothing is
+    drawn (a link is routed once a slide, whatever was compared)."""
+    one = one_page(engine)
+    if one is not None:
+        whole, frame = one
+
+        def slide() -> Deck:
+            page = engine.draw(whole, frame, 0)
+            return Deck((page,), (page.row_h, page.label_pt), ((),), ((),), engine.per_row)
+
+        return _Plan(1, frame.label_pt, slide)
+    pager = _Pager(engine)
+    runs, size, _least, _whole = pager.plan()
+    return _Plan(len(runs), size[1], lambda: pager.draw(runs, size))
 
 
 def paginate(engine: _Engine[_PickSceneT, _PageT]) -> Deck:
-    """ONE PAGE FIRST (PLAN-R 1.2, ruling 28): the whole list with its whole legend (the chips
-    KEPT) on one slide, the old ladder down to :data:`DECK_FLOOR` and no lower — that slide is the
-    old seam's, byte for byte, wherever the old seam fits at 5.0 pt or more. Else THE PAGES
-    (:class:`_Pager`): nothing is left off, every item on exactly one page."""
-    whole = engine.scene(engine.total, True)
-    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at, floor=DECK_FLOOR)
-    if frame is not None:
-        page = engine.draw(whole, frame, 0)
-        return Deck((page,), (page.row_h, page.label_pt), ((),), ((),))
-    pager = _Pager(engine)
-    runs, size, _least, _whole = pager.plan()
-    return pager.draw(runs, size)
+    """THE DECK, with its ONE choice of how many items share a row (LODESTAR 2.9, R-A193-21).
+
+    One item per row, so that a swimlane reads as a waterfall. Only when that takes more than one
+    slide, or type under :data:`SHARE_UNDER`, is :data:`SHARE_MOST` a row looked at — and it is
+    taken only for a gain: fewer slides, or as many at a larger type where the type was under
+    :data:`SHARE_UNDER`. A deck that reads well as it is keeps one a row."""
+    one = _plan(engine.at(1))
+    small = one.label_pt < SHARE_UNDER
+    if SHARE_MOST > 1 and (one.slides > 1 or small):
+        two = _plan(engine.at(SHARE_MOST))
+        if two.slides < one.slides or (
+            small and two.slides == one.slides and two.label_pt > one.label_pt + _SAME_PT
+        ):
+            return two.draw()
+    return one.draw()
+
+
+def one_slide(engine: _Engine[_PickSceneT, _PageT]) -> _Engine[_PickSceneT, _PageT]:
+    """The engine at the packing its ONE slide is drawn at (the old seam, which draws no deck).
+    Where a deck needs one slide, :func:`paginate`'s own choice — so the old slide is that deck's.
+    Past that no deck draws the slide; two a row are taken where that leaves fewer rows off, or as
+    many at a larger type."""
+    one = engine.at(1)
+    strict = one_page(one)
+    if SHARE_MOST <= 1 or (strict is not None and strict[1].label_pt >= SHARE_UNDER):
+        return one
+    two = engine.at(SHARE_MOST)
+    roomy = one_page(two)
+    if strict is not None or roomy is not None:
+        better = roomy is not None and (
+            strict is None or roomy[1].label_pt > strict[1].label_pt + _SAME_PT
+        )
+        return two if better else one
+    drawn, label = settle_capacity(one.total, one.scene, _capacity)
+    more, larger = settle_capacity(two.total, two.scene, _capacity)
+    return two if more > drawn or (more == drawn and larger > label + _SAME_PT) else one
+
+
+def _capacity(sc: _PickScene, frame: Frame, _saved: int) -> tuple[int, float]:
+    """How many rows a settled slide draws, and at what label size — without drawing it."""
+    return len(sc.seq), frame.label_pt
 
 
 def pager_trial(
@@ -4063,8 +4262,9 @@ def pager_trial(
     """The layout's OWN one-page trial for ``deck`` (``deck_oracle``'s ``slide_minimal`` (a) — NOT
     independent): do the items of two CONSECUTIVE pages, given by their placed keys in page
     order, fit ONE page at the deck's size and in its column (the same :meth:`_Pager.fits` that
-    cut the deck). Pages are runs of units, so page ``k`` starts where the pages before it end."""
-    pager = _Pager(engine, deck.pages[0].lane_col_x1)
+    cut the deck), at the deck's own choice of items per row. Pages are runs of units, so page
+    ``k`` starts where the pages before it end."""
+    pager = _Pager(engine.at(deck.per_row), deck.pages[0].lane_col_x1)
     keys = [[str(p.key) for p in page.items] for page in deck.pages]
     starts = [0]
     for page in deck.pages:
@@ -4115,7 +4315,8 @@ def deck_json(deck: Deck) -> dict[str, Any]:
 class _Scene:
     """One prefix of the list, ready to lay out: its swimlanes, the legend's zone (so the lane
     area is known) and the packer — what a capacity trial and the slide itself both start
-    from."""
+    from. ``by_lane`` holds each swimlane's items by their place in the whole list, in the
+    swimlane's own order (:func:`waterfall`); ``pack`` takes them in that order."""
 
     shown: list[OnePagerItem]
     risks: list[RiskLike]
@@ -4123,14 +4324,14 @@ class _Scene:
     seq: list[OnePagerItem]
     lane_names: list[str]
     merged: dict[int, list[str]]
-    by_lane: dict[int, list[OnePagerItem]]
+    by_lane: dict[int, list[int]]
     notes: list[str]
     head: list[tuple[str, str, int]]
     chips: list[tuple[str, str, int]]
     legend_pt: float
     legend_y0: float
     avail: float
-    pack: Callable[[list[OnePagerItem], float, float, float], tuple[list[_Row], int]]
+    pack: Callable[[Sequence[int], float, float, float], tuple[list[_Row], int]]
     rows_at: RowsAt
     #: the deck's explicit selection (``None``: the old seam's "first k"), and each lane
     #: position's DECK swimlane (its first-seen index over the whole list; the old seam's own)
@@ -4231,6 +4432,7 @@ def build_layout(
         hand_mark,
         lane_grounds,
     )
+    e = one_slide(e)
     return settle_capacity(e.total, e.scene, e.draw)
 
 
@@ -4293,8 +4495,8 @@ def _timeline(
 
     # THE DECK's view of the WHOLE list (stage P): its swimlanes first-seen over the items, then
     # the risks — each named by its FIRST spelling, its variants merged — and its units: the
-    # swimlanes in that order, inside one the packer's own order (``pack`` sorts by the drawn
-    # dates, then the row — a stable sort over the items, then the risks)
+    # swimlanes in that order, inside one the waterfall's (:func:`waterfall`), decided HERE for
+    # the whole swimlane and only kept by every page
     whole = [*all_items, *(risk_item(r) for r in all_risks)]
     deck_of: dict[str, int] = {}
     deck_names: list[str] = []
@@ -4310,21 +4512,28 @@ def _timeline(
             deck_merged[deck_of[key]].append(it.lane)
     listed_all = {_lane_key(i.lane) for i in all_items}
     n_items = len(all_items)
-    order = sorted(
-        range(len(whole)),
-        key=lambda s: (deck_of[_lane_key(whole[s].lane)], *drawn_dates(whole[s]), whole[s].row),
-    )
+    over = summaries_over(whole)
+    turns: list[Turn] = [(*drawn_dates(i), 0, i.row) for i in whole]
+    members: list[list[int]] = [[] for _ in deck_names]
+    for n, it in enumerate(whole):
+        members[deck_of[_lane_key(it.lane)]].append(n)
+    order = [s for lane in members for s in waterfall(lane, turns, over)]
+    rank = {s: n for n, s in enumerate(order)}
     units = tuple(
         _Unit(deck_of[_lane_key(whole[s].lane)], "item", s, whole[s].key)
         if s < n_items
         else _Unit(deck_of[_lane_key(whole[s].lane)], "risk", s - n_items, "")
         for s in order
     )
-    lane_cache: dict[tuple[tuple[int, ...], float, float, float], int] = {}
+    lane_cache: dict[tuple[tuple[int, ...], float, float, float, int], int] = {}
 
-    def scene(k: int | _Pick, with_chips: bool) -> _Scene:
+    def packed(per_row: int) -> Callable[[int | _Pick, bool], _Scene]:
+        return lambda k, with_chips: scene(k, with_chips, per_row)
+
+    def scene(k: int | _Pick, with_chips: bool, per_row: int) -> _Scene:
         """The first ``k`` rows — the items, then the risks — ready to lay out; ``with_chips``
-        puts one colour chip per swimlane in the legend (:data:`LEGEND_CHIPS_YIELD`). A DECK's
+        puts one colour chip per swimlane in the legend (:data:`LEGEND_CHIPS_YIELD`), ``per_row``
+        is the most items a row holds. A DECK's
         page passes its explicit selection (a :class:`_Pick`) instead of ``k``: its swimlanes in
         deck order under the deck's names (a later part's with :data:`CONTINUED`) and colours,
         the notes judged over the WHOLE list (the far risks, a swimlane named only in the risk
@@ -4332,16 +4541,18 @@ def _timeline(
         pick: _Pick | None = None
         if isinstance(k, _Pick):
             pick = k
-            shown = [all_items[units[u].at] for u in pick.units if units[u].kind == "item"]
-            risks_in = [all_risks[units[u].at] for u in pick.units if units[u].kind == "risk"]
+            on = [units[u] for u in pick.units]
+            places = [u.at for u in on if u.kind == "item"]
+            places += [n_items + u.at for u in on if u.kind == "risk"]
         else:  # the old seam: the first ``k``
-            shown = all_items[: min(k, len(all_items))]
-            risks_in = all_risks[: max(0, k - len(all_items))]
+            places = list(range(k))
+        shown = [all_items[s] for s in places if s < n_items]
+        risks_in = [all_risks[s - n_items] for s in places if s >= n_items]
         notes: list[str] = []
         # a risk packs as a milestone of its lane: a synthetic item at its date, keyed by the
         # register's own key (never an item's), remembered here so its placement is marked a risk
         risk_of: dict[str, RiskLike] = {r.key: r for r in risks_in}
-        seq = [*shown, *(risk_item(r) for r in risks_in)]
+        seq = [whole[s] for s in places]
         listed = {_lane_key(i.lane) for i in shown}
         # swimlanes in first-seen order; spacing/case variants of one name merge, and say so
         lane_of: dict[str, int] = {}
@@ -4415,9 +4626,9 @@ def _timeline(
                     "it — each label keeps its true finish date: "
                     + "; ".join(f"{i.name} ({item_when(i)})" for i in cut)
                 )
-        by_lane: dict[int, list[OnePagerItem]] = {}
-        for it in seq:
-            by_lane.setdefault(lane_of[_lane_key(it.lane)], []).append(it)
+        by_lane: dict[int, list[int]] = {}
+        for s in sorted(places, key=rank.__getitem__):
+            by_lane.setdefault(lane_of[_lane_key(whole[s].lane)], []).append(s)
         n_lanes = len(lane_names)
         # the legend first: its rows are part of what the slide must hold (capacity)
         probs = {risk_prob(r.prob) for r in risks_in}
@@ -4449,21 +4660,25 @@ def _timeline(
         avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
 
         def pack(
-            lane_items: list[OnePagerItem], label_pt: float, row_h: float, x0: float
+            lane_items: Sequence[int], label_pt: float, row_h: float, x0: float
         ) -> tuple[list[_Row], int]:
-            """First-fit rows: an item takes the first row whose last extent ends before its
-            own (bar or diamond PLUS its label, and a bar's two date runs) begins; the label
+            """One swimlane's rows, its items taken in the order given: each on the row
+            :func:`take_row` finds for its FULL extent (bar or diamond PLUS its label, and a
+            bar's two date runs), under every summary bar of this page that sums it; the label
             goes where :func:`place_label` puts it, a bar's dates and name where
             :func:`place_runs` does."""
             out: list[_Row] = []
             row_end: list[float] = []
             label_rows: set[int] = set()
+            held: dict[int, int] = {}
+            row_of: dict[int, int] = {}
             g = min(row_h, GLYPH_MAX)
             ms_w, bar_h = g * MS_F, g * BAR_F
             ms_half = diamond_reserve(ms_w, row_h, label_pt)
             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
-            # a milestone stands, sorts and is labelled by its FINISH (:func:`drawn_dates`)
-            for it in sorted(lane_items, key=lambda i: (*drawn_dates(i), i.row)):
+            # a milestone stands and is labelled at its FINISH (:func:`drawn_dates`)
+            for s in lane_items:
+                it = whole[s]
                 start, finish = drawn_dates(it)
                 xs, xe = x_of(start, x0), x_of(finish, x0)
                 risk = risk_of.get(it.key)
@@ -4522,7 +4737,9 @@ def _timeline(
                         inside_first=inside_first,
                         inside=not (DATE_RUNS and bar is not None),
                     )
-                row = take_row(row_end, label_rows, spot, label_pt, row_h)
+                floor = max((row_of[p] + 1 for p in over[s] if p in row_of), default=0)
+                row = take_row(row_end, label_rows, spot, label_pt, row_h, held, per_row, floor)
+                row_of[s] = row
                 end = xs if it.milestone else xe
                 out.append(_Row(it, row, xs, end, spot, label, impact, done_r))
             return out, len(row_end)
@@ -4549,7 +4766,7 @@ def _timeline(
                 else:
                     got: dict[int, int] = {}
                     for li in range(n_lanes):
-                        part = (parts[li], gutter, label_pt, row_h)
+                        part = (parts[li], gutter, label_pt, row_h, per_row)
                         if part not in lane_cache:
                             lane_cache[part] = pack(by_lane[li], label_pt, row_h, x0)[1]
                         got[li] = lane_cache[part]
@@ -4787,7 +5004,7 @@ def _timeline(
 
     return _Engine(
         total,
-        scene,
+        packed(1),
         draw,
         units,
         tuple(deck_names),
@@ -4796,6 +5013,7 @@ def _timeline(
         words(derived),
         False,
         window is not None,
+        packed,
     )
 
 

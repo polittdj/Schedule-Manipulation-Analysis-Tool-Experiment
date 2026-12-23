@@ -211,6 +211,12 @@ action's result renders where the browser lands after it (the links block), not 
 scrolled off above the slide — and lands clear of a sticky page header (daylight's top bar is
 224-458 px tall; a fixed scroll margin left the result under it).
 
+**A swimlane reads as a waterfall (LODESTAR 2.9; the operator, 2026-12-22 and 23).** Its tasks, milestones and risks stand top to
+bottom by finish, then start (`reports.onepager.waterfall`, the one order of both slides; a REMOVED row by its prior finish), one to a
+row. Only where that needs more slides, or type under 7 pt, may two share a row, and only for a gain — fewer slides, or as many at a
+larger type (`paginate`, `Deck.per_row`: one choice for the whole deck): the first items of the rows still run down in order, and so do
+the second. A flagged summary stands directly above the first of its own tasks in its swimlane, never beside or under one.
+
 **The slide fills the page (ADR-0540; operator rulings 2026-09-29), and every requested link is
 drawn (ADR-0543).** The rows always fill the lane area — fewer items, larger bars and text; more
 items, smaller — the row pitch never capped, the text capped at `LABEL_MAX` (14 pt; a label larger

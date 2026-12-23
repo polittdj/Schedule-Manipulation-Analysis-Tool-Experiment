@@ -518,8 +518,9 @@ def test_every_slide_of_every_deck_of_the_population_is_painted_through_the_page
     page.close()
     assert errors == []
     assert (decks, slides) == (
-        {"timeline": 44, "compare": 64},
-        {"timeline": 96, "compare": 139},
+        # lead note: 44 and 64 decks, 96 and 139 slides until LODESTAR 2.9's taller lists
+        {"timeline": 56, "compare": 72},
+        {"timeline": 120, "compare": 161},
     ), (decks, slides)
     assert texts > 15_000, texts
     assert namesakes == 23, namesakes  # decks holding two rows with one swimlane and one name
@@ -710,10 +711,13 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
     )
     # MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): the Compare slide's swimlane
     # names are set at 6.5 pt where 2.2 set them at 6.57 (the rows the dates moved), so the cap
-    # cuts the 90-character name's second line shorter there; the Timeline's cut is unchanged
-    tail = {"timeline": "Flight Software Verificatio\u2026", "compare": "Flight Softwar\u2026"}[
-        kind
-    ]
+    # cuts the 90-character name's second line shorter there; the Timeline's cut is unchanged.
+    # Lead note: both cut elsewhere since LODESTAR 2.9 ("Flight Software Verificatio" and "Flight
+    # Softwar" before): the rows moved, and the names' size with them
+    tail = {
+        "timeline": "Software Verification an\u2026",
+        "compare": "Flight Software Verificatio\u2026",
+    }[kind]
     case = _case(kind, "long-lanes")
     page, _layout, errors = _open(browser, served, _case(kind, "operator"), tmp_path)
     layout, expect = _laid_out(case)
@@ -808,6 +812,7 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
 
 # ── a label on rows of its own, measured where each page paints it (ADR-0545) ─────────────────
 
+
 #: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR.
 #: WITNESSES MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): they were the template
 #: pair (compare 0, "Uncrewed Lander Campaign (4/20/27 to 6/20/27)", rows 67 pt apart) and a
@@ -818,21 +823,11 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
 #: three words (:data:`_UNDER_NAME`): it then fits nowhere beside its bar and takes rows of its
 #: own, its first letter under the bar's left end (names of 35 to 60 characters all do) — the
 #: same two witnesses as LODESTAR's painter proof.
-_UNDER = {"compare": 0, "timeline": 111}
-_UNDER_NAME = "Uncrewed Lander Campaign Integrated Descent Stage"
-
-
-def _under_case(kind: str) -> pop.Case:
-    if kind == "timeline":
-        return pop.timeline_cases()[_UNDER[kind]]
-    base = pop.compare_cases()[_UNDER[kind]]
-
-    def named(rows: tuple[pop.Row, ...]) -> tuple[pop.Row, ...]:
-        return tuple((r[0], r[1], _UNDER_NAME, *r[3:]) if r[0] == "103" else r for r in rows)
-
-    return replace(
-        base, ident=f"{base.ident}-long-name", rows=named(base.rows), prior=named(base.prior)
-    )
+#:
+#: LEAD NOTE (LODESTAR 2.9): one task per row sets both slides' rows 50 pt apart, too near for the
+#: mutation below to be told by 35 pt of empty slide. Both pages take the hand-made list of
+#: ``page_space_population.under_case`` now (rows 57.5 pt apart, one such label under
+#: its bar), on Compare as the prior and the current list alike.
 
 
 def _air_as_painted(page: Any, layout: dict[str, Any]) -> float:
@@ -855,9 +850,9 @@ def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
 ) -> None:
     """The lead's finding of 2026-12-01, as each Polaris² page paints it (neither script was
     changed: both read ``label_y``): the label's ink box begins 5.94 pt under its bar's foot —
-    the 3-pt gap and the halo of a 14-pt label — on slides whose rows are 67 pt apart (the
-    witnesses: see :data:`_UNDER`)."""
-    page, layout, errors = _open(browser, served, _under_case(kind), tmp_path)
+    the 3-pt gap and the halo of a 14-pt label — on slides whose rows are 57.5 pt apart (the
+    witness: see ``pop.under_case``)."""
+    page, layout, errors = _open(browser, served, pop.under_case(kind), tmp_path)
     air = _air_as_painted(page, layout)
     page.close()
     assert errors == []
@@ -876,7 +871,7 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
     laid out NOW and painted by the page's own script (the page itself serves a layout it has
     already made for this upload). The same measurement finds most of a row of empty slide, and
     the oracle names the painted label."""
-    case = _under_case(kind)
+    case = pop.under_case(kind)
     page, _served_layout, errors = _open(browser, served, case, tmp_path)
     monkeypatch.setattr(op, "label_drop", lambda row_h, _ink, _pt: row_h)
     monkeypatch.setattr(oc, "label_drop", lambda row_h, _ink, _pt: row_h)

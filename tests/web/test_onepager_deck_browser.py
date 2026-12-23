@@ -136,8 +136,8 @@ from web.test_print_guard_non_chromium_browser import (
 #: The cases, by the population's own names, and the K each needs (``test_onepager_deck_page``'s).
 TIMELINE_K1 = "timeline-008-full-span+links"
 COMPARE_K1 = "compare-039-one-word+links+renames"
-TIMELINE_K2 = "timeline-005-dense+long-tasks"  # 58 + 52 of 110
-COMPARE_K3 = "compare-068-many-lanes+long-lanes"  # 35 + 30 + 32 of 97
+TIMELINE_K2 = "timeline-005-dense+long-tasks"  # 64 + 46 of 110
+COMPARE_K3 = "compare-068-many-lanes+long-lanes"  # 36 + 32 + 29 of 97
 TIMELINE_LINKS = "timeline-017-capacity+links"  # K 2, a link on slide 1 and one across slides
 TIMELINE_LATER = "timeline-014-many-lanes+long-lanes+links"  # K 2, its one drawn link on slide 2
 #: The server's notice a pager makes false (Pq's constant, typed here).
@@ -888,7 +888,7 @@ def test_a_deck_blob_that_does_not_parse_keeps_the_notice_and_slide_one(browser:
         context.close()
     assert blob == "{" and errors == []
     assert note == DECK_NOTE.format(k=2) and pagers == 0
-    assert painted == _keys(one) and len(painted) == 58
+    assert painted == _keys(one) and len(painted) == 64
     _drawn_as_before_the_deck(full, "a deck blob that does not parse")
 
 
@@ -1672,7 +1672,7 @@ def test_a_host_without_a_source_prints_no_source_line(browser: Any) -> None:
     assert errors == [] and len(sheets) == 2
     for sheet in sheets:
         assert sheet["order"] == ["mark", "slide", "mark"] and sheet["source"] == []
-        assert len(sheet["strips"]) == 2 and len(sheet["keys"]) in (58, 52)
+        assert len(sheet["strips"]) == 2 and len(sheet["keys"]) in (64, 46)
 
 
 #: The server's own cap on a file's name (120), filled with the WIDEST glyphs a name can hold:
@@ -2074,7 +2074,7 @@ def test_a_compare_deck_paints_its_ghosts_bars_and_arrows_on_every_slide(browser
     keys and subtitle on every slide — but no test read a painted SHAPE on slide 2 or later of a
     Compare deck, so a pager that stripped the prior-position ghosts (or the arrows) from every
     slide after the first passed all 140 tests of the files that page a deck. A Compare deck of
-    three slides (35 + 30 + 32 of 97 rows), each slide paged to: the ghost bars, ghost diamonds,
+    three slides (36 + 32 + 29 of 97 rows), each slide paged to: the ghost bars, ghost diamonds,
     current bars, current diamonds and arrow heads the host draws are the counts the slide's own
     layout holds — and slides 2 and 3 hold ghosts and arrows (the witness is not vacuous)."""
     case, st = _session(COMPARE_K3)

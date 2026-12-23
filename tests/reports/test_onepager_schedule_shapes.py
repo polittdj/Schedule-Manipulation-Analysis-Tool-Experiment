@@ -290,7 +290,9 @@ def test_it_is_in_the_window_and_in_the_order_its_finish_gives_it() -> None:
     risk = _Risk("Lane", "Early risk", D(2026, 12, 20), "high", 9, "risk-1")
     lay = op.build_layout([alpha, mark, beta], TODAY, "T")
     assert [p.name for p in lay.items] == ["Alpha bar", "Beta bar", "Mark"]
-    assert _placed(lay, "Mark").row == 0  # packed by its finish: the first row is free there
+    # ... on the last row: its finish, 4/1, is the last of the three (lead note: row 0 until
+    # LODESTAR 2.9, which shares no row of so small a slide)
+    assert _placed(lay, "Mark").row == 2
     assert lay.t0 == "2027-01-01"  # never widened to its stored start's month
     rl = op.build_layout([alpha, mark, beta], TODAY, "T", risks=[risk])
     assert any("dated outside the list's own span (1/4/27 to 4/1/27)" in n for n in rl.notes)
@@ -309,7 +311,8 @@ def test_it_is_in_the_window_and_in_the_order_its_finish_gives_it() -> None:
     )
     full = oc.build_compare_layout(cd, TODAY, "C")
     assert full.t0 == "2027-01-01"  # not widened to 11/2/26, where no diamond stands
-    assert [p.name for p in full.items] == ["Plain", "Early gate", "Late gate"]
+    # lead note: by the finish since LODESTAR 2.9 (Plain, the first to start, came first before)
+    assert [p.name for p in full.items] == ["Early gate", "Plain", "Late gate"]
     wcd, gone = oc.window_compare(cd, win)
     assert [r.name for r in wcd.rows] == ["Early gate", "Plain"]
     assert gone == ["Lane · Late gate — slipped (prior 4/20/27, current 4/27/27)"]

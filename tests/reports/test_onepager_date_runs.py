@@ -1570,7 +1570,8 @@ def clean() -> dict[str, Any]:
     """A slide the checker passes: a bar with both dates beside it and a neighbour on its row, a
     bar at each edge with a date inside, a milestone, a bar with no place for its date (drawn as
     2.2 drew it), a bar across the whole chart with BOTH dates inside — and the data date through
-    a date run."""
+    a date run. (Lead note, LODESTAR 2.9: so small a list draws one task per row, so a test of what
+    stands BESIDE what on a row asks for ``two_per_row``; the slide is then the one it was.)"""
     lay = timeline(
         [
             item("Mid", 300, 400, 2),
@@ -1597,7 +1598,7 @@ def broken(change: dict[str, Any]) -> list[str]:
     return date_run_problems(lay)
 
 
-def test_the_clean_slide_is_clean_and_holds_every_case_the_breaks_need() -> None:
+def test_the_clean_slide_is_clean_and_holds_every_case_the_breaks_need(two_per_row: None) -> None:
     lay = clean()
     assert date_run_problems(lay) == []
     cases = {p["name"]: p for p in lay["items"]}
@@ -1660,13 +1661,15 @@ BREAKS: list[tuple[dict[str, Any], str]] = [
 
 @pytest.mark.parametrize(("change", "said"), BREAKS, ids=[said for _change, said in BREAKS])
 def test_mutation_each_way_of_breaking_a_date_run_is_named(
-    change: dict[str, Any], said: str
+    change: dict[str, Any], said: str, two_per_row: None
 ) -> None:
     found = broken(change)
     assert any(said in problem for problem in found), (said, found)
 
 
-def test_with_the_switch_off_a_label_inside_its_bar_is_2_2s_and_no_break() -> None:
+def test_with_the_switch_off_a_label_inside_its_bar_is_2_2s_and_no_break(
+    two_per_row: None,
+) -> None:
     """Ruling 5's rule reads the slide's own ``date_runs``: with the switch off a bar's one label
     inside it is 2.2's slide, not a fault — and the whose-name rule is held to IBM Plex Sans too
     (the same break, set where Plex's own margin is not met)."""
@@ -1837,10 +1840,11 @@ def switched_on() -> dict[str, dict[str, Any]]:
 
 
 @pytest.fixture(scope="module")
-def switched_off() -> dict[str, str]:
+def switched_off(old_rules: Callable[..., None]) -> dict[str, str]:
     """``{case: digest}`` of the population laid out with the switch OFF, the new keys stripped."""
     with pytest.MonkeyPatch.context() as patched:
         patched.setattr(op, "DATE_RUNS", False)
+        old_rules(patched.setattr)  # 2.2's order and packing too (LODESTAR 2.9 changed both)
         return {ident: digest(strip_added(lay)) for ident, lay in _layouts()}
 
 
@@ -1913,18 +1917,21 @@ def test_switch_on_no_date_run_breaks_the_ruling_anywhere(
 
 
 #: What the population must HOLD for the proof above to say anything: at least this many of each.
+#: LEAD NOTE (LODESTAR 2.9): four floors came down with the packing: with at most two bars on a row,
+#: fewer dates and names have to stand inside a bar (found 788, 1,688 and 1,510 of the 800, 1,700
+#: and 1,900 wanted), and 134 bars, not 150, are a ghost alone with its dates beside it.
 AT_LEAST = {
     "bars with three runs": 12000,
     "start beside": 11000,
-    "start inside": 800,
+    "start inside": 750,
     "finish beside": 10000,
-    "finish inside": 1700,
+    "finish inside": 1600,
     "both inside": 190,
-    "name inside": 1900,
+    "name inside": 1450,
     "name on rows of its own": 250,
     "name left": 2800,
     "complete with an inside date": 400,
-    "ghost-only bar with runs": 150,
+    "ghost-only bar with runs": 125,
     "bar with runs beside its ghost": 1500,
     "tagged": 600,
     "under a data-date line": 600,

@@ -353,9 +353,11 @@ def test_slack_legend_an_entry_naming_only_spaces_is_named() -> None:
     assert _kinds(replace(lay, legend=legend), expect) == {"slack_legend"}
 
 
-def test_slack_text_a_slack_run_that_crosses_the_next_item_is_named() -> None:
-    """The run is part of its label's box. C1's row 0 holds UID 1 (its label from x 347) and, to
-    its right, the milestone UID 5 at x 615 with its label: a 59-character run — REGEX-VALID, with
+def test_slack_text_a_slack_run_that_crosses_the_next_item_is_named(two_per_row: None) -> None:
+    """The run is part of its label's box. C1, two tasks a row (lead note: a slide this small draws
+    one since LODESTAR 2.9, and has no neighbour to cross), holds on row 0 UID 1 (its label from
+    x 347) and, to its right, the milestone UID 5 at x 615 with its label: a 59-character run —
+    REGEX-VALID, with
     ``was + change == now``, so ``slack_text`` cannot be what names it — reaches them, and a BOX
     kind names it. Red under M5 (the box ignores the run). (C2's rows hold one item each: no
     neighbour beside any label.)"""

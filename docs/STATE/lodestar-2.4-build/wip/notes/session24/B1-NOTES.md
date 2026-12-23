@@ -1,0 +1,14 @@
+# Builder 1 notes
+## 1a (order, packing, summaries), 2026-12-23
+- One function each: `op.waterfall(members, turns, over)` (order; key `op.turn_key`), `op.take_row(..., held, per_row, floor)`, `op.paginate` (the choice, `SHARE_MOST` 2, `SHARE_UNDER` 7.0, read at call time), `op.one_slide` (the old one-page seam's packing: the deck's own choice where a deck needs one slide).
+- The packing is decided on COUNTED rows (`_plan`), nothing drawn twice: the link router still runs once a slide.
+- Compare: `CompareRow.under` names the flagged summaries over a row by `(side, row number)`: own side's, plus each REMOVED one it stood under in PRIOR. So a window needs no re-point there; `window_items` re-points `OnePagerItem.parent` on the Timeline.
+- `OnePagerItem.parent` from `web/lodestar_schedule.py` `_summaries` (file order + OutlineLevel). Checked against the file's own OutlineNumber on every committed `.mspdi.xml` (15 files): equal, also with every second summary unflagged.
+- Attacker's harness on this tree (his t5, t7, t10, t11, t1 adapted, scratchpad b1a): about 420 random decks 0 breaks; REMOVED summaries 0 below; two schedules 0; loops end and drop nothing.
+- Byte check (`lead-byte-check.py.txt`) against a clean efa90cea tree: 1,015 cases, 5,075 cells, 0 differ. (Before the line: 1b adds its rule to the helper.)
+- New oracle rules (`deck_oracle`): d.9 by (finish, start), d.21 `row_order` (first items of the rows in finish order, second items too, two a row at most), d.22 `summary_below`. Judged from the case's dates and the file's OutlineNumber (`deck_population.outline_of`). The scout's "no case holds a flagged summary" was wrong: `t3-ssi-timeline-window` and `c3-ssi-compare-window` do (page 13 and 14); d.21 named them until the case's `summaries` were read, and they are clean with them.
+- Census of the 761 decks (my packing): one page 509 (506 the old slide byte for byte, 3 at the floor: timeline-264, compare-066, compare-138), slides 1,068 (1,165 at one a row), 267 decks share rows, 0 share without a gain.
+- Differences from the scout's stand-in: a shared item's own label rows may be NEW rows at the bottom (the ruling's words; the sketch refused it); summaries looked up as in the attack.
+- The old one-page seam (`build_layout`, no production caller): where one slide holds the list, the deck's own choice; past that, two a row when that leaves fewer rows off or a larger type (not the deck's `per_row`, whose slides are others).
+- Red until builder 2, by name (the record does not carry `parent`): 3 `test_lodestar_restore_api::test_a_schedules_export_restores_through_lodestars_one_door`, 2 in `test_session_payload_schedule`.
+- Red outside the scout's table, explained: `test_mutation_the_fill_check_goes_red_under_the_old_row_cap` (its mutant took no `floor`; `one_slide` asks `one_page` first), `test_lodestar_deck_layout`'s U1 (it read the packer's own input, now places in the list).

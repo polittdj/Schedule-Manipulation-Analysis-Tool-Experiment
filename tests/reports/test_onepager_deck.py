@@ -17,8 +17,8 @@ d.12's equality. Each twin test was SEEN red with every rule's body emptied, in 
 ``judge(deck, expect) == []`` (advisories counted and printed, never failed), one test per
 family — each was behind ONE skip line until stage Pa deleted them all when the seam existed
 (E-19-X1, WP-3: this text said they still were) — and the F-1 pin (a five-task list keeps its
-label) and the one-page census (NUMBERS — the lead's model checks this: 531 one page of the
-648, 526 byte-equal, the five by name).
+label) and the one-page census (NUMBERS — the lead's model checks this: 509 one page of the
+648, 506 byte-equal, those at the floor by name).
 
 (iii) no skip line may be put back (the guard below forbids every one); (iv) the deck population
 begins with ``page_space_population``'s own cases, unchanged.
@@ -296,6 +296,75 @@ def test_an_item_out_of_its_part_is_a_split_order() -> None:
     late = _item(deck["pages"][1], "Bravo late one")
     early["name"], late["name"] = late["name"], early["name"]
     assert "split_order" in _kinds(deck, expect)
+
+
+def test_a_part_that_starts_later_but_finishes_sooner_is_a_split_order() -> None:
+    """The key is the FINISH (LODESTAR 2.9): page 2's item starts after page 1's and finishes
+    before it. By the start, 2.8.1's key, the two parts were in order."""
+    deck, expect = _twin()
+    late = _item(deck["pages"][0], "Bravo early two")
+    late["finish"] = "2026-12-01"
+    moved = tuple(
+        (*i[:3], "2026-12-01", i[4]) if i[1] == "Bravo early two" else i for i in expect.items
+    )
+    assert "split_order" in _kinds(deck, expect.__class__(**{**expect.__dict__, "items": moved}))
+
+
+# d.21, d.22 (LODESTAR 2.9)
+def _to_row(page: dict[str, Any], name: str, row: int) -> None:
+    item = _item(page, name)
+    item["row"] = row
+
+
+def test_rows_out_of_finish_order_are_a_row_order() -> None:
+    """Alpha's rows by hand: Design and Build finish in that order; swapped, and on one row with
+    a third item, each is named — and the drawn rows alone are read, never the items' own order."""
+    deck, expect = _twin()
+    page = deck["pages"][0]
+    rows = {n: _item(page, n)["row"] for n in ("Kickoff", "Design", "Build", "Ship")}
+    assert sorted(rows, key=rows.__getitem__) == ["Kickoff", "Design", "Build", "Ship"]
+    page["items"].reverse()
+    assert "row_order" not in _kinds(deck, expect)
+    _to_row(page, "Design", rows["Build"]), _to_row(page, "Build", rows["Design"])
+    assert "row_order" in _kinds(deck, expect)
+    for name in ("Kickoff", "Design", "Ship"):
+        _to_row(page, name, 0)
+    (said,) = [f for f in judge(deck, expect) if f.kind == "row_order"]
+    assert "row 1: 3 items" in said.detail
+
+
+def test_a_second_item_out_of_order_is_a_row_order() -> None:
+    """Two rows of two: the first items run down in finish order and the second ones do not."""
+    deck, expect = _twin()
+    page = deck["pages"][0]
+    for name, row in (("Kickoff", 0), ("Ship", 0), ("Design", 1), ("Build", 1)):
+        _to_row(page, name, row)
+    (said,) = [f for f in judge(deck, expect) if f.kind == "row_order"]
+    assert "the second items" in said.detail
+
+
+def test_a_summary_under_or_beside_its_own_task_is_a_summary_below() -> None:
+    """Say Build sums Design: it finishes later, so by the finish it stands under it — a fault;
+    set above, it is none, and it is out of finish order by right (``row_order`` lets it be)."""
+    deck, expect = _twin()
+    by = {i[1]: i for i in expect.items}
+    sums = expect.__class__(**{**expect.__dict__, "summaries": ((by["Build"], by["Design"]),)})
+    assert "summary_below" in _kinds(deck, sums)
+    page = deck["pages"][0]
+    rows = (_item(page, "Build")["row"], _item(page, "Design")["row"])
+    _to_row(page, "Design", rows[0]), _to_row(page, "Build", rows[1])
+    assert not {"summary_below", "row_order"} & set(_kinds(deck, sums))
+    _to_row(page, "Design", rows[1])  # beside it
+    assert "summary_below" in _kinds(deck, sums)
+    # ... and its own task may go on to the next slide, never stand on the one before
+    other = expect.__class__(
+        **{**expect.__dict__, "summaries": ((by["Bravo early two"], by["Bravo late one"]),)}
+    )
+    assert "summary_below" not in _kinds(deck, other)
+    back = expect.__class__(
+        **{**expect.__dict__, "summaries": ((by["Bravo late one"], by["Bravo early two"]),)}
+    )
+    assert "summary_below" in _kinds(deck, back)
 
 
 # d.10
@@ -583,8 +652,9 @@ def test_a_matched_rows_ghost_and_shape_on_two_pages_is_slide_pair() -> None:
 
 
 def test_every_rule_has_a_function_and_every_kind_a_rule() -> None:
-    """``KINDS`` is the brief's list exactly, one ``_dNN_<kind>`` function per kind (d.4 judges
-    two kinds), and the advisories are the two the plan names."""
+    """``KINDS`` is the brief's list exactly (and LODESTAR 2.9's two at its end), one
+    ``_dNN_<kind>`` function per kind (d.4 judges two kinds), and the advisories are the two the
+    plan names."""
     assert do.KINDS == (
         "page_fault",
         "left_off_on_deck",
@@ -607,6 +677,8 @@ def test_every_rule_has_a_function_and_every_kind_a_rule() -> None:
         "slide_small",
         "slide_pair",
         "slide_minimal",
+        "row_order",
+        "summary_below",
     )
     assert do.ADVISORY_KINDS == ("room_left", "slide_minimal")
     names = [rule.__name__ for rule in do.RULES]
@@ -654,8 +726,8 @@ def test_the_2_3_deck_cases_are_2_3s_own() -> None:
     )
 
 
-def test_the_five_at_the_floor_are_drawn_at_four_point_six_by_the_old_seam() -> None:
-    """d.12 (b)'s premise: each of the five is ONE population case, its old layout at 4.6 pt with
+def test_the_lists_at_the_floor_are_drawn_at_four_point_six_by_the_old_seam() -> None:
+    """d.12 (b)'s premise: each of the lists is ONE population case, its old layout at 4.6 pt with
     nothing left off and no chip note (that it fits one page at 5.0 is the deck's to show)."""
     every = [dc for dc in dp.deck_cases() if dc.family == "population"]
     for prefix, ident in zip(dp.AT_THE_FLOOR_PREFIXES, dp.AT_THE_FLOOR, strict=True):
@@ -724,10 +796,11 @@ def test_a_five_task_list_keeps_its_fourteen_point_label_on_the_deck() -> None:
     assert deck["pages"][0]["label_pt"] == old.label_pt
 
 
-def test_the_one_page_census_is_531_526_and_the_five() -> None:
-    """NUMBERS — the lead's model checks this: of the 648 population cases, ONE page for 531 —
-    byte-equal to the old layout for the 526 the old seam fits at >= 5.0 pt, and the five
-    AT_THE_FLOOR at exactly 5.0 pt — and K >= 2 for the other 117."""
+def test_the_one_page_census_and_the_lists_at_the_floor() -> None:
+    """NUMBERS — the lead's model checks this: of the 648 population cases, ONE page for 509 —
+    byte-equal to the old layout for the 506 the old seam fits at >= 5.0 pt, and the three
+    AT_THE_FLOOR at exactly 5.0 pt — and K >= 2 for the other 139. (Lead note: 531, 526 and five
+    until LODESTAR 2.9, whose lists are taller: one task per row, two on a long list.)"""
     one: list[str] = []
     equal: list[str] = []
     for dc in dp.deck_cases()[:648]:
@@ -736,9 +809,9 @@ def test_the_one_page_census_is_531_526_and_the_five() -> None:
             one.append(dc.ident)
             if json.dumps(deck["pages"][0]) == json.dumps(expect.old_layout_json):
                 equal.append(dc.ident)
-    five = [i for i in one if i in dp.AT_THE_FLOOR]
-    print(f"one page {len(one)} byte-equal {len(equal)} five {five}")
-    assert (len(one), len(equal), sorted(five)) == (531, 526, sorted(dp.AT_THE_FLOOR))
+    floor = [i for i in one if i not in equal]
+    print(f"one page {len(one)} byte-equal {len(equal)} at the floor {floor}")
+    assert (len(one), len(equal), sorted(floor)) == (509, 506, sorted(dp.AT_THE_FLOOR))
 
 
 # ── (iii) the switches ─────────────────────────────────────────────────────────────────────────
@@ -751,7 +824,7 @@ SKIPPED_TESTS = (
     "test_every_one_of_2_3s_deck_cases_draws_a_correct_deck",
     "test_every_schedule_of_the_deck_population_draws_a_correct_deck",
     "test_a_five_task_list_keeps_its_fourteen_point_label_on_the_deck",
-    "test_the_one_page_census_is_531_526_and_the_five",
+    "test_the_one_page_census_and_the_lists_at_the_floor",
 )
 
 

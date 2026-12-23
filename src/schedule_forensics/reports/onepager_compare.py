@@ -122,6 +122,7 @@ from schedule_forensics.reports.onepager import (
     RowsAt,
     SlackInfo,
     Tick,
+    Turn,
     W,
     Window,
     Words,
@@ -154,6 +155,8 @@ from schedule_forensics.reports.onepager import (
     link_legend,
     mdy,
     mono_width,
+    one_slide,
+    over_all,
     overlaps,
     pager_trial,
     paginate,
@@ -173,6 +176,7 @@ from schedule_forensics.reports.onepager import (
     size_notes,
     slide_label,
     status_label,
+    summaries_over,
     take_row,
     text_w,
     timescale,
@@ -180,6 +184,7 @@ from schedule_forensics.reports.onepager import (
     twin_name_key,
     uid_key,
     usable_uids,
+    waterfall,
     when_drawn,
     window_text,
     words,
@@ -305,6 +310,11 @@ class CompareRow:
     #: bar a Compare slide shades; ``None`` with no current side. Never read for a status.
     current_percent: float | None = None
     current_done_part: float | None = None
+    #: the flagged summaries this row stands under (LODESTAR 2.9, R-A193-22; schedules only), each
+    #: as ``(0, its current row)`` or, a REMOVED one, ``(1, its prior row)``: those of the side
+    #: whose dates order the row, and each summary only PRIOR still has that it stood under there.
+    #: Never shown: the slide's order reads it (:func:`~.onepager.waterfall`)
+    under: tuple[tuple[int, int], ...] = ()
 
     @property
     def renamed(self) -> bool:
@@ -852,6 +862,21 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             f"— two tasks each: one new, one removed, never matched by name: {pairs}.{hint}"
         )
 
+    # the flagged summaries over each row (R-A193-22): a prior summary the current list matched is
+    # that current row, one it did not is a REMOVED row of its own
+    kept_as = {id(pri): cur for cur in current_items if (pri := partner.get(id(cur))) is not None}
+    over_now = {
+        id(it): tuple((0, current_items[p].row) for p in over)
+        for it, over in zip(current_items, summaries_over(current_items), strict=True)
+    }
+    over_then = {
+        id(it): tuple(
+            (0, kept_as[id(up)].row) if id(up) in kept_as else (1, up.row)
+            for up in (prior_items[p] for p in over)
+        )
+        for it, over in zip(prior_items, summaries_over(prior_items), strict=True)
+    }
+
     def from_current(it: OnePagerItem, status: str) -> CompareRow:
         return CompareRow(
             it.lane,
@@ -875,6 +900,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             current_extras=it.extras,
             current_percent=it.percent,
             current_done_part=it.done_part,
+            under=over_now[id(it)],
         )
 
     def from_prior(it: OnePagerItem, status: str) -> CompareRow:
@@ -898,6 +924,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             it.uid,
             prior_slack_days=it.slack_days,
             prior_extras=it.extras,
+            under=over_then[id(it)],
         )
 
     # the slack change is a number only between two sides counted in days of one length
@@ -945,6 +972,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 cur.extras,
                 current_percent=cur.percent,
                 current_done_part=cur.done_part,
+                under=(*over_now[id(cur)], *(up for up in over_then[id(pri)] if up[0])),
             )
         )
         placed = here(cur)
@@ -1618,14 +1646,14 @@ class _Scene:
     seq: list[CompareRow]
     lane_names: list[str]
     merged: dict[int, list[str]]
-    by_lane: dict[int, list[CompareRow]]
+    by_lane: dict[int, list[int]]
     notes: list[str]
     head: list[tuple[str, str, int]]
     chips: list[tuple[str, str, int]]
     legend_pt: float
     legend_y0: float
     avail: float
-    pack: Callable[[list[CompareRow], float, float, float], tuple[list[_Packed], int]]
+    pack: Callable[[Sequence[int], float, float, float], tuple[list[_Packed], int]]
     rows_at: RowsAt
     #: the deck's explicit selection (``None``: the old seam's "first k"), and each lane
     #: position's DECK swimlane (its first-seen index over the whole comparison)
@@ -1757,6 +1785,7 @@ def build_compare_layout(
         lane_grounds,
         pushed,
     )
+    e = one_slide(e)
     # the whole list when the slide holds it; else the legend's swimlane chips give way before
     # a row does; else the last rows are left off, by name — the Timeline's own decision
     return settle_capacity(e.total, e.scene, e.draw)
@@ -1803,7 +1832,7 @@ def _compare(
     names = {r.key: row_label(r) for r in all_rows if r.key}
     x1 = X1
 
-    def sort_key(r: CompareRow) -> tuple[dt.date, dt.date, int, int]:
+    def turn_of(r: CompareRow) -> Turn:
         # the tiebreak is sheet-aware: a current row's number and a prior-only row's number come
         # from different sheets and are never compared with each other. A row sorts by the side
         # it is labelled by, as drawn — a milestone by its finish (:func:`_shown_dates`)
@@ -1877,7 +1906,8 @@ def _compare(
 
     # THE DECK's view of the WHOLE comparison (stage P): its swimlanes first-seen over the rows,
     # then the risks (Compare's own merge key, :func:`lane_key`), each named by its FIRST
-    # spelling; its units in that order, inside a swimlane the packer's own (``sort_key``)
+    # spelling; its units in that order, inside a swimlane the waterfall's
+    # (:func:`~.onepager.waterfall`), decided HERE for the whole swimlane
     whole = [*all_rows, *(risk_row(r) for r in all_risks)]
     deck_of: dict[str, int] = {}
     deck_names: list[str] = []
@@ -1893,35 +1923,51 @@ def _compare(
             deck_merged[deck_of[key]].append(r.lane)
     compared_all = {lane_key(r.lane) for r in all_rows}
     n_rows = len(all_rows)
-    order = sorted(
-        range(len(whole)), key=lambda s: (deck_of[lane_key(whole[s].lane)], *sort_key(whole[s]))
-    )
+    at_row: dict[tuple[int, int], int] = {}
+    for n, r in enumerate(all_rows):
+        if r.current_row is not None:
+            at_row.setdefault((0, r.current_row), n)
+        elif r.prior_row is not None:
+            at_row.setdefault((1, r.prior_row), n)
+    over = over_all([[at_row[up] for up in r.under if up in at_row] for r in whole])
+    turns = [turn_of(r) for r in whole]
+    members: list[list[int]] = [[] for _ in deck_names]
+    for n, r in enumerate(whole):
+        members[deck_of[lane_key(r.lane)]].append(n)
+    order = [s for lane in members for s in waterfall(lane, turns, over)]
+    rank = {s: n for n, s in enumerate(order)}
     units = tuple(
         _Unit(deck_of[lane_key(whole[s].lane)], "item", s, whole[s].key)
         if s < n_rows
         else _Unit(deck_of[lane_key(whole[s].lane)], "risk", s - n_rows, "")
         for s in order
     )
-    lane_cache: dict[tuple[tuple[int, ...], float, float, float], int] = {}
+    lane_cache: dict[tuple[tuple[int, ...], float, float, float, int], int] = {}
 
-    def scene(k: int | _Pick, with_chips: bool) -> _Scene:
+    def packed(per_row: int) -> Callable[[int | _Pick, bool], _Scene]:
+        return lambda k, with_chips: scene(k, with_chips, per_row)
+
+    def scene(k: int | _Pick, with_chips: bool, per_row: int) -> _Scene:
         """The first ``k`` rows — the compared rows, then the risks — ready to lay out;
         ``with_chips`` puts one colour chip per swimlane in the legend
-        (:data:`~.onepager.LEGEND_CHIPS_YIELD`). A DECK's page passes its explicit selection (a
+        (:data:`~.onepager.LEGEND_CHIPS_YIELD`), ``per_row`` is the most rows of the comparison
+        one row of the slide holds. A DECK's page passes its explicit selection (a
         :class:`~.onepager._Pick`): its swimlanes in deck order under the deck's names (a later
         part's with :data:`~.onepager.CONTINUED`) and colours, a swimlane named only in the risk
         register and a merge judged over the WHOLE comparison and said once, on its first part."""
         pick: _Pick | None = None
         if isinstance(k, _Pick):
             pick = k
-            rows = [all_rows[units[u].at] for u in pick.units if units[u].kind == "item"]
-            risks_in = [all_risks[units[u].at] for u in pick.units if units[u].kind == "risk"]
+            on = [units[u] for u in pick.units]
+            places = [u.at for u in on if u.kind == "item"]
+            places += [n_rows + u.at for u in on if u.kind == "risk"]
         else:  # the old seam: the first ``k``
-            rows = all_rows[: min(k, len(all_rows))]
-            risks_in = all_risks[: max(0, k - len(all_rows))]
+            places = list(range(k))
+        rows = [all_rows[s] for s in places if s < n_rows]
+        risks_in = [all_risks[s - n_rows] for s in places if s >= n_rows]
         notes: list[str] = []
         risk_of: dict[str, RiskLike] = {f"risk:{r.key}": r for r in risks_in}
-        seq: list[CompareRow] = [*rows, *(risk_row(r) for r in risks_in)]
+        seq: list[CompareRow] = [whole[s] for s in places]
         compared_lanes = {lane_key(r.lane) for r in rows}
         lane_of: dict[str, int] = {}
         lane_names: list[str] = []
@@ -1984,9 +2030,9 @@ def _compare(
                     "edge; every label and move keeps its true dates: "
                     + "; ".join(f"{r.name} ({r.status})" for r in cut)
                 )
-        by_lane: dict[int, list[CompareRow]] = {}
-        for r in seq:
-            by_lane.setdefault(lane_of[lane_key(r.lane)], []).append(r)
+        by_lane: dict[int, list[int]] = {}
+        for s in sorted(places, key=rank.__getitem__):
+            by_lane.setdefault(lane_of[lane_key(whole[s].lane)], []).append(s)
         n_lanes = len(lane_names)
         # the legend first: its rows are part of what the slide must hold (capacity). The
         # encoding leads: a solid shape is the current list (an UNCHANGED item is ONLY that — it
@@ -2018,15 +2064,19 @@ def _compare(
         avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
 
         def pack(
-            lane_rows: list[CompareRow], label_pt: float, row_h: float, x0: float
+            lane_rows: Sequence[int], label_pt: float, row_h: float, x0: float
         ) -> tuple[list[_Packed], int]:
-            """First-fit rows over each item's FULL extent — ghost, solid shape, check, arrow,
-            label and tag, and a bar's two date runs; the label goes where
+            """One swimlane's rows, its items taken in the order given: each on the row
+            :func:`~.onepager.take_row` finds for its FULL extent — ghost, solid shape, check,
+            arrow, label and tag, and a bar's two date runs — under every summary bar of this
+            page that sums it; the label goes where
             :func:`~.onepager.place_label` puts it, a bar's dates and name where
             :func:`~.onepager.place_runs` does."""
             out: list[_Packed] = []
             row_end: list[float] = []
             label_rows: set[int] = set()
+            held: dict[int, int] = {}
+            row_of: dict[int, int] = {}
             g = min(row_h, GLYPH_MAX)
             ms_w, bar_h = g * MS_F, g * BAR_F
             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
@@ -2036,7 +2086,8 @@ def _compare(
             head, lift = arrow_fit(row_h, bar_h, label_pt)
             shaft_clear = lift - MOVE_W / 2 >= (TEXT_UP + LABEL_HALO) * label_pt
             bar_clear = lift - max(head, MOVE_W) / 2 >= TEXT_UP * label_pt
-            for r in sorted(lane_rows, key=sort_key):
+            for s in lane_rows:
+                r = whole[s]
                 cur: tuple[float, float] | None = None
                 ghost: tuple[float, float] | None = None
                 if r.current_start and r.current_finish:
@@ -2161,7 +2212,9 @@ def _compare(
                         shaft=shaft,
                         inside=not (date_runs_on() and bar is not None),
                     )
-                row = take_row(row_end, label_rows, spot, label_pt, row_h)
+                floor = max((row_of[p] + 1 for p in over[s] if p in row_of), default=0)
+                row = take_row(row_end, label_rows, spot, label_pt, row_h, held, per_row, floor)
+                row_of[s] = row
                 out.append(_Packed(r, row, cur, ghost, spot, label, delta, badge, bw, done_r))
             return out, len(row_end)
 
@@ -2186,7 +2239,7 @@ def _compare(
                 else:
                     got: dict[int, int] = {}
                     for li in range(n_lanes):
-                        part = (parts[li], gutter, label_pt, row_h)
+                        part = (parts[li], gutter, label_pt, row_h, per_row)
                         if part not in lane_cache:
                             lane_cache[part] = pack(by_lane[li], label_pt, row_h, x0)[1]
                         got[li] = lane_cache[part]
@@ -2495,7 +2548,7 @@ def _compare(
 
     return _Engine(
         total,
-        scene,
+        packed(1),
         draw,
         units,
         tuple(deck_names),
@@ -2504,6 +2557,7 @@ def _compare(
         doc.said,
         True,
         window is not None,
+        packed,
     )
 
 

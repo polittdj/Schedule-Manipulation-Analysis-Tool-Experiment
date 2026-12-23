@@ -1216,7 +1216,7 @@ ONE_FILES = (
 )
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("name", ONE_FILES)
 def test_a_one_file_timeline_is_byte_for_byte_the_base_trees(name: str) -> None:
     """The NEGATIVE check: a one-file Timeline of eight tracked schedules writes the PowerPoint,
@@ -1228,7 +1228,7 @@ def test_a_one_file_timeline_is_byte_for_byte_the_base_trees(name: str) -> None:
     assert _digests(name) == BASE_ONE_FILE[name]
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("name", ONE_FILES[:2])
 def test_one_file_back_from_two_is_the_one_file_timeline(name: str) -> None:
     """A second file added, then removed: the Timeline is the one-file Timeline again — its

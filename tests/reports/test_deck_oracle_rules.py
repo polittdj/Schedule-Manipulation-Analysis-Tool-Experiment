@@ -938,12 +938,14 @@ def test_the_old_slide_faults_of_every_case_that_fits_one_slide_are_exactly_the_
     # by the census). PIN MOVED (LODESTAR 2.7, build 2, item 10 — no extras on a label): the
     # schedules that fit went 13 -> 19 (17 Timeline + 2 Compare, the F3 census of
     # ``test_onepager_deck_layout``); the six newly fitting are the 120-task schedules with 2 or 6
-    # fields (1 and 3 swimlanes, and 8 with 2) and the 120-task Compare
+    # fields (1 and 3 swimlanes, and 8 with 2) and the 120-task Compare.
+    # LEAD NOTE (LODESTAR 2.9): one task per row, two on a long list, makes a list taller, so 20
+    # lists, 3 of 2.3's and 8 schedules more need a second slide (526, 22 and 19 before)
     assert dict(fits) == {
-        "population": 526,
+        "population": 506,
         "d2b": 31,
-        "deck23": 22,
-        "schedule": 19,
+        "deck23": 19,
+        "schedule": 11,
     }
     assert other == {}
     assert yielded == LEDGER
@@ -1033,6 +1035,10 @@ def _s8_deck(
     rows: tuple[do.CaseItem, ...], extras: tuple[Any, ...], **labels: str
 ) -> tuple[dict[str, Any], DeckExpect]:
     page = json.loads(_s8_page())
+    # the page's items in the ROWS' order, each found by its own dates: since LODESTAR 2.9 a slide
+    # is laid out by finish, and Activity 2 finishes last
+    dates = [(row[2], row[3]) for row in rows]
+    page["items"].sort(key=lambda item: dates.index((item["start"], item["finish"])))
     for i, item in enumerate(page["items"]):
         item["name"] = rows[i][1]
         item["label"] = labels.get(f"label{i}", item["label"])

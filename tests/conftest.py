@@ -14,6 +14,7 @@ import sys
 from collections.abc import Callable, Iterator
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -218,3 +219,118 @@ def tints_of_2_7(monkeypatch: pytest.MonkeyPatch) -> None:
         assert (module.BAND_TINT, module.NAME_TINT) == (0.16, 0.28), module.__name__
         monkeypatch.setattr(module, "BAND_TINT", 0.07)
         monkeypatch.setattr(module, "NAME_TINT", 0.16)
+
+
+def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
+    """LODESTAR 2.8.1's order and packing of a One-Pager slide, in every module that holds them.
+
+    LODESTAR 2.9 orders a swimlane by FINISH, sets a flagged summary above its own tasks and draws
+    one task per row (two on a long list), which moves every PowerPoint, PDF and layout. A test that
+    holds a slide to the bytes an EARLIER tree wrote uses this and keeps its old digest: it then
+    says "these changes and nothing else". ``patch`` is ``monkeypatch.setattr`` (the fixture
+    :func:`as_2_8_1`), or ``setattr`` in a script that draws nothing else.
+
+    It cannot see a program that went back to the old rules, so nothing but a byte pin may use it,
+    and each name it puts back has a partner test WITHOUT it (``tests/reports/
+    test_onepager_waterfall.py``). A session that already holds a deck the current rules drew is
+    refused, never silently compared."""
+    import math
+
+    from schedule_forensics.reports import onepager as op
+    from schedule_forensics.reports import onepager_compare  # noqa: F401 (holds the names too)
+    from schedule_forensics.web import onepager as page  # noqa: F401
+    from schedule_forensics.web import onepager_common as common
+    from schedule_forensics.web import onepager_compare as page_compare  # noqa: F401
+
+    def by_start(members: Any, turns: Any, _over: Any) -> list[int]:
+        return sorted(members, key=lambda i: turns[i])  # (start, finish, side, row)
+
+    def first_fit(
+        row_end: list[float],
+        label_rows: set[int],
+        spot: Any,
+        label_pt: float,
+        row_h: float,
+        *_: Any,
+    ) -> int:
+        """``take_row`` as 2.8.1 shipped it, line for line."""
+        span = op.rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
+        row = 0
+        while True:
+            if row >= len(row_end) or (row not in label_rows and row_end[row] + 4 <= spot.ext0):
+                below = spot.below
+                if below is None or all(
+                    row + j >= len(row_end)
+                    or (row + j in label_rows and row_end[row + j] + 4 <= below[0])
+                    for j in range(1, span + 1)
+                ):
+                    break
+            row += 1
+        while len(row_end) < row + span + 1:
+            row_end.append(-math.inf)
+        row_end[row] = spot.ext1
+        if spot.below is not None:
+            for j in range(1, span + 1):
+                row_end[row + j] = spot.below[1]
+                label_rows.add(row + j)
+        return row
+
+    now = common.cached_layout
+    drawn: list[Any] = []  # the slides drawn under the old rules, held so an id is never reused
+
+    def cached(st: Any, slot: str, key: object, compute: Callable[[], Any]) -> Any:
+        held = (getattr(st, "onepager_cache", None) or {}).get(slot)
+        if held is not None and not any(held[1] is one for one in drawn):
+            raise AssertionError(
+                f"the session already holds a slide the current rules drew ({slot}): give the old "
+                "rules a session of their own"
+            )
+        drawn.append(now(st, slot, key, compute))
+        return drawn[-1]
+
+    old = {"waterfall": by_start, "take_row": first_fit, "cached_layout": cached}
+    for name, was in old.items():
+        current = getattr(common if name == "cached_layout" else op, name)
+        holders = [
+            m
+            for at, m in sorted(sys.modules.items())
+            if at.startswith("schedule_forensics.") and getattr(m, name, None) is current
+        ]
+        assert len(holders) >= 2, (name, [m.__name__ for m in holders])
+        for module in holders:
+            patch(module, name, was)
+    patch(op, "SHARE_MOST", 1)  # the old packing has no choice to make
+
+
+@pytest.fixture(scope="session")
+def old_rules() -> Callable[[Callable[[Any, str, Any], None]], None]:
+    """:func:`put_back_2_8_1` itself, for a test that patches in a context of its own (this module
+    cannot be imported by name: ``tests/lodestar`` has a ``conftest`` too)."""
+    return put_back_2_8_1
+
+
+@pytest.fixture
+def as_2_8_1(monkeypatch: pytest.MonkeyPatch) -> None:
+    """:func:`put_back_2_8_1` for one test — for byte pins only."""
+    put_back_2_8_1(monkeypatch.setattr)
+
+
+@pytest.fixture
+def two_per_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every deck and every slide packed two items to a row, whatever it gains.
+
+    A small, readable hand-made slide keeps one task per row since LODESTAR 2.9, so it can no longer
+    show what may stand BESIDE what on a row. A test of that uses this; WHEN a deck takes two a row
+    is held without it (``tests/reports/test_onepager_waterfall.py``)."""
+    from schedule_forensics.reports import onepager as op
+    from schedule_forensics.reports import onepager_compare as oc
+
+    def deck(engine: Any) -> Any:
+        return op._plan(engine.at(op.SHARE_MOST)).draw()
+
+    def slide(engine: Any) -> Any:
+        return engine.at(op.SHARE_MOST)
+
+    for module in (op, oc):
+        monkeypatch.setattr(module, "paginate", deck)
+        monkeypatch.setattr(module, "one_slide", slide)

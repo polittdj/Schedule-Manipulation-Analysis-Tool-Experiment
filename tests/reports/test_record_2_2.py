@@ -566,7 +566,7 @@ def test_the_session_2_2_2_restores_from_its_own_record_is_restored_here() -> No
 # ── the six exports, 2.4.0's as LODESTAR 2.6 re-pinned them ───────────────────────────────────
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize(
     ("slide", "kind"),
     [(s, k) for s in SLIDES for k in KINDS],
@@ -631,6 +631,9 @@ _CARRIED_BY = {
 }
 
 
+# lead note (LODESTAR 2.9): both fixtures, or an export pin is red with no mutant at all and the
+# ``raises`` below say nothing (``tints_of_2_7`` was owed since 2.8)
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("carrier", CARRIERS)
 def test_mutation_each_carrier_goes_red_under_its_own_one_key_mutant(
     carrier: str, monkeypatch: pytest.MonkeyPatch
@@ -673,7 +676,7 @@ def test_mutation_a_restore_that_loses_the_complete_column_moves_restored_2_2(
         test_the_session_2_2_2_restores_from_its_own_record_is_restored_here()
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 def test_mutation_a_changed_attachment_description_or_part_constant_moves_an_export_pin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

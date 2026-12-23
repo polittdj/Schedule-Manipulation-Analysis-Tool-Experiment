@@ -387,60 +387,42 @@ def test_mutation_a_deck_label_on_its_shapes_row_is_named_by_the_render(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """MUTATION: the deck's label as it was placed — one run of ``label`` on the item's own
-    row — on the slide whose layout WRAPS a label: the render has no second line, by name."""
+    row — on the slide whose layout WRAPS a label: the render has no second line, by name; and on
+    a Compare slide (051) whose wrapped label then runs over another's, neither. (Lead note: both
+    lines were missing on the first slide until LODESTAR 2.9, which leaves that row to it.)"""
 
     def old(lay: Any, p: Any) -> Any:
         return [p.label], "l", p.label_x, p.y - lay.row_h / 2, p.label_w, lay.row_h
 
     monkeypatch.setattr(pp, "label_block", old)
-    index = _subject("timeline", "wrapped")
-    _st, lay, _expect = _built("timeline", index)
-    wrapped = next(p for p in lay.items if len(p.lines) == 2)
-    words = _deck_words(tmp_path, _export("timeline", index, "pptx"))
-    painted, _furniture = _read(lay, words, painters.CARLITO)
-    # the one long run lies over the other labels of its row: neither of the wrapped label's
-    # two lines is found as the layout cut them — both are named
-    for line in wrapped.lines:
-        assert f"in the model, not found in the PDF: label:{_nth(lay, wrapped, line)} {line!r}" in (
-            painted.problems
-        ), painted.problems
+    for kind, index in (("timeline", _subject("timeline", "wrapped")), ("compare", 51)):
+        _st, lay, _expect = _built(kind, index)
+        words = _deck_words(tmp_path, _export(kind, index, "pptx"))
+        painted, _furniture = _read(lay, words, painters.CARLITO)
+        lost: list[int] = []
+        for p in (q for q in lay.items if len(q.lines) == 2):
+            for at, line in enumerate(p.lines):
+                said = f"label:{_nth(lay, p, line)} {line!r}"
+                if f"in the model, not found in the PDF: {said}" in painted.problems:
+                    lost.append(at)
+        # each wrapped label is one long run now, so its second line is found nowhere; where the
+        # run lies over the other labels of its row its first line is not found either
+        wrapped = sum(len(q.lines) == 2 for q in lay.items)
+        assert wrapped and lost.count(1) == wrapped, painted.problems
+        assert (lost.count(0) >= 1) == (kind == "compare"), painted.problems
 
 
 # ── a label on rows of its own, as the pixels show it ─────────────────────────────────────────
 
-#: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR, its first
-#: letters under the bar itself — under each setting of the switch (``onepager.DATE_RUNS``).
-#: ``switch-off`` (the dates in the label, 2.2's slide): the product's own template pair
-#: ("Uncrewed Lander Campaign", rows 67 pt apart) and a Timeline list of eight (rows 57 pt
-#: apart). ``dates-at-the-bar`` (LODESTAR 2.4): neither sets such a label any more — the name
-#: alone fits beside its bar — so the ONE Timeline slide of the seeded population that still
-#: does (timeline-111, rows 67 pt apart, its two dates beside the bar), and, as no Compare slide
-#: of it does (compare-191's label begins 434 pt LEFT of its bar), a pair made for it by hand
-#: (:data:`UNDER_PAIR`). MOVED 2026-12-02 by name: ``{"compare": 0, "timeline": 31}``.
-UNDER: dict[tuple[str, str], int | str] = {
-    ("compare", "dates-at-the-bar"): "hand",
-    ("timeline", "dates-at-the-bar"): 111,
-    ("compare", "switch-off"): 0,
-    ("timeline", "switch-off"): 31,
-}
+#: The roomy slide with a ONE-line label on rows of its own under a BAR, its first letters under
+#: the bar itself, is ``page_space_population.under_case`` on both pages and under each setting of
+#: the switch (``onepager.DATE_RUNS``).
+#:
+#: LEAD NOTE (LODESTAR 2.9): the witnesses were the product's template pair and timeline-31
+#: (``switch-off``), timeline-111 and, by hand, that list as a Compare pair (``dates-at-the-bar``).
+#: One task per row sets the first three's rows 45 to 50 pt apart, too near for a label left a whole
+#: pitch under to be told by 35 pt of empty page. What the slide is, the third test under asserts.
 SWITCH = ["dates-at-the-bar", "switch-off"]
-#: The hand-made Compare witness: one list loaded as both the prior and the current one (every
-#: row unchanged — no ghost, no connector), six rows in three swimlanes, so the rows stand 80.5
-#: pt apart at the 14-pt cap. Its first row's NAME — 310.3 pt at 14 pt — fits neither beside its
-#: bar and dates (183.7 pt of chart left of them, 185.0 right), nor inside the 225.3-pt bar: it is
-#: set on rows of its own, beginning under the bar's left end; its two dates stand beside the
-#: bar. The data date (4/19/27) stands left of that bar, clear of the strip the pixels are read
-#: down. (Measured on the layout as built, 2026-12-02.)
-UNDER_NAME = "Integrated propulsion qualification test campaign"
-UNDER_PAIR = (
-    ("101", "Propulsion", UNDER_NAME, (2027, 5, 3), (2027, 8, 27)),
-    ("102", "Propulsion", "Hot fire", (2027, 10, 4), (2027, 11, 12)),
-    ("201", "Avionics", "Bench build", (2027, 1, 11), (2027, 3, 19)),
-    ("202", "Avionics", "SIL", (2027, 9, 6), (2027, 9, 6)),
-    ("301", "Structures", "Tank weld", (2027, 2, 1), (2027, 4, 2)),
-    ("302", "Structures", "Proof", (2027, 11, 22), (2027, 12, 17)),
-)
-UNDER_PAIR_TODAY = dt.date(2027, 4, 19)
 
 
 def _under(kind: str, switch: str, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, dt.date, Any]:
@@ -448,23 +430,8 @@ def _under(kind: str, switch: str, monkeypatch: pytest.MonkeyPatch) -> tuple[Any
     session laid out with the switch set first (a session caches its slide with no regard to
     the switch)."""
     monkeypatch.setattr(op, "DATE_RUNS", switch == "dates-at-the-bar")
-    witness = UNDER[(kind, switch)]
-    if witness == "hand":
-        from schedule_forensics.web.state import SessionState
-
-        st = SessionState()
-        book = pop.workbook(
-            [
-                (uid, lane, name, dt.date(*a), dt.date(*b), "")
-                for uid, lane, name, a, b in UNDER_PAIR
-            ]
-        )
-        actions.load_compare(st, "prior", "prior.xlsx", book, max_bytes=pop.MB)
-        actions.load_compare(st, "current", "current.xlsx", book, max_bytes=pop.MB)
-        today = UNDER_PAIR_TODAY
-    else:
-        case = _case(kind, int(witness))
-        st, today = pop.session(case), case.today
+    case = pop.under_case(kind)
+    st, today = pop.session(case), case.today
     layout = (
         page_compare.onepager_compare_layout if kind == "compare" else page_timeline.onepager_layout
     )
