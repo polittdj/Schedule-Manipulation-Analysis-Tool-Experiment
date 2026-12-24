@@ -223,6 +223,20 @@ it, clear of the data-date caption. One rule says where (`reports/onepager.py` `
 (`dividers`), so no painter works out a line. The colour is `5B6675` in the PowerPoint, the PDF, Bright and print (`--lane-divider`),
 the muted ink (`--text-muted`) in LODESTAR's dark views and `--muted` on Polaris²'s two pages.
 
+**The rows above the swimlanes (LODESTAR 2.10; the operator, 2026-12-22 and 24).** Years over months is the usual timeline. The
+analyst may choose one to three rows instead, each slide its own: years, half years, quarters, months, weeks, days
+(`reports/onepager_tiers.py` `UNITS`, the one table of their words), calendar years or fiscal ones from October. They share the usual strip,
+y 48 to 72, so no swimlane moves: three rows of 8 pt in 6-pt type (a lower row may go to 5.5), two in the usual sizes. The longest unit is on
+top, in bold, and carries the shade and the solid lines; the lowest row carries the dotted ones; a hairline tells the rows apart.
+A row is written whole or it is not there: every whole band's name fits its own band with 1 pt of air, else a shorter form is tried,
+else the row is left out and the page says so. A period (a year to a month) is named in the middle of its band; a day's name stands ON its line
+and a week's just right of it, because a bar ends at the start of its finish day. A fiscal year always says FY. The layout hands
+out finished labels and segments (`tiers`); no painter works out a date or a line. With no choice `tiers` is not in the layout at all.
+**The box, Format ▸ Timescale,** is one plain form: three lists (a unit and its wording in one entry), "Years run", and the way back, always there.
+Each list commits itself; the lists show the rows as sorted after the answer, two rows as Top and Bottom. What became of a row stands
+under that row's list, tied to it with `aria-describedby`; a refusal is on the banner and in the box, since with scripting off the box
+covers the banner.
+
 **The slide fills the page (ADR-0540; operator rulings 2026-09-29), and every requested link is
 drawn (ADR-0543).** The rows always fill the lane area — fewer items, larger bars and text; more
 items, smaller — the row pitch never capped, the text capped at `LABEL_MAX` (14 pt; a label larger
@@ -421,7 +435,7 @@ pattern) holding real controls — a plain form per action, never a form in a fo
 as download links; an entry that does not apply to the page or its state is left out. With the
 script: one menu open at a time, a click outside or Esc closes it, ↑ ↓ Home End move in it and
 ← → to the next, choosing an entry closes it; an open menu draws over an open pane. A control
-that needs input (title, date window, swimlane background colour, bar and milestone colour, hand items, logic links, Excel columns,
+that needs input (title, date window, timescale, swimlane background colour, bar and milestone colour, hand items, logic links, Excel columns,
 risks, restore, driving slack, the session log, the keys) is a **pane** under the bar — hidden
 unless it is the `:target` or holds it (so every 303 landing opens its pane with scripting off),
 a dialog with the script (Esc or its close link shuts it and the keyboard returns to its menu

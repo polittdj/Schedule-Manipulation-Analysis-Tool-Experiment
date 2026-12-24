@@ -366,7 +366,7 @@ pages: since **LODESTAR 2.8** a menu bar under the header — **File** (open, ad
 the example, restore a slide, clear, the PowerPoint / Excel / PDF exports, print, quit), **Edit**
 (undo, redo, add a task or milestone by hand and remove those, logic links), **View** (the four
 views, full screen, the DATA table, the change history and the session log), **Format** (the title,
-the date window, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on Compare "Pushed by / Why"), **Data** (Excel columns, risks;
+the date window, the timescale, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on Compare "Pushed by / Why"), **Data** (Excel columns, risks;
 on Compare the swap and driving slack) and **Help** (the tour, the Show me demonstrations, the
 keyboard shortcuts, the handling & export-control drawer) — whose entries that need input open a
 pane under the bar (Esc closes it); a side panel that holds only what is still required — the file
@@ -434,6 +434,12 @@ working day as pieces joined by a dotted line, with "Dotted: work stopped" in th
 the pieces. Excel lists, and POLARIS²'s own two One-Pager pages (which read Excel lists), have no pieces. An export of
 a selection with a split task is record format 8, which 2.8.1 refuses by name. An older export restores in the new
 order and cannot show stops: load the schedule file.
+**LODESTAR 2.10** lets you choose the rows above the swimlanes. **Format ▸ Timescale…** gives a top, a middle and a
+bottom row. Each shows years, half years, quarters, months, weeks or days, written long or short, or nothing. Years run from
+January to December, or from October to September as fiscal years (FY2027 ends September 30, 2027). The Timeline and the
+Compare each keep their own rows, and the PowerPoint, the PDF and Print carry them. Nothing in the swimlanes moves. A row whose
+names have no room is written shorter or left out, and the box says so and says what fits. "Back to the usual
+timeline" gives years over months again. A slide with rows of its own is record format 9, which 2.9.0 refuses by name.
 `lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)

@@ -151,7 +151,7 @@ Every change redraws the slide at once — no page reload.
   slide, clear, export PowerPoint / Excel / PDF, print, quit), **Edit** (undo, redo, add a task or
   milestone by hand and remove those, logic links, remove all links), **View** (the four views, full
   screen, the DATA table, the change history, the session log), **Format** (the title, the date
-  window, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on
+  window, the timescale, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on
   Compare "Pushed by / Why"), **Data** (Excel columns, risks; on
   Compare, swap and driving slack) and **Help** (the tour, the Show me demonstrations, the keyboard
   shortcuts, the handling & export-control notice). An entry that does not apply to the page or to
@@ -212,6 +212,56 @@ dates, data date, links, swap, undo/redo, marking and the exports — and the pa
 each one, showing the pane the form was in; a menu opens and closes by a click on its name, and a
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
+
+## What changed in 2.10.0
+
+What the operator asked for on 2026-12-22 and 24. In plain words:
+
+1. **You choose the rows above the swimlanes.** Until now they were always years over months. **Format ▸
+   Timescale…** now gives up to three rows, as in MS Project.
+   * **Top row, Middle row, Bottom row.** Each list has "Not shown", and every unit with the way it is
+     written: years `2027` or `'27`, half years `1st Half` or `H1`, quarters `Qtr 1` or `Q1`, months
+     `January`, `Jan` or `J`, weeks `Jan 3` or `1/3`, days `Mon 4` or `4`.
+   * **Years run.** "January to December (calendar years)" or "October to September (fiscal years)". A
+     fiscal year is named for the year it ends in: FY2027 ends September 30, 2027. It moves years, half
+     years and quarters. Months, weeks and days always follow the calendar. A week starts on Sunday.
+   * **Back to the usual timeline** gives you years over months again.
+   * The longest unit always goes on top, whichever list you picked it in. The same unit twice, or no
+     row at all, is refused: the box says why, and nothing changes.
+   * A choice is drawn at once. **Undo** takes it back.
+2. **The Timeline and the Compare each keep their own rows**, as they keep their own date window.
+   **Clear** drops them. Swapping PRIOR and CURRENT keeps them.
+3. **Nothing in the swimlanes moves.** The new rows share the strip the two old ones had, so three rows are
+   in small type (6 points). Every bar, name and date stays where it was.
+4. **A row is written whole or it is not there.** Where the names of a row have no room, LODESTAR writes them
+   shorter (`Jan`, then `J`). Where the shortest has no room either, the row is left out. If no row has room,
+   the usual timeline is drawn. The box says so under the row, and how long a slide may be for it; the page
+   says it too. A narrower **date window** makes room for finer rows.
+5. **The year is always there to read.** The top row carries it (`Q1 FY27`, `January 2027`), and a fiscal year
+   always says FY. A two-digit year is used only when every year on the slide is 2000 to 2068.
+6. **A day's number stands where the bars end.** Every bar ends at the start of its finish day. So the bar of a
+   task that finishes on the 8th ends at the "8". A week's date stands just right of the line that starts it.
+7. **The PowerPoint, the PDF and Print carry the same rows.** The line at the foot of each PowerPoint slide and
+   PDF page names them, for example "Timeline: fiscal years (October to September), quarters and months".
+
+About how long a slide can be for each row:
+
+| Row | On the Timeline | On Compare |
+|---|---|---|
+| Years | `FY2027` 35 years, `FY27` 50 | `FY2027` 30 years, `FY27` 43 |
+| Half years | `1st Half` 14 years, `H1` 45 | `1st Half` 12 years, `H1` 39 |
+| Quarters | `Qtr 1` 11 years, `Q1` 21 | `Qtr 1` 9 years, `Q1` 18 |
+| Months | `January` 2 years, `Jan` 5, `J` 10 | `January` 21 months, `Jan` 4 years, `J` 9 |
+| Weeks | `Jan 3` 8 months, `1/3` 10 | `Jan 3` 7 months, `1/3` 8 |
+| Days | `Mon 4` 38 days, `4` 96 | `Mon 4` 32 days, `4` 82 |
+
+The table is for a usual chart width, with a longer unit in the row above. Long swimlane names leave the chart less
+room. A row that is on top carries its year, so it needs more. The box gives the limit for your slide.
+
+**A slide with rows of its own is saved as record format 9.** **Restore a slide** brings the rows back, from a
+PowerPoint, an Excel file or a PDF, and says so. LODESTAR 2.9.0 and 2.8.1 refuse such a file by name ("the record is
+format 9; this program reads formats 1, 2, 4, 5, 6, 7 and 8"). With the usual timeline the record is the one
+2.9.0 writes, and 2.9.0 opens it.
 
 ## What changed in 2.9.0
 
@@ -576,9 +626,25 @@ CUI marking by default — switch it with the button at the top when your list i
 In the PowerPoint and the PDF the marking at the top and bottom of every slide and page is set in
 **9-point** bold type (LODESTAR 2.6; it was 6 point).
 
-## Limits of 2.9
+## Limits of 2.10
 
-New in 2.9:
+New in 2.10:
+
+* **Months do not fit a slide of more than about 10 years**, and days one of more than about three months. The box
+  and the page say so. Nothing is squeezed in without a name.
+* **With half years, quarters or a finer unit as the top row, one name beside the red data-date line can be
+  missing** where no form of it has room next to the line. The row under it still says its period.
+* **In the PowerPoint and the PDF the lines of the timeline stop at the swimlanes**, as before. On the page they run
+  through them.
+* **The schedule file's own fiscal year and first day of the week are not read.** You choose the fiscal year; weeks
+  start on Sunday.
+* **A second choice made before the first is drawn is kept, and so is the first.** But if the first is refused, a
+  second that does not put it right is refused with it. The box says so; choose again.
+* **LODESTAR 2.5 to 2.8.0 can drop the rows without a word**, only from a 2.10 PowerPoint that has lost its hidden
+  record. With the record they refuse the file by name.
+* **Not offered:** thirds of a month, hours, week numbers, a fiscal year that starts in another month.
+
+Known since 2.9:
 
 * **Work stops are read from the schedule's work records.** Two cases have not been compared with what
   MS Project itself draws: a task whose work pauses only over nights and weekends, and a task whose
@@ -695,7 +761,7 @@ Known, and left for a later version:
 * **Two LODESTARs that share one temporary folder** (two computers using one network folder, say)
   must keep their clocks within 5 minutes of each other: one whose clock runs ahead can remove a
   `.mpp` copy the other is still converting.
-* **Not in 2.9:** a finish-variance column (Finish minus a date field you pick, in working days, as MS
+* **Not in 2.10:** a finish-variance column (Finish minus a date field you pick, in working days, as MS
   Project's Finish Variance). The operator asked for it on 2026-12-04 and put it off on 2026-12-05; it
   is not one of the requests of 2026-12-18, and it gets a build of its own.
 

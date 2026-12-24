@@ -1,2 +1,10 @@
 # Builder 3 of LODESTAR 2.10.0: notes as I go
 - [1] Five witnesses for verifier 1's living mutants (tests only): each mutant red by name, one test each. The Title carries no `base`, so "a 9 whose base is 9" is a record's case only.
+- [2] The box: `_timescale_section` (`web/lodestar_studio.py`), pane `lsPaneTimescale`, form `lsTimescale`, lists `lsRow1` to `lsRow3` and `lsYearsRun`; two commands of the palette. Shown while a slide is drawn (a window that holds nothing has no box).
+- Two rows stand as Top and Bottom (the usual timeline does, by the brief). The page posts all four lists every time, so what a list left out means at the door ("keeps what is held", counted from the top) never meets it.
+- `timescale_notes` gives its sentences BY UNIT now (a dict), so the box can put each under its own row; the page's notes are its values.
+- The box's refusal: one session field, `onepager_timescale_refused`, the last one word for word. The box says it while it IS the page's banner, so nothing has to clear it.
+- "Years run" is cut off in the closed list (440 px and 360 px): under it, while fiscal, "FY2027 ends September 30, 2027." whole.
+- Quick second choices, tried in Chromium with a slowed answer: two lists, three lists, two rows, and by keyboard: nothing lost (the whole form is sent, and a list that is rebuilt while it holds an unsent keyed choice commits it). If the first choice is refused, a second one that does not mend it is refused with it, and said.
+- [3] Tests: `test_lodestar_timescale_box.py` (served, 37) and `test_lodestar_timescale_box_browser.py` (21); the lists of panes, entries, landings, palette, census, contrast and sheet words extended; `test_the_page_does_not_offer_the_choice_yet` replaced, with its lead note.
+- [4] Documents: README ("What changed in 2.10.0", the table of what fits, measured on the usual widths 832 and 709 pt; "Limits of 2.10"), USER-GUIDE, DESIGN-SYSTEM 7c. The version lines are the close-out's; so are the words "ADR-0583" in the three.
