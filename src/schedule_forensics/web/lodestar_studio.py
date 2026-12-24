@@ -431,6 +431,18 @@ STOPS_UNREAD_TITLE = "Work stops that could not be read"
 STOPS_UNREAD = "LODESTAR could not read where work stops on this bar."
 
 
+def _bar_keys(deck: Deck) -> set[str]:
+    """The keys of the items whose OWN shape stands on the slide. A Compare row whose CURRENT bar
+    the date window leaves off stands by its PRIOR outline alone (``x0`` is None): it is no "this
+    bar" (V3-5, LODESTAR 2.10.0)."""
+    return {
+        p.key
+        for lay in deck.pages
+        for p in lay.items
+        if p.kind == "item" and p.key and p.x0 is not None
+    }
+
+
 def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     """The bars the slide DRAWS without shading because LODESTAR could not read their work records
     or tell how much of them is done — PAGE ONLY, while the schedule is held
@@ -446,7 +458,7 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     doc = st.onepager_current if model.page == "compare" else st.onepager
     if doc is None or model.deck is None:
         return []
-    keys = {p.key for lay in model.deck.pages for p in lay.items if p.kind == "item" and p.key}
+    keys = _bar_keys(model.deck)
     if model.page != "compare" and holds_parts(st):
         # a Timeline of several schedules (item 9): each part's own bars, by its own keys, the
         # file's name before each Unique ID
@@ -711,7 +723,7 @@ def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     document note or the slide's layout."""
     if model.deck is None:
         return []
-    keys = {p.key for lay in model.deck.pages for p in lay.items if p.kind == "item" and p.key}
+    keys = _bar_keys(model.deck)
     if model.page != "compare" and holds_parts(st):
         silent = any(
             stops_unrecorded(

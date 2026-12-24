@@ -631,6 +631,28 @@ def test_two_restored_sides_make_one_notice(
     assert s.page("compare").text.count('data-notice="restored-stops"') == 1
 
 
+def test_a_restored_current_whose_bars_are_off_the_slide_is_not_doubted(s: Server) -> None:
+    """V3-5 (ADR-0582 §9): both sides restored from files that say nothing of stops, every CURRENT
+    bar in May, a window of March: "a solid bar may hide a stop" with no solid bar on the slide. The
+    outlines are PRIOR's, and its own sentence is the true one. Red until LODESTAR 2.10.0."""
+    s.drop("March.xml", SILENT, "prior")
+    s.drop("April.xml", plan_xml(QUIET, frozenset(QUIET)), "current")
+    map_slot(s, "prior")
+    map_slot(s, "current")
+    deck = s.export("pptx", "compare")
+    s.press("/onepager-compare/clear", {})
+    s.drop("export.pptx", deck, "x", kind="restore")
+    for start, end, want in (
+        ("2025-03-01", "2025-06-30", (1, 0)),
+        ("2025-03-01", "2025-03-31", (0, 1)),
+        ("2025-05-01", "2025-05-31", (1, 0)),
+    ):
+        s.press("/onepager-compare/window", {"start": start, "end": end, "action": "apply"})
+        assert s.state.onepager_compare_window is not None
+        said = _said_on_page(s, "compare"), _said_on_page(s, "compare", PRIOR_SENTENCE)
+        assert said == want, start
+
+
 def test_a_prior_milestone_that_moved_hides_no_stop(
     s: Server, exports: tuple[Exports, dict[str, dict[str, float]]]
 ) -> None:
