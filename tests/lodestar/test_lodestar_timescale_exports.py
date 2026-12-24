@@ -1,6 +1,6 @@
 """A chosen timeline READ BACK out of the PowerPoint and the PDF (LODESTAR 2.10), both slides.
 
-Fourteen decks through real sessions (``timescale_kit``: the operator's 18 tasks and his long list
+Fifteen decks through real sessions (``timescale_kit``: the operator's 18 tasks and his long list
 among them). From each file, by its own shapes and operators, never from the layout: every row is
 there, in order, where the layout put it; every label is inside its own band by the second
 calendar's rules; the rows stand behind the swimlanes; nothing else on the slide moved. LAW 1: the
@@ -108,6 +108,16 @@ def test_the_two_exports_say_the_same_words() -> None:
             for kind in ("pptx", "pdf")
         )
         assert deck == pdf and deck[0][0], name
+
+
+@pytest.mark.parametrize("kind", ["pptx", "pdf"])
+def test_the_half_year_at_the_data_date_is_named_in_both_exports(kind: str) -> None:
+    """R-A195-27, typed: "H1" between "H2 FY26" and "H2 FY27", and its two quarters under it."""
+    halves, quarters = _slides_of("the long list, half years at the data date", kind)[0]
+    said = [lb[0] for lb in halves.labels]
+    at = said.index("H1")
+    assert said[at - 2 : at + 3] == ["H1 FY26", "H2 FY26", "H1", "H2 FY27", "H1 FY28"]
+    assert said.count("H1") == 1 and [lb[0] for lb in quarters.labels].count("Q1") == 11
 
 
 def _named(slide: ET.Element) -> list[tuple[str, str]]:

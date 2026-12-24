@@ -265,6 +265,25 @@ def test_each_row_has_its_own_sentence_and_a_choice_that_draws_nothing_says_so()
     assert USUAL not in box(view(st, "timeline"))  # a choice is held, whatever is drawn
 
 
+def test_the_box_says_a_true_limit_and_how_to_have_the_rows() -> None:
+    """R-A195-28 on verifier 2's own case: the long list, quarters over months, a window of nine
+    years. "Months written “J” fit up to 10 years" stood there, and neither row on the slide."""
+    nine = kit._window(kit._long_one, "timeline", "2018-10-01", "2027-09-30")
+    act(nine, "timescale", row1="quarters:short", row2="months:letter", row3="", years="fiscal")
+    said = notes_under(view(nine, "timeline"), "timeline")
+    assert said == {
+        "row1": "Quarters and months are not shown, so the usual timeline is drawn. This slide "
+        "covers 9 years. Quarters written “Q1 FY27” fit up to 7 years. Months written “J” fit up "
+        "to 7 years. Half years fit. Quarters and months are missing only because no row above "
+        "them carries the year. Show Years above them."
+    }
+    act(nine, "timescale", row1="quarters:short", row2="months:letter", row3="years:long")
+    assert not notes_under(view(nine, "timeline"), "timeline")
+    act(nine, "window", start="2018-10-01", end="2025-09-30")  # seven years, as it says
+    act(nine, "timescale", row1="quarters:short", row2="months:letter", row3="", years="fiscal")
+    assert not notes_under(view(nine, "timeline"), "timeline")
+
+
 # ── refused ───────────────────────────────────────────────────────────────────────────────────
 
 

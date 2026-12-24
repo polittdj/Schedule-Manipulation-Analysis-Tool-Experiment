@@ -133,6 +133,15 @@ def _example_pair() -> LodestarState:
     return st
 
 
+def _at_the_middle_of_a_half() -> LodestarState:
+    """The long list with the data date of :data:`TODAY`, which stands in the middle of a fiscal
+    half year: "H1 FY27" has no room beside the line, "H1" has (R-A195-27)."""
+    st = _long_one()
+    assert hand.act(st, "today", today=TODAY.isoformat()).label
+    return st
+
+
+HQ = {"row1": "halves:short", "row2": "quarters:short", "row3": "", "years": "fiscal"}
 FYQM = {"row1": "years:long", "row2": "quarters:short", "row3": "months:short", "years": "fiscal"}
 MWD = {"row1": "months:long", "row2": "weeks:long", "row3": "days:short"}
 FQ = {"row1": "years:short", "row2": "quarters:long", "row3": "", "years": "fiscal"}
@@ -155,6 +164,12 @@ DECKS: dict[str, tuple[str, Callable[[], LodestarState], dict[str, str], tuple[s
         _long_one,
         FYQM,
         ("years", "quarters"),
+    ),
+    "the long list, half years at the data date": (
+        "timeline",
+        _at_the_middle_of_a_half,
+        HQ,
+        ("halves", "quarters"),
     ),
     "the long list, one row": (
         "timeline",

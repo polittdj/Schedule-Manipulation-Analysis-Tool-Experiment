@@ -1,6 +1,6 @@
 """A chosen timeline as Chromium PAINTS it (LODESTAR 2.10): the third painter, read back.
 
-The fourteen decks of ``timescale_kit``, each in LODESTAR's own page, served the way an operator
+The fifteen decks of ``timescale_kit``, each in LODESTAR's own page, served the way an operator
 sees it: the rows the page draws are the layout's, label for label and stroke for stroke, and the
 same words the PowerPoint and the PDF say (``test_lodestar_timescale_exports.py`` reads those
 back); every label as MEASURED is inside its own band, clear of its neighbours, the data-date
@@ -168,6 +168,16 @@ def test_every_slide_is_painted_as_its_layout_says(browser: Any, name: str) -> N
             ]
             rows = painters.svg_rows(page.evaluate(painters.SVG_ROWS, SVG))
             assert [[lb[0] for lb in r.labels] for r in rows] == said
+
+
+def test_the_half_year_at_the_data_date_is_named_on_the_page(browser: Any) -> None:
+    """R-A195-27: the page paints "H1" beside the red line, its neighbours with their years."""
+    with _open(browser, "the long list, half years at the data date") as (page, _layouts):
+        halves, quarters = painters.svg_rows(page.evaluate(painters.SVG_ROWS, SVG))
+        said = [lb[0] for lb in halves.labels]
+        at = said.index("H1")
+        assert said[at - 1 : at + 2] == ["H2 FY26", "H1", "H2 FY27"]
+        assert [lb[0] for lb in quarters.labels].count("Q1") == 11
 
 
 #: Each way the painter may go wrong: ``(asset, what it says, what it is changed to) -> a word of
