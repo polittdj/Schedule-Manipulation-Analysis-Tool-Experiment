@@ -1,0 +1,39 @@
+{
+ "done": [
+  "Blind check of a437e34. B2-NOTES and B3-NOTES were read only after my findings were written; the one exception is builder 2's mutant list (b2/mutants.py.txt), which I read earlier so as not to repeat it.",
+  "Scripts, logs and pictures: /tmp/claude-0/s/136670852619/scratchpad/v2w (NOTES.md first). The v2 tree is unedited.",
+  "VERDICT: no false label, band edge, line or moved bar found, and no LAW 1 finding. Two PRODUCT findings hold the merge."
+ ],
+ "measured": [
+  "Ruler, own calendar (day walk): 12,000 random axes (years 2 to 9998, one day to millions, marker anywhere): no false label, edge or stroke (fuzz1.py).",
+  "324 real or example decks, both slides, with windows: 4,657 PowerPoint labels true. The rest of each slide equals the same tree with no choice (real.py).",
+  "18 real tasks, three windows: bars end at their finish day's number (bars.py).",
+  "8 decks through LibreOffice, our PDF and the painted page: every label in place; no wrap, spill or loss (rend.py).",
+  "README's length table is true at every limit, both widths (table.py).",
+  "Restore: 7 sessions x 3 choices from PowerPoint, PDF, Excel and stripped deck: same rows, other slide untouched (rest.py).",
+  "Marking shapes in the PowerPoint are byte-equal with and without a choice, both markings, both slides, three-slide deck. PDF marking not compared by me.",
+  "Box: arrow keys, opened list, Undo/Redo, window change, Clear and a second tab: it shows what is held. Looked at: scripting off, 390 px, 200 % zoom, the slide in dark, bright and print. Not looked at: the rows in contrast and console (my shots stopped above the slide), full screen. Not run: Swap, a data-date change with the box open.",
+  "Time: the rows cost under 0.07 s, but each pick lays the whole deck out again: 2,500 tasks 25 to 37 s, against 29 s for the usual layout. 3,000 tasks in one year did not finish in my time limit, so UNVERIFIED.",
+  "75 own mutants, 16 alive (see TEETH)."
+ ],
+ "findings": [
+  "PRODUCT, HOLDS, new. Half years over Quarters leaves the period at the red data-date line with no name in either row, and nothing says so. When the marker takes the half's name, its quarters are blanked too (`_named`). On the Large Test File 2 list (12/2017 to 4/2029) this happens for 2,868 of 4,169 possible data dates (fiscal), 3,924 (calendar). At its own status date, 3/10/25, the name fits. README's \"The row under it still says its period\" is false here, and so is the premise of R-A195-24. Show: `python v2w/share.py`, `v2w/a1.py`; picture v2w/out/b-lo.png.",
+  "PRODUCT, HOLDS, new. A limit in the box is untrue when the row above is left out too. Same list, Quarters over Months: \"Months written “J” fit up to 10 years.\" With a window of 10 or 9 years neither row is drawn, and the box says \"None of the months on this slide has room for its name\". The real reason: months become the top row and must carry the year. Quarters under Half years do the same (\"Q1 up to 21 years\"; half years stop at 14). Show: `python v2w/a1.py`, `v2w/lim.py <tree> 1 700`.",
+  "TEXT, does not hold. A one-day window with Days on top (or under Years) draws no days and says none \"has room for its name\", on a day 832 pt wide. The real reason: the first day's label may not reach over the swimlane names. For the same cause the first day of a short window written long (\"Sat 3/1/25\") has no name; README does not say so. Show: `v2w/p1.py`.",
+  "TEXT, does not hold. Weeks on top, usual width: \"“Jan 3, '27” fits up to 140 days\" fails at exactly 140 days from some starts (12/27/2005, 1/13/2031), and the note then blames the data date or the slide's edge. Probably rounding: the limit allows 1e-9, the room test nothing. Show: `v2w/lim.py`.",
+  "TEXT, does not hold. (a) \"Months are written “O”\" in a fiscal year, while the list says \"Months: J\": a 13-year-old will not connect them. (b) README \"A choice is drawn at once\": by arrow keys it is drawn on leaving the list. (c) \"Years run\" is cut off in the closed list; R-A195-26 already covers it.",
+  "TEETH, does not hold, worth a witness: page shade drawn over the lanes (the operator's item 7 of 12-18 could return with rows chosen); page 1's data-date gaps used on every slide of a deck; '7 for '07 (2000 to 2009); dotted lines made solid in the exports; the same in the CSS; note always blaming the length; fiscal years not asked for two digits (FY69).",
+  "TEETH, minor: \"1 months\"; example Q1 FY28; max to min in the limit test; dotted drawn over solid in the exports; export shade in the strip only; page tracking dropped. Harmless or unreachable: two digits judged by the day after the end; \"1 days\".",
+  "Not a finding: a pick costs a full layout, as I expect any change in 2.9.0 does (not timed there). Caching the usual deck and running the rows pass on it would make a pick near instant."
+ ],
+ "defaults_taken": [
+  "2.9.0 was not run side by side: \"new\" means the code is not in 2.9.0. Unchanged slides were judged on this tree with no choice made.",
+  "Mutants ran against the timescale test files only, not the whole suite, so an \"alive\" one may be caught elsewhere.",
+  "One mutant hit the wrong line at first; re-aimed, it went red. Only the corrected run is counted.",
+  "Real PowerPoint and Edge: UNVERIFIED; LibreOffice and Chromium stood in."
+ ],
+ "lead_ruling_needed": [
+  "R-A195-24 was accepted because \"the row below still says its period\". That is false for Quarters under Half years. Choose: (a) keep the blank, say so in the box's note, and correct README; or (b) let those quarters carry their own year where it fits, else say so. A bare Q1 under a nameless half would break R-A195-7.",
+  "The limit sentence: when a row above is left out too, should the box give the limit for all the chosen rows together, or the limit of the row as the top row? Either makes it true; I suggest the first."
+ ]
+}

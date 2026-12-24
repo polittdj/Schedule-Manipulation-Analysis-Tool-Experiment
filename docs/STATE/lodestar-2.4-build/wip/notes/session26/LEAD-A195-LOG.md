@@ -74,3 +74,15 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
   worse than smaller type. Also accepted: a legend's smaller type or second row, and items moving between slides, while no slide is gained. If a real file or a deck case GAINS a slide: stop again. The operator is told, and Hide gives the larger type back.
 - **R-A195-26** "Years run" reads "October to September (fiscal years)": the longer entry was cut off in the closed list, and "FY2027 ends September 30, 2027." stands under it. On the usual timeline the box adds: "Its months shorten to one letter by
   themselves when they have to."
+
+## Stage 4 done (Builder 4: 4efc850 to 03362f0) and verifier 2 on stages 2 and 3 (VERIFY-A195-opus2.json), 22:10Z
+- CI on db953d1 found one red of this build besides the installers: the census in `test_pptx_libreoffice_interop.py` did not know `onepager_timescale_refused` (a message, not the slide). Reproduced and mended by the lead in a scratch copy, and by Builder 4
+  in the tree. 2,134 browser tests green.
+- Verifier 2: no false label, edge, line or moved bar in 12,000 random axes and 324 decks; no LAW 1 finding. Two PRODUCT findings hold the merge; 16 of 75 mutants live.
+- **R-A195-24 is WITHDRAWN.** Its premise ("the row below still says its period") is false for quarters under half years: both rows go blank at the data date, the one place everybody looks.
+- **R-A195-27** (in its place) When the data-date marker leaves no room for a top-row name with its year, that ONE band is written without the year (`H1`, `Q1`, `Jan`, then `J`), provided a band beside it in the same row is named with its year; the row under it is
+  named as usual. Between "H2 FY26" and "H2 FY27" an "H1" can only be H1 FY27. If even that does not fit, the band is blank and the note says so. Years keep Design rule 5 (the whole row takes FY27).
+- **R-A195-28** A sentence that states a limit is true for the rows AS CHOSEN: at the length it names, on this slide's width, the row is drawn. When a row is missing only because nothing above it carries the year, the sentence says so and names the cure ("Show Years above them").
+- **R-A195-29** "Months are written as one letter." instead of an example letter. A first day or a one-day window without a name gets its true reason. A limit in days holds from every start date.
+- **R-A195-30** The usual deck is cached without the timescale, and the rows are a pass over it: a pick must not lay the whole deck out again (2,500 tasks: 25 to 37 s a pick). If that takes more than about 40 lines, stop and say so.
+- The five TEETH of verifier 2 marked "worth a witness", and the minor ones that a user could meet ("1 months", the example's year), get a witness each.
