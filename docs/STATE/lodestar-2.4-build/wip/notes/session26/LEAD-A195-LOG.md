@@ -48,3 +48,19 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
   percent through the calendar passes the status date on 75 of 161. MS Project's own Gantt Chart draws no progress on a summary (19 of 19 stored views); its Tracking Gantt does, to a field (Summary Progress) that no file here gives us.
   So only a NUMBER is exact; a shaded share of the bar would need its own look and the words "not a date".
 - The lead's proposal to the operator: the number ("58%") after the name, on summaries and on tasks in progress, with ONE show/hide switch for number and shading together. Waiting for the answer.
+
+## The operator's answer to picture 6 (2026-12-24), verbatim: "Build B with the switch"
+- **R-A195-18** The % complete stage (Builder 4). The number is the file's own `PercentComplete`, written "58%" after the bar's name and never parted from it, on every selected bar with 0 < percent < 100 that comes from a schedule: tasks and
+  summaries. As in the picture: a bar at 0 % and a finished one carry no number (a finished one has its check), a milestone none, an Excel list's or a hand item's none. A summary's bar is still not shaded (ruling 24 stands for the shading).
+- **R-A195-19** One switch per slide, "% complete", starting ON (the operator did not answer the second question; its default was yes). Off takes away the number, the shading with its end mark, a split bar's shaded pieces, their two legend entries, and
+  the notices that only explain missing shading. It keeps the check mark and its entry (a status), the dotted line, and the notice about work records that could not be read, reworded where it speaks of shading.
+- **R-A195-20** The legend's key for the number is "%", not "58%": a sample number on a slide that has no such bar is a small untruth. Words: "The file's own % complete".
+- **R-A195-21** Record: ON needs nothing new (each row carries its percent already), so no format number. OFF is a key of format 9, because 2.9.0 would show what the operator hid. Excel's restore sheet and the alt texts keep the percent.
+- **R-A195-22** Compare: the number is the CURRENT bar's; the prior outline and a REMOVED row carry none.
+- **R-A195-23** Byte proof: one constant in `reports/onepager.py`, as `DATE_RUNS` is, writes no number; with it off, 2.10.0 with no timescale must equal 2.9.0 everywhere. With it on, only cases that hold a schedule bar in progress may differ, listed by name.
+
+## Stage 2 done (Builder 2: a3d892f to acc0f59) and verifier 1 on stage 1 (VERIFY-A195-opus1.json), 17:55Z
+- **Lead's byte check, stage 1 (3428a73):** 1,174 cases, 142,799 cells, EQUAL to 2.9.0 with no choice made; only `static/lodestar_studio.js` itself changed.
+- Verifier 1, blind: no PRODUCT, no LAW 1 finding; 86 mutants, 5 that live and matter (teeth): given to Builder 3, tests only. A lone surrogate in a JSON body to `/api/timescale` answers 500, as three older actions do: backlog.
+- Four defects of the picture prototype were found and fixed by Builder 2 (B2-NOTES.md 4 and 5): none shows in the approved pictures.
+- **R-A195-24** Accepted: with half years, quarters or a finer unit as the TOP row, the one band under the data-date marker may stay blank when no form fits beside the marker. Nothing false is written; the row below still says its period.

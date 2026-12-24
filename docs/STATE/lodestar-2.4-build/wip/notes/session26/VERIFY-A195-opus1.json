@@ -1,0 +1,37 @@
+{
+ "done": [
+  "Verified 3428a73 against base bee6f306, blind: B1-NOTES.md was read only after my findings were written down. The v1 tree is unedited. Notes, probes and logs are in /tmp/claude-0/s/136670852619/scratchpad/v1w/ (NOTES.md, p/, mut*.log).",
+  "Verdict: no PRODUCT and no LAW1 finding. Nothing here holds the merge. There are 5 TEETH gaps and 1 TEXT note.",
+  "R-A195-17 (four timescale lines in every format 9) was ruled after this tree, so it is not verified here."
+ ],
+ "measured": [
+  "No choice: 36 sessions, base against v1. Record, PowerPoint, PDF and Excel are byte-equal. Three stripped decks differ, which I put down to the zip clock of the test helper that strips them: their source decks are byte-equal.",
+  "With a choice, all 36 sessions write a 9 (bases 1, 2, 4, 5; with and without splits, colours, hand items, backgrounds, push). The 2.9.0 and 2.8.1 released archives each refuse 144 of 144 files by name, session untouched. The 2.10 archive restores all 144 of its own and all 144 of base's.",
+  "LAW 1: a 9 differs from its no-choice twin only by format, base and timescale in the record, and by format, timescale and split in the Title. Shapes are the same. No name, path or unselected task is added.",
+  "Hostile input: 1,000 bent records, Titles and workbooks against my own oracle. No exception, none half applied, no false accept; no refusal sentence printed carried a file or task name. The one disagreement was my oracle's: a line reading 'not shown ' with a trailing space is refused. Nested, huge and duplicate-key timescales did not hang.",
+  "A format 9 workbook with a list, schedule, work-pieces, summaries or hand-items sheet deleted is refused by name, as an 8 is. With the Links sheet deleted, both an 8 and a 9 still restore.",
+  "List slots: POLARIS², over its web routes, refused all 144 files on 3 slots by name. For LODESTAR's own list slots I relied on the builder's tests.",
+  "State: 5,000 random steps (2 seeds) against my own model: apply, partial, bad, default, Clear, Swap, example, window, restores of formats 1 to 9 on either page, broken files, Undo, Redo. 0 differences in value, step count, restore sentence or record number. Restores of several split schedules were left out of the walk.",
+  "Two choices sent at once on one slide, 20 times: both kept every time. Adding a schedule keeps the choice.",
+  "V3-5: a sweep of date windows over 4 Compare pairs, live, restored from PDF and from a stripped deck, against a date oracle: 0 wrong here, 6 wrong on base.",
+  "Mutants: 86, each in a copy. 78 went red by name and 8 live. Three of the 8 are equivalent or unreachable from an export: 'viewed' by truth value, the carries re-check skipped in a restored 9, and the bool guard in _format_in. The other 5 are the TEETH findings.",
+  "Clean: pyz --check, ruff and format (src, LODESTAR and report tests, tools), mypy on 3 changed files, node --check on lodestar_studio.js. test_lodestar_timescale.py: 167 passed. I did not run the whole suite.",
+  "Changed asserts: I read the diff of the existing tests. Values moved with a lead note beside them; none was deleted or loosened."
+ ],
+ "findings": [
+  "TEETH, does not hold. web/lodestar_actions.py _timescale: `now = st.onepager_timescale or USUAL` on both pages lives. No test sends a partial choice on Compare while the slides differ, so Compare could take the Timeline's rows unseen. The tree is right (the walk covers it). Worth fixing before the box is built. Show it: `python mut.py 0 1 l1` in v1w/p.",
+  "TEETH, does not hold. Same function: `{\"years\"} & set(units)` in place of years, halves and quarters lives. No test asks for the 'Years run October to September' toast with only quarters or half years shown (mutant l8).",
+  "TEETH, does not hold. reports/session_payload.py restore_payload: skipping `_check_push_pair` for a 9 lives. The tree refuses such a Title by name (push9.py). Only a hand-edited Title reaches it, but READERS named this trap (mutant s10).",
+  "TEETH, does not hold. BASE_FORMATS with 9 added lives: only base 8 is tested. The tree refuses base 9 (mutant e5 in mut2.py).",
+  "TEETH, does not hold. Dropping `.strip()` on a sent row word lives. Trivial (mutant l10).",
+  "The builder's notes say 67 mutants, none alive. That is true of his list, but not of the rules above.",
+  "TEXT, does not hold. A JSON body with a lone surrogate (`{\"row1\":\"\\ud800\"}`) to /api/timescale answers 500. Nothing is changed and the page answers 200 afterwards. The existing actions grounds, today and title do the same, in code this stage did not change; I did not run that probe on base. A browser form should not be able to send it.",
+  "Note, not a finding: test_lodestar_progress_page.py, 'printed after the demo', hit a Playwright timeout on an unmutated copy while the machine was loaded, then passed 9 of 9 reruns across that copy, v1 and base. It is a load flake here, not a regression."
+ ],
+ "defaults_taken": [
+  "Used in-process calls for most hostile files, and real HTTP for the timescale action and the POLARIS² slots.",
+  "Ran survivors only against the test files that use the timescale verb or test record formats, not the whole suite.",
+  "Counted s10's single red as alive: it was the Playwright timeout, and 416 tests in the four relevant files stayed green under that mutant."
+ ],
+ "lead_ruling_needed": []
+}
