@@ -729,6 +729,16 @@ def test_the_test_after_it_reads_todays() -> None:
     assert _shaded_splits() > 10
 
 
+def test_the_old_rules_shade_by_whole_days_alone(old_rules: Callable[..., Any]) -> None:
+    """File2's 4593, one day worked of 164: 2.8.1 shaded nothing of it. 2.9 shades the piece that
+    was over by the Stop (the second verifier's V2-2)."""
+    data = gzip.decompress((GOLDEN / "fuse_ltf" / "Large_Test_File2.mspdi.xml.gz").read_bytes())
+    (task,) = [t for t in sr.read_mspdi(data, "f.xml").tasks if t.uid == 4593]
+    with old_rules():
+        assert ls._done_part(task) is None
+    assert ls._done_part(task) == 0.000001
+
+
 def test_the_old_rules_refuse_a_session_that_holds_a_new_deck(
     old_rules: Callable[..., Any],
 ) -> None:

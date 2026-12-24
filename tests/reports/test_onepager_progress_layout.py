@@ -220,8 +220,14 @@ def _shading_ends_right(lay: Any, p: Any, it: op.OnePagerItem, part: float, rel:
         a for a, _b in p.pieces[: len(begun)]
     ]
     want = _x(lay, min(f, done))
-    short = p.pieces[len(begun) - 1][1] - p.pieces[len(begun) - 1][0] <= 3 + 1e-9
-    assert abs(p.shaded[-1][1] - want) < (3 if short else 1e-9), (it.uid, p.shaded, want)
+    left, right = p.pieces[len(begun) - 1]
+    short = right - left <= 3 + 1e-9
+    # lead note: a finished piece of 3 pt WAS asked to within 3 pt of its date, as one the done
+    # point lies in is; it is shaded to its own end, exactly (4593's whole piece is that wide)
+    if short and f <= done:
+        assert p.shaded[-1][1] == right, (it.uid, p.shaded, right)
+    else:
+        assert abs(p.shaded[-1][1] - want) < (3 if short else 1e-9), (it.uid, p.shaded, want)
     assert (p.mark is not None) == (s < done < f)
 
 
@@ -683,14 +689,16 @@ COMMITTED = [
         (8499600, 92894280, 1075),
         0.091163,
     ),
-    # 32400 / 14171820 * 164 = 0.37 -> k 0: nothing.
+    # 32400 / 14171820 * 164 = 0.37 -> k 0: no whole day. But its first segment, 2025-02-07 alone,
+    # was over at the Stop: that piece is finished, and nothing after it (the least part a record
+    # writes). lead note: WAS None, a finished piece drawn as not begun (V2-2).
     (
         LTF2,
         4593,
         1.0,
         ("2025-02-07T08:00:00", "2025-07-21T08:37:00", "2025-02-07T17:00:00"),
         (32400, 14171820, 164),
-        None,
+        0.000001,
     ),
     # 23274000 / 141186960 * 1634 = 269.36 -> k 269: 269 / 1634 = 0.164627. The done point
     # 2023-09-05 + 269 d = 2024-05-31 lies in the stop after 4136's first segment (2023-12-01).
