@@ -83,7 +83,8 @@ PAGES: tuple[str, str] = ("timeline", "compare")
 #: ``colours`` the colour of each swimlane's bars and milestones, LODESTAR 2.8, item 11; ``grounds``
 #: the colour behind each swimlane, LODESTAR 2.8.1; ``manual`` the items added by hand on
 #: the Timeline and the switch of their mark, LODESTAR 2.8, item 8; ``push`` Compare's "Pushed by /
-#: Why" switch, LODESTAR 2.8.1; ``timescale`` the rows of a slide's timeline, LODESTAR 2.10).
+#: Why" switch, LODESTAR 2.8.1; ``timescale`` the rows of a slide's timeline and ``percent``
+#: whether it shows the % complete, LODESTAR 2.10).
 ACTIONS: frozenset[str] = frozenset(
     {
         "upload",
@@ -105,6 +106,7 @@ ACTIONS: frozenset[str] = frozenset(
         "manual",
         "push",
         "timescale",
+        "percent",
     }
 )
 #: An upload's kinds: a One-Pager list (the default), the risk register, an export to restore.
@@ -398,6 +400,8 @@ def perform(
         return _push(st, history, page, params, before)
     if action == "timescale":
         return _timescale(st, history, page, params, before)
+    if action == "percent":
+        return _percent(st, history, page, params, before)
     if action == "marking":
         want = (get("marking") or "").strip().lower()
         if want not in ("cui", "unclassified"):
@@ -1287,6 +1291,39 @@ def _scaled(
         st.onepager_compare_timescale = chosen
     else:
         st.onepager_timescale = chosen
+    return _logged(history, label, before, st, toast=toast)
+
+
+# ── the % complete (LODESTAR 2.10 — each slide its own) ───────────────────────────────────────
+
+#: Every sentence of it — default words, the operator's to change.
+_PERCENT_WORD = "Say whether to show the % complete: on or off. Nothing changed."
+_PERCENT_TOAST = {
+    "on": "The {slide} slide shows the % complete: the number after a bar's name, and the shading.",
+    "off": "The {slide} slide hides the % complete: no number after a bar's name, and no shading. "
+    "A finished bar keeps its check.",
+}
+
+
+def _percent(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``percent``: whether THIS page's slide shows its schedule's % complete (R-A195-19) —
+    ``percent`` ``on`` / ``off``: the number after a bar's name, its finished part and their two
+    legend entries, together. One step of the log; a no-op is none."""
+    want = (params.get("percent") or "").strip().lower()
+    if want not in _PERCENT_TOAST:
+        return _warn(st, page, _PERCENT_WORD)
+    if page == "compare":
+        st.onepager_compare_percent = want == "on"
+    else:
+        st.onepager_percent = want == "on"
+    label = f"% complete {'shown' if want == 'on' else 'hidden'}"
+    toast = _PERCENT_TOAST[want].format(slide=page.capitalize())
     return _logged(history, label, before, st, toast=toast)
 
 

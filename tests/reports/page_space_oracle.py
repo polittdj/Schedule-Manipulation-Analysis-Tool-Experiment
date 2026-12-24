@@ -559,6 +559,7 @@ class Dated:
     them (``None``: the layout carries none); its label as emitted; and its runs."""
 
     owner: str
+    #: ...with the % complete after it, where the item has one (LODESTAR 2.10)
     name: str
     label: str
     #: ``"bar"``, ``"ghost bar"`` (a REMOVED row's — its only shape), or the reason for no bar
@@ -741,6 +742,8 @@ def _dated(
             gx1 = _num(p, "ghost_x1", float(gx0))
             what, own, dates = "ghost bar", (min(gx0, gx1), max(gx0, gx1)), prior
     pieces = _runs(p, "pieces") if what == "bar" else None
+    # LODESTAR 2.10: the % complete is part of the name's text (its value is percent_oracle's)
+    name = " ".join([name, str(_get(p, "percent_label", "") or "")]).rstrip()
     return Dated(owner, name, label, what, own, _mdy(dates[0]), _mdy(dates[1]), runs, pieces)
 
 

@@ -397,7 +397,7 @@ def test_the_page_offers_the_choice_on_both_slides() -> None:
         bar = lodestar_studio.bar_region(st, model, st.history)
         assert bar.count("id=lsTimescale>") == 1 and bar.count(">Timescale…</a>") == 1, page
     script = server_mod.load_assets()["lodestar_studio.js"][0].decode("utf-8")
-    assert "timescale: 1 };" in script  # the live verb
+    assert "timescale: 1, percent: 1 };" in script  # the live verb (lead note: the next one joined)
 
 
 # ── the record: format 9 only with a choice ───────────────────────────────────────────────────
@@ -486,7 +486,8 @@ def test_the_number_is_the_largest_whatever_is_in_the_record() -> None:
                 rec.update(keys[name][0])
             sp.extend_record(rec, 4)
             assert (rec["format"], rec.get("base")) == (want, None if want == 4 else 4), on
-    assert sp.VIEW_KEYS == ("timescale",)  # the one tuple a later key of 2.10 joins
+    # lead note: the % complete's switch has joined the one tuple
+    assert sp.VIEW_KEYS == ("timescale", "percent")
 
 
 def test_each_rule_of_a_format_is_one_test_of_it() -> None:
@@ -809,9 +810,11 @@ BENT_LINES: dict[str, tuple[dict[str, str | None], str]] = {
         "the record's timescale shows one unit twice",
     ),
     "years a month": ({"timescale years": "October"}, NO_YEARS),
+    # lead note: refused as "nothing only format 9 carries" while the timescale was a 9's one key;
+    # now every 9 holds the lines (R-A195-17), so the first one gone is named
     "all four deleted": (
         {**{f"timescale row {n}": None for n in (1, 2, 3)}, "timescale years": None},
-        "the record is format 9 but carries nothing only format 9 carries",
+        ROW.format(1, "missing"),
     ),
     "a smaller format": (
         {"format": "7"},

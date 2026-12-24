@@ -277,6 +277,7 @@ def onepager_compare_layout(
         snap.onepager_lane_grounds,
         push_key(snap),
         snap.onepager_compare_timescale,
+        snap.onepager_compare_percent,
     )
     return cached_layout(st, "compare", key, lambda: _onepager_compare_layout(snap, today, made))
 
@@ -315,6 +316,7 @@ def _onepager_compare_layout(
         lane_colours=lane_choices(st),
         lane_grounds=ground_choices(st),
         pushed=push_words(doc) if push_on(st) else None,
+        show_percent=st.onepager_compare_percent,
     )
     return timescaled((slide,), st.onepager_compare_timescale)[0]
 
@@ -349,6 +351,7 @@ def _cached_compare_deck(
         snap.onepager_lane_grounds,
         push_key(snap),
         snap.onepager_compare_timescale,
+        snap.onepager_compare_percent,
     )
     return cached_layout(
         st, "onepager-compare-deck", key, lambda: _onepager_compare_deck(snap, today, made)
@@ -391,6 +394,7 @@ def _compare_deck_inputs(
         "lane_colours": lane_choices(st),
         "lane_grounds": ground_choices(st),
         "pushed": push_words(doc) if push_on(st) else None,
+        "show_percent": st.onepager_compare_percent,
     }
 
 

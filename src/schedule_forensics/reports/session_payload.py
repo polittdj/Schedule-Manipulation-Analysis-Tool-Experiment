@@ -143,11 +143,13 @@ from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADD
 #: read, so that the page names their bars after a restore. 2.8.1 drops it, as it names none.
 #:
 #: FORMAT 9 (LODESTAR 2.10) is an extended record that says how its slide is SHOWN: one of
-#: :data:`VIEW_KEYS`, today the chosen rows of its timeline (``timescale``: ``{"rows": [[unit,
-#: form], …], "years": "calendar" | "fiscal"}``, the words of :mod:`~.onepager_tiers`). It is
-#: written ONLY when a choice was made for the exported page, because 2.9.0, handed the key under a
-#: smaller number, drops it and draws years over months without a word (run on the released
-#: archive); 2.9.0 refuses 9 by name. It may carry what a 6, a 7 and an 8 carry, pieces or none.
+#: :data:`VIEW_KEYS` — the chosen rows of its timeline (``timescale``: ``{"rows": [[unit,
+#: form], …], "years": "calendar" | "fiscal"}``, the words of :mod:`~.onepager_tiers`), or its
+#: % complete hidden (``percent``: ``false``, never ``true``: shown is what every record is). It is
+#: written ONLY when a choice was made for the exported page, because 2.9.0, handed a key under a
+#: smaller number, drops it without a word (run on the released archive): it draws years over
+#: months, and the shading the analyst hid. 2.9.0 refuses 9 by name. It may carry what a 6, a 7 and
+#: an 8 carry, pieces or none.
 FORMAT = 2
 SCHEDULE_FORMAT = 4
 PARTS_FORMAT = 5
@@ -268,6 +270,10 @@ PUSH_SETTING = "pushed by / why"
 ROW_SETTINGS = tuple(f"timescale row {n}" for n in range(1, MOST_ROWS + 1))
 YEARS_SETTING = "timescale years"
 NO_ROW = "not shown"
+#: ...and whether the slide shows its % complete, a fifth line of every format 9 (R-A195-17).
+PERCENT_SETTING = "% complete"
+PERCENT_WORDS = {True: "shown", False: "hidden"}
+VIEW_SETTINGS = (*ROW_SETTINGS, YEARS_SETTING, PERCENT_SETTING)
 LIST_SHEETS = {
     "list": "List (restore)",
     "prior": "Prior list (restore)",
@@ -427,9 +433,9 @@ def base_format(rec: Mapping[str, Any]) -> Any:
 #: every rule of format 9 then holds for it.
 EXTENDED_KEYS = ("colours", "manual", "manual_mark")
 OPTIONS_KEYS = ("backgrounds", "push")
-VIEW_KEYS = ("timescale",)
+VIEW_KEYS = ("timescale", "percent")
 #: ...and what each of 2.10's is called in a refusal.
-_VIEW_WHAT = {"timescale": "a chosen timescale"}
+_VIEW_WHAT = {"timescale": "a chosen timescale", "percent": "the switch of the % complete"}
 
 
 def extended(rec: Mapping[str, Any]) -> bool:
@@ -447,7 +453,8 @@ def options(rec: Mapping[str, Any]) -> bool:
 
 def viewed(rec: Mapping[str, Any]) -> bool:
     """Whether a record carries anything only format 9 carries (LODESTAR 2.10): one of
-    :data:`VIEW_KEYS`, whatever it says. Its own reader judges it (:func:`timescale_of`)."""
+    :data:`VIEW_KEYS`, whatever it says. Its own reader judges it (:func:`timescale_of`,
+    :func:`percent_of`)."""
     return any(key in rec for key in VIEW_KEYS)
 
 
@@ -749,19 +756,21 @@ def timescale_of(rec: Mapping[str, Any]) -> Timescale | None:
     if not isinstance(raw, dict) or set(raw) != {"rows", "years"}:
         raise PayloadError("the record's timescale is not one an export writes")
     rows = raw["rows"]
-    if not isinstance(rows, list) or not rows:
+    if not isinstance(rows, list):
         raise PayloadError("the record's timescale has no row")
     if len(rows) > MOST_ROWS:
         raise PayloadError(f"the record's timescale has more than {MOST_ROWS} rows")
-    for n, row in enumerate(rows, start=1):
-        if row is None:
-            raise PayloadError(f"row {n} of the record's timescale is missing")
-        if not isinstance(row, list) or len(row) != 2 or not known(*row):
-            raise PayloadError(f"row {n} of the record's timescale is not one this program knows")
+    if None in rows:  # a workbook's line that is gone, named before what the others say
+        raise PayloadError(f"row {rows.index(None) + 1} of the record's timescale is missing")
     if raw["years"] not in tuple(YEARS_RUN):
         raise PayloadError(
             "the record's timescale does not say whether its years are calendar or fiscal"
         )
+    if not rows:
+        raise PayloadError("the record's timescale has no row")
+    for n, row in enumerate(rows, start=1):
+        if not isinstance(row, list) or len(row) != 2 or not known(*row):
+            raise PayloadError(f"row {n} of the record's timescale is not one this program knows")
     if len({unit for unit, _form in rows}) != len(rows):
         raise PayloadError("the record's timescale shows one unit twice")
     try:
@@ -771,6 +780,19 @@ def timescale_of(rec: Mapping[str, Any]) -> Timescale | None:
     if got == USUAL:
         raise PayloadError("the record's timescale is the usual one, which is no choice")
     return got
+
+
+def percent_of(rec: Mapping[str, Any]) -> bool:
+    """Whether a record's slide shows its % complete (LODESTAR 2.10, format 9): ``percent`` is
+    exactly ``false`` where the analyst hid it, and absent where it is shown. Anything else is a
+    :class:`PayloadError` — no export writes it."""
+    if "percent" not in rec:
+        return True
+    if rec["percent"] is None:
+        raise PayloadError("the record does not say whether the % complete is shown")
+    if rec["percent"] is not False:
+        raise PayloadError("the record's switch of the % complete is not one an export writes")
+    return False
 
 
 def timescale_record(chosen: Timescale) -> dict[str, Any]:
@@ -841,9 +863,10 @@ def check_format(rec: Mapping[str, Any]) -> None:
     :func:`is_extended`) names its lists' format as its ``base`` — one of :data:`BASE_FORMATS` —
     carries something only its own format carries (:func:`extended`; :func:`options`;
     :func:`pieced`; :func:`viewed`), well formed (:func:`colours_of`, :func:`hand_of`,
-    :func:`grounds_of`, :func:`push_of`, :func:`_check_pieces`, :func:`timescale_of`), and is then
-    held to every rule of its base; a record of any other format that carries one of those keys is
-    refused, and so is a smaller number that carries a larger one's own."""
+    :func:`grounds_of`, :func:`push_of`, :func:`_check_pieces`, :func:`timescale_of`,
+    :func:`percent_of`), and is then held to every rule of its base; a record of any other format
+    that carries one of those keys is refused, and so is a smaller number that carries a larger
+    one's own."""
     got = rec.get("format")
     check_format_read(got)
     if got != VIEW_FORMAT:
@@ -875,6 +898,7 @@ def check_format(rec: Mapping[str, Any]) -> None:
         grounds_of(rec)
         push_of(rec)
         timescale_of(rec)
+        percent_of(rec)
         _check_carries(rec, number)
     elif "colours" in rec:
         raise PayloadError(
@@ -1202,6 +1226,10 @@ def build_payload(
     scale = getattr(st, "onepager_compare_timescale" if compare else "onepager_timescale", None)
     if scale is not None:
         rec["timescale"] = timescale_record(scale)
+    # ...and its % complete, only while it is hidden on a page that has one
+    shown = getattr(st, "onepager_compare_percent" if compare else "onepager_percent", True)
+    if not shown and any(item and item.get("derived") for item in lists.values()):
+        rec["percent"] = False
     return {ROOT: extend_record(rec, fmt)}
 
 
@@ -1932,11 +1960,12 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
             settings.append((f"swimlane background {n}", ground))
         if rec.get("push"):
             settings.append((PUSH_SETTING, "on"))
-        if "timescale" in rec:  # format 9: four lines, always
-            rows = [row_word((unit, form)) for unit, form in rec["timescale"]["rows"]]
+        if rec["format"] == VIEW_FORMAT:  # five lines, always: one deleted is seen
+            chosen = rec.get("timescale") or _NO_TIMESCALE
+            rows = [row_word((unit, form)) for unit, form in chosen["rows"]]
             rows += [NO_ROW] * (MOST_ROWS - len(rows))
-            settings.extend(zip(ROW_SETTINGS, rows, strict=True))
-            settings.append((YEARS_SETTING, rec["timescale"]["years"]))
+            said = (*rows, chosen["years"], PERCENT_WORDS["percent" not in rec])
+            settings.extend(zip(VIEW_SETTINGS, said, strict=True))
     for slot, item in rec["lists"].items():
         settings.append((f"{slot} source", item["source"]))
         settings.append((f"{slot} sheet", item["sheet"]))
@@ -2272,9 +2301,27 @@ def payload_from_sheets(
             )
     if PUSH_SETTING in settings:
         rec["push"] = _switch_of(settings[PUSH_SETTING])
-    if any(label in settings for label in (*ROW_SETTINGS, YEARS_SETTING)):  # (format 9's)
-        rec["timescale"] = _timescale_from_sheet(settings)
+    if fmt == VIEW_FORMAT or any(label in settings for label in VIEW_SETTINGS):  # (format 9's)
+        rec.update(_view_from_sheet(settings))
     return {ROOT: rec}
+
+
+#: What the four timescale lines of a format 9 say of a slide whose timeline is the usual one.
+_NO_TIMESCALE: dict[str, Any] = {"rows": [], "years": "calendar"}
+
+
+def _view_from_sheet(settings: Mapping[str, str]) -> dict[str, Any]:
+    """The five lines of a format 9 (:data:`VIEW_SETTINGS`) as the record's entries: nothing for
+    the usual timeline and nothing for a % complete that is shown, as the record writes them; a
+    line that is gone is passed on as ``None`` and any other text as it is, refused by name."""
+    out: dict[str, Any] = {}
+    scale = _timescale_from_sheet(settings)
+    if scale != _NO_TIMESCALE:
+        out["timescale"] = scale
+    text = settings.get(PERCENT_SETTING)
+    if text != PERCENT_WORDS[True]:
+        out["percent"] = False if text == PERCENT_WORDS[False] else text
+    return out
 
 
 def _timescale_from_sheet(settings: Mapping[str, str]) -> dict[str, Any]:
@@ -2545,8 +2592,9 @@ def restore_payload(
     # ...and the backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1, format 7)
     grounds = grounds_of(rec) if is_extended(rec) else {}
     push = push_of(rec) if is_extended(rec) else False
-    # ...and the rows chosen for its timeline (LODESTAR 2.10, format 9)
+    # ...and the rows chosen for its timeline and its % complete (LODESTAR 2.10, format 9)
     scale = timescale_of(rec) if is_extended(rec) else None
+    percent = percent_of(rec) if is_extended(rec) else True
     if may_hold_options(rec):
         # a deck's Title makes a 7 or a 9 too: held to the record's own two rules of one (F6)
         _check_carries(rec, int(rec["format"]))
@@ -2628,6 +2676,7 @@ def restore_payload(
     )
     push_said = _restore_push(st, push) if compare else ""
     scale_said = _restore_timescale(st, page, scale)
+    percent_said = _restore_percent(st, page, percent)
     hand_said = HAND_RESTORED.format(n=len(hand)) if hand else ""
     what = ", ".join(
         f"{counts[k]} {w}"
@@ -2659,7 +2708,8 @@ def restore_payload(
         + colour_said
         + ground_said
         + push_said
-        + scale_said,
+        + scale_said
+        + percent_said,
         counts,
     )
 
@@ -2687,6 +2737,9 @@ SCALE_DEFAULT = (
     " The {slide} slide is back to the usual timeline, years over months: the file chose no "
     "timescale for it."
 )
+#: ...and of its % complete (LODESTAR 2.10), by the slide it is on.
+PERCENT_HIDDEN = " The {slide} slide hides the % complete, as in the file."
+PERCENT_SHOWN = " The {slide} slide shows the % complete again: the file does not hide it."
 
 
 def _restore_choices(
@@ -2737,6 +2790,19 @@ def _restore_timescale(st: Any, page: str, chosen: Timescale | None) -> str:
     before = getattr(st, attr)
     setattr(st, attr, chosen)
     said = SCALE_RESTORED if chosen is not None else SCALE_DEFAULT if before is not None else ""
+    return said.format(slide=page.capitalize())
+
+
+def _restore_percent(st: Any, page: str, shown: bool) -> str:
+    """Put a record's switch of the % complete on ITS OWN slide (LODESTAR 2.10, R-A195-19), absent
+    being shown; the other slide keeps its own. Returns what the restore says of it: hidden, or,
+    only where that undid the session's own, shown again."""
+    attr = "onepager_compare_percent" if page == "compare" else "onepager_percent"
+    if not hasattr(st, attr):
+        return ""
+    before = bool(getattr(st, attr))
+    setattr(st, attr, shown)
+    said = PERCENT_HIDDEN if not shown else "" if before else PERCENT_SHOWN
     return said.format(slide=page.capitalize())
 
 

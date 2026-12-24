@@ -165,6 +165,7 @@ from schedule_forensics.web.onepager_common import (
     hand_mark,
     lane_choices,
     page_status_date,
+    percent_on,
     status_words,
     timeline_doc,
     timeline_source,
@@ -247,7 +248,10 @@ SCHEDULE_HELP = (
     "Excel export (never to the slide, the PowerPoint or the PDF); the slide draws those tasks with the start and finish dates the schedule stores — a diamond for a "
     "task the file marks as a milestone, a check beside a task at 100 % complete; the part of "
     "a task's bar done through its Stop date is shaded, to whole days (the whole bar once the "
-    "task is complete; a summary's bar never is). A task is "
+    "task is complete; a summary's bar never is). A bar in progress, a summary's too, has the "
+    "file's own <b>% complete</b> after its name. The two can differ: the shading ends at a date, "
+    "and time in which the work stopped counts in it. “Hide % complete” in the Format menu takes "
+    "both off the slide. A task is "
     "known by its <b>Unique ID</b>, and Compare matches two schedules by it: a schedule has no "
     "header to set up. With a .mpp in both slots of Compare, set a target task to see each "
     "task's <b>driving slack</b>: how far it can slip before it pushes the target task to the "
@@ -485,14 +489,25 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         found = tuple(
             (uid, name, why, "", str(uid) in idle) for uid, name, why in unshaded_named(doc, keys)
         )
-    unread = [line[:4] for line in found if line[4]]  # at 0 %: only withheld records name one
-    named = [line[:4] for line in found if not line[4]]
+    # at 0 % only withheld records name a bar; and with the % complete hidden (LODESTAR 2.10) no
+    # bar is shaded, so a bar's missing shading is no news — where its work stops still is
+    hidden = not percent_on(st, model.page)
+    unread = [
+        line[:4]
+        for line in found
+        if line[4] or (hidden and line[2] not in (NO_STOP, STOP_NOT_AFTER))
+    ]
+    named = [] if hidden else [line[:4] for line in found if not line[4]]
     notices = _stops_unread(unread)
     if not named:
         return notices
 
     def bars(n: int) -> tuple[str, str]:
         return (f"{n:,} bar is", "it") if n == 1 else (f"{n:,} bars are", "them")
+
+    def told(n: int) -> str:  # LODESTAR 2.10: the number after the name needs no Stop date
+        whose = "The number after its name is" if n == 1 else "The number after each name is"
+        return f"{whose} the file's own % complete."
 
     no_stop = sum(why == NO_STOP for _uid, _name, why, _file in named)
     not_after = sum(why == STOP_NOT_AFTER for _uid, _name, why, _file in named)
@@ -502,15 +517,15 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         each = "it is" if no_stop == 1 else "each is"
         said.append(
             f"{head} drawn without shading: {each} in progress and the file records no Stop date "
-            "for it, so LODESTAR cannot tell how much of the bar is done."
+            f"for it, so there is no date to shade to. {told(no_stop)}"
         )
     if not_after:  # verify F6: the file records a Stop, on or before the Start
         head, _them = bars(not_after)
         each = "it is" if not_after == 1 else "each is"
         said.append(
             f"{head} drawn without shading: {each} in progress and the Stop date the file "
-            "records for it is not after its Start, so LODESTAR cannot tell how much of the bar "
-            "is done."
+            "records for it is not after its Start, so there is nothing to shade. "
+            f"{told(not_after)}"
         )
     if len(named) > no_stop + not_after:
         head, them = bars(len(named) - no_stop - not_after)
@@ -1949,8 +1964,9 @@ _SCHEDULE_HOW = (
     "written in the CHANGE SUMMARY beside its swimlane (finish +N cal d) and in the change log, "
     "never beside the item. A ghost with no solid shape is REMOVED; a solid shape tagged NEW is "
     "new; an unchanged item is drawn once, solid, at its one date, with no ghost. A check "
-    "beside a shape means its schedule holds it at 100 % complete; a thin dark arrow between "
-    "two items is a logic link the operator drew. Moves are calendar days: the days between the "
+    "beside a shape means its schedule holds it at 100 % complete; a number after a name is the "
+    "CURRENT schedule's own % complete; a thin dark arrow between two items is a logic link the "
+    "operator drew. Moves are calendar days: the days between the "
     "dates the two schedules store. A task is matched by its Unique ID, so a renamed or "
     "re-homed task is one item under its current name and the change log says what it was "
     "called. Two tasks are never matched by name."
@@ -1961,8 +1977,8 @@ _MIXED_HOW = (
     "never beside the item. A ghost with no solid shape is REMOVED; a solid shape tagged NEW is "
     "new; an unchanged item is drawn once, solid, at its one date, with no ghost. A check "
     "beside a shape means the list's status column marks it complete, or the schedule holds it "
-    "at 100 %; a thin dark arrow between two items is a logic link the operator drew. Moves are "
-    "calendar days: the days between the two files' dates. Where the list has a Unique ID "
+    "at 100 %; a number after a name is the % complete of a CURRENT schedule; a thin dark arrow "
+    "between two items is a logic link the operator drew. Moves are calendar days: the days between the two files' dates. Where the list has a Unique ID "
     "column a task is matched by its id, so a renamed or re-homed task is one item under its "
     "current name and the change log says what it was called; an item of the list with no "
     "usable id is matched by swimlane and name."
@@ -3727,6 +3743,21 @@ def _push_item(st: OnePagerSession) -> str:
     )
 
 
+def _percent_item(st: OnePagerSession, model: PageModel) -> str:
+    """Format's "Hide % complete" / "Show % complete" (LODESTAR 2.10, R-A195-19), each slide its
+    own: ``""`` with no slide, and where the list whose bars are drawn has no percent — an Excel
+    list; Compare's is the CURRENT one."""
+    doc = st.onepager_current if model.page == "compare" else st.onepager
+    if model.kind != "slide" or doc is None or all(it.percent is None for it in doc.items):
+        return ""
+    on = percent_on(st, model.page)
+    return _item_form(
+        f"{'Hide' if on else 'Show'} % complete",
+        f"{PAGES[model.page][0]}/percent",
+        (("percent", "off" if on else "on"),),
+    )
+
+
 def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     """The MENU BAR's HTML — the third region the script swaps (P9) — and its panes."""
     page = model.page
@@ -3829,6 +3860,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
         _item_link("Title…", "#lsPaneTitle", pane="lsPaneTitle") if shaped else "",
         _item_link("Date window…", "#lsPaneWindow", pane="lsPaneWindow") if shaped else "",
         _item_link("Timescale…", "#lsPaneTimescale", pane="lsPaneTimescale") if timescale else "",
+        _percent_item(st, model),
         _item_link(f"{GROUNDS_WORDS[0]}…", "#lsPaneGrounds", pane="lsPaneGrounds")
         if grounds
         else "",

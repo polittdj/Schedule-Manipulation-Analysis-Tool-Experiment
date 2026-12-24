@@ -822,6 +822,10 @@ class SessionState:
     #: set them, so its slides keep years over months.
     onepager_timescale: Timescale | None = None
     onepager_compare_timescale: Timescale | None = None
+    #: Whether each slide shows its schedule's % complete (LODESTAR 2.10): the same; Polaris²'s
+    #: pages take Excel lists, which have none.
+    onepager_percent: bool = True
+    onepager_compare_percent: bool = True
     onepager_timescale_refused: str = ""
     # JCL joint cost-&-schedule confidence settings (ADR-0269). Blank targets (None) mean
     # "use the run's deterministic finish / EAC"; td_share is the time-dependent cost share

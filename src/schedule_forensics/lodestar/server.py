@@ -280,6 +280,9 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     # the rows of each slide's timeline (LODESTAR 2.10): one setting per slide
     "/onepager/timescale": ("timescale", "timeline"),
     "/onepager-compare/timescale": ("timescale", "compare"),
+    # whether each slide shows its schedule's % complete (LODESTAR 2.10): one switch per slide
+    "/onepager/percent": ("percent", "timeline"),
+    "/onepager-compare/percent": ("percent", "compare"),
     # the items added by hand (LODESTAR 2.8, item 8): the Timeline's alone — no Compare route
     "/onepager/manual": ("manual", "timeline"),
     # "Pushed by / Why" in the CHANGE SUMMARY (LODESTAR 2.8.1): Compare's alone
@@ -415,6 +418,9 @@ class LodestarState:
     #: ``None`` is no choice: years over months
     onepager_timescale: Timescale | None = None
     onepager_compare_timescale: Timescale | None = None
+    #: whether each slide shows its schedule's % complete (LODESTAR 2.10): on until it is hidden
+    onepager_percent: bool = True
+    onepager_compare_percent: bool = True
     #: the last refusal of the Timescale box (``OnePagerSession`` says why it is kept)
     onepager_timescale_refused: str = ""
     unclassified: bool = False

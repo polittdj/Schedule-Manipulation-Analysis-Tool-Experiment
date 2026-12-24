@@ -269,6 +269,7 @@ def onepager_layout(
         snap.onepager_manual,
         snap.onepager_manual_mark,
         snap.onepager_timescale,
+        snap.onepager_percent,
     )
     return cached_layout(st, "onepager", key, lambda: _onepager_layout(snap, today, made))
 
@@ -295,6 +296,7 @@ def _onepager_layout(
         lane_colours=lane_choices(st),
         lane_grounds=ground_choices(st),
         hand_mark=hand_mark(st),
+        show_percent=st.onepager_percent,
     )
     slide = build_layout(
         doc.items,
@@ -313,6 +315,7 @@ def _onepager_layout(
         lane_colours=lane_choices(st),
         lane_grounds=ground_choices(st),
         hand_mark=hand_mark(st),
+        show_percent=st.onepager_percent,
     )
     return timescaled((slide,), st.onepager_timescale)[0]
 
@@ -344,6 +347,7 @@ def _cached_deck(st: SessionState, today: dt.date, prepared: dt.date | None = No
         snap.onepager_manual,
         snap.onepager_manual_mark,
         snap.onepager_timescale,
+        snap.onepager_percent,
     )
     return cached_layout(st, "onepager-deck", key, lambda: _onepager_deck(snap, today, made))
 
@@ -377,6 +381,7 @@ def _deck_inputs(
         "lane_colours": lane_choices(st),
         "lane_grounds": ground_choices(st),
         "hand_mark": hand_mark(st),
+        "show_percent": st.onepager_percent,
     }
 
 

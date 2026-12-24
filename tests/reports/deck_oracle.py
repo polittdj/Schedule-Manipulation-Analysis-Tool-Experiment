@@ -695,6 +695,7 @@ def _d13_legend_not_page(d: _Deck) -> None:
             "progress": any(_get(i, "progress_x") is not None or _get(i, "shaded") for i in items),
             "split": any(bool(_get(i, "dots")) for i in items),  # a dotted line over a stop
             "slack": any(bool(_get(i, "slack")) for i in items),
+            "percent": any(bool(_get(i, "percent_label")) for i in items),  # LODESTAR 2.10
         }
         for kind, needed in needs.items():
             if needed != (kind in kinds):

@@ -1087,8 +1087,8 @@ def _payload_from_deck(
         rec["manual_mark"] = settings.get("manual_mark")
     for key in (*OPTIONS_KEYS, *VIEW_KEYS):
         # the swimlane backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1), and the
-        # timeline's rows (2.10), judged the same way (``grounds_of``, ``push_of``,
-        # ``timescale_of``)
+        # timeline's rows and the % complete's switch (2.10), judged the same way (``grounds_of``,
+        # ``push_of``, ``timescale_of``, ``percent_of``)
         if key in settings:
             rec[key] = settings[key]
     extend_record(rec, fmt)  # its format, once every key is in — the record writer's own rule

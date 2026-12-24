@@ -236,6 +236,10 @@ class OnePagerSession(Protocol):
     #: ``None`` is no choice, the usual years over months. Polaris² never sets them.
     onepager_timescale: Timescale | None
     onepager_compare_timescale: Timescale | None
+    #: whether each slide shows its schedule's % complete: the number after a name and the shading
+    #: (LODESTAR 2.10; ``True`` by default). Polaris² never sets them.
+    onepager_percent: bool
+    onepager_compare_percent: bool
     #: the last refusal of the Timescale box, word for word: the box says it too while it is the
     #: page's banner (with scripting off the open box stands over the banner). Never cleared: a
     #: banner is said once, and only the box's own refusal is equal to it. Polaris² never sets it.
@@ -284,9 +288,12 @@ class OnePagerSnapshot:
     #: LODESTAR 2.8.1 — defaulted for the same reason: no background chosen, "Pushed by / Why" off
     onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
     onepager_compare_push: bool = False
-    #: LODESTAR 2.10 — defaulted for the same reason: the usual timeline on both slides
+    #: LODESTAR 2.10 — defaulted for the same reason: the usual timeline and the
+    #: % complete on both slides
     onepager_timescale: Timescale | None = None
     onepager_compare_timescale: Timescale | None = None
+    onepager_percent: bool = True
+    onepager_compare_percent: bool = True
     onepager_timescale_refused: str = ""
 
 
@@ -325,6 +332,13 @@ def hand_mark(st: Any) -> bool:
     """Whether the session draws its hand items with their mark (:attr:`OnePagerSession.
     onepager_manual_mark`) — ``True`` where it says nothing."""
     return bool(getattr(st, "onepager_manual_mark", True))
+
+
+def percent_on(st: Any, page: str) -> bool:
+    """Whether ``page``'s slide shows its schedule's % complete (:attr:`OnePagerSession.
+    onepager_percent`, LODESTAR 2.10) — ``True`` where the session says nothing."""
+    attr = "onepager_compare_percent" if page == "compare" else "onepager_percent"
+    return bool(getattr(st, attr, True))
 
 
 def link_key(links: Sequence[Link]) -> tuple[tuple[Any, ...], ...]:

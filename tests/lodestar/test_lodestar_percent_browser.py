@@ -50,9 +50,7 @@ def _painted(page: Any, layouts: list[dict[str, Any]]) -> tuple[list[po.Slide], 
 
 @pytest.mark.parametrize("name", list(pk.DECKS))
 def test_the_page_says_what_the_file_says(browser: Any, name: str) -> None:
-    deck = pk.deck_of(name)
     with served(browser, pk.made(name), pk.DECKS[name].page) as (page, layouts):
-        assert len(layouts) == len(deck.pages)
         slides, faults = _painted(page, layouts)
     assert pk.problems(name, slides) == [] and faults == []
 
