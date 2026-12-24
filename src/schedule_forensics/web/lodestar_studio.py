@@ -3605,7 +3605,7 @@ def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
     of it and what fits (:func:`~.onepager_tiers.timescale_notes`, the page's own notes); above
     them the box's own refusal, which with scripting off would stand behind the open box. A plain
     form: a choice commits at once with scripting on, with Apply when it is off."""
-    if model.kind != "slide" or model.deck is None:
+    if model.deck is None:
         return ""
     chosen = st.onepager_compare_timescale if model.page == "compare" else st.onepager_timescale
     shown = chosen or USUAL

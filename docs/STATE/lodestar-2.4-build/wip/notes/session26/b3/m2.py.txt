@@ -1,0 +1,38 @@
+P="src/schedule_forensics/"
+A=["tests/lodestar/test_lodestar_timescale_box.py"]; B=["tests/lodestar/test_lodestar_timescale_box_browser.py"]; N=["tests/reports/test_onepager_timescale.py"]
+ST,LA,OT,JS,CSS,SV=P+"web/lodestar_studio.py",P+"web/lodestar_actions.py",P+"reports/onepager_tiers.py",P+"web/static/lodestar_studio.js",P+"web/static/lodestar_studio.css",P+"lodestar/server.py"
+M=[
+("own-slide",ST,"chosen = st.onepager_compare_timescale if model.page == \"compare\" else st.onepager_timescale","chosen = st.onepager_timescale",A),
+("no-slide-crashes",ST,'    if model.deck is None:\n        return ""\n    chosen = st.onepager_compare','    chosen = st.onepager_compare',A),
+("two-rows-top-middle",ST,"rows = (*shown.rows[:1], *(None,) * (3 - len(shown.rows)), *shown.rows[1:])","rows = (*shown.rows, *(None,) * (3 - len(shown.rows)))",A),
+("usual-unsaid",ST,'("" if chosen else f"<div class=ls-fine>{_e(TIMESCALE_USUAL)}</div>")','""',A),
+("usual-always",ST,'("" if chosen else f"<div class=ls-fine>{_e(TIMESCALE_USUAL)}</div>")','f"<div class=ls-fine>{_e(TIMESCALE_USUAL)}</div>"',A),
+("fiscal-words-off",ST,"*row_offers(shown.fiscal)","*row_offers(False)",A),
+("fiscal-word-on-quarters",OT,"if fiscal and unit == 'years' else example","if fiscal and unit in ('years', 'quarters') else example",A),
+("fiscal-line-gone",ST,"            if shown.fiscal\n            else \"\"\n        )\n        + \"<div class=ls-row>\"","            if False\n            else \"\"\n        )\n        + \"<div class=ls-row>\"",A),
+("note-under-another-row",ST,"note = notes.get(row[0], \"\").removeprefix(\"Timeline: \") if row else \"\"","note = next(iter(notes.values()), \"\").removeprefix(\"Timeline: \") if n == 1 else \"\"",A),
+("note-gone",ST,"        if note:\n            selects += (","        if False:\n            selects += (",A),
+("note-untied",ST,'(f" aria-describedby=lsRow{n}Note" if note else "")','""',A),
+("left-out-under-the-last",OT,"out[left[0]] = _left_out","out[left[-1]] = _left_out",A+N),
+("refusal-not-in-box",ST,"refused = model.banner == (st.onepager_timescale_refused, True)","refused = False",A),
+("any-refusal-in-box",ST,"refused = model.banner == (st.onepager_timescale_refused, True)","refused = model.banner is not None and model.banner[1]",A),
+("refusal-stays",ST,"refused = model.banner == (st.onepager_timescale_refused, True)","refused = bool(st.onepager_timescale_refused)",A),
+("refusal-not-kept",LA,"    st.onepager_timescale_refused = msg\n","",A),
+("refusal-not-on-banner",LA,"    st.onepager_timescale_refused = msg\n    return _warn(st, page, msg)","    st.onepager_timescale_refused = msg\n    return Outcome(None, msg, \"warn\")",A),
+("back-sends-apply",ST,'attrs=" name=action value=default id=lsTimescaleBack"','attrs=" name=action value=apply id=lsTimescaleBack"',A),
+("form-posts-elsewhere",ST,'action="{PAGES[model.page][0]}/timescale"','action="/onepager/timescale"',A),
+("landing-elsewhere",SV,'    "timescale": "#lsTimescale",\n','',A),
+("not-sorted",OT,"made = Timescale(_longest_first(picked), fiscal)","made = Timescale(picked, fiscal)",A),
+("row-not-auto",ST,'attrs=" data-ls-auto data-no-i18n"\n            + (f" aria-describedby=lsRow','attrs=" data-no-i18n"\n            + (f" aria-describedby=lsRow',B),
+("back-has-no-id",ST," id=lsTimescaleBack\"","\"",B),
+("queue-drops",JS,"if (view.busy && form.id) { enqueue(form.id, seg, fields); return; }","if (view.busy && form.id) return;",B),
+("queue-keeps-the-first",JS,"if (view.queue[i].id === id) { view.queue[i].seg = seg; view.queue[i].fields = fields; return; }","if (view.queue[i].id === id) return;",B),
+("api-forgotten",JS,", timescale: 1 }"," }",B),
+("keyed-choice-lost",JS,'D.addEventListener("focusout", function (ev) { if (isAuto(ev.target)) commitAuto(ev.target); });','D.addEventListener("focusout", function (ev) { if (isAuto(ev.target) && ev.relatedTarget) commitAuto(ev.target); });',B),
+("palette-entry-gone",JS,'{ label: "Timescale…"','{ label: "Time…"',B),
+("faint-note",CSS,".ls-row-note{color:var(--text-primary)}",".ls-row-note{color:var(--text-faint)}",B),
+("box-too-wide",CSS,"width:min(440px,calc(100vw - 32px))","width:440px",B),
+("box-printed",CSS,"  .ls-bar{display:none!important}\n","",B),
+("note-class-gone",ST,'class="ls-fine ls-row-note" id=lsRow{n}Note','class=ls-fine id=lsRow{n}Note',B),
+]
+M=[m for m in M if m[0] in ("no-slide-crashes",) or m[4] is B]
