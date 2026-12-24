@@ -356,6 +356,7 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
             "Title…",
             "Date window…",
             "Timescale…",
+            "Hide % complete",  # ADDED (LODESTAR 2.10): only where the bars drawn have a percent
             "Swimlane background colour…",
             "Bar and milestone colour…",
             'Show "Pushed by / Why"',
