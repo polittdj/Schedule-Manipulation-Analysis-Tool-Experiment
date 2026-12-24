@@ -38,7 +38,10 @@ LINE = (
     "The rows above the swimlanes. The Timeline and the Compare each keep their own. The longest "
     "unit is always on top. Months, weeks and days follow the calendar. Weeks start on Sunday."
 )
-USUAL = "This is the usual timeline."
+# lead note: R-A195-26: the second sentence is new, because the usual timeline shortens its months.
+USUAL = (
+    "This is the usual timeline. Its months shorten to one letter by themselves when they have to."
+)
 #: Each row's entries, typed: ``(what is posted, what is read)``.
 ROWS = [
     ("", "Not shown"),
@@ -64,7 +67,8 @@ FISCAL_ROWS = [
 ]
 RUNS = [
     ("calendar", "January to December (calendar years)"),
-    ("fiscal", "October to September (fiscal years): FY2027 ends September 30, 2027"),
+    # lead note: R-A195-26: the longer entry was cut off in the closed list; its tail is under it.
+    ("fiscal", "October to September (fiscal years)"),
 ]
 
 
@@ -141,7 +145,7 @@ def test_a_choice_is_shown_sorted_with_the_years_it_runs_by(page: str) -> None:
     for c in lists[:3]:  # what a fiscal year is written like
         assert [(v, label) for v, label, _s, _o in c.options] == FISCAL_ROWS
     assert USUAL not in box(got) and "Back to the usual timeline" in box(got)
-    # a closed list cuts a long entry off: what a fiscal year is named for is under it, whole
+    # what a fiscal year is named for is under the list, whole
     assert text_of(got.block("lsYearsRunNote", "div")) == "FY2027 ends September 30, 2027."
     assert "aria-describedby" in lists[3].attrs
     act(st, "timescale", page, years="calendar")

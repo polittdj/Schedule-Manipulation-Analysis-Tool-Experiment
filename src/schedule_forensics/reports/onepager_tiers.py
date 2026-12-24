@@ -75,8 +75,10 @@ FISCAL_FIRST_MONTH = 10
 #: How the years run: the word a form, a record and a workbook hold, and what people read.
 YEARS_RUN: dict[str, str] = {
     "calendar": "January to December (calendar years)",
-    "fiscal": "October to September (fiscal years): FY2027 ends September 30, 2027",
+    "fiscal": "October to September (fiscal years)",
 }
+#: What a fiscal year is named for, said under the box's list while they are chosen.
+FISCAL_NAMED = "FY2027 ends September 30, 2027."
 #: The most rows a timeline has.
 MOST_ROWS = 3
 

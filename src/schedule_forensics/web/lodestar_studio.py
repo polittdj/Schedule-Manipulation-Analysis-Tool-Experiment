@@ -86,6 +86,7 @@ from schedule_forensics.reports.onepager_compare import (
 from schedule_forensics.reports.onepager_links import LINK_NAMES, LINK_TYPES, MAX_LINKS, Link
 from schedule_forensics.reports.onepager_risks import PROB_NAMES, RiskDoc
 from schedule_forensics.reports.onepager_tiers import (
+    FISCAL_NAMED,
     USUAL,
     YEARS_RUN,
     row_offers,
@@ -3595,7 +3596,9 @@ TIMESCALE_LINE = (
     "The rows above the swimlanes. The Timeline and the Compare each keep their own. The longest "
     "unit is always on top. Months, weeks and days follow the calendar. Weeks start on Sunday."
 )
-TIMESCALE_USUAL = "This is the usual timeline."
+TIMESCALE_USUAL = (
+    "This is the usual timeline. Its months shorten to one letter by themselves when they have to."
+)
 
 
 def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
@@ -3649,10 +3652,9 @@ def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
             attrs=" data-ls-auto data-no-i18n"
             + (" aria-describedby=lsYearsRunNote" if shown.fiscal else ""),
         )
-        # a closed list cuts its entry off: what a fiscal year is named for is said whole under it
         + (
             '<div class="ls-fine ls-row-note" id=lsYearsRunNote data-no-i18n>'
-            f"{_e(YEARS_RUN['fiscal'].partition(': ')[2])}.</div>"
+            f"{_e(FISCAL_NAMED)}</div>"
             if shown.fiscal
             else ""
         )

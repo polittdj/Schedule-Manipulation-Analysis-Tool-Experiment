@@ -114,8 +114,10 @@ def test_the_units_their_forms_and_their_words_are_these() -> None:
     assert dt.date(2027, 1, 3).strftime("%a") == "Sun" and dt.date(2027, 1, 4).weekday() == 0
     assert ot.YEARS_RUN == {
         "calendar": "January to December (calendar years)",
-        "fiscal": "October to September (fiscal years): FY2027 ends September 30, 2027",
+        # lead note: R-A195-26: what the year is named for stands under the list, not in it.
+        "fiscal": "October to September (fiscal years)",
     }
+    assert ot.FISCAL_NAMED == "FY2027 ends September 30, 2027."
     assert ot.FISCAL_FIRST_MONTH == 10
     assert ot.YEARS_RUN["fiscal"].startswith(calendar.month_name[ot.FISCAL_FIRST_MONTH])
 
