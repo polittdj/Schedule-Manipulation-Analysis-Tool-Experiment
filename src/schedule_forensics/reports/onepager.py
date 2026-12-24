@@ -2795,7 +2795,7 @@ def place_label(
     room = x1 - x0 - 2
 
     def measure(s: str) -> float:
-        return label_width(s.replace(_TIE, " "), label_pt)
+        return label_width(s.replace(_TIE, " ") if tied else s, label_pt)
 
     if lw <= room:
         lines, width = [label], lw
@@ -4867,7 +4867,11 @@ def _timeline(
 
     def number_of(it: OnePagerItem) -> str:
         """The % complete ``it``'s name is written with (:func:`percent_text`), ``""`` for none."""
-        return percent_text(it.milestone, it.percent, bool(it.shape)) if show_percent else ""
+        return percent_text(it.milestone, it.percent, bool(it.shape)) if numbered else ""
+
+    # every size tried asks it of every item: a list with none to write is asked once
+    numbered = show_percent
+    numbered = any(map(number_of, items))
 
     def risk_item(r: RiskLike) -> OnePagerItem:
         # a risk packs as a milestone of its lane: a synthetic item at its date, keyed by the

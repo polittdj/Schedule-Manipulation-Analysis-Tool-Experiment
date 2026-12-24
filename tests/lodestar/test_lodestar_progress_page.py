@@ -101,7 +101,11 @@ SECOND_SENTENCE = (
 HELP_CLAUSE = (
     "a check beside a task at 100 % complete; the part of a task's bar done through its Stop "
     "date is shaded, to whole days (the whole bar once the task is complete; a summary's bar "
-    "never is). A task is known by its Unique ID"
+    "never is). "
+    # lead note: LODESTAR 2.10 says here what the number after a name is, and that the two differ
+    "A bar in progress, a summary's too, has the file's own % complete after its name. The two can "
+    "differ: the shading ends at a date, and time in which the work stopped counts in it. “Hide % "
+    "complete” in the Format menu takes both off the slide. A task is known by its Unique ID"
 )
 #: The words a schedule's page may not say of a schedule (the census's own stem, re-typed).
 _STEM = re.compile(
@@ -907,6 +911,8 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         # LODESTAR 2.10: nor does the timeline's rows
         scaled = _call(live, "timescale", page=t, row3="quarters:short")
         assert after(live, t, scaled, "timescale") == line
+        # ...nor whether the % complete is shown
+        assert after(live, t, _call(live, "percent", page=t, percent="off"), "percent") == line
         # LODESTAR 2.8 (build 3, item 8): an item added by hand is counted, and said
         handed_in = _call(
             live,
