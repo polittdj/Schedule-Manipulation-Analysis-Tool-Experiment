@@ -28,3 +28,15 @@
 - Byte check written and run twice on clean 2.9.0: 1,174 cases, 142,799 cells, equal; seven planted faults each named; a version line of 2.10.0 alone raises nothing. Not seen by it: `lodestar_studio.js`, the CSS, the dark views, print.
 - Second round of pictures (14:44 to 14:53Z), looked at by the lead one by one: rows apart at a glance; three-month windows show days (96 days on 832 pt, 82 on this Compare's 709). The mock is kept as `pictures/mock.diff.txt`; its
   `onepager_tiers.py` is the builder's starting point, not finished code.
+
+## The operator's answers to the pictures (2026-12-24), verbatim
+> The fiscal year goes from Oct 1st to Sept 30th of the year.  Omit all the other fiscal year options.  They make no sense.  A summary task should also show the % complete for that summary bar.  I want to also be able to show or
+> not show the % complete of tasks as an option.
+
+Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say nothing"): 1 the three-row look yes, 2 a row that cannot fit is left out and named yes, 3 the box yes, 5 the vertical lines in PowerPoint and PDF stay as today.
+- **R-A195-15** (replaces R-A195-3) "Years run" has two choices: "January to December (calendar years)" and "October to September (fiscal years): FY2027 ends September 30, 2027". No other start month anywhere: not in the box, the
+  value, the record or the words. The value holds `fiscal`, yes or no; October is one constant.
+- **R-A195-16** % complete: two new requests, both in 2.10.0, as a stage of their own after the timescale's painters. (a) a flagged summary's bar shows its % complete; (b) a switch shows or hides the % complete. (a) changes a default slide
+  and reverses CONTRACT ruling 24 for summaries, on the operator's word. Not decided yet: shading, a number, or both. Pictures first. The trap (lead, read from the raw XML of Large_Test_File): UID 6528 is a summary, 58 %
+  complete, bar 10/8/24 to 3/31/25, Stop 11/1/24. Shading it to its Stop as a task's would show about 14 % of the bar.
+- The byte check of the timescale's stages stays "equal with no choice"; the % complete stage gets its own named exceptions.
