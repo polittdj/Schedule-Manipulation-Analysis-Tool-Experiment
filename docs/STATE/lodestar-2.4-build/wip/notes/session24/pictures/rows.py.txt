@@ -1,0 +1,57 @@
+import sys,types,gzip,datetime as dt,time
+from dataclasses import replace
+S="/tmp/claude-0/s/111675134855/scratchpad"; T=S+"/probe"; mode,part=sys.argv[1:3]
+sys.path[:0]=[T+"/src",T+"/tests",T+"/tests/lodestar"]
+import schedule_forensics; assert schedule_forensics.__file__.startswith(T)
+from schedule_forensics.reports import schedule_read as sr, onepager as op, onepager_compare as oc
+from schedule_forensics.web import lodestar_schedule as ls
+op.MODE=mode; FX=T+"/tests/fixtures/golden/"
+def rd(f): return sr.read_mspdi(gzip.decompress(open(FX+f+".mspdi.xml.gz","rb").read()),f)
+def parents(s,uids):
+    out={}; stack=[]
+    for t in sorted((t for t in s.tasks if t.id is not None),key=lambda t:t.id):
+        while stack and stack[-1][0]>=t.outline_level: stack.pop()
+        if str(t.uid) in uids and stack:
+            p=next((u for l,u in reversed(stack) if u in uids),None)
+            if p: out[str(t.uid)]=p
+        if t.summary: stack.append((t.outline_level,str(t.uid)))
+    return out
+def doc(s,lane,inc): return ls.adopt(ls.document(s,sr.FieldMapping(lane=lane,include=inc,extras=()),source="F",digest="d"),None)
+def keys(s):
+    k={}
+    for f in s.fields: k.setdefault(f.alias or "",f.key)
+    return k
+def show(n,d):
+    sh=0
+    for p in d.pages:
+        c={}
+        for i in p.items: c[(i.lane,i.row)]=c.get((i.lane,i.row),0)+1
+        sh+=sum(v-1 for v in c.values())
+    print(f"{mode:6} {n:32} slides {len(d.pages)} type {d.size[1]:5.2f} shared {sh} rows/slide {[sum(l.rows for l in p.lanes) for p in d.pages]}",flush=True)
+D=dt.date(2025,2,7)
+if part=="ltf":
+    f=rd("fuse_ltf/Large_Test_File"); k=keys(f)
+    for w in("Plng Pkg","90Day","Honeycutt","Handoff"):
+        a=next((a for a in k if w.lower() in a.lower()),None)
+        if not a: print("no",w); continue
+        d=doc(f,k["Event"],k[a]); op.PARENT=parents(f,{i.uid for i in d.items}); t=time.time(); show(f"{w} ({len(d.items)}, {len(op.PARENT)} under a summary)",op.build_deck(d.items,D,"One-Pager",derived=d.derived))
+elif part=="mine":
+    OP={6997,6533,6532,6534,6535,6530,6531,5542,5541,5540,5543,6998,5571,5738,5739,6446,6528,5570}
+    s=rd("ssi_uid152/Large_Test_File"); d=doc(s,"std:WBS","std:Active"); its=tuple(replace(i,lane="TEST") for i in d.items if int(i.uid) in OP)
+    op.PARENT=parents(s,{i.uid for i in its}); print(op.PARENT); dk=op.build_deck(its,D,"One-Pager",derived=d.derived); show("your 18",dk)
+    if mode=="strict":
+        for i in sorted(dk.pages[0].items,key=lambda i:i.row): print("  ",i.row,i.uid,i.start,i.finish,"under",op.PARENT.get(i.uid,""))
+elif part=="hard":
+    s=rd("fuse_hardfile/Hard_File"); by={str(t.uid):t for t in s.tasks}
+    for n in(1,2):
+        d=doc(s,"std:WBS","std:Active"); its=tuple(replace(i,lane="P"+".".join((by[i.uid].wbs or "0").split(".")[:n])) for i in d.items if not by[i.uid].summary)
+        op.PARENT={}; show(f"Hard_File WBS{n} ({len(its)})",op.build_deck(its,dt.date(2026,8,1),"One-Pager",derived="schedule"))
+else:
+    from reports import deck_population as pop
+    from schedule_forensics.web import onepager as pt
+    op.PARENT={}; r=[]; n=0
+    for i,c in enumerate(pop.deck_cases()):
+        if c.kind=="compare" or i%8!=3: continue
+        st=pop.session(c); t=pop.today(c); d=pt.onepager_deck(st,t,t)
+        if d: r.append((len(d.pages),d.size[1]))
+    print(mode,"population",len(r),"decks, slides",sum(a for a,_ in r),"one-slide",sum(a==1 for a,_ in r),"mean type",round(sum(b for _,b in r)/len(r),2))

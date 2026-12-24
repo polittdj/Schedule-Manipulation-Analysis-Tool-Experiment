@@ -1,0 +1,110 @@
+--- mock/src/schedule_forensics/reports/onepager.py	2026-12-23 01:46:55.512316294 +0000
++++ probe/src/schedule_forensics/reports/onepager.py	2026-12-23 12:35:35.726568871 +0000
+@@ -2968,29 +2968,46 @@
+     return min(row_h, ink + LABEL_GAP + (TEXT_UP + LABEL_HALO) * label_pt)
+ 
+ 
+-def take_row(
+-    row_end: list[float], label_rows: set[int], spot: LabelSpot, label_pt: float, row_h: float
+-) -> int:
+-    """First-fit: the first row whose last extent ends 4 pt before this item's own begins — and,
+-    for a label on rows of its own, whose next rows are free where the label goes. ``row_end``
+-    (each row's rightmost extent so far) is updated; items arrive sorted by start.
+-
+-    A row holds SHAPES — each with its label beside or inside it — or LABELS on rows of their
+-    own, never both (review of 2026-12-01: a label set on a row where another item's shapes
+-    stood read as THAT item's label). ``label_rows`` are the rows of the second kind, updated
+-    with ``row_end``: no shape is packed onto one, and a label's rows are rows no shape holds
+-    (two such labels may share a row, each under its own shape)."""
++import os as _os
++MODE = _os.environ.get("ROWS", "strict")
++def take_row(row_end, label_rows, spot, label_pt, row_h, floor=0):
+     span = rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
+-    row = len(row_end)  # MOCK: one item per row
+-    while len(row_end) < row + span + 1:
+-        row_end.append(-math.inf)
+-    row_end[row] = spot.ext1
++    st = getattr(take_row, "st", None)
++    if st is None or st[0] is not row_end:
++        st = [row_end, {}, 0]; take_row.st = st
++    cnt = st[1]
++    row = len(row_end)
++    if MODE != "strict":
++        for r in range(max(floor, st[2] if MODE == "mono2" else 0), len(row_end)):
++            if r in label_rows or cnt.get(r, 0) >= 2 or row_end[r] + 4 > spot.ext0: continue
++            b = spot.below
++            if b is not None and not all(r + k < len(row_end) and r + k in label_rows and row_end[r + k] + 4 <= b[0] for k in range(1, span + 1)): continue
++            row = r; st[2] = r + 1; break
++    while len(row_end) < row + span + 1: row_end.append(-math.inf)
++    row_end[row] = spot.ext1; cnt[row] = cnt.get(row, 0) + 1
+     if spot.below is not None:
+-        for j in range(1, span + 1):
+-            row_end[row + j] = spot.below[1]
+-            label_rows.add(row + j)
++        for k in range(1, span + 1): row_end[row + k] = spot.below[1]; label_rows.add(row + k)
+     return row
+ 
++PARENT = {}
++def order_items(items, dates, uid, row):
++    """finish, start, row; a summary directly above the first of its own tasks here"""
++    out = sorted(items, key=lambda i: (*dates(i)[::-1], row(i)))
++    pos = {uid(i): i for i in out if uid(i)}
++    def anc(u):
++        r = []; u = PARENT.get(u)
++        while u: r.append(u); u = PARENT.get(u)
++        return r
++    done = set(); res = []
++    for i in out:
++        if id(i) in done: continue
++        for a in reversed(anc(uid(i))):
++            if a in pos and id(pos[a]) not in done: done.add(id(pos[a])); res.append(pos[a])
++        if id(i) not in done: done.add(id(i)); res.append(i)
++    return res
++
++
++
+ 
+ # ── MOCK 2.9.0: a split task's pieces ──
+ PIECE_MIN = 1.5
+@@ -4544,10 +4561,10 @@
+             deck_merged[deck_of[key]].append(it.lane)
+     listed_all = {_lane_key(i.lane) for i in all_items}
+     n_items = len(all_items)
+-    order = sorted(
+-        range(len(whole)),
+-        key=lambda s: (deck_of[_lane_key(whole[s].lane)], *drawn_dates(whole[s])[::-1], whole[s].row),
+-    )
++    order = []
++    for _d in range(len(deck_names)):
++        _m = [x for x in range(len(whole)) if deck_of[_lane_key(whole[x].lane)] == _d]
++        order += order_items(_m, lambda x: drawn_dates(whole[x]), lambda x: whole[x].uid, lambda x: whole[x].row)
+     units = tuple(
+         _Unit(deck_of[_lane_key(whole[s].lane)], "item", s, whole[s].key)
+         if s < n_items
+@@ -4693,12 +4710,13 @@
+             out: list[_Row] = []
+             row_end: list[float] = []
+             label_rows: set[int] = set()
++            row_of: dict[str, int] = {}
+             g = min(row_h, GLYPH_MAX)
+             ms_w, bar_h = g * MS_F, g * BAR_F
+             ms_half = diamond_reserve(ms_w, row_h, label_pt)
+             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
+             # a milestone stands, sorts and is labelled by its FINISH (:func:`drawn_dates`)
+-            for it in sorted(lane_items, key=lambda i: (*drawn_dates(i)[::-1], i.row)):
++            for it in order_items(lane_items, drawn_dates, lambda i: i.uid, lambda i: i.row):
+                 start, finish = drawn_dates(it)
+                 xs, xe = x_of(start, x0), x_of(finish, x0)
+                 risk = risk_of.get(it.key)
+@@ -4759,7 +4777,10 @@
+                         inside_first=inside_first,
+                         inside=not (DATE_RUNS and bar is not None),
+                     )
+-                row = take_row(row_end, label_rows, spot, label_pt, row_h)
++                _u = PARENT.get(it.uid)
++                while _u and _u not in row_of: _u = PARENT.get(_u)
++                row = take_row(row_end, label_rows, spot, label_pt, row_h, row_of[_u] + 1 if _u else 0)
++                if it.uid: row_of[it.uid] = row
+                 end = xs if it.milestone else xe
+                 out.append(_Row(it, row, xs, end, spot, label, impact, done_r))
+             return out, len(row_end)

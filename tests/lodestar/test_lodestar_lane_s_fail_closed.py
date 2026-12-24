@@ -294,8 +294,9 @@ def test_a_format_refusal_never_repeats_the_records_value(value: str) -> None:
     # several schedules); the fixed words name it beside 1, 2 and 4 — still nothing of the value
     # MOVED BY NAME again (LODESTAR 2.8, item 11): WAS "… it reads formats 1, 2, 4 and 5" — 6 too
     # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS "… 1, 2, 4, 5 and 6" — 7 is read too
+    # lead note: LODESTAR 2.9 reads format 8: WAS "… 4, 5, 6 and 7"
     assert said == (
-        "the record names no format this program reads; it reads formats 1, 2, 4, 5, 6 and 7"
+        "the record names no format this program reads; it reads formats 1, 2, 4, 5, 6, 7 and 8"
     )
 
 
@@ -329,5 +330,6 @@ def test_a_format_refusal_through_the_restore_route_is_bounded(live: Live) -> No
         # MOVED BY NAME (LODESTAR 2.7, item 9): format 5 is read too
         # MOVED BY NAME again (LODESTAR 2.8, item 11): WAS "formats 1, 2, 4 and 5." — 6 too
         # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS "1, 2, 4, 5 and 6."
-        "formats 1, 2, 4, 5, 6 and 7."
+        # lead note: LODESTAR 2.9 reads format 8: WAS "4, 5, 6 and 7."
+        "formats 1, 2, 4, 5, 6, 7 and 8."
     )

@@ -12,8 +12,10 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -218,3 +220,212 @@ def tints_of_2_7(monkeypatch: pytest.MonkeyPatch) -> None:
         assert (module.BAND_TINT, module.NAME_TINT) == (0.16, 0.28), module.__name__
         monkeypatch.setattr(module, "BAND_TINT", 0.07)
         monkeypatch.setattr(module, "NAME_TINT", 0.16)
+
+
+def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
+    """LODESTAR 2.8.1's order, packing and lines of a One-Pager slide, in every module that holds
+    them, and its record.
+
+    LODESTAR 2.9 orders a swimlane by FINISH, sets a flagged summary above its own tasks,
+    draws one task per row (two on a long list) and rules a darker line between every two
+    swimlanes, which moves every PowerPoint, PDF and layout; it draws a split task in its pieces,
+    and shades one whose work stopped before its done point, which 2.8.1 left unshaded; and a
+    schedule's record says where the work of a split task stopped, which flagged summary a task
+    stands under and which tasks' work could not be read. A test that holds a slide to the bytes an
+    EARLIER tree wrote uses this and keeps its old digest: it then says "these changes and nothing
+    else". ``patch`` is ``MonkeyPatch.setattr`` (:func:`as_2_8_1`, :func:`old_rules`),
+    or ``setattr`` in a script that draws nothing else.
+
+    It cannot see a program that went back to the old rules, so nothing but a byte pin may use it,
+    and each name it puts back has a partner test WITHOUT it (``tests/reports/
+    test_onepager_waterfall.py`` for the order and the packing, ``test_onepager_lane_dividers.py``
+    and ``test_onepager_lane_grounds.py`` for the lines, ``test_onepager_splits.py`` for the pieces
+    and their shading, ``test_lodestar_record_pieces.py`` for the record).
+    A session that already holds a deck
+    the current rules drew is refused, never silently compared."""
+    import math
+
+    from schedule_forensics.reports import onepager as op
+    from schedule_forensics.reports import (
+        onepager_compare,  # noqa: F401 (holds the names too)
+        onepager_splits,
+        pdf,  # noqa: F401
+        pptx,
+        session_payload,
+    )
+    from schedule_forensics.web import lodestar_schedule
+    from schedule_forensics.web import onepager as page  # noqa: F401
+    from schedule_forensics.web import onepager_common as common
+    from schedule_forensics.web import onepager_compare as page_compare  # noqa: F401
+
+    def by_start(members: Any, turns: Any, _over: Any) -> list[int]:
+        return sorted(members, key=lambda i: turns[i])  # (start, finish, side, row)
+
+    def first_fit(
+        row_end: list[float],
+        label_rows: set[int],
+        spot: Any,
+        label_pt: float,
+        row_h: float,
+        *_: Any,
+    ) -> int:
+        """``take_row`` as 2.8.1 shipped it, line for line."""
+        span = op.rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
+        row = 0
+        while True:
+            if row >= len(row_end) or (row not in label_rows and row_end[row] + 4 <= spot.ext0):
+                below = spot.below
+                if below is None or all(
+                    row + j >= len(row_end)
+                    or (row + j in label_rows and row_end[row + j] + 4 <= below[0])
+                    for j in range(1, span + 1)
+                ):
+                    break
+            row += 1
+        while len(row_end) < row + span + 1:
+            row_end.append(-math.inf)
+        row_end[row] = spot.ext1
+        if spot.below is not None:
+            for j in range(1, span + 1):
+                row_end[row + j] = spot.below[1]
+                label_rows.add(row + j)
+        return row
+
+    now = common.cached_layout
+    drawn: list[Any] = []  # the slides drawn under the old rules, held so an id is never reused
+
+    def cached(st: Any, slot: str, key: object, compute: Callable[[], Any]) -> Any:
+        held = (getattr(st, "onepager_cache", None) or {}).get(slot)
+        if held is not None and not any(held[1] is one for one in drawn):
+            raise AssertionError(
+                f"the session already holds a slide the current rules drew ({slot}): give the old "
+                "rules a session of their own"
+            )
+        drawn.append(now(st, slot, key, compute))
+        return drawn[-1]
+
+    def under_white(lanes: Any) -> list[tuple[int, float]]:
+        """``lane_dividers`` as 2.8.1 shipped it: White over White, and a White last."""
+        return [
+            (i, ln.y1 + op.LANE_GAP / 2)
+            for i, ln in enumerate(lanes)
+            if ln.ground == "White" and (i + 1 == len(lanes) or lanes[i + 1].ground == "White")
+        ]
+
+    plain = op.plain_lanes
+
+    def unsaid(as_json: dict[str, Any]) -> dict[str, Any]:
+        """2.8.1's painters worked the lines out: its layout JSON did not say them."""
+        return {k: v for k, v in plain(as_json).items() if k not in op.ADDED_2_9_SLIDE}
+
+    shaded_now = lodestar_schedule._done_part
+
+    def unshaded_past_a_stop(task: Any) -> float | None:
+        """``_done_part`` as 2.8.1 shipped it: none where work stopped before the done point."""
+        part = shaded_now(task)
+        if part is None or not task.segments:
+            return part
+        done = onepager_splits.done_day(part, task.start.date(), task.finish.date())
+        stopped = any(end.date().toordinal() < done for _start, end in task.segments[:-1])
+        return None if stopped else part
+
+    old = {
+        "stretches": lambda _pieces, _window=None: (),  # no stop shows: every bar is solid
+        "waterfall": by_start,
+        "take_row": first_fit,
+        "cached_layout": cached,
+        "lane_dividers": under_white,
+        "plain_lanes": unsaid,
+        "LANE_DIVIDER": "C9D1DC",
+    }
+    for name, was in old.items():
+        homes = {"cached_layout": common, "LANE_DIVIDER": pptx, "stretches": onepager_splits}
+        home = homes.get(name, op)
+        current = getattr(home, name)
+        holders = [
+            m
+            for at, m in sorted(sys.modules.items())
+            if at.startswith("schedule_forensics.") and getattr(m, name, None) is current
+        ]
+        assert len(holders) >= 2, (name, [m.__name__ for m in holders])
+        for module in holders:
+            patch(module, name, was)
+    patch(op, "SHARE_MOST", 1)  # the old packing has no choice to make
+    patch(lodestar_schedule, "_done_part", unshaded_past_a_stop)
+    patch(lodestar_schedule, "_piece_over", lambda _task, _stop: None)  # by whole days alone
+    # ...and the record's three keys, which the one module that writes a record asks for by name
+    for name in ("_pieces_record", "_parents_record", "_unread_record"):
+        assert callable(getattr(session_payload, name))
+        patch(session_payload, name, lambda _doc: [])
+
+
+#: Every test file stands under this folder.
+_TESTS = Path(__file__).resolve().parent
+
+
+def forget_test_caches() -> int:
+    """Empty every ``functools`` cache a loaded test module holds, and say how many there were.
+
+    A test module keeps what it builds (``@cache``): documents, slides, whole decks. What it kept
+    while :func:`old_rules` was on would be read by a later test as today's — in CI ten tests of
+    ``test_onepager_progress_exports.py`` read a schedule with no split task shaded, because another
+    module had built it under the old rules (run on 158f1101, shard 4 of 6; each passed alone). And
+    what it kept BEFORE would hand a pin of the old rules today's slide."""
+    held = {
+        id(value): value
+        for module in list(sys.modules.values())
+        if (at := getattr(module, "__file__", None)) and _TESTS in Path(at).parents
+        for value in list(vars(module).values())
+        if callable(getattr(value, "cache_clear", None))
+    }
+    for value in held.values():
+        value.cache_clear()
+    return len(held)
+
+
+@contextmanager
+def _under_2_8_1() -> Iterator[pytest.MonkeyPatch]:
+    """:func:`put_back_2_8_1` while the block runs. The test modules' caches are emptied as it
+    begins and again when it is over (:func:`forget_test_caches`)."""
+    forget_test_caches()
+    try:
+        with pytest.MonkeyPatch.context() as patched:
+            put_back_2_8_1(patched.setattr)
+            yield patched
+    finally:
+        forget_test_caches()
+
+
+@pytest.fixture(scope="session")
+def old_rules() -> Callable[[], AbstractContextManager[pytest.MonkeyPatch]]:
+    """``with old_rules():`` — :func:`put_back_2_8_1` for a part of a test (this module cannot be
+    imported by name: ``tests/lodestar`` has a ``conftest`` too)."""
+    return _under_2_8_1
+
+
+@pytest.fixture
+def as_2_8_1() -> Iterator[None]:
+    """:func:`put_back_2_8_1` for one test — for byte pins only."""
+    with _under_2_8_1():
+        yield
+
+
+@pytest.fixture
+def two_per_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every deck and every slide packed two items to a row, whatever it gains.
+
+    A small, readable hand-made slide keeps one task per row since LODESTAR 2.9, so it can no longer
+    show what may stand BESIDE what on a row. A test of that uses this; WHEN a deck takes two a row
+    is held without it (``tests/reports/test_onepager_waterfall.py``)."""
+    from schedule_forensics.reports import onepager as op
+    from schedule_forensics.reports import onepager_compare as oc
+
+    def deck(engine: Any) -> Any:
+        return op._plan(engine.at(op.SHARE_MOST)).draw()
+
+    def slide(engine: Any) -> Any:
+        return engine.at(op.SHARE_MOST)
+
+    for module in (op, oc):
+        monkeypatch.setattr(module, "paginate", deck)
+        monkeypatch.setattr(module, "one_slide", slide)

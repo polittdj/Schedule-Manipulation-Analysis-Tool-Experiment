@@ -360,7 +360,9 @@ def test_mutation_without_the_refusal_the_part_would_not_read_back(
 # ── the alt-text fallback ─────────────────────────────────────────────────────────────────────
 
 #: Every item shape's record on the Timeline fixture — the swimlane's NAME, ISO dates, the
-#: status column's reading (``None`` for a risk: it has no such column), the layout's key.
+#: status column's reading (``None`` for a risk: it has no such column), the layout's key. In the
+#: slide's order: in Build the risk (7/1) stands before the item that finishes after it (lead note:
+#: after it until LODESTAR 2.9, by the start).
 _TIMELINE_ITEMS = [
     {
         "complete": True,
@@ -374,17 +376,6 @@ _TIMELINE_ITEMS = [
         "start": "2026-01-05",
     },
     {
-        "complete": False,
-        "finish": "2026-08-14",
-        "impact": "",
-        "key": "4a20fa75f453e53f",
-        "kind": "item",
-        "lane": "Build",
-        "name": "Structure fabrication",
-        "prob": "",
-        "start": "2026-04-06",
-    },
-    {
         "complete": None,
         "finish": "2026-07-01",
         "impact": "impact +30 cal d",
@@ -394,6 +385,17 @@ _TIMELINE_ITEMS = [
         "name": "Vendor slip",
         "prob": "high",
         "start": "2026-07-01",
+    },
+    {
+        "complete": False,
+        "finish": "2026-08-14",
+        "impact": "",
+        "key": "4a20fa75f453e53f",
+        "kind": "item",
+        "lane": "Build",
+        "name": "Structure fabrication",
+        "prob": "",
+        "start": "2026-04-06",
     },
     {
         "complete": None,
@@ -455,6 +457,19 @@ _COMPARE_ITEMS = [
     },
     {
         "complete": None,
+        "finish": "2026-07-01",
+        "impact": "impact +30 cal d",
+        "key": "risk:40945830077c58c7",
+        "kind": "risk",
+        "lane": "Build",
+        "name": "Vendor slip",
+        "prob": "high",
+        "side": "current",
+        "start": "2026-07-01",
+        "status": "risk",
+    },
+    {
+        "complete": None,
         "finish": "2026-08-14",
         "impact": "",
         "key": "4a20fa75f453e53f",
@@ -478,19 +493,6 @@ _COMPARE_ITEMS = [
         "side": "current",
         "start": "2026-04-18",
         "status": "slipped",
-    },
-    {
-        "complete": None,
-        "finish": "2026-07-01",
-        "impact": "impact +30 cal d",
-        "key": "risk:40945830077c58c7",
-        "kind": "risk",
-        "lane": "Build",
-        "name": "Vendor slip",
-        "prob": "high",
-        "side": "current",
-        "start": "2026-07-01",
-        "status": "risk",
     },
     {
         "complete": None,

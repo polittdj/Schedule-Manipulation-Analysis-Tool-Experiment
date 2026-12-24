@@ -330,12 +330,17 @@ def test_mutation_a_slide_that_hands_the_router_no_names_is_caught(
 
 
 @pytest.mark.parametrize(
-    ("date_runs", "off_route"), [(True, 1), (False, 2)], ids=["dates-at-the-bar", "switch-off"]
+    ("date_runs", "seed", "link"),
+    [
+        (True, 257, "Eng \u00b7 Item 20 (10/23/26 to 12/7/26) \u2192 Ops \u00b7 Item 22 ("),
+        (False, 101, "Eng \u00b7 Item 34 (6/3/26 to 6/5/26) \u2192 Eng \u00b7 Item 35 ("),
+    ],
+    ids=["dates-at-the-bar", "switch-off"],
 )
 def test_mutation_a_label_on_rows_of_its_own_not_handed_over_as_a_name_is_caught(
-    monkeypatch: pytest.MonkeyPatch, date_runs: bool, off_route: int
+    monkeypatch: pytest.MonkeyPatch, date_runs: bool, seed: int, link: str
 ) -> None:
-    """Teeth for :func:`_marks` (2026-12-01): Compare seed 22 carries labels on rows of their own
+    """Teeth for :func:`_marks` (2026-12-01): each Compare seed carries labels on rows of their own
     between a link's two rows. Handed to the router WITHOUT their names (each line is an obstacle
     with no shape, ``x0 > x1``), a column is stood behind one — and this oracle, which reads the
     label where it is painted, names that link.
@@ -343,15 +348,19 @@ def test_mutation_a_label_on_rows_of_its_own_not_handed_over_as_a_name_is_caught
     MOVED BY NAME (LODESTAR 2.4, D1, 2026-12-02 — dates at the bar): the count of links named
     was 2. With a bar's dates drawn at its ends its label is its name alone, the slide packs
     differently, and ONE link's column is stood behind such a label — the same first link, by
-    name. With the switch off the slide is 2.2's and the count is the 2 it was (second case)."""
+    name. With the switch off the slide is 2.2's and the count is the 2 it was (second case).
+
+    LEAD NOTE (LODESTAR 2.9, finish order): the witness was seed 22, whose links stand behind no
+    such label any more. Seed 257 with the dates at the bar and seed 101 with the switch off do (of
+    seeds 0 to 749, five and at least one): one link each."""
     monkeypatch.setattr(op, "DATE_RUNS", date_runs)
 
-    def seed_22() -> CompareLayout:
-        (_timeline, (_what, lay, _n)) = _slides(range(22, 23), (3, 40), 6)
+    def the_slide() -> CompareLayout:
+        (_timeline, (_what, lay, _n)) = _slides(range(seed, seed + 1), (3, 40), 6)
         assert isinstance(lay, CompareLayout)
         return lay
 
-    clean = seed_22()
+    clean = the_slide()
     assert sum(1 for p in clean.items if p.lines) >= 1 and _off_readme(clean) == []
     monkeypatch.setattr(
         opc,
@@ -360,9 +369,8 @@ def test_mutation_a_label_on_rows_of_its_own_not_handed_over_as_a_name_is_caught
             key, y, x0, x1, () if x0 > x1 else names
         ),
     )
-    bad = _off_readme(seed_22())
-    assert len(bad) == off_route, bad
-    assert bad[0].startswith("Eng \u00b7 Item 7 (9/26/26) \u2192 Eng \u00b7 Item 4 (2/23/26) (SF)")
+    bad = _off_readme(the_slide())
+    assert len(bad) == 1 and bad[0].startswith(link), bad
 
 
 def _pulled_in_across() -> tuple[Any, list[Link]]:

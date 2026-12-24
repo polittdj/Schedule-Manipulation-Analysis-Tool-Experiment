@@ -29,12 +29,18 @@ import html
 import io
 import json
 import re
+import xml.etree.ElementTree as ET
 import zipfile
+from collections import Counter
+from functools import cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from reports import split_paint
+from reports import splits_oracle as so
 from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports import session_payload as sp
@@ -201,6 +207,168 @@ def test_one_part_is_its_own_document_unchanged() -> None:
     assert ls.merge((ls.Part(5, doc),)) is doc
     assert st.onepager_parts == () and not ls.holds_parts(st)
     assert ls.timeline_parts(st) == (ls.Part(1, doc),)
+
+
+# ── where each file's work stopped ──────────────────────────────────────────────────────────────
+
+NS = "{http://schemas.microsoft.com/project}"
+FIXTURES = ROOT / "tests" / "fixtures" / "golden"
+#: Three committed saves of ONE plan, in the order they are dropped: the same sixteen flagged tasks
+#: in each, stopped on other days. Each with the ``.mpp`` MPXJ read its stops from.
+STOPPING = {
+    "twin.xml": ("ssi_uid152/Large_Test_File", so.TWIN),
+    "file2.xml": (
+        "fuse_ltf/Large_Test_File2",
+        "00_REFERENCE_INTAKE/mpp/Large Test File2.mpp",
+    ),
+    "leveled.xml": (
+        "ssi_uid152_leveled/Large_Test_File_Leveled",
+        "00_REFERENCE_INTAKE/mpp/Large Test File Leveled.mpp",
+    ),
+}
+#: The operator's swimlane field and include flag in those files.
+STOP_LANE, STOP_FLAG = 188744016, 188743979
+
+
+@cache
+def _stopping_xml(name: str) -> bytes:
+    return gzip.decompress((FIXTURES / f"{STOPPING[name][0]}.mspdi.xml.gz").read_bytes())
+
+
+@cache
+def _stopping_read(name: str) -> tuple[sr.Schedule, str]:
+    """A file of :data:`STOPPING` as the server's upload reads it, once for all these tests."""
+    return sr.read_mspdi(_stopping_xml(name), name), ls.digest(_stopping_xml(name))
+
+
+def _stopping(count: int, st: LodestarState) -> None:
+    """The first ``count`` of :data:`STOPPING` on the Timeline of ``st``."""
+    for n, name in enumerate(list(STOPPING)[:count]):
+        params = {"page": "timeline", "kind": "list", **({"add": "1"} if n else {})}
+        assert la.perform(
+            st,
+            st.history,
+            "upload",
+            params,
+            max_bytes=20 << 20,
+            upload=(name, b""),
+            schedule=_stopping_read(name),
+        ).label
+        if n == 0:
+            assert act(st, "mapping", lane=f"ext:{STOP_LANE}", include=f"ext:{STOP_FLAG}").label
+
+
+def _worked(name: str) -> dict[str, tuple[str, list[tuple[str, str]]]]:
+    """Unique ID -> (name, the dates it was worked between) of every flagged task of a file: its
+    name, flag, Start and Finish from the raw XML, its stops from MPXJ's reading of the ``.mpp``.
+    A task that never stopped has one run, its start to its finish."""
+    root, table = ET.fromstring(_stopping_xml(name)), so.MPXJ_W[STOPPING[name][1]]
+    out = {}
+    for task in root.iter(f"{NS}Task"):
+        if not any(
+            (e.findtext(f"{NS}FieldID"), e.findtext(f"{NS}Value")) == (str(STOP_FLAG), "1")
+            for e in task.iter(f"{NS}ExtendedAttribute")
+        ):
+            continue
+        uid = task.findtext(f"{NS}UID") or ""
+        assert int(uid) not in table.withheld
+        days = [d[:10] for run in table.segments.get(int(uid), ("/",)) for d in run.split("/")]
+        days[0], days[-1] = ((task.findtext(NS + k) or "")[:10] for k in ("Start", "Finish"))
+        out[uid] = (task.findtext(f"{NS}Name") or "", list(zip(days[::2], days[1::2], strict=True)))
+    return out
+
+
+@pytest.mark.parametrize("count", [2, 3])
+def test_every_bar_of_a_timeline_of_several_is_drawn_in_its_own_files_pieces(count: int) -> None:
+    """LAW 2. The same sixteen tasks from two and from three files: every bar on the slide is drawn
+    in the pieces ITS file records, each at its dates with dots over each stop; a bar whose file
+    records no stop is solid, though the same Unique ID is split in another file; and the
+    PowerPoint has one "Work stopped" shape for each split bar and none beside. The second file
+    splits seven tasks and the third four. Red with the merged list losing the pieces of every
+    file, of the second and later, or of the third alone."""
+    truth = {name: _worked(name) for name in list(STOPPING)[:count]}
+    split = {name: sum(len(runs) > 1 for _n, runs in t.values()) for name, t in truth.items()}
+    assert list(split.values()) == [4, 7, 4][:count] and all(len(t) == 16 for t in truth.values())
+    # the control: a task that stopped in the second file and in no other
+    assert [len(t["5539"][1]) for t in truth.values()] == [1, 2, 1][:count]
+    st = LodestarState()
+    _stopping(count, st)
+    assert st.onepager is not None
+    of = {it.key: (it.file, it.uid) for it in st.onepager.items}
+    deck = onepager_deck(st, TODAY)
+    assert deck is not None
+    placed = [(lay, p) for lay in deck.pages for p in lay.items]
+    assert sorted(of[p.key] for _lay, p in placed) == sorted(
+        (n, u) for n in truth for u in truth[n]
+    )
+    for lay, p in placed:
+        file, uid = of[p.key]
+        name, runs = truth[file][uid]
+        assert p.name == name, (file, uid)
+        if len(runs) == 1:
+            assert p.pieces is None and not p.dots and not p.worked, (file, uid, "a solid bar")
+            continue
+        assert p.pieces is not None, (file, uid, "drawn solid, its file records a stop")
+        assert [tuple(run) for run in p.worked] == runs, (file, uid)
+        t0, t1 = (dt.date.fromisoformat(d) for d in (lay.t0, lay.t1))
+        day = (lay.x1 - lay.x0) / (t1 - t0).days
+        assert len(p.pieces) == len(runs)
+        for (a, b), ends in zip(p.pieces, runs, strict=True):
+            u, v = (lay.x0 + (dt.date.fromisoformat(d) - t0).days * day for d in ends)
+            if v - u >= 3:
+                assert (a, b) == pytest.approx((u, v), abs=1e-6), (file, uid, ends)
+            else:  # widened to be seen, and it still covers its days
+                assert a <= u + 1e-6 and v <= b + 1e-6 and b - a <= 3 + 1e-6, (file, uid, ends)
+        for (_a, b), (c, _d) in pairwise(p.pieces):
+            assert any(b <= x < y <= c for x, y in p.dots), (file, uid, "a stop with no dots")
+    # ── the PowerPoint, read back: names and how many boxes or dotted lines each shape holds ──
+    shapes: dict[str, Counter[tuple[str, int]]] = {"Activity": Counter(), "Work stopped": Counter()}
+    for slide in split_paint.slides(_exports(st)["pptx"]):
+        for shape in slide.iter(f"{split_paint.P}sp"):
+            cnv, body = shape.find(f".//{split_paint.P}cNvPr"), shape.find(f"{split_paint.P}spPr")
+            assert cnv is not None and body is not None
+            kind, _, name = cnv.get("name", "").partition(": ")
+            if kind in shapes:
+                shapes[kind][name, len(split_paint._pptx_runs(body))] += 1
+    every = [task for t in truth.values() for task in t.values()]
+    assert shapes["Work stopped"] == Counter((n, len(r) - 1) for n, r in every if len(r) > 1)
+    assert shapes["Work stopped"].total() == [11, 15][count - 2]
+    assert shapes["Activity"] == Counter((n, len(r)) for n, r in every)
+
+
+def test_every_sheet_of_a_timeline_of_three_files_is_marked() -> None:
+    """LAW 1. The workbook of three files with split tasks has a list and a schedule sheet for each
+    file, one sheet of their work pieces and one of their summaries. Every sheet prints the
+    session's marking at the top and at the bottom, in both markings, through the program's own
+    routes."""
+    from schedule_page import Server
+
+    said = {
+        "cui": "&CCONTROLLED UNCLASSIFIED INFORMATION (CUI)",
+        "unclassified": "&CUnclassified • no CUI controls asserted",
+    }
+    srv = Server.start()
+    try:
+        _stopping(3, srv.state)
+        books = {}
+        for word in said:
+            srv.press("/marking", {"marking": word})
+            books[word] = srv.export("xlsx", "timeline")
+    finally:
+        srv.close()
+    main = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    for word, data in books.items():
+        rows = read_xlsx_numbered(data)
+        assert {"List 3 (restore)", "Work pieces (restore)", "Summaries (restore)"} <= set(rows)
+        pieces = {cells[0] for _n, cells in rows["Work pieces (restore)"][1:]}
+        assert pieces == {"list", "list 2", "list 3"}
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            parts = [n for n in zf.namelist() if n.startswith("xl/worksheets/sheet")]
+            assert len(parts) == len(rows)
+            for part in parts:
+                sheet = ET.fromstring(zf.read(part))
+                marks = [sheet.findtext(f".//{main}{at}") for at in ("oddHeader", "oddFooter")]
+                assert marks == [said[word]] * 2, (word, part, marks)
 
 
 # ── identity: (file, Unique ID) ─────────────────────────────────────────────────────────────────
@@ -1216,7 +1384,7 @@ ONE_FILES = (
 )
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("name", ONE_FILES)
 def test_a_one_file_timeline_is_byte_for_byte_the_base_trees(name: str) -> None:
     """The NEGATIVE check: a one-file Timeline of eight tracked schedules writes the PowerPoint,
@@ -1228,7 +1396,7 @@ def test_a_one_file_timeline_is_byte_for_byte_the_base_trees(name: str) -> None:
     assert _digests(name) == BASE_ONE_FILE[name]
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("name", ONE_FILES[:2])
 def test_one_file_back_from_two_is_the_one_file_timeline(name: str) -> None:
     """A second file added, then removed: the Timeline is the one-file Timeline again — its

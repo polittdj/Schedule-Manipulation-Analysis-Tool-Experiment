@@ -55,7 +55,6 @@ export), which are judged here by name and by import only.
 from __future__ import annotations
 
 import ast
-import http.client
 import importlib.util
 import json
 import os
@@ -334,7 +333,7 @@ def test_mutation_a_3_11_behaviour_on_the_upload_path_fails_only_the_run_on_3_10
 ) -> None:
     """MUTATION: every POST first calls ``date.fromisoformat("20270101")`` — a name 3.10 has, with
     a format only 3.11+ reads. The import census and the name check pass it; on 3.10 the handler
-    raises, so the server drops the upload unanswered — ``RemoteDisconnected``, the mutation's own
+    raises, so the server drops the upload unanswered — a dropped connection, the mutation's own
     fingerprint, and nothing broader: a 3.11 posing as 3.10 once "passed" a looser version of this
     twin by failing on an unrelated stderr line. The same archive's run on THIS interpreter passes
     (the mutant is otherwise healthy, so the 3.10 run is what caught it)."""
@@ -350,7 +349,10 @@ def test_mutation_a_3_11_behaviour_on_the_upload_path_fails_only_the_run_on_3_10
     pyz._end_to_end(sys.executable, mutant, here)
     there = tmp_path / "there"
     there.mkdir()
-    with pytest.raises(http.client.RemoteDisconnected):
+    # lead note: was ``http.client.RemoteDisconnected``, which is a ``ConnectionResetError``. A
+    # server that closes with the upload unread sends a reset, and macOS then raises the parent (CI
+    # job 158791901045). The healthy archive raises neither (``test_end_to_end_on_python_3_10``).
+    with pytest.raises(ConnectionResetError):
         pyz._end_to_end(py310, mutant, there)
 
 

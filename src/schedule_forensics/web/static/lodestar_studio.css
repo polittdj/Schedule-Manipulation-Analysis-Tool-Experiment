@@ -481,10 +481,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 /* a bar and a milestone stand out of the band by an outline in the slide's ground — the exports'
    0.5-pt white outline: Gold is 2.76:1 on its own band and 3.25:1 against the outline */
 .lss-item .lss-shape{stroke:var(--bg-panel);stroke-width:.5}
-.lss-lane-line{stroke:var(--border-subtle);stroke-width:.5}
 /* LODESTAR 2.8.1: a chosen background covers the whole swimlane — band, name block and, on Compare,
    its CHANGE SUMMARY box — in place of its tint: one paint, so nothing is composed under the name.
-   White is the slide's own ground (no paint); the hairline is where nothing else ends a White one */
+   White is the slide's own ground (no paint). The line between two swimlanes (2.9) is the layout's */
 .lss-ground-white{fill:none}
 .lss-ground-grey{fill:var(--lane-ground-grey)}
 .lss-lane-divider{stroke:var(--lane-divider);stroke-width:.6}
@@ -517,6 +516,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
    the dates at the bar, else 2.2's) — and a Compare row's driving-slack run in the neutral muted ink,
    or, inside its bar, in that bar's ink like the label it follows */
 .lss-done-span,.lss-done-mark,.lss-legend-done{stroke:none;pointer-events:none}
+/* a split bar's stops (LODESTAR 2.9): dotted, where a link is solid and a hand item's outline dashed */
+.lss-stop{fill:none;stroke:var(--text-muted);stroke-width:1;stroke-dasharray:1 1.6;pointer-events:none}
 .lss-done-mark{fill:var(--bar-ink,var(--accent-contrast))}
 .lss-slack{font-family:var(--font-mono);font-weight:600;fill:var(--text-muted)}
 .lss-label.is-in .lss-slack{fill:var(--bar-ink,var(--accent-contrast))}

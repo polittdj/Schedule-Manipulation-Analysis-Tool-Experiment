@@ -81,8 +81,13 @@ H_CENSUS = {
     # the panes' frames around the sections they re-home. The slide's svg did not move. Was:
     #     "/onepager": (720, 105, "fbf87be766374442", 143),
     #     "/onepager-compare": (975, 103, "5d0b77849fe7e3c7", 193),
-    "/onepager": (784, 123, "5db0944c20821ba4", 143),
-    "/onepager-compare": (1027, 120, "93ecaf4d85bf5715", 193),
+    # lead note: THE SLIDE 143 -> 142 and 193 -> 192 (LODESTAR 2.9, R-A193-4), measured 2026-12-23:
+    # the last swimlane, which is not White, no longer has a line under it (it had 2.8.1's faint
+    # ``.lss-lane-line``); every other one has its line as before, in the new class. Was:
+    #     "/onepager": (784, 123, "5db0944c20821ba4", 143),
+    #     "/onepager-compare": (1027, 120, "93ecaf4d85bf5715", 193),
+    "/onepager": (784, 123, "5db0944c20821ba4", 142),
+    "/onepager-compare": (1027, 120, "93ecaf4d85bf5715", 192),
 }
 CENSUS = """() => {
   const all = [...document.querySelectorAll('body *')]

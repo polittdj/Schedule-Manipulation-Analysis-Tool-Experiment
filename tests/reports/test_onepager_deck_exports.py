@@ -280,7 +280,7 @@ def _f3_sessions() -> Iterator[tuple[str, str, Any, dt.date]]:
     yield "record_2_2-compare", "compare", st, r22.TODAY
     population = [dc for dc in dp.deck_cases() if dc.family == "population"][::20]
     for dc in population:
-        if dc.ident.startswith(dp.AT_THE_FLOOR_PREFIXES):
+        if dc.ident.startswith(dp.AT_THE_FLOOR_2_8_1):
             continue
         yield dc.ident, dc.kind, dp.session(dc), dp.today(dc)
     for ident in ("schedule-30-tasks-3-lanes-0-extras", "schedule-30-tasks-3-lanes-6-extras"):
@@ -500,7 +500,7 @@ def _dd_delta(new: bytes, old: bytes, kind: str) -> dict[str, Any]:
     return out
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])
 def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
     """F3 (the 2.4 compatibility promise): wherever the deck is ONE page, every export is the
@@ -531,7 +531,13 @@ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
             st, data = plain, old_bytes
         if st.onepager is not None and st.onepager.schedule is not None:
             tasks = {str(t.uid): t for t in st.onepager.schedule.tasks}
-            unshaded = [it.uid for it in st.onepager.items if ls.unshaded_why(tasks[it.uid])]
+            # lead note: ``if ls.unshaded_why(tasks[it.uid])`` until LODESTAR 2.9, which names a
+            # stopped task no more; here 2.8.1's rules are put back, and it has no done part
+            unshaded = [
+                it.uid
+                for it in st.onepager.items
+                if it.done_part is None and ls._shading(tasks[it.uid]) is not None
+            ]
             assert unshaded == ([F3_MOVED[ident][0]] if ident in F3_MOVED else []), ident
         if ident in F3_MOVED:
             moved[ident] = hashlib.sha256(data).hexdigest()

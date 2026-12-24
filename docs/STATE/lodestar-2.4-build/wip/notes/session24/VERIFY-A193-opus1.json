@@ -1,0 +1,80 @@
+{
+ "verifier": "opus1",
+ "commit": "20fc3812",
+ "findings": [
+  {
+   "id": "V1-1",
+   "class": "PRODUCT",
+   "law": "LAW 2",
+   "what": "A restored slide lost a warning 2.8.1 gave. A bar whose work records could not be read is solid and named on the live page; after a restore the page says nothing about it whenever ANY other task of the same list is split (stops_unrecorded: \"no item of it has pieces\").",
+   "evidence": "Real file Hard_File_updated2, 23 tasks incl. UID 187 and 269 (split) and 210 (withheld, 100 %): live page names 210 \"not read\"; its .pptx and .xlsx restored in 2.9.0: no notice of any kind (wh.py). Same session through 2.8.1 (efa90cea): the page says \"LODESTAR cannot tell from a restored file whether work stopped\". One withheld task beside two split ones on 5 committed files (Hard_File_updated2, 3, 3_24hr, 4_24h and the second updated3). B2-NOTES lists it as a default taken.",
+   "fix": "Lead ruling. Cheapest true one: carry the rows whose records could not be read (row, Unique ID, no reason) under format 8 and name them on the restored page; or say one general sentence when a format-8 list is restored. From stage 3 on a solid bar means \"no stop recorded\", so this must be settled before the drawing ships."
+  },
+  {
+   "id": "V1-2",
+   "class": "TEETH",
+   "law": "R-A193-22 (operator answer 4)",
+   "what": "On Compare nothing holds a flagged summary above a NEW task of its own, nor above a REMOVED task of its own when the summary stayed. Three mutants of compare_onepager_docs live.",
+   "evidence": "c5 (from_current without under=), c4 (from_prior without under=), c3 (a kept prior summary written as (1, row)): test_onepager_waterfall.py green on all three; c3 green also on the deck population of schedules, the census, test_onepager_window and test_lodestar_several_schedules. Witness (small.py): summary 1 (days 0-300), task 2 (0-50, under 1). 2 NEW: product draws 1,2; c5 draws 2,1. 2 REMOVED: product draws 1,2; c3 and c4 draw 2,1. On real pairs (Project2/5, Hard_File) the mutants put 7 to 10 tasks above their summary.",
+   "fix": "Two hand cases in test_onepager_waterfall.py: _sides((1),(1,2)) and _sides((1,2),(1)), each expecting 1 then 2."
+  },
+  {
+   "id": "V1-3",
+   "class": "TEETH",
+   "law": "R-A193-14, LAW 2",
+   "what": "No test has split tasks ONLY in a later schedule of a Timeline. The docstring of test_lodestar_record_pieces.py claims it.",
+   "evidence": "Mutant r3 (pieced() skips slots \"list 2\" to \"list 6\") lives: session \"several\" is twin + ltf2, both split. With the mutant the record stays format 5 with pieces in it, and 2.9.0 refuses its own export. The product is right (fuzz: format 8 exactly when any part has pieces).",
+   "fix": "A SESSIONS row \"second-only\" (first list _quiet, slots (\"list 2\",))."
+  },
+  {
+   "id": "V1-4",
+   "class": "TEETH",
+   "law": "R-A193-22",
+   "what": "Two more order rules without a witness: over_all followed to its end on Compare, and the date window re-pointing a task to the NEXT kept summary (not the outermost).",
+   "evidence": "o6 (over_all not transitive) lives; on Hard_File_updated to _24h (seed 161) it draws UID 322 below 125 and 4, which it sums. o24 (reversed(over) in window_items) lives; four levels 1>2>3>4 with 3 outside the window: product re-points 4 to 2, mutant to 1.",
+   "fix": "Compare: an outer summary NEW in current over an inner one that stayed, with a REMOVED task under the inner. Window: the four-level list above."
+  },
+  {
+   "id": "V1-5",
+   "class": "TEETH",
+   "law": "R-A193-12, 21",
+   "what": "Smaller survivors.",
+   "evidence": "o20, o21: SHARE_UNDER 6.0 or 7.4 instead of 7.0 (the ruling's own number) live in the waterfall module, the deck census and the schedule decks. r5: parents on a list that is not a schedule's is read. r8: the 5,000-piece cap counted a list instead of the record. c6: a matched row given its whole PRIOR outline. o26: the old one-page seam's choice past one slide (no deck uses it).",
+   "fix": "Stage E backlog, one case each."
+  },
+  {
+   "id": "V1-6",
+   "class": "TEXT",
+   "law": "COMMON.md",
+   "what": "Changed asserts without \"lead note:\" beside them, and one wrong file name.",
+   "evidence": "test_onepager_label_ghost.py:150 (row_h > 60 to > 55); test_onepager_painters.py:420 (> 50 to > 40); test_lodestar_deck_page.py:68 and test_onepager_deck_render.py:88, test_onepager_deck_render.py (web):125 ([35,30,32] to [36,32,29]); web/test_onepager_deck_browser.py:891, 1675 (58/52 to 64/46). None is a weaker rule. tests/conftest.py names test_record_pieces.py; the file is test_lodestar_record_pieces.py.",
+   "fix": "Add the notes; correct the name."
+  },
+  {
+   "id": "V1-7",
+   "class": "TEXT",
+   "law": "LAW 2, for stage 3 (ruling)",
+   "what": "The restored-stops sentence is asked of CURRENT only on Compare (as briefed). When stage 3 draws the prior ghost in pieces, a PRIOR restored from a 2.8.1 file (or withheld) beside a live CURRENT with stops gives a whole ghost beside a broken bar: it reads as a NEW stop, and the page says nothing.",
+   "evidence": "test_a_restored_schedule_record_with_no_done_part_says_it_too pins 0 for \"c-prior-restored\"; PLAN-A193.md itself says such a ghost \"reads as a NEW stop\". Nothing false is drawn at this commit.",
+   "fix": "Rule it with stage 3: ask PRIOR too once ghosts are drawn in pieces, with a sentence of its own."
+  }
+ ],
+ "mutants": "102 planted in scratch copies (32 order and sharing, 8 Compare outline, 7 schedule data, 28 record, 4 doors, 6 page sentences, 7 lines, 10 helper put_back_2_8_1). 83 red by name in the module that owns the rule, 2 more (o5, o18) in the wider run: 85.\nMATERIAL survivors: c3, c4, c5 (Compare: summary over a NEW or REMOVED task), o6 (Compare outline not followed to its end), o24 (window re-points to the outermost), r3 (pieces only in a later schedule), o20 and o21 (7.0 pt), r5, r8, c6, o26.\nDismissed: o7 and h8 equivalent, r24 unreachable (check_format asks first), l4 only for a zero-length block at the midnight after the finish.\nNot finished: h10 (the helper's old order without the row tie-break): four modules green, stopped in the fifth, probably equivalent (stable sort).",
+ "held": [
+  "Order, summaries, sharing pattern: 490 random decks of the 14 committed schedules (raw XML dates and OutlineNumber, own oracle; one, two schedules, Compare, windows): 0 disagreements. All 26 failures my oracle first printed were its own (UID 0, transitive outline).",
+  "One-or-two a row: 40 real decks built both ways, the ruling's rule recomputed outside: 0 wrong.",
+  "Line: 10 slides of real files, White and Grey chosen: LODESTAR's page, PowerPoint and PDF equal in number, height and reach; also equal to the swimlanes' edges.",
+  "Round trips: about 300 real sessions through pptx, pdf, xlsx and a stripped pptx: record and slide equal, none refused; format 8 exactly when a list holds pieces; the lost-stops sentence exactly then.",
+  "Released 2.8.1 archive: six sessions of formats 4, 5, 6, 7 with parents, 3 whole doors each, same items; format 8 refused by name on 4 doors.",
+  "LAW 1: what is new in 2.9.0's files against 2.8.1's, string by string, 5 real sessions: Unique IDs, rows and dates in two marked sheets, swimlane names already on the slide. Marking on every slide and sheet looked at.",
+  "6,000 broken format-8 records: PayloadError or accepted, no other exception. page_space_oracle on 99 slides of real files: 0 faults. LODESTAR.pyz current.",
+  "Time: 2,106 tasks 7.3 s in 2.8.1, 18.2 s now (both packings are counted); 300 tasks 0.75 to 1.75 s. A limit to say, not a defect.",
+  "Ambiguous, not a defect: on Compare a REMOVED summary and a summary NEW to the selection over the same task have no order between them in the two lists; the file's outline would say which is outer."
+ ],
+ "not_checked": [
+  "PowerPoint and Edge themselves; Python 3.10; print sheets beyond the committed tests; POLARIS2's pages and the three dark views were not looked at by me (committed tests only).",
+  "The browser test modules and the full suite were not run whole; wider test runs on survivors were cut short by a loaded machine.",
+  "Real MPP conversion of the files that have no committed XML."
+ ],
+ "scripts": "/tmp/claude-0/s/111675134855/scratchpad/v1w (fz.py, fz1.py, ch.py, br.py, wh.py, small.py, hf.py, mut.py)"
+}

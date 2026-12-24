@@ -737,13 +737,18 @@ def test_the_program_is_2_4_0_and_its_readme_says_what_2_1_does_with_its_exports
     # colours the user chooses (record format 6), and the title bar's menus — a new page and a
     # new record format, so a different number.
     # was: assert lodestar_shell.VERSION == "2.7.0"
-    assert lodestar_shell.VERSION == "2.8.1"
+    # RE-DERIVED 2026-12-24 (LODESTAR 2.9, ADR-0582; was 2.8.1): swimlanes in finish order, a line
+    # between them, split tasks drawn in pieces (record format 8) — every slide and a new record
+    # format, so a different number.
+    # was: assert lodestar_shell.VERSION == "2.8.1"
+    assert lodestar_shell.VERSION == "2.9.0"
     readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
     # was: assert "Version 2.4.0." in readme
     # was: assert "Version 2.5.0." in readme
     # was: assert "Version 2.6.0." in readme
     # was: assert "Version 2.7.0." in readme
-    assert "Version 2.8.1." in readme
+    # was: assert "Version 2.8.1." in readme
+    assert "Version 2.9.0." in readme
     assert all(old not in readme for old in ("2.2.2", "2.2.1", "2.2.0", "2.1.0"))
     # the note the data stage asked for: what a 2.1 program does with a 2.2 export
     assert "**Opening a 2.2 export in LODESTAR 2.1.**" in readme
@@ -779,7 +784,9 @@ def test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written(
     # record (swimlane colours) is format 6, written only when used
     # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS ``(1, 2, 4, 5, 6)``; a record
     # with a swimlane background or Compare's "Pushed by / Why" is format 7, written only when used
-    assert sp.FORMATS == (1, 2, 4, 5, 6, 7)
+    # lead note: WAS ``(1, 2, 4, 5, 6, 7)``; since LODESTAR 2.9 a schedule's record whose tasks say
+    # where work stopped is format 8, written only when one does
+    assert sp.FORMATS == (1, 2, 4, 5, 6, 7, 8)
 
 
 def test_the_example_pair_is_matched_by_unique_id_and_the_studio_says_so() -> None:

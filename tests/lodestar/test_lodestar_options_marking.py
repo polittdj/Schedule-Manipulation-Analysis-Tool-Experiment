@@ -194,7 +194,9 @@ def test_a_deck_of_several_slides_is_marked_on_every_one(which: str, unclassifie
     st, page = _long(which)
     st.unclassified = unclassified
     deck = (onepager_deck if page == "timeline" else onepager_compare_deck)(st, TODAY)
-    assert deck is not None and len(deck.pages) == (4 if which == "compare-pushed-by" else 3)
+    # lead note: "compare-why" 3 -> 5 with LODESTAR 2.9's taller lists
+    slides = {"compare-pushed-by": 4, "compare-why": 5}.get(which, 3)
+    assert deck is not None and len(deck.pages) == slides
     if which.endswith("grey"):
         assert all(any(ln.ground == "Grey" for ln in p.lanes) for p in deck.pages)
     else:

@@ -40,43 +40,31 @@ from schedule_forensics.web import onepager_compare as page_compare
 from schedule_forensics.web.state import SessionState
 
 
-class _Stop(Exception):
-    """Raised by the capturing ``settle_capacity`` once it has the scene."""
-
-
-def _compare_scene(monkeypatch: pytest.MonkeyPatch, case: pop.Case) -> Any:
-    """The WHOLE comparison's scene of ``case`` — taken where ``build_compare_layout`` hands it to
-    ``settle_capacity`` (patched where it is CALLED: Compare imports it by name)."""
+def _compare_scene(case: pop.Case, per_row: int) -> Any:
+    """The WHOLE comparison's scene of ``case``, its rows holding at most ``per_row`` items."""
     st = pop.session(case)
     doc, _omitted = page_compare.onepager_compare_view(st)
     assert doc is not None and doc.rows, case.ident
-    got: dict[str, Any] = {}
-
-    def grab(total: int, scene: Any, draw: Any) -> Any:
-        got["scene"] = scene(total, True)
-        raise _Stop
-
-    monkeypatch.setattr(oc, "settle_capacity", grab)
-    with pytest.raises(_Stop):
-        oc.build_compare_layout(doc, case.today, "t")
-    monkeypatch.undo()
-    return got["scene"]
+    engine = oc._compare(doc, case.today, "t").at(per_row)
+    return engine.scene(engine.total, True)
 
 
-def test_compare_rows_pack_prefix_stable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """U1 (planP E3, Compare): a swimlane's DATE-ordered prefix packs onto exactly the rows it holds
-    in the whole swimlane's packing — first-fit is online — so a page that takes a prefix never
-    re-shuffles what it shows. Checked on every 6th Compare pair of the population, three sizes,
-    three prefix lengths per swimlane. TWIN (in-test): every OTHER row (not a prefix) packs onto
-    other rows in some swimlane — the check can fail."""
-    checked = differing = twin_checked = twin_differing = 0
+def test_compare_rows_pack_prefix_stable() -> None:
+    """U1 (planP E3, Compare): a prefix of a swimlane's own order packs onto exactly the rows it
+    holds in the whole swimlane's packing — :func:`~.onepager.take_row` is online — so a page that
+    takes a prefix never re-shuffles what it shows. Checked on every 6th Compare pair of the
+    population, three sizes, three prefix lengths per swimlane, two items a row (R-A193-21; one a
+    row is a new row for each). TWIN (in-test): every OTHER row (not a prefix) packs onto other
+    rows in some swimlane — the check can fail. (Lead note: the scene is taken from the engine, not
+    from ``settle_capacity``, since LODESTAR 2.9: the packing is the engine's.)"""
+    checked = differing = twin_checked = twin_differing = shared = 0
     x0 = 112.0
     for case in pop.compare_cases()[::6]:
-        sc = _compare_scene(monkeypatch, case)
-        for rows in sc.by_lane.values():
+        sc = _compare_scene(case, 2)
+        for ordered in sc.by_lane.values():  # each swimlane's own order
             for label_pt, row_h in ((5.0, 7.0), (4.2, 5.5), (8.0, 13.33)):
-                whole, _n = sc.pack(rows, label_pt, row_h, x0)
-                ordered = [p.r for p in whole]  # pack's own (date) order
+                whole, _n = sc.pack(ordered, label_pt, row_h, x0)
+                shared += len({p.row for p in whole}) < len(whole)
                 for m in sorted({1, len(ordered) // 2, len(ordered) - 1} - {0}):
                     part, _k = sc.pack(ordered[:m], label_pt, row_h, x0)
                     checked += 1
@@ -85,9 +73,9 @@ def test_compare_rows_pack_prefix_stable(monkeypatch: pytest.MonkeyPatch) -> Non
                     sub, _k = sc.pack(ordered[::2], label_pt, row_h, x0)
                     twin_checked += 1
                     twin_differing += [p.row for p in sub] != [p.row for p in whole[::2]]
-    print(f"U1 compare prefix-stability: checked {checked} differing {differing}")
+    print(f"U1 compare prefix-stability: checked {checked} differing {differing}, shared {shared}")
     print(f"U1 twin (every other row): checked {twin_checked} differing {twin_differing}")
-    assert checked > 100 and differing == 0
+    assert checked > 100 and differing == 0 and shared > 100
     assert twin_differing > 0
 
 
@@ -161,7 +149,7 @@ def _old_fits(old: Any) -> bool:
 def test_a_list_that_fits_one_page_is_the_old_slide() -> None:
     """F2 (NUMBERS): every 4th population case the OLD seam fits at >= 5.0 pt with no chip note
     is ONE page, byte for byte the old ``layout_json`` (the census test of ``test_onepager_deck``
-    takes all 526). TWIN (mutant 7): a ``build_deck`` that always re-lays at the deck ladder."""
+    takes all 506). TWIN (mutant 7): a ``build_deck`` that always re-lays at the deck ladder."""
     seen = equal = 0
     for dc in dp.deck_cases()[:648][::4]:
         st = dp.session(dc)
@@ -187,12 +175,13 @@ def _plain(page: Any) -> Any:
 
 
 def test_a_schedule_that_fits_one_page_is_the_old_slide() -> None:
-    """F3: the schedule family's decks whose OLD slide fits at >= 5.0 pt (17 Timeline + 2
+    """F3: the schedule family's decks whose OLD slide fits at >= 5.0 pt (10 Timeline + 1
     Compare, counted and printed) are each ONE page, byte for byte the old slide. TWIN: mutant 7.
 
     PIN MOVED (LODESTAR 2.7, build 2, item 10 — no extras on a label): 12 + 1 -> 17 + 2; the
     five Timeline schedules of 120 tasks with 2 or 6 fields (1 and 3 swimlanes; 8 with 2) and
-    the 120-task Compare now fit one slide."""
+    the 120-task Compare now fit one slide. LEAD NOTE (LODESTAR 2.9): 17 + 2 -> 10 + 1, the lists
+    are taller (one task per row, two on a long list)."""
     seen: Counter[str] = Counter()
     for dc in dp.schedule_family():
         st = dp.session(dc)
@@ -209,7 +198,7 @@ def test_a_schedule_that_fits_one_page_is_the_old_slide() -> None:
         assert json.dumps(_plain(deck.pages[0])) == json.dumps(_plain(old)), dc.ident
         seen[dc.kind] += 1
     print(f"F3: schedule decks that are the old slide {dict(seen)}")
-    assert seen == Counter({"timeline": 17, "compare": 2})
+    assert seen == Counter({"timeline": 10, "compare": 1})
 
 
 # ── the size, the fill and the cut ───────────────────────────────────────────────────────────
@@ -511,7 +500,7 @@ def test_the_chips_never_yield_and_nothing_is_left_off() -> None:
     """PT-01: of the 648 OLD layouts, those that left rows off or gave up the chips (selected
     here from the old layouts, never typed — printed) each draw a deck with NOTHING left off, no
     chip note and one chip per swimlane on every page. TWIN: mutant 14 (3a through
-    ``settle_capacity`` whole)."""
+    ``settle_capacity`` whole). Lead note: (37, 41) until LODESTAR 2.9's taller lists."""
     left = chip = both = 0
     for dc in dp.deck_cases()[:648]:
         old = dp.old_layout(dc)
@@ -531,7 +520,7 @@ def test_the_chips_never_yield_and_nothing_is_left_off() -> None:
             assert p.left_off == [] and p.legend_note == "", dc.ident
             assert len([e for e in p.legend if e.kind == "lane"]) == len(p.lanes), dc.ident
     print(f"old left off {left}, old chip note {chip}, both {both}")
-    assert (left, chip) == (37, 41)
+    assert (left, chip) == (46, 50)
 
 
 def test_the_subtitle_and_headline_count_the_deck() -> None:
@@ -907,11 +896,13 @@ def test_the_deck_time_on_a_stress_list() -> None:
     """STRESS (A177 R-9: not LP11's bound; R-20): the 300-task, 8-swimlane, six-field schedule of
     the deck population through the seam, COLD each run, timed in an UNTRACED child
     (:func:`_deck_time`): the MIN of three runs within 10 s (about twice the slowest standalone
-    run measured, 4.88 s); every time and the load printed; 3 slides. TWINS: a 0.001-s bound ->
+    run measured, 4.88 s); every time and the load printed; 4 slides. TWINS: a 0.001-s bound ->
     red; an 11-s sleep in ``reports.onepager.build_deck`` (a scratch copy) -> red.
+    LEAD NOTE (LODESTAR 2.9): 3 slides -> 4, one task per row having needed 6; 2.4 s, both
+    packings counted.
 
     PIN MOVED (LODESTAR 2.7, build 2, item 10 — no extras on a label): 8 slides -> 3; the list
     is the same (300 tasks, 8 swimlanes, six fields selected), so the clock still times it."""
     got = _deck_time("schedule-300-tasks-8-lanes-6-extras")
-    assert got["slides"] == [3] * _TIME_RUNS
+    assert got["slides"] == [4] * _TIME_RUNS
     assert min(got["times"]) <= 10.0

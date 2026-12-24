@@ -82,6 +82,7 @@ from schedule_forensics.reports.session_payload import (
     HEADINGS,
     OPTIONS_KEYS,
     PARTS_FORMAT,
+    PIECES_FORMAT,
     ROOT,
     SCHEDULE_FORMAT,
     VALUES_WIDTH,
@@ -94,6 +95,7 @@ from schedule_forensics.reports.session_payload import (
     build_payload,
     check_format,
     check_format_read,
+    check_sheets,
     export_refusal,
     extend_record,
     options,
@@ -830,6 +832,14 @@ def _parts_lost(settings: Mapping[str, Any]) -> str:
     )
 
 
+#: What a deck that lost its record says when its Title names format 8 (LODESTAR 2.9, R-A193-14):
+#: its slide held split tasks, and no shape says where their work stopped. Fixed words.
+PIECES_LOST = (
+    " Where work stopped was in the record this deck has lost, so a split task comes back as one "
+    "solid bar."
+)
+
+
 def restore_export(
     st: OnePagerSession,
     page: str,
@@ -882,9 +892,10 @@ def restore_export(
                 said = (
                     _from_shapes(got.page, ids, marked) if marked else _from_shapes(got.page, ids)
                 )
-                return Restored(
-                    got.page, got.message + said + _parts_lost(deck.settings or {}), got.counts
-                )
+                said += _parts_lost(deck.settings or {})
+                if (deck.settings or {}).get("format") == PIECES_FORMAT:
+                    said += PIECES_LOST
+                return Restored(got.page, got.message + said, got.counts)
             else:
                 return _NOT_AN_EXPORT
         elif kind == "xlsx":
@@ -896,6 +907,7 @@ def restore_export(
             # the Excel carrier's record is checked like the other two (ADR-0545): a workbook
             # from a later program is refused by name, never restored as an empty slide
             check_format(payload[ROOT])
+            check_sheets(sheets, payload[ROOT])
         else:
             return _NOT_AN_EXPORT
         # a schedule's list is refused here when its record is one no export writes — before
@@ -1064,9 +1076,11 @@ def _payload_from_deck(
     extend_record(rec, fmt)  # its format, once every key is in — the record writer's own rule
     if "format" in settings:
         # a Title names its record's format from LODESTAR 2.8.1 on, where that is 7 or later: one
-        # this program does not read is refused by name, and so is one its keys do not make
+        # this program does not read is refused by name, and so is one its keys do not make —
+        # but an 8, which no Title's keys can make (LODESTAR 2.9: the pieces were in the record
+        # alone), is rebuilt without them, and the restore says so (:data:`PIECES_LOST`)
         check_format_read(settings["format"])
-        if settings["format"] != rec["format"]:
+        if settings["format"] not in (rec["format"], PIECES_FORMAT):
             raise PayloadError("the deck's Title names a format its settings are not in")
     return {"lodestar": rec}
 
@@ -1106,11 +1120,12 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
         # those on the slide), each marked as one, and the mark's switch — as the record has them
         settings["manual"] = rec["manual"]
         settings["manual_mark"] = rec["manual_mark"]
-    if options(rec):
+    if options(rec) or rec["format"] == PIECES_FORMAT:
         # LODESTAR 2.8.1 (format 7): the backgrounds and Compare's "Pushed by / Why" switch, as the
         # record has them — and the record's FORMAT, so a program that does not know it can refuse
         # the deck by name even when its record is gone (2.8.0's Title named none, and 2.8.0 reads
-        # none: it drops the two without a word — a disclosed limit)
+        # none: it drops the two without a word — a disclosed limit). LODESTAR 2.9: an 8 too, and
+        # of a Timeline of several schedules, whose settings end early below
         settings["format"] = rec["format"]
         settings.update({key: rec[key] for key in OPTIONS_KEYS if key in rec})
     if base_format(rec) == PARTS_FORMAT and st.onepager is not None:

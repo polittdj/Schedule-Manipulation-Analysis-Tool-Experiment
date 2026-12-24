@@ -410,6 +410,7 @@ def _fields_that_differ(a: dict, b: dict) -> dict[str, list[str]]:
     return out
 
 
+@pytest.mark.usefixtures("as_2_8_1")
 def test_without_a_window_the_slides_are_the_pristine_slides(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -428,6 +429,7 @@ def test_without_a_window_the_slides_are_the_pristine_slides(
     assert _digest(compare) == _COMPARE_DIGEST
 
 
+@pytest.mark.usefixtures("as_2_8_1")
 def test_with_the_dates_at_the_bar_the_slides_move_only_where_the_ruling_moves_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

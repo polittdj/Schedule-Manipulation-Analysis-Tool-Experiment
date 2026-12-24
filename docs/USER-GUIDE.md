@@ -302,9 +302,14 @@ dashboard. Stop it with `Ctrl-C`.
     date. **Nothing runs off the slide and nothing overlaps**: a label that fits neither beside
     nor inside its bar goes on a line of its own under it (a label that still carries both dates
     goes beside its bar or under it, never inside it), a long title or subtitle steps down and
-    wraps, and the red data-date line is broken where it would cross a label or a date. **A list too
+    wraps, and the red data-date line is broken where it would cross a label or a date. **A swimlane
+    reads as a waterfall** (LODESTAR 2.9, shared by these pages): items run from top to bottom by
+    finish date, then start date, one on a row — two on a row only when that gives fewer slides
+    or, where the type would be under 7 points, larger type — and a
+    thin line rules off every two swimlanes (under the last only when it is White).
+    **A list too
     long for one slide becomes a deck** (#738, LODESTAR 2.5): where one slide could hold it only
-    with text under 5 points, it is drawn on the fewest slides that keep the text at 5 points or
+    with text under 5 points (two items may share a row first), it is drawn on the fewest slides that keep the text at 5 points or
     more — every row once, nothing left off — each subtitle ends "slide k of n", a swimlane that
     runs on to the next slide is named again with "(continued)", the page draws one slide at a time,
     and ⤓ POWERPOINT holds every slide. A link whose two items stand on different slides is not
@@ -423,6 +428,12 @@ screen as in the PowerPoint, a stronger band of that colour across the chart, an
 **LODESTAR 2.8.1** (ADR-0581) adds a White or Grey background per swimlane, an option on Compare to say on the slide, the
 PowerPoint and the PDF which Unique IDs pushed each slipped task or why it slipped (off until you switch it on), and keeps the
 marking switch in view in a narrow window. A slide that uses either option is record format 7, which 2.8.0 refuses by name.
+**LODESTAR 2.9** (ADR-0582) draws each swimlane as a waterfall (above), puts a flagged summary directly above the first of its own
+tasks, rules a line between every two swimlanes, and draws a schedule's task whose work stopped for at least one whole
+working day as pieces joined by a dotted line, with "Dotted: work stopped" in the legend and the finished part shaded on
+the pieces. Excel lists, and POLARIS²'s own two One-Pager pages (which read Excel lists), have no pieces. An export of
+a selection with a split task is record format 8, which 2.8.1 refuses by name. An older export restores in the new
+order and cannot show stops: load the schedule file.
 `lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)

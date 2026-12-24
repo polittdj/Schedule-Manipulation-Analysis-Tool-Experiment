@@ -1376,9 +1376,10 @@ def _workbook_slides(xlsx: bytes) -> int | None:
 
 
 def _one_page(s: _Srv, page: str) -> None:
-    """Hard_File (Timeline) / Hard_File_updated -> Hard_File_updated2 (Compare), each in ONE
-    swimlane (``Active``) so the page draws few enough rows that its slide count moves with the
-    date."""
+    """Hard_File (Timeline, in ONE swimlane: ``Active``) / Hard_File_updated -> Hard_File_updated2
+    (Compare, in the ``Outline Level``'s), so the page draws few enough rows that its slide count
+    moves with the date. (Lead note: Compare was in ``Active`` too; with LODESTAR 2.9's taller
+    lists it is three slides there at every date tried, and the count must MOVE.)"""
     if page == "timeline":
         s.drop("Hard_File.xml", _hard("Hard_File"))
         s.press(
@@ -1387,7 +1388,7 @@ def _one_page(s: _Srv, page: str) -> None:
         return
     for slot, name in (("prior", "Hard_File_updated"), ("current", "Hard_File_updated2")):
         s.drop(f"{name}.xml", _hard(name), slot)
-        mapping = {"slot": slot, "lane": "std:Active", "include": "std:Active"}
+        mapping = {"slot": slot, "lane": "std:Outline Level", "include": "std:Active"}
         s.press("/onepager-compare/mapping", mapping)
 
 
@@ -1431,22 +1432,39 @@ def test_the_timeline_workbook_states_the_slide_count_of_the_deck_at_the_timelin
     try:
         _one_page(s, "timeline")  # Hard_File: status date 2026-07-07, the clock 2026-12-12
         assert s.state("timeline")["dataDate"] == "2026-07-07"
-        # at its own status date the list fits ONE slide: the Notes sheet says ``none`` ...
-        assert _deck_slides(s.export("pptx", "timeline")) == 1
-        assert _workbook_slides(s.export("xlsx", "timeline")) is None
-        s.press("/onepager/today", {"today": "2026-12-12"})  # ... typed later, it needs two
+        # lead note: one slide, then two, until LODESTAR 2.9; the one-slide half is the next test's
         assert _deck_slides(s.export("pptx", "timeline")) == 2
         assert _workbook_slides(s.export("xlsx", "timeline")) == 2
-        s.press("/onepager/today", {"action": "clear"})  # cleared: back to the status date's one
-        assert _deck_slides(s.export("pptx", "timeline")) == 1
-        assert _workbook_slides(s.export("xlsx", "timeline")) is None
+        s.press("/onepager/today", {"today": "2026-12-12"})  # typed later, it needs three
+        assert _deck_slides(s.export("pptx", "timeline")) == 3
+        assert _workbook_slides(s.export("xlsx", "timeline")) == 3
+        s.press("/onepager/today", {"action": "clear"})  # cleared: back to the status date's two
+        assert _deck_slides(s.export("pptx", "timeline")) == 2
+        assert _workbook_slides(s.export("xlsx", "timeline")) == 2
+    finally:
+        s.close()
+
+
+def test_a_timeline_workbook_of_one_slide_says_none_and_counts_two_at_another_date() -> None:
+    """Hard_File_updated2's critical tasks fit ONE slide at the clock's date (2026-12-12) — the
+    Notes sheet then says ``none`` — and need two at an earlier one."""
+    s = _Srv(clock=HARD_NOW)
+    try:
+        s.drop("Hard_File_updated2.xml", _hard("Hard_File_updated2"))
+        s.press(
+            "/onepager/mapping", {"slot": "list", "lane": "std:Active", "include": "std:Critical"}
+        )
+        for day, slides, said in (("2026-12-12", 1, None), ("2026-03-01", 2, 2)):
+            s.press("/onepager/today", {"today": day})
+            assert _deck_slides(s.export("pptx", "timeline")) == slides, day
+            assert _workbook_slides(s.export("xlsx", "timeline")) == said, day
     finally:
         s.close()
 
 
 def test_each_pages_workbook_follows_its_own_date_when_both_pages_hold_a_list() -> None:
-    """The two routes are read together: the Timeline (Hard_File, 2026-07-07: ONE slide) and Compare
-    (2026-09-10: THREE) each state their own deck's count, whichever page was loaded last."""
+    """The two routes are read together: the Timeline (Hard_File, 2026-07-07: TWO slides) and
+    Compare (2026-09-10: THREE) each state their own deck's count, whichever was loaded last."""
     s = _Srv(clock=HARD_NOW)
     try:
         _one_page(s, "compare")
@@ -1455,7 +1473,7 @@ def test_each_pages_workbook_follows_its_own_date_when_both_pages_hold_a_list() 
             page: (_deck_slides(s.export("pptx", page)), _workbook_slides(s.export("xlsx", page)))
             for page in ("timeline", "compare")
         }
-        assert got == {"timeline": (1, None), "compare": (3, 3)}
+        assert got == {"timeline": (2, 2), "compare": (3, 3)}
     finally:
         s.close()
 

@@ -39,6 +39,12 @@
 // legend draws the `progress` and `slack` kinds as the exporters do; a swimlane's hue is its
 // `color` (the legend chip's) — never its index, which runs past the palette on a long deck.
 //
+// LODESTAR 2.9: a task whose work stopped arrives in finished x runs (`pieces`, `dots`, `shaded`,
+// `mark`; a prior ghost's `ghost_pieces`), and is drawn from them alone. It is still ONE shape: a
+// path of one rounded box a piece, over one dotted line, with one copy of itself clipped to every
+// finished run. `pieces` there but EMPTY means that the date window lies wholly inside a stop: the
+// dots alone, never a solid bar. The hover gives each piece's own dates (`worked`).
+//
 // It also draws the overlays the studio drives (the FROM / TO pick rings, the hover ring, a
 // demo's pulsing ring, the drag lead) and moves the red line for the data-date scrubber while it
 // is dragged — the one position computed here, and only as feedback until the server's own layout
@@ -160,6 +166,35 @@
     if (px < p.x1) g.appendChild(clipped(clip, id + "-m", box, Math.max(p.x0, px - 1), px, { class: "lss-glyph lss-done-mark", style: origin }));
   }
 
+  // ── a SPLIT bar (LODESTAR 2.9) ──
+  // one path of rounded boxes, `h` high from `y`, each as wide as its run and rounded as a <rect
+  // rx="1.2"> of that size is: the pieces of a bar, or of a prior ghost
+  function boxes(runs, y, h) {
+    return runs.map(function (q) {
+      var w = q[1] - q[0], r = Math.min(1.2, w / 2, h / 2), a = "a" + r + " " + r + " 0 0 1 ";
+      return "M" + q[0] + " " + (y + r) + a + r + " " + -r + "H" + (q[1] - r) + a + r + " " + r + "V" + (y + h - r) +
+        a + -r + " " + r + "H" + (q[0] + r) + a + -r + " " + -r + "Z";
+    }).join("");
+  }
+  function stops(runs, y) { return runs.map(function (q) { return "M" + q[0] + " " + y + "H" + q[1]; }).join(""); }
+  // the dots under it, its pieces, then the finished runs in the hue's tone and the mark: copies of
+  // the same path, each clipped to the layout's runs (a <clipPath> of several bands is their union)
+  function splitBar(g, L, clip, id, p, hue, origin) {
+    var y = p.y - L.bar_h / 2, d = boxes(p.pieces, y, L.bar_h);
+    function copy(cid, runs, attrs) {
+      var cp = el("clipPath", { id: cid });
+      runs.forEach(function (q) { cp.appendChild(el("rect", { x: q[0], y: y, width: q[1] - q[0], height: L.bar_h })); });
+      clip().appendChild(cp);
+      attrs.d = d; attrs["clip-path"] = "url(#" + cid + ")"; attrs["aria-hidden"] = "true"; attrs.style = origin;
+      g.appendChild(el("path", attrs));
+    }
+    if (p.dots.length) g.appendChild(el("path", { d: stops(p.dots, p.y), class: "lss-glyph lss-stop", style: origin }));
+    if (!p.pieces.length) return;
+    g.appendChild(el("path", { d: d, fill: "var(--lane-" + hue + ")", class: "lss-glyph lss-shape", style: origin }));
+    if (p.shaded.length) copy(id, p.shaded, { fill: "var(--lane-" + hue + "-done)", class: "lss-glyph lss-shape lss-done-span" });
+    if (p.mark) copy(id + "-m", [p.mark], { class: "lss-glyph lss-done-mark" });
+  }
+
   function doneBadge(parent, cx, cy, r) {
     parent.appendChild(el("circle", { cx: cx, cy: cy, r: r, class: "lss-done" }));
     parent.appendChild(el("polyline", {
@@ -176,13 +211,15 @@
     }));
   }
   function span(s, f) { return s === f ? f : s + " → " + f; }
+  // every piece's own dates, of a bar that shows a stop (LODESTAR 2.9); [] for any other
+  function worked(what, runs) { return (runs || []).length ? [what + " " + runs.map(function (q) { return span(q[0], q[1]); }).join(", ")] : []; }
   function tip(L, p) {
     if (p.kind === "risk") {
       var when = p.finish || p.current_finish || "";
       return p.name + " — RISK · " + when + (p.impact || p.delta ? " · " + (p.impact || p.delta) : "") + " · probability " + (p.prob || "not read");
     }
     if (p.status === undefined) {
-      return p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish) +
+      return [p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish)].concat(worked("worked", p.worked)).join(" · ") +
         (p.done ? " · complete" + (L.status_label ? " (" + L.status_label + ")" : "") : "");
     }
     var parts = [p.name];
@@ -191,11 +228,19 @@
       if (p.prior_start) parts.push("prior " + span(p.prior_start, p.prior_finish));
       if (p.current_start) parts.push("current " + span(p.current_start, p.current_finish));
     }
+    parts = parts.concat(worked("prior worked", p.ghost_worked), worked(p.ghost_worked ? "current worked" : "worked", p.worked));
     if (p.start_delta_days) parts.push("start " + (p.start_delta_days >= 0 ? "+" : "−") + Math.abs(p.start_delta_days) + " cal d");
     if (p.finish_delta_days) parts.push("finish " + (p.finish_delta_days >= 0 ? "+" : "−") + Math.abs(p.finish_delta_days) + " cal d");
     parts.push(p.status);
     if (p.done) parts.push("complete (" + (L.status_label || "status column") + ")");
     return parts.join(" · ");
+  }
+
+  // ── the line under swimlane ``i``, where the LAYOUT put it (reports/onepager.py lane_dividers) ──
+  function laneLine(parent, L, right, i) {
+    (L.dividers || []).forEach(function (d) {
+      if (d[0] === i) parent.appendChild(el("line", { x1: L.lane_col_x0, y1: d[1], x2: right, y2: d[1], class: "lss-lane-divider" }));
+    });
   }
 
   // ── the data-date marker: a dashed red line, a downward triangle at its top, its caption ──
@@ -239,6 +284,9 @@
         var box = { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1 };
         g.appendChild(el("rect", { x: box.x, y: box.y, width: 10, height: 5, rx: 1, fill: "var(--lane-1)", class: "lss-legend-done" }));
         g.appendChild(clipped(clip, sid + "-legend", box, e.x, e.x + 6, { fill: "var(--lane-1-done)", class: "lss-legend-done" }));
+      } else if (e.kind === "split") { // the ends of two pieces and the dotted line between them
+        g.appendChild(el("path", { d: stops([[e.x + 2.8, e.x + 7.2]], cy), class: "lss-stop" }));
+        g.appendChild(el("path", { d: boxes([[e.x, e.x + 2.8], [e.x + 7.2, e.x + 10]], cy - 2.5, 5), class: "lss-legend-sym" }));
       } else if (e.kind === "slack") {
         // the run's own two letters, centred in the symbol's 10 x 7 cell at the legend's size
         g.appendChild(el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds", "font-size": L.legend_pt }, "DS"));
@@ -309,17 +357,14 @@
     L.lanes.forEach(function (ln, i) {
       var c = laneColor(L, i), lh = ln.name_pt * 1.2, top = (ln.y0 + ln.y1) / 2 - (ln.lines.length - 1) * lh / 2;
       var g = el("g", { class: "lss-lane", style: "--d:" + (i * 70) + "ms" });
-      var ground = laneGround(ln), next = L.lanes[i + 1];
+      var ground = laneGround(ln);
       if (ground) g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.x1 - L.lane_col_x0, height: ln.y1 - ln.y0, class: ground }));
       else {
         g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-band" }));
         g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: L.lane_col_x1 - L.lane_col_x0, height: ln.y1 - ln.y0, fill: c, class: "lss-namebg" }));
       }
       g.appendChild(el("rect", { x: L.lane_col_x0, y: ln.y0, width: 3, height: ln.y1 - ln.y0, fill: c }));
-      // the hairline under a White swimlane that meets another, or that is the last: where the
-      // exporters draw it (reports/onepager.py lane_dividers), in the middle of the 2-pt gap
-      var ends = ln.ground === "White" && (!next || next.ground === "White"), at = ends ? ln.y1 + 1 : ln.y1;
-      g.appendChild(el("line", { x1: L.lane_col_x0, y1: at, x2: right, y2: at, class: ends ? "lss-lane-divider" : "lss-lane-line" }));
+      if (i < L.lanes.length - 1) laneLine(g, L, right, i);
       // as many lines as the name needs (ADR-0545: never abbreviated), each held to the name's
       // cell — 7 pt into the column, 1 pt short of its edge (the exporters' text box)
       ln.lines.forEach(function (line, j) {
@@ -366,6 +411,9 @@
       var gx = ghostX(L, p);
       if (gx) {
         if (p.ghost_milestone) g.appendChild(el("polygon", { points: diamond(p.ghost_x0, p.y, (p.ghost_ms || L.ms) / 2), stroke: c, class: "lss-ghost" }));
+        else if (p.ghost_pieces) { // in its own pieces, with nothing over its stops — [] : no outline
+          if (p.ghost_pieces.length) g.appendChild(el("path", { d: boxes(p.ghost_pieces, p.y - barH / 2, barH), stroke: c, class: "lss-ghost" }));
+        }
         else g.appendChild(el("rect", { x: p.ghost_x0, y: p.y - barH / 2, width: Math.max(0, p.ghost_x1 - p.ghost_x0), height: barH, rx: 1.2, stroke: c, class: "lss-ghost" }));
       }
       if (p.arrow_x0 !== null && p.arrow_x0 !== undefined) moveArrow(g, p.arrow_x0, p.arrow_x1, p.arrow_y, L.arrow_head, p.status === "slipped");
@@ -376,7 +424,8 @@
           g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), fill: c, class: "lss-glyph lss-shape", style: origin }));
           // an item ADDED BY HAND, its mark on (LODESTAR 2.8, item 8): a dashed outline over it
           if (p.dashed) g.appendChild(el("polygon", { points: diamond(p.x0, p.y, (p.ms || L.ms) / 2), class: "lss-hand", style: origin }));
-        } else {
+        } else if (p.pieces) splitBar(g, L, clip, sid + "-" + i, p, laneHue(L, p.lane), origin);
+        else {
           var box = { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2 };
           g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, fill: c, class: "lss-glyph lss-shape", style: origin }));
           finishedPart(g, clip, sid + "-" + i, p, box, laneHue(L, p.lane), origin);
@@ -424,6 +473,8 @@
     var ddLayer = el("g", { class: "lss-dd-layer" });
     svg.appendChild(ddLayer);
     if (L.today_x !== null && L.today_x !== undefined) dataDate(ddLayer, L, L.today_x, L.today_label, L.today_label_x, L.today_label_anchor, L.today_gaps);
+    // the line under a White last swimlane, over the caption's halo: under it, it was cut away
+    laneLine(svg, L, right, L.lanes.length - 1);
     // ── the legend ──
     legend(svg, L, right, fits, clip, sid);
     // ── the overlays: rings (picks, hover, demo) and the drag lead — never printed ──

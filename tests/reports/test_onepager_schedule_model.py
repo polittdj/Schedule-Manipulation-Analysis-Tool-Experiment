@@ -75,6 +75,12 @@ NEW_ITEM: dict[str, Any] = {
     # LODESTAR 2.8 (build 3, item 8): an item ADDED BY HAND on the Timeline — LAST, False on every
     # list's and schedule's item, its repr unprinted (the list grew by name; it ended at "file")
     "manual": False,
+    # LODESTAR 2.9 (R-A193-22): the flagged summary a schedule's task stands under — LAST, "" on
+    # every list's item, its repr unprinted
+    "parent": "",
+    # lead note: LODESTAR 2.9 (R-A193-5): the dates a split task was worked between — LAST, () on
+    # every list's item, its repr unprinted
+    "pieces": (),
 }
 NEW_DOC: dict[str, Any] = {
     "derived": "",
@@ -90,6 +96,9 @@ NEW_DOC: dict[str, Any] = {
     # LODESTAR 2.7 (build 2, item 9): the files a Timeline of several schedules merges — LAST,
     # () on every Excel list's document (and every one-file one's), its repr unprinted
     "files": (),
+    # lead note: LODESTAR 2.9 (R-A193-24): the tasks whose work could not be read — LAST, () on
+    # every Excel list's document, its repr unprinted
+    "unread": (),
 }
 
 #: Excel lists as LODESTAR has always read them: the current layout with a status column, a

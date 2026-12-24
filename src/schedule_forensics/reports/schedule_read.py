@@ -162,14 +162,15 @@ day it begins on, the day it ends on) is judged by that day's working HOURS, rea
 RECORD (:class:`_DayHours`: the week's working times, a working exception's own), so a pause from
 08:00 to 17:00 of a day worked 08:00-17:00 is a stop. One segment, or none,
 is ``()``, and nothing about the task changes. A summary or a milestone gets none. What reads
-them: LODESTAR's slide leaves the shading off a bar whose work stops before its done point, and
-the studio's page names it (``web/lodestar_schedule.py``, ``unshaded_why``; lead rulings R-86,
-R-90). A task with a block that cannot be read, a block that ends before it starts, work outside
-its own start and finish by more than a minute, a pause that turns on a day whose working
-hours cannot be read (R-99 (iii): never a guess), or a pause on a calendar of a shape this module
-does not read (R-111, R-114, below) has its segments WITHHELD — ``()``, with
-:attr:`SchedTask.segments_withheld` naming which (:data:`SEGMENTS_WITHHELD`), so a withheld task
-is never taken for one with no stop — and :attr:`Schedule.notes` counts such tasks, naming none.
+them: LODESTAR's slide draws such a bar in its pieces with a dotted line over each stop, and
+shades its finished part on the pieces (LODESTAR 2.9; from 2.5 to 2.8.1 it drew no stop and left
+the shading off a bar whose work stopped before its done point). A task with a block that cannot
+be read, a block that ends before it starts, work outside its own start and finish by more than
+a minute, a pause that turns on a day whose working hours cannot be read (R-99 (iii): never a
+guess), or a pause on a calendar of a shape this module does not read (R-111, R-114, below) has
+its segments WITHHELD — ``()``, with :attr:`SchedTask.segments_withheld` naming which
+(:data:`SEGMENTS_WITHHELD`), so a withheld task is never taken for one with no stop — and
+:attr:`Schedule.notes` counts such tasks, naming none.
 
 A pause is judged only on a calendar of an ALLOWED shape (lead ruling R-114, which replaced
 the lists of mis-read shapes of R-109 and R-111 — each re-verify had found the next — by a list of

@@ -65,7 +65,9 @@ FORBIDDEN = frozenset({*range(8797, 8814), 47931})
 #: D2e's number (D2e typed the PAIR — A178 ATK-Pe AMEND 13).
 CASES = {
     "timeline": ("timeline", 2, [36, 33]),
-    "compare": ("compare", 3, [35, 30, 32]),
+    # lead note: was [35, 30, 32]: LODESTAR 2.9 orders by finish and packs its rows anew, so the
+    # pages are cut at other rows; the same 97 rows, each once
+    "compare": ("compare", 3, [36, 32, 29]),
     "schedule": ("timeline", 3, [41, 41, 39]),
 }
 IDENTS = {"timeline": "timeline-006-many-lanes", "compare": "compare-068-many-lanes+long-lanes"}

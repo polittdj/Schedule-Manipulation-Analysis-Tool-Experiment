@@ -75,17 +75,18 @@ from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_compare as page_compare
 from schedule_forensics.web.state import SessionState
 
-#: The five lists drawn at 4.6 pt by the OLD seam that fit ONE page at 5.0 pt (JUDGE-P j1b; d.12
-#: (b)) — matched by their ident PREFIX, written whole as P0's census printed them (``python
-#: probes/old_census.py`` in P0's scratch: ``FIVE 'timeline-228-…' left_off 0 label 4.6 …``).
+#: The lists drawn at 4.6 pt by the OLD seam that fit ONE page at 5.0 pt (JUDGE-P j1b; d.12 (b)),
+#: written whole as a census over the population's 648 prints them. Lead note (LODESTAR 2.9): five
+#: until 2.8.1 (:data:`AT_THE_FLOOR_2_8_1`); one task per row makes a list taller, so 228, 030, 084
+#: and 282 now take two slides, and 264 and 138 come down to the floor (census of 2026-12-23).
 AT_THE_FLOOR: tuple[str, ...] = (
-    "timeline-228-long-lanes+dense+long-tasks+risks",
-    "compare-030-long-lanes+dense+risks",
+    "timeline-264-long-lanes+dense+caps+long-files",
     "compare-066-long-lanes+dense+long-tasks",
-    "compare-084-long-lanes+dense+renames+reordered",
-    "compare-282-long-lanes+dense+full-span+renames",
+    "compare-138-long-lanes+dense+edge+reordered",
 )
-AT_THE_FLOOR_PREFIXES = ("timeline-228", "compare-030", "compare-066", "compare-084", "compare-282")
+AT_THE_FLOOR_PREFIXES = ("timeline-264", "compare-066", "compare-138")
+#: ... and 2.8.1's five, for the byte pins that put its order and packing back (``as_2_8_1``).
+AT_THE_FLOOR_2_8_1 = ("timeline-228", "compare-030", "compare-066", "compare-084", "compare-282")
 
 #: LAW 1's probe strings: the sentinel goes in an UNSELECTED field (no page may show it); the five
 #: marks in a selected one (they must reach the label whole, as text).
@@ -799,13 +800,58 @@ def _read_file(data: bytes, ssi: bool) -> _Read:
     return out
 
 
+def outline_of(data: bytes) -> dict[str, tuple[str, ...]]:
+    """THE ORACLE of whose summary is whose (LODESTAR 2.9, R-A193-22): Unique ID -> the summary
+    tasks over it, nearest first, by the file's own ``OutlineNumber`` ("1.4.2" stands under "1.4"
+    and "1"). The program reads another part of the file (its tasks' order and ``OutlineLevel``)."""
+    root = ET.fromstring(data)
+    ns = root.tag[: root.tag.index("}") + 1] if root.tag.startswith("{") else ""
+    number: dict[str, str] = {}
+    at: dict[str, str] = {}
+    for t in root.iter(f"{ns}Task"):
+        uid = t.findtext(f"{ns}UID")
+        if uid is None or t.findtext(f"{ns}IsNull") == "1":
+            continue
+        number[uid] = t.findtext(f"{ns}OutlineNumber") or ""
+        if number[uid] and t.findtext(f"{ns}Summary") == "1":
+            at[number[uid]] = uid
+    out: dict[str, tuple[str, ...]] = {}
+    for uid, n in number.items():
+        parts = n.split(".")
+        over = (".".join(parts[:k]) for k in range(len(parts) - 1, 0, -1))
+        out[uid] = tuple(at[up] for up in over if up in at)
+    return out
+
+
+def _d2b_files(c: ScheduleCase) -> tuple[bytes, bytes]:
+    """``(current, prior)`` as bytes — ``prior`` empty on a Timeline case."""
+    if c.current == pop.SSI:
+        prior, current = (gzip.decompress((FIXTURES / rel).read_bytes()) for rel in SSI_PAIR)
+        return current, prior
+    return c.current, c.prior or b""
+
+
+def _summaries(c: ScheduleCase) -> tuple[tuple[CaseItem, CaseItem], ...]:
+    """Each ``(summary, task)`` of a D2b case where both are asked for and the task stands under
+    the summary in its own file (:func:`outline_of`): the CURRENT file for a task it holds — and a
+    summary only PRIOR has, for each task that stood under it there."""
+    current, prior = _d2b_files(c)
+    now, then = outline_of(current), outline_of(prior) if prior else {}
+    by = {uid: item for item, uid in _d2b_items(c)}
+    out = []
+    for uid, item in by.items():
+        over = then[uid] if item[4] == "removed" else now[uid]
+        gone = [up for up in then.get(uid, ()) if up in by and by[up][4] == "removed"]
+        out += [(by[up], item) for up in dict.fromkeys([*over, *gone]) if up in by]
+    return tuple(out)
+
+
 def _d2b_read(c: ScheduleCase) -> tuple[_Read, _Read]:
     """``(current, prior)`` as :func:`_read_file` reads the case's files (``prior`` empty on a
     Timeline case); the SSI pair from its committed files (Large Test File the PRIOR)."""
-    if c.current == pop.SSI:
-        prior, current = (gzip.decompress((FIXTURES / rel).read_bytes()) for rel in SSI_PAIR)
-        return _read_file(current, True), _read_file(prior, True)
-    return _read_file(c.current, False), _read_file(c.prior, False) if c.prior else {}
+    current, prior = _d2b_files(c)
+    ssi = c.current == pop.SSI
+    return _read_file(current, ssi), _read_file(prior, ssi) if prior else {}
 
 
 def _touches(start: dt.date, finish: dt.date, window: tuple[dt.date, dt.date] | None) -> bool:
@@ -941,6 +987,7 @@ def deck_expect(dc: DeckCase, st: Any, old: Any) -> DeckExpect:
     unselected: tuple[str, ...] = (SENTINEL,) if dc.sched is not None else ()
     window: tuple[str, str] | None = None
     sides: tuple[tuple[CaseItem, Side, Side], ...] = ()
+    summaries: tuple[tuple[CaseItem, CaseItem], ...] = ()
     if dc.schedule is not None:
         # every builders' task stores UNSELECTED in its unselected Owner; S7 one the sentinel;
         # C2's unflagged target is named LEFT_OUT (only its Unique ID may be said)
@@ -950,6 +997,7 @@ def deck_expect(dc: DeckCase, st: Any, old: Any) -> DeckExpect:
         w = dc.schedule.window
         window = None if w is None else (w[0].isoformat(), w[1].isoformat())
         sides = _sides(dc.schedule)
+        summaries = _summaries(dc.schedule)
     return DeckExpect(
         items=items,
         lanes=lanes,
@@ -965,6 +1013,7 @@ def deck_expect(dc: DeckCase, st: Any, old: Any) -> DeckExpect:
         trial=None,
         window=window,
         sides=sides,
+        summaries=summaries,
     )
 
 

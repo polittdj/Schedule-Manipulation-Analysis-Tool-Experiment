@@ -1233,6 +1233,7 @@ tr.row-found td.sf-frozen-col { background: #fff3b0; }
 .op-month-label{fill:var(--muted)}
 .op-header-line{stroke:var(--line);stroke-width:.7}
 .op-lane-band{fill-opacity:.07} .op-lane-name-bg{fill-opacity:.16}
+.op-lane-divider{stroke:var(--muted);stroke-width:.6}
 .op-lane-name{font-weight:700;fill:var(--ink)}
 .op-bar,.op-diamond{stroke:var(--panel);stroke-width:.5}
 .op-item:hover .op-bar,.op-item:hover .op-diamond{stroke:var(--ink);stroke-width:.8}

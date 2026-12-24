@@ -30,13 +30,14 @@ What the record holds, and why each part is what it is:
 written the same way — its rows as the document holds them — plus what no row of a sheet says:
 each drawn row's VALUES (its percent complete, its shape, its driving slack AS SHOWN, the
 selected fields' values and — only on a row that carries one — its DONE PART, the share of its
-bar a slide shades, every one a string), the KEYS of the fields used as swimlane, include
-flag and extras (with the extras' labels), the tasks the selection left out by Unique ID and
-kind, and on Compare the pair's driving-slack state. Such a list is NEVER read back through the
-parser: its rows are a schedule's, which the parser's heuristics misread (G29), so a POSITIONAL
-reader rebuilds the document and refuses, by name, a row it cannot read. Its sentences come from
-the one function that wrote them (``web.lodestar_schedule.schedule_sentences``), which the caller
-hands in: this module is below the web layer and imports none of it.
+bar a slide shades, every one a string), the PIECES a split task was worked in and the flagged
+summary a task stands under (LODESTAR 2.9, each only where there is one), the KEYS of the fields
+used as swimlane, include flag and extras (with the extras' labels), the tasks the selection left
+out by Unique ID and kind, and on Compare the pair's driving-slack state. Such a list is NEVER read
+back through the parser: its rows are a schedule's, which the parser's heuristics misread (G29), so
+a POSITIONAL reader rebuilds the document and refuses, by name, a row it cannot read. Its sentences
+come from the one function that wrote them (``web.lodestar_schedule.schedule_sentences``), which the
+caller hands in: this module is below the web layer and imports none of it.
 
 Nothing here draws or decides: :func:`build_payload` reads a session, :func:`restore_payload`
 writes one (through the parsers), and the two JSON helpers are the one wire form. Std-lib only,
@@ -119,18 +120,35 @@ from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADD
 #: drops it without a word (run on the released archive), and refuses format 7 by name. Every rule
 #: of an extended record is one rule for both numbers (:func:`is_extended`), and one function
 #: decides which number a record is, once every key is in it (:func:`extend_record`).
+#:
+#: FORMAT 8 (LODESTAR 2.9) is an extended record one of whose schedules holds a SPLIT task: that
+#: list carries ``pieces``, the dates its split tasks were worked between
+#: (``[[row, Unique ID, [[start, finish], …]], …]``, every value a string). It is written whenever
+#: ANY selected task of ANY list has pieces — outside the date window, in any schedule of a
+#: Timeline, in Compare's PRIOR — because 2.8.1, handed the key under a smaller number, drops it
+#: and draws the bar solid across the stop (run on the released archive); 2.8.1 refuses 8 by
+#: name. It may carry what a 6 and a 7 carry. A list's ``parents`` (``[[row, Unique ID, Unique ID
+#: of the flagged summary over it], …]``, only where there is one) raises NO number: it only
+#: orders a slide, 2.8.1 drops it and draws its own order, and nothing false is drawn. Nor does its
+#: ``unread`` (``[Unique ID, …]``, R-A193-24): the selected tasks whose work records could not be
+#: read, so that the page names their bars after a restore. 2.8.1 drops it, as it names none.
 FORMAT = 2
 SCHEDULE_FORMAT = 4
 PARTS_FORMAT = 5
 EXTENDED_FORMAT = 6
 OPTIONS_FORMAT = 7
-FORMATS = (1, 2, 4, 5, 6, 7)
+PIECES_FORMAT = 8
+FORMATS = (1, 2, 4, 5, 6, 7, 8)
 #: The formats of an EXTENDED record: a base record plus the keys of :func:`extended`.
-EXTENDED_FORMATS = (EXTENDED_FORMAT, OPTIONS_FORMAT)
-#: The formats an extended record's ``base`` may name: every format but the extended two.
+EXTENDED_FORMATS = (EXTENDED_FORMAT, OPTIONS_FORMAT, PIECES_FORMAT)
+#: The formats an extended record's ``base`` may name: every format but the extended ones.
 BASE_FORMATS = (1, 2, 4, 5)
 #: The most swimlane colours one record carries — far past any slide (each is one swimlane drawn).
 MAX_COLOURS = 1000
+#: The most pieces of work ONE record carries, over all its lists (R-A193-5): far past any real
+#: schedule (242 in the largest file measured, 8 on one task), and what bounds what a hand-made
+#: record can ask the painters for. Held at export too (:func:`export_refusal`).
+MAX_PIECES = 5_000
 #: The formats that carry a list derived from a schedule.
 SCHEDULE_FORMATS = (SCHEDULE_FORMAT, PARTS_FORMAT)
 #: The most schedules one Timeline draws from (lead ruling A188), and the record's slot of each,
@@ -149,6 +167,11 @@ LIST_WIDTH = 6
 #: done part travels for every drawn task of BOTH documents that carries one, PRIOR's included
 #: (no Compare slide shades a PRIOR bar): a fraction of the task's span, which with the row's
 #: dates carries its finished point to about a day — a stored field the analyst did not select.
+#: ...and so do, since LODESTAR 2.9, for every SELECTED split task of every list, drawn or outside
+#: the window, PRIOR's included: the DATES its work started and stopped between (``pieces``) — never
+#: a time of day, a name or a task left out — and the Unique ID of the flagged summary a selected
+#: task stands under (``parents``: a selected task's own, already in the rows), and WHICH selected
+#: tasks' work records could not be read (``unread``: Unique IDs, already in the rows; never why).
 VALUES_WIDTH = 12
 VALUES_HEADERS = (
     "Row",
@@ -201,6 +224,21 @@ RISKS_SHEET = "Risks (restore)"
 HAND_SHEET = "Hand items (restore)"
 HAND_HEADERS = ("Key", "Swimlane", "Item", "Type", "Start", "Finish", "Added by hand")
 HAND_MARK_SETTING = "added-by-hand mark"
+#: Where a split task's work started and stopped (LODESTAR 2.9, format 8): one line a piece, each
+#: numbered among its task's ("2 of 4"), so a line deleted, doubled or moved is seen; and the
+#: flagged summary over a task, one line a task. Each sheet only when the record has such lines,
+#: and beside each a count per list among the settings (``"list split tasks"``), so a task's lines
+#: deleted whole are seen too (:func:`check_sheets`).
+PIECES_SHEET = "Work pieces (restore)"
+PIECES_HEADERS = ("List", "Row", "Unique ID", "Piece", "Piece start", "Piece finish")
+SPLIT_SETTING = "split tasks"
+PARENTS_SHEET = "Summaries (restore)"
+PARENTS_HEADERS = ("List", "Row", "Unique ID", "Under Unique ID")
+PARENTS_SETTING = "tasks under a summary"
+#: ...and the tasks whose work records could not be read, one line a task, counted the same way.
+UNREAD_SHEET = "Work not read (restore)"
+UNREAD_HEADERS = ("List", "Unique ID")
+UNREAD_SETTING = "tasks whose work could not be read"
 #: Compare's "Pushed by / Why" switch among the settings (LODESTAR 2.8.1, format 7): the switch,
 #: never the traced answer — a restored Compare holds no schedule to trace.
 PUSH_SETTING = "pushed by / why"
@@ -327,14 +365,14 @@ def is_extended(rec: Mapping[str, Any]) -> bool:
 
 
 def base_format(rec: Mapping[str, Any]) -> Any:
-    """The format of a record's LISTS: its ``base`` in an extended record (format 6 or 7), else its
+    """The format of a record's LISTS: its ``base`` in an extended record (6, 7 or 8), else its
     format — what every rule about the lists (a schedule's, a Timeline of several) is decided
     by. Read as written: :func:`check_format` judges it."""
     return rec.get("base") if is_extended(rec) else rec.get("format")
 
 
-#: The keys only an EXTENDED record carries — LODESTAR 2.8's, in formats 6 and 7, and 2.8.1's, in
-#: format 7 alone: refused on any other format.
+#: The keys only an EXTENDED record carries — LODESTAR 2.8's, in formats 6 to 8, and 2.8.1's, in
+#: formats 7 and 8: refused on any other format. (2.9's is a list's own key: :func:`pieced`.)
 EXTENDED_KEYS = ("colours", "manual", "manual_mark")
 OPTIONS_KEYS = ("backgrounds", "push")
 
@@ -352,12 +390,66 @@ def options(rec: Mapping[str, Any]) -> bool:
     return bool(rec.get("backgrounds")) or bool(rec.get("push"))
 
 
+def _lists_of(rec: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
+    """A record's lists as ``(slot, list)`` — those that ARE one, the slot cut to 20 characters."""
+    lists = rec.get("lists")
+    items = lists.items() if isinstance(lists, dict) else ()
+    return [(str(slot)[:20], item) for slot, item in items if isinstance(item, dict)]
+
+
+def pieced(rec: Mapping[str, Any]) -> bool:
+    """Whether a record carries what only format 8 carries (LODESTAR 2.9): a list with the pieces
+    of a split task. :func:`extended`'s and :func:`options`' sibling."""
+    return any(bool(item.get("pieces")) for _slot, item in _lists_of(rec))
+
+
+def pieces_in(rec: Mapping[str, Any]) -> int:
+    """How many pieces of work a record carries, over all its lists — whatever else is wrong with
+    them (:func:`_pieces_of` judges each)."""
+    return sum(
+        len(entry[2])
+        for _slot, item in _lists_of(rec)
+        if isinstance(item.get("pieces"), list)
+        for entry in item["pieces"]
+        if isinstance(entry, list) and len(entry) == 3 and isinstance(entry[2], list)
+    )
+
+
 def _check_carries(rec: Mapping[str, Any], number: int) -> None:
     """Refuse an extended record of format ``number`` that carries nothing only it carries."""
-    if not (options(rec) if number == OPTIONS_FORMAT else extended(rec)):
+    only = {EXTENDED_FORMAT: extended, OPTIONS_FORMAT: options, PIECES_FORMAT: pieced}
+    if not only[number](rec):
         raise PayloadError(
             f"the record is format {number} but carries nothing only format {number} carries"
         )
+
+
+def _check_pieces(rec: Mapping[str, Any]) -> None:
+    """The rules of ``pieces``, ``parents`` and ``unread`` that need the WHOLE record, asked at the
+    record's own door and again by the restore: each only on a list derived from a schedule,
+    ``pieces`` only in format 8, no 8 without them, at most :data:`MAX_PIECES`. What one list's say
+    of its own rows is the positional reader's (:func:`_pieces_of`, :func:`_parents_of`,
+    :func:`_unread_of`)."""
+    for slot, item in _lists_of(rec):
+        for key, what in (
+            ("pieces", "where work stopped"),
+            ("parents", "its tasks' summaries"),
+            ("unread", "tasks whose work could not be read"),
+        ):
+            if key in item and item.get("derived") != DERIVED:
+                raise PayloadError(
+                    f"the record's {slot} slot carries {what}, but its list was not derived from a "
+                    "schedule"
+                )
+        if "pieces" in item and rec.get("format") != PIECES_FORMAT:
+            raise PayloadError(
+                f"the record is format {_format_named(rec.get('format'))} but carries where work "
+                f"stopped, which only format {PIECES_FORMAT} carries"
+            )
+    if rec.get("format") == PIECES_FORMAT:
+        _check_carries(rec, PIECES_FORMAT)
+        if pieces_in(rec) > MAX_PIECES:
+            raise PayloadError(f"the record carries more than {MAX_PIECES:,} pieces of work")
 
 
 def _check_push_pair(rec: Mapping[str, Any]) -> None:
@@ -373,12 +465,15 @@ def _check_push_pair(rec: Mapping[str, Any]) -> None:
 
 def extend_record(rec: dict[str, Any], base: int) -> dict[str, Any]:
     """``rec``, a record of format ``base`` with every key it will carry already in it, given its
-    format: :data:`OPTIONS_FORMAT` when it holds one of :data:`OPTIONS_KEYS`, else
+    format: :data:`PIECES_FORMAT` when a list of it holds a split task's pieces, else
+    :data:`OPTIONS_FORMAT` when it holds one of :data:`OPTIONS_KEYS`, else
     :data:`EXTENDED_FORMAT` when it holds one of :data:`EXTENDED_KEYS` — ``base`` named beside
-    either — else ``base``, untouched. THE ONE PLACE the number is decided, shared by
+    any of them — else ``base``, untouched. THE ONE PLACE the number is decided, shared by
     :func:`build_payload` and the deck's Title (``web.onepager_actions``), and decided LAST: a
     number set key by key is the last key's, and a background under a 6 is one 2.8.0 drops."""
-    if any(k in rec for k in OPTIONS_KEYS):
+    if pieced(rec):
+        rec.update({"format": PIECES_FORMAT, "base": base})
+    elif any(k in rec for k in OPTIONS_KEYS):
         rec.update({"format": OPTIONS_FORMAT, "base": base})
     elif any(k in rec for k in EXTENDED_KEYS):
         rec.update({"format": EXTENDED_FORMAT, "base": base})
@@ -632,22 +727,24 @@ def check_format(rec: Mapping[str, Any]) -> None:
     list derived from a schedule, and a list that says it was derived from one is format 4's
     alone; a derivation this program does not know is refused too. Never repaired.
 
-    An extended record (format 6, LODESTAR 2.8; format 7, 2.8.1 — :func:`is_extended`) names its
-    lists' format as its ``base`` — one of :data:`BASE_FORMATS` — carries something only its own
-    format carries (:func:`extended`; :func:`options`), well formed (:func:`colours_of`,
-    :func:`hand_of`, :func:`grounds_of`, :func:`push_of`), and is then held to every rule of its
-    base; a record of any other format that carries one of those keys is refused, and so is a
-    format-6 record that carries one of format 7's."""
+    An extended record (format 6, LODESTAR 2.8; format 7, 2.8.1; format 8, 2.9 —
+    :func:`is_extended`) names its lists' format as its ``base`` — one of :data:`BASE_FORMATS` —
+    carries something only its own format carries (:func:`extended`; :func:`options`;
+    :func:`pieced`), well formed (:func:`colours_of`, :func:`hand_of`, :func:`grounds_of`,
+    :func:`push_of`, :func:`_check_pieces`), and is then held to every rule of its base; a record
+    of any other format that carries one of those keys is refused, and so is a format-6 record that
+    carries one of format 7's, and any but an 8 that carries pieces."""
     got = rec.get("format")
     check_format_read(got)
-    if got != OPTIONS_FORMAT:
+    if got not in (OPTIONS_FORMAT, PIECES_FORMAT):
         for key, what in (
             ("backgrounds", "swimlane backgrounds"),
             ("push", "the “Pushed by / Why” switch"),
         ):
             if key in rec:
                 raise PayloadError(
-                    f"the record is format {got!r} but carries {what}, which only format 7 carries"
+                    f"the record is format {got!r} but carries {what}, which only formats 7 and 8 "
+                    "carry"
                 )
     if is_extended(rec):
         got = rec.get("base")
@@ -663,26 +760,22 @@ def check_format(rec: Mapping[str, Any]) -> None:
         _check_carries(rec, number)
     elif "colours" in rec:
         raise PayloadError(
-            f"the record is format {got!r} but carries swimlane colours, which only formats 6 and "
-            "7 carry"
+            f"the record is format {got!r} but carries swimlane colours, which only formats 6, 7 "
+            "and 8 carry"
         )
     elif "manual" in rec or "manual_mark" in rec:
         raise PayloadError(
-            f"the record is format {got!r} but carries items added by hand, which only formats 6 "
-            "and 7 carry"
+            f"the record is format {got!r} but carries items added by hand, which only formats 6, "
+            "7 and 8 carry"
         )
-    lists = rec.get("lists")
-    items = (
-        [(str(slot)[:20], item) for slot, item in lists.items() if isinstance(item, dict)]
-        if isinstance(lists, dict)
-        else []
-    )
+    items = _lists_of(rec)
     for slot, item in items:
         if "derived" in item and item["derived"] != DERIVED:
             raise PayloadError(
                 f"the record's {slot} slot names a derivation this program does not know"
             )
     derived = [slot for slot, item in items if "derived" in item]
+    _check_pieces(rec)
     _check_push_pair(rec)
     if got == SCHEDULE_FORMAT and not derived:
         raise PayloadError(
@@ -745,7 +838,39 @@ def _list_record(doc: OnePagerDoc) -> dict[str, Any]:
         rec["extras"] = [[key, label] for key, label in doc.extra_fields]
         rec["values"] = [_values_row(it, keys) for it in doc.items]
         rec["left_out"] = [[uid, kind] for uid, kind in doc.left_out]
+        # LODESTAR 2.9: each only where a task has one — else the record is 2.8.1's, byte for byte
+        found: tuple[tuple[str, Sequence[Any]], ...] = (
+            ("pieces", _pieces_record(doc)),
+            ("parents", _parents_record(doc)),
+            ("unread", _unread_record(doc)),
+        )
+        for key, entries in found:
+            if entries:
+                rec[key] = entries
     return rec
+
+
+def _pieces_record(doc: OnePagerDoc) -> list[list[Any]]:
+    """``[[row, Unique ID, [[start, finish], …]], …]`` of every task of a schedule's list that
+    has pieces, in row order: strings, each date ``yyyy-mm-dd``."""
+    return [
+        [str(it.row), it.uid, [[a.isoformat(), b.isoformat()] for a, b in it.pieces]]
+        for it in doc.items
+        if it.pieces
+    ]
+
+
+def _parents_record(doc: OnePagerDoc) -> list[list[Any]]:
+    """``[[row, Unique ID, Unique ID of the flagged summary over it], …]`` of every task of a
+    schedule's list that stands under one (``OnePagerItem.parent``), in row order."""
+    return [[str(it.row), it.uid, it.parent] for it in doc.items if it.parent]
+
+
+def _unread_record(doc: OnePagerDoc) -> list[str]:
+    """``[Unique ID, …]`` of every task of a schedule's list whose work records could not be read
+    (``OnePagerDoc.unread``), in row order: the ID alone, never the reason."""
+    held = set(doc.unread)
+    return [it.uid for it in doc.items if it.uid in held]
 
 
 def _values_row(item: OnePagerItem, keys: Sequence[str]) -> list[str]:
@@ -1031,12 +1156,19 @@ def payload_bytes(payload: Mapping[str, Any]) -> bytes:
 
 def export_refusal(payload: Mapping[str, Any], raw: bytes | None = None) -> str:
     """``""`` when ``payload`` may leave in an export; else the sentence refusing it — a schedule's
-    record (format 4) larger than :data:`MAX_PAYLOAD_BYTES`, which every reader refuses, is never
-    written to be refused later (G24): every export of it says so instead. ``raw`` is the record's
-    bytes when the caller has them. An Excel list's record is not held to it here (its exports
-    are the released program's bytes, B0's pins)."""
+    record (format 4) larger than :data:`MAX_PAYLOAD_BYTES`, or with more pieces of work than
+    :data:`MAX_PIECES`, which every reader refuses, is never written to be refused later (G24):
+    every export of it says so instead. ``raw`` is the record's bytes when the caller has them. An
+    Excel list's record is not held to it here (its exports are the released program's bytes, B0's
+    pins)."""
     if base_format(payload[ROOT]) not in SCHEDULE_FORMATS:
         return ""
+    pieces = pieces_in(payload[ROOT])
+    if pieces > MAX_PIECES:
+        return (
+            f"the slide's split tasks were worked in {pieces:,} pieces, more than the "
+            f"{MAX_PIECES:,} a record may carry — draw fewer tasks to export it"
+        )
     size = len(payload_bytes(payload) if raw is None else raw)
     if size <= MAX_PAYLOAD_BYTES:
         return ""
@@ -1179,11 +1311,23 @@ def schedule_from_record(
     left_out = _left_out_of(item.get("left_out"), where, drawn)
     state = _state_of(item, slot, page, drawn)
     values = _values_of(item.get("values"), slot, base, extras, state)
+    pieces = _pieces_of(item["pieces"], slot, base, values) if "pieces" in item else {}
+    parents = _parents_of(item["parents"], slot, base) if "parents" in item else {}
+    unread = _unread_of(item["unread"], slot, base, values, pieces) if "unread" in item else ()
     items: list[OnePagerItem] = []
     for it in base:
         percent, shape, shown, days, part = values[it.row]
         items.append(
-            replace(it, percent=percent, shape=shape, extras=shown, slack_days=days, done_part=part)
+            replace(
+                it,
+                percent=percent,
+                shape=shape,
+                extras=shown,
+                slack_days=days,
+                done_part=part,
+                parent=parents.get(it.row, ""),
+                pieces=pieces.get(it.row, ()),
+            )
         )
     raw_status = item.get("status_date")
     status_date = None
@@ -1217,6 +1361,7 @@ def schedule_from_record(
         mapping=mapping,
         slack=state,
         status_date=status_date,
+        unread=unread,
     )
 
 
@@ -1473,6 +1618,127 @@ def _values_of(
     return got
 
 
+def _of_rows(
+    value: object, slot: str, base: Sequence[OnePagerItem], what: str
+) -> list[tuple[OnePagerItem, Any]]:
+    """The entries ``[row, Unique ID, …]`` a schedule's list carries of SOME of its rows
+    (``pieces``, ``parents``), each as ``(its row's item, what it says)`` — one at most a row,
+    naming that row's Unique ID, and never an empty list, which no export writes. ``what`` names
+    one entry in a refusal; nothing of the record is repeated but a row's number."""
+    where = f"the record's {slot} schedule"
+    if not isinstance(value, list) or not value:
+        raise PayloadError(f"{where} holds an empty list where a {what} should be")
+    rows = {str(it.row): it for it in base}
+    out: list[tuple[OnePagerItem, Any]] = []
+    seen: set[str] = set()
+    for entry in value:
+        if not (
+            isinstance(entry, list)
+            and len(entry) == 3
+            and isinstance(entry[0], str)
+            and isinstance(entry[1], str)
+        ):
+            raise PayloadError(f"{where} carries a {what} that is not one an export writes")
+        it = rows.get(entry[0])
+        if it is None:
+            raise PayloadError(f"a {what} of {where} names no row of its list")
+        if entry[0] in seen:
+            raise PayloadError(f"row {it.row} of {where} is a {what} twice")
+        seen.add(entry[0])
+        if entry[1] != it.uid:
+            raise PayloadError(
+                f"the {what} at row {it.row} of {where} carries another Unique ID than the row"
+            )
+        out.append((it, entry[2]))
+    return out
+
+
+def _pieces_of(
+    value: object, slot: str, base: Sequence[OnePagerItem], values: Mapping[int, tuple[Any, ...]]
+) -> dict[int, tuple[tuple[dt.date, dt.date], ...]]:
+    """Each split task's pieces, by its row (LODESTAR 2.9, format 8), refused by name unless they
+    are what the derivation writes: two or more, each ``[start, finish]`` two strings
+    ``yyyy-mm-dd``, in order (two may touch on one date), inside the row's dates, the first
+    starting and the last finishing with the row — and never a milestone's. ``values`` are the
+    rows' own (:func:`_values_of`), for the shape."""
+    out: dict[int, tuple[tuple[dt.date, dt.date], ...]] = {}
+    for it, runs in _of_rows(value, slot, base, "split task"):
+        said = f"the pieces of row {it.row} of the record's {slot} schedule"
+        if values[it.row][1] == "milestone":
+            raise PayloadError(f"{said} stand on a milestone")
+        if not isinstance(runs, list) or len(runs) < 2:
+            raise PayloadError(f"{said} are fewer than two")
+        dates: list[dt.date] = []
+        for run in runs:
+            ends = run if isinstance(run, list) and len(run) == 2 else [None]
+            read = [_iso(end) if isinstance(end, str) else None for end in ends]
+            for day in read:
+                if day is None:
+                    raise PayloadError(f"{said} carry a date that is not yyyy-mm-dd")
+                dates.append(day)
+        if min(dates) < it.start or max(dates) > it.finish:
+            raise PayloadError(f"{said} are outside the row's dates")
+        if dates != sorted(dates):
+            raise PayloadError(f"{said} are out of order")
+        if dates[0] != it.start or dates[-1] != it.finish:
+            raise PayloadError(f"{said} do not start and finish with the row")
+        out[it.row] = tuple(zip(dates[::2], dates[1::2], strict=True))
+    return out
+
+
+def _parents_of(value: object, slot: str, base: Sequence[OnePagerItem]) -> dict[int, str]:
+    """The Unique ID of the flagged summary over each task that has one, by its row (LODESTAR 2.9,
+    ``OnePagerItem.parent``): a task on an EARLIER row of the same list — a schedule's rows are in
+    file order, where a summary comes before its own tasks — so no task stands under itself and no
+    two under each other."""
+    first: dict[str, int] = {}
+    for it in base:
+        first.setdefault(it.uid, it.row)
+    out: dict[int, str] = {}
+    for it, over in _of_rows(value, slot, base, "task under a summary"):
+        if not isinstance(over, str) or first.get(over, it.row) >= it.row:
+            raise PayloadError(
+                f"row {it.row} of the record's {slot} schedule stands under a summary that is no "
+                "task above it"
+            )
+        out[it.row] = over
+    return out
+
+
+def _unread_of(
+    value: object,
+    slot: str,
+    base: Sequence[OnePagerItem],
+    values: Mapping[int, tuple[Any, ...]],
+    pieces: Mapping[int, Any],
+) -> tuple[str, ...]:
+    """The tasks of a schedule's list whose work records could not be read (LODESTAR 2.9,
+    ``OnePagerDoc.unread``), in row order, refused by name unless they are what the derivation
+    writes: one or more Unique IDs, each a string, a row's of this list and there once — and never
+    a milestone's, nor a task's that has pieces or a done part, which are known only of work that
+    WAS read. ``values`` are the rows' own (:func:`_values_of`), ``pieces`` the list's
+    (:func:`_pieces_of`)."""
+    where = f"the record's {slot} schedule"
+    what = "a task whose work could not be read"
+    if not isinstance(value, list) or not value:
+        raise PayloadError(f"{where} holds an empty list where {what} should be")
+    rows = {it.uid: it.row for it in base}
+    seen: set[str] = set()
+    for uid in value:
+        if not isinstance(uid, str) or uid not in rows:
+            raise PayloadError(f"{where} names {what} that is no row of its list")
+        row = rows[uid]
+        if uid in seen:
+            raise PayloadError(f"row {row} of {where} is {what} twice")
+        seen.add(uid)
+        _percent, shape, _shown, _days, part = values[row]
+        if shape == "milestone" or part is not None or row in pieces:
+            raise PayloadError(
+                f"row {row} of {where} is {what}, but it is a milestone or carries work that was"
+            )
+    return tuple(it.uid for it in base if it.uid in seen)
+
+
 def links_from_record(
     records: Sequence[Mapping[str, Any]],
     idents: Mapping[str, tuple[str, ...]],
@@ -1519,7 +1785,9 @@ def list_labels(doc: OnePagerDoc) -> dict[str, str]:
 def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
     """The record as sheets appended to the Excel export: a settings sheet, one sheet per list
     (its rows at their Excel row numbers — droppable as a list in its own right), the links by
-    identity, the risk register's rows."""
+    identity, the risk register's rows, the hand items, and since LODESTAR 2.9 where the work of
+    split tasks stopped, the summary over each task that has one and the tasks whose work could
+    not be read."""
     rec = payload[ROOT]
     settings: list[tuple[Cell, ...]] = [
         ("format", rec["format"]),
@@ -1607,11 +1875,34 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
                 ),
             )
         )
+    lists = rec["lists"].items()
+    pieces = tuple(
+        (slot, row, uid, f"{n} of {len(runs)}", start, finish)
+        for slot, item in lists
+        for row, uid, runs in item.get("pieces", ())
+        for n, (start, finish) in enumerate(runs, start=1)
+    )
+    if pieces:
+        tables.append(Table(PIECES_SHEET, PIECES_HEADERS, pieces))
+    parents = tuple((slot, *entry) for slot, item in lists for entry in item.get("parents", ()))
+    if parents:
+        tables.append(Table(PARENTS_SHEET, PARENTS_HEADERS, parents))
+    unread = tuple((slot, uid) for slot, item in lists for uid in item.get("unread", ()))
+    if unread:
+        tables.append(Table(UNREAD_SHEET, UNREAD_HEADERS, unread))
     return tables
 
 
 #: How a switch reads in the settings sheet, and back.
 _SWITCH = {True: "on", False: "off"}
+
+
+#: The list keys with a sheet of their own, and the setting that counts a list's entries in it.
+_COUNTED = (
+    ("pieces", SPLIT_SETTING),
+    ("parents", PARENTS_SETTING),
+    ("unread", UNREAD_SETTING),
+)
 
 
 def _schedule_settings(slot: str, item: Mapping[str, Any]) -> list[tuple[Cell, ...]]:
@@ -1632,6 +1923,9 @@ def _schedule_settings(slot: str, item: Mapping[str, Any]) -> list[tuple[Cell, .
         rows.append((f"{slot} extra {n} label", label))
     for n, (uid, kind) in enumerate(item["left_out"], start=1):
         rows.append((f"{slot} left out {n}", f"{uid} {kind}"))
+    for key, setting in _COUNTED:  # how many lines' worth stand in the sheet of their own
+        if item.get(key):
+            rows.append((f"{slot} {setting}", str(len(item[key]))))
     state = item.get("slack")
     if state is not None:
         target = state["target"]
@@ -1672,6 +1966,92 @@ def _rows_table(title: str, rows: Sequence[Sequence[Any]]) -> Table:
     return Table(title, header, body)
 
 
+def _settings_of(sheets: Mapping[str, Sequence[tuple[int, Sequence[str]]]]) -> dict[str, str]:
+    """An export workbook's settings sheet as ``{setting: value}``, or :class:`PayloadError` when
+    the workbook carries none."""
+    settings_rows = sheets.get(SETTINGS_SHEET)
+    if settings_rows is None:
+        raise PayloadError("the workbook carries no LODESTAR settings sheet")
+    settings: dict[str, str] = {}
+    for _n, cells in settings_rows:
+        if len(cells) >= 2 and cells[0] and cells[0] != "Setting":
+            settings[cells[0]] = cells[1]
+    return settings
+
+
+def _lines(
+    sheets: Mapping[str, Sequence[tuple[int, Sequence[str]]]], name: str, width: int
+) -> list[list[str]]:
+    """The lines under a restore sheet's header, each padded to ``width`` (or as wide as it is)."""
+    return [
+        [*cells, *[""] * (width - len(cells))]
+        for n, cells in _sheet_rows(sheets.get(name, ()))
+        if n != 1
+    ]
+
+
+def _entries_from_sheets(
+    sheets: Mapping[str, Sequence[tuple[int, Sequence[str]]]],
+) -> dict[str, dict[str, list[Any]]]:
+    """The three sheets of LODESTAR 2.9 back to the record's entries, ``{key: {list: entries}}``,
+    each sheet read once: consecutive lines of one row and Unique ID in :data:`PIECES_SHEET` are
+    one task's pieces. Every cell as it is — the positional reader judges it."""
+    pieces: dict[str, list[list[Any]]] = {}
+    for name, row, uid, _nth, start, finish, *_more in _lines(sheets, PIECES_SHEET, 6):
+        tasks = pieces.setdefault(name, [])
+        if not tasks or tasks[-1][:2] != [row, uid]:
+            tasks.append([row, uid, []])
+        tasks[-1][2].append([start, finish])
+    parents: dict[str, list[list[Any]]] = {}
+    for name, *entry in _lines(sheets, PARENTS_SHEET, 4):
+        parents.setdefault(name, []).append(entry[:3])
+    unread: dict[str, list[str]] = {}
+    for name, uid, *_more in _lines(sheets, UNREAD_SHEET, 2):
+        unread.setdefault(name, []).append(uid)
+    return {"pieces": pieces, "parents": parents, "unread": unread}
+
+
+def check_sheets(
+    sheets: Mapping[str, Sequence[tuple[int, Sequence[str]]]], rec: Mapping[str, Any]
+) -> None:
+    """Refuse — by name — an export workbook whose :data:`PIECES_SHEET`, :data:`PARENTS_SHEET`
+    or :data:`UNREAD_SHEET` is not the one LODESTAR wrote: a line naming no list of the record, a
+    split task's lines not numbered 1 to N in order (one deleted, doubled or moved), or another
+    number of tasks than the settings sheet counts (a task's lines deleted whole). A stop lost in
+    silence would come back as a solid bar. Asked by the restore alone, after
+    :func:`check_format`: a list slot only recognises an export (:func:`payload_from_sheets`
+    refuses none of this)."""
+    settings = _settings_of(sheets)
+    lists = dict(_lists_of(rec))
+    for sheet, key, setting in (
+        (PIECES_SHEET, "pieces", SPLIT_SETTING),
+        (PARENTS_SHEET, "parents", PARENTS_SETTING),
+        (UNREAD_SHEET, "unread", UNREAD_SETTING),
+    ):
+        if any(cells[0] not in lists for cells in _lines(sheets, sheet, 1)):
+            raise PayloadError(f"a line of the workbook's “{sheet}” sheet names no list of it")
+        for slot, item in lists.items():
+            found = len(item.get(key, ()))
+            if settings.get(f"{slot} {setting}", "0") != str(found):
+                raise PayloadError(
+                    f"the workbook's “{sheet}” sheet does not hold the {setting} its settings "
+                    f"count for the record's {slot} schedule"
+                )
+    lines = _lines(sheets, PIECES_SHEET, 6)
+    numbers = [cells[3] for cells in lines]
+    wanted = [
+        f"{n} of {len(runs)}"
+        for slot in dict.fromkeys(cells[0] for cells in lines)
+        for _row, _uid, runs in lists[slot]["pieces"]
+        for n in range(1, len(runs) + 1)
+    ]
+    if numbers != wanted:
+        raise PayloadError(
+            f"the pieces in the workbook's “{PIECES_SHEET}” sheet are not numbered as LODESTAR "
+            "writes them — a line was deleted, added or moved"
+        )
+
+
 def payload_from_sheets(
     sheets: Mapping[str, Sequence[tuple[int, Sequence[str]]]],
 ) -> dict[str, Any]:
@@ -1684,13 +2064,7 @@ def payload_from_sheets(
     on as it is, for :func:`check_format` to refuse by its sentence (G45 b). A schedule's list
     (format 4) is turned back into its record's shapes where its text is well formed and passed on
     as text where it is not — the positional reader refuses that by name."""
-    settings_rows = sheets.get(SETTINGS_SHEET)
-    if settings_rows is None:
-        raise PayloadError("the workbook carries no LODESTAR settings sheet")
-    settings: dict[str, str] = {}
-    for _n, cells in settings_rows:
-        if len(cells) >= 2 and cells[0] and cells[0] != "Setting":
-            settings[cells[0]] = cells[1]
+    settings = _settings_of(sheets)
     try:
         number = float(settings.get("format", ""))
     except ValueError as exc:
@@ -1703,6 +2077,7 @@ def payload_from_sheets(
         raise PayloadError("the settings sheet names no page")
     window_text = settings.get("window", "")
     window = window_text.split(" to ", 1) if " to " in window_text else None
+    entries = _entries_from_sheets(sheets)
     lists: dict[str, Any] = {}
     for slot, sheet_name in LIST_SHEETS.items():
         if sheet_name not in sheets:
@@ -1715,6 +2090,9 @@ def payload_from_sheets(
         }
         if settings.get(f"{slot} derived"):
             lists[slot].update(_schedule_from_sheets(settings, sheets, slot))
+        for key, by_list in entries.items():  # LODESTAR 2.9, only where it has one
+            if slot in by_list:
+                lists[slot][key] = by_list[slot]
     links: list[dict[str, Any]] = []
     for _n, cells in sheets.get(LINKS_SHEET, ()):
         c = list(cells) + [""] * 13
@@ -1960,6 +2338,7 @@ def restore_payload(
     rec = payload[ROOT]
     page = str(rec["page"])
     compare = page == "compare"
+    _check_pieces(rec)  # asked here too: not every caller came through :func:`check_format`
     lists = {
         slot: schedule_from_record(item, str(slot), page, schedule_sentences)
         if item.get("derived")
@@ -2023,9 +2402,9 @@ def restore_payload(
     # ...and the backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1, format 7)
     grounds = grounds_of(rec) if is_extended(rec) else {}
     push = push_of(rec) if is_extended(rec) else False
-    if rec.get("format") == OPTIONS_FORMAT:
+    if rec.get("format") in (OPTIONS_FORMAT, PIECES_FORMAT):
         # a deck's Title makes a 7 too: held to the record's own two rules of one (F6)
-        _check_carries(rec, OPTIONS_FORMAT)
+        _check_carries(rec, int(rec["format"]))
         _check_push_pair(rec)
     risks = rec.get("risks")
     read_risks = bool(risks) and risks_reader is not None

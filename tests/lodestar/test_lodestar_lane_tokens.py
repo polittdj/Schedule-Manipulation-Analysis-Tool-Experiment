@@ -311,14 +311,14 @@ def test_every_view_has_the_ruled_grey_and_a_bar_on_it_is_seen() -> None:
         assert max(abs(a - b) for a, b in zip(got[:3], want[:3], strict=True)) < 1, (view, got)
         assert _colour(_value("--lane-ground-grey", chain))[3] < 0.2, view
         assert ratio(_colour(_value("--text-muted", chain)), got) >= AA, view
-        # the hairline under White is told from the slide's ground, more than the plain divider is
+        # the line between two swimlanes is seen on the slide's ground (lead note: 1.5:1 and more
+        # than the page's own faint divider until LODESTAR 2.9, which took that divider away)
         ground = _colour(_value("--bg-panel", chain))
         rule = _over(_colour(_value("--lane-divider", chain)), ground)
-        plain = _over(_colour(_value("--border-subtle", chain)), ground)
-        assert ratio(rule, ground) >= 1.5 and ratio(rule, ground) > ratio(plain, ground), view
+        assert ratio(rule, ground) >= AA, view
         if view in EXACT:
             assert _hex(got) == "#" + pptx.LANE_GROUND["Grey"] and _hex(ground) == "#FFFFFF"
-            assert _value("--lane-divider", chain) == "#" + pptx._LINE
+            assert _value("--lane-divider", chain) == "#" + pptx.LANE_DIVIDER == "#5B6675"
     assert pptx.LANE_GROUND == {"White": "FFFFFF", "Grey": "E2E2E2"}
     assert unseen_on_grey(views) == {"lodestar:bright-5", "lodestar:print-5"}
 

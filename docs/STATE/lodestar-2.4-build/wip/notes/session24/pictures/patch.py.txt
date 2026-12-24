@@ -1,0 +1,557 @@
+from pathlib import Path
+import shutil
+S=Path('/tmp/claude-0/s/111675134855/scratchpad'); B=S/'base/src/schedule_forensics'; M=S/'mock/src/schedule_forensics'
+def patch(rel, subs):
+    t=(B/rel).read_text(encoding='utf-8')
+    for s in subs:
+        old,new=s[0],s[1]; n=s[2] if len(s)>2 else 1
+        assert t.count(old)==n,(rel,t.count(old),old[:90])
+        t=t.replace(old,new)
+    (M/rel).write_text(t,encoding='utf-8')
+
+SPLIT='''
+# ── MOCK 2.9.0: a split task's pieces ──
+PIECE_MIN = 1.5
+SPLIT_LEGEND = "Dotted: work stopped"
+
+
+@dataclass(frozen=True)
+class SplitX:
+    """``true`` pieces and ``gaps`` at their dates; ``drawn`` pieces after the 1.5-pt minimum;
+    ``drawn_gaps`` what the widening left; ``dates`` the kept pieces' dates."""
+
+    true: list[tuple[float, float]]
+    gaps: list[tuple[float, float]]
+    drawn: list[tuple[float, float]]
+    drawn_gaps: list[tuple[float, float]]
+    dates: list[tuple[dt.date, dt.date]]
+
+
+def split_x(pieces: Any, bar: tuple[float, float], x_at: Callable[[dt.date], float]) -> SplitX | None:
+    """The pieces inside ``bar`` (the bar as drawn, a window's cut included)."""
+    if len(pieces) < 2:
+        return None
+    lo, hi = bar
+    xs = [[x_at(a), x_at(b)] for a, b in pieces]
+    if lo <= xs[0][0] + 1e-6:
+        xs[0][0] = lo
+    if hi >= xs[-1][1] - 1e-6:
+        xs[-1][1] = hi
+    gaps = [(xs[i][1], xs[i + 1][0]) for i in range(len(xs) - 1)]
+    kept = [
+        ((max(a, lo), min(b, hi)), d)
+        for (a, b), d in zip(xs, pieces, strict=True)
+        if b >= lo and a <= hi
+    ]
+    gaps = [(max(a, lo), min(b, hi)) for a, b in gaps if b > lo and a < hi]
+    if not gaps:
+        return None
+    true = [k[0] for k in kept]
+    drawn = [list(p) for p in true]
+    room = [max(1.0, (b - a) / 2) if b - a > 1 else b - a for a, b in gaps]
+    for p in drawn:
+        need = PIECE_MIN - (p[1] - p[0])
+        if need <= 0:
+            continue
+        # the gaps beside it as they stand now: (width, floor, side)
+        best = None
+        for (ga, gb), keep in zip(gaps, room, strict=True):
+            for side in ("right", "left"):
+                if side == "right" and abs(ga - true[drawn.index(p)][1]) < 1e-6:
+                    nxt = min([q[0] for q in drawn if q[0] >= p[1] - 1e-9 and q is not p] or [gb])
+                    free = min(nxt, gb if gb < hi else hi) - p[1]
+                elif side == "left" and abs(gb - true[drawn.index(p)][0]) < 1e-6:
+                    prv = max([q[1] for q in drawn if q[1] <= p[0] + 1e-9 and q is not p] or [ga])
+                    free = p[0] - max(prv, ga)
+                else:
+                    continue
+                if best is None or free > best[0]:
+                    best = (free, keep, side)
+        if best is not None:
+            take = min(need, max(0.0, best[0] - best[1]))
+            if best[2] == "right":
+                p[1] += take
+            else:
+                p[0] -= take
+    dg: list[tuple[float, float]] = []
+    at = lo
+    for p in drawn:
+        if p[0] - at > 1e-6:
+            dg.append((at, p[0]))
+        at = max(at, p[1])
+    if hi - at > 1e-6:
+        dg.append((at, hi))
+    return SplitX(true, gaps, [(p[0], p[1]) for p in drawn], dg, [k[1] for k in kept])
+
+
+def split_shade(
+    sx: SplitX, start: dt.date, finish: dt.date, part: float | None, x_at: Callable[[dt.date], float]
+) -> tuple[list[tuple[float, float]], tuple[float, float] | None]:
+    """``(shaded runs, done mark)`` on the drawn pieces."""
+    if part is None:
+        return [], None
+    if part >= 1.0:
+        return list(sx.drawn), None
+    k = int((Decimal(repr(part)) * (finish - start).days).to_integral_value(ROUND_HALF_UP))
+    done = start + dt.timedelta(days=k)
+    runs: list[tuple[float, float]] = []
+    mark = None
+    for (a, b), (d0, d1) in zip(sx.drawn, sx.dates, strict=True):
+        if d1 <= done:
+            runs.append((a, b))
+        elif d0 < done:
+            x = min(max(x_at(done), a), b)
+            if x > a:
+                runs.append((a, x))
+                mark = (max(a, x - 1), x)
+    return runs, mark
+
+
+def dots_clear(
+    gaps: Sequence[tuple[float, float]], texts: Sequence[tuple[float, float]], pad: float
+) -> list[tuple[float, float]]:
+    """The dotted runs, broken under every text of the row."""
+    out = list(gaps)
+    for t0, t1 in texts:
+        nxt: list[tuple[float, float]] = []
+        for a, b in out:
+            if t1 <= a + 1e-6 or t0 >= b - 1e-6:  # a text of a piece breaks no dots
+                nxt.append((a, b))
+                continue
+            nxt += [(u, v) for u, v in ((a, t0 - pad), (t1 + pad, b)) if v - u > 0.75]
+        out = nxt
+    return out
+
+
+def place_split(
+    sx: SplitX,
+    name: str,
+    start: str,
+    finish: str,
+    bar: tuple[float, float],
+    chart: tuple[float, float],
+    label_pt: float,
+    *,
+    ghosts: Sequence[tuple[float, float]] = (),
+    **kw: Any,
+) -> LabelSpot | None:
+    """:func:`place_runs` for a SPLIT bar: every text wholly in one piece, or wholly in one gap
+    (outside ink), or beside the bar. ``ghosts``: the prior ghost's pieces (an edge crossing a
+    gap keeps texts out of it)."""
+    solid = place_runs(name, start, finish, bar, chart, label_pt, **{**kw, "inside_first": False})
+    if solid is None or solid.start is None or solid.finish is None:
+        return None
+    cells = sorted([(a, b, True) for a, b in sx.true] + [(a, b, False) for a, b in sx.gaps])
+    cells = [c for c in cells if c[1] - c[0] > 0.01]
+    s_run, f_run = solid.start, solid.finish
+
+    def clean(c: tuple[float, float, bool]) -> bool:
+        return c[2] or not any(c[0] < e < c[1] for g in ghosts for e in g)
+
+    left_in = right_in = None
+    if s_run.inside:
+        c = cells[0]
+        if 2 * DATE_PAD + s_run.width > c[1] - c[0] or not clean(c):
+            return None
+        s_run = replace(s_run, inside=c[2], x=c[0] + DATE_PAD)
+        left_in = c
+    if f_run.inside:
+        c = cells[-1]
+        if 2 * DATE_PAD + f_run.width > c[1] - c[0] or not clean(c):
+            return None
+        f_run = replace(f_run, inside=c[2], x=c[1] - DATE_PAD)
+        right_in = c
+    rooms = []
+    for c in cells:
+        a, b, piece = c
+        if c == left_in:
+            a = s_run.span[1] + DATE_SPLIT - DATE_PAD
+        if c == right_in:
+            b = f_run.span[0] - DATE_SPLIT + DATE_PAD
+        if clean(c):
+            rooms.append((a, b, piece))
+        else:  # the free parts of the gap, clear of every ghost piece
+            hold = max(GHOST_CLEAR, label_pt) - DATE_PAD
+            free = [(a, b)]
+            for g0, g1 in ghosts:
+                free = [
+                    (u, v)
+                    for m, n in free
+                    for u, v in ((m, min(n, g0 - hold)), (max(m, g1 + hold), n))
+                    if v > u and not (g1 + hold <= m and (u, v) != (m, n))
+                    and not (g0 - hold >= n and (u, v) != (m, n))
+                ]
+            rooms += [(u, v, False) for u, v in dict.fromkeys(free)]
+    lw_in = max(label_width(name, label_pt), om.text_width(name, label_pt, om.HELVETICA_BOLD))
+    extra = kw.get("extra_w", 0.0)
+    tag = kw.get("tag_w", 0.0)
+    need = lw_in + extra + (tag + 2 if tag else 0.0) + 4
+    shaft = kw.get("shaft")
+
+    def inside_at(only_pieces: bool) -> LabelSpot | None:
+        for piece in (True,) if only_pieces else (True, False):
+            for a, b, is_piece in rooms:
+                if is_piece is piece and need <= b - a:
+                    lx = a + DATE_PAD
+                    if shaft is None or lx + need <= shaft[0] or lx >= shaft[1]:
+                        return replace(
+                            solid,
+                            anchor="start",
+                            x=lx,
+                            inside=is_piece,
+                            width=lw_in + extra,
+                            tag_x=lx + lw_in + extra + 2,
+                            lines=(),
+                            below=None,
+                        )
+        return None
+
+    spot: LabelSpot | None = None
+    if kw.get("inside_first") and not kw.get("done_r"):
+        spot = inside_at(True)
+    if spot is None:
+        left = kw.get("left")
+        right = kw.get("right")
+        own = (
+            s_run.span[0] if s_run.x < bar[0] else bar[0],
+            f_run.span[1] if f_run.x > bar[1] else bar[1],
+        )
+        spot = place_label(
+            name,
+            min(bar[0] if left is None else left, own[0]),
+            max(bar[1] if right is None else right, own[1]),
+            None,
+            chart,
+            label_pt,
+            extra_w=extra,
+            tag_w=tag,
+            done_r=kw.get("done_r", 0.0),
+            own=own,
+            gap=kw.get("gap"),
+            under=bar[0],
+        )
+        if spot.below is not None:
+            spot = inside_at(False) or spot
+    return replace(spot, start=s_run, finish=f_run)
+
+
+def spot_texts(spot: LabelSpot) -> list[tuple[float, float]]:
+    out = [r.span for r in (spot.start, spot.finish) if r is not None]
+    if spot.below is None:
+        out.append(
+            (spot.x - spot.width, spot.x)
+            if spot.anchor == "end"
+            else (spot.x, spot.x + spot.width)
+        )
+    return out
+
+
+'''
+FIELDS='''    #: MOCK 2.9.0
+    pieces: list[tuple[float, float]] = field(default_factory=list)
+    dots: list[tuple[float, float]] = field(default_factory=list)
+    shades: list[tuple[float, float]] = field(default_factory=list)
+    mark: tuple[float, float] | None = None
+'''
+SHADELAST='''    progress_x: float | None = None
+    slack: str = ""
+    done_part: float | None = None
+'''
+patch('reports/onepager.py',[
+ ('LABEL_F = 0.6\n','LABEL_F = float(__import__("os").environ.get("MOCK_LABEL_F", "0.60"))\n'),
+ ('''    file: str = ""
+    manual: bool = False
+
+    @property
+    def milestone''','''    file: str = ""
+    manual: bool = False
+    pieces: tuple[tuple[dt.date, dt.date], ...] = ()
+
+    @property
+    def milestone'''),
+ ('''    return [
+        (i, ln.y1 + LANE_GAP / 2)
+        for i, ln in enumerate(lanes)
+        if ln.ground == "White" and (i + 1 == len(lanes) or lanes[i + 1].ground == "White")
+    ]
+''','''    return [
+        (i, ln.y1 + (LANE_GAP / 2 if i + 1 < len(lanes) else 0.5))
+        for i, ln in enumerate(lanes)
+        if i + 1 < len(lanes) or ln.ground == "White"
+    ]
+'''),
+ ('''    span = rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
+    row = 0
+    while True:
+        if row >= len(row_end) or (row not in label_rows and row_end[row] + 4 <= spot.ext0):
+            below = spot.below
+            if below is None or all(
+                row + j >= len(row_end)
+                or (row + j in label_rows and row_end[row + j] + 4 <= below[0])
+                for j in range(1, span + 1)
+            ):
+                break
+        row += 1
+''','''    span = rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
+    row = len(row_end)  # MOCK: one item per row
+'''),
+ ('''# ── the legend, the title and the data-date line's gaps ─''',SPLIT.lstrip('\n')+'''# ── the legend, the title and the data-date line's gaps ─'''),
+ ('''    manual: bool = False
+    dashed: bool = False
+''','''    manual: bool = False
+    dashed: bool = False
+'''+FIELDS),
+ ('''    date_runs: bool = False
+
+
+def _first_of_month''','''    date_runs: bool = False
+    #: MOCK 2.9.0: the y of every line between swimlanes
+    dividers: list[float] = field(default_factory=list)
+
+
+def _first_of_month'''),
+ ('''*drawn_dates(whole[s]), whole[s].row),''','''*drawn_dates(whole[s])[::-1], whole[s].row),'''),
+ ('''key=lambda i: (*drawn_dates(i), i.row)):''','''key=lambda i: (*drawn_dates(i)[::-1], i.row)):'''),
+ ('''                else []
+            ),
+            ("today", f"Data date ({mdy(today)})", -1),
+''','''                else []
+            ),
+            *([("split", SPLIT_LEGEND, -1)] if any(len(i.pieces) > 1 for i in shown) else []),
+            ("today", f"Data date ({mdy(today)})", -1),
+'''),
+ ('''                spot: LabelSpot | None = None
+                if bar is not None:
+                    name = slide_label(it.name, it.start, it.finish, runs=True)
+                    spot = place_runs(
+                        name,
+                        mdy(it.start),
+                        mdy(it.finish),
+                        bar,
+                        (x0, x1),
+                        label_pt,
+                        done_r=check_r,
+                        inside_first=inside_first,
+                    )
+''','''                spot: LabelSpot | None = None
+                sx = split_x(it.pieces, bar, lambda d: x_of(d, x0)) if bar is not None else None
+                if bar is not None:
+                    name = slide_label(it.name, it.start, it.finish, runs=True)
+                    how = place_runs if sx is None else (lambda *a, **k: place_split(sx, *a, **k))
+                    spot = how(
+                        name,
+                        mdy(it.start),
+                        mdy(it.finish),
+                        bar,
+                        (x0, x1),
+                        label_pt,
+                        done_r=check_r,
+                        inside_first=inside_first,
+                    )
+'''),
+ ('''                    shaded = progress_x(part, a, b, (p.x0, p.x1))
+                placed.append(
+''','''                    shaded = progress_x(part, a, b, (p.x0, p.x1))
+                more: dict[str, Any] = {}
+                sx = None if it.milestone else split_x(
+                    it.pieces, (p.x0, p.x1), lambda d: x_of(d, x0)
+                )
+                if sx is not None:
+                    runs, mark = split_shade(
+                        sx, it.start, it.finish, part, lambda d: x_of(d, x0)
+                    )
+                    more = {
+                        "pieces": sx.drawn,
+                        "dots": dots_clear(sx.drawn_gaps, spot_texts(spot), 0.3 * label_pt),
+                        "shades": runs,
+                        "mark": mark,
+                    }
+                placed.append(
+'''),
+ ('''                        dashed=it.manual and hand_mark,
+                    )
+''','''                        dashed=it.manual and hand_mark,
+                        **more,
+                    )
+'''),
+ ('''            legend_note=legend_note,
+            date_runs=DATE_RUNS,
+''','''            legend_note=legend_note,
+            date_runs=DATE_RUNS,
+            dividers=[y for _i, y in lane_dividers(lanes)],
+'''),
+])
+imp=(B/'reports/onepager_compare.py').read_text()
+patch('reports/onepager_compare.py',[
+ ('''    current_percent: float | None = None
+    current_done_part: float | None = None
+''','''    current_percent: float | None = None
+    current_done_part: float | None = None
+    prior_pieces: tuple[tuple[dt.date, dt.date], ...] = ()
+    current_pieces: tuple[tuple[dt.date, dt.date], ...] = ()
+'''),
+ (SHADELAST,SHADELAST+FIELDS+'''    ghost_pieces: list[tuple[float, float]] = field(default_factory=list)
+'''),
+ ('''    date_runs: bool = False
+''','''    date_runs: bool = False
+    dividers: list[float] = field(default_factory=list)
+'''),
+ ('''            current_done_part=it.done_part,
+        )
+''','''            current_done_part=it.done_part,
+            current_pieces=it.pieces,
+        )
+'''),
+ ('''            prior_extras=it.extras,
+        )
+''','''            prior_extras=it.extras,
+            prior_pieces=it.pieces,
+        )
+'''),
+ ('''                current_done_part=cur.done_part,
+''','''                current_done_part=cur.done_part,
+                prior_pieces=pri.pieces,
+                current_pieces=cur.pieces,
+'''),
+ ('''            return (s, f, 0, r.current_row)
+        return (s, f, 1, r.prior_row or 0)''','''            return (f, s, 0, r.current_row)
+        return (f, s, 1, r.prior_row or 0)'''),
+ ('''            *([("slack", slack_legend(doc, SUMMARY_X1), -1)] if slacked(seq) else []),
+''','''            *([("slack", slack_legend(doc, SUMMARY_X1), -1)] if slacked(seq) else []),
+            *([("split", SPLIT_LEGEND, -1)] if any(len(r.current_pieces) > 1 for r in seq) else []),
+'''),
+ ('''                    name = slide_label(r.name, starts, ends, runs=True)
+                    spot = place_runs(
+''','''                    name = slide_label(r.name, starts, ends, runs=True)
+                    sx = (
+                        split_x(r.current_pieces, at, lambda d: x_of(d, x0))
+                        if solid and not r.current_milestone
+                        else None
+                    )
+                    gx = ()
+                    if sx is not None and ghost is not None and ghost[0] != ghost[1]:
+                        g_sx = split_x(r.prior_pieces, ghost, lambda d: x_of(d, x0))
+                        gx = (ghost,) if g_sx is None else tuple(g_sx.drawn)
+                    how = (
+                        place_runs
+                        if sx is None
+                        else (lambda *a, solid, **k: place_split(sx, *a, ghosts=gx, **k))
+                    )
+                    spot = how(
+'''),
+ ('''                    shaded = progress_x(part, a, b, pk.cur)
+''','''                    shaded = progress_x(part, a, b, pk.cur)
+                more: dict[str, Any] = {}
+                if pk.cur is not None and pk.cur[0] != pk.cur[1]:
+                    sx = split_x(r.current_pieces, pk.cur, lambda d: x_of(d, x0))
+                    if sx is not None and r.current_start and r.current_finish:
+                        runs, mark = split_shade(
+                            sx, r.current_start, r.current_finish, part, lambda d: x_of(d, x0)
+                        )
+                        more = {
+                            "pieces": sx.drawn,
+                            "dots": dots_clear(sx.drawn_gaps, spot_texts(spot), 0.3 * label_pt),
+                            "shades": runs,
+                            "mark": mark,
+                        }
+                if pk.ghost is not None and pk.ghost[0] != pk.ghost[1]:
+                    g_sx = split_x(r.prior_pieces, pk.ghost, lambda d: x_of(d, x0))
+                    if g_sx is not None:
+                        more["ghost_pieces"] = g_sx.drawn
+'''),
+ ('''                        slack="" if risky else slack_run(r, doc),
+                        done_part=part,
+''','''                        slack="" if risky else slack_run(r, doc),
+                        done_part=part,
+                        **more,
+'''),
+ ('''            date_runs=date_runs_on(),
+''','''            date_runs=date_runs_on(),
+            dividers=[y for _i, y in lane_dividers(lanes)],
+'''),
+ ('''    place_runs,
+''','''    place_runs,
+    SPLIT_LEGEND,
+    dots_clear,
+    lane_dividers,
+    place_split,
+    split_shade,
+    split_x,
+    spot_texts,
+'''),
+])
+patch('web/lodestar_schedule.py',[
+ ('''                done_part=_done_part(task),
+''','''                done_part=_done_part(task),
+                pieces=_pieces(task),
+'''),
+ ('''    done = shading[1]
+    if done is not None and any(end.date() < done for _start, end in task.segments[:-1]):
+        return STOPPED
+    return ""
+''','''    return ""
+'''),
+ ('''def _stored_dates(task: SchedTask)''','''def _pieces(task: SchedTask) -> tuple[tuple[dt.date, dt.date], ...]:
+    """MOCK 2.9.0: the reader's segments as dates; the outer ends are the task's own."""
+    if len(task.segments) < 2 or task.summary or task.milestone:
+        return ()
+    start, finish = _stored_dates(task)
+    out: list[tuple[dt.date, dt.date]] = []
+    for n, (a, b) in enumerate(task.segments):
+        d0, d1 = a.date(), b.date()
+        if n == 0:
+            d0 = start
+        if n == len(task.segments) - 1:
+            d1 = finish
+        if out and d0 <= out[-1][1]:
+            d0 = min(out[-1][1] + dt.timedelta(days=1), d1)
+        out.append((d0, max(d0, d1)))
+    return tuple(out)
+
+
+def _stored_dates(task: SchedTask)'''),
+])
+patch('web/static/lodestar_tokens.css',[
+ ('--lane-divider: var(--border);','--lane-divider: var(--text-muted);',3),
+ ('--lane-divider: #C9D1DC;','--lane-divider: var(--text-muted);',2),
+])
+patch('web/static/lodestar_studio.css',[
+ ('.lss-lane-line{stroke:var(--border-subtle);stroke-width:.5}\n',''),
+ ('.lss-done-mark{fill:var(--bar-ink','.lss-split{stroke:var(--text-muted);stroke-width:1;stroke-dasharray:1 1.6;fill:none;pointer-events:none}\n.lss-done-mark{fill:var(--bar-ink'),
+])
+patch('web/static/lodestar_slide.js',[
+ ('''      var ground = laneGround(ln), next = L.lanes[i + 1];
+''','''      var ground = laneGround(ln);
+'''),
+ ('''      var ends = ln.ground === "White" && (!next || next.ground === "White"), at = ends ? ln.y1 + 1 : ln.y1;
+      g.appendChild(el("line", { x1: L.lane_col_x0, y1: at, x2: right, y2: at, class: ends ? "lss-lane-divider" : "lss-lane-line" }));
+''','''      var at = (L.dividers || [])[i];
+      if (at !== undefined) g.appendChild(el("line", { x1: L.lane_col_x0, y1: at, x2: right, y2: at, class: "lss-lane-divider" }));
+'''),
+ ('''        else g.appendChild(el("rect", { x: p.ghost_x0, y: p.y - barH / 2, width: Math.max(0, p.ghost_x1 - p.ghost_x0), height: barH, rx: 1.2, stroke: c, class: "lss-ghost" }));
+''','''        else ((p.ghost_pieces || []).length ? p.ghost_pieces : [[p.ghost_x0, p.ghost_x1]]).forEach(function (q) {
+          g.appendChild(el("rect", { x: q[0], y: p.y - barH / 2, width: Math.max(0, q[1] - q[0]), height: barH, rx: 1.2, stroke: c, class: "lss-ghost" }));
+        });
+'''),
+ ('''        } else {
+          var box = { x: p.x0, y: p.y - barH / 2, width''','''        } else if ((p.pieces || []).length) {
+          // MOCK 2.9.0: a split task, from the layout's lists
+          var hue = laneHue(L, p.lane), pid = sid + "-" + i;
+          p.dots.forEach(function (d) { g.appendChild(el("line", { x1: d[0], y1: p.y, x2: d[1], y2: p.y, class: "lss-split" })); });
+          p.pieces.forEach(function (q, n) {
+            var b = { x: q[0], y: p.y - barH / 2, width: q[1] - q[0], height: barH, rx: Math.min(1.2, (q[1] - q[0]) / 2) };
+            g.appendChild(el("rect", { x: b.x, y: b.y, width: b.width, height: barH, rx: b.rx, fill: c, class: "lss-glyph lss-shape", style: origin }));
+            p.shades.forEach(function (s, m) {
+              if (s[0] >= q[0] - 1e-6 && s[1] <= q[1] + 1e-6) g.appendChild(clipped(clip, pid + "-" + n + "-" + m, b, s[0], s[1], { fill: "var(--lane-" + hue + "-done)", class: "lss-glyph lss-shape lss-done-span", style: origin }));
+            });
+            if (p.mark && p.mark[0] >= q[0] - 1e-6 && p.mark[1] <= q[1] + 1e-6) g.appendChild(clipped(clip, pid + "-" + n + "-mk", b, p.mark[0], p.mark[1], { class: "lss-glyph lss-done-mark", style: origin }));
+          });
+        } else {
+          var box = { x: p.x0, y: p.y - barH / 2, width'''),
+ ('''      } else if (e.kind === "slack") {''','''      } else if (e.kind === "split") {
+        g.appendChild(el("line", { x1: e.x + 3, y1: cy, x2: e.x + 7.4, y2: cy, class: "lss-split" }));
+        g.appendChild(el("rect", { x: e.x, y: cy - 2.5, width: 2.8, height: 5, rx: 0.6, class: "lss-legend-sym" }));
+        g.appendChild(el("rect", { x: e.x + 7.2, y: cy - 2.5, width: 2.8, height: 5, rx: 0.6, class: "lss-legend-sym" }));
+      } else if (e.kind === "slack") {'''),
+])
+print('patched')

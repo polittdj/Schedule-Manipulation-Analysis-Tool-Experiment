@@ -122,7 +122,9 @@ DECKS = {
     ),
     "compare-068-many-lanes+long-lanes": (
         3,
-        [35, 30, 32],
+        # lead note: was [35, 30, 32]: LODESTAR 2.9 orders by finish and packs its rows anew, so
+        # the pages are cut at other rows; the same 97 rows, each once
+        [36, 32, 29],
         "Prior: prior-068.xlsx · Current: current-068.xlsx · 97 rows · moves in calendar days ·"
         " generated 2027-09-01 by ",
     ),
@@ -853,10 +855,10 @@ def test_every_page_of_every_deck_of_the_population_is_painted_by_lodestar(brows
     by the page-space oracle against its own Expect (the deck oracle's ``_page_expect``): no
     painter problem, no fault, no text held by the backstop, no label under 5.0 pt; over each
     deck the drawn rows are the case's rows, each once. NUMBERS (the builder's probe ``p4`` at
-    H6): 49 Timeline and 68 Compare decks, 254 slides (its first run; 93 s on the build machine)."""
+    H6): 63 Timeline and 76 Compare decks, 304 slides (lead note: 49, 68 and 254 until 2.9)."""
     decks = _population_decks()
     count = Counter(case.kind for case, _b, _e in decks)
-    assert count == {"timeline": 49, "compare": 68}, count
+    assert count == {"timeline": 63, "compare": 76}, count
     faults: list[str] = []
     squeezed: list[str] = []
     texts = slides = 0
@@ -880,7 +882,8 @@ def test_every_page_of_every_deck_of_the_population_is_painted_by_lodestar(brows
             if pps._union(blob) != want:
                 faults.append(f"{case.ident}: the deck's rows are not the case's, each once")
     print(f"C4: {len(decks)} decks, {slides} slides, {texts} texts measured")
-    assert slides == 254, slides  # the builder's first green run at H6: 117 decks, 254 slides
+    # lead note: 254 slides of 117 decks at H6; LODESTAR 2.9's lists are taller
+    assert slides == 304, slides
     assert texts > 15_000, texts
     assert faults == [], f"{len(faults)} fault(s), e.g. {faults[:5]}"
     assert squeezed == [], f"{len(squeezed)} text(s) held only by the backstop: {squeezed[:5]}"

@@ -21,6 +21,7 @@ the CUI marking" went unnoticed by every test until lane X's second verifier (T-
 from __future__ import annotations
 
 import dataclasses
+import gzip
 import hashlib
 import http.client
 import io
@@ -37,9 +38,12 @@ from fastapi.testclient import TestClient
 
 from schedule_forensics.ai.backend import Classification
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState, serve
+from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports.tableset import Table, TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import htmlkit
+from schedule_forensics.web import lodestar_actions as la
+from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web.app import create_app
 from schedule_forensics.web.lodestar_studio import studio_config
@@ -76,6 +80,8 @@ def _sheets(data: bytes) -> dict[str, tuple[str, str]]:
             root = ET.fromstring(z.read(name))
             hf = root.find(f"{_NS}headerFooter")
             assert hf is not None, name
+            # every page prints the same two: no "differentFirst" page that would print none
+            assert hf.attrib == {} and len(hf) == 2, name
             head = hf.findtext(f"{_NS}oddHeader")
             foot = hf.findtext(f"{_NS}oddFooter")
             assert head is not None and foot is not None, name
@@ -220,6 +226,63 @@ def test_lodestar_every_workbook_export_follows_the_session_marking(
             seen.setdefault(word, {})[path] = data
     sheet_counts = {p: len(_sheets(d)) for p, d in seen["cui"].items()}
     assert sheet_counts["/export/xlsx/onepager-compare"] > 1  # a second sheet is checked
+
+
+#: The three sheets a schedule with split tasks adds to a workbook (LODESTAR 2.9), typed here.
+_NEW_SHEETS = {"Work pieces (restore)", "Summaries (restore)", "Work not read (restore)"}
+_HARD = Path(__file__).resolve().parents[1] / "fixtures" / "golden" / "fuse_hardfile"
+
+
+def _by_name(data: bytes) -> dict[str, tuple[str, str]]:
+    """Every sheet the WORKBOOK lists, by the name on its tab: its header and footer."""
+    rel = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        book = ET.fromstring(z.read("xl/workbook.xml"))
+        rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+    where = {r.get("Id"): f"xl/{r.get('Target')}" for r in rels}
+    marks = _sheets(data)
+    named = {s.get("name", ""): marks[where[s.get(rel)]] for s in book.iter(f"{_NS}sheet")}
+    assert len(named) == len(marks), "a sheet no tab names"
+    return named
+
+
+def _load_schedule(st: LodestarState, name: str, page: str, **slot: str) -> None:
+    """A committed schedule dropped on ``page``, every active task drawn."""
+    data = gzip.decompress((_HARD / f"{name}.mspdi.xml.gz").read_bytes())
+    held = (sr.read_mspdi(data, f"{name}.xml"), ls.digest(data))
+    for verb, more, kw in (
+        ("upload", {"kind": "list"}, {"upload": (f"{name}.xml", b""), "schedule": held}),
+        ("mapping", {"lane": "std:Critical", "include": "std:Active"}, {}),
+    ):
+        params = {"page": page, **slot, **more}
+        got = la.perform(st, st.history, verb, params, max_bytes=20 << 20, **kw)
+        assert got.label or verb == "mapping", got.toast  # CURRENT takes PRIOR's fields unasked
+
+
+@pytest.mark.parametrize("page", ["onepager", "onepager-compare"])
+def test_the_sheets_that_say_where_work_stopped_are_marked_as_every_other_sheet(
+    lodestar: tuple[LodestarServer, LodestarState], page: str
+) -> None:
+    """LAW 1. Hard_File_updated2 has split tasks, summaries over drawn tasks and one task whose work
+    cannot be read (Unique ID 210), so its workbook holds all three sheets new in LODESTAR 2.9: on
+    the Timeline, and on Compare, where it is the PRIOR. Every sheet, by the name on its tab, prints
+    the session's marking at the top and the bottom, in both markings. Red with the three written
+    without a header and footer, which no test on Excel lists can see."""
+    srv, st = lodestar
+    if page == "onepager":
+        _load_schedule(st, "Hard_File_updated2", "timeline")
+    else:
+        _load_schedule(st, "Hard_File_updated2", "compare", slot="prior")
+        _load_schedule(st, "Hard_File_updated", "compare", slot="current")
+    port = int(srv.server_port)
+    for word, words in (("cui", ADR0113), ("unclassified", UNC)):
+        status, _ = _http(port, "POST", "/marking", urlencode({"marking": word}).encode())
+        assert status == 303
+        status, data = _http(port, "GET", f"/export/xlsx/{page}")
+        assert status == 200
+        named = _by_name(data)
+        assert set(named) >= _NEW_SHEETS, sorted(named)
+        assert {n: m for n, m in named.items() if m != ("&C" + words, "&C" + words)} == {}
 
 
 # ── POLARIS²: the real routes through _export_response ───────────────────────────────────────

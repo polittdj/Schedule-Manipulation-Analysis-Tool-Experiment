@@ -173,8 +173,9 @@ def test_mutation_the_fill_check_goes_red_under_the_old_row_cap(
 ) -> None:
     real = op.fit_rows
 
-    def capped(pack: Any, avail: float) -> tuple[float, float, float, bool]:
-        row_h, glyph_h, label_pt, fits = real(pack, avail)
+    def capped(pack: Any, avail: float, **sizes: Any) -> tuple[float, float, float, bool]:
+        # (the deck's own one-page question is asked first since LODESTAR 2.9: it passes a floor)
+        row_h, glyph_h, label_pt, fits = real(pack, avail, **sizes)
         return min(row_h, 13.0), min(glyph_h, 13.0), min(label_pt, 8.0), fits
 
     monkeypatch.setattr(op, "fit_rows", capped)
@@ -183,9 +184,11 @@ def test_mutation_the_fill_check_goes_red_under_the_old_row_cap(
 
 
 def test_a_dense_list_still_steps_the_floors_down_and_fills_the_slide() -> None:
-    """The floors are untouched: 144 items land at the 5-pt label floor and the slide is still
-    exactly one slide — filled to the bottom of the lane area."""
-    lay = build_layout(_items(144), TODAY, "T")
+    """The floors are untouched: 100 items land at the 5-pt label floor and the slide is still
+    exactly one slide — filled to the bottom of the lane area. (Lead note: 144 until LODESTAR 2.9,
+    whose rows hold two items at most; they land under the floors now, at 3.9 pt.)"""
+    lay = build_layout(_items(100), TODAY, "T")
+    assert not lay.left_off
     assert lay.label_pt == pytest.approx(5.0) and lay.lanes_y1 == pytest.approx(LANES_Y1, abs=0.01)
 
 

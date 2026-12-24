@@ -51,7 +51,7 @@ import math
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
 
@@ -66,6 +66,18 @@ from schedule_forensics.reports.onepager_links import (
     Obstacle,
     PlacedLink,
     route_links,
+)
+from schedule_forensics.reports.onepager_splits import (
+    DOTS_MIN,
+    Pieces,
+    Run,
+    SplitBar,
+    done_day,
+    done_days,
+    opens_on_resumed_work,
+    piece_done,
+    split_x,
+    stretches,
 )
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 
@@ -573,7 +585,10 @@ class OnePagerItem:
     rounds to at least one day (``1.0`` for a complete one: the whole bar), ``None`` for a
     summary at ANY percent — MS Project's Gantt Chart view draws no progress on a summary — for
     a task in progress whose file stores no Stop (LAW 2: no guess), whose share rounds to no day
-    or whose ``k / days`` rounds to nothing at six places, and for every Excel list's item.
+    or whose ``k / days`` rounds to nothing at six places, and for every Excel list's item. On a
+    task with ``pieces`` the done day is never before the day a piece that was over by the Stop
+    ended; where that is the bar's first day the part is the least six places can say, 0.000001
+    (LODESTAR 2.9).
 
     ``file`` (LODESTAR 2.7, build 2, item 9): the name of the schedule the task came from, as a
     Timeline drawn from SEVERAL schedules shows it (``Schedule.mpp``, a second file of the same
@@ -584,7 +599,18 @@ class OnePagerItem:
     ``manual`` (LODESTAR 2.8, build 3, item 8): an item ADDED BY HAND on the Timeline — no file
     holds it: its key is ``m{n}`` (:func:`hand_key`), its Unique ID empty, its ``file``
     :data:`HAND_FILE`, its ``row`` 0 (no sheet has it). ``False`` on every item of a file, so
-    such an item is what it was — and prints as it did."""
+    such an item is what it was — and prints as it did.
+
+    ``parent`` (LODESTAR 2.9, R-A193-22): the Unique ID of the nearest flagged SUMMARY task this
+    task stands under in the outline of its own file, looked past the summaries nobody flagged;
+    ``""`` under none, and on every item no schedule gave. It draws nothing: the slide's order
+    reads it (:func:`waterfall`), so a summary bar stands above the tasks it sums.
+
+    ``pieces`` (LODESTAR 2.9, R-A193-5): where the schedule's own work records say the task was
+    WORKED, as ``(start, finish)`` dates in order — two or more, the first starting at the item's
+    start and the last ending at its finish; two may touch on one date. ``()`` for a task worked
+    in one run, one whose records could not be read, a summary, a milestone, an Excel list's item
+    and a hand item."""
 
     lane: str
     name: str
@@ -601,6 +627,8 @@ class OnePagerItem:
     done_part: float | None = None
     file: str = ""
     manual: bool = False
+    parent: str = ""
+    pieces: tuple[tuple[dt.date, dt.date], ...] = ()
 
     @property
     def milestone(self) -> bool:
@@ -658,7 +686,12 @@ class OnePagerDoc:
 
     ``files`` (LODESTAR 2.7, build 2, item 9): the shown names of the schedules a Timeline drawn
     from SEVERAL schedules merges, in their order — set only on that merged document
-    (``web.lodestar_schedule.merge``), which holds no single schedule; ``()`` on every other."""
+    (``web.lodestar_schedule.merge``), which holds no single schedule; ``()`` on every other.
+
+    ``unread`` (LODESTAR 2.9, R-A193-24): the Unique IDs of a schedule's SELECTED tasks whose work
+    records could not be read, so that where their work stops is not known, in the order of the
+    rows — kept beside the schedule so that a restored document, which holds none, still names
+    them; ``()`` on every Excel list's document and on a merged one (each part has its own)."""
 
     source: str
     sheet: str
@@ -686,6 +719,7 @@ class OnePagerDoc:
     #: DD (R-84 (3)): the schedule's own StatusDate, its calendar date; None for every Excel list
     status_date: dt.date | None = field(default=None, repr=False)
     files: tuple[str, ...] = ()
+    unread: tuple[str, ...] = ()
 
     @property
     def completion(self) -> bool:
@@ -1663,6 +1697,9 @@ LEGEND_Y0 = H - BOTTOM - LEGEND_H
 CAPTION_ZONE = 7.5
 LANES_Y1 = LEGEND_Y0 - CAPTION_ZONE
 LANE_PAD, LANE_GAP = 2.5, 2.0
+#: The line under a slide's LAST swimlane, below its band (:func:`lane_dividers`): 0.6 pt wide it
+#: ends 0.8 under the band, and the data-date caption's ink begins 1.08 under it.
+LAST_DIVIDER_DY = 0.5
 #: The data-date caption's baseline below the last swimlane band (ADR-0541; was 4.5): at 4.5 the
 #: 6-pt caption's text box sat 0.66 pt INTO the last band on every render (measured in Chromium,
 #: ADR-0540's review), its ink 0.09 pt clear; at 5.5 the box clears the band by 0.34 pt and the
@@ -1796,6 +1833,15 @@ ADDED_2_8_ITEMS: tuple[str, ...] = ("manual", "dashed")
 #: :func:`~.onepager_compare.compare_layout_json` ONLY where one is chosen, so a slide with no
 #: background chosen is the JSON it was.
 ADDED_2_8_1_LANES: tuple[str, ...] = ("ground",)
+#: The field LODESTAR 2.9 adds to a layout itself (both slides'): ``dividers``, the lines between
+#: the swimlanes (:func:`lane_dividers`) — in every slide's JSON, empty where it has none.
+ADDED_2_9_SLIDE: tuple[str, ...] = ("dividers",)
+#: The fields LODESTAR 2.9 adds to a layout's ITEMS (both slides'), each LAST: a SPLIT bar as it is
+#: drawn (:mod:`~schedule_forensics.reports.onepager_splits`) — and, on Compare, its prior ghost.
+#: Each is ``None`` or empty but on such an item, and then in no JSON (:func:`plain_items`), so
+#: every other item is the JSON it was.
+ADDED_2_9_ITEMS: tuple[str, ...] = ("pieces", "dots", "shaded", "mark", "worked")
+ADDED_2_9_GHOST: tuple[str, ...] = ("ghost_pieces", "ghost_worked")
 
 
 def date_runs_on() -> bool:
@@ -1978,15 +2024,16 @@ def lane_ground(choices: Mapping[str, str] | None, key: str) -> str:
 
 
 def lane_dividers(lanes: Sequence[Lane]) -> list[tuple[int, float]]:
-    """``(lane position, y)`` of each hairline between swimlanes (LODESTAR 2.8.1): under a swimlane
-    on White that meets another on White, or that is the slide's last — where nothing else would
-    say it ends — in the middle of the gap under it. Every other swimlane is told from the next by
-    its fill; with no White chosen there is none. LODESTAR's page draws the same lines
-    (``lodestar_slide.js``)."""
+    """``(lane position, y)`` of each line that rules a slide's swimlanes off (LODESTAR 2.9) — THE
+    rule: under every swimlane but the slide's last, in the middle of the gap to the next, and
+    under the last only when it is on White, where nothing else would say it ends. That one stands
+    :data:`LAST_DIVIDER_DY` under its swimlane, not in a gap: there is none, and lower it would cut
+    the top of the data-date caption. Both layouts carry the answer (``dividers``) and every
+    painter draws it from there: none works out a line."""
     return [
-        (i, ln.y1 + LANE_GAP / 2)
+        (i, ln.y1 + (LAST_DIVIDER_DY if i + 1 == len(lanes) else LANE_GAP / 2))
         for i, ln in enumerate(lanes)
-        if ln.ground == "White" and (i + 1 == len(lanes) or lanes[i + 1].ground == "White")
+        if i + 1 < len(lanes) or ln.ground == "White"
     ]
 
 
@@ -2678,17 +2725,8 @@ def place_label(
     # ends with it, else in the gap between it and its ghost, else at the row's end, else on it
     done_x, ext0, ext1, lead = None, left, right, 0.0
     if done_r:
-        room = LABEL_GAP + 2 * done_r
-        fits_right, fits_left = right + room <= x1 + 1, left - room >= x0 - 1
-        at_right, at_left = cr >= right - 1e-6, cl <= left + 1e-6
-        in_gap = gap is not None and gap[1] - gap[0] >= room + max(GHOST_CLEAR, label_pt)
-        if fits_right and (at_right or not ((fits_left and at_left) or in_gap)):
-            done_x, ext1 = right + LABEL_GAP + done_r, right + room
-        elif fits_left and (at_left or not in_gap):
-            done_x, ext0 = left - LABEL_GAP - done_r, left - room
-        elif gap is not None and in_gap:
-            done_x = cl - LABEL_GAP - done_r if gap[1] <= cl + 1e-6 else cr + LABEL_GAP + done_r
-        else:
+        done_x, ext0, ext1 = _check_beside(left, right, (cl, cr), chart, label_pt, done_r, gap)
+        if done_x is None:
             lead = chk
             done_x = (bar[0] if bar is not None else cl) + 2 + done_r
     if inside and bar is not None and full_in + 4 + lead <= bar_w:
@@ -2726,6 +2764,32 @@ def place_label(
     )
 
 
+def _check_beside(
+    left: float,
+    right: float,
+    own: tuple[float, float],
+    chart: tuple[float, float],
+    label_pt: float,
+    done_r: float,
+    gap: tuple[float, float] | None,
+) -> tuple[float | None, float, float]:
+    """``(done_x, ext0, ext1)``: the check of an item whose label is not beside its shape, and what
+    the row then holds — beside the CURRENT shape ``own`` where the row ends with it, else in the
+    ``gap`` between it and its ghost, else at the row's end. ``None``: only ON the shape."""
+    room = LABEL_GAP + 2 * done_r
+    fits_right, fits_left = right + room <= chart[1] + 1, left - room >= chart[0] - 1
+    at_right, at_left = own[1] >= right - 1e-6, own[0] <= left + 1e-6
+    in_gap = gap is not None and gap[1] - gap[0] >= room + max(GHOST_CLEAR, label_pt)
+    if fits_right and (at_right or not ((fits_left and at_left) or in_gap)):
+        return right + LABEL_GAP + done_r, left, right + room
+    if fits_left and (at_left or not in_gap):
+        return left - LABEL_GAP - done_r, left - room, right
+    if gap is not None and in_gap:
+        beside = gap[1] <= own[0] + 1e-6
+        return (own[0] - LABEL_GAP - done_r if beside else own[1] + LABEL_GAP + done_r), left, right
+    return None, left, right
+
+
 def inside_width(text: str, pt: float) -> float:
     """The width a DATE RUN set inside its bar is given: the widest of the faces a painter sets
     an inside text in — a label's own and the bolder one of the two exporters and the Polaris²
@@ -2756,6 +2820,149 @@ def name_air(name: str, date: DateRun, label_pt: float, *, tag_far: bool = False
     return air
 
 
+def dots_air(label_pt: float) -> float:
+    """What the dotted line keeps off a text that stands in a stop: its halo and half a point."""
+    return LABEL_HALO * label_pt + 0.5
+
+
+@dataclass(frozen=True)
+class SplitRow:
+    """A SPLIT bar's row, as its texts see it (LODESTAR 2.9, R-A193-18, 19). A text stands wholly
+    in one piece (in the bar's inside ink), beside the bar, or wholly in one stop (as an OUTSIDE
+    text, the dotted line broken under it) — never across an edge. A piece holds what its TRUE
+    width holds, never what it was widened to; a stop what the widening left of it.
+
+    ``ghosts`` are the prior ghost's shapes on that row (Compare): a text in a stop keeps
+    ``max(GHOST_CLEAR, label_pt)`` off each. ``shaft`` is the move's connector where it runs too
+    low for a text inside a bar, ``low`` where it runs too low for a text in a stop, which has a
+    halo: neither is ever under one."""
+
+    bar: SplitBar
+    label_pt: float
+    ghosts: tuple[Run, ...] = ()
+    shaft: Run | None = None
+    low: Run | None = None
+
+    def rooms(self, taken: Iterable[Run] = ()) -> list[tuple[bool, float, float]]:
+        """``(in a piece, x0, x1)``: every stretch of the bar a text may fill, left to right,
+        clear of the texts already there (``taken``). A text in a stop leaves a dot at least on
+        each side of it, so a stop never shows as a text alone."""
+        spans, dot = list(taken), dots_air(self.label_pt) + DOTS_MIN
+        apart = max(DATE_SPLIT, dots_air(self.label_pt) + dot)
+        clear = max(GHOST_CLEAR, self.label_pt)
+        in_piece = [
+            *((a - DATE_SPLIT, b + DATE_SPLIT) for a, b in spans),
+            *([self.shaft] if self.shaft is not None else []),
+        ]
+        in_stop = [
+            *((a - apart, b + apart) for a, b in spans),
+            *((a - clear, b + clear) for a, b in self.ghosts),
+            *([self.low] if self.low is not None else []),
+        ]
+        out: list[tuple[bool, float, float]] = []
+        last = len(self.bar.cells) - 1
+        for n, cell in enumerate(self.bar.cells):
+            if cell.worked:
+                a, b = cell.true[0] + DATE_PAD, cell.true[1] - DATE_PAD
+            else:  # the pad a text keeps from a shape beside it; a window's edge is no shape
+                a = cell.drawn[0] + (max(LABEL_GAP, dot) if n else DATE_PAD)
+                b = cell.drawn[1] - (max(LABEL_GAP, dot) if n < last else DATE_PAD)
+            for u, v in sorted(in_piece if cell.worked else in_stop):
+                if u >= b or v <= a:
+                    continue
+                if u > a:
+                    out.append((cell.worked, a, u))
+                a = v
+            if b > a:
+                out.append((cell.worked, a, b))
+        return out
+
+    def dates(
+        self, start: str | None, finish: str | None
+    ) -> tuple[DateRun | None, DateRun | None] | None:
+        """The date runs that have no room beside the bar (``None``: it stands there), each at
+        its own END of the bar in view, wholly in the stretch that ends there — the piece, or the
+        stop a date window's edge cuts. Never in a piece further in: at a piece's end a date reads
+        as that piece's own, and the task's is another. ``None``: no place."""
+        rooms, first, last = self.rooms(), self.bar.cells[0], self.bar.cells[-1]
+        one = two = None
+        if start is not None:
+            wide = (inside_width if first.worked else label_width)(start, self.label_pt)
+            one = DateRun(start, first.true[0] + DATE_PAD, "start", first.worked, wide)
+        if finish is not None:
+            wide = (inside_width if last.worked else label_width)(finish, self.label_pt)
+            two = DateRun(finish, last.true[1] - DATE_PAD, "end", last.worked, wide)
+        for run in (one, two):
+            if run is not None and not any(
+                a - 1e-6 <= run.span[0] and run.span[1] <= b + 1e-6
+                for piece, a, b in rooms
+                if piece is run.inside
+            ):
+                return None
+        if one is not None and two is not None and one.span[1] + DATE_SPLIT > two.span[0] + 1e-6:
+            return None
+        return one, two
+
+    def settle(
+        self,
+        spot: LabelSpot,
+        label: str,
+        left: float,
+        right: float,
+        own: Run,
+        chart: Run,
+        *,
+        extra_w: float = 0.0,
+        tag_w: float = 0.0,
+        done_r: float = 0.0,
+        gap: Run | None = None,
+        dates: Iterable[DateRun] = (),
+        first: bool = False,
+        pieces: bool = True,
+    ) -> LabelSpot:
+        """``spot`` — where :func:`place_label` puts ``label`` when it is given no bar to set it
+        in — unless that is on rows of its own and the bar still has a place for it: a piece that
+        holds the whole of it (``pieces``; ``first``: such a piece comes before the bar's sides),
+        else a stop that does, in the middle of what is free. A check with no room beside the bar
+        stands wholly on one piece, and so does the tag of a label on rows of its own."""
+        if spot.below is None and not first:
+            return spot
+        pt, taken = self.label_pt, [run.span for run in dates]
+        done_x: float | None = None
+        ext0, ext1 = left, right
+        if done_r:
+            done_x, ext0, ext1 = _check_beside(left, right, own, chart, pt, done_r, gap)
+        on_bar = bool(done_r) and done_x is None
+        lead = 2 * done_r + DONE_GAP if on_bar else 0.0
+        tag = tag_w + 2 if tag_w else 0.0
+        if pieces:
+            lw = max(label_width(label, pt), om.text_width(label, pt, om.HELVETICA_BOLD)) + extra_w
+            for piece, a, b in self.rooms(taken):
+                if piece and lead + lw + tag <= b - a:
+                    lx, at = a + lead, a + done_r if on_bar else done_x
+                    return LabelSpot("start", lx, ext0, ext1, True, at, lx + lw + 2, lw)
+        if spot.below is None:
+            return spot
+
+        def on(width: float, else_at: float) -> float:
+            """Where a mark ``width`` wide begins: in the first piece with room, else a stop."""
+            rooms = sorted(self.rooms(taken), key=lambda room: not room[0])
+            return next((a for _p, a, b in rooms if width <= b - a), else_at)
+
+        if on_bar and spot.done_x is not None:
+            done_x = on(2 * done_r, spot.done_x - done_r) + done_r
+            taken.append((done_x - done_r, done_x + done_r))
+        lw = label_width(label, pt) + extra_w
+        for piece, a, b in self.rooms(taken):
+            if not piece and lw + tag <= b - a:
+                lx = (a + b - lw - tag) / 2
+                return LabelSpot("start", lx, ext0, ext1, False, done_x, lx + lw + 2, lw)
+        at = spot.tag_x
+        if tag_w and left <= at + 1e-6 and at + tag_w <= right + 1e-6:
+            at = on(tag_w, at)
+        return replace(spot, done_x=done_x, tag_x=at)
+
+
 def place_runs(
     name: str,
     start: str,
@@ -2773,6 +2980,7 @@ def place_runs(
     inside_first: bool = False,
     gap: tuple[float, float] | None = None,
     shaft: tuple[float, float] | None = None,
+    split: SplitRow | None = None,
 ) -> LabelSpot | None:
     """THE THREE RUNS OF A BAR (:data:`DATE_RUNS`; operator ruling of 2026-12-01) — its start
     date at its left end, its finish date at its right end, and its ``name`` — or ``None``: the
@@ -2813,7 +3021,12 @@ def place_runs(
     date, :func:`name_air` beyond the name: the next item then stands further from the name
     than the name's own date does, in every face a painter sets them in. Between a date and
     the PRIOR ghost (``gap``) the name holds that ghost ``LABEL_GAP + 1 +`` its air off, where
-    that is more than ``max(GHOST_CLEAR, label_pt)``."""
+    that is more than ``max(GHOST_CLEAR, label_pt)``.
+
+    A SPLIT bar (``split``, LODESTAR 2.9): beside it nothing changes. A date with no room there
+    goes where :meth:`SplitRow.dates` finds one; the name first in a piece where a solid bar would
+    take it first (``inside_first``), then beside the bar, then where :meth:`SplitRow.settle` finds
+    it a place, and only then on rows of its own."""
     if not DATE_RUNS:
         return None
     x0, x1 = chart
@@ -2831,12 +3044,17 @@ def place_runs(
         f_out = b1 + DATE_GAP + fw <= x1 + 1
     else:
         f_out = gap is not None and gap[0] >= b1 - 1e-6 and b1 + DATE_GAP + fw <= gap[1] - clear
-    if not (s_out and f_out):
+    held_in: tuple[DateRun | None, DateRun | None] | None = None
+    if split is not None:
+        held_in = split.dates(None if s_out else start, None if f_out else finish)
+        if held_in is None:
+            return None
+    elif not (s_out and f_out):
         if not solid:
             return None
         held = (0.0 if s_out else sw_in) + (0.0 if f_out else fw_in)
-        split = 0.0 if s_out or f_out else DATE_SPLIT
-        if 2 * DATE_PAD + held + split > b1 - b0:
+        apart = 0.0 if s_out or f_out else DATE_SPLIT
+        if 2 * DATE_PAD + held + apart > b1 - b0:
             return None
         if shaft is not None:
             if not (s_out or b0 + DATE_PAD + sw_in <= shaft[0] or b0 + DATE_PAD >= shaft[1]):
@@ -2853,12 +3071,14 @@ def place_runs(
         if f_out
         else DateRun(finish, b1 - DATE_PAD, "end", True, fw_in)
     )
+    if held_in is not None:
+        s_run, f_run = held_in[0] or s_run, held_in[1] or f_run
     # the name's shape: the bar and the dates beside it; its bar: the room the inside dates
     # leave (place_label sets an inside label 2 pt in from each end of the bar it is given —
     # DATE_PAD — so the name stands DATE_SPLIT from an inside date)
     own = (s_run.span[0] if s_out else b0, f_run.span[1] if f_out else b1)
     room: tuple[float, float] | None = None
-    if solid:
+    if solid and split is None:
         room = (
             b0 if s_out else b0 + sw_in + DATE_SPLIT,
             b1 if f_out else b1 - fw_in - DATE_SPLIT,
@@ -2873,10 +3093,10 @@ def place_runs(
         if f_out and b1 < row_r - 1e-6:
             air = name_air(name, f_run, label_pt, tag_far=tag_w > 0)
             gap = (own[1], gap[1] - max(0.0, LABEL_GAP + 1.0 + air - clear))
+    whole = (min(row_l, own[0]), max(row_r, own[1]))
     spot = place_label(
         name,
-        min(row_l, own[0]),
-        max(row_r, own[1]),
+        *whole,
         room,
         chart,
         label_pt,
@@ -2889,6 +3109,20 @@ def place_runs(
         shaft=shaft,
         under=b0,
     )
+    if split is not None:
+        spot = split.settle(
+            spot,
+            name,
+            *whole,
+            own,
+            chart,
+            extra_w=extra_w,
+            tag_w=tag_w,
+            done_r=done_r,
+            gap=gap,
+            dates=(s_run, f_run),
+            first=inside_first and solid and not done_r,
+        )
     marks: list[tuple[float, float]] = []
     if spot.below is None:  # the name (and a tag before an end-anchored one) on the bar's row
         if spot.anchor == "end":
@@ -2967,38 +3201,143 @@ def label_drop(row_h: float, ink: float, label_pt: float) -> float:
     return min(row_h, ink + LABEL_GAP + (TEXT_UP + LABEL_HALO) * label_pt)
 
 
-def take_row(
-    row_end: list[float], label_rows: set[int], spot: LabelSpot, label_pt: float, row_h: float
-) -> int:
-    """First-fit: the first row whose last extent ends 4 pt before this item's own begins — and,
-    for a label on rows of its own, whose next rows are free where the label goes. ``row_end``
-    (each row's rightmost extent so far) is updated; items arrive sorted by start.
+#: The most items one row of a slide holds, and the label size under which a deck may take that
+#: many (LODESTAR 2.9, R-A193-21): one task per row, unless the list then needs more slides than it
+#: has to, or type smaller than this (:func:`paginate`). Both are read at CALL time.
+SHARE_MOST = 2
+SHARE_UNDER = 7.0
+#: Two label sizes closer than this are one size (pt): a rounding error is no gain in type.
+_SAME_PT = 1e-6
 
-    A row holds SHAPES — each with its label beside or inside it — or LABELS on rows of their
-    own, never both (review of 2026-12-01: a label set on a row where another item's shapes
-    stood read as THAT item's label). ``label_rows`` are the rows of the second kind, updated
-    with ``row_end``: no shape is packed onto one, and a label's rows are rows no shape holds
-    (two such labels may share a row, each under its own shape)."""
+
+def take_row(
+    row_end: list[float],
+    label_rows: set[int],
+    spot: LabelSpot,
+    label_pt: float,
+    row_h: float,
+    held: dict[int, int],
+    per_row: int,
+    floor: int = 0,
+) -> int:
+    """The row the NEXT item of a swimlane stands on; items arrive in the swimlane's own order
+    (:func:`waterfall`), so the slide reads as a waterfall, top to bottom (LODESTAR 2.9).
+
+    One item per row (``per_row`` 1): always a new row. Two (R-A193-21): the first row, at or
+    after the last row already shared, that holds ONE item ending 4 pt before this one begins —
+    else a new row. The first items of the rows then run down in order, and so do the second.
+    ``held`` counts the items of each row that holds any. No row above ``floor`` is taken: it is
+    the row under the lowest summary bar that sums this item (R-A193-22).
+
+    ``row_end`` is each row's rightmost extent so far. A row holds SHAPES — each with its label
+    beside or inside it — or LABELS on rows of their own, never both (review of 2026-12-01: a
+    label set on a row where another item's shapes stood read as THAT item's label).
+    ``label_rows`` are the rows of the second kind: no shape is ever set on one, and a label's rows
+    are the ones directly under its shape's (two such labels may share a row, each under its own
+    shape). An item whose label's rows are not free there takes a new row."""
     span = rows_below(len(spot.lines), label_pt, row_h) if spot.below is not None else 0
-    row = 0
-    while True:
-        if row >= len(row_end) or (row not in label_rows and row_end[row] + 4 <= spot.ext0):
-            below = spot.below
-            if below is None or all(
-                row + j >= len(row_end)
-                or (row + j in label_rows and row_end[row + j] + 4 <= below[0])
-                for j in range(1, span + 1)
-            ):
-                break
-        row += 1
+
+    def free(row: int) -> bool:
+        if row in label_rows or held.get(row, 0) >= per_row or row_end[row] + 4 > spot.ext0:
+            return False
+        below = spot.below
+        return below is None or all(
+            row + j >= len(row_end) or (row + j in label_rows and row_end[row + j] + 4 <= below[0])
+            for j in range(1, span + 1)
+        )
+
+    new = len(row_end)
+    row = new
+    if per_row > 1:
+        shared = max((r for r, n in held.items() if n > 1), default=0)
+        row = next((r for r in range(max(floor, shared), new) if free(r)), new)
     while len(row_end) < row + span + 1:
         row_end.append(-math.inf)
     row_end[row] = spot.ext1
+    held[row] = held.get(row, 0) + 1
     if spot.below is not None:
         for j in range(1, span + 1):
             row_end[row + j] = spot.below[1]
             label_rows.add(row + j)
     return row
+
+
+# ── the order inside a swimlane (LODESTAR 2.9, R-A193-1 and 22) ──────────────────────────────
+
+#: What orders one item: its two dates AS DRAWN, which list its row number is of (0; a Compare's
+#: prior-only row 1 — the two lists' numbers are never compared with each other), and that number.
+Turn = tuple[dt.date, dt.date, int, int]
+
+
+def turn_key(turn: Turn) -> tuple[dt.date, dt.date, int, int]:
+    """The waterfall's sort key: earliest FINISH first, then the earlier start, then the row."""
+    start, finish, side, row = turn
+    return finish, start, side, row
+
+
+def waterfall(
+    members: Sequence[int], turns: Sequence[Turn], over: Sequence[Sequence[int]]
+) -> list[int]:
+    """One swimlane's items, by position, in the order the slide draws them: THE one place either
+    slide's order comes from, asked once for the WHOLE swimlane — a page of a deck keeps it.
+
+    Earliest finish first (:func:`turn_key`; then the place in the list, so the order is total).
+    One exception, the operator's (R-A193-22): a flagged SUMMARY bar stands directly above the
+    first of its OWN items of this swimlane, the outer summary above the inner — not where its own
+    finish, the latest of them all, would put it. ``over[i]`` are the summaries item ``i`` stands
+    under, all of them (:func:`over_all`); a summary with no item of its own here is ordered like
+    any other. An outline that loops (no file has one, a damaged record may) drops nothing."""
+    here = set(members)
+    ordered = sorted(members, key=lambda i: turn_key(turns[i]))
+    summing = {j for i in members for j in over[i]}
+    out: dict[int, None] = {}
+    # a summary waits for the first item under it; what is still out after that is a loop's
+    for i in [*(i for i in ordered if i not in summing), *ordered]:
+        if i in out:
+            continue
+        for j in sorted((j for j in over[i] if j in here), key=lambda j: len(over[j])):
+            out.setdefault(j)  # the outer one stands under fewer
+        out.setdefault(i)
+    return list(out)
+
+
+def over_all(direct: Sequence[Iterable[int]]) -> list[tuple[int, ...]]:
+    """Every summary each item stands under — ``direct`` followed to its end, an item never its
+    own (:func:`waterfall`'s ``over``)."""
+    out: list[tuple[int, ...]] = []
+    for i, first in enumerate(direct):
+        seen: dict[int, None] = dict.fromkeys(first)
+        todo = list(seen)
+        while todo:
+            for j in direct[todo.pop()]:
+                if j not in seen:
+                    seen[j] = None
+                    todo.append(j)
+        seen.pop(i, None)
+        out.append(tuple(seen))
+    return out
+
+
+def summaries_over(items: Sequence[OnePagerItem]) -> list[tuple[int, ...]]:
+    """The flagged summaries of ``items`` each one stands under (:attr:`OnePagerItem.parent`),
+    nearest first, by position. A Unique ID names a task of its own FILE only: two schedules on
+    one Timeline may both hold it."""
+    at: dict[tuple[str, str], int] = {}
+    for n, it in enumerate(items):
+        if it.uid:
+            at.setdefault((it.file, it.uid), n)
+    out: list[tuple[int, ...]] = []
+    for n, it in enumerate(items):
+        found: dict[int, None] = {}
+        up = it
+        while up.parent:
+            p = at.get((it.file, up.parent))
+            if p is None or p == n or p in found:
+                break
+            found[p] = None
+            up = items[p]
+        out.append(tuple(found))
+    return out
 
 
 # ── the legend, the title and the data-date line's gaps ──────────────────────────────────────
@@ -3257,6 +3596,22 @@ class Placed:
     #: absent from :func:`layout_json`.
     manual: bool = False
     dashed: bool = False
+    #: LODESTAR 2.9 (:data:`ADDED_2_9_ITEMS`) — a SPLIT bar, drawn from these four lists and from
+    #: nothing else: ``pieces``, the x-extent of each piece it was worked in, in order; ``dots``,
+    #: each dotted run over a stop, on the bar's centre line, already broken under every text that
+    #: stands there; ``shaded``, the finished run of each piece the work done reaches; ``mark``,
+    #: the 1-pt mark where that work ends INSIDE a piece (``None``: it ends at a piece's end or in
+    #: a stop). ``pieces`` is ``None`` for every item that shows no stop — a solid bar, a
+    #: milestone — and EMPTY where a date window lies wholly inside a stop: the dotted line alone,
+    #: never a solid bar. ``x0`` / ``x1`` are the bar's own ends as ever. A split bar's
+    #: ``progress_x`` is ``None``: a run from the bar's left end would cross its stops.
+    #: ``worked`` is not drawn: every piece's true ``(start, finish)`` dates, those a date window
+    #: hides included, for the page's hover.
+    pieces: list[Run] | None = None
+    dots: list[Run] = field(default_factory=list)
+    shaded: list[Run] = field(default_factory=list)
+    mark: Run | None = None
+    worked: list[tuple[str, str]] = field(default_factory=list)
 
 
 class _Dated(Protocol):
@@ -3306,6 +3661,46 @@ def date_spans(p: _Dated) -> list[tuple[float, float]]:
         if text and x is not None:
             out.append((x - w, x) if anchor == "end" else (x, x + w))
     return out
+
+
+def worked_dates(pieces: Pieces) -> list[tuple[str, str]]:
+    """The pieces' own dates as a layout says them (``Placed.worked``), uncut and never widened."""
+    return [(start.isoformat(), finish.isoformat()) for start, finish in pieces]
+
+
+def split_fields(
+    split: SplitBar | None,
+    pieces: Pieces,
+    spot: LabelSpot,
+    label_pt: float,
+    done: int | None,
+    *,
+    tag_w: float = 0.0,
+    done_r: float = 0.0,
+) -> dict[str, Any]:
+    """A placed split bar as the layout fields of :data:`ADDED_2_9_ITEMS` — ``{}`` for a bar that
+    shows no stop. ``pieces``: the task's own, as dates. ``done``: the day its finished part
+    reaches (``None``: nothing is shaded). The dots are broken under each text of the row and the
+    check, by its halo and half a point."""
+    if split is None:
+        return {}
+    texts = [run.span for run in (spot.start, spot.finish) if run is not None]
+    if spot.below is None:
+        texts.append(
+            (spot.x - spot.width, spot.x) if spot.anchor == "end" else (spot.x, spot.x + spot.width)
+        )
+    if tag_w:
+        texts.append((spot.tag_x, spot.tag_x + tag_w))
+    if spot.done_x is not None:
+        texts.append((spot.done_x - done_r, spot.done_x + done_r))
+    shaded, mark = split.shade(done) if done is not None else ([], None)
+    return {
+        "pieces": split.pieces,
+        "dots": split.dots(texts, dots_air(label_pt)),
+        "shaded": shaded,
+        "mark": mark,
+        "worked": worked_dates(pieces),
+    }
 
 
 @dataclass(frozen=True)
@@ -3413,6 +3808,9 @@ class Layout:
     #: bar's contrast ink only when it is, and paints 2.2's slide when it is not. The default
     #: says what 2.2's slide said: nothing.
     date_runs: bool = False
+    #: LODESTAR 2.9 (:data:`ADDED_2_9_SLIDE`) — ``(lane position, y)`` of each line between the
+    #: swimlanes (:func:`lane_dividers`), drawn from ``lane_col_x0`` to ``x1``
+    dividers: list[tuple[int, float]] = field(default_factory=list)
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -3441,10 +3839,17 @@ def window_items(
 ) -> tuple[list[OnePagerItem], list[OnePagerItem]]:
     """``(kept, omitted)``: an item touching the window stays (a straddler is cut when drawn);
     only an item WHOLLY outside it is omitted — and the caller names every one of those. A
-    milestone is its finish (:func:`drawn_dates`)."""
-    kept = [i for i in items if overlaps(*drawn_dates(i), window)]
-    omitted = [i for i in items if not overlaps(*drawn_dates(i), window)]
-    return kept, omitted
+    milestone is its finish (:func:`drawn_dates`). A kept item whose nearest flagged summary is
+    omitted stands under the next one out that is kept (:attr:`OnePagerItem.parent`)."""
+    inside = [overlaps(*drawn_dates(i), window) for i in items]
+    kept: list[OnePagerItem] = []
+    for it, stays, over in zip(items, inside, summaries_over(items), strict=True):
+        if not stays:
+            continue
+        if over and not inside[over[0]]:
+            it = replace(it, parent=next((items[p].uid for p in over if inside[p]), ""))
+        kept.append(it)
+    return kept, [i for i, stays in zip(items, inside, strict=True) if not stays]
 
 
 def window_text(window: Window) -> str:
@@ -3485,6 +3890,8 @@ def item_done(it: OnePagerItem) -> bool | None:
 #: file's Stop (CONTRACT ruling 24) — a task 51 % complete can be 74 % shaded — so the words say
 #: what is drawn. The operator's to change: ONE constant, which no test repeats.
 PROGRESS_LEGEND = "Shaded: work done through the Stop date"
+#: ... and for the dotted line over a stop of a split bar (LODESTAR 2.9, R-A193-9).
+SPLIT_LEGEND = "Dotted: work stopped"
 
 
 def shade_part(
@@ -3504,7 +3911,13 @@ def shade_part(
     return 1.0 if percent >= 100 else None
 
 
-def shade_shows(start: dt.date, finish: dt.date, part: float | None, window: Window | None) -> bool:
+def shade_shows(
+    start: dt.date,
+    finish: dt.date,
+    part: float | None,
+    window: Window | None,
+    pieces: Pieces = (),
+) -> bool:
     """Whether a bar from ``start`` to ``finish`` (its drawn dates) shows any of its shaded
     ``part`` — decided in DAYS, scale-free, so the legend (decided before the slide's x scale is
     known) and the span (drawn after) are one computation. With no window every positive part
@@ -3523,17 +3936,23 @@ def shade_shows(start: dt.date, finish: dt.date, part: float | None, window: Win
     grid (only a hand-made record carries one: the restore checks no part against its row's
     dates) is decided at its nearest whole day, half up — ``0.58`` of 25 days is day 15. Past
     1,000,000 days (a slide draws up to about 3,650,000) a grid part can land a day off ``k``
-    (measured: ``1 / 1,500,001`` is ``0.000001``, day 2)."""
-    if part is None:
+    (measured: ``1 / 1,500,001`` is ``0.000001``, day 2).
+
+    A bar that shows a stop (``pieces``, LODESTAR 2.9) is shaded on its pieces alone, so it shows
+    its part only where a piece IN VIEW was worked before the done point: a window whose pieces
+    all lie after it shows no shading, and needs no legend entry for one."""
+    if part is None or (window is not None and not overlaps(start, finish, window)):
         return False
+    days = stretches(pieces, window)
+    if days:
+        done = done_day(part, start, finish)
+        return any(piece_done(s, done) > 0 for s in days)
     if window is None:
         return True  # part > 0, so a + part * (b - a) > a, the drawn left end
-    if not overlaps(start, finish, window):
-        return False
     if part >= 1.0 or start >= window[0]:
         return True  # the bar's left end is not cut
-    done = (Decimal(repr(part)) * (finish - start).days).to_integral_value(ROUND_HALF_UP)
-    return done > (window[0] - start).days  # whole days, half up, exactly
+    # whole days, half up, exactly
+    return done_days(part, (finish - start).days) > (window[0] - start).days
 
 
 def progress_x(part: float, a: float, b: float, drawn: tuple[float, float]) -> float:
@@ -3678,6 +4097,7 @@ class _Row:
     label: str
     impact: str
     done_r: float
+    split: SplitBar | None = None
 
 
 #: Column D's check (ADR-0526): a disc this fraction of the label size in radius, drawn BESIDE the
@@ -3750,12 +4170,15 @@ class Deck:
     — the deck's ONE ``(row pitch floor, label)`` (a one-slide deck: its own ``(row_h,
     label_pt)``); ``continued[k]`` / ``more[k]`` — the lane POSITIONS on page ``k`` that continue
     a swimlane FROM an earlier page / ONTO a later one (a later part's drawn name carries
-    :data:`CONTINUED`; its bare name is the swimlane's — read it by these, never by the suffix)."""
+    :data:`CONTINUED`; its bare name is the swimlane's — read it by these, never by the suffix);
+    ``per_row`` — the most items a row of it may hold, ONE choice for the deck (:func:`paginate`:
+    1, or :data:`SHARE_MOST`)."""
 
     pages: tuple[Any, ...]
     size: tuple[float, float]
     continued: tuple[tuple[int, ...], ...]
     more: tuple[tuple[int, ...], ...]
+    per_row: int = 1
 
 
 @dataclass(frozen=True)
@@ -3803,6 +4226,8 @@ class _PickScene(_Trial, Protocol):
 
     @property
     def index(self) -> list[int]: ...
+    @property
+    def seq(self) -> Sequence[object]: ...
 
 
 _PickSceneT = TypeVar("_PickSceneT", bound=_PickScene)
@@ -3814,10 +4239,11 @@ class _Engine(Generic[_PickSceneT, _PageT]):
     """A list made ready to lay out, for the old seam AND the deck: ``scene(k | pick, chips)`` and
     ``draw(scene, frame, saved)`` (the old seam's own two), the ``units`` in DECK order (the
     swimlanes first-seen in the whole list — the items in sheet order, then a risk-only swimlane;
-    inside a swimlane the packer's own date order), the deck swimlanes' ``names`` (first
+    inside a swimlane :func:`waterfall`'s order), the deck swimlanes' ``names`` (first
     spelling), the operator's ``links``, the ``subtitle``, the document's words (``said``),
     whether it is a comparison (``compare``) and whether a date window is set (``windowed``) —
-    the last three for :func:`slides_note`."""
+    the last three for :func:`slides_note`. ``scene`` packs at most ``per_row`` items on a row;
+    ``packed(n)`` is the scene at ``n``, and :meth:`at` the whole engine."""
 
     total: int
     scene: Callable[[int | _Pick, bool], _PickSceneT]
@@ -3828,7 +4254,13 @@ class _Engine(Generic[_PickSceneT, _PageT]):
     subtitle: str
     said: Words
     compare: bool
-    windowed: bool = False
+    windowed: bool
+    packed: Callable[[int], Callable[[int | _Pick, bool], _PickSceneT]]
+    per_row: int = 1
+
+    def at(self, per_row: int) -> _Engine[_PickSceneT, _PageT]:
+        """This list with at most ``per_row`` items on a row."""
+        return replace(self, scene=self.packed(per_row), per_row=per_row)
 
 
 def deck_gutter(names: Sequence[str]) -> float:
@@ -3936,7 +4368,8 @@ class _Pager(Generic[_PickSceneT, _PageT]):
         self, size: tuple[float, float], cap: int | None = None
     ) -> list[tuple[int, int]] | None:
         """FEWEST slides at ``size``: each page the longest run in deck order that fits — a
-        swimlane cut at its longest date-ordered prefix. ``None`` past ``cap`` slides."""
+        swimlane cut at the longest prefix of its own order (:func:`waterfall`). ``None`` past
+        ``cap`` slides."""
         runs: list[tuple[int, int]] = []
         i = 0
         while i < self.n:
@@ -3950,7 +4383,7 @@ class _Pager(Generic[_PickSceneT, _PageT]):
     def lanes_whole(self, size: tuple[float, float], cap: int) -> list[tuple[int, int]] | None:
         """The whole-swimlane cut at ``size`` (planP b.3): a swimlane goes on the page while it
         fits there; one that does not but fits an EMPTY page starts the next page; one taller than
-        an empty page fills the room left with its longest date-ordered prefix and goes on.
+        an empty page fills the room left with the longest prefix of its own order and goes on.
         ``None`` once it needs more than ``cap`` slides."""
         spans: list[tuple[int, int]] = []
         for u, unit in enumerate(self.e.units):
@@ -4039,22 +4472,90 @@ class _Pager(Generic[_PickSceneT, _PageT]):
             more.append(tuple(p for p, d in enumerate(sc.index) if d == onto))
         if count == 1:
             size = (pages[0].row_h, pages[0].label_pt)
-        return Deck(tuple(pages), size, tuple(continued), tuple(more))
+        return Deck(tuple(pages), size, tuple(continued), tuple(more), e.per_row)
+
+
+def one_page(
+    engine: _Engine[_PickSceneT, _PageT],
+) -> tuple[_PickSceneT, Frame] | None:
+    """The whole list on ONE slide a deck may draw — its whole legend (the chips KEPT), the old
+    ladder down to :data:`DECK_FLOOR` and no lower — or ``None``: it needs more."""
+    whole = engine.scene(engine.total, True)
+    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at, floor=DECK_FLOOR)
+    return None if frame is None else (whole, frame)
+
+
+@dataclass(frozen=True)
+class _Plan:
+    """A deck decided and not yet drawn (:func:`paginate` compares two): its slide count, its
+    label size and what draws it."""
+
+    slides: int
+    label_pt: float
+    draw: Callable[[], Deck]
+
+
+def _plan(engine: _Engine[_PickSceneT, _PageT]) -> _Plan:
+    """ONE PAGE FIRST (PLAN-R 1.2, ruling 28; :func:`one_page`): that slide is the old seam's, byte
+    for byte, wherever the old seam fits at 5.0 pt or more. Else THE PAGES (:class:`_Pager`):
+    nothing is left off, every item on exactly one page. The rows are COUNTED here; nothing is
+    drawn (a link is routed once a slide, whatever was compared)."""
+    one = one_page(engine)
+    if one is not None:
+        whole, frame = one
+
+        def slide() -> Deck:
+            page = engine.draw(whole, frame, 0)
+            return Deck((page,), (page.row_h, page.label_pt), ((),), ((),), engine.per_row)
+
+        return _Plan(1, frame.label_pt, slide)
+    pager = _Pager(engine)
+    runs, size, _least, _whole = pager.plan()
+    return _Plan(len(runs), size[1], lambda: pager.draw(runs, size))
 
 
 def paginate(engine: _Engine[_PickSceneT, _PageT]) -> Deck:
-    """ONE PAGE FIRST (PLAN-R 1.2, ruling 28): the whole list with its whole legend (the chips
-    KEPT) on one slide, the old ladder down to :data:`DECK_FLOOR` and no lower — that slide is the
-    old seam's, byte for byte, wherever the old seam fits at 5.0 pt or more. Else THE PAGES
-    (:class:`_Pager`): nothing is left off, every item on exactly one page."""
-    whole = engine.scene(engine.total, True)
-    frame = frame_lanes(whole.lane_names, whole.avail, whole.rows_at, floor=DECK_FLOOR)
-    if frame is not None:
-        page = engine.draw(whole, frame, 0)
-        return Deck((page,), (page.row_h, page.label_pt), ((),), ((),))
-    pager = _Pager(engine)
-    runs, size, _least, _whole = pager.plan()
-    return pager.draw(runs, size)
+    """THE DECK, with its ONE choice of how many items share a row (LODESTAR 2.9, R-A193-21).
+
+    One item per row, so that a swimlane reads as a waterfall. Only when that takes more than one
+    slide, or type under :data:`SHARE_UNDER`, is :data:`SHARE_MOST` a row looked at — and it is
+    taken only for a gain: fewer slides, or as many at a larger type where the type was under
+    :data:`SHARE_UNDER`. A deck that reads well as it is keeps one a row."""
+    one = _plan(engine.at(1))
+    small = one.label_pt < SHARE_UNDER
+    if SHARE_MOST > 1 and (one.slides > 1 or small):
+        two = _plan(engine.at(SHARE_MOST))
+        if two.slides < one.slides or (
+            small and two.slides == one.slides and two.label_pt > one.label_pt + _SAME_PT
+        ):
+            return two.draw()
+    return one.draw()
+
+
+def one_slide(engine: _Engine[_PickSceneT, _PageT]) -> _Engine[_PickSceneT, _PageT]:
+    """The engine at the packing its ONE slide is drawn at (the old seam, which draws no deck).
+    Where a deck needs one slide, :func:`paginate`'s own choice — so the old slide is that deck's.
+    Past that no deck draws the slide; two a row are taken where that leaves fewer rows off, or as
+    many at a larger type."""
+    one = engine.at(1)
+    strict = one_page(one)
+    if SHARE_MOST <= 1 or (strict is not None and strict[1].label_pt >= SHARE_UNDER):
+        return one
+    two = engine.at(SHARE_MOST)
+    roomy = one_page(two)
+    if strict is not None or roomy is not None:
+        better = roomy is not None and (
+            strict is None or roomy[1].label_pt > strict[1].label_pt + _SAME_PT
+        )
+        return two if better else one
+    drawn, label = settle_capacity(one.total, one.scene, _capacity)
+    more, larger = settle_capacity(two.total, two.scene, _capacity)
+    return two if more > drawn or (more == drawn and larger > label + _SAME_PT) else one
+
+
+def _capacity(sc: _PickScene, frame: Frame, _saved: int) -> tuple[int, float]:
+    """How many rows a settled slide draws, and at what label size — without drawing it."""
+    return len(sc.seq), frame.label_pt
 
 
 def pager_trial(
@@ -4063,8 +4564,9 @@ def pager_trial(
     """The layout's OWN one-page trial for ``deck`` (``deck_oracle``'s ``slide_minimal`` (a) — NOT
     independent): do the items of two CONSECUTIVE pages, given by their placed keys in page
     order, fit ONE page at the deck's size and in its column (the same :meth:`_Pager.fits` that
-    cut the deck). Pages are runs of units, so page ``k`` starts where the pages before it end."""
-    pager = _Pager(engine, deck.pages[0].lane_col_x1)
+    cut the deck), at the deck's own choice of items per row. Pages are runs of units, so page
+    ``k`` starts where the pages before it end."""
+    pager = _Pager(engine.at(deck.per_row), deck.pages[0].lane_col_x1)
     keys = [[str(p.key) for p in page.items] for page in deck.pages]
     starts = [0]
     for page in deck.pages:
@@ -4115,7 +4617,8 @@ def deck_json(deck: Deck) -> dict[str, Any]:
 class _Scene:
     """One prefix of the list, ready to lay out: its swimlanes, the legend's zone (so the lane
     area is known) and the packer — what a capacity trial and the slide itself both start
-    from."""
+    from. ``by_lane`` holds each swimlane's items by their place in the whole list, in the
+    swimlane's own order (:func:`waterfall`); ``pack`` takes them in that order."""
 
     shown: list[OnePagerItem]
     risks: list[RiskLike]
@@ -4123,14 +4626,14 @@ class _Scene:
     seq: list[OnePagerItem]
     lane_names: list[str]
     merged: dict[int, list[str]]
-    by_lane: dict[int, list[OnePagerItem]]
+    by_lane: dict[int, list[int]]
     notes: list[str]
     head: list[tuple[str, str, int]]
     chips: list[tuple[str, str, int]]
     legend_pt: float
     legend_y0: float
     avail: float
-    pack: Callable[[list[OnePagerItem], float, float, float], tuple[list[_Row], int]]
+    pack: Callable[[Sequence[int], float, float, float], tuple[list[_Row], int]]
     rows_at: RowsAt
     #: the deck's explicit selection (``None``: the old seam's "first k"), and each lane
     #: position's DECK swimlane (its first-seen index over the whole list; the old seam's own)
@@ -4231,6 +4734,7 @@ def build_layout(
         hand_mark,
         lane_grounds,
     )
+    e = one_slide(e)
     return settle_capacity(e.total, e.scene, e.draw)
 
 
@@ -4293,8 +4797,8 @@ def _timeline(
 
     # THE DECK's view of the WHOLE list (stage P): its swimlanes first-seen over the items, then
     # the risks — each named by its FIRST spelling, its variants merged — and its units: the
-    # swimlanes in that order, inside one the packer's own order (``pack`` sorts by the drawn
-    # dates, then the row — a stable sort over the items, then the risks)
+    # swimlanes in that order, inside one the waterfall's (:func:`waterfall`), decided HERE for
+    # the whole swimlane and only kept by every page
     whole = [*all_items, *(risk_item(r) for r in all_risks)]
     deck_of: dict[str, int] = {}
     deck_names: list[str] = []
@@ -4310,21 +4814,28 @@ def _timeline(
             deck_merged[deck_of[key]].append(it.lane)
     listed_all = {_lane_key(i.lane) for i in all_items}
     n_items = len(all_items)
-    order = sorted(
-        range(len(whole)),
-        key=lambda s: (deck_of[_lane_key(whole[s].lane)], *drawn_dates(whole[s]), whole[s].row),
-    )
+    over = summaries_over(whole)
+    turns: list[Turn] = [(*drawn_dates(i), 0, i.row) for i in whole]
+    members: list[list[int]] = [[] for _ in deck_names]
+    for n, it in enumerate(whole):
+        members[deck_of[_lane_key(it.lane)]].append(n)
+    order = [s for lane in members for s in waterfall(lane, turns, over)]
+    rank = {s: n for n, s in enumerate(order)}
     units = tuple(
         _Unit(deck_of[_lane_key(whole[s].lane)], "item", s, whole[s].key)
         if s < n_items
         else _Unit(deck_of[_lane_key(whole[s].lane)], "risk", s - n_items, "")
         for s in order
     )
-    lane_cache: dict[tuple[tuple[int, ...], float, float, float], int] = {}
+    lane_cache: dict[tuple[tuple[int, ...], float, float, float, int], int] = {}
 
-    def scene(k: int | _Pick, with_chips: bool) -> _Scene:
+    def packed(per_row: int) -> Callable[[int | _Pick, bool], _Scene]:
+        return lambda k, with_chips: scene(k, with_chips, per_row)
+
+    def scene(k: int | _Pick, with_chips: bool, per_row: int) -> _Scene:
         """The first ``k`` rows — the items, then the risks — ready to lay out; ``with_chips``
-        puts one colour chip per swimlane in the legend (:data:`LEGEND_CHIPS_YIELD`). A DECK's
+        puts one colour chip per swimlane in the legend (:data:`LEGEND_CHIPS_YIELD`), ``per_row``
+        is the most items a row holds. A DECK's
         page passes its explicit selection (a :class:`_Pick`) instead of ``k``: its swimlanes in
         deck order under the deck's names (a later part's with :data:`CONTINUED`) and colours,
         the notes judged over the WHOLE list (the far risks, a swimlane named only in the risk
@@ -4332,16 +4843,18 @@ def _timeline(
         pick: _Pick | None = None
         if isinstance(k, _Pick):
             pick = k
-            shown = [all_items[units[u].at] for u in pick.units if units[u].kind == "item"]
-            risks_in = [all_risks[units[u].at] for u in pick.units if units[u].kind == "risk"]
+            on = [units[u] for u in pick.units]
+            places = [u.at for u in on if u.kind == "item"]
+            places += [n_items + u.at for u in on if u.kind == "risk"]
         else:  # the old seam: the first ``k``
-            shown = all_items[: min(k, len(all_items))]
-            risks_in = all_risks[: max(0, k - len(all_items))]
+            places = list(range(k))
+        shown = [all_items[s] for s in places if s < n_items]
+        risks_in = [all_risks[s - n_items] for s in places if s >= n_items]
         notes: list[str] = []
         # a risk packs as a milestone of its lane: a synthetic item at its date, keyed by the
         # register's own key (never an item's), remembered here so its placement is marked a risk
         risk_of: dict[str, RiskLike] = {r.key: r for r in risks_in}
-        seq = [*shown, *(risk_item(r) for r in risks_in)]
+        seq = [whole[s] for s in places]
         listed = {_lane_key(i.lane) for i in shown}
         # swimlanes in first-seen order; spacing/case variants of one name merge, and say so
         lane_of: dict[str, int] = {}
@@ -4415,9 +4928,9 @@ def _timeline(
                     "it — each label keeps its true finish date: "
                     + "; ".join(f"{i.name} ({item_when(i)})" for i in cut)
                 )
-        by_lane: dict[int, list[OnePagerItem]] = {}
-        for it in seq:
-            by_lane.setdefault(lane_of[_lane_key(it.lane)], []).append(it)
+        by_lane: dict[int, list[int]] = {}
+        for s in sorted(places, key=rank.__getitem__):
+            by_lane.setdefault(lane_of[_lane_key(whole[s].lane)], []).append(s)
         n_lanes = len(lane_names)
         # the legend first: its rows are part of what the slide must hold (capacity)
         probs = {risk_prob(r.prob) for r in risks_in}
@@ -4435,7 +4948,13 @@ def _timeline(
             # the finished part: decided in DAYS, as :meth:`draw` decides each span
             *(
                 [("progress", PROGRESS_LEGEND, -1)]
-                if any(shade_shows(*drawn_dates(i), part_of(i), window) for i in shown)
+                if any(shade_shows(*drawn_dates(i), part_of(i), window, i.pieces) for i in shown)
+                else []
+            ),
+            # the dotted line over a stop: a stop IN VIEW, as :meth:`draw` decides each bar's
+            *(
+                [("split", SPLIT_LEGEND, -1)]
+                if any(stretches(i.pieces, window) for i in shown)
                 else []
             ),
             ("today", f"Data date ({mdy(today)})", -1),
@@ -4449,21 +4968,25 @@ def _timeline(
         avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
 
         def pack(
-            lane_items: list[OnePagerItem], label_pt: float, row_h: float, x0: float
+            lane_items: Sequence[int], label_pt: float, row_h: float, x0: float
         ) -> tuple[list[_Row], int]:
-            """First-fit rows: an item takes the first row whose last extent ends before its
-            own (bar or diamond PLUS its label, and a bar's two date runs) begins; the label
+            """One swimlane's rows, its items taken in the order given: each on the row
+            :func:`take_row` finds for its FULL extent (bar or diamond PLUS its label, and a
+            bar's two date runs), under every summary bar of this page that sums it; the label
             goes where :func:`place_label` puts it, a bar's dates and name where
             :func:`place_runs` does."""
             out: list[_Row] = []
             row_end: list[float] = []
             label_rows: set[int] = set()
+            held: dict[int, int] = {}
+            row_of: dict[int, int] = {}
             g = min(row_h, GLYPH_MAX)
             ms_w, bar_h = g * MS_F, g * BAR_F
             ms_half = diamond_reserve(ms_w, row_h, label_pt)
             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
-            # a milestone stands, sorts and is labelled by its FINISH (:func:`drawn_dates`)
-            for it in sorted(lane_items, key=lambda i: (*drawn_dates(i), i.row)):
+            # a milestone stands and is labelled at its FINISH (:func:`drawn_dates`)
+            for s in lane_items:
+                it = whole[s]
                 start, finish = drawn_dates(it)
                 xs, xe = x_of(start, x0), x_of(finish, x0)
                 risk = risk_of.get(it.key)
@@ -4492,7 +5015,9 @@ def _timeline(
                 inside_first = bar is not None and not done and bar_h >= label_pt
                 # a BAR draws its dates at its two ends and its name apart (DATE_RUNS) ...
                 spot: LabelSpot | None = None
-                if bar is not None:
+                split = split_x(it.pieces, bar, lambda d: x_of(d, x0), window) if bar else None
+                on_split = SplitRow(split, label_pt) if split is not None else None
+                if bar is not None and not opens_on_resumed_work(it.pieces, window):
                     name = slide_label(it.name, it.start, it.finish, runs=True)
                     spot = place_runs(
                         name,
@@ -4503,18 +5028,20 @@ def _timeline(
                         label_pt,
                         done_r=check_r,
                         inside_first=inside_first,
+                        split=on_split,
                     )
                     if spot is not None:
                         label = name
                 # ... every other item ONE label, as 2.2 drew it: a milestone, a risk, a bar
                 # with no place for a date, and every bar with the switch off. A BAR whose
-                # dates have no place keeps that label beside it, never inside it (ruling 5)
+                # dates have no place keeps that label beside it, never inside it (ruling 5): so
+                # does one whose start date would head a piece work RESUMED with (LODESTAR 2.9)
                 if spot is None:
                     spot = place_label(
                         label,
                         left,
                         right,
-                        bar,
+                        bar if on_split is None else None,
                         (x0, x1),
                         label_pt,
                         extra_w=extra_w,
@@ -4522,38 +5049,39 @@ def _timeline(
                         inside_first=inside_first,
                         inside=not (DATE_RUNS and bar is not None),
                     )
-                row = take_row(row_end, label_rows, spot, label_pt, row_h)
+                    if on_split is not None:
+                        spot = on_split.settle(
+                            spot,
+                            label,
+                            left,
+                            right,
+                            (left, right),
+                            (x0, x1),
+                            done_r=check_r,
+                            pieces=not DATE_RUNS,
+                        )
+                floor = max((row_of[p] + 1 for p in over[s] if p in row_of), default=0)
+                row = take_row(row_end, label_rows, spot, label_pt, row_h, held, per_row, floor)
+                row_of[s] = row
                 end = xs if it.milestone else xe
-                out.append(_Row(it, row, xs, end, spot, label, impact, done_r))
+                out.append(_Row(it, row, xs, end, spot, label, impact, done_r, split))
             return out, len(row_end)
 
         cache: dict[tuple[float, float, float], dict[int, int]] = {}
-        # a deck's page: each swimlane part's rows kept across the trials (the same units pack
-        # the same rows at the same sizes, whatever else the page holds)
-        parts = (
-            {}
-            if pick is None
-            else {
-                li: tuple(u for u in pick.units if units[u].lane == d) for li, d in enumerate(index)
-            }
-        )
+        # each swimlane part's rows kept across the trials (the same items pack the same rows at
+        # the same sizes, whatever else the page holds)
+        parts = {li: tuple(by_lane[li]) for li in range(n_lanes)}
 
         def rows_at(gutter: float, label_pt: float, row_h: float) -> dict[int, int]:
             at = (gutter, label_pt, row_h)
             if at not in cache:
-                x0 = gutter + CHART_GAP
-                if pick is None:
-                    cache[at] = {
-                        li: pack(by_lane[li], label_pt, row_h, x0)[1] for li in range(n_lanes)
-                    }
-                else:
-                    got: dict[int, int] = {}
-                    for li in range(n_lanes):
-                        part = (parts[li], gutter, label_pt, row_h)
-                        if part not in lane_cache:
-                            lane_cache[part] = pack(by_lane[li], label_pt, row_h, x0)[1]
-                        got[li] = lane_cache[part]
-                    cache[at] = got
+                got: dict[int, int] = {}
+                for li, items in parts.items():
+                    part = (items, gutter, label_pt, row_h, per_row)
+                    if part not in lane_cache:
+                        lane_cache[part] = pack(items, label_pt, row_h, gutter + CHART_GAP)[1]
+                    got[li] = lane_cache[part]
+                cache[at] = got
             return cache[at]
 
         return _Scene(
@@ -4639,8 +5167,9 @@ def _timeline(
                 # the finished part: the SAME decision the legend made in :meth:`scene`, then
                 # its x on the UNCUT bar, held to the bar as drawn
                 part = part_of(it)
+                shows = shade_shows(*drawn_dates(it), part, window, it.pieces)
                 shaded: float | None = None
-                if part is not None and shade_shows(*drawn_dates(it), part, window):
+                if part is not None and shows and p.split is None:
                     a = x_of(drawn_dates(it)[0], x0)
                     b = max(x_of(drawn_dates(it)[1], x0), a + 3)
                     shaded = progress_x(part, a, b, (p.x0, p.x1))
@@ -4673,14 +5202,20 @@ def _timeline(
                         uid="" if risky else it.uid,
                         **date_fields(spot),
                         progress=(
-                            min(100.0, it.percent)
-                            if shaded is not None and it.percent is not None
-                            else None
+                            min(100.0, it.percent) if shows and it.percent is not None else None
                         ),
                         progress_x=shaded,
                         done_part=part,
                         manual=it.manual,
                         dashed=it.manual and hand_mark,
+                        **split_fields(
+                            p.split,
+                            it.pieces,
+                            spot,
+                            label_pt,
+                            None if part is None else done_day(part, *drawn_dates(it)),
+                            done_r=p.done_r,
+                        ),
                     )
                 )
             y += h + LANE_GAP
@@ -4783,11 +5318,12 @@ def _timeline(
             left_off=gone,
             legend_note=legend_note,
             date_runs=DATE_RUNS,
+            dividers=lane_dividers(lanes),
         )
 
     return _Engine(
         total,
-        scene,
+        packed(1),
         draw,
         units,
         tuple(deck_names),
@@ -4796,6 +5332,7 @@ def _timeline(
         words(derived),
         False,
         window is not None,
+        packed,
     )
 
 
@@ -5004,18 +5541,30 @@ def layout_json(layout: Layout) -> dict[str, Any]:
     """The layout as the JSON the page hands ``onepager.js`` (dataclasses -> plain dicts) — an
     item's :data:`ADDED_2_8_ITEMS` written only where set (a painter reads a missing one as
     ``false``), so a slide without a hand item is the JSON it always was — and a lane's
-    :data:`ADDED_2_8_1_LANES` the same way (:func:`plain_lanes`)."""
+    :data:`ADDED_2_8_1_LANES` the same way (:func:`plain_lanes`), and a split bar's fields
+    (:func:`plain_items`)."""
     out = asdict(layout)
     for item in out["items"]:
         for name in ADDED_2_8_ITEMS:
             if not item.get(name):
                 item.pop(name, None)
-    return plain_lanes(out)
+    return plain_lanes(plain_items(out))
+
+
+def plain_items(as_json: dict[str, Any]) -> dict[str, Any]:
+    """A layout's plain JSON (either slide's) with each item's :data:`ADDED_2_9_ITEMS` left out
+    where its bar shows no stop, and its :data:`ADDED_2_9_GHOST` where its ghost shows none."""
+    for item in as_json["items"]:
+        for names in (ADDED_2_9_ITEMS, ADDED_2_9_GHOST):
+            if item.get(names[0]) is None:
+                for name in names:
+                    item.pop(name, None)
+    return as_json
 
 
 def plain_lanes(as_json: dict[str, Any]) -> dict[str, Any]:
     """A layout's plain JSON (either slide's) with each lane's :data:`ADDED_2_8_1_LANES` left out
-    where it is not set: a slide with no background chosen is key for key the one before."""
+    where it is not set: a slide with no background chosen has no key for one."""
     for lane in as_json["lanes"]:
         for name in ADDED_2_8_1_LANES:
             if not lane.get(name):

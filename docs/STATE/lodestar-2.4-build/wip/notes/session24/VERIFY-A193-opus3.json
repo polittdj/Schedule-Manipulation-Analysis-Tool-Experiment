@@ -1,0 +1,78 @@
+{
+ "verifier": "opus3 (re-verify)",
+ "commit": "a85ffd9c",
+ "diff": "158f1101..a85ffd9c",
+ "closed": {
+  "V2-1": "closed (230 Compare slides with corrupted work records, live, windowed and restored: the notice names exactly the PRIOR outlines on the slide whose work is unread, 936 of 936)",
+  "V2-2": "closed (4593's one-day piece shaded; judge with the Stop's own instant: 0 wrong)",
+  "V2-3": "closed for the resume day, both slides; a REMOVED outline never could carry it (no room at the window's edge)",
+  "V2-4": "closed",
+  "V2-5": "closed",
+  "V2-6": "closed",
+  "V2-7": "left to the backlog, as told",
+  "V2-8": "closed",
+  "R-A193-24": "closed",
+  "R-A193-25": "closed as ruled; see V3-1",
+  "R-A193-26": "closed",
+  "test caches": "closed: red without the clearing at the start and at the end",
+  "py310": "lead note present; wider exception, still specific (module not re-run here)"
+ },
+ "findings": [
+  {
+   "id": "V3-1",
+   "class": "TEXT",
+   "law": "LAW 2 wording; R-A193-25",
+   "what": "LEAD RULING OPEN (FIX-NOTES F1, 'For the lead' 1). A Compare exported whole by 2.9 whose CURRENT is split and whose PRIOR has no split comes back with 'The prior dates ... restored from a file that may not say where work stopped, so a stop that looks new may not be'. That file is format 8 and does say it: a true new stop is doubted. Nothing wrong is drawn; the live page says nothing.",
+   "evidence": "python /tmp/claude-0/s/111675134855/scratchpad/v5w/doubt.py (TREE=ver3): Hard_File -> Hard_File_updated, UID 187: live [], format 8, restored ['restored-stops'].",
+   "fix": "The restore marks a schedule list from a format-8 record as told; or say in README that the page asks even then."
+  },
+  {
+   "id": "V3-2",
+   "class": "TEETH",
+   "law": "V2-3; R-A193-9",
+   "what": "Compare's half of the V2-3 fix may ask the PRIOR's pieces and no test sees it: the only Compare case gives both sides the same pieces.",
+   "evidence": "onepager_compare.py mid_task: r.current_pieces -> r.prior_pieces lives in splits, split_exports, progress_layout. Wrong on real files: Large_Test_File -> 2, UID 5376, window from 2026-07-16: 8/7/23 heads the resumed piece (c2.py).",
+   "fix": "In the Compare case give PRIOR other pieces than CURRENT."
+  },
+  {
+   "id": "V3-3",
+   "class": "TEETH",
+   "law": "V2-3",
+   "what": "A stop inside one date (resumes, as drawn, the day after) is skipped by the test over File2's resume days and has no case.",
+   "evidence": "opens_on_resumed_work asking the file's dates, not the drawn ones, lives in splits, split_exports, progress_layout. The code is right today: Hard_File_updated UID 187, window from 2026-08-13: one label; with the mutant 8/5/26 heads the piece (c2.py).",
+   "fix": "That window as a case."
+  },
+  {
+   "id": "V3-4",
+   "class": "TEXT",
+   "law": "docs",
+   "what": "DESIGN-SYSTEM 7c: 'the task's start date never heads a piece the work RESUMED with' is wider than the rule. A window that opens a day later, or any later day of that piece, still sets the start date at the head of the solid bar, as a test pins.",
+   "evidence": "w7.py: 6997, window from 2025-01-07 or 2025-02-14: 11/1/24 inside the bar's left end; from 2025-01-06: one label.",
+   "fix": "'never heads a resumed piece at the day it resumed; a window that cuts the piece keeps the plain bar's dates'."
+  },
+  {
+   "id": "V3-5",
+   "class": "TEXT",
+   "law": "pre-existing (same on 158f1101)",
+   "what": "On Compare, a CURRENT task whose bar is outside the window while its PRIOR outline is in it is still named as 'this bar'. Backlog.",
+   "evidence": "c403.py: UID 6176, window 2025-07-30 to 08-12: x0 None, notice 'stops-unread' names 6176.",
+   "fix": "Ask x0 as _prior_unread_notices asks ghost_x0."
+  }
+ ],
+ "test_diff": "No assert loosened without its lead note. Tightened: a finished 3-pt piece ends exactly at its own end; LTF2 shaded 95 -> 96. The one changed answer (_notice == '' after a restore) is R-A193-24's.",
+ "mutants": "40 planted, 32 red by name. Alive 8: C1 (V3-2), S2 (V3-3); equivalent or unreachable: L10, L11 (clamps past the reader's one minute; a negative day meets max(k, ...)), C2 (an outline cut at the window's edge has no room for a date), U9 (an unread task is never a milestone), U10 (the row keys of a 2,125-row real Compare are all different: not reached, not proved), R11 (order of an ID set: record and notice both follow the rows).",
+ "held": [
+  "Byte check: 1,015 cases, 5,075 cells, 0 differ from efa90cea.",
+  "Released 2.8.1 archive (1f469392bbfe6fe0): 4 format-8 sessions x 4 doors refused by name (one split in PRIOR alone); 2 format-4 sessions with unread x 4 doors open the same.",
+  "Splits against MPXJ_W and raw XML, read out of the pptx, pdf words beside it: 18 runs, 1,545 windows, 1,687 slides; 2 complaints of 0.03 and 0.05 pt, solid bars in 3 and 4-day windows (six-place share), not new.",
+  "LAW 1: marking, print, egress, air-gap, loopback, CUI-hook modules green; no notice word or reader's reason in any export (pptx, xlsx, pdf inflated) but the settings row that counts unread tasks.",
+  "37 modules run one by one, all green (their own skips: 2 loopback, 1 date_runs). Statics clean; LODESTAR.pyz current.",
+  "1e-06 (4593's part) returns through all three exports; a deck that lost its record draws it unshaded and says so."
+ ],
+ "not_checked": [
+  "The full suite, tests/installer, the Python 3.10 module, CI.",
+  "PowerPoint, Edge; the three dark views and print by eye (Bright only looked at).",
+  "V2-7's survivors."
+ ],
+ "scripts": "/tmp/claude-0/s/111675134855/scratchpad/v5w (lib.py, tl2.py, notic.py, w281.py, o281.py, doubt.py, c2.py, w7.py, c403.py, leak.py, mut.py, gate.log)"
+}

@@ -573,7 +573,7 @@ def test_the_hole_a_july_converter_in_the_install_root_draws_nothing(
 def test_the_page_names_the_converter_and_nothing_that_leaves_it_does(
     box: Box, live: Server
 ) -> None:
-    """T4 — ours beside LODESTAR reads the twin: the four bars are unshaded with C''s notice, and
+    """T4 — ours beside LODESTAR reads the twin: the four bars carry where their work stopped, and
     the file card names the converter — its folder and its class's hash. No export (PPTX, PDF,
     Excel: every member, every PDF stream inflated), no record and no JSON block of the page
     carries the folder or the hash (LAW 1: a path can hold the account's name)."""
@@ -582,7 +582,13 @@ def test_the_page_names_the_converter_and_nothing_that_leaves_it_does(
     live.drop("Large_Test_File.mpp", TWIN_MPP.read_bytes())
     map_slot(live, "list", lane=TWIN_LANE, include=TWIN_FLAG)
     assert box.ran() == [f"{mine / 'classes'}{os.pathsep}{mine / 'lib' / '*'}"]
-    assert _done_parts(live) == dict.fromkeys(STOPPED)  # the right converter's reading
+    # the right converter's reading. lead note: until LODESTAR 2.9 it showed as four bars with no
+    # done part; a July converter's file has no work records, so no pieces, and the same shares
+    doc = live.state.onepager
+    assert doc is not None
+    pieces = {int(it.uid): len(it.pieces) for it in doc.items if int(it.uid) in STOPPED}
+    assert pieces == {6997: 2, 5541: 3, 5540: 3, 5543: 2}
+    assert all(part is not None for part in _done_parts(live).values())
     markup = live.page("timeline").text
     digest = sha(VENDORED / "classes" / "MpxjToMspdi.class")
     named = (

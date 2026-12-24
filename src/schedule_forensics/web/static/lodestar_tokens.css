@@ -224,10 +224,11 @@
      under it still show: in Bright and print it is seen as #E2E2E2, the exports' grey exactly
      (reports/pptx.py LANE_GROUND); in the dark views as #181E29 (this one), #121212 (High
      contrast) and #101B1D (Console), the strongest that keeps every --lane-N at 3:1 on it.
-     --lane-divider is the hairline under a White swimlane that nothing else ends (Bright and
-     print: the exports' rule). Held by tests/lodestar/test_lodestar_lane_tokens.py. */
+     --lane-divider is the line between two swimlanes (LODESTAR 2.9): in Bright and print the
+     exports' own grey (reports/pptx.py LANE_DIVIDER), in the dark views the muted ink. Held by
+     tests/lodestar/test_lodestar_lane_tokens.py. */
   --lane-ground-grey: rgba(212, 212, 212, 0.051);
-  --lane-divider: var(--border);
+  --lane-divider: var(--text-muted);
 
   /* Chart chrome */
   --grid-line: rgba(124, 144, 172, 0.14);
@@ -361,9 +362,9 @@
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
 
-  /* a chosen swimlane background and the hairline under White (2.8.1) */
+  /* a chosen swimlane background (2.8.1) and the line between swimlanes (2.9) */
   --lane-ground-grey: rgba(0, 0, 0, 0.1137);
-  --lane-divider: #C9D1DC;
+  --lane-divider: #5B6675;
 
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;
@@ -471,9 +472,9 @@
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
 
-  /* a chosen swimlane background and the hairline under White (2.8.1) */
+  /* a chosen swimlane background (2.8.1) and the line between swimlanes (2.9) */
   --lane-ground-grey: rgba(212, 212, 212, 0.051);
-  --lane-divider: var(--border);
+  --lane-divider: var(--text-muted);
 
   --grid-line: rgba(255, 255, 255, 0.22);
   --axis-line: #FFFFFF;
@@ -582,9 +583,9 @@
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
 
-  /* a chosen swimlane background and the hairline under White (2.8.1) */
+  /* a chosen swimlane background (2.8.1) and the line between swimlanes (2.9) */
   --lane-ground-grey: rgba(212, 212, 212, 0.051);
-  --lane-divider: var(--border);
+  --lane-divider: var(--text-muted);
 
   --grid-line: rgba(62, 232, 214, 0.10);
   --axis-line: rgba(62, 232, 214, 0.28);
@@ -906,9 +907,9 @@
   --lane-9-done: #30486B;
   --lane-10-done: #5B472E;
 
-  /* a chosen swimlane background and the hairline under White (2.8.1) */
+  /* a chosen swimlane background (2.8.1) and the line between swimlanes (2.9) */
   --lane-ground-grey: rgba(0, 0, 0, 0.1137);
-  --lane-divider: #C9D1DC;
+  --lane-divider: #5B6675;
 
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;

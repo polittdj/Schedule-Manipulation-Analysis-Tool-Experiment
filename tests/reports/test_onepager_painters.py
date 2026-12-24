@@ -413,10 +413,12 @@ def test_mutation_an_exporter_that_paints_the_label_on_the_shapes_row_is_named(
     assert _paras(el) == [wrapped.label] != list(wrapped.lines)
     assert _first_centre(el, 1, lay.label_pt) == _pt(wrapped.y)
     # RE-DERIVED 2026-12-01 (ADR-0545, the lead's finding): the layout set the first line one
-    # row PITCH under the shape (wrapped.y + lay.row_h, 50 pt here); now just under the ink of
-    # its row — 25.84 pt: half the 27.2-pt bar, 3 pt, the halo and rise of the 14-pt label. The
+    # row PITCH under the shape (wrapped.y + lay.row_h, 45 pt here, 50 until LODESTAR 2.9); now
+    # just under the ink of its row — 25.84 pt: half the 27.2-pt bar, 3 pt, the halo and rise of
+    # the 14-pt label. The
     # mutant still paints it on the SHAPE's row, 25.84 pt above where the layout says
-    assert wrapped.label_y == _pt(wrapped.y + 25.84) and lay.row_h > 50
+    # lead note: was ``> 50``: one task a row since LODESTAR 2.9, so the rows are lower
+    assert wrapped.label_y == _pt(wrapped.y + 25.84) and lay.row_h > 40
     got = _block(_stream(_pdf(lay)), f"Label: {wrapped.name}")
     assert len(got) == 1 and got[0][4], got  # ... and the PDF has to squeeze the one run
 
@@ -1495,7 +1497,8 @@ def test_every_date_run_of_the_population_is_painted_once_where_the_layout_put_i
                 or (ends if anchor == "end" else px) != _pt(x, 0.002)
             ):
                 held.append(f"{kind}-{i}: the {which} date of {p.name!r}")
-    assert counted == {"timeline": 12_168, "compare": 12_148}[kind], counted
+    # lead note: 12,168 and 12,148 until LODESTAR 2.9 — a bar with no room for its dates has none
+    assert counted == {"timeline": 12_118, "compare": 11_932}[kind], counted
     assert held == [], f"{len(held)} slide(s) or run(s) not painted as placed, e.g. {held[:5]}"
 
 
@@ -1600,7 +1603,7 @@ _MAIN_BYTES = {
 }
 
 
-@pytest.mark.usefixtures("tints_of_2_7")
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("subject", list(SUBJECTS))
 @pytest.mark.parametrize("kind", ["compare", "timeline"])
 def test_with_the_dates_in_the_label_both_exports_are_mains_bytes(
@@ -1695,12 +1698,13 @@ def test_a_name_inside_its_bar_is_set_in_the_bars_inside_ink(
     item's NAME set inside its bar too, as the browser painters set it (``--bar-ink``): with
     the dates at the bar G19's ink (black on the amber, the orange and the teal, white on the
     other hues); with the switch off, white on every hue, as main set it (2.2's 3.25:1 on the
-    amber). Each case holds an inside name on the amber hue — one the rule moves — on its
-    long-swimlane slide."""
+    amber). Each case holds an inside name on the amber hue — one the rule moves: the Timeline's
+    long-swimlane slide, and compare-008 (lead note: compare-002, the long-swimlane one, holds none
+    on that hue since LODESTAR 2.9)."""
     at_the_bar = switch == "dates-at-the-bar"
     monkeypatch.setattr(op, "DATE_RUNS", at_the_bar)
     cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()
-    lay = pop.build(cases[SUBJECTS["long-lanes"][0 if kind == "compare" else 1]])[0]
+    lay = pop.build(cases[8 if kind == "compare" else SUBJECTS["long-lanes"][1]])[0]
     names = Counter(p.name for p in lay.items)
     inside = [p for p in lay.items if p.inside and names[p.name] == 1 and not p.lines]
     assert "B8860B" in {_hue(lay, p) for p in inside}

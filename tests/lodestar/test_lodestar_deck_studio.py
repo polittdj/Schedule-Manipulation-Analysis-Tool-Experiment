@@ -539,7 +539,7 @@ def _sample() -> list[dp.DeckCase]:
         for i, dc in enumerate(dp.deck_cases())
         if dc.family in ("d2b", "schedule", "deck23")
         or i % 20 == 0
-        or dc.ident.startswith(dp.AT_THE_FLOOR_PREFIXES)
+        or dc.ident.startswith(dp.AT_THE_FLOOR_2_8_1)
     ]
 
 
@@ -560,7 +560,7 @@ def _as_h(state: dict[str, Any], ident: str) -> dict[str, Any]:
     regions["rail"] = regions["rail"].replace(NEW_FINE, H_FINE)
     regions["main"] = _without_item_2(regions["main"], ident)
     out["regions"] = regions
-    if ident.startswith(dp.AT_THE_FLOOR_PREFIXES):
+    if ident.startswith(dp.AT_THE_FLOOR_2_8_1):
         out.pop("layout")
     if ident.startswith("compare-030"):
         notices = [dict(n) for n in out["notices"]]
@@ -646,6 +646,7 @@ def _as_2_6(state: dict[str, Any], ident: str) -> dict[str, Any]:
     return out
 
 
+@pytest.mark.usefixtures("as_2_8_1")
 def test_a_fitting_list_is_the_old_studio_plus_three_keys() -> None:
     """Every one-slide case of the sample: the three pages keys are there, LAST before the
     regions, and ``null``; with the moves stages Pb and D2e name undone (``_as_h``: the three
@@ -669,7 +670,7 @@ def test_a_fitting_list_is_the_old_studio_plus_three_keys() -> None:
         ):
             wrong.append((dc.ident, "pages keys", list(state)[-4:]))
             continue
-        if dc.ident.startswith(dp.AT_THE_FLOOR_PREFIXES):
+        if dc.ident.startswith(dp.AT_THE_FLOOR_2_8_1):
             old = dp.old_layout(dc)
             assert state["layout"] == _page_json(page, deck.pages[0]), dc.ident
             assert state["layout"] != _page_json(page, old), dc.ident

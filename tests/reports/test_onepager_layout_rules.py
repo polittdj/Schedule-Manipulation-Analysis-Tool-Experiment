@@ -31,6 +31,7 @@ from itertools import pairwise
 
 import pytest
 
+from reports import page_space_population
 from reports.page_space_oracle import Expect, by_kind, faults
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
@@ -322,9 +323,10 @@ def test_a_label_goes_right_then_left_then_inside_then_under_its_shape() -> None
     # rows of its own, directly under the shape: lines INSTEAD of the label, a row lower
     assert under.lines == [under.label] and not under.inside and under.label_anchor == "start"
     # RE-DERIVED 2026-12-01 (ADR-0545, the lead's finding): it stood one row PITCH under its
-    # shape (under.y + lay.row_h, 79 pt on this slide of five rows); now just under the ink of
+    # shape (under.y + lay.row_h, 66 pt on this slide of six rows; 79 on five until LODESTAR 2.9,
+    # when two of its items shared one); now just under the ink of
     # its row — half the 27.2-pt bar, the 3-pt label gap, the label's halo and its rise
-    assert lay.row_h > 79 and lay.bar_h == pytest.approx(27.2) and lay.label_pt == 14.0
+    assert lay.row_h > 65 and lay.bar_h == pytest.approx(27.2) and lay.label_pt == 14.0
     assert under.label_y == pytest.approx(under.y + 13.6 + 3.0 + (0.21 + 0.45) * 14.0)
     assert lay.lanes[under.lane].rows == 2  # its swimlane took the row
     for p in lay.items:
@@ -734,7 +736,16 @@ def test_mutation_shapes_let_out_of_their_rows_land_on_the_labels_beside_them(
 ) -> None:
     monkeypatch.setattr(op, "row_reach", lambda row_h, label_pt: 10.0)
     monkeypatch.setattr(oc, "row_reach", lambda row_h, label_pt: 10.0)
-    found = by_kind(faults(oc.build_compare_layout(_dense_pair(), TODAY, "T")))
+    # lead note (LODESTAR 2.9): the pair was ``_dense_pair``; with two items a row at most none of
+    # its shapes is nearer a date run than the run's own bar any more. The population's dense pair
+    # names all four kinds
+    dense = page_space_population.compare_cases()[167]
+    assert dense.ident == "compare-167-dense"
+
+    def broken() -> dict[str, int]:
+        return by_kind(faults(page_space_population.build(dense)[0]))
+
+    found = broken()
     # RE-DERIVED (ADR-0545, review of 2026-12-01): the oracle gained ``label_not_by_own_shape``
     # (a label is nearest its own CURRENT shape). A diamond let out of its row is also NEARER
     # the label beside it than that label's own shape, so the same break is now named twice —
@@ -753,7 +764,7 @@ def test_mutation_shapes_let_out_of_their_rows_land_on_the_labels_beside_them(
         "date_run_nearer_other_shape",
     }, found
     monkeypatch.setattr(op, "DATE_RUNS", False)
-    was = by_kind(faults(oc.build_compare_layout(_dense_pair(), TODAY, "T")))
+    was = broken()
     assert was.get("label_on_glyph", 0) > 10, was
     assert set(was) == {"label_on_glyph", "label_not_by_own_shape"}, was
 
@@ -762,10 +773,11 @@ def test_past_the_last_floor_the_label_follows_the_row_instead_of_dropping_to_th
     """With both dates on every label more lists pass the last floor (5.5-pt rows, 4.2-pt
     labels). There the sizes used to restart from the cap and land on the 3.4-pt minimum
     whatever the rows turned out to be (this list: 3.4-pt labels in 6.3-pt rows); they now
-    carry on from the last floor, the label in the last floor's proportion to its row."""
+    carry on from the last floor, the label in the last floor's proportion to its row. (Lead note:
+    11 swimlanes of ten; 14 of 14 until LODESTAR 2.9, which now leave rows off.)"""
     items: list[OnePagerItem] = []
-    for li in range(14):
-        for k in range(14):
+    for li in range(11):
+        for k in range(10):
             start = (k * 37 + li * 11) % 600
             days = 0 if (k + li) % 4 == 0 else 20 + (k * 13) % 90
             name = f"Item {li}-{k} work"
