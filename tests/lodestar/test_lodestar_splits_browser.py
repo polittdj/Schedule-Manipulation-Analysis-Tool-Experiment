@@ -220,7 +220,9 @@ def test_the_hover_gives_every_pieces_own_dates(browser: Any) -> None:
         titles = {i["title"].split(" — ")[0]: i["title"] for i in raw["items"]}
         assert len(titles) == 5 and "worked" not in titles[sp.RULER]
         for uid in uids:
-            assert titles[f"T{uid}"].endswith(want[uid]), titles[f"T{uid}"]
+            # lead note: LODESTAR 2.10 says the file's % complete after them, and nothing more
+            number = f" · {layout._raw(LTF)[uid]['percent']}% complete in the file"
+            assert titles[f"T{uid}"].endswith(want[uid] + number), titles[f"T{uid}"]
         # a window hides two of the three pieces: the hover still says all of them
         split = layout._item("Pumps", layout.LONG)
         deck = op.build_deck(

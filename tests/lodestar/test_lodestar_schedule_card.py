@@ -52,7 +52,11 @@ HELP = (
     "tasks with the start and finish dates the schedule stores — a diamond for "
     "a task the file marks as a milestone, a check beside a task at 100 % complete; the part of a "
     "task's bar done through its Stop date is shaded, to whole days (the whole bar once the task "
-    "is complete; a summary's bar never is). A task is "
+    "is complete; a summary's bar never is). "
+    # lead note: the next three sentences are LODESTAR 2.10's, on the number after a name
+    "A bar in progress, a summary's too, has the file's own % complete after its name. The two can "
+    "differ: the shading ends at a date, and time in which the work stopped counts in it. “Hide % "
+    "complete” in the Format menu takes both off the slide. A task is "
     "known by its Unique ID, and Compare matches two schedules by it: a schedule has no header "
     "to set up. With a .mpp in both slots of Compare, set a target task to see each task's "
     "driving slack: how far it can slip before it pushes the target task to the right. A .mpp "
