@@ -46,7 +46,9 @@ from schedule_forensics.reports.tableset import TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_actions as la
 from schedule_forensics.web import lodestar_studio
+from schedule_forensics.web import onepager as web_onepager
 from schedule_forensics.web import onepager_actions as oa
+from schedule_forensics.web import onepager_compare as web_compare
 from schedule_forensics.web.lodestar_history import capture
 from schedule_forensics.web.onepager import onepager_deck, onepager_layout
 from schedule_forensics.web.onepager_compare import onepager_compare_deck, onepager_compare_layout
@@ -338,6 +340,61 @@ def test_a_slide_laid_out_before_the_choice_is_not_served_after_it(page: str) ->
         act(st, "timescale", PAGES[page == "timeline"], row3="weeks:long")
         assert read(st, TODAY) is after, "the other slide's choice is not this slide's"
         act(st, "timescale", page, action="default")
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_a_pick_lays_no_slide_out_again(page: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """R-A195-30: the slide and the deck are kept as the usual timeline has them, and the rows are
+    a pass over their pages: picking rows, changing them, going back and Undo lay nothing out
+    again (a list of 2,500 tasks took 25 to 37 seconds a pick). A change of the list's window
+    does, once; and each answer is what a session that never saw another one gives."""
+    builders = ("build_layout", "build_deck")
+    module: Any = web_onepager
+    readers: tuple[Callable[..., Any], ...] = (onepager_layout, onepager_deck)
+    if page == "compare":
+        builders = ("build_compare_layout", "build_compare_deck")
+        module, readers = web_compare, (onepager_compare_layout, onepager_compare_deck)
+    built: list[str] = []
+    for name in builders:
+        real = getattr(module, name)
+
+        def counted(*args: Any, _real: Any = real, _name: str = name, **kw: Any) -> Any:
+            built.append(_name)
+            return _real(*args, **kw)
+
+        monkeypatch.setattr(module, name, counted)
+    st = both()
+    usual = [read(st, TODAY) for read in readers]
+    first = list(built)
+    assert set(first) == set(builders)
+    for step in (
+        lambda: act(st, "timescale", page, **FYQM_FORM),
+        lambda: act(st, "timescale", page, row3=""),
+        lambda: act(st, "timescale", page, action="default"),
+        lambda: st.history.undo(st),
+        lambda: st.history.undo(st),
+    ):
+        step()
+        got = [read(st, TODAY) for read in readers]
+        assert built == first
+        choice = held(st, page)
+        new = both()
+        if choice is not None:
+            words = {f"row{n}": ot.row_word(r) for n, r in enumerate(choice.rows, start=1)}
+            blank = dict.fromkeys(("row1", "row2", "row3"), "")
+            act(new, "timescale", page, **(blank | words), years=choice.years)
+        built.clear()
+        assert held(new, page) == choice and [read(new, TODAY) for read in readers] == got
+        built[:] = first
+    assert held(st, page) == FYQM
+    act(st, "timescale", page, action="default")
+    assert all(read(st, TODAY) is one for read, one in zip(readers, usual, strict=True))
+    assert not [slot for slot in st.onepager_cache if slot.endswith("-rows")]  # let go
+    act(st, "timescale", page, **FYQM_FORM)
+    act(st, "window", page, start="2026-01-01", end="2027-06-30")
+    now = [read(st, TODAY) for read in readers]
+    assert len(built) == 2 * len(first)
+    assert now[1].pages[0].t0 == "2026-01-01" and now[0].tiers == now[1].pages[0].tiers
 
 
 def test_clear_drops_it_with_the_window_and_only_on_its_own_page() -> None:

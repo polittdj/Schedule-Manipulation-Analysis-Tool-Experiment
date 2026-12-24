@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import random
+import re
 from collections.abc import Iterator
 from dataclasses import replace
 from functools import cache
@@ -113,6 +114,24 @@ TABLE: dict[str, tuple[D, D, ot.Timescale, list[list[str]]]] = {
         D(2069, 6, 30),
         choice("years:short quarters:short", True),
         [["FY2068", "FY2069"], ["Q4", "Q1", "Q2", "Q3"]],
+    ),
+    "years of one digit": (
+        D(2006, 1, 1),
+        D(2009, 12, 31),
+        choice("years:short"),
+        [["'06", "'07", "'08", "'09"]],
+    ),
+    "the last day two digits name a year": (
+        D(2067, 1, 1),
+        D(2068, 12, 31),
+        choice("years:short"),
+        [["'67", "'68"]],
+    ),
+    "a fiscal year that two digits would not name, begun in 2068": (
+        D(2068, 10, 1),
+        D(2068, 12, 31),
+        choice("years:short months:short", True),
+        [["FY2069"], ["Oct", "Nov", "Dec"]],
     ),
     "the year 26": (
         D(26, 1, 1),
@@ -251,6 +270,27 @@ def _spans(seed: int, n: int) -> Iterator[tuple[Any, ot.Timescale]]:
         yield lay, ot.Timescale(rows, rng.random() < 0.5)
 
 
+def _reasons_wrong(lay: Any, chosen: ot.Timescale, notes: list[str]) -> list[str]:
+    """What a note gives as the reason, put to the test: without the data date the longer form is
+    drawn, a missing row too; and where the swimlane names are the reason, it changes nothing."""
+    calm = ot.timescaled((replace(lay, today_x=None),), chosen)[0]
+    forms = {t.unit: t.form for t in calm.tiers}
+    units = {name.lower(): u for u, (name, _forms) in ot.UNITS.items()}
+    out = []
+    for note in notes:
+        unit = units[next(n for n in units if note.startswith(f"Timeline: {n}"))]
+        asked = forms.get(unit) == dict(chosen.rows)[unit]
+        if "no room beside the red data-date line" in note and not asked:
+            out.append(note)
+        if "longer form would stand over the swimlane names" in note and asked:
+            out.append(note)
+        if "leaves no room for a name." in note and "The first day" not in note and not forms:
+            out.append(note)
+        if "has room for its name" in note:
+            out.append(f"no true reason: {note}")
+    return out
+
+
 @pytest.mark.parametrize("seed", range(4))
 def test_every_span_and_choice_draws_what_the_second_calendar_says(seed: int) -> None:
     """1,200 spans of one day to 12 years cut anywhere, on four chart widths, with and without a
@@ -264,6 +304,7 @@ def test_every_span_and_choice_draws_what_the_second_calendar_says(seed: int) ->
         notes = out.notes[len(lay.notes) :]
         names = [ot.UNITS[u][0].lower() for u in left]
         assert all(any(n in s for s in notes) for n in names), (left, notes)
+        assert _reasons_wrong(lay, chosen, notes) == [], (lay.t0, lay.t1, lay.today_x, chosen)
         rows[len(out.tiers)] += 1
     assert min(rows.values()) >= 20, rows  # every number of rows is really met
 
@@ -317,6 +358,61 @@ def test_a_unit_that_cannot_fit_is_never_listed(monkeypatch: pytest.MonkeyPatch)
         assert replace(out, notes=lay.notes) == lay
 
 
+#: How many names stand without their year, and how many bands without a name, over all those data
+#: dates: only a calendar quarter of 90 days on a slide of six years has no room even for "Q1".
+LONG_LIST = {
+    ("halves", True): (2868, 0),
+    ("halves", False): (3924, 0),
+    ("quarters", True): (1696, 0),
+    ("quarters", False): (2234, 14),
+    ("months", True): (506, 0),
+    ("months", False): (506, 0),
+}
+
+
+@pytest.mark.parametrize("fiscal", [True, False], ids=["fiscal", "calendar"])
+@pytest.mark.parametrize("top", ["halves", "quarters", "months"])
+def test_every_data_date_on_the_long_list_leaves_each_period_its_name(
+    top: str, fiscal: bool
+) -> None:
+    """R-A195-27 on the population: the operator's long list (12/2017 to 4/2029; quarters and
+    months on top need a shorter slide, its first 6 and 2 years) with the data date on EVERY day of
+    it. The second calendar judges each name of the top row: with its year, or without it beside
+    one with its year. A band with no name is said, and the row under a name is named. Before:
+    2,868 of the 4,169 data dates left a fiscal half year and both its quarters without a word."""
+    chosen, last = {
+        "halves": (choice("halves:short quarters:short", fiscal), D(2029, 4, 30)),
+        "quarters": (choice("quarters:short months:letter", fiscal), D(2023, 11, 30)),
+        "months": (choice("months:short weeks:short", fiscal), D(2019, 6, 30)),
+    }[top]
+    first = D(2017, 12, 1)
+    lay = page(first, last, x0=112.0)
+    mine = cal.periods(first, last + cal.DAY, top, fiscal)
+    full = [cal.names(p, top, fiscal, top=True, months=False, two=True) for p in mine]
+    bare = [cal.names(p, top, fiscal, top=False, months=False, two=True) for p in mine]
+    blank = short = 0
+    for n in range((last - first).days + 1):
+        x = lay.x0 + n / ((last - first).days + 1) * (lay.x1 - lay.x0)
+        out = ot.timescaled((replace(lay, today_x=x),), chosen)[0]
+        row, form = out.tiers[0], out.tiers[0].form
+        assert row.unit == top
+        says = [b.label == f[form] for b, f in zip(row.bands, full, strict=True)]
+        for k, (b, names) in enumerate(zip(row.bands, bare, strict=True)):
+            if says[k]:
+                continue
+            if b.label:
+                assert b.label in names.values() and any(says[max(0, k - 1) : k + 2]), (n, b)
+                short += 1
+            elif b.x1 - b.x0 >= b.label_w + 2:
+                assert any("has no name" in s for s in out.notes), (n, k)
+                blank += 1
+        under = out.tiers[1].bands if len(out.tiers) > 1 and top != "months" else ()
+        for b in under:
+            over = next(a for a in row.bands if a.x0 <= (b.x0 + b.x1) / 2 <= a.x1)
+            assert bool(b.label) == bool(over.label) or b.x1 - b.x0 < 14, (n, over, b)
+    assert (short, blank) == LONG_LIST[top, fiscal]
+
+
 # ── what is said ──────────────────────────────────────────────────────────────────────────────
 
 LTF2 = (D(2017, 12, 1), D(2029, 5, 31))  # the operator's long list: 11 years and 6 months
@@ -358,12 +454,143 @@ NOTES: dict[str, tuple[D, D, ot.Timescale, list[str]]] = {
         D(2027, 1, 4),
         D(2027, 1, 4),
         choice("days:long"),
+        # lead note: R-A195-29: "None of the days on this slide has room for its name" was untrue
+        # of a day 832 points wide.
         [
-            "Timeline: days are not shown, so the usual timeline is drawn. None of the days on "
-            "this slide has room for its name."
+            "Timeline: days are not shown, so the usual timeline is drawn. The first day has no "
+            "room for its name: it would stand over the swimlane names."
+        ],
+    ),
+    "one letter": (
+        D(2020, 10, 1),
+        D(2028, 9, 30),
+        choice("years:long quarters:short months:short", True),
+        ["Timeline: months are written as one letter. “Jan” fits a slide of up to 5 years."],
+    ),
+    "quarters over months on nine years": (
+        D(2018, 10, 1),
+        D(2027, 9, 30),
+        choice("quarters:short months:letter", True),
+        [
+            "Timeline: quarters and months are not shown, so the usual timeline is drawn. This "
+            "slide covers 9 years. Quarters written “Q1 FY27” fit up to 7 years. Months written "
+            "“J” fit up to 7 years. Half years fit. Quarters and months are missing only because "
+            "no row above them carries the year. Show Years above them."
+        ],
+    ),
+    "half years, quarters and months on eighteen": (
+        D(2010, 10, 1),
+        D(2028, 9, 30),
+        choice("halves:short quarters:short months:letter", True),
+        [
+            "Timeline: half years, quarters and months are not shown, so the usual timeline is "
+            "drawn. This slide covers 18 years. Half years written “H1 FY27” fit up to 15 years. "
+            "Quarters written “Q1” fit up to 15 years. Months written “J” fit up to 10 years. "
+            "Years fit. Half years and quarters are missing only because no row above them "
+            "carries the year. Show Years above them, in place of months."
+        ],
+    ),
+    "a limit shared with the row above is said once": (
+        D(2010, 10, 1),
+        D(2028, 9, 30),
+        choice("quarters:long months:short", True),
+        [
+            "Timeline: quarters and months are not shown, so the usual timeline is drawn. This "
+            "slide covers 18 years. Quarters written “Qtr 1 FY2027” fit up to 4 years, and "
+            "written “Q1 FY27” up to 7 years. Months written “Jan” fit up to 5 years, and written "
+            "“J” up to 7 years. Years fit. Quarters are missing only because no row above "
+            "them carries the year. Show Years above them."
+        ],
+    ),
+    "days by name": (
+        D(2027, 1, 4),
+        D(2027, 1, 20),
+        choice("months:long days:long"),
+        [
+            "Timeline: days are shown, but the first has no name: it would stand over the "
+            "swimlane names."
+        ],
+    ),
+    "one day by name": (
+        D(2027, 1, 4),
+        D(2027, 1, 4),
+        choice("months:long days:long"),
+        [
+            "Timeline: days are written “4”. The longer form would stand over the swimlane names.",
         ],
     ),
 }
+
+
+#: ...and beside the data date, typed: ``(first, last, choice, data date) -> the notes``.
+AT_THE_LINE: dict[str, tuple[D, D, ot.Timescale, D, list[str]]] = {
+    "every day's line is the data date's": (
+        D(2027, 1, 4),
+        D(2027, 1, 14),
+        choice("days:short"),
+        D(2027, 1, 7),
+        [
+            "Timeline: days are shown, but one has no name: the red data-date line leaves no room "
+            "for it. The first has no name: it would stand over the swimlane names."
+        ],
+    ),
+    "a data date on a Sunday": (
+        D(2027, 1, 1),
+        D(2027, 3, 31),
+        choice("weeks:long"),
+        D(2027, 2, 7),
+        [
+            "Timeline: weeks are shown, but one has no name: the red data-date line leaves no room "
+            "for it."
+        ],
+    ),
+    "the only week": (
+        D(2027, 1, 1),
+        D(2027, 1, 8),
+        choice("weeks:long"),
+        D(2027, 1, 3),
+        [
+            "Timeline: weeks are not shown, so the usual timeline is drawn. The red data-date line "
+            "leaves no room for a name."
+        ],
+    ),
+    "two days": (
+        D(2027, 1, 4),
+        D(2027, 1, 5),
+        choice("days:short"),
+        D(2027, 1, 5),
+        [
+            "Timeline: days are not shown, so the usual timeline is drawn. The first day has no "
+            "room for its name: it would stand over the swimlane names. The red data-date line "
+            "leaves no room for a name."
+        ],
+    ),
+    "a half year whose neighbour says no year": (
+        D(2017, 10, 1),
+        D(2029, 11, 30),
+        choice("halves:short quarters:short", True),
+        D(2018, 4, 1),
+        [
+            "Timeline: half years are shown, but one has no name: the red data-date line leaves no "
+            "room for it. The quarters under it have none either."
+        ],
+    ),
+    "every year in two digits": (
+        D(2017, 10, 1),
+        D(2029, 9, 30),
+        choice("years:long quarters:short", True),
+        D(2025, 4, 1),
+        ["Timeline: years are written “FY18”. The longer form has no room beside the red "
+         "data-date line."],
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("name", AT_THE_LINE)
+def test_the_notes_say_which_names_the_data_date_takes(name: str) -> None:
+    first, last, chosen, today, want = AT_THE_LINE[name]
+    lay = page(first, last, today=today, x0=214.0)
+    assert drawn(lay, chosen).notes == [*lay.notes, *want]
 
 
 @pytest.mark.parametrize("name", NOTES)
@@ -382,9 +609,9 @@ def test_the_notes_say_what_is_shorter_what_is_missing_and_what_fits(name: str) 
     assert ot.timescale_notes(lay, None) == {}
 
 
-def _end_of(limit: str, start: D) -> D:
-    """The last day of a slide that is ``limit`` long from ``start``."""
-    n, unit = int(limit.split()[0]), limit.split()[1]
+def _end_of(limit: str, start: D, longer: int = 0) -> D:
+    """The last day of a slide that is ``limit`` long from ``start``, or that many units more."""
+    n, unit = int(limit.split()[0]) + longer, limit.split()[1]
     if unit.startswith("day"):
         return start + dt.timedelta(days=n - 1)
     at = start.year * 12 + start.month - 1 + n * (12 if unit.startswith("year") else 1)
@@ -426,6 +653,91 @@ def test_a_slide_as_long_as_a_note_says_has_room_whatever_day_it_starts(width: f
             assert {t.unit: t.form for t in out.tiers}.get(unit) != want
 
 
+_LIMIT = re.compile(r"written “([^”]+)” (?:fit )?up to (\d+ \w+)")
+
+
+@pytest.mark.parametrize("width", [832.0, 730.0, 709.0, 607.0])
+def test_every_limit_a_note_gives_is_true_for_the_rows_as_chosen(
+    width: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-A195-28, the sentence taken at its word: for every pair and triple of rows (and each row
+    alone), written long and written short, the note of a slide of 66 years says how long each may
+    be. On a slide of exactly that length, from 100 first days a set and width (400 a set, and
+    every one of them for each limit in ``fix/lim28.py.txt``), the row is drawn, as it was picked
+    where the picked form's limit is meant; one unit longer it is not, from one day at least."""
+    monkeypatch.setattr(ot, "label_w", cache(ot.label_w))
+    loose, runs = [], 0
+    for n, units in enumerate(CHOICES):
+        fiscal = n % 2 == 0
+        said: list[tuple[ot.Timescale, str, str, str]] = []
+        for end in (0, -1):
+            chosen = ot.Timescale(tuple((u, list(ot.UNITS[u][1])[end]) for u in units), fiscal)
+            lay = page(D(2002, 1, 1), D(2067, 12, 31), x1=112.0 + width)
+            (note,) = ot.timescale_notes(lay, chosen).values()
+            for unit in units:
+                name = ot.UNITS[unit][0]
+                (part,) = re.findall(rf"{name} written .*?\.(?= |$)", note)
+                forms = [dict(chosen.rows)[unit], list(ot.UNITS[unit][1])[-1]]
+                said += [
+                    (chosen, unit, f, limit)
+                    for f, (_e, limit) in zip(forms, _LIMIT.findall(part), strict=False)
+                ]
+        assert len(said) >= 2 * len(units)
+        kept: dict[int, bool] = {}
+        for i in range(max(100, 2 * len(said))):
+            k = i % len(said)
+            chosen, unit, form, limit = said[k]
+            years = int(limit.split()[0]) if "year" in limit else 2
+            start = D(2001, 1, 1) + dt.timedelta(days=(i * 53 + n * 7) % ((66 - years) * 365))
+            forms = list(ot.UNITS[unit][1])
+            for longer in (False, True):
+                if longer and k in kept:
+                    continue
+                last = _end_of(limit, start, 1 if longer else 0)
+                rows, _left = ot._drawn(ot.axis_of(page(start, last, x1=112.0 + width)), chosen)
+                got = {t.unit: forms.index(t.form) for t in rows if t.unit == unit}
+                asked = forms.index("short" if form == "letter" and units[0] == unit else form)
+                fits = got.get(unit, 9) <= asked
+                if longer and not fits:
+                    kept[k] = True
+                elif not longer:
+                    runs += 1
+                    assert fits, (chosen, unit, form, limit, start, got)
+        loose += [said[k] for k in range(len(said)) if k not in kept]
+    assert runs >= 100 * len(CHOICES)
+    assert loose == []
+
+
+@pytest.mark.parametrize("name", [n for n in NOTES if "Show Years above" in "".join(NOTES[n][3])])
+def test_the_cure_a_note_names_draws_the_rows_it_speaks_of(name: str) -> None:
+    """ "Show Years above them": done as said, on the same slide, those rows are there."""
+    first, last, chosen, (note,) = NOTES[name]
+    who, place = re.findall(
+        r"([^.]+) are missing only because .*? Show Years above them(.*?)\.$", note
+    )[0]
+    names = {n.lower(): u for u, (n, _forms) in ot.UNITS.items()}
+    gone = names.get(place.removeprefix(", in place of "))
+    rows = [("years", "long"), *(r for r in chosen.rows if r[0] != gone)]
+    out = drawn(page(first, last), ot.Timescale(tuple(rows), chosen.fiscal))
+    cured = {names[w] for w in re.split(r", | and ", who.strip().lower())}
+    assert cured and cured <= {t.unit for t in out.tiers}
+
+
+def test_each_page_of_a_deck_keeps_its_own_foot_and_its_own_gaps_of_the_data_date_line() -> None:
+    """Two pages whose swimlanes end at different heights, with the data-date line broken at
+    different items: the rows are one answer, the strokes' foot and the line's gaps each page's."""
+    one = page(D(2027, 1, 15), D(2027, 3, 20), today=D(2027, 2, 3))
+    two = replace(one, lanes_y1=one.lanes_y1 - 40.0, today_gaps=[(48.0, 60.0), (210.0, 222.0)])
+    first, second = ot.timescaled((one, two), choice("months:long days:short"))
+    assert [g for g in first.today_gaps if g[1] > 72.0] == [(100.0, 110.0)]
+    assert [g for g in second.today_gaps if g[1] > 72.0] == [(210.0, 222.0)]
+    assert [max(b for _x, _a, b in p.tiers[-1].lines) for p in (first, second)] == [
+        one.lanes_y1,
+        two.lanes_y1,
+    ]
+    assert [t.bands for t in first.tiers] == [t.bands for t in second.tiers]
+
+
 def test_a_row_left_out_never_pushes_out_the_one_above_it() -> None:
     """Months, weeks and days over 22 months: the weeks and the days go, and the months, which had
     room beside them at 6 points, stay at 6 points. In the usual 7 and 8 they would not fit."""
@@ -450,6 +762,7 @@ def test_the_length_said_is_never_within_the_limit_said() -> None:
         for days in range(200, 10_900, 7):
             covers = ot._covers(replace(axis, t0=start, t1=start + dt.timedelta(days=days)))
             assert months(covers) > months(ot._limit(days - 1)), (start, days, covers)
+    assert ot._covers(replace(axis, t0=D(2017, 12, 1), t1=D(2029, 1, 1))) == "11 years and 1 month"
     assert ot._limit(199) == "199 days" and ot._limit(200) == "6 months"
     assert ot._covers(replace(axis, t0=D(2027, 1, 1), t1=D(2037, 1, 1))) == "10 years"
 

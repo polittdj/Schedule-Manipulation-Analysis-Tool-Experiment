@@ -147,6 +147,41 @@ def test_nothing_else_on_a_slide_moves_and_the_rows_stand_behind_the_swimlanes(n
         assert "% Year " not in page and "% Month " not in page
 
 
+@pytest.mark.parametrize("name", ["operator's 18 tasks", "the long pair", "the example list"])
+def test_the_exports_dot_the_lowest_row_and_shade_down_the_swimlanes(name: str) -> None:
+    """Verifier 2's three living mutants of the exports. The lowest row's strokes are dotted and no
+    other's are; they stand under the top row's solid ones; and the top row's shading runs from
+    its own top down to the foot of the swimlanes, as the years' does on the usual timeline."""
+    _st, _plain, deck = kit.built(name)
+    units = [t.unit for t in deck.pages[0].tiers]
+    slides = [_named(s) for s in _slides(_file(name, "pptx"))]
+    pages = _pdf_streams(_file(name, "pdf"))
+    for layout, shapes, page in zip(deck.pages, slides, pages, strict=False):
+        height = layout.lanes_y1 - layout.tiers[0].y0
+        drawn = [("pptx", n, "sysDot" in x, x) for n, x in shapes]
+        drawn += [
+            ("pdf", ops.split("\n")[0], bool(re.search(r"\[[\d. ]+\] 0 d", ops)), ops)
+            for ops in page.split("% ")[1:]
+        ]
+        for kind in ("pptx", "pdf"):
+            mine = [(n, dotted, body) for k, n, dotted, body in drawn if k == kind]
+            for i, unit in enumerate(units):
+                strokes = [d for n, d, _b in mine if n == f"Timescale {unit} line"]
+                assert strokes and set(strokes) == {i == len(units) - 1}, (kind, unit)
+            order = [n for n, _d, _b in mine]
+            top, low = (f"Timescale {u} line" for u in (units[0], units[-1]))
+            assert max(i for i, n in enumerate(order) if n == low) < order.index(top), kind
+            for n, _d, body in mine:
+                if n == f"Timescale {units[0]} band":
+                    if kind == "pptx":
+                        found = re.search(r'cy="(\d+)"', body)
+                        assert found is not None
+                        got = int(found.group(1)) / 12700
+                    else:
+                        got = abs(float(re.findall(r"(-?[\d.]+) re", body)[0]))
+                    assert got == pytest.approx(height, abs=0.02), (kind, body)
+
+
 # ── LAW 1 ─────────────────────────────────────────────────────────────────────────────────────
 
 

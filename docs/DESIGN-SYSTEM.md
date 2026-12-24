@@ -230,11 +230,14 @@ y 48 to 72, so no swimlane moves: three rows of 8 pt in 6-pt type (a lower row m
 top, in bold, and carries the shade and the solid lines; the lowest row carries the dotted ones; a hairline tells the rows apart.
 A row is written whole or it is not there: every whole band's name fits its own band with 1 pt of air, else a shorter form is tried,
 else the row is left out and the page says so. A period (a year to a month) is named in the middle of its band; a day's name stands ON its line
-and a week's just right of it, because a bar ends at the start of its finish day. A fiscal year always says FY. The layout hands
+and a week's just right of it, because a bar ends at the start of its finish day. A fiscal year always says FY. The top row's names
+carry their year; the one name the data-date marker leaves no room for is written without it (`H1`), only beside a name that has its
+year, and where even that has no room the band is blank and the page says so. Years are never cut: the whole row takes `FY27`. The layout hands
 out finished labels and segments (`tiers`); no painter works out a date or a line. With no choice `tiers` is not in the layout at all.
 **The box, Format ▸ Timescale,** is one plain form: three lists (a unit and its wording in one entry), "Years run", and the way back, always there.
 Each list commits itself; the lists show the rows as sorted after the answer, two rows as Top and Bottom. What became of a row stands
-under that row's list, tied to it with `aria-describedby`; a refusal is on the banner and in the box, since with scripting off the box
+under that row's list, tied to it with `aria-describedby`: a limit it names is true for the rows as chosen, and where only a year is
+missing above a row it names the cure ("Show Years above them"); a refusal is on the banner and in the box, since with scripting off the box
 covers the banner.
 
 **The slide fills the page (ADR-0540; operator rulings 2026-09-29), and every requested link is

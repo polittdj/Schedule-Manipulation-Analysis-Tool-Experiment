@@ -228,19 +228,24 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
    * **Back to the usual timeline** gives you years over months again.
    * The longest unit always goes on top, whichever list you picked it in. The same unit twice, or no
      row at all, is refused: the box says why, and nothing changes.
-   * A choice is drawn at once. **Undo** takes it back.
+   * A choice is drawn at once. With the arrow keys it is drawn when you leave the list. **Undo** takes it back.
 2. **The Timeline and the Compare each keep their own rows**, as they keep their own date window.
    **Clear** drops them. Swapping PRIOR and CURRENT keeps them.
 3. **Nothing in the swimlanes moves.** The new rows share the strip the two old ones had, so three rows are
    in small type (6 points). Every bar, name and date stays where it was.
 4. **A row is written whole or it is not there.** Where the names of a row have no room, LODESTAR writes them
    shorter (`Jan`, then `J`). Where the shortest has no room either, the row is left out. If no row has room,
-   the usual timeline is drawn. The box says so under the row, and how long a slide may be for it; the page
-   says it too. A narrower **date window** makes room for finer rows.
+   the usual timeline is drawn. The box says so under the row, and how long a slide may be for it with the rows
+   you chose; the page says it too. Where only a year is missing above a row, the box says "Show Years above
+   them". A narrower **date window** makes room for finer rows.
 5. **The year is always there to read.** The top row carries it (`Q1 FY27`, `January 2027`), and a fiscal year
-   always says FY. A two-digit year is used only when every year on the slide is 2000 to 2068.
+   always says FY. A two-digit year is used only when every year on the slide is 2000 to 2068. Where the red
+   data-date line leaves no room for a name with its year, that one name is written without it: an `H1` between
+   `H2 FY26` and `H2 FY27` can only be the first half of FY27.
 6. **A day's number stands where the bars end.** Every bar ends at the start of its finish day. So the bar of a
    task that finishes on the 8th ends at the "8". A week's date stands just right of the line that starts it.
+   The first day on the slide has no name where a long one (`Mon 4`) would stand over the swimlane names. The box
+   says so.
 7. **The PowerPoint, the PDF and Print carry the same rows.** The line at the foot of each PowerPoint slide and
    PDF page names them, for example "Timeline: fiscal years (October to September), quarters and months".
 8. **A bar in progress says its % complete.** The number stands after the name (`Review the design 58%`), on
@@ -273,7 +278,8 @@ About how long a slide can be for each row:
 | Days | `Mon 4` 38 days, `4` 96 | `Mon 4` 32 days, `4` 82 |
 
 The table is for a usual chart width, with a longer unit in the row above. Long swimlane names leave the chart less
-room. A row that is on top carries its year, so it needs more. The box gives the limit for your slide.
+room. A row that is on top carries its year, so it needs more, and a row under it goes no further than the top row
+does. The box gives the limit for your slide and the rows you chose.
 
 **A slide with rows of its own, or with the % complete hidden, is saved as record format 9.** **Restore a slide**
 brings both back, from a PowerPoint, an Excel file or a PDF, and says so. LODESTAR 2.9.0 and 2.8.1 refuse such a file
@@ -651,8 +657,10 @@ New in 2.10:
 
 * **Months do not fit a slide of more than about 10 years**, and days one of more than about three months. The box
   and the page say so. Nothing is squeezed in without a name.
-* **With half years, quarters or a finer unit as the top row, one name beside the red data-date line can be
-  missing** where no form of it has room next to the line. The row under it still says its period.
+* **A name of the top row can be missing beside the red data-date line**, where not even the name without its
+  year has room next to the line. Half years and quarters under it then have no name there either. With half
+  years or quarters on top this is rare. With weeks on top it happens when the data date is a Sunday, or soon after
+  one. With days on top the data date's own day never has a name. The box and the page say so each time.
 * **In the PowerPoint and the PDF the lines of the timeline stop at the swimlanes**, as before. On the page they run
   through them.
 * **The schedule file's own fiscal year and first day of the week are not read.** You choose the fiscal year; weeks

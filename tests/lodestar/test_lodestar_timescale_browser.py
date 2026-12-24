@@ -97,6 +97,39 @@ def served(
         thread.join(timeout=10)
 
 
+#: How the rows are painted beside where: each shaded band's foot, each stroke's dashes by its
+#: row, each label's letter-spacing.
+_HOW = r"""(sel) => {
+  const svg = document.querySelector(sel), n = (e, k) => Number(e.getAttribute(k));
+  return {feet: [...svg.querySelectorAll('.lss-tiers > .lss-year')]
+      .map(b => n(b, 'y') + n(b, 'height')),
+    rows: [...svg.querySelectorAll('.lss-tier')].map(g => ({
+      dashes: [...new Set([...g.querySelectorAll('.lss-tier-line')]
+        .map(l => getComputedStyle(l).strokeDasharray))],
+      track: [...new Set([...g.querySelectorAll('.lss-tier-label')]
+        .map(t => parseFloat(getComputedStyle(t).letterSpacing) || 0))]}))};
+}"""
+
+
+def _how_wrong(page: Any, layout: dict[str, Any]) -> list[str]:
+    """The shading ends where the swimlanes begin (the operator, 2026-12-18, item 7: no year's
+    shade over a swimlane); the lowest row's strokes are dotted and no other's; each label is
+    spaced as its width was measured."""
+    how, tiers = page.evaluate(_HOW, SVG), layout["tiers"]
+    out = [
+        f"a year's shade runs down to {foot}, the swimlanes begin at {layout['lanes_y0']}"
+        for foot in how["feet"]
+        if abs(foot - layout["lanes_y0"]) > 0.01
+    ]
+    for t, got in zip(tiers, how["rows"], strict=False):
+        dotted = [d != "none" for d in got["dashes"]]
+        if dotted != [t["style"] == "dotted"]:
+            out.append(f"{t['unit']} strokes are dashed {got['dashes']}, the row is {t['style']}")
+        if got["track"] != [t["track"]]:
+            out.append(f"{t['unit']} labels are spaced {got['track']}, not {t['track']}")
+    return out
+
+
 def _faults(page: Any, layout: dict[str, Any]) -> list[str]:
     """Everything wrong with the rows of the slide now painted: against the layout's own numbers,
     then as measured by the browser."""
@@ -106,6 +139,7 @@ def _faults(page: Any, layout: dict[str, Any]) -> list[str]:
     line = [(a, b) for a, b, _x in page.evaluate(painters.SVG_TODAY, f"{SVG} .lss-dd line")]
     return [
         *painters.rows_problems(rows, layout, export=False),
+        *_how_wrong(page, layout),
         *painted.problems,
         *painters.unplaced(painted, layout),
         *(f"{k} [{w}] {d}" for k, w, d in cal.tier_faults(layout, boxes)),
@@ -165,6 +199,24 @@ BROKEN: dict[str, tuple[str, str, str, str]] = {
         '(b.shade ? " is-shade" : "") }));\n    });\n    L.tiers',
         '"" }));\n    });\n    L.tiers',
         "years band",
+    ),
+    "a year's shade over the swimlanes": (
+        SCRIPT,
+        "Math.max(0, L.lanes_y0 - top.y0)",
+        "Math.max(0, L.lanes_y1 - top.y0)",
+        "a year's shade",
+    ),
+    "the lowest row's lines solid": (
+        SHEET,
+        "stroke-width:.6;stroke-dasharray:1 2}\n.lss-tier-rule",
+        "stroke-width:.6}\n.lss-tier-rule",
+        "strokes are dashed",
+    ),
+    "the letter-spacing dropped": (
+        SCRIPT,
+        '"letter-spacing": t.track || null }, b.label',
+        '"letter-spacing": null }, b.label',
+        "labels are spaced",
     ),
     "the top row is not bold": (
         SHEET,

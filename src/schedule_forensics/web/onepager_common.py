@@ -16,12 +16,13 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable, Sequence
-from dataclasses import MISSING, astuple, dataclass, fields
+from dataclasses import MISSING, astuple, dataclass, fields, replace
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager as _layout
-from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem
+from schedule_forensics.reports.onepager import Deck, OnePagerDoc, OnePagerItem
 from schedule_forensics.reports.onepager_links import Link
+from schedule_forensics.reports.onepager_tiers import timescaled
 from schedule_forensics.reports.session_payload import status_slot
 from schedule_forensics.reports.session_payload import status_unrecorded as status_unrecorded
 
@@ -368,6 +369,26 @@ def cached_layout(st: OnePagerSession, page: str, key: object, compute: Callable
     lay = compute()
     cache[page] = (key, lay)
     return lay
+
+
+def with_rows(st: OnePagerSession, page: str, usual: T, choice: Timescale | None) -> T:
+    """``usual`` — the slide or the deck laid out with the usual timeline, or ``None`` — with
+    ``choice``'s rows in its strip (:func:`~.reports.onepager_tiers.timescaled`), kept in a slot
+    of its own under the very pages it was made from (R-A195-30). A choice is a pass over finished
+    pages and in none of their keys: laying a long list out again takes half a minute, the pass
+    less than a tenth of a second. No choice: ``usual`` itself, and the slot is let go."""
+    if usual is None or choice is None:
+        (getattr(st, "onepager_cache", None) or {}).pop(f"{page}-rows", None)
+        return usual
+
+    def rows() -> Any:
+        if isinstance(usual, Deck):
+            return replace(usual, pages=timescaled(usual.pages, choice))
+        slide: Any = usual  # the Timeline's or the Compare's, which this module does not import
+        return timescaled((slide,), choice)[0]
+
+    laid: T = cached_layout(st, f"{page}-rows", (usual, choice), rows)
+    return laid
 
 
 # ── DD (R-84 (3), R-88): the data date starts at the schedule's status date — on Compare the

@@ -7,6 +7,7 @@ strip (``timescale_oracle``, and the page oracle's own rules of the data-date li
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import fields, replace
 from typing import Any
 
@@ -59,6 +60,28 @@ def broken_at(page: Any) -> list[tuple[float, float]]:
     return out
 
 
+def unnamed_said(rows: Sequence[cal.Expected], notes: Sequence[str]) -> list[str]:
+    """R-A195-27 and -29: a band that could hold its name and has none, because of the data-date
+    marker or because the first day's would stand over the swimlane names, is said; and nothing
+    is said to have none where every band has its own."""
+    out = []
+    for row in rows:
+        name = ot.UNITS[row.unit][0].lower()
+        said = " ".join(n for n in notes if n.startswith(f"Timeline: {name} are "))
+        for words, true in (
+            ("one has no name: the red data-date line", row.taken == 1),
+            ("two have no name: the red data-date line", row.taken == 2),
+            ("first has no name: it would stand over the swimlane names", row.edge),
+        ):
+            if (
+                words in said.replace("One has", "one has").replace("Two have", "two have")
+            ) != true:
+                out.append(f"{row.unit}: {words!r} is {'not ' if true else ''}said in {said!r}")
+        if row.taken > 2:
+            out.append(f"{row.unit}: {row.taken} bands lost their names to the marker")
+    return out
+
+
 def page_problems(old: Any, new: Any, chosen: ot.Timescale) -> list[str]:
     """What ``chosen`` did to one page that it may not."""
     out = [
@@ -72,6 +95,8 @@ def page_problems(old: Any, new: Any, chosen: ot.Timescale) -> list[str]:
     if [g for g in new.today_gaps if g[1] > 72.0] != body:
         out.append("the data-date line's gaps in the swimlanes changed")
     out += cal.unlike(new, chosen.rows, chosen.fiscal)
+    rows, _left = cal.expected(new, chosen.rows, chosen.fiscal)
+    out += unnamed_said(rows, new.notes[len(old.notes) :])
     if not new.tiers:
         kept = all(getattr(old, n) == getattr(new, n) for n in MAY_CHANGE - {"notes"})
         if not kept or len(new.notes) == len(old.notes):

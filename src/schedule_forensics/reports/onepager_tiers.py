@@ -15,14 +15,18 @@ always calendar ones, so ``fiscal`` changes only years, half years and quarters.
 **The choice, laid out.** :func:`timescaled` is a pass over the FINISHED pages of a slide. It sets
 ``tiers``, ``year_y0``, ``year_y1``, the header's part of ``today_gaps`` and ``notes``, and nothing
 else: no bar, row or swimlane moves. With no choice it is not run, and the usual timeline
-(``onepager.timescale``) is what it was. The rules (lead A195's rulings R-A195-1 to -15):
+(``onepager.timescale``) is what it was. The rules (lead A195's rulings R-A195-1 to -15, -27 to
+-29):
 
 * The rows share the usual strip, y 48 to 72 (:data:`SLOTS`). ``x`` is the bars' own formula.
 * A row is WRITTEN, or it is not there. Every WHOLE band's label fits its own band with
   :data:`AIR` either side, in the widest face of the painters; else a smaller size, then the next
   shorter form is tried; else the row is left out, and the notes say so. A band the slide's edge
   cuts may stay blank. One form a row, one answer a deck. No row at all: the usual timeline.
-* A fiscal year always says FY. The TOP row carries its year itself. A bare quarter or half year
+* A fiscal year always says FY. The TOP row carries its year itself. Where the data-date marker
+  leaves no room for a name with its year, that ONE band is written without it (``H1``), if a band
+  beside it says its year: between "H2 FY26" and "H2 FY27" it can be one only (R-A195-27). Years
+  are never cut so: the whole row takes ``FY27``. A bare quarter or half year
   stands only under a year whose name shows. A bare day number needs a Months row, else ``1/4``.
   Two digits name a year only when every year on the slide is 2000 to 2068.
 * Years, half years, quarters and months are named in the middle of their band. A week's label
@@ -267,6 +271,13 @@ class _Voice:
         number = str(d.day) if self.months and not self.top else numbers
         return number if short else f"{_DAYS[d.weekday()]} {number}"
 
+    def yearless(self, d: dt.date, unit: str, form: str) -> list[str]:
+        """What a top row's band of ``d`` is called without its year: in the row's own form, then
+        in each shorter one. A year has no such name."""
+        every = list(UNITS[unit][1])
+        plain = replace(self, top=False, months=False)
+        return [plain.name(d, unit, f) for f in every[every.index(form) :] if unit != "years"]
+
     def forms(self, unit: str, form: str) -> list[str]:
         """The forms to try, the chosen one first. Two digits that would not name one year are
         never tried; one letter cannot carry a year, so a top row chosen as ``J`` reads
@@ -345,6 +356,9 @@ SLOTS: dict[int, tuple[Slot, ...]] = {
 }
 #: Air either side of a label inside its band, in points.
 AIR = 1.0
+#: A band as wide as its label and the air, to the last digit, has room for it: without this a
+#: limit said in days would hold from some first days and not from others (R-A195-29).
+_SAME = 1e-6
 #: What a top-row label keeps from the data-date marker's line: its head, and the air a year
 #: label has always kept from that.
 MARK_CLEAR = TODAY_MARK_HALF + YEAR_MARK_GAP
@@ -366,7 +380,8 @@ def label_w(text: str, size: Size) -> float:
 @dataclass(frozen=True)
 class TierBand:
     """One band as drawn: its visible part ``x0`` to ``x1``, and its label at ``label_x`` (what
-    that is, the row's ``anchor`` says); ``None``: no label. ``shade``: 0 and 1 in turn."""
+    that is, the row's ``anchor`` says); ``None``: no label. ``shade``: 0 and 1 in turn. ``why``
+    it has no label, one of :data:`WHY`; ``""``: it has one."""
 
     x0: float
     x1: float
@@ -374,6 +389,12 @@ class TierBand:
     label_x: float | None
     label_w: float
     shade: int
+    why: str = ""
+
+
+#: Why a band has no label: it is too narrow; its week began before the slide does; its label
+#: would stand over the swimlane names; the data-date marker is in the way; no year over it.
+WHY = ("narrow", "cut", "names", "marker", "year")
 
 
 @dataclass(frozen=True)
@@ -442,7 +463,7 @@ def _beside_marker(x0: float, x1: float, width: float, mark: float | None) -> fl
 class _Try:
     """A row in one form and one size: its bands, and what is wrong with it. ``written``: every
     whole band has room for its label, and one label at least shows. ``clear``: the data-date
-    marker took no label away."""
+    marker took no label away, and no year from one."""
 
     form: str
     size: Size
@@ -451,35 +472,58 @@ class _Try:
     clear: bool
 
 
+def _place(
+    axis: Axis, unit: str, x0: float, x1: float, width: float, own: bool, mark: float | None
+) -> tuple[float | None, str]:
+    """Where a label ``width`` wide stands in its band ``x0`` to ``x1``, or ``None`` and which of
+    :data:`WHY` it is. ``own``: the band's first day is on the slide."""
+    if x1 - x0 < width + 2 * AIR - _SAME:
+        return None, "narrow"
+    if unit == "days":
+        # past the chart's left edge a label has the gap beside the swimlane names, no more: a
+        # long one on the slide's first day has no place, and that one day may stay blank
+        if x0 - width / 2 < axis.x0 - CHART_GAP:
+            return None, "names"
+        taken = mark is not None and abs(x0 - mark) < width / 2 + MARK_CLEAR
+        return (None, "marker") if taken else (x0, "")
+    if unit == "weeks":
+        at = x0 + AIR
+        if not own:
+            return None, "cut"
+        taken = mark is not None and at - MARK_CLEAR < mark < at + width + MARK_CLEAR
+        return (None, "marker") if taken else (at, "")
+    beside = _beside_marker(x0, x1, width, mark)
+    return beside, "marker" if beside is None else ""
+
+
 def _try(axis: Axis, unit: str, form: str, size: Size, voice: _Voice, over: Tier | None) -> _Try:
     bands: list[TierBand] = []
-    written, clear = True, True
+    days: list[dt.date] = []
+    written = True
     mark = axis.today_x if voice.top else None
     for n, (day, after, own) in enumerate(unit_bands(axis.t0, axis.t1, unit, voice.fiscal)):
         x0, x1 = axis.x(day), axis.x(after)
         text = voice.name(day, unit, form)
         width = label_w(text, size)
-        room = x1 - x0 >= width + 2 * AIR
-        at: float | None = None
-        if unit == "days":
-            # past the chart's left edge a label has the gap beside the swimlane names, no more:
-            # a long one on the slide's first day has no place, and that one day may stay blank
-            if room and x0 - width / 2 >= axis.x0 - CHART_GAP:
-                at = x0
-                if mark is not None and abs(x0 - mark) < width / 2 + MARK_CLEAR:
-                    at, clear = None, False
-        elif unit == "weeks":
-            if room and own:
-                at = x0 + AIR
-                if mark is not None and at - MARK_CLEAR < mark < at + width + MARK_CLEAR:
-                    at, clear = None, False
-        elif room and (voice.top or unit == "months" or _named(over, (x0 + x1) / 2)):
-            at = _beside_marker(x0, x1, width, mark)
-            clear = clear and at is not None
-        if own and after <= axis.t1 and not room:
+        at, why = _place(axis, unit, x0, x1, width, own, mark)
+        if own and after <= axis.t1 and why == "narrow":
             written = False
-        bands.append(TierBand(x0, x1, "" if at is None else text, at, width, n % 2))
-    return _Try(form, size, tuple(bands), written and any(b.label for b in bands), clear)
+        if not (why or voice.top or unit not in ("halves", "quarters")) and not _named(
+            over, (x0 + x1) / 2
+        ):
+            at, why = None, "year"
+        bands.append(TierBand(x0, x1, "" if at is None else text, at, width, n % 2, why))
+        days.append(day)
+    lost = [n for n, b in enumerate(bands) if b.why == "marker"]
+    beside = {n for n in lost if any(b.label for b in bands[max(0, n - 1) : n + 2])}
+    for n in sorted(beside):  # every label there is so far says its year
+        for text in voice.yearless(days[n], unit, form):
+            width = label_w(text, size)
+            at, why = _place(axis, unit, bands[n].x0, bands[n].x1, width, True, mark)
+            if at is not None:
+                bands[n] = replace(bands[n], label=text, label_x=at, label_w=width, why=why)
+                break
+    return _Try(form, size, tuple(bands), written and any(b.label for b in bands), not lost)
 
 
 def _named(over: Tier | None, x: float) -> bool:
@@ -491,8 +535,8 @@ def _best(
     axis: Axis, unit: str, form: str, slot: Slot, voice: _Voice, over: Tier | None
 ) -> _Try | None:
     """The row in the first form, and in it the first size, that has room; where the data-date
-    marker takes a label from that, in the next shorter form of that size that loses none, if one
-    does. ``None``: no form has room."""
+    marker takes a label, or the year of one, from that, in the next shorter form of that size
+    that loses none, if one does. ``None``: no form has room."""
     # by count alone: a slide may span years 2 to 9998, and three million days are never listed
     if axis.days // _LONGEST[unit] * 2 * AIR > axis.x1 - axis.x0:
         return None
@@ -512,15 +556,17 @@ def _best(
 # ── the rows together ────────────────────────────────────────────────────────────────────────
 
 
-def _two_digits(axis: Axis) -> bool:
-    last = axis.t1 - dt.timedelta(days=1)
-    years = (axis.t0.year, last.year, fiscal_year(axis.t0), fiscal_year(last))
+def _two_digits(axis: Axis, fiscal: bool) -> bool:
+    """Whether every year the slide's rows may say is 2000 to 2068: calendar ones, and fiscal ones
+    where the years are ``fiscal``."""
+    ends = (axis.t0, axis.t1 - dt.timedelta(days=1))
+    years = [d.year for d in ends] + [fiscal_year(d) for d in ends if fiscal]
     return all(2000 <= y <= 2068 for y in years)
 
 
 def _rows(axis: Axis, rows: Sequence[Row], fiscal: bool) -> tuple[list[Tier], list[str]]:
     """``(the rows, the units that cannot be written)`` with ALL of ``rows`` in the strip."""
-    two = _two_digits(axis)
+    two = _two_digits(axis, fiscal)
     out: list[Tier] = []
     failed: list[str] = []
     for n, ((unit, form), slot) in enumerate(zip(rows, SLOTS[len(rows)], strict=True)):
@@ -707,16 +753,22 @@ def _limit(days: int) -> str:
 
 
 def _longest(axis: Axis, choice: Timescale, unit: str, form: str) -> tuple[int, str]:
-    """``(the most days a slide this wide can have with "unit" written in "form" beside the
-    choice's other rows, an example of the form)``. A slide of that length or less has room for
-    every whole band's label, whatever day it starts on."""
+    """``(the most days a slide this wide can have and still draw "unit" in "form", its rows as
+    "choice" has them, an example of the form)``: whatever day it starts on, every whole band has
+    room for its label, in this row and, in their shortest form, in each row above it. Without
+    those the row would stand on top itself and need the year (R-A195-28)."""
     place = [u for u, _f in choice.rows].index(unit)
-    months = any(u == "months" for u, _f in choice.rows[:place])
-    voice = _Voice(choice.fiscal, place == 0, months, _two_digits(axis))
-    size = SLOTS[len(choice.rows)][place].sizes[-1]
-    form = voice.forms(unit, form)[0]  # what the row would write for it
-    most = int((axis.x1 - axis.x0) / _points_a_day(unit, form, size, voice) + 1e-9)
-    return most, voice.name(_example(unit, choice), unit, form)
+    two, sizes = _two_digits(axis, choice.fiscal), SLOTS[len(choice.rows)]
+    most, example = [], ""
+    for n, (u, picked) in enumerate(choice.rows[: place + 1]):
+        months = any(v == "months" for v, _f in choice.rows[:n])
+        voice = _Voice(choice.fiscal, n == 0, months, two)
+        # what the row would write for it, or the shortest a row above may go to
+        f = voice.forms(u, form)[0] if u == unit else voice.forms(u, picked)[-1]
+        points = _points_a_day(u, f, sizes[n].sizes[-1], voice)
+        most.append(int((axis.x1 - axis.x0) / points + _SAME))
+        example = voice.name(_example(u, choice), u, f)
+    return min(most), example
 
 
 @lru_cache(maxsize=256)
@@ -753,56 +805,155 @@ def timescale_notes(page: Layout | CompareLayout, choice: Timescale | None) -> d
     return _notes(axis, choice, *_drawn(axis, choice))
 
 
+#: What the notes say of a band without a name, by :data:`WHY`.
+_AT_THE_LINE = "the red data-date line leaves no room for {them}."
+_OVER_NAMES = "it would stand over the swimlane names."
+
+
 def _notes(
     axis: Axis, choice: Timescale, rows: Sequence[Tier], left: Sequence[str]
 ) -> dict[str, str]:
     wanted = dict(choice.rows)
     out = {}
-    for t in rows:
+    for n, t in enumerate(rows):
+        name = UNITS[t.unit][0].lower()
         forms = list(UNITS[t.unit][1])
-        if forms.index(t.form) <= forms.index(wanted[t.unit]):
-            continue
-        most, example = _longest(axis, choice, t.unit, wanted[t.unit])
-        written = next(b.label for b in t.bands if b.label)
-        out[t.unit] = f"Timeline: {UNITS[t.unit][0].lower()} are written “{written}”. " + (
-            f"“{example}” fits a slide of up to {_limit(most)}."
-            if axis.days > most
-            else "The longer form has no room beside the data date or the slide's edge."
-        )
+        said = []
+        if forms.index(t.form) > forms.index(wanted[t.unit]):
+            said = [f"{name} are written {_written(t)}.", _why_shorter(axis, choice, t.unit)]
+        blank = _nameless(rows, n)
+        if blank and not said:
+            said = [f"{name} are shown, but {blank[0]}", *blank[1:]]
+        elif blank:
+            said += [blank[0][0].upper() + blank[0][1:], *blank[1:]]
+        if said:
+            out[t.unit] = f"Timeline: {' '.join(said)}"
     if left:
         out[left[0]] = _left_out(axis, choice, rows, left)
     return out
 
 
+def _written(row: Tier) -> str:
+    """How a row is written, by its first name that is whole; one letter is said, not shown: a
+    fiscal year's first month is an "O" (R-A195-29)."""
+    if row.form == "letter":
+        return "as one letter"
+    # the one of most parts: a name beside the data-date marker may lack its year ("1/3/27", "1/3")
+    names = [b.label for b in row.bands if b.label]
+    return f"“{max(names, key=lambda name: name.count(' ') + name.count('/'))}”"
+
+
+def _why_shorter(axis: Axis, choice: Timescale, unit: str) -> str:
+    """Why a row is not in the form it was picked in: the slide is too long for it; or it is one
+    day, whose longer name would reach too far left; or the data-date marker is in the way."""
+    most, example = _longest(axis, choice, unit, dict(choice.rows)[unit])
+    if axis.days > most:
+        return f"“{example}” fits a slide of up to {_limit(most)}."
+    if axis.days == 1:
+        return "The longer form would stand over the swimlane names."
+    return "The longer form has no room beside the red data-date line."
+
+
+def _nameless(rows: Sequence[Tier], n: int) -> list[str]:
+    """What is said of the bands of a drawn row that have no name though they have room for one:
+    those at the data-date marker (never more than two, for a label with its year is wider than
+    the marker) and the units under them that go without a year, and a first day."""
+    row = rows[n]
+    taken = [b for b in row.bands if b.why == "marker"]
+    out = []
+    if taken:
+        one = len(taken) == 1
+        out.append(
+            f"{'one has' if one else 'two have'} no name: "
+            + _AT_THE_LINE.format(them="it" if one else "them")
+        )
+        under = [
+            UNITS[t.unit][0].lower()
+            for t in rows[n + 1 :]
+            if any(
+                b.why == "year" and any(a.x0 <= (b.x0 + b.x1) / 2 <= a.x1 for a in taken)
+                for b in t.bands
+            )
+        ]
+        if under:
+            out.append(f"The {_list(under)} under {'it' if one else 'them'} have none either.")
+    if any(b.why == "names" for b in row.bands):
+        out.append(f"{'The' if taken else 'the'} first has no name: {_OVER_NAMES}")
+    return out
+
+
 def _left_out(axis: Axis, choice: Timescale, rows: Sequence[Tier], left: Sequence[str]) -> str:
-    """One note for the rows left out: how long the slide is, how long it may be for each, and
-    the finest coarser unit that fits."""
+    """One note for the rows left out: how long the slide is, how long it may be for each, the
+    finest coarser unit that fits, and the way to have them where only the year is missing."""
     names = _list([UNITS[u][0].lower() for u in left])
     out = [
         f"Timeline: {names} are not shown" + ("." if rows else ", so the usual timeline is drawn.")
     ]
-    limits, other = [], []
+    limits, other, long = [], [], []
     for unit in left:
         shortest = list(UNITS[unit][1])[-1]
-        picked = dict(choice.rows)[unit]
         name = UNITS[unit][0]
-        said = dict.fromkeys(_longest(axis, choice, unit, f) for f in (picked, shortest))
-        if axis.days > max(most for most, _example in said):
-            parts = [f"written “{example}” up to {_limit(most)}" for most, example in said]
+        # the limit of the shortest form is the longer one, or the same: then the first says both
+        said: dict[int, str] = {}
+        for form in (dict(choice.rows)[unit], shortest):
+            most, example = _longest(axis, choice, unit, form)
+            said.setdefault(most, example)
+        if axis.days > most:
+            parts = [f"written “{e}” up to {_limit(days)}" for days, e in said.items()]
             limits.append(f"{name} {', and '.join(parts)}.".replace("” up", "” fit up", 1))
-        elif unit == "weeks" and not any(
-            own for _d, _a, own in unit_bands(axis.t0, axis.t1, unit, choice.fiscal)
-        ):
-            other.append("No week starts on this slide: a week starts on Sunday.")
+            long.append(unit)
         else:
-            other.append(f"None of the {name.lower()} on this slide has room for its name.")
+            other += _why_missing(axis, choice, rows, unit)
     if limits:
         out += [f"This slide covers {_covers(axis)}.", *limits]
-    out += other
+    out += dict.fromkeys(other)
     fits = _finest_that_fits(axis, choice, rows, left[0]) if limits else ""
     if fits:
         out.append(f"{UNITS[fits][0]} fit.")
-    return " ".join(out)
+    return " ".join([*out, *_with_years(axis, choice, long)])
+
+
+def _why_missing(axis: Axis, choice: Timescale, rows: Sequence[Tier], unit: str) -> list[str]:
+    """Why a row is not drawn on a slide that is not too long for it: none of its bands can say
+    its name, each for a reason of its own (:data:`WHY`)."""
+    order = list(UNITS)
+    above = [t for t in rows if order.index(t.unit) < order.index(unit)]
+    months = any(t.unit == "months" for t in above)
+    voice = _Voice(choice.fiscal, not above, months, _two_digits(axis, choice.fiscal))
+    size = SLOTS[len(choice.rows)][len(above)].sizes[-1]
+    form = voice.forms(unit, list(UNITS[unit][1])[-1])[0]
+    got = _try(axis, unit, form, size, voice, above[0] if above else None)
+    whys = [b.why for b in got.bands if b.why]
+    out = []
+    if unit == "weeks" and set(whys) == {"cut"}:
+        out.append("No week starts on this slide: a week starts on Sunday.")
+    if "names" in whys:
+        out.append(f"The first day has no room for its name: {_OVER_NAMES}")
+    if "marker" in whys:
+        them = "a name" if whys.count("marker") == 1 else "their names"
+        out.append(f"{_AT_THE_LINE[0].upper()}{_AT_THE_LINE[1:].format(them=them)}")
+    return out or [f"None of the {UNITS[unit][0].lower()} on this slide has room for its name."]
+
+
+def _with_years(axis: Axis, choice: Timescale, long: Sequence[str]) -> list[str]:
+    """What to do where rows the slide is too ``long`` for are missing only because no row above
+    them carries the year (R-A195-28): with Years above them they are drawn. A choice of three
+    rows has no list free, so its finest gives way."""
+    if any(u == "years" for u, _f in choice.rows):
+        return []
+    held = choice.rows[: MOST_ROWS - 1]
+    trial = Timescale((("years", "long"), *held), choice.fiscal)
+    drawn = [t.unit for t in _drawn(axis, trial)[0]]
+    names = [UNITS[u][0] for u in long if u in drawn]
+    if not names:
+        return []
+    words = _list([names[0], *(n.lower() for n in names[1:])])
+    gone = [UNITS[u][0].lower() for u, _f in choice.rows[MOST_ROWS - 1 :]]
+    place = f", in place of {gone[0]}" if gone else ""
+    return [
+        f"{words} are missing only because no row above them carries the year. "
+        f"Show Years above them{place}."
+    ]
 
 
 def _finest_that_fits(axis: Axis, choice: Timescale, rows: Sequence[Tier], unit: str) -> str:

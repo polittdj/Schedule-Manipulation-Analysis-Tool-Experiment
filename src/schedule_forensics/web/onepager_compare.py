@@ -68,7 +68,6 @@ from schedule_forensics.reports.onepager_compare import (
     window_compare,
 )
 from schedule_forensics.reports.onepager_links import gone_reason
-from schedule_forensics.reports.onepager_tiers import timescaled
 from schedule_forensics.reports.schedule_push import NOT_HELD, NOT_SCHEDULES
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
 from schedule_forensics.web.onepager import (
@@ -98,6 +97,7 @@ from schedule_forensics.web.onepager_common import (
     link_key,
     snapshot,
     uid_card,
+    with_rows,
 )
 from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
 
@@ -261,7 +261,8 @@ def onepager_compare_layout(
     the key is both lists, the window, the title, the data date ``today`` and the ``prepared``
     date (ADR-0541; ``today`` when not given) and every field of the links — read from ONE
     snapshot of the session, the same snapshot the layout reads (:func:`snapshot`), so a POST
-    landing while the slide is laid out can never leave its state's slide under this key."""
+    landing while the slide is laid out can never leave its state's slide under this key. The
+    chosen timeline rows are no part of it: they are laid over the slide (:func:`with_rows`)."""
     snap = snapshot(st)
     made = today if prepared is None else prepared
     key = (
@@ -276,10 +277,10 @@ def onepager_compare_layout(
         snap.onepager_lane_colours,
         snap.onepager_lane_grounds,
         push_key(snap),
-        snap.onepager_compare_timescale,
         snap.onepager_compare_percent,
     )
-    return cached_layout(st, "compare", key, lambda: _onepager_compare_layout(snap, today, made))
+    usual = cached_layout(st, "compare", key, lambda: _onepager_compare_layout(snap, today, made))
+    return with_rows(st, "compare", usual, snap.onepager_compare_timescale)
 
 
 def _onepager_compare_layout(
@@ -302,7 +303,7 @@ def _onepager_compare_layout(
             if key not in idents:
                 absent[key] = gone_reason(ident, idents)
     risks, _omitted_risks = risks_view(st, win)
-    slide = build_compare_layout(
+    return build_compare_layout(
         doc,
         today,
         onepager_compare_title(st),
@@ -318,7 +319,6 @@ def _onepager_compare_layout(
         pushed=push_words(doc) if push_on(st) else None,
         show_percent=st.onepager_compare_percent,
     )
-    return timescaled((slide,), st.onepager_compare_timescale)[0]
 
 
 def onepager_compare_deck(
@@ -350,12 +350,12 @@ def _cached_compare_deck(
         snap.onepager_lane_colours,
         snap.onepager_lane_grounds,
         push_key(snap),
-        snap.onepager_compare_timescale,
         snap.onepager_compare_percent,
     )
-    return cached_layout(
+    usual = cached_layout(
         st, "onepager-compare-deck", key, lambda: _onepager_compare_deck(snap, today, made)
     )
+    return with_rows(st, "onepager-compare-deck", usual, snap.onepager_compare_timescale)
 
 
 def _compare_deck_inputs(
@@ -404,8 +404,7 @@ def _onepager_compare_deck(
     args = _compare_deck_inputs(st, today, prepared)
     if args is None:
         return None
-    deck = build_compare_deck(**args)
-    return replace(deck, pages=timescaled(deck.pages, st.onepager_compare_timescale))
+    return build_compare_deck(**args)
 
 
 def _compare_deck_trial(
