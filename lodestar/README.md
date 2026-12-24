@@ -254,8 +254,8 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
 9. **The number and the shading are two different things.** The shading ends at the task's Stop date, and it
    counts the time in which the work stood still. So the two can differ: in the Large Test File, the task with
    Unique ID 6997 is 51 % complete, and its bar is shaded 74 % of the way. A summary has the number and no
-   shading, because the Stop date the file gives a summary is the earliest one among its tasks. It is not where
-   the summary's work stands.
+   shading, because the Stop date a file gives a summary is nearly always the earliest one among its tasks. It is
+   not where the summary's work stands.
 10. **You can hide the % complete.** **Format ▸ Hide % complete** takes the number, the shading and their two
     legend entries off the slide, and off its PowerPoint and PDF. A finished bar keeps its check, and a bar whose
     work stopped keeps its dotted line. **Show % complete** brings them back. The Timeline and the Compare each
