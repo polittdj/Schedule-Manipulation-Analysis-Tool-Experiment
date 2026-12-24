@@ -893,7 +893,7 @@ def _left_out(axis: Axis, choice: Timescale, rows: Sequence[Tier], left: Sequenc
     for unit in left:
         shortest = list(UNITS[unit][1])[-1]
         name = UNITS[unit][0]
-        # the limit of the shortest form is the longer one, or the same: then the first says both
+        # the picked form's limit and the shortest's, once where they are one and the same
         said: dict[int, str] = {}
         for form in (dict(choice.rows)[unit], shortest):
             most, example = _longest(axis, choice, unit, form)

@@ -490,7 +490,7 @@ NOTES: dict[str, tuple[D, D, ot.Timescale, list[str]]] = {
             "carries the year. Show Years above them, in place of months."
         ],
     ),
-    "a limit shared with the row above is said once": (
+    "a limit shared with the row above": (
         D(2010, 10, 1),
         D(2028, 9, 30),
         choice("quarters:long months:short", True),
@@ -573,6 +573,26 @@ AT_THE_LINE: dict[str, tuple[D, D, ot.Timescale, D, list[str]]] = {
         [
             "Timeline: half years are shown, but one has no name: the red data-date line leaves no "
             "room for it. The quarters under it have none either."
+        ],
+    ),
+    "two years, and the half years under them": (
+        D(2010, 10, 1),
+        D(2050, 9, 30),
+        choice("years:short halves:short", True),
+        D(2030, 10, 1),
+        [
+            "Timeline: years are shown, but two have no name: the red data-date line leaves no "
+            "room for them. The half years under them have none either."
+        ],
+    ),
+    "the first name has no year, the form is said by one that has": (
+        D(2017, 10, 1),
+        D(2029, 9, 30),
+        choice("halves:long", True),
+        D(2017, 12, 31),
+        [
+            "Timeline: half years are written “H2 FY18”. “1st Half FY2027” fits a slide of up to "
+            "6 years."
         ],
     ),
     "every year in two digits": (
@@ -744,6 +764,21 @@ def test_a_row_left_out_never_pushes_out_the_one_above_it() -> None:
     out = drawn(page(D(2025, 10, 1), D(2027, 7, 31)), choice("months:short weeks:short days:short"))
     assert [(t.unit, t.pt, t.export_pt, t.bold) for t in out.tiers] == [("months", 6.0, 6.0, True)]
     assert said(out)[0][:2] == ["Oct '25", "Nov '25"]
+
+
+def test_a_limit_in_days_is_the_last_length_with_room_to_the_last_digit() -> None:
+    """R-A195-29: on a chart exactly as wide as ``k`` days need, the limit is ``k`` days, whatever
+    the last digit of the division says, and a slide that long draws the row from any day."""
+    for rows, unit in (("weeks:long", "weeks"), ("days:long", "days"), ("days:short", "days")):
+        chosen, form = choice(rows), rows.split(":")[1]
+        voice = ot._Voice(False, True, False, True)
+        points = ot._points_a_day(unit, form, ot.SLOTS[1][0].sizes[-1], voice)
+        for k in range(20, 199):
+            axis = ot.Axis(D(2027, 1, 1), D(2028, 1, 1), 112.0, 112.0 + k * points, None)
+            assert ot._longest(axis, chosen, unit, form)[0] == k, (rows, k)
+            start = D(2026, 12, 1) + dt.timedelta(days=k)
+            (row,) = ot._drawn(replace(axis, t0=start, t1=start + dt.timedelta(days=k)), chosen)[0]
+            assert row.form == form, (rows, k)
 
 
 def test_the_length_said_is_never_within_the_limit_said() -> None:

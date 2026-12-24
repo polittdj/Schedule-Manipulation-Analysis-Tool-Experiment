@@ -391,10 +391,13 @@ def test_a_pick_lays_no_slide_out_again(page: str, monkeypatch: pytest.MonkeyPat
     assert all(read(st, TODAY) is one for read, one in zip(readers, usual, strict=True))
     assert not [slot for slot in st.onepager_cache if slot.endswith("-rows")]  # let go
     act(st, "timescale", page, **FYQM_FORM)
-    act(st, "window", page, start="2026-01-01", end="2027-06-30")
+    old = [read(st, TODAY) for read in readers]
+    assert built == first and old[1].pages[0].t0 != "2026-02-01"
+    # ...and the rows laid over the old slide are not served over the new one
+    act(st, "window", page, start="2026-02-01", end="2027-06-30")
     now = [read(st, TODAY) for read in readers]
     assert len(built) == 2 * len(first)
-    assert now[1].pages[0].t0 == "2026-01-01" and now[0].tiers == now[1].pages[0].tiers
+    assert now[1].pages[0].t0 == "2026-02-01" and now[0].tiers == now[1].pages[0].tiers
 
 
 def test_clear_drops_it_with_the_window_and_only_on_its_own_page() -> None:
