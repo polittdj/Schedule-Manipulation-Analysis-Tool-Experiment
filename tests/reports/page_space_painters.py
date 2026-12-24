@@ -411,8 +411,11 @@ _P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 
 
 def _rows(parts: Sequence[tuple[str, str, Any]]) -> list[RowInk]:
-    """The rows out of ``(unit, what, value)`` in drawing order, in the order each is met."""
-    units = list(dict.fromkeys(unit for unit, _w, _v in parts))
+    """The rows out of ``(unit, what, value)``, from the top one down by where their labels are
+    (a row with none last: it is wrong in any order)."""
+    height = {u: 1e9 for u, _w, _v in parts}
+    height |= {u: v[2] for u, w, v in reversed(parts) if w == "label"}
+    units = sorted(height, key=height.__getitem__)
     out = []
     for unit in units:
         mine = [(w, v) for u, w, v in parts if u == unit]

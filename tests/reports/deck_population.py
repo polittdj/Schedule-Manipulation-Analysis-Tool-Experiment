@@ -1024,17 +1024,19 @@ def deck_seam(kind: str) -> Callable[..., Any] | None:
     return getattr(page_timeline, "onepager_deck", None)
 
 
-def build_deck(dc: DeckCase) -> tuple[Any, DeckExpect]:
+def build_deck(dc: DeckCase, seen: Callable[[Any], None] | None = None) -> tuple[Any, DeckExpect]:
     """``(deck, expectation)`` for one case: the deck through the page's own seam (as its
     ``deck_json`` gives it when the layout has one — then with what ``deck_notes`` read on the
     ``Deck`` object, under ``OBJECT_NOTES``, for d.17), the expectation from the case and the OLD
-    seam. Skips while the seam does not exist."""
+    seam. Skips while the seam does not exist. ``seen`` is handed the ``Deck`` object itself."""
     seam = deck_seam(dc.kind)
     if seam is None:
         pytest.skip(f"the deck seam for {dc.kind} does not exist yet (stage Pa builds it)")
     st = session(dc)
     deck = seam(st, today(dc))
     assert deck is not None, dc.ident
+    if seen is not None:
+        seen(deck)
     to_json = getattr(layout_engine, "deck_json", None)
     if dc.kind == "compare":
         to_json = getattr(compare_engine, "compare_deck_json", to_json)

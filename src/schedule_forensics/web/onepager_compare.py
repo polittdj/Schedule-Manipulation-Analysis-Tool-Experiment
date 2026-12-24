@@ -68,6 +68,7 @@ from schedule_forensics.reports.onepager_compare import (
     window_compare,
 )
 from schedule_forensics.reports.onepager_links import gone_reason
+from schedule_forensics.reports.onepager_tiers import timescaled
 from schedule_forensics.reports.schedule_push import NOT_HELD, NOT_SCHEDULES
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
 from schedule_forensics.web.onepager import (
@@ -300,7 +301,7 @@ def _onepager_compare_layout(
             if key not in idents:
                 absent[key] = gone_reason(ident, idents)
     risks, _omitted_risks = risks_view(st, win)
-    return build_compare_layout(
+    slide = build_compare_layout(
         doc,
         today,
         onepager_compare_title(st),
@@ -315,6 +316,7 @@ def _onepager_compare_layout(
         lane_grounds=ground_choices(st),
         pushed=push_words(doc) if push_on(st) else None,
     )
+    return timescaled((slide,), st.onepager_compare_timescale)[0]
 
 
 def onepager_compare_deck(
@@ -396,7 +398,10 @@ def _onepager_compare_deck(
     st: SessionState, today: dt.date, prepared: dt.date | None = None
 ) -> Deck | None:
     args = _compare_deck_inputs(st, today, prepared)
-    return None if args is None else build_compare_deck(**args)
+    if args is None:
+        return None
+    deck = build_compare_deck(**args)
+    return replace(deck, pages=timescaled(deck.pages, st.onepager_compare_timescale))
 
 
 def _compare_deck_trial(

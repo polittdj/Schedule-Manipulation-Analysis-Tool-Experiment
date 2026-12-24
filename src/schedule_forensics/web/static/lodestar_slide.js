@@ -304,6 +304,27 @@
     });
   }
 
+  // ── the CHOSEN timeline rows (LODESTAR 2.10), drawn INSTEAD of the years over the months: every
+  // band, stroke, hairline and label where the LAYOUT put it (reports/onepager_tiers.py). The top
+  // row's shading fills the timescale strip only, as the years' does ──
+  function chosenRows(svg, L, fits) {
+    var strip = svg.appendChild(el("g", { class: "lss-tiers" })), top = L.tiers[0];
+    top.bands.forEach(function (b) {
+      strip.appendChild(el("rect", { x: b.x0, y: top.y0, width: Math.max(0, b.x1 - b.x0), height: Math.max(0, L.lanes_y0 - top.y0), class: "lss-year" + (b.shade ? " is-shade" : "") }));
+    });
+    L.tiers.forEach(function (t) {
+      var row = strip.appendChild(el("g", { class: "lss-tier", "data-unit": t.unit }));
+      t.lines.forEach(function (s) {
+        row.appendChild(el("line", { x1: s[0], y1: s[1], x2: s[0], y2: s[2], class: "lss-tier-line is-" + t.style }));
+      });
+      if (t.rule) row.appendChild(el("line", { x1: t.rule[0], y1: t.rule[2], x2: t.rule[1], y2: t.rule[2], class: "lss-tier-rule" }));
+      t.bands.forEach(function (b) {
+        if (b.label_x === null) return;
+        fits.push([row.appendChild(el("text", { x: b.label_x, y: t.base, "text-anchor": t.anchor, class: "lss-tier-label" + (t.bold ? " is-top" : ""), "font-size": t.pt, "letter-spacing": t.track || null }, b.label)), b.label_w, 1]);
+      });
+    });
+  }
+
   // ── the whole slide ──
   function paint(host, L, opts) {
     opts = opts || {};
@@ -339,18 +360,21 @@
     // the lanes: the lanes are drawn at 16 % over the slide's ground, so a shade under them made
     // every lane step at each 1 January (the operator's request of 2026-12-18, item 7). The PDF
     // and the PowerPoint draw their lanes opaque, so this is where they show it too.
-    L.years.forEach(function (b) {
-      svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: Math.max(0, b.x1 - b.x0), height: Math.max(0, (L.lanes_y0 === undefined ? L.lanes_y1 : L.lanes_y0) - L.year_y0), class: "lss-year" + (b.shade ? " is-shade" : "") }));
-      svg.appendChild(el("line", { x1: b.x0, y1: L.year_y0, x2: b.x0, y2: L.lanes_y1, class: "lss-year-line" }));
-      // the year label where the LAYOUT centred it (ADR-0545): the band's middle, or beside the
-      // data-date marker when that stands there; no label_x, no label
-      if (b.label_x !== null && b.label_x !== undefined) svg.appendChild(el("text", { x: b.label_x, y: L.year_y0 + 8.5, "text-anchor": "middle", class: "lss-year-label" }, b.label));
-    });
-    svg.appendChild(el("line", { x1: L.x1, y1: L.year_y0, x2: L.x1, y2: L.lanes_y1, class: "lss-year-line" }));
-    L.months.forEach(function (m) {
-      svg.appendChild(el("line", { x1: m.x, y1: L.year_y1, x2: m.x, y2: L.lanes_y1, class: "lss-month-line" }));
-      if (m.label) svg.appendChild(el("text", { x: m.label_x, y: L.mon_y1 - 3.5, "text-anchor": "middle", class: "lss-month-label", "font-size": L.month_pt }, m.label));
-    });
+    if (L.tiers && L.tiers.length) chosenRows(svg, L, fits);
+    else {
+      L.years.forEach(function (b) {
+        svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: Math.max(0, b.x1 - b.x0), height: Math.max(0, (L.lanes_y0 === undefined ? L.lanes_y1 : L.lanes_y0) - L.year_y0), class: "lss-year" + (b.shade ? " is-shade" : "") }));
+        svg.appendChild(el("line", { x1: b.x0, y1: L.year_y0, x2: b.x0, y2: L.lanes_y1, class: "lss-year-line" }));
+        // the year label where the LAYOUT centred it (ADR-0545): the band's middle, or beside the
+        // data-date marker when that stands there; no label_x, no label
+        if (b.label_x !== null && b.label_x !== undefined) svg.appendChild(el("text", { x: b.label_x, y: L.year_y0 + 8.5, "text-anchor": "middle", class: "lss-year-label" }, b.label));
+      });
+      svg.appendChild(el("line", { x1: L.x1, y1: L.year_y0, x2: L.x1, y2: L.lanes_y1, class: "lss-year-line" }));
+      L.months.forEach(function (m) {
+        svg.appendChild(el("line", { x1: m.x, y1: L.year_y1, x2: m.x, y2: L.lanes_y1, class: "lss-month-line" }));
+        if (m.label) svg.appendChild(el("text", { x: m.label_x, y: L.mon_y1 - 3.5, "text-anchor": "middle", class: "lss-month-label", "font-size": L.month_pt }, m.label));
+      });
+    }
     svg.appendChild(el("line", { x1: L.lane_col_x0, y1: L.mon_y1, x2: right, y2: L.mon_y1, class: "lss-rule" }));
     if (compare) svg.appendChild(el("text", { x: L.summary_x0 + 2, y: L.mon_y1 - 3.5, class: "lss-sum-head" }, "CHANGE SUMMARY"));
     // ── the swimlanes: band, name block, edge, divider, name ──

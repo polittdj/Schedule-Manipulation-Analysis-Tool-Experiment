@@ -81,7 +81,8 @@ from schedule_forensics.reports.onepager_splits import (
 )
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 
-if TYPE_CHECKING:  # the schedule reader's types, for the checker only: no run-time import of it
+if TYPE_CHECKING:  # for the checker only: no run-time import of either
+    from schedule_forensics.reports.onepager_tiers import Tier
     from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
 
 # ── intake ────────────────────────────────────────────────────────────────────────────────────
@@ -1836,6 +1837,10 @@ ADDED_2_8_1_LANES: tuple[str, ...] = ("ground",)
 #: The field LODESTAR 2.9 adds to a layout itself (both slides'): ``dividers``, the lines between
 #: the swimlanes (:func:`lane_dividers`) — in every slide's JSON, empty where it has none.
 ADDED_2_9_SLIDE: tuple[str, ...] = ("dividers",)
+#: The field LODESTAR 2.10 adds to a layout itself (both slides'): ``tiers``, the chosen timeline
+#: rows — written by :func:`layout_json` and :func:`~.onepager_compare.compare_layout_json` ONLY
+#: where a row is drawn, so a slide with nothing chosen is the JSON it was.
+ADDED_2_10_SLIDE: tuple[str, ...] = ("tiers",)
 #: The fields LODESTAR 2.9 adds to a layout's ITEMS (both slides'), each LAST: a SPLIT bar as it is
 #: drawn (:mod:`~schedule_forensics.reports.onepager_splits`) — and, on Compare, its prior ghost.
 #: Each is ``None`` or empty but on such an item, and then in no JSON (:func:`plain_items`), so
@@ -3811,6 +3816,10 @@ class Layout:
     #: LODESTAR 2.9 (:data:`ADDED_2_9_SLIDE`) — ``(lane position, y)`` of each line between the
     #: swimlanes (:func:`lane_dividers`), drawn from ``lane_col_x0`` to ``x1``
     dividers: list[tuple[int, float]] = field(default_factory=list)
+    #: LODESTAR 2.10 (:data:`ADDED_2_10_SLIDE`) — the CHOSEN timeline rows, which every LODESTAR
+    #: painter draws INSTEAD of ``years`` and ``months``
+    #: (:func:`~.onepager_tiers.timescaled`); empty: nothing chosen, and in no JSON
+    tiers: list[Tier] = field(default_factory=list)
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -5542,13 +5551,22 @@ def layout_json(layout: Layout) -> dict[str, Any]:
     item's :data:`ADDED_2_8_ITEMS` written only where set (a painter reads a missing one as
     ``false``), so a slide without a hand item is the JSON it always was — and a lane's
     :data:`ADDED_2_8_1_LANES` the same way (:func:`plain_lanes`), and a split bar's fields
-    (:func:`plain_items`)."""
+    (:func:`plain_items`), and the chosen timeline rows (:func:`plain_slide`)."""
     out = asdict(layout)
     for item in out["items"]:
         for name in ADDED_2_8_ITEMS:
             if not item.get(name):
                 item.pop(name, None)
-    return plain_lanes(plain_items(out))
+    return plain_slide(plain_lanes(plain_items(out)))
+
+
+def plain_slide(as_json: dict[str, Any]) -> dict[str, Any]:
+    """A layout's plain JSON (either slide's) with its :data:`ADDED_2_10_SLIDE` left out where
+    empty: a slide with no timeline row chosen has no key for one."""
+    for name in ADDED_2_10_SLIDE:
+        if not as_json[name]:
+            del as_json[name]
+    return as_json
 
 
 def plain_items(as_json: dict[str, Any]) -> dict[str, Any]:

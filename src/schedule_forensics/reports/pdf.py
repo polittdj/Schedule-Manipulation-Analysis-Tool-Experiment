@@ -73,7 +73,6 @@ from schedule_forensics.reports.pptx import (
     _CUI,
     _DONE,
     _DUP,
-    _GRID,
     _HAND_LINE,
     _INK,
     _LINE,
@@ -88,7 +87,6 @@ from schedule_forensics.reports.pptx import (
     _SYMBOL,
     _TODAY,
     _WHITE,
-    _YEAR_SHADE,
     BAND_TINT,
     FOOT_PT,
     LANE_DIVIDER,
@@ -118,8 +116,8 @@ from schedule_forensics.reports.pptx import (
     legend_text_box,
     piece_with,
     timeline_read_me,
+    timeline_rows,
     today_segments,
-    year_label_box,
 )
 
 #: The page: the slide's own 960 x 540 pt frame (16:9 at 72 dpi — the layouts' unit).
@@ -859,50 +857,7 @@ def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -
             bold=title,
             name=name,
         )
-    top, bot = lay.year_y0, lay.lanes_y1
-    for band in lay.years:
-        pg.shape(
-            band.x0,
-            top,
-            band.x1 - band.x0,
-            bot - top,
-            _YEAR_SHADE[band.shade],
-            name=f"Year band {band.label}",
-        )
-        cell = year_label_box(band)
-        if cell is not None:
-            pg.text(
-                cell[0],
-                top,
-                cell[1],
-                lay.year_y1 - top,
-                [band.label],
-                8,
-                _INK,
-                bold=True,
-                align="ctr",
-                name=f"Year {band.label}",
-            )
-    for tick in lay.months:
-        pg.vline(
-            tick.x, lay.year_y1, bot, _GRID, 0.4, dash="sysDot", name=f"Month line {tick.x:.0f}"
-        )
-        if tick.label:
-            half = tick.label_x - tick.x
-            pg.text(
-                tick.x,
-                lay.year_y1,
-                2 * half,
-                lay.mon_y1 - lay.year_y1,
-                [tick.label],
-                lay.month_pt,
-                _MUTED,
-                align="ctr",
-                name="Month label",
-            )
-    for band in lay.years:
-        pg.vline(band.x0, top, bot, _LINE, 0.6, name="Year line")
-    pg.vline(lay.x1, top, bot, _LINE, 0.6, name="Year line")
+    timeline_rows(pg, lay)
     pg.hline(lay.lane_col_x0, right, lay.mon_y1, _LINE, 0.7, name="Header line")
 
 
@@ -1338,7 +1293,7 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
         else:
             _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color, pt=lp)
         pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
-    _footer(pg, lay, source, lay.x1, timeline_read_me(risks_drawn))
+    _footer(pg, lay, source, lay.x1, timeline_read_me(risks_drawn, lay.tiers))
     return pg
 
 
@@ -1554,7 +1509,9 @@ def _compare_page(lay: CompareLayout, *, marking: str, source: str) -> _Page:
         else:
             _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color, pt=lp)
         pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
-    _footer(pg, lay, source, lay.summary_x1, compare_read_me(lay.status_label, risks_drawn))
+    _footer(
+        pg, lay, source, lay.summary_x1, compare_read_me(lay.status_label, risks_drawn, lay.tiers)
+    )
     return pg
 
 

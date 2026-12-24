@@ -24,6 +24,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from schedule_forensics.reports.onepager import (
@@ -64,6 +65,7 @@ from schedule_forensics.reports.onepager_links import (
     gone_reason,
 )
 from schedule_forensics.reports.onepager_risks import OnePagerRisk, impact_label
+from schedule_forensics.reports.onepager_tiers import months_said, timescaled
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
 from schedule_forensics.web.onepager_common import (
@@ -294,7 +296,7 @@ def _onepager_layout(
         lane_grounds=ground_choices(st),
         hand_mark=hand_mark(st),
     )
-    return build_layout(
+    slide = build_layout(
         doc.items,
         today,
         lay.title,
@@ -312,6 +314,7 @@ def _onepager_layout(
         lane_grounds=ground_choices(st),
         hand_mark=hand_mark(st),
     )
+    return timescaled((slide,), st.onepager_timescale)[0]
 
 
 def onepager_deck(st: SessionState, today: dt.date, prepared: dt.date | None = None) -> Deck | None:
@@ -381,7 +384,10 @@ def _onepager_deck(
     st: SessionState, today: dt.date, prepared: dt.date | None = None
 ) -> Deck | None:
     args = _deck_inputs(st, today, prepared)
-    return None if args is None else build_deck(**args)
+    if args is None:
+        return None
+    deck = build_deck(**args)
+    return replace(deck, pages=timescaled(deck.pages, st.onepager_timescale))
 
 
 def _deck_trial(
@@ -818,6 +824,9 @@ def slide_sentences(
     span = (
         f"the date window {window_text(win)}"
         if win is not None
+        # with timeline rows of the analyst's own the slide may show no calendar year: its months
+        else months_said(lay)
+        if lay.tiers
         else f"{lay.years[0].label} to {lay.years[-1].label}"
     )
     head = (

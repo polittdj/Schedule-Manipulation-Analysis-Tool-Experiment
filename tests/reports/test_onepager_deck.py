@@ -43,6 +43,7 @@ from reports import deck_oracle as do
 from reports import deck_population as dp
 from reports.deck_oracle import DeckExpect, judge
 from reports.test_onepager_schedule_tables import _ext
+from reports.timescale_population import problems
 from schedule_forensics.reports import onepager as layout_engine
 from schedule_forensics.reports import onepager_compare as compare_engine
 from schedule_forensics.reports import schedule_read as sr
@@ -751,10 +752,13 @@ def _judge_family(family: str, kind: str | None = None) -> None:
     failed: dict[str, list[str]] = {}
     advised: Counter[str] = Counter()
     for dc in cases:
-        deck, expect = dp.build_deck(dc)
-        found = judge(deck, expect)
+        # LODESTAR 2.10: every deck of the population is also laid out with a timeline chosen,
+        # here because each is built here once (``timescale_population``: eight choices)
+        rows: list[str] = []
+        deck, expect = dp.build_deck(dc, seen=lambda d, rows=rows: rows.extend(problems(d)))
+        found = [*(str(f) for f in judge(deck, expect)), *(f"timescale {p}" for p in rows)]
         if found:
-            failed[dc.ident] = [str(f) for f in found]
+            failed[dc.ident] = found
         advised.update(f.kind for f in do.advisories(deck, expect))
     print(f"{family} {kind or ''}: {len(cases)} decks, advisories {dict(advised)}")
     kinds = Counter(line.split(" ", 1)[0] for lines in failed.values() for line in lines)

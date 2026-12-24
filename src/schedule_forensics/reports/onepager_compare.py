@@ -75,7 +75,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
@@ -168,6 +168,7 @@ from schedule_forensics.reports.onepager import (
     place_runs,
     plain_items,
     plain_lanes,
+    plain_slide,
     plot_window,
     progress_x,
     risk_label,
@@ -226,6 +227,9 @@ from schedule_forensics.reports.schedule_slack import (
     format_value_days,
 )
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
+
+if TYPE_CHECKING:  # for the checker only: no run-time import of it
+    from schedule_forensics.reports.onepager_tiers import Tier
 
 #: A driving slack that rounds to zero, as every table writes it (CONTRACT G40).
 _ZERO = Decimal("0.00")
@@ -1603,6 +1607,9 @@ class CompareLayout:
     #: LODESTAR 2.9 — as :class:`~.onepager.Layout`: the lines between the swimlanes
     #: (:func:`~.onepager.lane_dividers`), here drawn on to ``summary_x1``
     dividers: list[tuple[int, float]] = field(default_factory=list)
+    #: LODESTAR 2.10 — as :class:`~.onepager.Layout`: the chosen timeline rows
+    #: (:func:`~.onepager_tiers.timescaled`); empty: nothing chosen
+    tiers: list[Tier] = field(default_factory=list)
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -3090,8 +3097,9 @@ def _fit_summary(
 def compare_layout_json(layout: CompareLayout) -> dict[str, Any]:
     """The comparison's layout as the JSON a page is handed — a lane's background written only
     where one is chosen (:func:`~.onepager.plain_lanes`), a split bar's fields only where a stop
-    shows (:func:`~.onepager.plain_items`)."""
-    return plain_lanes(plain_items(asdict(layout)))
+    shows (:func:`~.onepager.plain_items`), the chosen timeline rows only where one is drawn
+    (:func:`~.onepager.plain_slide`)."""
+    return plain_slide(plain_lanes(plain_items(asdict(layout))))
 
 
 def compare_subtitle(

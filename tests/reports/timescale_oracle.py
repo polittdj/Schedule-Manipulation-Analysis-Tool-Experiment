@@ -19,7 +19,7 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 from itertools import groupby, pairwise
 from typing import Any
 
@@ -62,10 +62,11 @@ PLACES: Mapping[int, tuple[tuple[float, float], ...]] = {
 _YEAR = (7.0, 0.8, 8.0, True)
 _LOW2 = ((6.5, 0.0, 6.5, False), (5.5, 0.0, 5.5, False))
 _LOW3 = ((6.0, 0.0, 6.0, False), (5.5, 0.0, 5.5, False))
+_TOP3 = (6.0, 0.0, 6.0, True)
 SIZES: Mapping[int, tuple[tuple[tuple[float, float, float, bool], ...], ...]] = {
-    1: ((_YEAR,),),
-    2: ((_YEAR,), _LOW2),
-    3: (((6.0, 0.0, 6.0, True),), _LOW3, _LOW3),
+    1: ((_YEAR, _TOP3),),
+    2: ((_YEAR, _TOP3), _LOW2),
+    3: ((_TOP3,), _LOW3, _LOW3),
 }
 #: Air either side of a label in its band; how far the first day's label may reach left of the
 #: chart (the gap between the swimlane names and the chart).
@@ -114,7 +115,7 @@ def _days(t0: dt.date, t1: dt.date, fiscal: bool) -> Iterator[Day]:
         d += DAY
 
 
-@cache
+@lru_cache(maxsize=32)  # a few slides at a time: a whole population of them slows every pass
 def walk(t0: dt.date, t1: dt.date, fiscal: bool) -> tuple[Day, ...]:
     return tuple(_days(t0, t1, fiscal))
 
@@ -209,6 +210,7 @@ def names(
     return {"long": f"{WEEKDAYS[d.weekday()]} {plain}", "short": plain}
 
 
+@cache
 def widest(text: str, size: tuple[float, float, float, bool]) -> float:
     """A label's width in the widest face a painter sets it in: 0.6 em a character plus its
     tracking on the page (one width in every weight), Helvetica in the exports."""
@@ -470,4 +472,140 @@ def tier_faults(layout: Any, painted: Mapping[str, Rect]) -> list[tuple[str, str
             for owner, box in painted.items():
                 if box[1] + 0.05 < float(rule[2]) < box[3] - 0.05:
                     fault("tier_line", where, f"its hairline runs through {owner}")
+    return out
+
+
+# ── what a choice must give: worked out from the rulings, every form and size tried ───────────
+
+
+@dataclass(frozen=True)
+class Expected:
+    """One row a choice must draw: its form, its type, and each label with its place, in order
+    (``None``: that band says nothing)."""
+
+    unit: str
+    form: str
+    size: tuple[float, float, float, bool]
+    labels: tuple[tuple[str, float] | None, ...]
+
+
+#: Each unit's forms, longest first.
+FORMS: Mapping[str, tuple[str, ...]] = {u: ("long", "short") for u in ORDER} | {
+    "months": ("long", "short", "letter")
+}
+#: What a top-row label keeps clear of the data-date line: its marker's half width and 2 pt.
+MARKER_AIR = 5.0
+
+
+def expected(
+    layout: Any, choice: Sequence[tuple[str, str]], fiscal: bool
+) -> tuple[list[Expected], list[str]]:
+    """``(the rows, the units left out)`` for ``choice`` on ``layout``'s axis. The finest row that
+    cannot be written goes first and the rest are set again; a row takes the first form, and in it
+    the first size, in which every whole band has room and some label shows. Where the data-date
+    marker costs that one a label, the next shorter form of that size that it costs none."""
+    rows, left = list(choice), []
+    while rows:
+        got: list[Expected] = []
+        failed = []
+        for i, (unit, form) in enumerate(rows):
+            row = _expected_row(layout, unit, form, fiscal, got, SIZES[len(rows)][i])
+            if row is None:
+                failed.append(unit)
+            else:
+                got.append(row)
+        if not failed:
+            return got, left
+        left = [failed[-1], *left]
+        rows = [r for r in rows if r[0] != failed[-1]]
+    return [], left
+
+
+def _expected_row(
+    layout: Any,
+    unit: str,
+    form: str,
+    fiscal: bool,
+    above: list[Expected],
+    sizes: Sequence[tuple[float, float, float, bool]],
+) -> Expected | None:
+    t0, t1 = (dt.date.fromisoformat(str(_get(layout, k))) for k in ("t0", "t1"))
+    x0, x1 = float(_get(layout, "x0")), float(_get(layout, "x1"))
+    today = _get(layout, "today_x")
+    top, months = not above, any(r.unit == "months" for r in above)
+    mark = float(today) if top and today is not None else None
+    days, two = (t1 - t0).days, _two_digits(walk(t0, t1, fiscal))
+
+    def x(d: dt.date) -> float:
+        return x0 + (d - t0).days / days * (x1 - x0)
+
+    parents: list[Period] = []
+    if above:
+        over = periods(t0, t1, above[0].unit, fiscal)
+        parents = [p for p, lb in zip(over, above[0].labels, strict=True) if lb is not None]
+    mine = periods(t0, t1, unit, fiscal)
+    said = [names(p, unit, fiscal, top=top, months=months, two=two) for p in mine]
+    order = [f for f in FORMS[unit] if f in said[0]]
+    forms = order[order.index(form) :] if form in order else order[-1:]
+    held: Expected | None = None
+    for f, size in [(f, size) for f in forms for size in sizes]:
+        if held is not None and size != held.size:
+            continue  # the marker's cost is mended by a shorter form, never by smaller type
+        labels: list[tuple[str, float] | None] = []
+        room, lost = True, False
+        for p, called in zip(mine, said, strict=True):
+            a, b = x(p.first), x(p.after)
+            w = widest(called[f], size)
+            fits = b - a >= w + 2 * AIR
+            room = room and (fits or not p.whole)
+            at: float | None = {"weeks": a + AIR, "days": a}.get(unit, (a + b) / 2)
+            cut = unit == "weeks" and not p.opens
+            far = unit == "days" and a - w / 2 < x0 - LEFT_GAP
+            bare = (
+                unit in ("halves", "quarters")
+                and not top
+                and not any(q.first <= p.first and p.after <= q.after for q in parents)
+            )
+            if not fits or cut or far or bare:
+                at = None
+            if at is not None and mark is not None:
+                start = at if unit == "weeks" else at - w / 2
+                if start - MARKER_AIR < mark < start + w + MARKER_AIR:
+                    aside = [mark - MARKER_AIR - w / 2, mark + MARKER_AIR + w / 2]
+                    aside = [c for c in aside if a + AIR <= c - w / 2 and c + w / 2 <= b - AIR]
+                    if unit in ("weeks", "days") or not aside:
+                        at, lost = None, True
+                    else:
+                        middle = at
+                        at = min(aside, key=lambda c: abs(c - middle))
+            labels.append(None if at is None else (called[f], at))
+        if not room or not any(labels):
+            continue
+        row = Expected(unit, f, size, tuple(labels))
+        if not lost:
+            return row
+        held = held or row
+    return held
+
+
+def unlike(layout: Any, choice: Sequence[tuple[str, str]], fiscal: bool) -> list[str]:
+    """Where ``layout``'s ``tiers`` are not what ``choice`` must give: ``[]`` is the pass."""
+    want, _left = expected(layout, choice, fiscal)
+    got = list(_get(layout, "tiers") or ())
+    units = [str(_get(t, "unit")) for t in got]
+    if units != [w.unit for w in want]:
+        return [f"the rows are {units}, the rulings give {[w.unit for w in want]}"]
+    out = []
+    for t, w in zip(got, want, strict=True):
+        size = tuple(_get(t, k) for k in ("pt", "track", "export_pt", "bold"))
+        if (str(_get(t, "form")), size) != (w.form, w.size):
+            out.append(f"{w.unit}: {_get(t, 'form')} at {size}, the rulings give {w.form} {w.size}")
+            continue
+        for b, lb in zip(_get(t, "bands"), w.labels, strict=True):
+            at = _get(b, "label_x")
+            if (at is None) != (lb is None) or (
+                lb is not None and (_get(b, "label") != lb[0] or abs(float(at) - lb[1]) > TOL)
+            ):
+                out.append(f"{w.unit}: {_get(b, 'label')!r} at {at}, the rulings give {lb}")
+                break
     return out

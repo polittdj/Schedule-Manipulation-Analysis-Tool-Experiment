@@ -1054,8 +1054,10 @@ def test_mutation_an_exporter_that_centres_the_year_in_its_band_is_named(
     def old_rule(band: Any) -> tuple[float, float] | None:
         return (band.x0, band.x1 - band.x0) if band.x1 - band.x0 > 18 else None
 
+    # lead note: the PDF writer's own name was patched too until LODESTAR 2.10, when both exports
+    # came to paint the timeline by one function (``pptx.timeline_rows``): one patch reaches both
+    assert pdf_mod.timeline_rows is pp.timeline_rows
     monkeypatch.setattr(pp, "year_label_box", old_rule)
-    monkeypatch.setattr(pdf_mod, "year_label_box", old_rule)
     lay = _midyear(kind)
     (band,) = lay.years
     deck, pdf = _year_centres(lay)

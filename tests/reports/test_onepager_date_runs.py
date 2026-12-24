@@ -208,7 +208,10 @@ def test_the_slide_itself_gained_exactly_the_one_field_that_says_where_its_dates
     # lead note: ``== op.ADDED_2_4_SLIDE`` until LODESTAR 2.9, which adds ``dividers`` after it (the
     # lines between the swimlanes, ``ADDED_2_9_SLIDE``) to both slides and nothing else
     assert op.ADDED_2_9_SLIDE == ("dividers",)
-    want = (*op.ADDED_2_4_SLIDE, *op.ADDED_2_9_SLIDE)
+    # lead note: LODESTAR 2.10 adds ``tiers`` after it (the chosen timeline rows,
+    # ``ADDED_2_10_SLIDE``) to both slides, in no JSON where nothing is chosen, and nothing else
+    assert op.ADDED_2_10_SLIDE == ("tiers",)
+    want = (*op.ADDED_2_4_SLIDE, *op.ADDED_2_9_SLIDE, *op.ADDED_2_10_SLIDE)
     assert added_fields(op.Layout, LAYOUT_2_2) == want
     assert added_fields(oc.CompareLayout, COMPARE_LAYOUT_2_2) == want
 
@@ -1554,7 +1557,8 @@ def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
     so moves the digest) — and the one 2.9 added to both slides (``ADDED_2_9_SLIDE``, the lines
     between the swimlanes: 2.8.1's painters worked theirs out) — and the five of a split bar
     (``ADDED_2_9_ITEMS``, ``ADDED_2_9_GHOST``: only where not set, so a slide that draws a stop
-    moves its digest)."""
+    moves its digest) — and the one 2.10 added to both slides (``ADDED_2_10_SLIDE``, the chosen
+    timeline rows: only where none is drawn, so a slide with one moves its digest)."""
     drop = {*op.ADDED_2_4, *op.ADDED_2_5, *op.ADDED_2_8_ITEMS, *op.ADDED_2_9_SLIDE}
     unset = {*op.ADDED_2_9_ITEMS, *op.ADDED_2_9_GHOST}
     items = [
@@ -1565,7 +1569,9 @@ def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
         {k: v for k, v in ln.items() if k not in op.ADDED_2_8_1_LANES or v}
         for ln in as_json["lanes"]
     ]
-    kept = {k: v for k, v in as_json.items() if k not in drop}
+    kept = {
+        k: v for k, v in as_json.items() if k not in drop and (k not in op.ADDED_2_10_SLIDE or v)
+    }
     return {**kept, "items": items, "lanes": lanes}
 
 
@@ -1825,7 +1831,9 @@ if hasattr(op, "DATE_RUNS"):
 out = {"__file__": schedule_forensics.__file__}
 for case in (*pop.timeline_cases(), *pop.compare_cases()):
     lay, _expect = pop.build(case)
-    as_json = {k: v for k, v in dataclasses.asdict(lay).items() if k not in drop}
+    rows = getattr(op, "ADDED_2_10_SLIDE", ())  # LODESTAR 2.10, by name, where not set
+    whole = dataclasses.asdict(lay).items()
+    as_json = {k: v for k, v in whole if k not in drop and (k not in rows or v)}
     as_json["items"] = [
         {k: v for k, v in p.items() if k not in drop and (k not in unset or v)}
         for p in as_json["items"]

@@ -103,7 +103,7 @@ import math
 import re
 import zipfile
 from collections.abc import Mapping, Sequence
-from typing import Any, TypeVar
+from typing import Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
@@ -122,6 +122,7 @@ from schedule_forensics.reports.onepager import (
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
 from schedule_forensics.reports.onepager_splits import Run
+from schedule_forensics.reports.onepager_tiers import Tier, rows_said
 
 _EMU_PER_PT = 12700
 _SLIDE_W, _SLIDE_H = 12192000, 6858000  # 13.333 x 7.5 in — 16:9
@@ -1258,23 +1259,26 @@ def _risk_legend(s: _Slide, kind: str, x: float, cy: float) -> None:
 _RISK_READ_ME = " · triangles = risks (colour = probability)"
 
 
-def timeline_read_me(risks: bool) -> str:
-    """The Timeline slide's read-me line (both exporters)."""
+def timeline_read_me(risks: bool, rows: Sequence[Tier] = ()) -> str:
+    """The Timeline slide's read-me line (both exporters). ``rows``: the timeline rows the slide
+    draws where the analyst chose them (LODESTAR 2.10), each named."""
     return (
-        "Timeline: months and years · bars = activities · diamonds = milestones · "
-        "red line = data date" + (_RISK_READ_ME if risks else "")
+        f"Timeline: {rows_said(rows) if rows else 'months and years'} · bars = activities · "
+        "diamonds = milestones · red line = data date" + (_RISK_READ_ME if risks else "")
     )
 
 
-def compare_read_me(status_label: str, risks: bool) -> str:
+def compare_read_me(status_label: str, risks: bool, rows: Sequence[Tier] = ()) -> str:
     """The Compare slide's read-me line (both exporters). ADR-0545: it no longer promises a
     ``(±N cal d)`` run beside the arrow — the variance is written in the CHANGE SUMMARY — and
     it names the status column the lists USED (``column F`` with a Unique-ID column, ``column
     E`` without, ``the status column`` when the two lists differ; it used to say ``col. D``
-    whatever the sheet), or no column when neither list has one."""
+    whatever the sheet), or no column when neither list has one. It names the timeline's rows only
+    where the analyst chose them (``rows``, LODESTAR 2.10)."""
     check = f"check = complete ({status_label})" if status_label else "check = complete"
     return (
-        "Solid = current (unchanged: once) · ghost = prior · arrow = finish moved · "
+        (f"Timeline: {rows_said(rows)} · " if rows else "")
+        + "Solid = current (unchanged: once) · ghost = prior · arrow = finish moved · "
         f"{check} · red line = data date" + (_RISK_READ_ME if risks else "")
     )
 
@@ -1405,6 +1409,144 @@ def year_label_box(band: Band) -> tuple[float, float] | None:
         return None
     half = min(band.label_x - band.x0, band.x1 - band.label_x)
     return band.label_x - half, 2 * half
+
+
+class _Strip(Protocol):
+    """What :func:`chosen_rows` asks of a painter: the deck's slide and the PDF's page have it."""
+
+    def shape(
+        self, x: float, y: float, w: float, h: float, fill: str | None, *, name: str
+    ) -> None: ...
+    def vline(
+        self,
+        x: float,
+        y0: float,
+        y1: float,
+        color: str,
+        width_pt: float,
+        *,
+        dash: str | None = None,
+        name: str,
+    ) -> None: ...
+    def hline(
+        self, x0: float, x1: float, y: float, color: str, width_pt: float, *, name: str
+    ) -> None: ...
+    def text(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        lines: list[str],
+        size_pt: float,
+        color: str,
+        *,
+        bold: bool = False,
+        align: str = "l",
+        name: str,
+    ) -> None: ...
+
+
+#: A chosen timeline row's strokes, by its style: ``(colour, width, dash)``. The top row's are the
+#: year line's and the bottom row's the month line's; a middle row's stay in the strip.
+_TIER_STROKE: Mapping[str, tuple[str, float, str | None]] = {
+    "solid": (_LINE, 0.6, None),
+    "header": (_LINE, 0.6, None),
+    "dotted": (_GRID, 0.4, "sysDot"),
+}
+
+
+def chosen_rows(p: _Strip, lay: Layout | CompareLayout) -> None:
+    """The CHOSEN timeline rows (LODESTAR 2.10) in both exports, drawn INSTEAD of the years over
+    the months and in their place: behind the swimlanes. Everything is where the layout put it
+    (:mod:`~schedule_forensics.reports.onepager_tiers`): the top row's shading, every stroke as a
+    finished segment, the hairlines between the rows, then each label in its own row's box, whose
+    middle is the row's."""
+    for band in lay.tiers[0].bands:
+        p.shape(
+            band.x0,
+            lay.tiers[0].y0,
+            band.x1 - band.x0,
+            lay.lanes_y1 - lay.tiers[0].y0,
+            _YEAR_SHADE[band.shade],
+            name=f"Timescale {lay.tiers[0].unit} band",
+        )
+    for row in reversed(lay.tiers):  # the top row's solid strokes over the dotted ones
+        color, width, dash = _TIER_STROKE[row.style]
+        for x, y0, y1 in row.lines:
+            p.vline(x, y0, y1, color, width, dash=dash, name=f"Timescale {row.unit} line")
+    for row in lay.tiers:
+        if row.rule is not None:
+            x0, x1, y = row.rule
+            p.hline(x0, x1, y, _LINE, 0.5, name=f"Timescale {row.unit} rule")
+        for band in row.bands:
+            if band.label_x is None:
+                continue
+            middle = row.anchor == "middle"
+            p.text(
+                band.label_x - (band.label_w / 2 if middle else 0.0),
+                row.y0,
+                band.label_w,
+                row.y1 - row.y0,
+                [band.label],
+                row.export_pt,
+                _INK if row.bold else _MUTED,
+                bold=row.bold,
+                align="ctr" if middle else "l",
+                name=f"Timescale {row.unit} label: {band.label}",
+            )
+
+
+def timeline_rows(p: _Strip, lay: Layout | CompareLayout) -> None:
+    """The timeline's rows and their lines in both exports: the usual years over the months, or
+    the rows the analyst chose (:func:`chosen_rows`). Both stand behind the swimlanes."""
+    if lay.tiers:
+        chosen_rows(p, lay)
+        return
+    top, bot = lay.year_y0, lay.lanes_y1
+    for band in lay.years:
+        p.shape(
+            band.x0,
+            top,
+            band.x1 - band.x0,
+            bot - top,
+            _YEAR_SHADE[band.shade],
+            name=f"Year band {band.label}",
+        )
+        cell = year_label_box(band)
+        if cell is not None:
+            p.text(
+                cell[0],
+                top,
+                cell[1],
+                lay.year_y1 - top,
+                [band.label],
+                8,
+                _INK,
+                bold=True,
+                align="ctr",
+                name=f"Year {band.label}",
+            )
+    for tick in lay.months:
+        p.vline(
+            tick.x, lay.year_y1, bot, _GRID, 0.4, dash="sysDot", name=f"Month line {tick.x:.0f}"
+        )
+        if tick.label:
+            half = tick.label_x - tick.x
+            p.text(
+                tick.x,
+                lay.year_y1,
+                2 * half,
+                lay.mon_y1 - lay.year_y1,
+                [tick.label],
+                lay.month_pt,
+                _MUTED,
+                align="ctr",
+                name="Month label",
+            )
+    for band in lay.years:
+        p.vline(band.x0, top, bot, _LINE, 0.6, name="Year line")
+    p.vline(lay.x1, top, bot, _LINE, 0.6, name="Year line")
 
 
 def caption_box(lay: Layout | CompareLayout) -> tuple[float, float, float, float, str]:
@@ -1855,50 +1997,7 @@ def _timeline_slide(
     s = _Slide()
     _marking_strips(s, lay.w, lay.h, marking)
     _header(s, lay, lay.x1, settings)
-    top, bot = lay.year_y0, lay.lanes_y1
-    for band in lay.years:
-        s.shape(
-            band.x0,
-            top,
-            band.x1 - band.x0,
-            bot - top,
-            _YEAR_SHADE[band.shade],
-            name=f"Year band {band.label}",
-        )
-        cell = year_label_box(band)
-        if cell is not None:
-            s.text(
-                cell[0],
-                top,
-                cell[1],
-                lay.year_y1 - top,
-                [band.label],
-                8,
-                _INK,
-                bold=True,
-                align="ctr",
-                name=f"Year {band.label}",
-            )
-    for tick in lay.months:
-        s.vline(
-            tick.x, lay.year_y1, bot, _GRID, 0.4, dash="sysDot", name=f"Month line {tick.x:.0f}"
-        )
-        if tick.label:
-            half = tick.label_x - tick.x
-            s.text(
-                tick.x,
-                lay.year_y1,
-                2 * half,
-                lay.mon_y1 - lay.year_y1,
-                [tick.label],
-                lay.month_pt,
-                _MUTED,
-                align="ctr",
-                name="Month label",
-            )
-    for band in lay.years:
-        s.vline(band.x0, top, bot, _LINE, 0.6, name="Year line")
-    s.vline(lay.x1, top, bot, _LINE, 0.6, name="Year line")
+    timeline_rows(s, lay)
     s.hline(lay.lane_col_x0, lay.x1, lay.mon_y1, _LINE, 0.7, name="Header line")
     col_w = lay.lane_col_x1 - lay.lane_col_x0
     for lane in lay.lanes:
@@ -2030,7 +2129,7 @@ def _timeline_slide(
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
         s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
-    _footer(s, lay, source, timeline_read_me(risks_drawn), lay.x1)
+    _footer(s, lay, source, timeline_read_me(risks_drawn, lay.tiers), lay.x1)
     return s
 
 
@@ -2113,50 +2212,7 @@ def _compare_slide(
     s = _Slide()
     _marking_strips(s, lay.w, lay.h, marking)
     _header(s, lay, lay.summary_x1, settings)
-    top, bot = lay.year_y0, lay.lanes_y1
-    for band in lay.years:
-        s.shape(
-            band.x0,
-            top,
-            band.x1 - band.x0,
-            bot - top,
-            _YEAR_SHADE[band.shade],
-            name=f"Year band {band.label}",
-        )
-        cell = year_label_box(band)
-        if cell is not None:
-            s.text(
-                cell[0],
-                top,
-                cell[1],
-                lay.year_y1 - top,
-                [band.label],
-                8,
-                _INK,
-                bold=True,
-                align="ctr",
-                name=f"Year {band.label}",
-            )
-    for tick in lay.months:
-        s.vline(
-            tick.x, lay.year_y1, bot, _GRID, 0.4, dash="sysDot", name=f"Month line {tick.x:.0f}"
-        )
-        if tick.label:
-            half = tick.label_x - tick.x
-            s.text(
-                tick.x,
-                lay.year_y1,
-                2 * half,
-                lay.mon_y1 - lay.year_y1,
-                [tick.label],
-                lay.month_pt,
-                _MUTED,
-                align="ctr",
-                name="Month label",
-            )
-    for band in lay.years:
-        s.vline(band.x0, top, bot, _LINE, 0.6, name="Year line")
-    s.vline(lay.x1, top, bot, _LINE, 0.6, name="Year line")
+    timeline_rows(s, lay)
     s.hline(lay.lane_col_x0, lay.summary_x1, lay.mon_y1, _LINE, 0.7, name="Header line")
     s.text(
         lay.summary_x0 + 2,
@@ -2438,7 +2494,9 @@ def _compare_slide(
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
         s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
-    _footer(s, lay, source, compare_read_me(lay.status_label, risks_drawn), lay.summary_x1)
+    _footer(
+        s, lay, source, compare_read_me(lay.status_label, risks_drawn, lay.tiers), lay.summary_x1
+    )
     return s
 
 

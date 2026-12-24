@@ -48,8 +48,9 @@ HTTP 500 where 3.13 restored).
 
 Out of a Linux 3.10's reach — UNVERIFIED: names only Windows or macOS has (``winreg``,
 ``subprocess.CREATE_NO_WINDOW``, absent on every Linux Python, so neither side of the comparison
-can judge them); and behaviour on the paths none of these runs takes (the Compare slide, the PDF
-export), which are judged here by name and by import only.
+can judge them); and behaviour on the paths none of these runs takes, which are judged here by
+name and by import only. (Until LODESTAR 2.10 those were the Compare slide and the PDF export too:
+a chosen timeline is now drawn on both slides and in both exports on the 3.10.)
 """
 
 from __future__ import annotations
@@ -458,6 +459,81 @@ def test_a_schedule_is_read_and_exported_alike_on_python_3_10(py310: str, tmp_pa
         mine
     )
     assert _schedule_run(py310, pyz.PYZ, there) == mine
+
+
+# ── a chosen timeline on the floor (LODESTAR 2.10) ────────────────────────────────────────────
+
+
+def _timescale_run(python: str, archive: Path, work: Path) -> dict[str, list[str]]:
+    """The example list and the example pair in a real LODESTAR started from ``archive`` on
+    ``python``, a timeline chosen on each by its own form: the words of the rows in every one of
+    the four exports, and what is said on standard error."""
+    from urllib.parse import urlencode
+
+    def press(path: str, fields: dict[str, str]) -> int:
+        return request(
+            port,
+            "POST",
+            path,
+            body=urlencode(fields).encode(),
+            headers=[("Content-Type", "application/x-www-form-urlencoded"), *_SAME],
+        ).status
+
+    proc, port, _out, err = pyz._launch(
+        [python, str(archive), "--no-browser", "--no-shortcut"], work
+    )
+    got: dict[str, list[str]] = {}
+    try:
+        for page, export in (("onepager", "onepager"), ("onepager-compare", "onepager-compare")):
+            assert press(f"/{page}/example", {}) == 303
+            chosen = {"row1": "years:long", "row2": "quarters:short", "row3": "months:short"}
+            assert press(f"/{page}/timescale", {**chosen, "years": "fiscal"}) == 303
+            for kind in ("pptx", "pdf"):
+                reply = request(port, "GET", f"/export/{kind}/{export}", timeout=120)
+                assert reply.status == 200, (page, kind, reply.status)
+                got[f"{page} {kind}"] = _row_labels(reply.body)
+        bye = pyz._quit(port)
+        assert bye is None or bye.status == 200
+        proc.wait(timeout=30)
+    finally:
+        pyz._stop(proc)
+    got["stderr"] = err.read_text(errors="replace").splitlines()
+    return got
+
+
+def _row_labels(data: bytes) -> list[str]:
+    """Every label of the chosen rows in a PowerPoint or a PDF, by the name of its shape."""
+    import io
+    import zipfile
+    import zlib
+
+    if data[:4] == b"PK\x03\x04":
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            text = z.read("ppt/slides/slide1.xml").decode("utf-8")
+        return re.findall(r'name="Timescale \w+ label: ([^"]*)"', text)
+    pages = b""
+    for found in re.finditer(rb"stream\n", data):
+        try:
+            pages += zlib.decompressobj().decompress(data[found.end() :])
+        except zlib.error:
+            continue
+    return re.findall(r"% Timescale \w+ label: (.*)", pages.decode("latin-1"))
+
+
+def test_a_chosen_timeline_is_drawn_on_python_3_10_on_both_slides_and_both_exports(
+    py310: str, tmp_path: Path
+) -> None:
+    """Fiscal years, quarters and months from the shipped archive on the 3.10: the example's
+    October 2026 to March 2028, typed. The PowerPoint and the PDF of both slides say the same."""
+    months = "Oct Nov Dec Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec Jan Feb Mar"
+    want = ["FY2027", "FY2028", *["Q1", "Q2", "Q3", "Q4", "Q1", "Q2"], *months.split()]
+    got = _timescale_run(py310, pyz.PYZ, tmp_path)
+    assert got.pop("stderr") == []
+    assert set(got) == {
+        f"{page} {kind}" for page in ("onepager", "onepager-compare") for kind in ("pptx", "pdf")
+    }
+    for where, labels in got.items():
+        assert labels == want, where
 
 
 # ── one JSON, one answer: a nesting bound before any parser recurses (R-110 D1 / D2) ──────────
