@@ -25,6 +25,7 @@ from reports import page_space_oracle as oracle
 from reports import timescale_oracle as cal
 from reports import timescale_population as tp
 from schedule_forensics.reports import onepager as op
+from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports import onepager_tiers as ot
 
 D = dt.date
@@ -476,20 +477,26 @@ def test_the_headline_gives_months() -> None:
 # ── the layout's own keys ─────────────────────────────────────────────────────────────────────
 
 
-def test_no_choice_is_the_page_itself_and_no_key_of_its_json() -> None:
-    lay = _base()
+@pytest.mark.parametrize("slide", ["timeline", "compare"])
+def test_no_choice_is_the_page_itself_and_no_key_of_its_json(slide: str) -> None:
+    lay, to_json = _base(), op.layout_json
+    if slide == "compare":
+        rows = tuple(op.keyed([op.OnePagerItem("Ops", "Dig", D(2027, 1, 4), D(2027, 8, 1), 2)]))
+        doc = op.OnePagerDoc("list.xlsx", "S", rows, (), ())
+        lay = oc.build_compare_layout(oc.compare_onepager_docs(doc, doc), D(2027, 7, 2), "T")
+        to_json = oc.compare_layout_json
     assert ot.timescaled((lay,), None) == (lay,)
     assert ot.timescaled((lay,), None)[0] is lay
-    assert "tiers" not in op.layout_json(lay)
+    assert "tiers" not in to_json(lay)
     chosen = ot.timescaled((lay,), choice("years:long quarters:short", True))[0]
-    as_json = op.layout_json(chosen)
+    as_json = to_json(chosen)
     assert [t["unit"] for t in as_json["tiers"]] == ["years", "quarters"]
     # everything but the five fields is the JSON it was
-    plain = op.layout_json(lay)
+    plain = to_json(lay)
     assert {k: v for k, v in as_json.items() if k not in tp.MAY_CHANGE} == {
         k: v for k, v in plain.items() if k not in tp.MAY_CHANGE
     }
     # a choice that draws no row leaves no key either
     none = ot.timescaled((lay,), choice("days:long"))[0]
-    assert none.tiers == [] and "tiers" not in op.layout_json(none)
+    assert none.tiers == [] and "tiers" not in to_json(none)
     assert oracle.faults(as_json) == oracle.faults(chosen) == []
