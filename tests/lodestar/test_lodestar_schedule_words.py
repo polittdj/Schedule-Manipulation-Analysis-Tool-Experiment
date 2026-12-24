@@ -1185,6 +1185,7 @@ TABLE: dict[str, str] = {
     # LODESTAR 2.10: a "row" of these is one of the timeline's own, whatever the slide draws
     **dict.fromkeys(
         (
+            "reports.onepager_tiers._with_years",
             "reports.onepager_tiers.problem",
             "web.lodestar_actions._SCALE_NONE",
             "web.lodestar_actions._SCALE_ROW",
