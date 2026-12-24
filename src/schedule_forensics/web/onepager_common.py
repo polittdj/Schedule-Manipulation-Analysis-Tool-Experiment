@@ -28,6 +28,7 @@ from schedule_forensics.reports.session_payload import status_unrecorded as stat
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_compare import CompareDoc
     from schedule_forensics.reports.onepager_risks import RiskDoc
+    from schedule_forensics.reports.onepager_tiers import Timescale
 
 #: The Compare page's title (the rail entry, the kicker and the explainer key).
 COMPARE_TITLE = "One-Pager Compare"
@@ -231,6 +232,10 @@ class OnePagerSession(Protocol):
     #: whether a hand item is drawn with its mark, a dashed outline and one legend entry
     #: (LODESTAR 2.8, item 8; ``True`` by default). The record marks hand items whatever it says.
     onepager_manual_mark: bool
+    #: each slide's chosen timeline rows (LODESTAR 2.10), as its date window is each slide's own:
+    #: ``None`` is no choice, the usual years over months. Polaris² never sets them.
+    onepager_timescale: Timescale | None
+    onepager_compare_timescale: Timescale | None
 
 
 @dataclass
@@ -275,6 +280,9 @@ class OnePagerSnapshot:
     #: LODESTAR 2.8.1 — defaulted for the same reason: no background chosen, "Pushed by / Why" off
     onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
     onepager_compare_push: bool = False
+    #: LODESTAR 2.10 — defaulted for the same reason: the usual timeline on both slides
+    onepager_timescale: Timescale | None = None
+    onepager_compare_timescale: Timescale | None = None
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:

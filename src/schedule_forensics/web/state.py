@@ -99,6 +99,7 @@ from schedule_forensics.reports.onepager_links import Link
 
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_risks import RiskDoc
+    from schedule_forensics.reports.onepager_tiers import Timescale
 
 
 @dataclass(frozen=True)
@@ -817,6 +818,10 @@ class SessionState:
     #: never set them, so its slides draw none, and the mark's switch stays on.
     onepager_manual: tuple[OnePagerItem, ...] = ()
     onepager_manual_mark: bool = True
+    #: Each slide's chosen timeline rows (LODESTAR 2.10) — LODESTAR's only; Polaris²'s pages never
+    #: set them, so its slides keep years over months.
+    onepager_timescale: Timescale | None = None
+    onepager_compare_timescale: Timescale | None = None
     # JCL joint cost-&-schedule confidence settings (ADR-0269). Blank targets (None) mean
     # "use the run's deterministic finish / EAC"; td_share is the time-dependent cost share
     # τ; the 1/1/1 multipliers mean cost-estimating uncertainty is OFF (duration-driven

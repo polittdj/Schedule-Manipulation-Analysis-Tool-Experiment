@@ -266,6 +266,7 @@ def onepager_layout(
         snap.onepager_lane_grounds,
         snap.onepager_manual,
         snap.onepager_manual_mark,
+        snap.onepager_timescale,
     )
     return cached_layout(st, "onepager", key, lambda: _onepager_layout(snap, today, made))
 
@@ -339,6 +340,7 @@ def _cached_deck(st: SessionState, today: dt.date, prepared: dt.date | None = No
         snap.onepager_lane_grounds,
         snap.onepager_manual,
         snap.onepager_manual_mark,
+        snap.onepager_timescale,
     )
     return cached_layout(st, "onepager-deck", key, lambda: _onepager_deck(snap, today, made))
 

@@ -959,6 +959,8 @@ def exempt_texts() -> tuple[str, ...]:
 SENTENCE_MODULES: tuple[str, ...] = (
     "reports/onepager.py",
     "reports/onepager_compare.py",
+    # LODESTAR 2.10: what a timeline that cannot be is refused with
+    "reports/onepager_tiers.py",
     "reports/pptx.py",
     "web/onepager.py",
     "web/onepager_compare.py",
@@ -987,6 +989,7 @@ EXCEL_UPLOAD = (
     "through lodestar_actions._schedule_loaded"
 )
 SLIDE_ROWS = "plain: it counts the slide's or a table's own rows, and cites no sheet"
+TIMELINE_ROWS = "plain: the rows of the slide's timeline (years, quarters, months), never a sheet's"
 REGISTER = "plain: the risk register's rows — a workbook whatever the list slot holds"
 #: ``module.qualified name -> how it is true of a schedule``. Three kinds of FUNCTION: it
 #: ``answers through the helper``; it is ``never:`` handed a schedule document, because …; or its
@@ -1179,6 +1182,17 @@ TABLE: dict[str, str] = {
     "web.lodestar_studio.TOUR": "help: the tour's first step names the Excel template's columns",
     "web.lodestar_launch.HEROES": "plain: 'named, by row or by Unique ID' — each where it is true",
     "web.lodestar_actions.perform": "plain: the example pair's sentence — the template's own rows",
+    # LODESTAR 2.10: a "row" of these is one of the timeline's own, whatever the slide draws
+    **dict.fromkeys(
+        (
+            "reports.onepager_tiers.problem",
+            "web.lodestar_actions._SCALE_NONE",
+            "web.lodestar_actions._SCALE_ROW",
+            "web.lodestar_actions._SCALE_TOAST",
+            "web.lodestar_actions._timescale",
+        ),
+        TIMELINE_ROWS,
+    ),
     "web.lodestar_schedule._PAIR_LINE": (
         "plain: 'an Excel list's Unique ID column' — true of the list a schedule may stand beside"
     ),

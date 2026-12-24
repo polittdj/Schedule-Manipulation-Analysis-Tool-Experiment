@@ -36,7 +36,7 @@ from schedule_forensics.web import lodestar_schedule
 #: the schedules a Timeline draws from (its parts; ``()`` while it draws from one or none) — and,
 #: since LODESTAR 2.8, the swimlane colours the analyst chose (item 11), the items added by hand
 #: and the switch of their mark (item 8) — and, since LODESTAR 2.8.1, the swimlane backgrounds and
-#: Compare's "Pushed by / Why" switch.
+#: Compare's "Pushed by / Why" switch — and, since LODESTAR 2.10, each slide's timeline rows.
 #: Everything else a session holds is derived or one-shot.
 CONTENT: tuple[str, ...] = (
     "onepager",
@@ -56,6 +56,8 @@ CONTENT: tuple[str, ...] = (
     "onepager_manual_mark",
     "onepager_lane_grounds",
     "onepager_compare_push",
+    "onepager_timescale",
+    "onepager_compare_timescale",
     "unclassified",
 )
 #: The one-shot messages an undo or redo clears — a sentence about the state it replaced would

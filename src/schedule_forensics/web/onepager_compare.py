@@ -275,6 +275,7 @@ def onepager_compare_layout(
         snap.onepager_lane_colours,
         snap.onepager_lane_grounds,
         push_key(snap),
+        snap.onepager_compare_timescale,
     )
     return cached_layout(st, "compare", key, lambda: _onepager_compare_layout(snap, today, made))
 
@@ -345,6 +346,7 @@ def _cached_compare_deck(
         snap.onepager_lane_colours,
         snap.onepager_lane_grounds,
         push_key(snap),
+        snap.onepager_compare_timescale,
     )
     return cached_layout(
         st, "onepager-compare-deck", key, lambda: _onepager_compare_deck(snap, today, made)

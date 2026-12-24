@@ -1,2 +1,11 @@
 # Builder 1 of LODESTAR 2.10.0: notes as I go
 - V3-5 in: `_bar_keys` in `web/lodestar_studio.py`, one helper for both key sets. Red first: `[['Unique ID 5', ...], ['Unique ID 11']] == [[], []]` and `(1, 0) == (0, 1)`; green after; the two touched files 126 passed.
+- Value: `reports/onepager_tiers.py` (`UNITS` the one table, `YEARS_RUN`, `Timescale` that refuses to be wrong, `choose` -> None for the usual rows). Forms are `long`/`short`/`letter`; a row is written `months:short` in the form, the record's Excel lines and nowhere as its example.
+- Session, Undo, four cache keys, Clear, Swap; verb `timescale`; format 9 (`VIEW_FORMAT`, `VIEW_KEYS`: the later "% complete" key joins that tuple and `_VIEW_WHAT`).
+- Released archives run (scratchpad b1/): 2.9.0's records of 23 sessions pinned; 32 of 32 format-9 files refused by name on 2.9.0 and on 2.8.1; the same record numbered 7 is opened by 2.9.0 with the choice dropped, no word.
+- FOR THE LATER STAGE that adds a second key to format 9: with two keys, a workbook whose four timescale lines are ALL deleted would still be a good 9. Write the four lines in every 9, or a count.
+- Mutants: 67 (66 of the timescale, 1 of V3-5), all red by name, none alive. Scripts: scratchpad b1/mutants.py.
+- Tests: all of tests/lodestar without a browser (3,958 passed, 25 skipped, one red found and typed: `test_lodestar_schedule_words`), tests/guards and tests/test_*.py (711), the Python 3.10 archive (23), the browser mutation tests of the verb table (24).
+- Default taken: `fiscal` stays in the value when only months, weeks or days are shown, though it then changes nothing: the box must still show what was picked. The toast then does not speak of years.
+- FOR THE BOX (builder 3): id `lsTimescale` is the landing; fields `row1` to `row3` (`""` or `unit:form`), `years`, `action`; `test_the_page_does_not_offer_what_no_slide_draws_yet` is the test to replace, and `LANDINGS` in `test_lodestar_menus.py` gets the two rows.
+- For the close-out: README, USER-GUIDE and HANDOFF still say formats up to 8.

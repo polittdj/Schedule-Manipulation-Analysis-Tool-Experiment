@@ -606,6 +606,13 @@ _ELSEWHERE = {
         "tests/lodestar/test_lodestar_lane_grounds.py::"
         "test_the_push_switch_round_trips_on_every_carrier"
     ),
+    # LODESTAR 2.10: each slide's timeline rows, a format-9 key, on every carrier there
+    "onepager_timescale": (
+        "tests/lodestar/test_lodestar_timescale.py::test_a_choice_comes_back_through_every_door"
+    ),
+    "onepager_compare_timescale": (
+        "tests/lodestar/test_lodestar_timescale.py::test_a_choice_comes_back_through_every_door"
+    ),
 }
 _NOT_THE_SLIDE = frozenset(
     {

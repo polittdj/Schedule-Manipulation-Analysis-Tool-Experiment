@@ -266,7 +266,8 @@ def test_mutation_a_studio_that_lets_forms_post_navigates(browser: Any, tmp_path
             # ``grounds`` (a swimlane's background, its own form: R-A192-14)
             "var API = { title: 1, window: 1, today: 1, clear: 1, links: 1, swap: 1, "
             "example: 1, risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, "
-            "grounds: 1, manual: 1, push: 1 };",
+            # lead note: and (LODESTAR 2.10) ``timescale`` (the rows of a slide's timeline)
+            "grounds: 1, manual: 1, push: 1, timescale: 1 };",
             "var API = {};",
         )
     }

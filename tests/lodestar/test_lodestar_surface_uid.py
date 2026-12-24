@@ -786,7 +786,9 @@ def test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written(
     # with a swimlane background or Compare's "Pushed by / Why" is format 7, written only when used
     # lead note: WAS ``(1, 2, 4, 5, 6, 7)``; since LODESTAR 2.9 a schedule's record whose tasks say
     # where work stopped is format 8, written only when one does
-    assert sp.FORMATS == (1, 2, 4, 5, 6, 7, 8)
+    # lead note: WAS ``(1, 2, 4, 5, 6, 7, 8)``; since LODESTAR 2.10 a slide whose timeline rows were
+    # chosen is format 9, written only when they were
+    assert sp.FORMATS == (1, 2, 4, 5, 6, 7, 8, 9)
 
 
 def test_the_example_pair_is_matched_by_unique_id_and_the_studio_says_so() -> None:

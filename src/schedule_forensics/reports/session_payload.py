@@ -83,6 +83,15 @@ from schedule_forensics.reports.onepager import (
     with_hand,
 )
 from schedule_forensics.reports.onepager_links import Link, rebind
+from schedule_forensics.reports.onepager_tiers import (
+    MOST_ROWS,
+    USUAL,
+    YEARS_RUN,
+    Timescale,
+    known,
+    read_row,
+    row_word,
+)
 from schedule_forensics.reports.schedule_read import LEFT_OUT_REASONS, MAX_EXTRAS, FieldMapping
 from schedule_forensics.reports.schedule_slack import NOTE_KINDS
 from schedule_forensics.reports.tableset import Cell, Table
@@ -132,15 +141,27 @@ from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADD
 #: orders a slide, 2.8.1 drops it and draws its own order, and nothing false is drawn. Nor does its
 #: ``unread`` (``[Unique ID, …]``, R-A193-24): the selected tasks whose work records could not be
 #: read, so that the page names their bars after a restore. 2.8.1 drops it, as it names none.
+#:
+#: FORMAT 9 (LODESTAR 2.10) is an extended record that says how its slide is SHOWN: one of
+#: :data:`VIEW_KEYS`, today the chosen rows of its timeline (``timescale``: ``{"rows": [[unit,
+#: form], …], "years": "calendar" | "fiscal"}``, the words of :mod:`~.onepager_tiers`). It is
+#: written ONLY when a choice was made for the exported page, because 2.9.0, handed the key under a
+#: smaller number, drops it and draws years over months without a word (run on the released
+#: archive); 2.9.0 refuses 9 by name. It may carry what a 6, a 7 and an 8 carry, pieces or none.
 FORMAT = 2
 SCHEDULE_FORMAT = 4
 PARTS_FORMAT = 5
 EXTENDED_FORMAT = 6
 OPTIONS_FORMAT = 7
 PIECES_FORMAT = 8
-FORMATS = (1, 2, 4, 5, 6, 7, 8)
+VIEW_FORMAT = 9
+FORMATS = (1, 2, 4, 5, 6, 7, 8, 9)
 #: The formats of an EXTENDED record: a base record plus the keys of :func:`extended`.
-EXTENDED_FORMATS = (EXTENDED_FORMAT, OPTIONS_FORMAT, PIECES_FORMAT)
+EXTENDED_FORMATS = (EXTENDED_FORMAT, OPTIONS_FORMAT, PIECES_FORMAT, VIEW_FORMAT)
+#: ...and the later ones that may also carry an earlier one's own keys: what a 7 was made for
+#: (:func:`may_hold_options`), and what an 8 was (:func:`may_hold_pieces`).
+OPTIONS_FORMATS = (OPTIONS_FORMAT, PIECES_FORMAT, VIEW_FORMAT)
+PIECES_FORMATS = (PIECES_FORMAT, VIEW_FORMAT)
 #: The formats an extended record's ``base`` may name: every format but the extended ones.
 BASE_FORMATS = (1, 2, 4, 5)
 #: The most swimlane colours one record carries — far past any slide (each is one swimlane drawn).
@@ -242,6 +263,11 @@ UNREAD_SETTING = "tasks whose work could not be read"
 #: Compare's "Pushed by / Why" switch among the settings (LODESTAR 2.8.1, format 7): the switch,
 #: never the traced answer — a restored Compare holds no schedule to trace.
 PUSH_SETTING = "pushed by / why"
+#: The rows of the slide's timeline among the settings (LODESTAR 2.10, format 9): ALWAYS four lines,
+#: a row that is not there saying so, so that a line deleted is seen and refused by name.
+ROW_SETTINGS = tuple(f"timescale row {n}" for n in range(1, MOST_ROWS + 1))
+YEARS_SETTING = "timescale years"
+NO_ROW = "not shown"
 LIST_SHEETS = {
     "list": "List (restore)",
     "prior": "Prior list (restore)",
@@ -360,21 +386,50 @@ def is_extended(rec: Mapping[str, Any]) -> bool:
     """Whether a record's format is one of :data:`EXTENDED_FORMATS` — THE ONE TEST of it, at every
     place that asks: a rule written for format 6 alone would drop a format-7 record's colours,
     hand items and base without a word."""
+    return _format_in(rec, EXTENDED_FORMATS)
+
+
+def may_hold_options(rec: Mapping[str, Any]) -> bool:
+    """Whether a record's format may carry :data:`OPTIONS_KEYS` (7, 8 or 9) — THE ONE TEST of it."""
+    return _format_in(rec, OPTIONS_FORMATS)
+
+
+def may_hold_pieces(rec: Mapping[str, Any]) -> bool:
+    """Whether a record's format may carry a split task's ``pieces`` (8 or 9) — THE ONE TEST."""
+    return _format_in(rec, PIECES_FORMATS)
+
+
+def _format_in(rec: Mapping[str, Any], formats: tuple[int, ...]) -> bool:
     got = rec.get("format")
-    return not isinstance(got, bool) and got in EXTENDED_FORMATS
+    return not isinstance(got, bool) and got in formats
+
+
+def _only(formats: tuple[int, ...]) -> str:
+    """``only formats 7, 8 and 9 carry`` — how a refusal ends."""
+    *head, last = (str(n) for n in formats)
+    return (
+        f"only formats {', '.join(head)} and {last} carry"
+        if head
+        else f"only format {last} carries"
+    )
 
 
 def base_format(rec: Mapping[str, Any]) -> Any:
-    """The format of a record's LISTS: its ``base`` in an extended record (6, 7 or 8), else its
+    """The format of a record's LISTS: its ``base`` in an extended record (6 to 9), else its
     format — what every rule about the lists (a schedule's, a Timeline of several) is decided
     by. Read as written: :func:`check_format` judges it."""
     return rec.get("base") if is_extended(rec) else rec.get("format")
 
 
-#: The keys only an EXTENDED record carries — LODESTAR 2.8's, in formats 6 to 8, and 2.8.1's, in
-#: formats 7 and 8: refused on any other format. (2.9's is a list's own key: :func:`pieced`.)
+#: The keys only an EXTENDED record carries — LODESTAR 2.8's, in formats 6 to 9, 2.8.1's, in
+#: formats 7 to 9, and 2.10's, how the slide is shown, in format 9: refused on any other format.
+#: (2.9's is a list's own key: :func:`pieced`.) A new key of 2.10 joins :data:`VIEW_KEYS`, and
+#: every rule of format 9 then holds for it.
 EXTENDED_KEYS = ("colours", "manual", "manual_mark")
 OPTIONS_KEYS = ("backgrounds", "push")
+VIEW_KEYS = ("timescale",)
+#: ...and what each of 2.10's is called in a refusal.
+_VIEW_WHAT = {"timescale": "a chosen timescale"}
 
 
 def extended(rec: Mapping[str, Any]) -> bool:
@@ -390,6 +445,12 @@ def options(rec: Mapping[str, Any]) -> bool:
     return bool(rec.get("backgrounds")) or bool(rec.get("push"))
 
 
+def viewed(rec: Mapping[str, Any]) -> bool:
+    """Whether a record carries anything only format 9 carries (LODESTAR 2.10): one of
+    :data:`VIEW_KEYS`, whatever it says. Its own reader judges it (:func:`timescale_of`)."""
+    return any(key in rec for key in VIEW_KEYS)
+
+
 def _lists_of(rec: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
     """A record's lists as ``(slot, list)`` — those that ARE one, the slot cut to 20 characters."""
     lists = rec.get("lists")
@@ -398,7 +459,7 @@ def _lists_of(rec: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
 
 
 def pieced(rec: Mapping[str, Any]) -> bool:
-    """Whether a record carries what only format 8 carries (LODESTAR 2.9): a list with the pieces
+    """Whether a record carries what format 8 was made for (LODESTAR 2.9): a list with the pieces
     of a split task. :func:`extended`'s and :func:`options`' sibling."""
     return any(bool(item.get("pieces")) for _slot, item in _lists_of(rec))
 
@@ -417,7 +478,12 @@ def pieces_in(rec: Mapping[str, Any]) -> int:
 
 def _check_carries(rec: Mapping[str, Any], number: int) -> None:
     """Refuse an extended record of format ``number`` that carries nothing only it carries."""
-    only = {EXTENDED_FORMAT: extended, OPTIONS_FORMAT: options, PIECES_FORMAT: pieced}
+    only = {
+        EXTENDED_FORMAT: extended,
+        OPTIONS_FORMAT: options,
+        PIECES_FORMAT: pieced,
+        VIEW_FORMAT: viewed,
+    }
     if not only[number](rec):
         raise PayloadError(
             f"the record is format {number} but carries nothing only format {number} carries"
@@ -427,9 +493,9 @@ def _check_carries(rec: Mapping[str, Any], number: int) -> None:
 def _check_pieces(rec: Mapping[str, Any]) -> None:
     """The rules of ``pieces``, ``parents`` and ``unread`` that need the WHOLE record, asked at the
     record's own door and again by the restore: each only on a list derived from a schedule,
-    ``pieces`` only in format 8, no 8 without them, at most :data:`MAX_PIECES`. What one list's say
-    of its own rows is the positional reader's (:func:`_pieces_of`, :func:`_parents_of`,
-    :func:`_unread_of`)."""
+    ``pieces`` only in format 8 or 9, no 8 without them (a 9 may have none), at most
+    :data:`MAX_PIECES`. What one list's say of its own rows is the positional reader's
+    (:func:`_pieces_of`, :func:`_parents_of`, :func:`_unread_of`)."""
     for slot, item in _lists_of(rec):
         for key, what in (
             ("pieces", "where work stopped"),
@@ -441,15 +507,15 @@ def _check_pieces(rec: Mapping[str, Any]) -> None:
                     f"the record's {slot} slot carries {what}, but its list was not derived from a "
                     "schedule"
                 )
-        if "pieces" in item and rec.get("format") != PIECES_FORMAT:
+        if "pieces" in item and not may_hold_pieces(rec):
             raise PayloadError(
                 f"the record is format {_format_named(rec.get('format'))} but carries where work "
-                f"stopped, which only format {PIECES_FORMAT} carries"
+                f"stopped, which {_only(PIECES_FORMATS)}"
             )
     if rec.get("format") == PIECES_FORMAT:
         _check_carries(rec, PIECES_FORMAT)
-        if pieces_in(rec) > MAX_PIECES:
-            raise PayloadError(f"the record carries more than {MAX_PIECES:,} pieces of work")
+    if may_hold_pieces(rec) and pieces_in(rec) > MAX_PIECES:
+        raise PayloadError(f"the record carries more than {MAX_PIECES:,} pieces of work")
 
 
 def _check_push_pair(rec: Mapping[str, Any]) -> None:
@@ -465,13 +531,16 @@ def _check_push_pair(rec: Mapping[str, Any]) -> None:
 
 def extend_record(rec: dict[str, Any], base: int) -> dict[str, Any]:
     """``rec``, a record of format ``base`` with every key it will carry already in it, given its
-    format: :data:`PIECES_FORMAT` when a list of it holds a split task's pieces, else
+    format: :data:`VIEW_FORMAT` when it holds one of :data:`VIEW_KEYS`, else
+    :data:`PIECES_FORMAT` when a list of it holds a split task's pieces, else
     :data:`OPTIONS_FORMAT` when it holds one of :data:`OPTIONS_KEYS`, else
     :data:`EXTENDED_FORMAT` when it holds one of :data:`EXTENDED_KEYS` — ``base`` named beside
     any of them — else ``base``, untouched. THE ONE PLACE the number is decided, shared by
     :func:`build_payload` and the deck's Title (``web.onepager_actions``), and decided LAST: a
     number set key by key is the last key's, and a background under a 6 is one 2.8.0 drops."""
-    if pieced(rec):
+    if viewed(rec):
+        rec.update({"format": VIEW_FORMAT, "base": base})
+    elif pieced(rec):
         rec.update({"format": PIECES_FORMAT, "base": base})
     elif any(k in rec for k in OPTIONS_KEYS):
         rec.update({"format": OPTIONS_FORMAT, "base": base})
@@ -668,6 +737,47 @@ def push_of(rec: Mapping[str, Any]) -> bool:
     return True
 
 
+def timescale_of(rec: Mapping[str, Any]) -> Timescale | None:
+    """The timeline rows a record carries (LODESTAR 2.10, format 9) — ``None`` when it carries
+    none — or :class:`PayloadError` naming what is wrong: not ``{"rows", "years"}`` and no more; no
+    row, more than three, one missing or not in :data:`~.onepager_tiers.UNITS`; one unit twice; a
+    longer unit under a shorter; years neither calendar nor fiscal; the usual rows, which are no
+    choice and which no export writes. Never repaired, and nothing of the record is repeated."""
+    if "timescale" not in rec:
+        return None
+    raw = rec["timescale"]
+    if not isinstance(raw, dict) or set(raw) != {"rows", "years"}:
+        raise PayloadError("the record's timescale is not one an export writes")
+    rows = raw["rows"]
+    if not isinstance(rows, list) or not rows:
+        raise PayloadError("the record's timescale has no row")
+    if len(rows) > MOST_ROWS:
+        raise PayloadError(f"the record's timescale has more than {MOST_ROWS} rows")
+    for n, row in enumerate(rows, start=1):
+        if row is None:
+            raise PayloadError(f"row {n} of the record's timescale is missing")
+        if not isinstance(row, list) or len(row) != 2 or not known(*row):
+            raise PayloadError(f"row {n} of the record's timescale is not one this program knows")
+    if raw["years"] not in tuple(YEARS_RUN):
+        raise PayloadError(
+            "the record's timescale does not say whether its years are calendar or fiscal"
+        )
+    if len({unit for unit, _form in rows}) != len(rows):
+        raise PayloadError("the record's timescale shows one unit twice")
+    try:
+        got = Timescale(tuple((unit, form) for unit, form in rows), raw["years"] == "fiscal")
+    except ValueError as exc:  # the one rule left: the order
+        raise PayloadError("the record's timescale does not put the longest unit on top") from exc
+    if got == USUAL:
+        raise PayloadError("the record's timescale is the usual one, which is no choice")
+    return got
+
+
+def timescale_record(chosen: Timescale) -> dict[str, Any]:
+    """A slide's chosen timeline rows as the record writes them (:func:`timescale_of`)."""
+    return {"rows": [list(row) for row in chosen.rows], "years": chosen.years}
+
+
 def record_format(docs: Sequence[OnePagerDoc | None]) -> int:
     """The format a record of these lists is written in: :data:`SCHEDULE_FORMAT` when any of them
     is derived from a schedule, else :data:`FORMAT` when any carries the Unique-ID column, else 1
@@ -727,24 +837,31 @@ def check_format(rec: Mapping[str, Any]) -> None:
     list derived from a schedule, and a list that says it was derived from one is format 4's
     alone; a derivation this program does not know is refused too. Never repaired.
 
-    An extended record (format 6, LODESTAR 2.8; format 7, 2.8.1; format 8, 2.9 —
+    An extended record (format 6, LODESTAR 2.8; format 7, 2.8.1; format 8, 2.9; format 9, 2.10 —
     :func:`is_extended`) names its lists' format as its ``base`` — one of :data:`BASE_FORMATS` —
     carries something only its own format carries (:func:`extended`; :func:`options`;
-    :func:`pieced`), well formed (:func:`colours_of`, :func:`hand_of`, :func:`grounds_of`,
-    :func:`push_of`, :func:`_check_pieces`), and is then held to every rule of its base; a record
-    of any other format that carries one of those keys is refused, and so is a format-6 record that
-    carries one of format 7's, and any but an 8 that carries pieces."""
+    :func:`pieced`; :func:`viewed`), well formed (:func:`colours_of`, :func:`hand_of`,
+    :func:`grounds_of`, :func:`push_of`, :func:`_check_pieces`, :func:`timescale_of`), and is then
+    held to every rule of its base; a record of any other format that carries one of those keys is
+    refused, and so is a smaller number that carries a larger one's own."""
     got = rec.get("format")
     check_format_read(got)
-    if got not in (OPTIONS_FORMAT, PIECES_FORMAT):
+    if got != VIEW_FORMAT:
+        for key in VIEW_KEYS:
+            if key in rec:
+                raise PayloadError(
+                    f"the record is format {got!r} but carries {_VIEW_WHAT[key]}, which "
+                    f"{_only((VIEW_FORMAT,))}"
+                )
+    if not may_hold_options(rec):
         for key, what in (
             ("backgrounds", "swimlane backgrounds"),
             ("push", "the “Pushed by / Why” switch"),
         ):
             if key in rec:
                 raise PayloadError(
-                    f"the record is format {got!r} but carries {what}, which only formats 7 and 8 "
-                    "carry"
+                    f"the record is format {got!r} but carries {what}, which "
+                    f"{_only(OPTIONS_FORMATS)}"
                 )
     if is_extended(rec):
         got = rec.get("base")
@@ -757,16 +874,17 @@ def check_format(rec: Mapping[str, Any]) -> None:
         hand_of(rec)
         grounds_of(rec)
         push_of(rec)
+        timescale_of(rec)
         _check_carries(rec, number)
     elif "colours" in rec:
         raise PayloadError(
-            f"the record is format {got!r} but carries swimlane colours, which only formats 6, 7 "
-            "and 8 carry"
+            f"the record is format {got!r} but carries swimlane colours, which "
+            f"{_only(EXTENDED_FORMATS)}"
         )
     elif "manual" in rec or "manual_mark" in rec:
         raise PayloadError(
-            f"the record is format {got!r} but carries items added by hand, which only formats 6, "
-            "7 and 8 carry"
+            f"the record is format {got!r} but carries items added by hand, which "
+            f"{_only(EXTENDED_FORMATS)}"
         )
     items = _lists_of(rec)
     for slot, item in items:
@@ -1080,6 +1198,10 @@ def build_payload(
         rec["backgrounds"] = grounds
     if compare and push_applies(st):
         rec["push"] = True
+    # LODESTAR 2.10 (format 9): the rows chosen for THIS page's timeline — only when there is one
+    scale = getattr(st, "onepager_compare_timescale" if compare else "onepager_timescale", None)
+    if scale is not None:
+        rec["timescale"] = timescale_record(scale)
     return {ROOT: extend_record(rec, fmt)}
 
 
@@ -1810,6 +1932,11 @@ def payload_tables(payload: Mapping[str, Any]) -> list[Table]:
             settings.append((f"swimlane background {n}", ground))
         if rec.get("push"):
             settings.append((PUSH_SETTING, "on"))
+        if "timescale" in rec:  # format 9: four lines, always
+            rows = [row_word((unit, form)) for unit, form in rec["timescale"]["rows"]]
+            rows += [NO_ROW] * (MOST_ROWS - len(rows))
+            settings.extend(zip(ROW_SETTINGS, rows, strict=True))
+            settings.append((YEARS_SETTING, rec["timescale"]["years"]))
     for slot, item in rec["lists"].items():
         settings.append((f"{slot} source", item["source"]))
         settings.append((f"{slot} sheet", item["sheet"]))
@@ -2145,7 +2272,23 @@ def payload_from_sheets(
             )
     if PUSH_SETTING in settings:
         rec["push"] = _switch_of(settings[PUSH_SETTING])
+    if any(label in settings for label in (*ROW_SETTINGS, YEARS_SETTING)):  # (format 9's)
+        rec["timescale"] = _timescale_from_sheet(settings)
     return {ROOT: rec}
+
+
+def _timescale_from_sheet(settings: Mapping[str, str]) -> dict[str, Any]:
+    """The four timescale lines of the settings sheet as the record's entry: the rows up to the
+    last one shown, a line that is gone as ``None`` and any other text as it is — judged, and
+    refused by name, by :func:`timescale_of`."""
+    rows: list[Any] = []
+    for label in ROW_SETTINGS:
+        text = settings.get(label)
+        row = read_row(text) if text is not None else None
+        rows.append(text if row is None else list(row))
+    while rows and rows[-1] == NO_ROW:
+        rows.pop()
+    return {"rows": rows, "years": settings.get(YEARS_SETTING)}
 
 
 def _hand_entry(cells: Sequence[str]) -> Any:
@@ -2402,8 +2545,10 @@ def restore_payload(
     # ...and the backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1, format 7)
     grounds = grounds_of(rec) if is_extended(rec) else {}
     push = push_of(rec) if is_extended(rec) else False
-    if rec.get("format") in (OPTIONS_FORMAT, PIECES_FORMAT):
-        # a deck's Title makes a 7 too: held to the record's own two rules of one (F6)
+    # ...and the rows chosen for its timeline (LODESTAR 2.10, format 9)
+    scale = timescale_of(rec) if is_extended(rec) else None
+    if may_hold_options(rec):
+        # a deck's Title makes a 7 or a 9 too: held to the record's own two rules of one (F6)
         _check_carries(rec, int(rec["format"]))
         _check_push_pair(rec)
     risks = rec.get("risks")
@@ -2482,6 +2627,7 @@ def restore_payload(
         st, "onepager_lane_grounds", lanes, grounds, GROUNDS_RESTORED, GROUNDS_DEFAULT
     )
     push_said = _restore_push(st, push) if compare else ""
+    scale_said = _restore_timescale(st, page, scale)
     hand_said = HAND_RESTORED.format(n=len(hand)) if hand else ""
     what = ", ".join(
         f"{counts[k]} {w}"
@@ -2512,7 +2658,8 @@ def restore_payload(
         + hand_said
         + colour_said
         + ground_said
-        + push_said,
+        + push_said
+        + scale_said,
         counts,
     )
 
@@ -2534,6 +2681,12 @@ GROUNDS_DEFAULT = (
 )
 PUSH_ON = " “Pushed by / Why” is on, as in the file: load both schedules again to see it."
 PUSH_OFF = " “Pushed by / Why” is off, as in the file."
+#: ...and of the timeline's rows (LODESTAR 2.10), by the slide they are on.
+SCALE_RESTORED = " The file's timescale was applied to the {slide} slide."
+SCALE_DEFAULT = (
+    " The {slide} slide is back to the usual timeline, years over months: the file chose no "
+    "timescale for it."
+)
 
 
 def _restore_choices(
@@ -2571,6 +2724,20 @@ def _restore_push(st: Any, push: bool) -> str:
         return ""
     before, st.onepager_compare_push = bool(st.onepager_compare_push), push
     return PUSH_ON if push else PUSH_OFF if before else ""
+
+
+def _restore_timescale(st: Any, page: str, chosen: Timescale | None) -> str:
+    """Put a record's timeline rows on ITS OWN slide (LODESTAR 2.10, R-A195-4): what its file
+    chose, else the usual timeline; the other slide keeps its own. Returns what the restore says
+    of it: that the file's were applied, or, only where that undid a choice, that the usual
+    timeline is back."""
+    attr = "onepager_compare_timescale" if page == "compare" else "onepager_timescale"
+    if not hasattr(st, attr):
+        return ""
+    before = getattr(st, attr)
+    setattr(st, attr, chosen)
+    said = SCALE_RESTORED if chosen is not None else SCALE_DEFAULT if before is not None else ""
+    return said.format(slide=page.capitalize())
 
 
 def _ordinal(item: Mapping[str, Any]) -> int:

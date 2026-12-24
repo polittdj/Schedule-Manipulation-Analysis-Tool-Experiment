@@ -49,6 +49,16 @@ from schedule_forensics.reports.onepager import (
 )
 from schedule_forensics.reports.onepager_compare import same_slack_day
 from schedule_forensics.reports.onepager_links import rebind
+from schedule_forensics.reports.onepager_tiers import (
+    MOST_ROWS,
+    UNITS,
+    USUAL,
+    YEARS_RUN,
+    Timescale,
+    choose,
+    read_row,
+    row_word,
+)
 from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
 from schedule_forensics.reports.session_payload import (
     MAX_COLOURS,
@@ -73,7 +83,7 @@ PAGES: tuple[str, str] = ("timeline", "compare")
 #: ``colours`` the colour of each swimlane's bars and milestones, LODESTAR 2.8, item 11; ``grounds``
 #: the colour behind each swimlane, LODESTAR 2.8.1; ``manual`` the items added by hand on
 #: the Timeline and the switch of their mark, LODESTAR 2.8, item 8; ``push`` Compare's "Pushed by /
-#: Why" switch, LODESTAR 2.8.1).
+#: Why" switch, LODESTAR 2.8.1; ``timescale`` the rows of a slide's timeline, LODESTAR 2.10).
 ACTIONS: frozenset[str] = frozenset(
     {
         "upload",
@@ -94,6 +104,7 @@ ACTIONS: frozenset[str] = frozenset(
         "grounds",
         "manual",
         "push",
+        "timescale",
     }
 )
 #: An upload's kinds: a One-Pager list (the default), the risk register, an export to restore.
@@ -385,6 +396,8 @@ def perform(
         return _manual(st, history, page, params, before)
     if action == "push":
         return _push(st, history, page, params, before)
+    if action == "timescale":
+        return _timescale(st, history, page, params, before)
     if action == "marking":
         want = (get("marking") or "").strip().lower()
         if want not in ("cui", "unclassified"):
@@ -1185,6 +1198,90 @@ def _push(
         "the PDF. The DATA table and Excel give it either way."
     )
     return _logged(history, f"Pushed by / Why {word}", before, st, toast=toast)
+
+
+# ── the rows of a slide's timeline (LODESTAR 2.10 — each slide its own) ────────────────────────
+
+#: Every sentence of it — default words, the operator's to change.
+_SCALE_VERB = (
+    "Say whether to apply the timescale or go back to the usual timeline. Nothing changed."
+)
+_SCALE_NONE = "Choose what a row of the timeline shows, or how its years run. Nothing changed."
+_SCALE_ROW = "“{sent}” is not one of the timeline's rows. Nothing changed."
+_SCALE_YEARS = "Say how the years run: calendar or fiscal. Nothing changed."
+_SCALE_USUAL_TOAST = "The {slide} slide is back to the usual timeline: years over months."
+_SCALE_TOAST = "Timescale of the {slide} slide: {rows}."
+_SCALE_RUN_TOAST = " Years run {run}."
+
+
+def _timescale(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    params: Mapping[str, str],
+    before: tuple[object, ...],
+) -> Outcome:
+    """``timescale``: the rows of THIS page's timeline (LODESTAR 2.10), each slide its own, as its
+    date window is. ``action=default`` goes back to the usual one. ``action=apply`` (the default)
+    takes ``row1``, ``row2``, ``row3`` — ``unit:form`` (:data:`~.reports.onepager_tiers.UNITS`) or
+    ``""``, not shown — and ``years``, ``calendar`` or ``fiscal``; one not sent keeps what is
+    held. The longest unit goes on top, whatever row it was picked for. Judged whole before any of
+    it is taken: a word that is none of them, one unit twice or no row at all is refused by name.
+    One step of the log; a no-op is none, and the usual rows ARE the usual timeline."""
+    compare = page == "compare"
+    verb = (params.get("action") or "apply").strip().lower()
+    slide = page.capitalize()
+    now = (st.onepager_compare_timescale if compare else st.onepager_timescale) or USUAL
+    if verb == "default":
+        label, toast = "Timescale back to usual", _SCALE_USUAL_TOAST.format(slide=slide)
+        return _scaled(st, history, page, None, before, label, toast)
+    if verb != "apply":
+        return _warn(st, page, _SCALE_VERB)
+    held = [*(row_word(row) for row in now.rows), "", ""]
+    sent = [params.get(f"row{n}") for n in range(1, MOST_ROWS + 1)]
+    run = params.get("years")
+    if run is None and all(word is None for word in sent):
+        return _warn(st, page, _SCALE_NONE)
+    rows = []
+    for word, was in zip(sent, held, strict=False):
+        text = was if word is None else word.strip()
+        row = read_row(text)
+        if text and row is None:
+            return _warn(st, page, _SCALE_ROW.format(sent=text[:20]))
+        if row is not None:
+            rows.append(row)
+    run = now.years if run is None else run.strip()
+    if run not in YEARS_RUN:
+        return _warn(st, page, _SCALE_YEARS)
+    try:
+        chosen = choose(rows, run == "fiscal")
+    except ValueError as exc:
+        return _warn(st, page, f"{exc}. Nothing changed.")
+    if chosen is None:
+        toast = _SCALE_USUAL_TOAST.format(slide=slide)
+    else:
+        units = [unit for unit, _form in chosen.rows]
+        names = ", ".join(UNITS[unit][0].lower() for unit in units)
+        toast = _SCALE_TOAST.format(slide=slide, rows=names)
+        if {"years", "halves", "quarters"} & set(units):  # the only units the choice changes
+            toast += _SCALE_RUN_TOAST.format(run=YEARS_RUN[run].split(" (")[0])
+    return _scaled(st, history, page, chosen, before, "Timescale changed", toast)
+
+
+def _scaled(
+    st: OnePagerSession,
+    history: History,
+    page: str,
+    chosen: Timescale | None,
+    before: tuple[object, ...],
+    label: str,
+    toast: str,
+) -> Outcome:
+    if page == "compare":
+        st.onepager_compare_timescale = chosen
+    else:
+        st.onepager_timescale = chosen
+    return _logged(history, label, before, st, toast=toast)
 
 
 # ── items added by hand (LODESTAR 2.8, item 8 — the Timeline only) ─────────────────────────────
