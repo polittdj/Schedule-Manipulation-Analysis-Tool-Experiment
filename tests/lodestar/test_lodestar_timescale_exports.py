@@ -225,7 +225,9 @@ def test_the_page_gives_months_and_says_what_is_left_out() -> None:
     st, _plain, deck = kit.built("the long list")
     view = str(lodestar_studio.studio_state(st, st.history, "timeline", kit.TODAY, kit.TODAY))
     assert "December 2017 to April 2029" in view
-    (note,) = ot.timescale_notes(deck.pages[0], st.onepager_timescale)
+    # lead note: by unit since the box, which says it under its row (a list before)
+    ((unit, note),) = ot.timescale_notes(deck.pages[0], st.onepager_timescale).items()
+    assert unit == "months"
     assert note.startswith("Timeline: months are not shown. This slide covers 11 years and 5")
     assert note in view.replace("\\'", "'")
     small = hand.example()

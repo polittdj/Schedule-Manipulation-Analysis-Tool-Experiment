@@ -308,10 +308,11 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
             "Session log…",
         ],
         # MOVED BY NAME (LODESTAR 2.8.1, R-A192-14): WAS "Swimlane colours…" — two entries, each
-        # named for what it colours (on both pages)
+        # named for what it colours (on both pages). ADDED (LODESTAR 2.10): "Timescale…", on both
         "Format": [
             "Title…",
             "Date window…",
+            "Timescale…",
             "Swimlane background colour…",
             "Bar and milestone colour…",
             'Hide the "added by hand" mark',
@@ -336,6 +337,7 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
         "Format": [
             "Title…",
             "Date window…",
+            "Timescale…",
             "Swimlane background colour…",
             "Bar and milestone colour…",
             'Show "Pushed by / Why" (needs two schedules)',
@@ -353,6 +355,7 @@ ENTRIES: dict[tuple[str, str], dict[str, list[str]]] = {
         "Format": [
             "Title…",
             "Date window…",
+            "Timescale…",
             "Swimlane background colour…",
             "Bar and milestone colour…",
             'Show "Pushed by / Why"',
@@ -376,6 +379,7 @@ PANES = {
     "lsPaneRestore": "lsFileRestore",
     "lsPaneTitle": "lsTitle",
     "lsPaneWindow": "lsWinFrom",
+    "lsPaneTimescale": "lsTimescale",
     "lsPaneGrounds": "lsGrounds",
     "lsPaneColours": "lsColours",
     "lsPaneHand": "lsManual",
@@ -403,7 +407,7 @@ def test_each_pane_entry_names_a_pane_under_the_bar_that_holds_its_controls(stat
             if held and any(a.get("id") == held for _t, a in tree.inside(pane)):
                 seen.add(pane)
     if state == "rich":
-        assert {"lsPaneTitle", "lsPaneWindow", "lsPaneGrounds", "lsPaneColours",
+        assert {"lsPaneTitle", "lsPaneWindow", "lsPaneTimescale", "lsPaneGrounds", "lsPaneColours",
                 "lsPaneHand", "lsPaneLinks", "lsPaneRisks",
                 "lsPaneRestore", "lsPaneLog"} <= seen, seen  # fmt: skip
     else:
@@ -419,9 +423,11 @@ LANDINGS = [
     ("example", "compare", "links", "#lsLinkForm"),
     ("rich", "timeline", "colours", "#lsColours"),
     ("rich", "timeline", "grounds", "#lsGrounds"),
+    ("rich", "timeline", "timescale", "#lsTimescale"),
     ("rich", "timeline", "manual", "#lsManual"),
     ("rich", "compare", "colours", "#lsColours"),
     ("rich", "compare", "grounds", "#lsGrounds"),
+    ("rich", "compare", "timescale", "#lsTimescale"),
     ("mapped", "compare", "target", "#lsSlack"),
     ("mapped", "compare", "slack", "#lsSlack"),
     ("mapped", "timeline", "mapping", "#lsFields"),
@@ -646,5 +652,8 @@ def test_the_palette_offers_the_hand_items_and_the_colours() -> None:
         "Default background colours",
         "Bar and milestone colour…",
         "Default bar and milestone colours",
+        # ADDED (LODESTAR 2.10)
+        "Timescale…",
+        "Back to the usual timeline",
     ):
         assert f'label: "{label}' in script or f"label: '{label}" in script, label

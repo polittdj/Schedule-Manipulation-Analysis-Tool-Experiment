@@ -236,6 +236,10 @@ class OnePagerSession(Protocol):
     #: ``None`` is no choice, the usual years over months. Polaris² never sets them.
     onepager_timescale: Timescale | None
     onepager_compare_timescale: Timescale | None
+    #: the last refusal of the Timescale box, word for word: the box says it too while it is the
+    #: page's banner (with scripting off the open box stands over the banner). Never cleared: a
+    #: banner is said once, and only the box's own refusal is equal to it. Polaris² never sets it.
+    onepager_timescale_refused: str
 
 
 @dataclass
@@ -283,6 +287,7 @@ class OnePagerSnapshot:
     #: LODESTAR 2.10 — defaulted for the same reason: the usual timeline on both slides
     onepager_timescale: Timescale | None = None
     onepager_compare_timescale: Timescale | None = None
+    onepager_timescale_refused: str = ""
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:

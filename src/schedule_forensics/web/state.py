@@ -822,6 +822,7 @@ class SessionState:
     #: set them, so its slides keep years over months.
     onepager_timescale: Timescale | None = None
     onepager_compare_timescale: Timescale | None = None
+    onepager_timescale_refused: str = ""
     # JCL joint cost-&-schedule confidence settings (ADR-0269). Blank targets (None) mean
     # "use the run's deterministic finish / EAC"; td_share is the time-dependent cost share
     # τ; the 1/1/1 multipliers mean cost-estimating uncertainty is OFF (duration-driven

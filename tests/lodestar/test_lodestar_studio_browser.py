@@ -1491,7 +1491,13 @@ def _contrast_failures(browser: Any, view: str) -> list[str]:
         # session log's count and the logic links' count (the faint-ink mutant's element)
         page.click("#lsMenuFile > summary")
         found += _sweep(page, f"{view} file menu")
-        for ident in ("lsPaneLog", "lsPaneLinks", "lsPaneGrounds", "lsPaneColours"):
+        for ident in (
+            "lsPaneLog",
+            "lsPaneLinks",
+            "lsPaneTimescale",
+            "lsPaneGrounds",
+            "lsPaneColours",
+        ):
             pane(page, ident)
             found += _sweep(page, f"{view} {ident}")
         close_panes(page)

@@ -85,6 +85,13 @@ from schedule_forensics.reports.onepager_compare import (
 )
 from schedule_forensics.reports.onepager_links import LINK_NAMES, LINK_TYPES, MAX_LINKS, Link
 from schedule_forensics.reports.onepager_risks import PROB_NAMES, RiskDoc
+from schedule_forensics.reports.onepager_tiers import (
+    USUAL,
+    YEARS_RUN,
+    row_offers,
+    row_word,
+    timescale_notes,
+)
 from schedule_forensics.reports.schedule_push import NOT_HELD, NOT_SCHEDULES
 from schedule_forensics.reports.schedule_read import MAX_EXTRAS, MAX_SCHEDULE_BYTES, FieldMapping
 from schedule_forensics.reports.schedule_slack import (
@@ -3456,7 +3463,7 @@ def _slack_section(st: OnePagerSession) -> str:
 # menus, each a ``<details>`` (the compliance drawer's no-script pattern) holding REAL controls:
 # a pane's link, a plain form, a download link — never a form in a form. A control that needs
 # typing or choosing sits in a PANE under the bar, hidden unless it is the ``:target`` (or holds
-# it: the 303 landings ``#lsLinkForm``, ``#lsGrounds``, ``#lsColours``, ``#lsManual``, ``#lsSlack``, ``#lsFields*``),
+# it: the 303 landings ``#lsLinkForm``, ``#lsTimescale``, ``#lsGrounds``, ``#lsColours``, ``#lsManual``, ``#lsSlack``, ``#lsFields*``),
 # which the script shows as a dialog. Every id the rail held lives in ONE place per state.
 
 #: The six menus, in order.
@@ -3582,6 +3589,93 @@ def _window_section(model: PageModel) -> str:
     return _sec("Date window", form)
 
 
+#: What the Timescale box says first, and while nothing is chosen (LODESTAR 2.10): default words,
+#: the operator's to change.
+TIMESCALE_LINE = (
+    "The rows above the swimlanes. The Timeline and the Compare each keep their own. The longest "
+    "unit is always on top. Months, weeks and days follow the calendar. Weeks start on Sunday."
+)
+TIMESCALE_USUAL = "This is the usual timeline."
+
+
+def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
+    """Format ▸ Timescale (LODESTAR 2.10): what each row above THIS page's swimlanes shows and how
+    it is written, how the years run, and the way back, always there. ``""`` with no slide drawn.
+    Two rows stand as Top and Bottom. Under a row the slide could not show as asked, what became
+    of it and what fits (:func:`~.onepager_tiers.timescale_notes`, the page's own notes); above
+    them the box's own refusal, which with scripting off would stand behind the open box. A plain
+    form: a choice commits at once with scripting on, with Apply when it is off."""
+    if model.kind != "slide" or model.deck is None:
+        return ""
+    chosen = st.onepager_compare_timescale if model.page == "compare" else st.onepager_timescale
+    shown = chosen or USUAL
+    rows = (*shown.rows[:1], *(None,) * (3 - len(shown.rows)), *shown.rows[1:])
+    notes = timescale_notes(model.deck.pages[0], chosen)
+    offers = [("", "Not shown"), *row_offers(shown.fiscal)]
+    selects = ""
+    for n, (label, row) in enumerate(zip(("Top", "Middle", "Bottom"), rows, strict=True), start=1):
+        note = notes.get(row[0], "").removeprefix("Timeline: ") if row else ""
+        selects += select_html(
+            f"row{n}",
+            offers,
+            value=row_word(row) if row else "",
+            label=f"{label} row",
+            sid=f"lsRow{n}",
+            attrs=" data-ls-auto data-no-i18n"
+            + (f" aria-describedby=lsRow{n}Note" if note else ""),
+        )
+        if note:
+            selects += (
+                f'<div class="ls-fine ls-row-note" id=lsRow{n}Note data-no-i18n>'
+                f"{_e(note[0].upper() + note[1:])}</div>"
+            )
+    refused = model.banner == (st.onepager_timescale_refused, True)
+    form = (
+        f'<form action="{PAGES[model.page][0]}/timescale" method=post class=ls-form id=lsTimescale>'
+        f"<div class=ls-fine>{_e(TIMESCALE_LINE)}</div>"
+        + (
+            f"<div class=ls-warnline id=lsTimescaleRefused>{_e(st.onepager_timescale_refused)}</div>"
+            if refused
+            else ""
+        )
+        + ("" if chosen else f"<div class=ls-fine>{_e(TIMESCALE_USUAL)}</div>")
+        + selects
+        + select_html(
+            "years",
+            list(YEARS_RUN.items()),
+            value=shown.years,
+            label="Years run",
+            sid="lsYearsRun",
+            attrs=" data-ls-auto data-no-i18n"
+            + (" aria-describedby=lsYearsRunNote" if shown.fiscal else ""),
+        )
+        # a closed list cuts its entry off: what a fiscal year is named for is said whole under it
+        + (
+            '<div class="ls-fine ls-row-note" id=lsYearsRunNote data-no-i18n>'
+            f"{_e(YEARS_RUN['fiscal'].partition(': ')[2])}.</div>"
+            if shown.fiscal
+            else ""
+        )
+        + "<div class=ls-row>"
+        + button(
+            "Apply",
+            variant="secondary",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=apply data-ls-nojs",
+        )
+        + button(
+            "Back to the usual timeline",
+            variant="ghost",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=default id=lsTimescaleBack",
+        )
+        + "</div></form>"
+    )
+    return _sec("Timescale", form)
+
+
 def _lanes_section(form: str, words: tuple[str, str, str, str]) -> str:
     """Format ▸ Swimlane background colour, or Bar and milestone colour: the form under its title."""
     return _sec(words[0], form) if form else ""
@@ -3650,6 +3744,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     opened = _open_compare(st) if compare else _open_timeline(st)
     columns = _columns_compare(st) if compare else _columns_timeline(st)
     slack = _slack_section(st) if compare else ""
+    timescale = _timescale_section(st, model)
     grounds = _lanes_section(_grounds_form(st, model), GROUNDS_WORDS) if shaped else ""
     colours = _lanes_section(_colours_form(st, model), COLOURS_WORDS) if shaped else ""
     restore = _restore_section(page).replace(
@@ -3660,6 +3755,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
         _pane("lsPaneRestore", "Restore a slide", restore),
         _pane("lsPaneTitle", "Title", _title_section(model) if shaped else ""),
         _pane("lsPaneWindow", "Date window", _window_section(model) if shaped else ""),
+        _pane("lsPaneTimescale", "Timescale", timescale),
         _pane("lsPaneGrounds", GROUNDS_WORDS[0], grounds),
         _pane("lsPaneColours", COLOURS_WORDS[0], colours),
         _pane(
@@ -3730,6 +3826,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     format_items = [
         _item_link("Title…", "#lsPaneTitle", pane="lsPaneTitle") if shaped else "",
         _item_link("Date window…", "#lsPaneWindow", pane="lsPaneWindow") if shaped else "",
+        _item_link("Timescale…", "#lsPaneTimescale", pane="lsPaneTimescale") if timescale else "",
         _item_link(f"{GROUNDS_WORDS[0]}…", "#lsPaneGrounds", pane="lsPaneGrounds")
         if grounds
         else "",

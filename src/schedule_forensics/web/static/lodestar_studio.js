@@ -884,6 +884,8 @@
       { label: "Remove all logic links", hint: "links", run: function () { act("links", { action: "clear" }); } },
       { label: "Add a task or milestone by hand", hint: "Timeline · Edit", run: function () { goThen("timeline", function () { openPane("lsPaneHand"); }); } },
       { label: "Remove the items added by hand", hint: "Timeline · Edit", run: function () { goThen("timeline", function () { act("manual", { action: "clear" }); }); } },
+      { label: "Timescale…", hint: "Format", run: function () { if ($("lsPaneTimescale")) openPane("lsPaneTimescale"); else toast("There is no slide on this page yet, so it has no timeline to change.", "warn"); } },
+      { label: "Back to the usual timeline", hint: "Format", run: function () { act("timescale", { action: "default" }); } },
       { label: "Swimlane background colour…", hint: "Format", run: function () { if ($("lsPaneGrounds")) openPane("lsPaneGrounds"); else toast("Load a list or a schedule first — there is no swimlane yet.", "warn"); } },
       { label: "Default background colours", hint: "Format", run: function () { act("grounds", { action: "default" }); } },
       { label: "Bar and milestone colour…", hint: "Format", run: function () { if ($("lsPaneColours")) openPane("lsPaneColours"); else toast("Load a list or a schedule first — there is no swimlane yet.", "warn"); } },

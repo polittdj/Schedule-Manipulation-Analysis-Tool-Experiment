@@ -389,6 +389,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-centered{justify-content:center}
 .ls-help-p{margin:8px 0 0}
 .ls-fine[hidden]{display:none}
+/* LODESTAR 2.10, Format ▸ Timescale: what became of the row above it, in the ink of a value */
+.ls-row-note{color:var(--text-primary)}
 .ls-warnline{font-size:12px;color:var(--status-warn);line-height:1.4}
 .ls-warnline[hidden]{display:none}
 .ls-grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}

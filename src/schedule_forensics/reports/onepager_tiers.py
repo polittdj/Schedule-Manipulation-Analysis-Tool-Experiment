@@ -160,6 +160,19 @@ def read_row(word: str) -> Row | None:
     return (unit, form) if known(unit, form) else None
 
 
+def row_offers(fiscal: bool) -> list[tuple[str, str]]:
+    """What a row can show, for a list: ``(row_word, what people read)``, longest first:
+    ``("quarters:long", "Quarters: Qtr 1")``. A fiscal year's example says FY, as the slide does."""
+    return [
+        (
+            row_word((unit, form)),
+            f"{name}: {'FY' + example.lstrip(chr(39)) if fiscal and unit == 'years' else example}",
+        )
+        for unit, (name, forms) in UNITS.items()
+        for form, example in forms.items()
+    ]
+
+
 # ── the calendar ─────────────────────────────────────────────────────────────────────────────
 
 #: The months in each unit that is made of months.
@@ -612,7 +625,7 @@ def timescaled(pages: Sequence[_PageT], choice: Timescale | None) -> tuple[_Page
     notes = _notes(axis, choice, rows, left)
     out: list[_PageT] = []
     for page in pages:
-        said = [*page.notes, *notes]
+        said = [*page.notes, *notes.values()]
         if not rows:
             out.append(replace(page, notes=said))
             continue
@@ -727,35 +740,35 @@ def _example(unit: str, choice: Timescale) -> dt.date:
     return dt.date(2027, 1, 1)
 
 
-def timescale_notes(page: Layout | CompareLayout, choice: Timescale | None) -> list[str]:
+def timescale_notes(page: Layout | CompareLayout, choice: Timescale | None) -> dict[str, str]:
     """What the slide could not show as ``choice`` asked: each row written shorter, the rows left
-    out, and what fits. ``page`` is any page of the slide, with the choice laid out or not. The
-    page's notes and the box that takes the choice both say these."""
+    out, and what fits, by the unit each speaks of (the first one left out, for them all).
+    ``page`` is any page of the slide, with the choice laid out or not. The page's notes and the
+    box that takes the choice both say these."""
     if choice is None:
-        return []
+        return {}
     axis = axis_of(page)
     return _notes(axis, choice, *_drawn(axis, choice))
 
 
-def _notes(axis: Axis, choice: Timescale, rows: Sequence[Tier], left: Sequence[str]) -> list[str]:
+def _notes(
+    axis: Axis, choice: Timescale, rows: Sequence[Tier], left: Sequence[str]
+) -> dict[str, str]:
     wanted = dict(choice.rows)
-    out = []
+    out = {}
     for t in rows:
         forms = list(UNITS[t.unit][1])
         if forms.index(t.form) <= forms.index(wanted[t.unit]):
             continue
         most, example = _longest(axis, choice, t.unit, wanted[t.unit])
         written = next(b.label for b in t.bands if b.label)
-        out.append(
-            f"Timeline: {UNITS[t.unit][0].lower()} are written “{written}”. "
-            + (
-                f"“{example}” fits a slide of up to {_limit(most)}."
-                if axis.days > most
-                else "The longer form has no room beside the data date or the slide's edge."
-            )
+        out[t.unit] = f"Timeline: {UNITS[t.unit][0].lower()} are written “{written}”. " + (
+            f"“{example}” fits a slide of up to {_limit(most)}."
+            if axis.days > most
+            else "The longer form has no room beside the data date or the slide's edge."
         )
     if left:
-        out.append(_left_out(axis, choice, rows, left))
+        out[left[0]] = _left_out(axis, choice, rows, left)
     return out
 
 

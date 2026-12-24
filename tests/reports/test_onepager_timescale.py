@@ -373,8 +373,13 @@ def test_the_notes_say_what_is_shorter_what_is_missing_and_what_fits(name: str) 
     out = drawn(lay, chosen)
     assert out.notes == [*lay.notes, *want]
     # the one function the box calls says the same of the slide before the choice and after it
-    assert ot.timescale_notes(lay, chosen) == ot.timescale_notes(out, chosen) == want
-    assert ot.timescale_notes(lay, None) == []
+    # (lead note: a list until the box, which says each under its own row, asked for them by unit)
+    by_unit = ot.timescale_notes(lay, chosen)
+    assert by_unit == ot.timescale_notes(out, chosen) and list(by_unit.values()) == want
+    for unit, said in by_unit.items():  # each by a row that was chosen, which it speaks of first
+        assert said.startswith(f"Timeline: {ot.UNITS[unit][0].lower()}")
+        assert unit in dict(chosen.rows)
+    assert ot.timescale_notes(lay, None) == {}
 
 
 def _end_of(limit: str, start: D) -> D:

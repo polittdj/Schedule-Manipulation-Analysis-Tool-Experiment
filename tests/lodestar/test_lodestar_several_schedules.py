@@ -1288,6 +1288,28 @@ def without_grounds(bar: str) -> str:
     return bar
 
 
+#: ...and LODESTAR 2.10's pane of its own, Format ▸ Timescale, with its entry: there exactly where a
+#: slide is drawn (the colours pane is the witness), whole, by its frame and its form.
+TIMESCALE_PANE = re.compile(
+    r'<div class=ls-pane id=lsPaneTimescale role=region aria-label="Timescale">'
+    r'(?:(?!<div class=ls-pane ).)*?<form action="/onepager(?:-compare)?/timescale" method=post '
+    r"class=ls-form id=lsTimescale>(?:(?!</form>).)*</form></section></div>",
+    re.S,
+)
+TIMESCALE_ENTRY = (
+    '<a class=ls-menu-item href="#lsPaneTimescale" data-ls-pane=lsPaneTimescale>Timescale…</a>'
+)
+
+
+def without_timescale(bar: str) -> str:
+    """The menu bar with :data:`TIMESCALE_PANE` and :data:`TIMESCALE_ENTRY` taken off."""
+    drawn = "id=lsColours" in bar
+    assert bar.count(TIMESCALE_ENTRY) == drawn
+    bar, taken = TIMESCALE_PANE.subn("", bar.replace(TIMESCALE_ENTRY, ""))
+    assert taken == drawn and "imescale" not in bar, "a timescale control this does not name"
+    return bar
+
+
 #: ...and its one entry in Compare's Format menu (LODESTAR 2.8.1, "Pushed by / Why"): the whole
 #: form, off, with the words it has for a pair that can be traced and for one that cannot.
 PUSH_ENTRY = re.compile(
@@ -1313,14 +1335,14 @@ def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]
     read with item 9's "Add another schedule", item 11's colours form and item 8's "Added by hand"
     section taken off by name, ``_without_add_control``: those three now live in the bar.) The
     bar is read with LODESTAR 2.8.1's named moves undone (:func:`without_push`,
-    :func:`without_grounds`)."""
+    :func:`without_grounds`), and 2.10's (:func:`without_timescale`)."""
     out = dict(state)
     regions = out.pop("regions")
     new, old = ITEM12_MAIN
     main = str(regions["main"])
     assert main.count(new) <= 1 and old not in main
     rest = {**out, "regions": {"main": main.replace(new, old)}}
-    bar = without_push(str(regions["bar"]), str(state["page"]))
+    bar = without_timescale(without_push(str(regions["bar"]), str(state["page"])))
     return rest, {"rail": str(regions["rail"]), "bar": without_grounds(bar)}
 
 

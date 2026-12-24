@@ -1,6 +1,7 @@
 """LODESTAR 2.10: the rows of a slide's timeline as DATA, and record format 9 (lead A195's rulings
 R-A195-2, -4, -13 and -15). What a slide draws of it is ``test_lodestar_timescale_exports.py``'s and
-``test_lodestar_timescale_browser.py``'s; the page offers no such choice yet.
+``test_lodestar_timescale_browser.py``'s; of the box that offers it,
+``test_lodestar_timescale_box.py``'s.
 
 * **One value per slide**: one to three rows, each a unit and a form, the longest unit on top, and
   whether the years are fiscal (October 1 to September 30: no other start month anywhere). The
@@ -385,18 +386,16 @@ def test_the_form_door_and_the_studio_door_are_one_action(server: Server, page: 
     assert held(server.state, page) is None
 
 
-def test_the_page_does_not_offer_the_choice_yet() -> None:
-    """The control of stages 1 and 2 (the lead's briefs): no pane, no menu entry, no command. The
-    stage that brings the box replaces this test. (Lead note: it was named for "what no slide draws
-    yet" until stage 2, whose slides draw it.)"""
+def test_the_page_offers_the_choice_on_both_slides() -> None:
+    """Lead note: until the box this test said the page does not offer it. What the box shows is
+    ``test_lodestar_timescale_box.py``'s."""
     st = both()
     for page in PAGES:
-        act(st, "timescale", page, **FYQM_FORM)
         model = getattr(lodestar_studio, f"{page}_model")(st, TODAY, TODAY)
-        bar = lodestar_studio.bar_region(st, model, dataclasses.replace(st.history, past=[]))
-        assert "imescale" not in bar, page
+        bar = lodestar_studio.bar_region(st, model, st.history)
+        assert bar.count("id=lsTimescale>") == 1 and bar.count(">Timescale…</a>") == 1, page
     script = server_mod.load_assets()["lodestar_studio.js"][0].decode("utf-8")
-    assert script.count("imescale") == 1 and "timescale: 1 };" in script  # the live verb alone
+    assert "timescale: 1 };" in script  # the live verb
 
 
 # ── the record: format 9 only with a choice ───────────────────────────────────────────────────

@@ -1190,6 +1190,8 @@ TABLE: dict[str, str] = {
             "web.lodestar_actions._SCALE_ROW",
             "web.lodestar_actions._SCALE_TOAST",
             "web.lodestar_actions._timescale",
+            "web.lodestar_studio.TIMESCALE_LINE",
+            "web.lodestar_studio._timescale_section",
         ),
         TIMELINE_ROWS,
     ),

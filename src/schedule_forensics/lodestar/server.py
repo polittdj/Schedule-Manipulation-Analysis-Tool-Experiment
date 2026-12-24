@@ -415,6 +415,8 @@ class LodestarState:
     #: ``None`` is no choice: years over months
     onepager_timescale: Timescale | None = None
     onepager_compare_timescale: Timescale | None = None
+    #: the last refusal of the Timescale box (``OnePagerSession`` says why it is kept)
+    onepager_timescale_refused: str = ""
     unclassified: bool = False
     #: the session log — undo and redo for every committed change (ADR-0543)
     history: History = field(default_factory=History, repr=False)

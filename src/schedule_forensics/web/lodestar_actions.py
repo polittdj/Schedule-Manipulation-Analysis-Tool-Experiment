@@ -1214,6 +1214,12 @@ _SCALE_TOAST = "Timescale of the {slide} slide: {rows}."
 _SCALE_RUN_TOAST = " Years run {run}."
 
 
+def _scale_warn(st: OnePagerSession, page: str, msg: str) -> Outcome:
+    """A refusal of the box: on the page's banner, and kept for the box to say as well."""
+    st.onepager_timescale_refused = msg
+    return _warn(st, page, msg)
+
+
 def _timescale(
     st: OnePagerSession,
     history: History,
@@ -1236,27 +1242,27 @@ def _timescale(
         label, toast = "Timescale back to usual", _SCALE_USUAL_TOAST.format(slide=slide)
         return _scaled(st, history, page, None, before, label, toast)
     if verb != "apply":
-        return _warn(st, page, _SCALE_VERB)
+        return _scale_warn(st, page, _SCALE_VERB)
     held = [*(row_word(row) for row in now.rows), "", ""]
     sent = [params.get(f"row{n}") for n in range(1, MOST_ROWS + 1)]
     run = params.get("years")
     if run is None and all(word is None for word in sent):
-        return _warn(st, page, _SCALE_NONE)
+        return _scale_warn(st, page, _SCALE_NONE)
     rows = []
     for word, was in zip(sent, held, strict=False):
         text = was if word is None else word.strip()
         row = read_row(text)
         if text and row is None:
-            return _warn(st, page, _SCALE_ROW.format(sent=text[:20]))
+            return _scale_warn(st, page, _SCALE_ROW.format(sent=text[:20]))
         if row is not None:
             rows.append(row)
     run = now.years if run is None else run.strip()
     if run not in YEARS_RUN:
-        return _warn(st, page, _SCALE_YEARS)
+        return _scale_warn(st, page, _SCALE_YEARS)
     try:
         chosen = choose(rows, run == "fiscal")
     except ValueError as exc:
-        return _warn(st, page, f"{exc}. Nothing changed.")
+        return _scale_warn(st, page, f"{exc}. Nothing changed.")
     if chosen is None:
         toast = _SCALE_USUAL_TOAST.format(slide=slide)
     else:
