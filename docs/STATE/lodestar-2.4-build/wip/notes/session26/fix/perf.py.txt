@@ -1,0 +1,12 @@
+import sys,time,datetime as dt,random
+T=sys.argv[1]; sys.path[:0]=[T+'/src',T+'/tests/lodestar',T+'/tests']
+import schedule_forensics; assert schedule_forensics.__file__.startswith(T)
+from dataclasses import replace
+import timescale_kit as kit
+from schedule_forensics.reports.onepager import keyed
+st=kit.hand.example(); it=st.onepager.items[0]; R=random.Random(1); a,b=dt.date(2020,1,5).toordinal(),dt.date(2032,11,1).toordinal(); L=[]
+for i in range(700):
+    s=R.randint(a,b-400); L.append(replace(it,name=f'Task {i}',row=i+2,start=dt.date.fromordinal(s),finish=dt.date.fromordinal(s+R.randint(1,300)),uid=str(i+1)))
+st.onepager=replace(st.onepager,items=tuple(L))
+t=time.time(); d=kit.deck_of(st,'timeline'); print('usual %.2fs, %d slides'%(time.time()-t,len(d.pages)))
+for c in (kit.FYQM,kit.MWD,kit.ONE): kit.hand.act(st,'timescale',**c); t=time.time(); kit.deck_of(st,'timeline'); print('a pick %.3fs'%(time.time()-t))

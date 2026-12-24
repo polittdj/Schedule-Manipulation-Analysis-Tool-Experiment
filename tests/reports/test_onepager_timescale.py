@@ -121,6 +121,12 @@ TABLE: dict[str, tuple[D, D, ot.Timescale, list[list[str]]]] = {
         choice("years:short"),
         [["'06", "'07", "'08", "'09"]],
     ),
+    "a slide begun before 2000": (
+        D(1999, 1, 1),
+        D(2001, 12, 31),
+        choice("years:short"),
+        [["1999", "2000", "2001"]],
+    ),
     "the last day two digits name a year": (
         D(2067, 1, 1),
         D(2068, 12, 31),

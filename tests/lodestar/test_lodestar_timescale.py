@@ -377,6 +377,8 @@ def test_a_pick_lays_no_slide_out_again(page: str, monkeypatch: pytest.MonkeyPat
         step()
         got = [read(st, TODAY) for read in readers]
         assert built == first
+        # the slide's rows and the deck's are kept apart: neither puts the other out
+        assert all(read(st, TODAY) is one for read, one in zip(readers, got, strict=True))
         choice = held(st, page)
         new = both()
         if choice is not None:

@@ -4,7 +4,7 @@ import sys,datetime as dt,itertools,time
 T,K,N=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); sys.path[:0]=[T+'/src',T+'/tests']
 import schedule_forensics; assert schedule_forensics.__file__.startswith(T)
 from schedule_forensics.reports import onepager_tiers as ot
-D=dt.date; F={u:list(v[1]) for u,v in ot.UNITS.items()}
+import functools; ot.label_w=functools.cache(ot.label_w); D=dt.date; F={u:list(v[1]) for u,v in ot.UNITS.items()}
 def end(limit,s,extra=0):
     n,u=limit.split(); n=int(n)+extra
     if u.startswith('day'): return s+dt.timedelta(days=n)
