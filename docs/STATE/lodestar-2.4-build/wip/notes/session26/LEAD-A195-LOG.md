@@ -26,5 +26,5 @@
 ## Pictures and baseline (2026-12-24, 14:15 to 14:43Z)
 - Maker and an independent checker with its own calendar: every band edge, name and line on six slides right; nothing below y = 75 moved; three planted faults seen. First look of the lead: R-A195-11 to 13.
 - Byte check written and run twice on clean 2.9.0: 1,174 cases, 142,799 cells, equal; seven planted faults each named; a version line of 2.10.0 alone raises nothing. Not seen by it: `lodestar_studio.js`, the CSS, the dark views, print.
-- Second round of pictures (15:0xZ), looked at by the lead one by one: rows apart at a glance; three-month windows show days (96 days on 832 pt, 82 on this Compare's 709). The mock is kept as `pictures/mock.diff.txt`; its
+- Second round of pictures (14:44 to 14:53Z), looked at by the lead one by one: rows apart at a glance; three-month windows show days (96 days on 832 pt, 82 on this Compare's 709). The mock is kept as `pictures/mock.diff.txt`; its
   `onepager_tiers.py` is the builder's starting point, not finished code.
