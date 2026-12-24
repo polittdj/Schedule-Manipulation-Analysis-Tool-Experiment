@@ -1926,9 +1926,6 @@ def _compare(
     # the CURRENT list is a schedule: its items carry the file's shape (:func:`current_part`)
     schedule = bool(doc.current_derived)
 
-    def part_of(r: CompareRow) -> float | None:
-        return current_part(r, schedule) if show_percent else None
-
     def shows_part(r: CompareRow) -> bool:
         return show_percent and current_shade(r, window, schedule) is not None
 
@@ -2490,7 +2487,7 @@ def _compare(
                 risky = r.key in sc.risk_of
                 # the CURRENT bar's finished part: the legend's decision, then its x on the
                 # UNCUT current bar, held to the bar as drawn
-                part = part_of(r)
+                part = current_part(r, schedule)
                 shows = pk.cur is not None and shows_part(r)
                 shaded: float | None = None
                 done: int | None = None

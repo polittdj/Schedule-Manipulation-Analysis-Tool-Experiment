@@ -70,6 +70,20 @@ def test_the_two_exports_say_the_same_words() -> None:
         assert deck == pdf, name
 
 
+def test_the_legends_key_is_a_bare_percent_sign_in_both_exports() -> None:
+    """R-A195-20: the letters where another entry has its symbol, once on each slide."""
+    for name in ("his 18 tasks", "his pair"):
+        (slide,) = split_paint.slides(_file(name, "pptx"))
+        keys = [
+            "".join(t.text or "" for t in sp.iter(f"{split_paint.A}t"))
+            for sp in slide.iter(f"{split_paint.P}sp")
+            if next(sp.iter(f"{split_paint.P}cNvPr")).get("name") == "Legend: % complete"
+        ]
+        (page,) = split_paint.pages(_file(name, "pdf"))
+        drawn = [ops for block, ops in page if block == "Legend: % complete"]
+        assert keys == ["%"] and len(drawn) == 1 and "(%) Tj" in drawn[0], name
+
+
 #: A fault planted in the PowerPoint's own XML: what is replaced, by what, and the rule it breaks.
 PLANTED = {
     "a point off": (r">([^<]*) 58%<", r">\1 57%<", "wrong"),

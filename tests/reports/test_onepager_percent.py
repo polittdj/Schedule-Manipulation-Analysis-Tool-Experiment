@@ -94,6 +94,7 @@ def test_the_legend_says_whose_number_it_is_only_where_there_is_one() -> None:
         return [(e.kind, e.label) for e in lay.legend if e.kind == "percent"]
 
     assert entries(_slide(_item("Pumps"))) == [entry]
+    assert entries(_slide(_item("Pipes", 0.0, "2"), _item("Pumps"))) == [entry]  # not the first
     assert entries(_slide(_item("Pumps", 100.0), _item("Pipes", 0.0, "2"))) == []
 
 
