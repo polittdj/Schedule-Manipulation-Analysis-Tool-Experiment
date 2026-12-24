@@ -64,3 +64,13 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
 - Verifier 1, blind: no PRODUCT, no LAW 1 finding; 86 mutants, 5 that live and matter (teeth): given to Builder 3, tests only. A lone surrogate in a JSON body to `/api/timescale` answers 500, as three older actions do: backlog.
 - Four defects of the picture prototype were found and fixed by Builder 2 (B2-NOTES.md 4 and 5): none shows in the approved pictures.
 - **R-A195-24** Accepted: with half years, quarters or a finer unit as the TOP row, the one band under the data-date marker may stay blank when no form fits beside the marker. Nothing false is written; the row below still says its period.
+
+## Stage 3 done (Builder 3: fc5d0d0 to a437e34); Builder 4 stopped as told, 19:20Z
+- **Lead's byte check:** stage 2 (af06869) EQUAL, 142,799 cells. Stage 3 (a437e34): exports, record, layout and painted slides EQUAL; the page differs in the menu bar alone (the entry "Timescale…" and its box), 198 page cases.
+- CI on af06869: the whole suite, only the installer lockstep test red; the macOS job passed.
+- Builder 4 measured before building: the number, as part of the name's text, makes the labels smaller on 3 of the slides measured (the operator's pair in a two-month window 14.0 to 11.36 pt, in a three-month window 10.87 to 10.00; three TP4
+  schedules on one Timeline 7.81 to 7.57). No slide is gained anywhere. The research's "nothing moves" held only for the lists it ran.
+- **R-A195-25** ACCEPTED: every bar in progress keeps its number, and a crowded slide may take smaller type for it, within the sizes the program already uses. Leaving numbers off some bars would make a bar without one read as "not started", which is
+  worse than smaller type. Also accepted: a legend's smaller type or second row, and items moving between slides, while no slide is gained. If a real file or a deck case GAINS a slide: stop again. The operator is told, and Hide gives the larger type back.
+- **R-A195-26** "Years run" reads "October to September (fiscal years)": the longer entry was cut off in the closed list, and "FY2027 ends September 30, 2027." stands under it. On the usual timeline the box adds: "Its months shorten to one letter by
+  themselves when they have to."
