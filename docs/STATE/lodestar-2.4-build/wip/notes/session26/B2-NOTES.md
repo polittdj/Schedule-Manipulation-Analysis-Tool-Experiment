@@ -1,0 +1,4 @@
+# Builder 2 of LODESTAR 2.10.0: notes as I go
+- [1] Read: COMMON, B2, PLAN, LOG, READERS, ATTACK, prototype, B1-NOTES, the oracles, the layout, pptx/pdf/slide painters.
+- Design: the pass lives in `reports/onepager_tiers.py` (it imports `line_gaps` and the constants from `onepager`; `onepager` names `Tier` for the checker only). `timescaled(pages, choice)` is called at the four cached builds.
+- [2] Instruments: `tests/reports/timescale_oracle.py` (a second calendar that walks day by day, imports only the advance tables) + six fault kinds `tier_*` read by `page_space_oracle`; `deck_oracle` d.5 compares `tiers`; `page_space_painters` reads the rows back out of the SVG, the PowerPoint and the PDF (`RowInk`, `rows_problems`). `test_timescale_oracle.py`: 20 planted faults, each red by name, before any painter was changed.

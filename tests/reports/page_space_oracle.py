@@ -229,6 +229,9 @@ tree before and after the layout stage):
 ``today_gaps``
     ``[(y0, y1), ...]`` — the spans where every painter BREAKS the data-date line. The line on a
     text is a fault unless a gap covers that text's ink box (to a tenth of an em).
+``tiers``
+    the CHOSEN timeline rows (LODESTAR 2.10), drawn INSTEAD of ``years`` and ``months``: judged
+    by ``timescale_oracle.py`` from a calendar of its own. Absent or empty: the usual rows.
 ``left_off``
     the rows the slide could not draw at the emergency floor, each named. An item the caller
     expected (:class:`Expect`) is a fault when it is neither drawn nor named there.
@@ -253,6 +256,7 @@ from fractions import Fraction
 from itertools import pairwise
 from typing import Any
 
+from reports import timescale_oracle
 from schedule_forensics.reports import onepager_metrics as om
 
 # ── the painter's geometry, read off lodestar_slide.js / lodestar_studio.css ──────────────────
@@ -327,6 +331,8 @@ DATE_NEARER_OTHER_SHAPE_IS_FAULT = True
 #: The two runs' roles: ``("start-date", n)`` is the n-th start run in painter order — the
 #: items' order, at most one a bar — and a painter's role map names its class for each.
 START_ROLE, FINISH_ROLE = "start-date", "finish-date"
+#: ... and a chosen timeline row's label (LODESTAR 2.10): the n-th, row by row from the top.
+TIER_ROLE = "tier"
 DATE_ROLES: tuple[str, ...] = (START_ROLE, FINISH_ROLE)
 #: An OUTSIDE run's distance from its own bar's edge (the contract's flag G3: a logic link's
 #: 4.2-pt head fits in the gap, 0.8 pt clear of the date).
@@ -438,6 +444,7 @@ FAULT_KINDS: tuple[str, ...] = (
     *DATE_FAULT_KINDS,  # a bar's two date runs (LODESTAR 2.4)
     *PROGRESS_FAULT_KINDS,  # the finished part and the slack run (LODESTAR 2.5)
     *SPLIT_FAULT_KINDS,  # a split bar's pieces, dots, texts and shading (LODESTAR 2.9)
+    *timescale_oracle.TIER_FAULT_KINDS,  # the chosen timeline rows (LODESTAR 2.10)
 )
 ADVISORY_KINDS: tuple[str, ...] = (
     "link_shaft_on_text",  # F5: a logic link's shaft passes behind a text
@@ -653,6 +660,9 @@ class Scene:
     t0: str | None = None
     t1: str | None = None
     legend: list[tuple[str, str]] = field(default_factory=list)
+    #: LODESTAR 2.10 — the layout itself where it carries CHOSEN timeline rows (``tiers``), for
+    #: :func:`~reports.timescale_oracle.tier_faults`; ``None``: the usual years over months
+    chosen: Any = None
 
 
 # ── reading a layout (the dataclass or its JSON) ──────────────────────────────────────────────
@@ -865,8 +875,21 @@ def scene(
         y = _num(lay, "sub_y", 35.0) + j * LINE_PITCH * sub_pt
         b.text("subtitle", line, col_x0, y, sub_pt, om.MONO, "frame")
 
-    # ── the timescale ──
-    for band in _get(lay, "years", ()) or ():
+    # ── the timescale: the chosen rows (LODESTAR 2.10) where there are any, INSTEAD of the usual ──
+    sc.chosen = lay if _get(lay, "tiers") else None
+    for lb in timescale_oracle.labels(lay):
+        b.text(
+            TIER_ROLE,
+            lb.text,
+            lb.x,
+            lb.base,
+            lb.pt,
+            om.MONO,
+            lb.owner,
+            anchor=lb.anchor,
+            track=lb.track,
+        )
+    for band in () if sc.chosen else _get(lay, "years", ()) or ():
         x0, x1 = _num(band, "x0", 0.0), _num(band, "x1", 0.0)
         at = _get(band, "label_x", _ABSENT)
         if at is _ABSENT:  # a layout from before the field: the painters' own old rule
@@ -884,7 +907,7 @@ def scene(
                 track=YEAR_TRACK,
             )
     month_pt = _num(lay, "month_pt", 6.5)
-    for tick in _get(lay, "months", ()) or ():
+    for tick in () if sc.chosen else _get(lay, "months", ()) or ():
         label = str(_get(tick, "label", "") or "")
         if label:
             x = _num(tick, "label_x", 0.0)
@@ -2038,6 +2061,9 @@ def judge(
     _date_faults(sc, expect, out, notes)
     _progress_faults(sc, expect, out)
     _split_faults(sc, out)
+    if sc.chosen is not None:
+        boxes = {t.owner: _rect(t) for t in sc.texts if t.role == TIER_ROLE}
+        out += [Fault(*f) for f in timescale_oracle.tier_faults(sc.chosen, boxes)]
     if expect is not None:
         _expect_faults(sc, expect, out)
     # the advisory report: links (flag F5), an inside label wider than its bar, short reserves
