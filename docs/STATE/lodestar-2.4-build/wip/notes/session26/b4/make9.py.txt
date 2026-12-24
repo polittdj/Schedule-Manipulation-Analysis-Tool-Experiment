@@ -1,0 +1,12 @@
+import sys, pickle
+sys.path[:0]=["src","tests/lodestar","tests"]
+import test_lodestar_percent as t, test_lodestar_timescale as ts
+from test_lodestar_lane_grounds import carried
+out={}; plain={}
+for name in t.TRIPS:
+  for rows in (False,True):
+    st,page=t._hidden(name,rows=rows); ex=t._files(st,page)
+    for kind in t.KINDS: out[(name,rows),kind]=carried(ex,kind)
+  st,page=ts._session(name); ex=t._files(st,page)
+  for kind in t.KINDS: plain[name,kind]=carried(ex,kind)
+pickle.dump(out,open(sys.argv[1],"wb")); pickle.dump(plain,open(sys.argv[2],"wb")); print(len(out),len(plain))

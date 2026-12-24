@@ -79,6 +79,34 @@ def test_mutation_a_broken_hover_is_named(browser: Any, name: str, what: str) ->
     assert rule in po.rules(pk.problems(name, [slide]))
 
 
+@pytest.mark.parametrize("name", ["his 18 tasks", "his pair"])
+def test_the_format_menu_hides_and_shows_it_in_place(browser: Any, name: str) -> None:
+    """One press: the slide is drawn again without a number, a shading or either entry; the menu
+    then offers the way back; Undo is it too."""
+    deck = pk.DECKS[name]
+    label = "() => LSStudio.state().undoLabel"
+    shades = f"{SVG} :is(.lss-done-span, .lss-done-mark)"
+    with served(browser, deck.make(), deck.page) as (page, _layouts):
+
+        def press(what: str, said: str) -> None:
+            page.click("#lsMenuFormat > summary")
+            page.click(f'#lsMenuFormat button:has-text("{what}")')
+            page.wait_for_function(f"(want) => ({label})() === want", arg=said)
+
+        def read() -> list[po.Slide]:
+            return [po.from_page(page.evaluate(po.PAGE, SVG))]
+
+        assert pk.problems(name, read()) == [] and page.locator(shades).count()
+        press("Hide % complete", "% complete hidden")
+        assert pk.problems(name, read(), numbers=False) == []
+        assert page.locator(shades).count() == 0 and page.locator(f"{SVG} .lss-done").count()
+        press("Show % complete", "% complete shown")
+        assert pk.problems(name, read()) == [] and page.locator(shades).count()
+        page.click("#lsUndo")
+        page.wait_for_function(f"() => ({label})() === '% complete hidden'")
+        assert pk.problems(name, read(), numbers=False) == []
+
+
 def test_the_legends_key_is_a_bare_percent_sign(browser: Any) -> None:
     """R-A195-20: never a sample number, which would stand on slides that hold no such bar."""
     with served(browser, pk.made("his 18 tasks"), "timeline") as (page, _layouts):

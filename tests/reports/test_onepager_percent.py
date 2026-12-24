@@ -114,24 +114,46 @@ def test_the_label_is_measured_with_its_number() -> None:
         )
 
 
-@pytest.mark.parametrize("words", range(1, 9))
-def test_the_number_is_never_alone_on_a_line(words: int) -> None:
-    """Names of every length around the chart's width: wherever a line ends, the last word of the
-    name is on the number's line; and nothing of the name is lost."""
-    broken = 0
-    for extra in range(0, 60, 3):
-        name = (LONG * words)[: 78 * words].strip() + " " + "x" * extra
-        name = name.strip()
-        (p,) = _slide(_item(name)).items
+WHOLE, SHORT = (FIRST, LAST), D(2026, 1, 7)
+
+
+def _on_timeline(name: str, last: D) -> Any:
+    lay = _slide(_item(name, last=last), _item("Ruler", 0.0, "2"), window=WHOLE)
+    return next(p for p in lay.items if p.uid == "1")
+
+
+def _on_compare(name: str, last: D) -> Any:
+    was, now = (
+        op.OnePagerDoc(
+            f"{percent}.xml", "Schedule",
+            (_item(name, percent, last=last), _item("Ruler", 0.0, "2")),
+            (), (), derived=SCHEDULE, uid_column="B",
+        )
+        for percent in (20.0, 58.0)
+    )  # fmt: skip
+    doc = oc.compare_onepager_docs(was, now)
+    lay = oc.build_compare_layout(doc, TODAY, "T", "", window=WHOLE)
+    assert not po.faults(lay), po.faults(lay)
+    return next(p for p in lay.items if p.uid == "1")
+
+
+@pytest.mark.parametrize("place", [_on_timeline, _on_compare])
+@pytest.mark.parametrize("last", [LAST, SHORT], ids=["dates at its ends", "dates in it"])
+def test_the_number_is_never_alone_on_a_line(place: Any, last: D) -> None:
+    """Names of every length up to five of the chart's widths, on a bar with its dates at its ends
+    and on one at the chart's edge with room for neither, whose dates follow the name: wherever a
+    line ends, the last word of the name is on the number's line; nothing of the name is lost."""
+    at_the_end = 0
+    for size in range(60, 700, 7):
+        name = (LONG * 10)[:size].strip()
+        p = place(name, last)
         lines = _said(p)
-        broken += len(lines) > 1
-        joined = " ".join(lines)
-        assert joined.startswith(f"{name} 58%") or "".join(joined.split()).startswith(
-            "".join(f"{name}58%".split())
-        ), lines
+        assert bool(p.start_label) == (last == LAST), "the premise: where its dates stand"
+        assert " ".join(lines).startswith(f"{name} 58%"), lines
         (at,) = [line for line in lines if "58%" in line]
-        assert at.split("58%")[0].strip(), lines
-    assert broken or words == 1
+        assert not at.startswith("58%"), lines
+        at_the_end += len(at.split("58%")[0].split()) == 1
+    assert at_the_end, "the control: the number has drawn a word down with it"
 
 
 def test_a_name_of_one_word_wider_than_the_chart_keeps_a_letter_with_its_number() -> None:

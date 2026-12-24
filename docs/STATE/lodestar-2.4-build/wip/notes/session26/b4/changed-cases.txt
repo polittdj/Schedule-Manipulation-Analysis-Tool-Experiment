@@ -1,0 +1,103 @@
+The 102 of 857 layouts the number changes (constant on, against a437e34; off: all 857 equal). After each name: how many numbers it holds, then what else changed (before > after). No slide is gained or lost in any.
+s1-data-date-3-1: 5
+s1-data-date-3-1|chosen: 5
+s1-data-date-3-1|window: 4
+s1-data-date-3-10: 5
+s1-data-date-3-10|chosen: 5
+s1-data-date-3-10|window: 4
+s2-floor: 1
+s2-floor|chosen: 1
+s3-k-2-of-3-on-the-first-day-timeline: 1
+s3-k-2-of-3-on-the-first-day-timeline|chosen: 1
+s3-k-2-of-3-on-the-first-day-compare: 1
+s3-k-2-of-3-on-the-first-day-compare|chosen: 1
+s3-k-1-of-3-on-the-first-day-timeline: 1
+s3-k-1-of-3-on-the-first-day-timeline|chosen: 1
+s3-k-1-of-3-on-the-first-day-compare: 1
+s3-k-1-of-3-on-the-first-day-compare|chosen: 1
+s3-k-2-of-4-on-the-first-day-timeline: 1
+s3-k-2-of-4-on-the-first-day-timeline|chosen: 1
+s3-k-2-of-4-on-the-first-day-compare: 1
+s3-k-2-of-4-on-the-first-day-compare|chosen: 1
+s3-k-2-of-3-a-day-past-the-first-day-timeline: 1
+s3-k-2-of-3-a-day-past-the-first-day-timeline|chosen: 1
+s3-k-2-of-3-a-day-past-the-first-day-compare: 1
+s3-k-2-of-3-a-day-past-the-first-day-compare|chosen: 1
+s3-k-2-of-6-rounds-down-a-day-past-the-first-day-timeline: 1
+s3-k-2-of-6-rounds-down-a-day-past-the-first-day-timeline|chosen: 1
+s3-k-2-of-6-rounds-down-a-day-past-the-first-day-compare: 1
+s3-k-2-of-6-rounds-down-a-day-past-the-first-day-compare|chosen: 1
+s4-before-the-window-timeline: 1
+s4-before-the-window-timeline|chosen: 1
+s4-before-the-window-timeline|window: 1
+s4-before-the-window-compare: 1
+s4-before-the-window-compare|chosen: 1
+s4-before-the-window-compare|window: 1
+s4-inside-the-window-timeline: 1
+s4-inside-the-window-timeline|chosen: 1
+s4-inside-the-window-timeline|window: 1
+s4-inside-the-window-compare: 1
+s4-inside-the-window-compare|chosen: 1
+s4-inside-the-window-compare|window: 1
+s4-past-the-window-timeline: 1
+s4-past-the-window-timeline|chosen: 1
+s4-past-the-window-timeline|window: 1
+s4-past-the-window-compare: 1
+s4-past-the-window-compare|chosen: 1
+s4-past-the-window-compare|window: 1
+c1-shaded-pair: 3
+c1-shaded-pair|chosen: 3
+c1-shaded-pair|window: 3
+c2-change: 1
+c2-change|chosen: 1
+c2-negative: 1
+c2-negative|chosen: 1
+c2-two-day-lengths: 1
+c2-two-day-lengths|chosen: 1
+c2-show-off: 1
+c2-show-off|chosen: 1
+c2-target-unflagged: 1
+c2-target-unflagged|chosen: 1
+c2-target-255: 1
+c2-target-255|chosen: 1
+c2-target-1000: 1
+c2-target-1000|chosen: 1
+t3-ssi-timeline-window: 269
+t3-ssi-timeline-window|chosen: 269; legend rows 2 > 3
+t3-ssi-timeline-window|window: 253; legend pt 5.75 > 5.0
+c3-ssi-compare-window: 269
+c3-ssi-compare-window|chosen: 269
+c3-ssi-compare-window|window: 253
+extra|twin|ext:188743979|timeline: 8
+extra|ltf|ext:188743760|timeline: 9
+extra|ltf+ltf2|ext:188743979|compare: 8
+extra|hard2|std:Active|timeline: 8
+extra|twin|ext:188743979|timeline|window: 7
+extra|ltf|ext:188743760|timeline|window: 9
+extra|ltf+ltf2|ext:188743979|compare|window: 8
+extra|hard2|std:Active|timeline|window: 8
+extra|twin|ext:188743979|timeline|chosen|unclassified: 8
+extra|twin+ltf2+leveled|ext:188743979|timeline: 24
+extra|ltf+ltf2|ext:188743979|compare|push: 8
+extra|twin|ext:188743979|timeline|risks|window: 7; legend rows 1 > 2
+extra|twin+ltf2+leveled|ext:188743979|timeline|window: 24
+extra|ltf+ltf2|ext:188743979|compare|push|window|risks: 8
+extra|hard1+hard2|std:Active|compare: 8
+extra|tp4v1+tp4v2+tp4v3|std:Active|timeline: 6; label pt 7.8094 > 7.5727
+extra|tp1+tp2+tp5|std:Active|timeline: 3
+extra|tp4v3+tp4v4|std:Active|compare|push: 2; legend rows 1 > 2; rows 20 > 21
+extra|hard1+hard2|std:Active|compare|push|window: 8
+extra|tp4v3+tp4v4|std:Active|compare|push|window|chosen: 2; legend rows 1 > 2
+extra|tp4v1+tp4v2|std:Active|compare|push: 3; legend rows 1 > 2
+kit|operator's 18 tasks: 9
+kit|operator's 18, three months by day: 9
+kit|the long list: 10
+kit|the long list, one row: 9
+kit|several schedules: 16; legend rows 1 > 2
+kit|two weeks by day: 9
+kit|operator's pair: 9
+kit|operator's pair, three months by week: 9; label pt 10.8652 > 9.996; rows 22 > 17
+kit|operator's pair, two months by day: 9; label pt 14.0 > 11.3591; rows 16 > 15
+kit|a dressed pair: 8
+kit|the long pair: 10
+kit|the long pair, one row: 9

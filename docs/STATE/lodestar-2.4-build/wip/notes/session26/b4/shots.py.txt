@@ -1,0 +1,23 @@
+import sys; sys.path[:0]=['tests/lodestar','tests']
+import percent_kit as pk, threading, test_lodestar_hand_items as hand
+from schedule_forensics.lodestar.server import LodestarServer
+from playwright.sync_api import sync_playwright
+O='/tmp/claude-0/s/136670852619/scratchpad/b4/shots/'
+W=[(n,v) for n in ('his 18 tasks','his pair') for v in ('bright','console')]+[('several schedules and a bar by hand','bright'),('his pair, two months','bright'),('the Hard File','dark')]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for name,view in W:
+        st=pk.DECKS[name].make(); page=pk.DECKS[name].page
+        srv=LodestarServer(0,st,pk.TODAY); threading.Thread(target=srv.serve_forever,daemon=True).start()
+        c=b.new_context(viewport={'width':1500,'height':950},device_scale_factor=1.6,reduced_motion='reduce')
+        c.add_init_script(f"try{{localStorage.setItem('lodestar-view','{view}');sessionStorage.setItem('lodestar-tour-seen','1')}}catch(e){{}}")
+        pg=c.new_page(); pg.goto(f'http://127.0.0.1:{srv.server_port}/onepager'+("-compare" if page=="compare" else "")); pg.wait_for_function('()=>window.LSStudio&&LSStudio.state().layout'); pg.wait_for_timeout(500)
+        slug=name.replace(' ','-').replace(',','')
+        pg.screenshot(path=O+f'{slug}-{view}-on.png')
+        pg.click('#lsMenuFormat > summary'); pg.wait_for_timeout(200)
+        if name=='his 18 tasks': pg.screenshot(path=O+f'{slug}-{view}-menu.png',clip={'x':0,'y':0,'width':800,'height':500})
+        pg.click('#lsMenuFormat button:has-text("% complete")'); pg.wait_for_function("()=>LSStudio.state().undoLabel==='% complete hidden'"); pg.wait_for_timeout(600)
+        if name in('his 18 tasks','his pair'): pg.screenshot(path=O+f'{slug}-{view}-off.png')
+        print(name,view,pg.evaluate("()=>LSStudio.state().layout.label_pt"),flush=True)
+        c.close(); srv.shutdown()
+    b.close()
