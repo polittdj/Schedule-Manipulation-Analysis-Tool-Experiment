@@ -92,6 +92,7 @@ from schedule_forensics.reports.pptx import (
     LANE_DIVIDER,
     LANE_PALETTE,
     LANE_TONE,
+    LETTER_KEYS,
     MARKING_BOTTOM_UP,
     MARKING_BOX_H,
     MARKING_PT,
@@ -1084,8 +1085,8 @@ def _legend_glyph(
 ) -> None:
     """The legend glyphs both slides share — and, as the deck does, a lane swatch for any kind
     neither painter names. ``progress`` (LODESTAR 2.5) is the activity box in the first lane hue
-    with its left 6 pt in that hue's tone; ``slack`` the run's own bold ``DS`` at the legend's
-    size ``pt``, in the neutral ink."""
+    with its left 6 pt in that hue's tone; ``slack`` and ``percent`` their own bold letters
+    (:data:`~.pptx.LETTER_KEYS`) at the legend's size ``pt``, in the neutral ink."""
     if kind == "done":
         pg.shape(x + 2, cy - 3, 6, 6, _DONE, prst="ellipse", name="Legend: complete")
         vx, vy = x + 4.64, cy + 1.26
@@ -1111,19 +1112,9 @@ def _legend_glyph(
         pg.dotted([(x + w, x + 10 - w)], cy, name="Legend: work stopped")
         for at in (x, x + 10 - w):
             pg.shape(at, cy - 2.5, w, 5, _SYMBOL, prst="roundRect", name="Legend: work stopped")
-    elif kind == "slack":
-        pg.text(
-            x,
-            cy - 3.5,
-            10,
-            7,
-            ["DS"],
-            pt,
-            _MUTED,
-            bold=True,
-            align="ctr",
-            name="Legend: driving slack",
-        )
+    elif kind in LETTER_KEYS:
+        key, name = LETTER_KEYS[kind]
+        pg.text(x, cy - 3.5, 10, 7, [key], pt, _MUTED, bold=True, align="ctr", name=name)
     elif kind.startswith("risk-"):
         # the page's ``triangle(e.x + 5, cy, 3.6)``: apex up, in the probability colour
         hh = _LEGEND_RISK_H

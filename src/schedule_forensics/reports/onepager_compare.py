@@ -100,6 +100,7 @@ from schedule_forensics.reports.onepager import (
     MON_Y1,
     MONO_CHAR_W,
     MS_F,
+    PERCENT_LEGEND,
     PROGRESS_LEGEND,
     RISK_LEGEND,
     RISK_PROBS,
@@ -163,6 +164,7 @@ from schedule_forensics.reports.onepager import (
     overlaps,
     pager_trial,
     paginate,
+    percent_text,
     place_label,
     place_legend,
     place_runs,
@@ -193,6 +195,7 @@ from schedule_forensics.reports.onepager import (
     waterfall,
     when_drawn,
     window_text,
+    with_percent,
     words,
     worked_dates,
     wrap_lines,
@@ -1524,6 +1527,9 @@ class PlacedCompare:
     worked: list[tuple[str, str]] = field(default_factory=list)
     ghost_pieces: list[Run] | None = None
     ghost_worked: list[tuple[str, str]] = field(default_factory=list)
+    #: LODESTAR 2.10 (:data:`~.onepager.ADDED_2_10_ITEMS`): the CURRENT file's % complete, as
+    #: ``label`` writes it after the name; ``""``: none (:func:`current_number`)
+    percent_label: str = ""
 
 
 @dataclass(frozen=True)
@@ -1632,8 +1638,9 @@ def _shown_dates(r: CompareRow) -> tuple[dt.date | None, dt.date | None]:
     return start or finish, finish
 
 
-def _label_for(r: CompareRow) -> tuple[str, str, str]:
-    """``(label, delta text, badge)`` — the name and the CURRENT dates, both of them for an
+def _label_for(r: CompareRow, name: str) -> tuple[str, str, str]:
+    """``(label, delta text, badge)`` — ``name`` (the row's, with its % complete where it has one:
+    :func:`current_number`) and the CURRENT dates, both of them for an
     activity (the prior's for a removed row; :func:`~.onepager.slide_label`), and a NEW /
     REMOVED / DUPLICATE tag. The delta text — the signed calendar-day move of a moved finish, a
     start-only move spelled out — is BLANK unless :data:`LABEL_VARIANCE`: the variance is written
@@ -1641,7 +1648,7 @@ def _label_for(r: CompareRow) -> tuple[str, str, str]:
     :func:`~.onepager.place_runs` — is labelled with its name alone: the pack asks
     :func:`~.onepager.slide_label` for that.)"""
     start, finish = _shown_dates(r)
-    label = slide_label(r.name, start or finish, finish) if finish else r.name
+    label = slide_label(name, start or finish, finish) if finish else name
     delta = ""
     badge = ""
     if r.status in (SLIPPED, PULLED_IN) and r.finish_delta_days:
@@ -1738,6 +1745,18 @@ def current_shade(r: CompareRow, window: Window | None, schedule: bool) -> float
     return part if shade_shows(start, finish, part, window, r.current_pieces) else None
 
 
+def current_number(r: CompareRow, window: Window | None, schedule: bool) -> str:
+    """The % complete ``r``'s name is written with (:func:`~.onepager.percent_text`; LODESTAR 2.10,
+    R-A195-22): its CURRENT bar's, so ``""`` where the slide draws none — a REMOVED row, a
+    duplicate name's prior copy, a current bar wholly outside the date window, whose prior outline
+    would seem to have it — and for a current milestone and a CURRENT Excel list."""
+    if r.current_start is None or r.current_finish is None:
+        return ""
+    if window is not None and not overlaps(r.current_start, r.current_finish, window):
+        return ""
+    return percent_text(bool(r.current_milestone), r.current_percent, schedule)
+
+
 def slack_run(r: CompareRow, doc: CompareDoc) -> str:
     """The row's DRIVING-SLACK run on the slide (CONTRACT G34, G38), ``""`` for none: only
     between two schedules, with CURRENT's target set and "show driving slack" on, on a row with a
@@ -1788,6 +1807,7 @@ def build_compare_layout(
     lane_colours: Mapping[str, int] | None = None,
     lane_grounds: Mapping[str, str] | None = None,
     pushed: Mapping[str, tuple[str, str]] | None = None,
+    show_percent: bool = True,
 ) -> CompareLayout:
     """Place every compared row on the slide. Raises ``ValueError`` with nothing to place.
 
@@ -1822,7 +1842,10 @@ def build_compare_layout(
     ``pushed`` (LODESTAR 2.8.1, :func:`push_words`) is "Pushed by / Why": what each SLIPPED row's
     own line in its CHANGE SUMMARY box ends with, by Unique ID. ``None`` — the switch is off, or
     the comparison cannot be traced — leaves every box as it was, byte for byte; nothing else on
-    the slide reads it."""
+    the slide reads it.
+
+    ``show_percent`` (LODESTAR 2.10): the analyst's switch of the % complete, as
+    :func:`~.onepager.build_layout`'s, of the CURRENT bars (:func:`current_number`)."""
     e = _compare(
         doc,
         today,
@@ -1837,6 +1860,7 @@ def build_compare_layout(
         lane_colours,
         lane_grounds,
         pushed,
+        show_percent,
     )
     e = one_slide(e)
     # the whole list when the slide holds it; else the legend's swimlane chips give way before
@@ -1858,6 +1882,7 @@ def _compare(
     lane_colours: Mapping[str, int] | None = None,
     lane_grounds: Mapping[str, str] | None = None,
     pushed: Mapping[str, tuple[str, str]] | None = None,
+    show_percent: bool = True,
 ) -> _Engine[_Scene, CompareLayout]:
     """:func:`build_compare_layout`'s comparison made ready to lay out — its ``scene`` and
     ``draw`` (the old seam's two, byte for byte on ``scene(k, …)``) and the DECK's units
@@ -1900,6 +1925,15 @@ def _compare(
 
     # the CURRENT list is a schedule: its items carry the file's shape (:func:`current_part`)
     schedule = bool(doc.current_derived)
+
+    def part_of(r: CompareRow) -> float | None:
+        return current_part(r, schedule) if show_percent else None
+
+    def shows_part(r: CompareRow) -> bool:
+        return show_percent and current_shade(r, window, schedule) is not None
+
+    def number_of(r: CompareRow) -> str:
+        return current_number(r, window, schedule) if show_percent else ""
 
     def slacked(rows: Sequence[CompareRow]) -> bool:
         return any(slack_run(r, doc) for r in rows)
@@ -2100,11 +2134,9 @@ def _compare(
             ("removed", "REMOVED (ghost only)", -1),
             *([("done", complete_legend(doc.status_label), -1)] if doc.completion else []),
             # the CURRENT bars' finished part, decided in DAYS as ``draw`` decides each span
-            *(
-                [("progress", PROGRESS_LEGEND, -1)]
-                if any(current_shade(r, window, schedule) is not None for r in seq)
-                else []
-            ),
+            *([("progress", PROGRESS_LEGEND, -1)] if any(shows_part(r) for r in seq) else []),
+            # the % complete after a name: a CURRENT bar's, in view
+            *([("percent", PERCENT_LEGEND, -1)] if any(number_of(r) for r in seq) else []),
             *([("slack", slack_legend(doc, SUMMARY_X1), -1)] if slacked(seq) else []),
             # a stop of a CURRENT bar, in view: a prior outline has nothing over its stops
             *(
@@ -2216,10 +2248,11 @@ def _compare(
                         else (min(arrow_ends), max(arrow_ends)),
                     )
                 risk = risk_of.get(r.key)
+                named, tied = with_percent(r.name, number_of(r))
                 if risk is not None:
                     label, delta, badge = risk_label(risk), impacts.get(r.key, ""), ""
                 else:
-                    label, delta, badge = _label_for(r)
+                    label, delta, badge = _label_for(r, named)
                 # the run after the label — the delta, then the driving-slack run — and the tag
                 # are set in a monospace face on the page (ADR-0544); the label is sized glyph by
                 # glyph (ADR-0545)
@@ -2253,7 +2286,7 @@ def _compare(
                 spot: LabelSpot | None = None
                 mid_task = at is bar and opens_on_resumed_work(r.current_pieces, window)
                 if at is not None and starts is not None and ends is not None and not mid_task:
-                    name = slide_label(r.name, starts, ends, runs=True)
+                    name = slide_label(named, starts, ends, runs=True)
                     spot = place_runs(
                         name,
                         mdy(starts),
@@ -2271,6 +2304,7 @@ def _compare(
                         gap=gap,
                         shaft=shaft,
                         split=on_split,
+                        tied=tied,
                     )
                     if spot is not None:
                         label = name
@@ -2299,6 +2333,7 @@ def _compare(
                         if cur is None and own is None and was_split and was_split.pieces
                         else None,
                         inside=not (date_runs_on() and bar is not None),
+                        tied=tied,
                     )
                     if on_split is not None:
                         spot = on_split.settle(
@@ -2455,8 +2490,8 @@ def _compare(
                 risky = r.key in sc.risk_of
                 # the CURRENT bar's finished part: the legend's decision, then its x on the
                 # UNCUT current bar, held to the bar as drawn
-                part = current_part(r, schedule)
-                shows = pk.cur is not None and current_shade(r, window, schedule) is not None
+                part = part_of(r)
+                shows = pk.cur is not None and shows_part(r)
                 shaded: float | None = None
                 done: int | None = None
                 if (
@@ -2541,6 +2576,7 @@ def _compare(
                         ),
                         ghost_pieces=None if pk.was is None else pk.was.pieces,
                         ghost_worked=[] if pk.was is None else worked_dates(r.prior_pieces),
+                        percent_label=number_of(r),
                     )
                 )
             # the SWIMLANE's box on every part of it: a deck's page names it by its bare name
@@ -2685,6 +2721,7 @@ def build_compare_deck(
     lane_colours: Mapping[str, int] | None = None,
     lane_grounds: Mapping[str, str] | None = None,
     pushed: Mapping[str, tuple[str, str]] | None = None,
+    show_percent: bool = True,
 ) -> Deck:
     """THE PAGES of a comparison (LODESTAR 2.5, stage P): :func:`build_compare_layout`'s
     parameters exactly, laid out as :func:`~.onepager.build_deck` lays a list — one page first
@@ -2706,6 +2743,7 @@ def build_compare_deck(
             lane_colours,
             lane_grounds,
             pushed,
+            show_percent,
         )
     )
 
@@ -2725,6 +2763,7 @@ def compare_deck_trial(
     lane_colours: Mapping[str, int] | None = None,
     lane_grounds: Mapping[str, str] | None = None,
     pushed: Mapping[str, tuple[str, str]] | None = None,
+    show_percent: bool = True,
 ) -> Callable[[Sequence[str]], bool]:
     """``deck``'s OWN one-page trial (:func:`~.onepager.pager_trial`) — ``deck`` built by
     :func:`build_compare_deck` from these same parameters."""
@@ -2743,6 +2782,7 @@ def compare_deck_trial(
             lane_colours,
             lane_grounds,
             pushed,
+            show_percent,
         ),
         deck,
     )

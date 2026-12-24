@@ -36,7 +36,7 @@
 // MARK, its last point (`max(x0, progress_x − 1) .. progress_x`) in the bar's inside ink. Both carry
 // the bar's own class and transform origin, so they grow with it on the reveal. A Compare row's
 // driving-slack run (`slack`) follows its label's last line in the neutral ink, as text only. The
-// legend draws the `progress` and `slack` kinds as the exporters do; a swimlane's hue is its
+// legend draws the `progress`, `slack` and `percent` kinds as the exporters do; a swimlane's hue is its
 // `color` (the legend chip's) — never its index, which runs past the palette on a long deck.
 //
 // LODESTAR 2.9: a task whose work stopped arrives in finished x runs (`pieces`, `dots`, `shaded`,
@@ -213,13 +213,15 @@
   function span(s, f) { return s === f ? f : s + " → " + f; }
   // every piece's own dates, of a bar that shows a stop (LODESTAR 2.9); [] for any other
   function worked(what, runs) { return (runs || []).length ? [what + " " + runs.map(function (q) { return span(q[0], q[1]); }).join(", ")] : []; }
+  // the % complete the layout wrote after a bar's name, said whole (LODESTAR 2.10); [] with none
+  function percent(p) { return p.percent_label ? [p.percent_label + " complete in the file"] : []; }
   function tip(L, p) {
     if (p.kind === "risk") {
       var when = p.finish || p.current_finish || "";
       return p.name + " — RISK · " + when + (p.impact || p.delta ? " · " + (p.impact || p.delta) : "") + " · probability " + (p.prob || "not read");
     }
     if (p.status === undefined) {
-      return [p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish)].concat(worked("worked", p.worked)).join(" · ") +
+      return [p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish)].concat(worked("worked", p.worked), percent(p)).join(" · ") +
         (p.done ? " · complete" + (L.status_label ? " (" + L.status_label + ")" : "") : "");
     }
     var parts = [p.name];
@@ -228,7 +230,7 @@
       if (p.prior_start) parts.push("prior " + span(p.prior_start, p.prior_finish));
       if (p.current_start) parts.push("current " + span(p.current_start, p.current_finish));
     }
-    parts = parts.concat(worked("prior worked", p.ghost_worked), worked(p.ghost_worked ? "current worked" : "worked", p.worked));
+    parts = parts.concat(worked("prior worked", p.ghost_worked), worked(p.ghost_worked ? "current worked" : "worked", p.worked), percent(p));
     if (p.start_delta_days) parts.push("start " + (p.start_delta_days >= 0 ? "+" : "−") + Math.abs(p.start_delta_days) + " cal d");
     if (p.finish_delta_days) parts.push("finish " + (p.finish_delta_days >= 0 ? "+" : "−") + Math.abs(p.finish_delta_days) + " cal d");
     parts.push(p.status);
@@ -287,9 +289,10 @@
       } else if (e.kind === "split") { // the ends of two pieces and the dotted line between them
         g.appendChild(el("path", { d: stops([[e.x + 2.8, e.x + 7.2]], cy), class: "lss-stop" }));
         g.appendChild(el("path", { d: boxes([[e.x, e.x + 2.8], [e.x + 7.2, e.x + 10]], cy - 2.5, 5), class: "lss-legend-sym" }));
-      } else if (e.kind === "slack") {
-        // the run's own two letters, centred in the symbol's 10 x 7 cell at the legend's size
-        g.appendChild(el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds", "font-size": L.legend_pt }, "DS"));
+      } else if (e.kind === "slack" || e.kind === "percent") {
+        // the slack run's own two letters, or the bare % of a name's % complete (LODESTAR 2.10),
+        // centred in the symbol's 10 x 7 cell at the legend's size
+        g.appendChild(el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds", "font-size": L.legend_pt }, e.kind === "slack" ? "DS" : "%"));
       }
       else if (e.kind.indexOf("risk-") === 0) g.appendChild(el("polygon", { points: triangle(e.x + 5, cy, 3.6), class: "lss-legend-risk is-" + e.kind }));
       else if (e.kind === "link") {

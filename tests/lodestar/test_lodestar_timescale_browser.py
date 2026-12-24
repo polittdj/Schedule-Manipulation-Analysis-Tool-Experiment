@@ -16,7 +16,7 @@ from __future__ import annotations
 import socketserver
 import threading
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from typing import Any
 
 import pytest
@@ -26,7 +26,7 @@ from test_lodestar_page_space_browser import _FACES, _LOAD_FACES, _PAINT, SVG, _
 
 from reports import page_space_painters as painters
 from reports import timescale_oracle as cal
-from schedule_forensics.lodestar.server import LodestarServer
+from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from web.browser_chrome import chrome_kwargs
 
 VIEWS = ("dark", "bright", "contrast", "console")
@@ -45,12 +45,23 @@ def browser() -> Iterator[Any]:
     pw.stop()
 
 
-@contextmanager
 def _open(
     browser: Any, name: str, *, view: str = "bright", patch: tuple[str, str, str] | None = None
+) -> AbstractContextManager[tuple[Any, list[dict[str, Any]]]]:
+    """:func:`served` for one deck of the kit."""
+    return served(browser, kit.built(name)[0], kit.DECKS[name][0], view=view, patch=patch)
+
+
+@contextmanager
+def served(
+    browser: Any,
+    st: LodestarState,
+    which: str,
+    *,
+    view: str = "bright",
+    patch: tuple[str, str, str] | None = None,
 ) -> Iterator[tuple[Any, list[dict[str, Any]]]]:
-    """``(the page, every slide's layout as the page was handed it)`` for one deck of the kit."""
-    st, _plain, _deck = kit.built(name)
+    """``(the page, every slide's layout as the page was handed it)`` of a session's ``which``."""
     srv = LodestarServer(0, st, kit.TODAY)
     if patch is not None:
         asset, old, new = patch
@@ -67,7 +78,7 @@ def _open(
     page = ctx.new_page()
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    path = "/onepager" if kit.DECKS[name][0] == "timeline" else "/onepager-compare"
+    path = "/onepager" if which == "timeline" else "/onepager-compare"
     try:
         page.goto(f"http://127.0.0.1:{srv.server_port}{path}")
         page.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")

@@ -237,7 +237,7 @@ PAGE = r"""(sel) => {
     items: [...svg.querySelectorAll('.lss-item:not(.is-risk)')].map(g => {
       const s = g.querySelector('.lss-shape:not(.lss-done-span)'), b = s && s.getBBox();
       return {lines: [...g.querySelectorAll('.lss-label')].map(t => t.firstChild.data),
-        start: one(g, '.lss-date-start'), finish: one(g, '.lss-date-finish'),
+        start: one(g, '.lss-start-date'), finish: one(g, '.lss-finish-date'),
         bar: b ? [b.x, b.x + b.width] : null, hover: one(g, 'title')};
     })};
 }"""

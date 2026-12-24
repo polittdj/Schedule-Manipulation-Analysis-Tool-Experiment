@@ -108,6 +108,7 @@ from typing import Any, Protocol, TypeVar
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
     ON_SLIDE_REASON,
+    PERCENT_KEY,
     SUB_EXPORT_F,
     TITLE_EXPORT_F,
     Band,
@@ -1859,8 +1860,12 @@ def _finished_part(
             )
 
 
-#: The legend's slack glyph: the run's own two letters, and its constant name (no task's name).
-_SLACK_GLYPH, _SLACK_GLYPH_NAME = "DS", "Legend: driving slack"
+#: The legend's keys that are letters, each with its constant name (no task's name), by the entry's
+#: kind: the slack run's own two and, since LODESTAR 2.10, the bare ``%`` of the % complete.
+LETTER_KEYS: dict[str, tuple[str, str]] = {
+    "slack": ("DS", "Legend: driving slack"),
+    "percent": (PERCENT_KEY, "Legend: % complete"),
+}
 #: ... and its split bar (LODESTAR 2.9): each of the two pieces' width in the 10-pt cell.
 SPLIT_GLYPH_W, _SPLIT_GLYPH_NAME = 2.8, "Legend: work stopped"
 
@@ -2112,19 +2117,9 @@ def _timeline_slide(
             _progress_legend(s, e.x, cy, e.label)
         elif e.kind == "split":
             _split_legend(s, e.x, cy)
-        elif e.kind == "slack":
-            s.text(
-                e.x,
-                cy - 3.5,
-                10,
-                7,
-                [_SLACK_GLYPH],
-                lp,
-                _MUTED,
-                bold=True,
-                align="ctr",
-                name=_SLACK_GLYPH_NAME,
-            )
+        elif e.kind in LETTER_KEYS:
+            key, name = LETTER_KEYS[e.kind]
+            s.text(e.x, cy - 3.5, 10, 7, [key], lp, _MUTED, bold=True, align="ctr", name=name)
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
@@ -2477,19 +2472,9 @@ def _compare_slide(
             _progress_legend(s, e.x, cy, e.label)
         elif e.kind == "split":
             _split_legend(s, e.x, cy)
-        elif e.kind == "slack":
-            s.text(
-                e.x,
-                cy - 3.5,
-                10,
-                7,
-                [_SLACK_GLYPH],
-                lp,
-                _MUTED,
-                bold=True,
-                align="ctr",
-                name=_SLACK_GLYPH_NAME,
-            )
+        elif e.kind in LETTER_KEYS:
+            key, name = LETTER_KEYS[e.kind]
+            s.text(e.x, cy - 3.5, 10, 7, [key], lp, _MUTED, bold=True, align="ctr", name=name)
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
