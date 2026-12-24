@@ -1,0 +1,99 @@
+"""python drive.py TREE JOB OUTPREFIX [VIEW]  -> OUTPREFIX-<n>.png per slide, OUTPREFIX.json (deck)"""
+import sys,os,re,json,gzip
+from pathlib import Path
+S=Path('/tmp/claude-0/s/136670852619/scratchpad')
+tree,job,out=sys.argv[1:4]; out=os.path.abspath(out); view=sys.argv[4] if len(sys.argv)>4 else 'bright'
+T=S/({'base':'base'}.get(tree) or 'pictures/'+tree); os.chdir(T); sys.path[:0]=[str(T/'src'),str(T/'tests/lodestar'),str(T/'tests')]
+import schedule_forensics; assert schedule_forensics.__file__.startswith(str(T)),schedule_forensics.__file__
+from schedule_page import Server
+from schedule_forensics.reports import schedule_read as sr, onepager as op
+print(job,tree,'LABEL_F',op.LABEL_F)
+G=T/'tests/fixtures/golden'
+UIDS=[6997,6533,6532,6534,6535,6530,6531,5542,5541,5540,5543,6998,5571,5738,5739,6446,6528,5570]
+LANE={12:'Design',11:'Design',13:'Design',14:'Electrical',18:'Electrical',19:'Electrical',21:'Electrical',15:'Mechanical',16:'Mechanical',17:'Interior fit-out',22:'Interior fit-out',23:'Interior fit-out',24:'Commissioning',25:'Commissioning',26:'Closeout'}
+COL={'Design':'Blue','Electrical':'Purple','Mechanical':'Orange','Interior fit-out':'Gold','Commissioning':'Teal','Closeout':'Steel'}
+MIX={'Electrical':'White','Mechanical':'White','Interior fit-out':'Grey','Commissioning':'Grey'}
+def ext(fid,v): return f'<ExtendedAttribute><FieldID>{fid}</FieldID><Value>{v}</Value></ExtendedAttribute>'
+def ops(rel):
+    s=gzip.decompress((G/rel).read_bytes()).decode('utf-8')
+    d=('<ExtendedAttribute><FieldID>188743740</FieldID><FieldName>Text4</FieldName></ExtendedAttribute>'
+       '<ExtendedAttribute><FieldID>188743974</FieldID><FieldName>Flag13</FieldName></ExtendedAttribute>')
+    assert '188743740' not in s and '188743974' not in s
+    s=s.replace('</ExtendedAttributes>',d+'</ExtendedAttributes>',1)
+    seen=[]
+    def f(m):
+        uid=int(re.search(r'<UID>(\d+)</UID>',m.group(0)).group(1))
+        if uid not in UIDS: return m.group(0)
+        seen.append(uid)
+        add=ext(188743740,'TEST')+ext(188743974,1)
+        t=m.group(0); i=t.rfind('</ExtendedAttribute>')
+        if i>0: i+=len('</ExtendedAttribute>'); return t[:i]+add+t[i:]
+        i=t.find('<Baseline>'); i=i if i>0 else t.rfind('</Task>'); return t[:i]+add+t[i:]
+    s=re.sub(r'<Task>.*?</Task>',f,s,flags=re.S)
+    print(rel,'marked',len(seen),'missing',sorted(set(UIDS)-set(seen)))
+    return s.encode()
+def tp4(v):
+    s=(T/f'tests/fixtures/test_projects/TP4_DataCenter_v{v}.xml').read_text()
+    s=s.replace('  <Calendars>','  <ExtendedAttributes><ExtendedAttribute><FieldID>188743740</FieldID><FieldName>Text4</FieldName></ExtendedAttribute></ExtendedAttributes>\n  <Calendars>',1)
+    def f(m):
+        ln=LANE.get(int(re.search(r'<UID>(\d+)</UID>',m.group(0)).group(1)))
+        return m.group(0) if not ln else m.group(0).replace('</Task>',ext(188743740,ln)+'</Task>')
+    return re.sub(r'<Task>.*?</Task>',f,s,flags=re.S).encode()
+def key(xml,test):
+    return next(f.key for f in sr.read_mspdi(xml,'x').fields if test(f))
+s=Server.start(); page='onepager'
+if job=='a':
+    x=ops('ssi_uid152/Large_Test_File.mspdi.xml.gz'); s.drop('Large_Test_File.xml',x)
+    s.press('/onepager/mapping',{'lane':key(x,lambda f:'Text4' in f.label),'include':key(x,lambda f:'Flag13' in f.label)})
+elif job=='tp4':
+    x=tp4(4); s.drop('TP4_DataCenter_v4.xml',x); s.press('/onepager/mapping',{'lane':key(x,lambda f:'Text4' in f.label),'include':'std:Active'})
+elif job=='ltf2':
+    x=gzip.decompress((G/'fuse_ltf/Large_Test_File2.mspdi.xml.gz').read_bytes()); s.drop('Large_Test_File2.xml',x)
+    s.press('/onepager/mapping',{'lane':key(x,lambda f:f.alias=='Event'),'include':key(x,lambda f:'Handoff' in (f.alias or ''))})
+elif job in('b','b2'):
+    x=tp4(4); MIX.update({'Closeout':'White'} if job=='b2' else {}); s.drop('TP4_DataCenter_v4.xml',x)
+    s.press('/onepager/mapping',{'lane':key(x,lambda f:'Text4' in f.label),'include':'std:Active'})
+    for what,tab,fld in(('colours',COL,'colour'),('grounds',MIX,'ground')):
+        b={'action':'apply'}
+        for i,(l,c) in enumerate(tab.items(),1): b[f'lane{i}'],b[f'{fld}{i}']=l,c
+        s.press('/onepager/'+what,b)
+elif job in('c','plng'):
+    x=gzip.decompress((G/'fuse_ltf/Large_Test_File.mspdi.xml.gz').read_bytes()); s.drop('Large_Test_File.xml',x)
+    flag={'c':'Honeycutt','plng':'Plng Pkg'}[job]
+    s.press('/onepager/mapping',{'lane':key(x,lambda f:f.alias=='Event'),'include':key(x,lambda f:flag in (f.alias or ''))})
+elif job=='d':
+    page='onepager-compare'
+    for rel,slot,n in(('ssi_uid152/Large_Test_File','prior','Large_Test_File.xml'),('fuse_ltf/Large_Test_File2','current','Large_Test_File2.xml')):
+        x=ops(rel+'.mspdi.xml.gz'); s.drop(n,x,slot)
+        s.press('/onepager-compare/mapping',{'slot':slot,'lane':key(x,lambda f:'Text4' in f.label),'include':key(x,lambda f:'Flag13' in f.label)})
+if os.environ.get('WIN'):
+    w=os.environ['WIN'].split(','); s.press('/'+page+'/window',{'action':'apply','start':w[0],'end':w[1]})
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    br=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    pg=br.new_page(viewport={'width':1600,'height':1100},device_scale_factor=float(os.environ.get('SCALE','2')),reduced_motion='reduce'); pg.on('console',lambda m:print('JS',m.text)); pg.on('pageerror',lambda e:print('ERR',e))
+    pg.goto(f'http://127.0.0.1:{s.port}/{page}',wait_until='load')
+    from lodestar_probe import request
+    got=json.loads(request(s.port,'GET','/api/state?page='+('compare' if 'compare' in page else 'timeline'),timeout=60).body)
+    data=got.get('state',got); assert 'pages' in data, sorted(data)
+
+
+
+    pages=data.get('pages') or [data['layout']]
+    json.dump(pages,open(out+'.json','w'))
+    pg.evaluate("""v=>{document.documentElement.setAttribute('data-theme',v);
+      const h=document.createElement('div');h.id='shot';h.style.cssText='position:fixed;left:0;top:0;width:1440px;height:810px;z-index:99999;background:var(--bg-panel)';document.body.appendChild(h);}""",view)
+    for n,L in enumerate(pages,1):
+        pg.evaluate("L=>{window.LSSlide.paint(document.getElementById('shot'),L,{})}",L)
+        pg.evaluate("document.fonts.ready"); pg.wait_for_timeout(500)
+        got=pg.evaluate('''()=>{const s=document.querySelector('#shot svg'),box=e=>{const b=e.getBBox();return [b.x,b.y,b.x+b.width,b.y+b.height]};
+          return {body:['.lss-lane','.lss-shafts','.lss-items','.lss-summary','.lss-legend'].map(q=>[...s.querySelectorAll(q)].map(e=>e.outerHTML).join('')),
+           rows:[...s.querySelectorAll('.lss-year-label,.lss-month-label,.lss-tier-label')].map(e=>[e.parentNode.dataset.unit||e.getAttribute('class'),e.textContent,box(e),getComputedStyle(e).fontSize,getComputedStyle(e).fontWeight]),
+           lines:[...s.querySelectorAll('.lss-tier-line')].map(l=>['x1','y1','y2'].map(a=>+l.getAttribute(a))),
+           rules:[...s.querySelectorAll('.lss-tier-rule')].map(l=>['x1','x2','y1','y2'].map(a=>+l.getAttribute(a))),
+           mark:(p=>p?box(p):null)(s.querySelector('.lss-dd polygon'))}}''')
+        json.dump(got,open(f'{out}-{n}.svg.json','w'))
+        pg.locator('#shot').screenshot(path=f'{out}-{n}.png')
+        print(n,L['t0'],L['t1'],'x',L['x0'],L['x1'],'today',L['today_iso'],L['today_x'],'notes',[x for x in L['notes'] if 'imeline' in x],[(t['unit'],t['form'],t['pt']) for t in L.get('tiers',[])],'items',len(L['items']),'rows',sum(l['rows'] for l in L['lanes']),'label_pt',L['label_pt'],'row_h',round(L['row_h'],2),'split',sum(1 for i in L['items'] if i.get('pieces')))
+    br.close()
+os._exit(0)

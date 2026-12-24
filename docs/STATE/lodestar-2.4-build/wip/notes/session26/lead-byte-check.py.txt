@@ -1,0 +1,222 @@
+"""The byte check of 2.10.0 (plan steps 0 and 5, R-A195-10). It must be able to refute: with no timescale chosen, a later tree equals 2.9.0
+byte for byte under ONE fixed program name. No put-back helper: what differs is named, never hidden.
+  python bc.py TREE OUT SHARD N [plant]    one shard of N, to the file OUT (use PREFIX + SHARD + ".json"); "plant" = one fault in memory (a paler name column in the exports)
+  python bc.py diff OLD NEW N [ALLOW]      OLD and NEW are prefixes; ALLOW = a regex of cell names that may differ (they are listed, not counted); exit 1 on any other difference;
+                                           N written K/N compares the one shard K
+Legs. exports + layout: all deck cases, every 3rd again "|chosen" (colours, backgrounds, a hand item), those with risks and every 9th again "|window". extras: what the
+population lacks (several schedules, split tasks, windows on them, risks in a window, "Pushed by" on), on LodestarState, the exports through the program's own HTTP door.
+page: /api/state and the whole page of BOTH pages from a real server holding a LodestarState. paint: the tree's lodestar_slide.js in Chromium, each slide's SVG outerHTML.
+Cells are PARTS that together are the whole (each split is put together again and compared), so a difference has a name: layout.<key>, record.<key>, pptx/<member>,
+state.<page>.<key>, state.<page>.bar.<menu or pane>, html.<page>.<piece>, svg.<page>.<slide>. "static/<file>" says which page files changed: a note, never a failure.
+Removed by name: the port (127.0.0.1:PORT) and the program's version (VERSION is set before anything reads it). The page carries no token and no time of day; today is fixed."""
+import collections, dataclasses, datetime as dt, functools, gzip, hashlib, http.client, io, json, re, sys, threading, time, zipfile
+from pathlib import Path
+
+VERSION = "2.9.0"; GEN = f"LODESTAR {VERSION}"; PAGES = {"timeline": "/onepager", "compare": "/onepager-compare"}; MB = 20 << 20
+
+
+def diff(old, new, which, allow=""):
+    one, _, of = which.rpartition("/"); n = int(of)
+    def load(prefix):
+        cells, texts = {}, {}
+        for i in [int(one)] if one else range(n):
+            got = json.loads(gzip.decompress(Path(f"{prefix}{i}.json").read_bytes())); assert got["shard"] == [i, n], (prefix, i, got["shard"])
+            assert not cells.keys() & got["cells"].keys(); cells |= got["cells"]; texts |= got["texts"]
+        return cells, texts
+    (a, ta), (b, tb) = load(old), load(new); bad, ok = collections.defaultdict(list), collections.defaultdict(list)
+    for case in sorted(a.keys() | b.keys()):
+        if case not in a or case not in b: bad["CASE only in " + ("NEW" if case in b else "OLD")].append((case, None, None)); continue
+        for cell in sorted(a[case].keys() | b[case].keys()):
+            u, v = a[case].get(cell), b[case].get(cell)
+            if u != v: (ok if case == "static" or (allow and re.fullmatch(allow, cell)) else bad)[cell].append((case, u, v))
+    kinds = collections.Counter(re.split(r"[./]", c)[0] for d in a.values() for c in d); said = sum(str(v).startswith("said:") for d in a.values() for v in d.values())
+    print(f"cases {len(a)} against {len(b)}; cells {sum(map(len, a.values()))} ({dict(kinds)}); sentences in place of a file {said}")
+    for head, group in (("differs, allowed or a note", ok), ("DIFFERS", bad)):
+        for cell, hits in sorted(group.items(), key=lambda kv: -len(kv[1]))[:60]:
+            case, u, v = hits[0]; print(f"{head}: {cell} in {len(hits)} case(s), first {case}" + (" (only in NEW)" if u is None and v else " (only in OLD)" if v is None and u else ""))
+            x, y = ta.get(u), tb.get(v)
+            if x is not None and y is not None:
+                at = next((i for i, (p, q) in enumerate(zip(x, y)) if p != q), min(len(x), len(y))); print(f"    old …{x[max(0, at - 50):at + 90]!r}\n    new …{y[max(0, at - 50):at + 90]!r}")
+            elif str(u).startswith("said:") or str(v).startswith("said:"): print(f"    old {u}\n    new {v}")
+    print("RESULT:", f"{sum(map(len, bad.values()))} cell(s) DIFFER under {len(bad)} name(s)" if bad else "EQUAL"); return bool(bad)
+
+
+if sys.argv[1] == "diff": sys.exit(diff(sys.argv[2], sys.argv[3], sys.argv[4], *sys.argv[5:6]))
+TREE, OUT, K, N = str(Path(sys.argv[1]).resolve()), sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); PLANT = sys.argv[5:] == ["plant"]
+sys.dont_write_bytecode = True  # the tree under test is read, never written
+sys.path[:0] = [f"{TREE}/src", f"{TREE}/tests", f"{TREE}/tests/lodestar"]
+import schedule_forensics; assert schedule_forensics.__file__.startswith(TREE + "/")
+from schedule_forensics.web import lodestar_shell; lodestar_shell.VERSION = VERSION  # before any module takes it by name
+from reports import deck_population as pop
+from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from schedule_forensics.reports import onepager as op, onepager_compare as oc, pdf, pptx, schedule_read as sr, session_payload as sp
+from schedule_forensics.reports.xlsx import render_xlsx
+from schedule_forensics.web import lodestar_actions as la, lodestar_schedule as ls, onepager as pt, onepager_actions as oa, onepager_compare as pc
+from playwright.sync_api import sync_playwright
+
+if PLANT: pptx.NAME_TINT = pdf.NAME_TINT = .29
+TEXTS, CELLS, SPENT = {}, {}, collections.Counter()
+
+
+def sha(b): return hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()[:24]
+def raw(v): return json.dumps(v, ensure_ascii=False)
+def text(o, cell, s): o[cell] = sha(s); TEXTS[o[cell]] = s
+
+
+def blob(o, name, b):
+    if isinstance(b, str): o[name] = "said: " + b; return
+    o[name] = sha(b)
+    if b[:2] == b"PK": o.update({f"{name}/{m}": sha(z.read(m)) for z in [zipfile.ZipFile(io.BytesIO(b))] for m in z.namelist()})
+
+
+def keyed(o, name, objs):  # the keys in their order, then each key's value: together the whole JSON
+    o[name + ":keys"] = sha(raw([list(x) for x in objs])); o.update({f"{name}.{k}": sha(raw([x.get(k, "absent") for x in objs])) for k in dict.fromkeys(k for x in objs for k in x)})
+
+
+def drawn(o, st, page, today, made):  # the record and the layout; the exports are the callers'
+    try: rec = sp.build_payload(st, page, program=GEN, today=st.onepager_today); o["record"] = sha(sp.payload_bytes(rec)); keyed(o, "record", list(rec.values()))  # {ROOT: the record}
+    except Exception as e: o["record"] = "said: " + repr(e)[:160]
+    deck = (pt.onepager_deck if page == "timeline" else pc.onepager_compare_deck)(st, today, made); js = op.layout_json if page == "timeline" else oc.compare_layout_json
+    if deck is None: o["layout"] = "said: no slide"
+    else: keyed(o, "layout", [js(p) for p in deck.pages])
+    return deck
+
+
+def exports(st, page, today):  # as session 24's check: the shared actions, called with one fixed program name
+    t0 = time.time(); o = {}; pre = "onepager" if page == "timeline" else "compare"
+    for kind in ("pptx", "pdf"): got = getattr(oa, f"{pre}_{kind}")(st, today, "CUI", GEN, today); blob(o, kind, got if isinstance(got, str) else got.content)
+    book = getattr(oa, f"{pre}_workbook")(st, today, today, GEN); blob(o, "xlsx", book if isinstance(book, str) else render_xlsx(book))
+    deck = drawn(o, st, page, today, today); SPENT["exports"] += time.time() - t0; return o, deck
+
+
+# ── the page and the painted slide ──
+SRV = LodestarServer(0, LodestarState(), dt.date(2026, 6, 1)); threading.Thread(target=SRV.serve_forever, kwargs={"poll_interval": .05}, daemon=True).start()
+MESSAGES = [f.name for f in dataclasses.fields(LodestarState) if f.name.endswith(("_msg", "_is_error"))]
+
+
+def get(path):
+    con = http.client.HTTPConnection("127.0.0.1", SRV.server_port, timeout=120); con.request("GET", path); r = con.getresponse(); body = r.read(); con.close()
+    assert r.status in (200, 422), (path, r.status, body[:200]); return r.status, body
+
+
+def said(path): return get(path)[1].decode().replace(f"127.0.0.1:{SRV.server_port}", "127.0.0.1:PORT")
+
+
+def cut(o, name, s, marks):  # split s before every mark; the pieces, in order, are s
+    at = [m for m in re.finditer(marks, s)]; ends = [m.start() for m in at] + [len(s)]; assert len({m[1] for m in at}) == len(at)
+    text(o, name + ".head", s[:ends[0]]); o[name + ":order"] = sha(raw([m[1] for m in at]))
+    for m, end in zip(at, ends[1:]): text(o, f"{name}.{m[1]}", s[m.start():end])
+
+
+def regions(o, name, r):
+    text(o, name + ".main", r["main"]); text(o, name + ".rail", r["rail"]); cut(o, name + ".bar", r["bar"], r"(?:<details class=ls-menu id=|<div class=ls-pane id=)(\w+)")
+
+
+def pages(o, st, today, browser):
+    t0 = time.time(); SRV.state, SRV.today = st, today; one_shot = {m: getattr(st, m) for m in MESSAGES}; slides = {}
+    def again():  # a reading takes the one-shot sentence: each reading of the check gets it
+        for m, v in one_shot.items(): setattr(st, m, v)
+    for page, path in PAGES.items():
+        again(); body = said(f"/api/state?page={page}"); s = json.loads(body); assert raw(s) == body; slides[page] = s
+        o[f"state.{page}:keys"] = sha(raw(list(s)))
+        for k, v in s.items(): regions(o, f"state.{page}", v) if k == "regions" else text(o, f"state.{page}.{k}", raw(v))
+        o[f"state.{page}.regions:keys"] = sha(raw(list(s["regions"])))
+        again(); page_html = said(path); assert s["regions"]["bar"] in page_html
+        cut(o, f"html.{page}", page_html, r"<(?:div class=ls-bar|main class=ls-main|aside class=ls-rail|script type=\"application/json\") id=(\w+)")
+    SPENT["page"] += time.time() - t0; t0 = time.time()
+    for page, s in slides.items():
+        if not s["layout"]: continue
+        tab = browser.new_page(viewport={"width": 1440, "height": 900}); tab.route("**/lodestar_studio.js", lambda r: r.abort()); again()
+        tab.goto(f"http://127.0.0.1:{SRV.server_port}{PAGES[page]}")
+        svgs = tab.evaluate("""async ([layouts, linkable]) => { await Promise.all([...document.fonts].map(f => f.load())); await document.fonts.ready; const out = [];
+            for (const L of layouts) { const host = document.createElement("div"); host.style.cssText = "position:absolute;left:0;top:0;width:960px;height:540px"; document.body.appendChild(host);
+              LSSlide.paint(host, L, {linkable}); await document.fonts.ready; await new Promise(r => setTimeout(r, 0)); out.push(host.querySelector("svg").outerHTML); host.remove(); } return out; }""",
+            [s["pages"] or [s["layout"]], {x["key"]: x["label"] for x in s["linkable"]}]); tab.close()
+        for i, svg in enumerate(svgs): assert len(svg) > 2000; text(o, f"svg.{page}.{i + 1}", svg)
+    again(); SPENT["paint"] += time.time() - t0
+
+
+def lodestar(st):  # a population's session as LODESTAR's own
+    out = LodestarState()
+    for f in dataclasses.fields(LodestarState):
+        if f.name.startswith("onepager") and f.name != "onepager_cache" and hasattr(st, f.name): setattr(out, f.name, getattr(st, f.name))
+    return out
+
+
+# ── the extras: committed, non-CUI schedules through the program's own actions ──
+FIX = Path(TREE) / "tests/fixtures"; UCP, HANDOFF, HARD, TP = (("ext:188744016", "ext:188743979"), ("ext:188744016", "ext:188743760"), ("std:Critical", "std:Active"), ("std:Outline Level", "std:Active"))
+FILES = {"twin": "ssi_uid152/Large_Test_File", "ltf": "fuse_ltf/Large_Test_File", "ltf2": "fuse_ltf/Large_Test_File2", "leveled": "ssi_uid152_leveled/Large_Test_File_Leveled",
+         "hard": "fuse_hardfile/Hard_File", "hard1": "fuse_hardfile/Hard_File_updated", "hard2": "fuse_hardfile/Hard_File_updated2"}
+TPS = {"tp1": "TP1_Library_Progressed", "tp2": "TP2_Bridge_4x10_Calendar", "tp5": "TP5_LongSpan_Synthetic", **{f"tp4v{i}": f"TP4_DataCenter_v{i}" for i in range(1, 6)}}
+
+
+@functools.cache
+def read(name):
+    b = gzip.decompress((FIX / f"golden/{FILES[name]}.mspdi.xml.gz").read_bytes()) if name in FILES else (FIX / f"test_projects/{TPS[name]}.xml").read_bytes()
+    return sr.read_mspdi(b, f"{name}.xml"), ls.digest(b)
+
+
+def act(st, verb, page, **p):
+    got = la.perform(st, st.history, verb, {"page": page, **p}, max_bytes=MB); assert got.label or (verb == "mapping" and not got.toast), (verb, p, got.toast)  # CURRENT may have taken PRIOR's fields
+
+
+def extra(names, fields, page, window=False, push=False, chosen=False, risks=False, unclassified=False):
+    st = LodestarState(); lane, include = fields
+    for i, name in enumerate(names):
+        slot = {"slot": ("prior", "current")[i]} if page == "compare" else {"add": "1"} if i else {}
+        got = la.perform(st, st.history, "upload", {"page": page, "kind": "list", **slot}, max_bytes=MB, upload=(f"{name}.xml", b""), schedule=read(name)); assert got.label, got.toast
+        if page == "compare" or not i: act(st, "mapping", page, lane=lane, include=include, **{k: v for k, v in slot.items() if k == "slot"})
+    if push: act(st, "push", page, push="on")
+    seam = pt.onepager_deck if page == "timeline" else pc.onepager_compare_deck; deck = seam(st, dt.date(2026, 6, 1), dt.date(2026, 6, 1)); lay = deck.pages[0]
+    if risks:
+        when = dt.date.fromisoformat(lay.t0) + (dt.date.fromisoformat(lay.t1) - dt.date.fromisoformat(lay.t0)) / 2; rows = [(lay.lanes[0].name, f"Risk {j}", 20 * j, ("High", "Low")[j % 2], when + dt.timedelta(days=9 * j)) for j in (1, 2, 3)]
+        oa.load_risks(st, "onepager" if page == "timeline" else "compare", "risks.xlsx", pop.pop._risk_workbook(rows), max_bytes=MB); assert st.onepager_risks
+    if window: narrowed(st, page, deck)
+    if chosen: choose(st, page, deck, 0, dt.date(2026, 6, 1))
+    if unclassified: act(st, "marking", page, marking="unclassified")
+    return st
+
+
+def narrowed(st, page, deck):  # the slide's middle, cut inside a month at both ends
+    a, b = (dt.date.fromisoformat(str(d)) for d in (deck.pages[0].t0, deck.pages[0].t1)); q = (b - a) / 4
+    (oa.set_window if page == "timeline" else oa.set_compare_window)(st, (a + q).isoformat(), (b - q).isoformat(), "apply"); assert (st.onepager_window if page == "timeline" else st.onepager_compare_window)
+
+
+def choose(st, page, deck, i, today):  # session 24's: White over White, and the last White or Grey in turn
+    L = deck.pages[0].lanes; first, last = op.colour_key(L[0].name), op.colour_key(L[-1].name)
+    st.onepager_lane_colours = tuple(sorted({first: 6, last: 4}.items()))
+    st.onepager_lane_grounds = tuple(sorted({first: "White", **({op.colour_key(L[1].name): "White"} if len(L) > 1 else {}), last: "Grey" if i % 2 else "White"}.items()))
+    if page == "timeline": st.onepager_manual = (sp.hand_item("m1", L[0].name, "By hand", "task", today, today + dt.timedelta(days=30)),)
+
+
+EXTRAS = [(("twin",), UCP, "timeline", {}), (("ltf",), HANDOFF, "timeline", {}), (("ltf", "ltf2"), UCP, "compare", {}), (("hard2",), HARD, "timeline", {}),
+          (("twin",), UCP, "timeline", {"window": 1}), (("ltf",), HANDOFF, "timeline", {"window": 1}), (("ltf", "ltf2"), UCP, "compare", {"window": 1}), (("hard2",), HARD, "timeline", {"window": 1}),
+          (("twin",), UCP, "timeline", {"chosen": 1, "unclassified": 1}), (("twin", "ltf2", "leveled"), UCP, "timeline", {}), (("ltf", "ltf2"), UCP, "compare", {"push": 1}), (("hard",), HARD, "timeline", {}),
+          (("twin",), UCP, "timeline", {"risks": 1, "window": 1}), (("twin", "ltf2", "leveled"), UCP, "timeline", {"window": 1}), (("ltf", "ltf2"), UCP, "compare", {"push": 1, "window": 1, "risks": 1}), (("hard1", "hard2"), HARD, "compare", {}),
+          (("tp4v1", "tp4v2", "tp4v3"), TP, "timeline", {}), (("tp1", "tp2", "tp5"), TP, "timeline", {}), (("tp4v3", "tp4v4"), TP, "compare", {"push": 1}), (("hard1", "hard2"), HARD, "compare", {"push": 1, "window": 1}),
+          (("tp1", "tp2", "tp5"), TP, "timeline", {"window": 1, "risks": 1}), (("tp4v3", "tp4v4"), TP, "compare", {"push": 1, "window": 1, "chosen": 1}), (("tp5",), TP, "timeline", {}), (("tp4v1", "tp4v2"), TP, "compare", {"push": 1})]
+T0 = time.time(); DECK = pop.deck_cases(); assert len(DECK) >= 761 and len({c.ident for c in DECK}) == len(DECK); tally = collections.Counter()
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    for i, c in enumerate(DECK):
+        if i % N != K: continue
+        page = "compare" if c.kind == "compare" else "timeline"; today = pop.today(c); st = pop.session(c); o, deck = exports(st, page, today); CELLS[c.ident] = o; tally["deck"] += 1
+        if c.case is None or i % 13 == 0: pages(o, lodestar(st), today, browser); tally["page"] += 1
+        if deck and i % 3 == 0:
+            st = pop.session(c); choose(st, page, deck, i, today); o, _ = exports(st, page, today); CELLS[c.ident + "|chosen"] = o; tally["chosen"] += 1
+            if i % 39 == 0: pages(o, lodestar(st), today, browser); tally["page"] += 1
+        if deck and ((c.case and c.case.risks) or i % 9 == 1):
+            st = pop.session(c); narrowed(st, page, deck); o, _ = exports(st, page, today); CELLS[c.ident + "|window"] = o; tally["window"] += 1
+            if c.case and c.case.risks and i % 2: pages(o, lodestar(st), today, browser); tally["page"] += 1
+    for j, (names, fields, page, how) in enumerate(EXTRAS):
+        if j % N != K: continue
+        t0 = time.time(); st = extra(names, fields, page, **how); o = CELLS["extra|" + "+".join(names) + "|" + fields[1] + "|" + page + "".join("|" + h for h in how)] = {}; SPENT["reading"] += time.time() - t0; t0 = time.time()
+        SRV.state, SRV.today = st, dt.date(2026, 6, 1)
+        for kind in ("pptx", "pdf", "xlsx"): code, b = get(f"/export/{kind}{PAGES[page]}"); blob(o, kind, b if code == 200 else b.decode())
+        drawn(o, st, page, dt.date(2026, 6, 1), dt.date(2026, 6, 1)); SPENT["extras"] += time.time() - t0; pages(o, st, dt.date(2026, 6, 1), browser); tally["extra"] += 1
+    browser.close()
+if K == 0: CELLS["static"] = {f"static/{n}": sha(b) for n, (b, _ct) in sorted(SRV.assets.items())}
+SRV.shutdown()
+for s in TEXTS.values(): assert str(SRV.server_port) not in s or f":{SRV.server_port}" not in s, "a port was left in"
+Path(OUT).write_bytes(gzip.compress(json.dumps({"tree": TREE, "shard": [K, N], "cells": CELLS, "texts": TEXTS}).encode(), 1))
+print(f"shard {K}/{N}: {dict(tally)}, cells {sum(map(len, CELLS.values()))}, slides painted {sum(c.startswith('svg.') for o in CELLS.values() for c in o)}, seconds {round(time.time() - T0)} {({k: round(v) for k, v in SPENT.items()})}")

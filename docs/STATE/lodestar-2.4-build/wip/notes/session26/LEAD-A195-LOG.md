@@ -16,3 +16,15 @@
 - **R-A195-8** R-A193-27 is WITHDRAWN: as written it silences a true warning (reader and attacker, both by running it). V3-1 stays a disclosed limit. V3-5 goes in first.
 - **R-A195-9** The file's `FYStartDate`, `FiscalYearStart` and `WeekStartDay` are not read: 24 of 24 readable files hold the defaults. Disclosed.
 - **R-A195-10** The byte check covers LODESTAR's own page state and the painted slide as well as the exports: session 24's script never loaded a `LodestarState` and read no script.
+- **R-A195-11** In a three-row timeline a lower row tries 6 pt, then 5.5 pt (today's smallest), before a shorter form or before it is left out. So day numbers fit 92 days on the usual chart (832 pt), and an ordinary three-month window shows days.
+- **R-A195-12** (the lead, on seeing the first pictures) The rows must be told apart at a glance: a hairline between rows across the strip (MS Project's "scale separator"), and the top row in bold ink. Three rows in one size and tone read as one
+  three-line text.
+- **R-A195-13** Words: weeks are offered as `Jan 3` and `1/3` (weeks start on Sunday, and January 3, 2027 is one). The box never says "this slide only": the setting belongs to the Timeline or to the Compare, all its slides. A limit is said for what
+  was picked and for the shortest form ("This slide covers 12 years. Months fit up to 10, written J. Quarters fit."); a shortened row is said too.
+- **R-A195-14** The top row's solid line is broken at a week's or a day's label (weeks do not nest in months). The layout hands out finished segments; no painter works one out.
+
+## Pictures and baseline (2026-12-24, 14:15 to 14:43Z)
+- Maker and an independent checker with its own calendar: every band edge, name and line on six slides right; nothing below y = 75 moved; three planted faults seen. First look of the lead: R-A195-11 to 13.
+- Byte check written and run twice on clean 2.9.0: 1,174 cases, 142,799 cells, equal; seven planted faults each named; a version line of 2.10.0 alone raises nothing. Not seen by it: `lodestar_studio.js`, the CSS, the dark views, print.
+- Second round of pictures (15:0xZ), looked at by the lead one by one: rows apart at a glance; three-month windows show days (96 days on 832 pt, 82 on this Compare's 709). The mock is kept as `pictures/mock.diff.txt`; its
+  `onepager_tiers.py` is the builder's starting point, not finished code.

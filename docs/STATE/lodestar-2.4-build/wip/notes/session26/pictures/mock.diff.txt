@@ -1,0 +1,867 @@
+diff -ruN -x __pycache__ -x '*.pyc' ../base/src/schedule_forensics/reports/onepager.py mock/src/schedule_forensics/reports/onepager.py
+--- ../base/src/schedule_forensics/reports/onepager.py	2026-12-24 08:36:40.000000000 +0000
++++ mock/src/schedule_forensics/reports/onepager.py	2026-12-24 14:24:09.461648238 +0000
+@@ -55,6 +55,7 @@
+ from functools import lru_cache
+ from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
+ 
++from schedule_forensics.reports.onepager_tiers import Axis, Tier, Timescale, boxes, chosen_tiers
+ from schedule_forensics.reports import onepager_metrics as om
+ from schedule_forensics.reports.onepager_links import (
+     HAND_KEY_RE as HAND_KEY_RE,
+@@ -3811,6 +3812,8 @@
+     #: LODESTAR 2.9 (:data:`ADDED_2_9_SLIDE`) — ``(lane position, y)`` of each line between the
+     #: swimlanes (:func:`lane_dividers`), drawn from ``lane_col_x0`` to ``x1``
+     dividers: list[tuple[int, float]] = field(default_factory=list)
++    #: LODESTAR 2.10 — the CHOSEN timeline rows (:mod:`onepager_tiers`); empty: the usual ones
++    tiers: list[Tier] = field(default_factory=list)
+ 
+ 
+ def _first_of_month(d: dt.date) -> dt.date:
+@@ -5548,7 +5551,40 @@
+         for name in ADDED_2_8_ITEMS:
+             if not item.get(name):
+                 item.pop(name, None)
+-    return plain_lanes(plain_items(out))
++    return plain_tiers(plain_lanes(plain_items(out)))
++
++
++def with_timescale(deck: Deck, choice: Timescale | None) -> Deck:
++    """``deck`` with the CHOSEN timeline rows: a pass over the FINISHED pages that sets ``tiers``,
++    ``year_y0``, ``year_y1``, the header's part of ``today_gaps`` and ``notes``, and nothing
++    else. No choice: the deck itself."""
++    if choice is None:
++        return deck
++    axes = [
++        Axis(dt.date.fromisoformat(p.t0), dt.date.fromisoformat(p.t1), p.x0, p.x1, p.today_x)
++        for p in deck.pages
++    ]
++    tiers, notes = chosen_tiers(axes, choice, [p.lanes_y1 for p in deck.pages])
++    pages: list[Any] = []
++    for page, rows in zip(deck.pages, tiers, strict=True):
++        if rows:
++            body = [g for g in page.today_gaps if g[1] > MON_Y1]
++            page = replace(
++                page,
++                tiers=rows,
++                year_y0=rows[0].y0,
++                year_y1=rows[-1].y0,
++                today_gaps=[*line_gaps(page.today_x, boxes(rows)), *body],
++            )
++        pages.append(replace(page, notes=[*page.notes, *notes]))
++    return replace(deck, pages=tuple(pages))
++
++
++def plain_tiers(as_json: dict[str, Any]) -> dict[str, Any]:
++    """A layout's plain JSON with ``tiers`` left out where no timescale is chosen."""
++    if not as_json["tiers"]:
++        del as_json["tiers"]
++    return as_json
+ 
+ 
+ def plain_items(as_json: dict[str, Any]) -> dict[str, Any]:
+diff -ruN -x __pycache__ -x '*.pyc' ../base/src/schedule_forensics/reports/onepager_compare.py mock/src/schedule_forensics/reports/onepager_compare.py
+--- ../base/src/schedule_forensics/reports/onepager_compare.py	2026-12-24 08:36:40.000000000 +0000
++++ mock/src/schedule_forensics/reports/onepager_compare.py	2026-12-24 14:24:09.462480828 +0000
+@@ -78,6 +78,7 @@
+ from typing import Any
+ 
+ from schedule_forensics.reports import onepager_metrics as om
++from schedule_forensics.reports.onepager_tiers import Tier
+ from schedule_forensics.reports.onepager import (
+     _LINK_LEGEND_MAX,
+     BAR_F,
+@@ -168,6 +169,7 @@
+     place_runs,
+     plain_items,
+     plain_lanes,
++    plain_tiers,
+     plot_window,
+     progress_x,
+     risk_label,
+@@ -1603,6 +1605,8 @@
+     #: LODESTAR 2.9 — as :class:`~.onepager.Layout`: the lines between the swimlanes
+     #: (:func:`~.onepager.lane_dividers`), here drawn on to ``summary_x1``
+     dividers: list[tuple[int, float]] = field(default_factory=list)
++    #: LODESTAR 2.10 — the CHOSEN timeline rows (:mod:`onepager_tiers`); empty: the usual ones
++    tiers: list[Tier] = field(default_factory=list)
+ 
+ 
+ def _first_of_month(d: dt.date) -> dt.date:
+@@ -3091,7 +3095,7 @@
+     """The comparison's layout as the JSON a page is handed — a lane's background written only
+     where one is chosen (:func:`~.onepager.plain_lanes`), a split bar's fields only where a stop
+     shows (:func:`~.onepager.plain_items`)."""
+-    return plain_lanes(plain_items(asdict(layout)))
++    return plain_tiers(plain_lanes(plain_items(asdict(layout))))
+ 
+ 
+ def compare_subtitle(
+diff -ruN -x __pycache__ -x '*.pyc' ../base/src/schedule_forensics/reports/onepager_tiers.py mock/src/schedule_forensics/reports/onepager_tiers.py
+--- ../base/src/schedule_forensics/reports/onepager_tiers.py	1970-01-01 00:00:00.000000000 +0000
++++ mock/src/schedule_forensics/reports/onepager_tiers.py	2026-12-24 14:47:42.145057681 +0000
+@@ -0,0 +1,645 @@
++"""The timeline's CHOSEN rows (LODESTAR 2.10): up to three, each a unit and the way it is written.
++
++Pure: dates in, bands and labels out. Nothing is drawn here and nothing is imported from
++``onepager`` (which imports this module). The usual timeline — years over months, no choice made —
++never comes through here (``onepager.timescale``).
++
++THE RULES (PLAN-A195 Design 1 to 6, rulings R-A195-1 to 7)
++
++* The longest unit is on top, whatever row it was picked for. ``x`` is the bars' own formula.
++* A row is WRITTEN, or it is not there: every WHOLE band's label fits its own band with
++  :data:`AIR` either side, in the widest face of the painters — else the next shorter form is
++  tried, else the row is left out. A band the slide's edge cuts may go blank. One form per row.
++* A fiscal year always says FY. The TOP row carries its year itself. A bare quarter or half year
++  stands only under a year whose name shows. A bare day number needs a Months row, else ``1/4``.
++  Two-digit years only when every year on the slide is 2000 to 2068.
++* Years, half years, quarters and months are named in the middle of their band. A week's label
++  stands just right of its own line and a day's label ON it: every bar ends at the START of its
++  finish day (R-A194-2), so the bar of a task that finishes on the 8th ends under the "8".
++* Months, weeks and days are always calendar ones; a week starts on Sunday, and one the slide's
++  left edge cuts has no label (its Sunday is not on the slide).
++"""
++
++from __future__ import annotations
++
++import datetime as dt
++from collections.abc import Callable, Iterator, Sequence
++from dataclasses import dataclass, replace
++
++from schedule_forensics.reports import onepager_metrics as om
++
++#: The units, longest first — the order the rows are drawn in, from the top.
++UNITS: tuple[str, ...] = ("years", "halves", "quarters", "months", "weeks", "days")
++UNIT_WORDS: dict[str, str] = {
++    "years": "Years",
++    "halves": "Half years",
++    "quarters": "Quarters",
++    "months": "Months",
++    "weeks": "Weeks",
++    "days": "Days",
++}
++#: Each unit's forms, longest first: the stored word and the example the box shows.
++FORMS: dict[str, tuple[tuple[str, str], ...]] = {
++    "years": (("year4", "2027"), ("year2", "'27")),
++    "halves": (("half-long", "1st Half"), ("half-short", "H1")),
++    "quarters": (("quarter-long", "Qtr 1"), ("quarter-short", "Q1")),
++    "months": (("month-long", "January"), ("month-short", "Jan"), ("month-letter", "J")),
++    "weeks": (("week-long", "Jan 3"), ("week-short", "1/3")),
++    "days": (("day-name", "Mon 4"), ("day-number", "4")),
++}
++#: In the calendar's own words, never the computer's language settings.
++MONTHS = (
++    "January",
++    "February",
++    "March",
++    "April",
++    "May",
++    "June",
++    "July",
++    "August",
++    "September",
++    "October",
++    "November",
++    "December",
++)
++DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
++MOST_ROWS = 3
++#: Air either side of a label inside its band, in points.
++AIR = 1.0
++#: How far a label on the slide's FIRST day may stand out to the left of the chart: the gap
++#: between the swimlane names and the chart (``onepager.CHART_GAP``).
++LEFT_GAP = 4.0
++#: The data-date marker's head and the air a top-row label keeps from it (``onepager``'s
++#: ``TODAY_MARK_HALF`` + ``YEAR_MARK_GAP``).
++MARK_CLEAR = 3.0 + 2.0
++
++
++@dataclass(frozen=True)
++class Timescale:
++    """The analyst's choice for one slide: ``rows`` as ``(unit, form)`` pairs and the first month
++    of the year — 1 is the calendar year, 2 to 12 a fiscal year named for the year it ENDS in."""
++
++    rows: tuple[tuple[str, str], ...]
++    first_month: int = 1
++
++
++def checked(choice: Timescale) -> Timescale:
++    """``choice`` with its longest unit first; a ``ValueError`` names what cannot be drawn."""
++    if not choice.rows:
++        raise ValueError("choose at least one row")
++    if len(choice.rows) > MOST_ROWS:
++        raise ValueError(f"a timeline has at most {MOST_ROWS} rows")
++    for unit, form in choice.rows:
++        if form not in (f for f, _words in FORMS.get(unit, ())):
++            raise ValueError(f"“{unit} {form}” is not one of the timeline's rows")
++    units = [unit for unit, _form in choice.rows]
++    for unit in UNITS:
++        if units.count(unit) > 1:
++            raise ValueError(f"{UNIT_WORDS[unit]} is chosen for two rows")
++    if type(choice.first_month) is not int or not 1 <= choice.first_month <= 12:
++        raise ValueError("a year starts in one of the twelve months")
++    rows = tuple(sorted(choice.rows, key=lambda r: UNITS.index(r[0])))
++    return Timescale(rows, choice.first_month)
++
++
++# ── the calendar ─────────────────────────────────────────────────────────────────────────────
++
++
++def year_of(d: dt.date, first_month: int) -> int:
++    """The year ``d`` lies in: the calendar's, or the fiscal year named for the year it ends in."""
++    return d.year + 1 if first_month > 1 and d.month >= first_month else d.year
++
++
++def _month_add(d: dt.date, n: int) -> dt.date:
++    at = d.year * 12 + d.month - 1 + n
++    return dt.date(at // 12, at % 12 + 1, 1)
++
++
++_SPAN = {"years": 12, "halves": 6, "quarters": 3, "months": 1}
++
++
++def unit_start(d: dt.date, unit: str, first_month: int) -> dt.date:
++    """The first day of the ``unit`` that holds ``d``."""
++    if unit == "days":
++        return d
++    if unit == "weeks":
++        return d - dt.timedelta(days=(d.weekday() + 1) % 7)
++    first = 1 if unit == "months" else first_month
++    return _month_add(d.replace(day=1), -((d.month - first) % _SPAN[unit]))
++
++
++def unit_next(d: dt.date, unit: str) -> dt.date:
++    """The first day of the unit after the one that STARTS on ``d``."""
++    if unit in ("days", "weeks"):
++        return d + dt.timedelta(days=1 if unit == "days" else 7)
++    return _month_add(d, _SPAN[unit])
++
++
++def unit_bands(
++    t0: dt.date, t1: dt.date, unit: str, first_month: int
++) -> Iterator[tuple[dt.date, dt.date]]:
++    """Every whole unit ``[start, next)`` that touches ``[t0, t1)``, in order."""
++    d = unit_start(t0, unit, first_month)
++    while d < t1:
++        after = unit_next(d, unit)
++        yield d, after
++        d = after
++
++
++# ── what a band is called ────────────────────────────────────────────────────────────────────
++
++#: ``(label of a band by its first day, "a bare quarter or half year": it needs a named year)``
++_Writer = Callable[[dt.date], str]
++_Form = tuple[str, _Writer, bool]
++
++
++def _year_text(year: int, fiscal: bool, short: bool) -> str:
++    if fiscal:
++        return f"FY{year % 100:02d}" if short else f"FY{year}"
++    return f"'{year % 100:02d}" if short else str(year)
++
++
++def ladder(
++    unit: str, form: str, first_month: int, *, top: bool, months: bool, short_years: bool
++) -> list[_Form]:
++    """The forms to try for a row, the chosen one first, then the shorter ones. ``top``: the row
++    carries its year itself. ``months``: a Months row is written above it. ``short_years``: two
++    digits name a year on this slide."""
++    fiscal = first_month > 1
++
++    def year(d: dt.date, short: bool, by_fiscal: bool = fiscal) -> str:
++        y = year_of(d, first_month) if by_fiscal else d.year
++        return _year_text(y, by_fiscal, short and short_years)
++
++    def part(d: dt.date) -> int:
++        return ((d.month - first_month) % 12) // _SPAN[unit] + 1
++
++    def long_day(d: dt.date) -> str:
++        return f"{d.month}/{d.day}/{year(d, True, False).lstrip(chr(39))}"
++
++    out: list[_Form]
++    if unit == "years":
++        out = [("year4", lambda d: year(d, False), False)]
++        if short_years:
++            out.append(("year2", lambda d: year(d, True), False))
++    elif unit == "halves":
++        named = ("1st Half", "2nd Half")
++        if top:
++            out = [
++                ("half-long", lambda d: f"{named[part(d) - 1]} {year(d, False)}", False),
++                ("half-short", lambda d: f"H{part(d)} {year(d, True)}", False),
++            ]
++        else:
++            out = [
++                ("half-long", lambda d: named[part(d) - 1], True),
++                ("half-short", lambda d: f"H{part(d)}", True),
++            ]
++    elif unit == "quarters":
++        if top:
++            out = [
++                ("quarter-long", lambda d: f"Qtr {part(d)} {year(d, False)}", False),
++                ("quarter-short", lambda d: f"Q{part(d)} {year(d, True)}", False),
++            ]
++        else:
++            out = [
++                ("quarter-long", lambda d: f"Qtr {part(d)}", True),
++                ("quarter-short", lambda d: f"Q{part(d)}", True),
++            ]
++    elif unit == "months":
++        if top:
++            # one letter cannot carry a year: a top row chosen as "J" is written "Jan '27"
++            out = [
++                ("month-long", lambda d: f"{MONTHS[d.month - 1]} {d.year}", False),
++                (
++                    "month-short",
++                    lambda d: f"{MONTHS[d.month - 1][:3]} {year(d, True, False)}",
++                    False,
++                ),
++            ]
++            form = "month-short" if form == "month-letter" else form
++        else:
++            out = [
++                ("month-long", lambda d: MONTHS[d.month - 1], False),
++                ("month-short", lambda d: MONTHS[d.month - 1][:3], False),
++                ("month-letter", lambda d: MONTHS[d.month - 1][0], False),
++            ]
++    elif unit == "weeks":
++        if top:
++            out = [
++                (
++                    "week-long",
++                    lambda d: f"{MONTHS[d.month - 1][:3]} {d.day}, {year(d, True, False)}",
++                    False,
++                ),
++                ("week-short", long_day, False),
++            ]
++        else:
++            out = [
++                ("week-long", lambda d: f"{MONTHS[d.month - 1][:3]} {d.day}", False),
++                ("week-short", lambda d: f"{d.month}/{d.day}", False),
++            ]
++    else:
++
++        def day(d: dt.date) -> str:
++            return long_day(d) if top else str(d.day) if months else f"{d.month}/{d.day}"
++
++        out = [
++            ("day-name", lambda d: f"{DAYS[d.weekday()]} {day(d)}", False),
++            ("day-number", day, False),
++        ]
++    names = [f for f, _w, _b in out]
++    return out[names.index(form) :] if form in names else out[-1:]
++
++
++# ── the rows' places and sizes ───────────────────────────────────────────────────────────────
++
++
++@dataclass(frozen=True)
++class Size:
++    """A row's type: ``pt`` and ``track`` on the page (a monospace face), ``export_pt`` in the
++    PowerPoint and the PDF; ``bold`` in all three (the top row, R-A195-12)."""
++
++    pt: float
++    track: float
++    export_pt: float
++    bold: bool
++
++
++#: Today's year row, and today's month row at its two sizes.
++YEAR_SIZE = Size(7.0, 0.8, 8.0, True)
++MONTH_SIZES = (Size(6.5, 0.0, 6.5, False), Size(5.5, 0.0, 5.5, False))
++#: Three rows: the top one in bold; a lower one at 6 pt, else at today's smallest (R-A195-11).
++SMALL_TOP = Size(6.0, 0.0, 6.0, True)
++SMALL_SIZES = (Size(6.0, 0.0, 6.0, False), Size(5.5, 0.0, 5.5, False))
++
++
++@dataclass(frozen=True)
++class Slot:
++    y0: float
++    y1: float
++    sizes: tuple[Size, ...]
++
++
++#: By the number of rows drawn (R-A195-1): all of them inside today's strip, 48 to 72.
++SLOTS: dict[int, tuple[Slot, ...]] = {
++    1: (Slot(60.0, 72.0, (YEAR_SIZE,)),),
++    2: (Slot(48.0, 60.0, (YEAR_SIZE,)), Slot(60.0, 72.0, MONTH_SIZES)),
++    3: (
++        Slot(48.0, 56.0, (SMALL_TOP,)),
++        Slot(56.0, 64.0, SMALL_SIZES),
++        Slot(64.0, 72.0, SMALL_SIZES),
++    ),
++}
++
++
++def label_w(text: str, size: Size) -> float:
++    """A label's width: the wider of the page's monospace face (its bold is as wide as its
++    regular) and the exports' Helvetica, in the row's own weight."""
++    face = om.HELVETICA_BOLD if size.bold else om.HELVETICA
++    page = om.text_width(text, size.pt, om.MONO) + len(text) * size.track
++    return max(page, om.text_width(text, size.export_pt, face))
++
++
++# ── what the painters are given ──────────────────────────────────────────────────────────────
++
++
++@dataclass(frozen=True)
++class TierBand:
++    """One unit as drawn: its visible part ``x0`` to ``x1`` and its label, centred on
++    ``label_x`` when ``label_x`` is not ``None`` (a week's label starts at ``label_x``)."""
++
++    x0: float
++    x1: float
++    label: str
++    label_x: float | None
++    label_w: float
++    shade: int
++
++
++@dataclass(frozen=True)
++class Tier:
++    """One row as every painter draws it. ``anchor`` says what ``label_x`` is (``middle`` or
++    ``start``); ``base`` is the labels' baseline; ``lines`` are finished ``(x, y0, y1)`` strokes in
++    ``style`` (``solid``, ``header`` or ``dotted``): no painter works out where a line stops.
++    ``rule`` is the hairline ``(x0, x1, y)`` that parts the row from the one above it (R-A195-12);
++    the top row has none."""
++
++    unit: str
++    form: str
++    y0: float
++    y1: float
++    base: float
++    pt: float
++    track: float
++    export_pt: float
++    bold: bool
++    anchor: str
++    style: str
++    bands: list[TierBand]
++    lines: list[tuple[float, float, float]]
++    rule: tuple[float, float, float] | None
++
++
++@dataclass(frozen=True)
++class Axis:
++    """One page's time axis: ``[t0, t1)`` over ``x0`` to ``x1``, and the data-date line."""
++
++    t0: dt.date
++    t1: dt.date
++    x0: float
++    x1: float
++    today_x: float | None = None
++
++    def x(self, d: dt.date) -> float:
++        """The bars' own formula, held to the chart."""
++        at = self.x0 + (d - self.t0).days / (self.t1 - self.t0).days * (self.x1 - self.x0)
++        return min(max(at, self.x0), self.x1)
++
++
++@dataclass(frozen=True)
++class _Row:
++    unit: str
++    form: str
++    write: _Writer
++    bare: bool
++    slot: Slot
++    size: Size
++    top: bool
++    chosen: str
++
++
++def _place(
++    axis: Axis, unit: str, band: tuple[float, float], width: float, top: bool, marker: bool
++) -> tuple[float | None, bool]:
++    """``(label_x, room)``: where a label ``width`` wide stands in its visible band, or ``None``;
++    ``room`` — whether the band alone had room for it (the data-date marker may still take it)."""
++    x0, x1 = band
++    if x1 - x0 < width + 2 * AIR:
++        return None, False
++    mark = axis.today_x if top and marker else None
++    if unit == "days":
++        if x0 - width / 2 < axis.x0 - LEFT_GAP:
++            return None, False
++        hit = mark is not None and abs(x0 - mark) < width / 2 + MARK_CLEAR
++        return (None if hit else x0), True
++    if unit == "weeks":
++        at = x0 + AIR
++        hit = mark is not None and at - MARK_CLEAR < mark < at + width + MARK_CLEAR
++        return (None if hit else at), True
++    mid = (x0 + x1) / 2
++    clear = width / 2 + MARK_CLEAR
++    if mark is None or abs(mid - mark) >= clear:
++        return mid, True
++    sides = [
++        c
++        for c in (mark - clear, mark + clear)
++        if c - width / 2 >= x0 + AIR and c + width / 2 <= x1 - AIR
++    ]
++    return (min(sides, key=lambda c: abs(c - mid)) if sides else None), True
++
++
++def _bands(
++    axis: Axis, row: _Row, first_month: int, over: Tier | None
++) -> tuple[list[TierBand], bool, bool]:
++    """``(bands, written, clear)``: the row's bands with their labels; whether every whole band's
++    own room holds its label and one label at least is written; and whether the data-date marker
++    took no whole band's label away."""
++    out: list[TierBand] = []
++    written, clear = True, True
++    for n, (d0, d1) in enumerate(unit_bands(axis.t0, axis.t1, row.unit, first_month)):
++        x0, x1 = axis.x(d0), axis.x(d1)
++        whole = d0 >= axis.t0 and d1 <= axis.t1
++        text = row.write(d0)
++        width = label_w(text, row.size)
++        at: float | None = None
++        nameless = row.bare and not _named(over, (x0 + x1) / 2)
++        if not nameless and not (row.unit == "weeks" and d0 < axis.t0):
++            at, room = _place(axis, row.unit, (x0, x1), width, row.top, True)
++            # a day label that would stand out past the names is the first day's alone
++            if whole and not room and not (row.unit == "days" and d0 == axis.t0):
++                written = False
++            if whole and room and at is None:
++                clear = False
++        out.append(TierBand(x0, x1, "" if at is None else text, at, width, n % 2))
++    return out, written and any(b.label for b in out), clear
++
++
++def _named(over: Tier | None, x: float) -> bool:
++    """Whether the TOP row's band over ``x`` shows its name (and with it the year)."""
++    return over is not None and any(b.x0 <= x <= b.x1 and b.label for b in over.bands)
++
++
++def _units_at_most(axis: Axis, unit: str) -> int:
++    """How many bands of ``unit`` the axis holds at least: days on a long list are refused by
++    this number, never built (an 8,000-year axis has three million)."""
++    longest = {"years": 366, "halves": 184, "quarters": 92, "months": 31, "weeks": 7, "days": 1}
++    return (axis.t1 - axis.t0).days // longest[unit]
++
++
++def _tier(axis: Axis, row: _Row, bands: list[TierBand], style: str) -> Tier:
++    slot, size = row.slot, row.size
++    base = (slot.y0 + slot.y1) / 2 + 0.35 * size.pt
++    anchor = "start" if row.unit == "weeks" else "middle"
++    return Tier(
++        row.unit, row.form, slot.y0, slot.y1, base, size.pt, size.track, size.export_pt, size.bold,
++        anchor, style, bands, [], None if row.top else (axis.x0, axis.x1, slot.y0),
++    )  # fmt: skip
++
++
++def _short_years(axis: Axis, first_month: int) -> bool:
++    last = axis.t1 - dt.timedelta(days=1)
++    years = (axis.t0.year, last.year, year_of(axis.t0, first_month), year_of(last, first_month))
++    return all(2000 <= y <= 2068 for y in years)
++
++
++def _settle(axes: Sequence[Axis], choice: Timescale) -> tuple[list[list[Tier]], list[str]]:
++    """``(rows per page, units that cannot be written)`` with ALL of ``choice``'s rows in the
++    strip: each row's one form, which holds on every page."""
++    slots = SLOTS[len(choice.rows)]
++    short = all(_short_years(a, choice.first_month) for a in axes)
++    pages: list[list[Tier]] = [[] for _ in axes]
++    failed: list[str] = []
++    for n, ((unit, form), slot) in enumerate(zip(choice.rows, slots, strict=True)):
++        top = not pages[0]
++        months = any(t.unit == "months" for t in pages[0])
++        style = "solid" if top else "dotted" if n == len(choice.rows) - 1 else "header"
++        rows = [
++            _Row(unit, f, write, bare, slot, size, top, form)
++            for f, write, bare in ladder(
++                unit, form, choice.first_month, top=top, months=months, short_years=short
++            )
++            for size in slot.sizes
++        ]
++        if any(_units_at_most(a, unit) * 2 * AIR > a.x1 - a.x0 for a in axes):
++            failed.append(unit)
++            continue
++        first: list[list[TierBand]] | None = None
++        best: tuple[_Row, list[list[TierBand]]] | None = None
++        held: _Row | None = None
++        for row in rows:
++            tried = [
++                _bands(a, row, choice.first_month, p[0] if p else None)
++                for a, p in zip(axes, pages, strict=True)
++            ]
++            if not all(written for _b, written, _c in tried):
++                continue
++            if all(clear for _b, _w, clear in tried):
++                best = (row, [b for b, _w, _c in tried])
++                break
++            if held is None:
++                held, first = row, [b for b, _w, _c in tried]
++        if best is None and held is not None and first is not None:
++            best = (held, first)  # no form is clear of the marker: it takes one name
++        if best is None:
++            failed.append(unit)
++            continue
++        for axis, page, bands in zip(axes, pages, best[1], strict=True):
++            page.append(_tier(axis, best[0], bands, style))
++    return pages, failed
++
++
++def boxes(tiers: Sequence[Tier]) -> list[tuple[float, float, float, float]]:
++    """Every label as ``(x0, x1, y0, y1)``: it holds the whole height of its row."""
++    out: list[tuple[float, float, float, float]] = []
++    for t in tiers:
++        for b in t.bands:
++            if b.label_x is not None:
++                left = b.label_x - (b.label_w / 2 if t.anchor == "middle" else 0.0)
++                out.append((left, left + b.label_w, t.y0, t.y1))
++    return out
++
++
++def _with_lines(tiers: list[Tier], lanes_y1: float) -> list[Tier]:
++    """The rows with their strokes: the TOP row's run down the slide, solid; the BOTTOM row's
++    dotted, from its own row down (from under it when its labels stand ON their lines: days);
++    a middle row's stay in its own row. A stroke stops for a lower row's label it would cross."""
++    out: list[Tier] = []
++    held = boxes(tiers)
++    for t in tiers:
++        xs = [b.x0 for b in t.bands]
++        if t is tiers[0]:
++            xs.append(t.bands[-1].x1)
++        lines: list[tuple[float, float, float]] = []
++        for x in xs:
++            y, end = t.y0, t.y1 if t.style == "header" else lanes_y1
++            if t.unit == "days":
++                y = t.y1
++            for x0, x1, y0, y1 in held:
++                if y0 >= y and y1 <= end and x0 - 0.5 < x < x1 + 0.5:
++                    if y0 > y:
++                        lines.append((x, y, y0))
++                    y = y1
++            if end > y:
++                lines.append((x, y, end))
++        out.append(replace(t, lines=lines))
++    return out
++
++
++# ── what is said about it ────────────────────────────────────────────────────────────────────
++
++
++def _span_words(days: float) -> str:
++    """A limit in whole units, rounded DOWN: a slide that long still fits."""
++    if days >= 730:
++        return f"{int(days / 365.25)} years"
++    if days >= 200:
++        return f"{int(days / 30.44)} months"
++    return f"{int(days)} days"
++
++
++def _covers(axis: Axis) -> str:
++    """How long the slide is: ``"11 years and 5 months"``, ``"92 days"``."""
++    days = (axis.t1 - axis.t0).days
++    if days < 200:
++        return "1 day" if days == 1 else f"{days} days"
++    months = round(days / 30.4375)
++    years, rest = divmod(months, 12) if months >= 24 else (0, months)
++    parts = [f"{years} years"] if years else []
++    if rest:
++        parts.append(f"{rest} month{'' if rest == 1 else 's'}")
++    return " and ".join(parts)
++
++
++def longest_span(
++    unit: str, form: str, first_month: int, width: float, rows: int, place: int, months: bool
++) -> tuple[str, str]:
++    """``(the longest slide a row can be written on in "form", an example of the form)``:
++    ``("10 years", "J")``."""
++    size = SLOTS[rows][place].sizes[-1]
++    _form, write, _bare = ladder(
++        unit, form, first_month, top=place == 0, months=months, short_years=True
++    )[0]
++    bands = list(unit_bands(dt.date(2024, 1, 1), dt.date(2028, 1, 1), unit, first_month))
++    per_day = max((label_w(write(d0), size) + 2 * AIR) / (d1 - d0).days for d0, d1 in bands)
++    # the box's own examples: Jan and J, Sunday January 3, Monday January 4, the year's first part
++    of_2027 = {"months": dt.date(2027, 1, 1), "weeks": dt.date(2027, 1, 3)}
++    of_2027["days"] = dt.date(2027, 1, 4)
++    year = dt.date(2027 - (first_month > 1), first_month, 1)
++    example = of_2027.get(unit, year)
++    return _span_words(width / per_day), write(example)
++
++
++def chosen_tiers(
++    axes: Sequence[Axis], choice: Timescale, lanes_y1: Sequence[float]
++) -> tuple[list[list[Tier]], list[str]]:
++    """``(rows per page, notes)`` for a deck's pages: ``choice``'s rows, each one written or left
++    out, in ONE form over the whole deck. Every list empty: no row can be written, and the usual
++    timeline is drawn (the notes say so)."""
++    asked = checked(choice)
++    now, left = asked, []
++    pages: list[list[Tier]] = [[] for _ in axes]
++    while now.rows:
++        pages, failed = _settle(axes, now)
++        if not failed:
++            break
++        # the finest row that does not fit goes first: with one row fewer the others are larger
++        left.append(failed[-1])
++        now = Timescale(tuple(r for r in now.rows if r[0] != failed[-1]), now.first_month)
++        pages = [[] for _ in axes]
++    notes: list[str] = []
++    width = min(a.x1 - a.x0 for a in axes)
++    if pages[0]:
++        for tier in pages[0]:
++            unit_forms = FORMS[tier.unit]
++            wanted = dict(asked.rows)[tier.unit]
++            if [f for f, _ in unit_forms].index(tier.form) > [f for f, _ in unit_forms].index(
++                wanted
++            ):
++                example = next(b.label for b in tier.bands if b.label)
++                notes.append(
++                    f"Timeline: {UNIT_WORDS[tier.unit].lower()} are written “{example}”, "
++                    "because the longer form does not fit."
++                )
++    longest = max(axes, key=lambda a: (a.t1 - a.t0).days)
++    for unit in reversed(left):
++        place = [u for u, _f in asked.rows].index(unit)
++        months = any(u == "months" for u, _f in asked.rows)
++        # the limit of the form that was picked, and of the shortest one
++        limits = [
++            longest_span(unit, f, asked.first_month, width, len(asked.rows), place, months)
++            for f in dict.fromkeys((dict(asked.rows)[unit], FORMS[unit][-1][0]))
++        ]
++        name = UNIT_WORDS[unit]
++        (span, example), *shorter = dict.fromkeys(limits)
++        said = f"This slide covers {_covers(longest)}. {name} written “{example}” fit up to {span}"
++        said += "".join(f", and written “{e}” up to {s}" for s, e in shorter) + "."
++        fits = _finest_that_fits(axes, now, unit)
++        if fits and pages[0]:
++            said += f" {UNIT_WORDS[fits]} fit."
++        notes.append(f"Timeline: {name.lower()} are not shown. {said}")
++    if not pages[0]:
++        notes.append("Timeline: no chosen row can be written, so the usual timeline is drawn.")
++    return [_with_lines(p, y) if p else [] for p, y in zip(pages, lanes_y1, strict=True)], notes
++
++
++def _finest_that_fits(axes: Sequence[Axis], drawn: Timescale, unit: str) -> str:
++    """The finest unit coarser than ``unit`` that is drawn, or could be in its place."""
++    held = {u for u, _f in drawn.rows}
++    for u in reversed(UNITS[: UNITS.index(unit)]):
++        if u in held:
++            return u
++        if len(held) < MOST_ROWS:
++            trial = checked(Timescale((*drawn.rows, (u, FORMS[u][0][0])), drawn.first_month))
++            if not _settle(axes, trial)[1]:
++                return u
++    return ""
+diff -ruN -x __pycache__ -x '*.pyc' ../base/src/schedule_forensics/web/mock_timescale.py mock/src/schedule_forensics/web/mock_timescale.py
+--- ../base/src/schedule_forensics/web/mock_timescale.py	1970-01-01 00:00:00.000000000 +0000
++++ mock/src/schedule_forensics/web/mock_timescale.py	2026-12-24 14:24:09.462615348 +0000
+@@ -0,0 +1,8 @@
++"""MOCK ONLY: LS_TIERS="quarters:quarter-short,years:year4;10"."""
++import os
++from schedule_forensics.reports.onepager_tiers import Timescale
++def choice():
++    t = os.environ.get("LS_TIERS", "")
++    if not t: return None
++    rows, _, first = t.partition(";")
++    return Timescale(tuple(tuple(r.split(":")) for r in rows.split(",")), int(first or 1))
+diff -ruN -x __pycache__ -x '*.pyc' ../base/src/schedule_forensics/web/onepager.py mock/src/schedule_forensics/web/onepager.py
+--- ../base/src/schedule_forensics/web/onepager.py	2026-12-24 08:36:40.000000000 +0000
++++ mock/src/schedule_forensics/web/onepager.py	2026-12-24 14:24:09.462946816 +0000
+@@ -26,6 +26,8 @@
+ from collections.abc import Callable, Sequence
+ from typing import TYPE_CHECKING, Any
+ 
++from schedule_forensics.reports.onepager import with_timescale
++from schedule_forensics.web.mock_timescale import choice as mock_choice
+ from schedule_forensics.reports.onepager import (
+     DATE_STATUS,
+     EXCEL_WORDS,
+@@ -379,7 +381,7 @@
+     st: SessionState, today: dt.date, prepared: dt.date | None = None
+ ) -> Deck | None:
+     args = _deck_inputs(st, today, prepared)
+-    return None if args is None else build_deck(**args)
++    return None if args is None else with_timescale(build_deck(**args), mock_choice())
+ 
+ 
+ def _deck_trial(
+diff -ruN -x __pycache__ -x '*.pyc' ../base/src/schedule_forensics/web/onepager_compare.py mock/src/schedule_forensics/web/onepager_compare.py
+--- ../base/src/schedule_forensics/web/onepager_compare.py	2026-12-24 08:36:40.000000000 +0000
++++ mock/src/schedule_forensics/web/onepager_compare.py	2026-12-24 14:24:09.463311322 +0000
+@@ -33,6 +33,8 @@
+ from dataclasses import replace
+ from typing import Any
+ 
++from schedule_forensics.reports.onepager import with_timescale
++from schedule_forensics.web.mock_timescale import choice as mock_choice
+ from schedule_forensics.reports.onepager import (
+     DATE_STATUS,
+     Deck,
+@@ -394,7 +396,7 @@
+     st: SessionState, today: dt.date, prepared: dt.date | None = None
+ ) -> Deck | None:
+     args = _compare_deck_inputs(st, today, prepared)
+-    return None if args is None else build_compare_deck(**args)
++    return None if args is None else with_timescale(build_compare_deck(**args), mock_choice())
+ 
+ 
+ def _compare_deck_trial(
+diff -ruN -x __pycache__ -x '*.pyc' ../base/src/schedule_forensics/web/static/lodestar_slide.js mock/src/schedule_forensics/web/static/lodestar_slide.js
+--- ../base/src/schedule_forensics/web/static/lodestar_slide.js	2026-12-24 08:36:40.000000000 +0000
++++ mock/src/schedule_forensics/web/static/lodestar_slide.js	2026-12-24 14:45:02.982867238 +0000
+@@ -304,6 +304,28 @@
+     });
+   }
+ 
++  // ── the CHOSEN timeline rows (LODESTAR 2.10): every band, label and stroke where the LAYOUT put
++  // it (reports/onepager_tiers.py). The top row's shading fills the timescale strip only, as the
++  // years' does ──
++  function tiers(svg, L) {
++    var g = svg.appendChild(el("g", { class: "lss-tiers" }));
++    L.tiers[0].bands.forEach(function (b) {
++      g.appendChild(el("rect", { x: b.x0, y: L.tiers[0].y0, width: Math.max(0, b.x1 - b.x0), height: Math.max(0, L.lanes_y0 - L.tiers[0].y0), class: "lss-year" + (b.shade ? " is-shade" : "") }));
++    });
++    L.tiers.forEach(function (t) {
++      var row = g.appendChild(el("g", { class: "lss-tier", "data-unit": t.unit, "data-form": t.form }));
++      if (t.rule) row.appendChild(el("line", { x1: t.rule[0], y1: t.rule[2], x2: t.rule[1], y2: t.rule[2], class: "lss-tier-rule" }));
++      t.lines.forEach(function (s) {
++        row.appendChild(el("line", { x1: s[0], y1: s[1], x2: s[0], y2: s[2], class: "lss-tier-line is-" + t.style }));
++      });
++      t.bands.forEach(function (b) {
++        if (b.label_x === null) return;
++        // letter-spacing adds its space after the last letter too, so the centre is the layout's own
++        row.appendChild(el("text", { x: b.label_x, y: t.base, "text-anchor": t.anchor, class: "lss-tier-label" + (t.bold ? " is-top" : ""), "font-size": t.pt, "letter-spacing": t.track }, b.label));
++      });
++    });
++  }
++
+   // ── the whole slide ──
+   function paint(host, L, opts) {
+     opts = opts || {};
+@@ -339,6 +361,8 @@
+     // the lanes: the lanes are drawn at 16 % over the slide's ground, so a shade under them made
+     // every lane step at each 1 January (the operator's request of 2026-12-18, item 7). The PDF
+     // and the PowerPoint draw their lanes opaque, so this is where they show it too.
++    if (L.tiers) tiers(svg, L);
++    else {
+     L.years.forEach(function (b) {
+       svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: Math.max(0, b.x1 - b.x0), height: Math.max(0, (L.lanes_y0 === undefined ? L.lanes_y1 : L.lanes_y0) - L.year_y0), class: "lss-year" + (b.shade ? " is-shade" : "") }));
+       svg.appendChild(el("line", { x1: b.x0, y1: L.year_y0, x2: b.x0, y2: L.lanes_y1, class: "lss-year-line" }));
+@@ -351,6 +375,7 @@
+       svg.appendChild(el("line", { x1: m.x, y1: L.year_y1, x2: m.x, y2: L.lanes_y1, class: "lss-month-line" }));
+       if (m.label) svg.appendChild(el("text", { x: m.label_x, y: L.mon_y1 - 3.5, "text-anchor": "middle", class: "lss-month-label", "font-size": L.month_pt }, m.label));
+     });
++    }
+     svg.appendChild(el("line", { x1: L.lane_col_x0, y1: L.mon_y1, x2: right, y2: L.mon_y1, class: "lss-rule" }));
+     if (compare) svg.appendChild(el("text", { x: L.summary_x0 + 2, y: L.mon_y1 - 3.5, class: "lss-sum-head" }, "CHANGE SUMMARY"));
+     // ── the swimlanes: band, name block, edge, divider, name ──
+diff -ruN -x __pycache__ -x '*.pyc' ../base/src/schedule_forensics/web/static/lodestar_studio.css mock/src/schedule_forensics/web/static/lodestar_studio.css
+--- ../base/src/schedule_forensics/web/static/lodestar_studio.css	2026-12-24 08:36:40.000000000 +0000
++++ mock/src/schedule_forensics/web/static/lodestar_studio.css	2026-12-24 14:45:35.697641471 +0000
+@@ -471,6 +471,12 @@
+ .lss-year-label{fill:var(--text-secondary);font-family:var(--font-mono);font-size:7px;letter-spacing:.8px}
+ .lss-month-line{stroke:var(--grid-line);stroke-width:.6;stroke-dasharray:1 2}
+ .lss-month-label{fill:var(--text-muted);font-family:var(--font-mono)}
++/* LODESTAR 2.10: the chosen timeline rows; the size and the tracking are the layout's */
++.lss-tier-line{stroke:var(--axis-line);stroke-width:.5}
++.lss-tier-line.is-dotted{stroke:var(--grid-line);stroke-width:.6;stroke-dasharray:1 2}
++.lss-tier-label{fill:var(--text-muted);font-family:var(--font-mono)}
++.lss-tier-label.is-top{fill:var(--text-primary);font-weight:700}
++.lss-tier-rule{stroke:var(--border);stroke-width:.5}
+ .lss-rule{stroke:var(--axis-line);stroke-width:.6}
+ .lss-sum-head{fill:var(--text-muted);font-family:var(--font-mono);font-size:5.5px;letter-spacing:.6px}
+ /* the operator's report of 2026-12-21: the colour did not carry across the chart (was .07 and .16);

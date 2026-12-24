@@ -1,0 +1,15 @@
+- [1] read PLAN, LOG, ATTACK, READERS, session24 pictures. mock/ copied (src tests tools lodestar pyproject.toml).
+- [2] design: Tier dataclass carries y0,y1,pt,bands(label_x,anchor),lines as finished segments (painter computes nothing); choice from env LS_TIERS in web/onepager*.py `_deck`; Layout/CompareLayout get `tiers` (left out of JSON when empty)
+- [3] onepager_tiers.py + mock patch (onepager.py, onepager_compare.py, web/mock_timescale.py env LS_TIERS, lodestar_slide.js, css) written; next: check script, drive.py
+- [4] work/check.py (second calendar, geometry, hand table): real 0 reds after fixing 3 faults of the CHECK itself; mutants fy-start-year, week-monday, day-mid, no-room, bare-q, line-through all red.
+- FINDING: a long day label (Mon 1/4/27) on the FIRST day has no room left of the chart (4 pt gap): blank. Two-digit numbers fit.
+- [5] work/drive.py TREE JOB OUT (env LS_TIERS, WIN); shots a,b(3 slides),d done both trees. (c) window = 2/1/25 to 4/30/25 (89 days) on list (a); shots c-*
+- [6] looked at strips a,b,c and full c: good. Next: svg.json per job (browser-measured labels + lane/item markup), measure.py, box.py (e), compose.py -> sheets/
+- [7] box.py, compose.py -> sheets/1..5 written; look at each, then final return
+- [8] DONE. sheets/1..5 looked at. measure.txt = measurements. check.py 0 reds, 6 mutants red. No choice: JSON + painted slide of a and d byte-equal to base.
+- FINDING: days need a window of 90 days or less on 832 pt (9.2 pt per two-digit day), so most 3-month windows (91, 92 days) get months and weeks only.
+- [9] round 2 (R-A195-11..13): started; plan: Tier.rule_y hairline, 5.5 pt sizes, bold top, notes words, window Jan15-Apr15 vs Mar1-May31
+- window for sheet 3: Jan 15 to Apr 15 2025 (91 days; 16 bars, 2 split, data date and 14 finishes inside) over Mar 1 to May 31 (92; 17 bars, 0 split, no data date). work/shots.sh [base] redraws all; W3=... for c
+- [10] mock done (rule field, 5.5, bold, notes); shots a b c d redone and LOOKED: rows clear, hairline token --border. next: check.py new checks + mutants, measure ink gap, compose captions, box words
+- [11] check.py + 6 new mutants red; measure.txt redone; sheets 1..5 composed; next: LOOK at each, other views
+- [12] DONE round 2. All 5 sheets looked at; other three views looked at (shots/v-*). Hairline = --border. No sheet 1b: not needed. Day limit 96 at 832 pt, 82 at 709 pt (Compare here).

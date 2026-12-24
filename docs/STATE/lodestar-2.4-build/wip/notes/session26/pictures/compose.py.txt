@@ -1,0 +1,34 @@
+import json,html
+from pathlib import Path
+from PIL import Image
+S=Path(__file__).resolve().parents[1]; SH=S/'shots'; OUT=S/'sheets'; CW=1700
+CSS='''<!doctype html><meta charset=utf-8><style>body{margin:0;background:#fff;color:#111;font:22px/1.4 "Liberation Sans",Arial,sans-serif}
+#p{width:1780px;box-sizing:border-box;padding:26px 40px 34px}h1{font-size:32px;margin:0 0 4px}p{margin:8px 0}
+.tag{display:inline-block;font-weight:700;font-size:23px;color:#fff;padding:3px 16px;border-radius:5px;margin:20px 12px 8px 0}.b{background:#666}.a{background:#0b6b3a}
+img{display:block;border:1px solid #888;box-sizing:border-box}h2{font-size:23px;margin:30px 0 4px}.k{font-weight:700;margin:12px 0 4px}td,th{text-align:left;vertical-align:top;padding:3px 26px 3px 0}</style>'''
+K=CW/960   # the slide as shown; the crop is three times that
+def crop(name,x,y0,y1):
+    im=Image.open(SH/f'{name}-1.png').convert('RGB'); k=im.width/960; w=960/3
+    c=im.crop((round(x*k),round(y0*k),round((x+w)*k),round(y1*k))).resize((CW,round((y1-y0)*3*K)),Image.LANCZOS)
+    f=SH/f'crop-{name}.png'; c.save(f); return f
+def sheet(j,title,today,new,x,y1,say):
+    im=lambda f:f'<img style="width:{CW}px" src="file://{f}">'
+    t=lambda c,w,s:f'<div><span class="tag {c}">{w}</span><b>{s}</b></div>'
+    return (f'<h1>{title}</h1>'+t('b','TODAY',today)+im(SH/f'{j}-base-1.png')+t('a','2.10.0',new)+im(SH/f'{j}-mock-1.png')
+      +'<h2>Part of the timeline, three times as large as above</h2><p class=k>TODAY</p>'+im(crop(f'{j}-base',x,46,y1))+'<p class=k>2.10.0</p>'+im(crop(f'{j}-mock',x,46,y1))+f'<p>{say}</p>')
+B=json.load(open(S/'work/box.json'))
+li=lambda xs:''.join(f'<div>{html.escape(x)}</div>' for x in xs)
+N=B['note']; assert N=='Months are not shown. This slide covers 11 years and 5 months. Months written “Jan” fit up to 5 years, and written “J” up to 10 years. Quarters fit.',N
+J={'1-fiscal':sheet('a','Your 18 tasks with fiscal years, quarters and months','Years and months','Fiscal years from October, quarters, months',194,90,'The three rows share the height of today’s two, with the top row in bold and a thin line between the rows, and no bar has moved.'),
+'2-long-list':sheet('b','The long list, 11 years and 5 months: slide 1 of 3','Years; the months have lines but no names','Fiscal years from October, and quarters; months were asked for too',560,90,'Months are not there because this slide covers 11 years and 5 months, and even as single letters they fit only up to 10 years.'),
+'3-days':sheet('c','Your tasks from January 15 to April 15, 2025, with months, weeks and days','Years and months','Months, weeks, days',515,110,'A day’s number stands on its own line, and a bar ends on the line of its finish day: the bars that finish on 3/3/25 end under the 3. On this slide day numbers fit in a window of up to 96 days; this one has 91.'),
+'4-compare':sheet('d','Compare: the same 18 tasks in two versions of the file','Years and months; the months are single letters','Fiscal years from October, quarters, months',200,90,'The three rows share the height of today’s two, and no bar, outline or line of the change summary has moved.'),
+'5-box':f'''<h1>The new box, Timescale, as it would look (a picture: nothing works yet)</h1><p>It opens from the menu: <b>Format &gt; Timescale…</b></p><table style="margin-top:14px"><tr><td><img style="width:880px" src="file://{SH/'box.png'}"></td>
+<td><p class=k>Each of the three rows offers</p>{li(B['opt'])}</td></tr></table><p class=k>Years run offers</p><div style="columns:2">{li(B['run'])}</div>
+<p>Shown with the choices of the long list (sheet 2). The sentences under Bottom row appear only when a row does not fit or is written shorter. With calendar years the two Years entries read “Years: 2027” and “Years: ’27”.</p>'''}
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    pg=p.chromium.launch(executable_path='/opt/pw-browsers/chromium').new_page(viewport={'width':1780,'height':1000})
+    for n,h in J.items():
+        q=S/f'work/{n}.html'; q.write_text(CSS+f'<div id=p>{h}</div>'); pg.goto(f'file://{q}'); pg.wait_for_timeout(400)
+        pg.locator('#p').screenshot(path=str(OUT/f'{n}.png')); print(n,Image.open(OUT/f'{n}.png').size)
