@@ -38,5 +38,6 @@ markings. Your 18 tasks were run from that file's XML with Text4 and Flag13 adde
 2.8.1 test build fails 15 lines, the new ones. Both pages opened in Chromium, Bright view, with no script error. Not tried: Windows, Edge, real PowerPoint, print, the dark views.
 
 ## Result (the operator)
-2026-12-24 01:38Z, the operator, verbatim: "all 10 Pass". **The screenshot of the version line was not with it** and was asked for the same minute: until it shows `LODESTAR 2.9.0 TEST1 2026-12-24 4782869`, this is
-a report, not the merge gate (2.8.1's first "PASS on all 10" was for a build that had never started).
+2026-12-24 01:38Z, the operator, verbatim: "all 10 Pass". The screenshot followed in the same session: the page's bottom line reads
+`LODESTAR 2.9.0 TEST1 2026-12-24 4782869` on the operator's own computer (Bright view, CUI marking on). **The merge gate for test 1 is met: 10 of 10, for the program of 47828691.** Any later change to `src/` beyond the
+version line needs a short test 2.

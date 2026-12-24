@@ -63,3 +63,4 @@
   so it does NOT reopen the build by itself: do it with the first fix that changes `src/` after test 1; if none does, disclose it in the README and the backlog.
 - **Handed to A194 at this point** (this session's context at 85 %): the operator's test, Fable's round, the close-out, the merge. NEXT-LEAD-PROMPT.md is the order of work.
 - 2026-12-24 01:38Z: the operator on test build 1: "all 10 Pass"; the version line's screenshot asked for. CI on 7cfa3234: green but for the installer lockstep test (red by design), browser and macOS green.
+- The screenshot came: `LODESTAR 2.9.0 TEST1 2026-12-24 4782869` on the operator's own computer. The gate for test 1 is met, 10 of 10. A193 closes here.
