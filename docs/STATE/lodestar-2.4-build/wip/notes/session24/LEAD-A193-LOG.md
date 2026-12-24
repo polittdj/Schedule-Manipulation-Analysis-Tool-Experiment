@@ -54,3 +54,11 @@
   so a stop that looks new may not be. Load the prior schedule to check." Both sides: one notice. The README limit goes.
 - **R-A193-26** V1-2 to V1-6 are fixed now, tests and notes only, each red on its mutant.
 - To tell the operator: on 60 made-up lists (10 to 199 tasks) 2.9.0 takes 95 slides against 75; 19 take more, none fewer; of the 41 others 34 have smaller type.
+
+## Fix round, verifiers, test build 1 (2026-12-24, frozen at 47828691; zip at 7c1d4c8f)
+- Opus, blind, on the drawn splits (VERIFY-A193-opus2.json): about 24,000 split bars and 680 split outlines read out of the pptx match the raw XML and MPXJ; page, pptx and pdf agree. V2-1 to V2-6 and V2-8 fixed
+  (FIX-NOTES.md); V2-7 backlog. Re-verify (VERIFY-A193-opus3.json): no PRODUCT finding; V3-2 and V3-3 (teeth), V3-4 (one sentence in DESIGN-SYSTEM 7c), V3-5 (backlog) open.
+- CI on 158f1101 was red in shard 4/6 for a stale test cache (the lead proved it: 2 shaded splits against 25); `as_2_8_1` now clears the tests' caches. The browser job's result on 158f1101 was not read.
+- **R-A193-27 (V3-1).** Right cure: a restore marks every schedule list of a format-8 record as told, so the "may not say where work stopped" sentence never shows for it. It draws nothing wrong and the sentence says "may",
+  so it does NOT reopen the build by itself: do it with the first fix that changes `src/` after test 1; if none does, disclose it in the README and the backlog.
+- **Handed to A194 at this point** (this session's context at 85 %): the operator's test, Fable's round, the close-out, the merge. NEXT-LEAD-PROMPT.md is the order of work.
