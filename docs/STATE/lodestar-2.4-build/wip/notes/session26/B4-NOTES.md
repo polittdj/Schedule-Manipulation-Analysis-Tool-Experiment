@@ -1,0 +1,15 @@
+# Builder 4 of LODESTAR 2.10.0: STOPPED on item 3 of the brief (type size is lost); notes
+- State: `src/`, `tests/` and the archive are as Builder 3 left them. The unfinished code is `b4/wip-layout.diff.txt` (applies on a437e34, lint and types clean): the number in both layouts, `PERCENT_NUMBERS`, `show_percent` (the layouts' side of the switch), the legend entry in the
+  three painters, the hover. NOT TESTED: no suite was run on it, no mutant, no picture looked at. The instruments of item 1 were not written first, as the brief asks: I built the layout first to measure item 3. Whoever goes on writes them before trusting the patch.
+- Measured (`b4/hash.py.txt`, `b4/cmp.py.txt`): the layouts of all 761 deck cases, their |chosen and |window variants where a number is possible, the byte check's 24 real-file cases and the kit's 14 real decks: 857 layouts. Tree a437e34 against the patch.
+  Constant OFF: 857 of 857 equal. Constant ON: 102 differ, each has a number, and none without a number differs. 29 of the 761 deck cases. No slide is gained anywhere.
+- LOST TYPE SIZE (labels), number on: the operator's pair (Large Test File against 2, his 18 tasks), window 2025-01-15 to 03-15: 14.0 to 11.36 pt; window 01-15 to 04-15: 10.87 to 10.00; TP4 v1+v2+v3 on one Timeline: 7.81 to 7.57.
+  Legend only: t3-ssi-timeline-window, narrowed again: 5.75 to 5.0. The two windows are Compare slides with usual rows (the timescale is not in play). His 18-task Timeline, his whole pair, the long list, the long pair and Hard_File keep page count, size and rows.
+- The rest of what moves at the same size: a second legend row on 5 cases (a third on t3-ssi-timeline-window|chosen); t3-ssi-timeline-window: 25 of its items on another of its 29 slides; TP4 v3/v4 with Pushed by: one row more.
+- WHY (`b4/pair.py.txt`): one name decides. In the two-month window only UID 5540 matters (its number left off: 14.0 again; any other left off: still 11.36). At 14 pt its name with "85%" no longer fits between its two dates and has no room beside the bar, so it would need rows of its own; the slide takes the
+  smaller size at which it fits. The next size down is not near, because the size also decides which other names fit.
+- A shorter legend text helps only one case (18-like list with risks and a window keeps one legend row with "% complete in the file"); it changes no label size (`b4/why.py.txt`).
+- Earlier "nothing moves" (PERCENT-A195.json) held for the lists it ran: the 18-task Timeline and its whole Compare, the 185-task list, 64 schedule cases. Windows on the operator's pair and TP4 on one Timeline were not among them.
+- Switch and size: with the number on or off, such a slide also changes its type size when the switch is pressed.
+- For the wrap: `with_percent` / `tied` in the patch hold the number to the last word of the name by a private character; a name of one word wider than the chart keeps a letter with it.
+- POLARIS²: read, not run: its two pages take Excel lists only (no percent), so the number cannot appear there.

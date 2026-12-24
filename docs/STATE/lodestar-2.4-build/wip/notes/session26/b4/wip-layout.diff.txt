@@ -1,0 +1,730 @@
+diff --git a/src/schedule_forensics/reports/onepager.py b/src/schedule_forensics/reports/onepager.py
+index c0be36f..d1bbd65 100644
+--- a/src/schedule_forensics/reports/onepager.py
++++ b/src/schedule_forensics/reports/onepager.py
+@@ -1775,6 +1775,11 @@ MILESTONE_BOTH_DATES = False
+ #: label is 2.2's one string, placed by 2.2's own code path: each layout then equals 2.2's key
+ #: for key once the :data:`ADDED_2_4` keys are taken off it.
+ DATE_RUNS = True
++#: THE % COMPLETE AS A NUMBER (LODESTAR 2.10; R-A195-18, 23). THE SWITCH OF THE BUILD, one constant
++#: as :data:`DATE_RUNS` is: ``True`` — a schedule's bar in progress, a summary's too, has the file's
++#: own % complete after its name (:func:`percent_text`), on both slides. ``False`` — none has, and
++#: each layout equals 2.9's. (The ANALYST's switch, per slide, is the layouts' ``show_percent``.)
++PERCENT_NUMBERS = True
+ #: A date run stands this far from the end of its bar. Why 5.0 and not :data:`LABEL_GAP`'s 3:
+ #: a logic link's arrowhead is 4.2 pt long with its tip ON the bar's edge
+ #: (:data:`~schedule_forensics.reports.onepager_links.HEAD`) — a Finish-to-Start or
+@@ -1849,6 +1854,12 @@ ADDED_2_9_ITEMS: tuple[str, ...] = ("pieces", "dots", "shaded", "mark", "worked"
+ ADDED_2_9_GHOST: tuple[str, ...] = ("ghost_pieces", "ghost_worked")
+ 
+ 
++#: The field LODESTAR 2.10 adds to a layout's ITEMS (both slides'), LAST: ``percent_label``, the %
++#: complete written after the bar's name (:func:`percent_text`), which ``label`` or ``lines`` holds
++#: already — for the page's hover. In no JSON where the bar has none (:func:`plain_items`).
++ADDED_2_10_ITEMS: tuple[str, ...] = ("percent_label",)
++
++
+ def date_runs_on() -> bool:
+     """:data:`DATE_RUNS` as it stands NOW — how another module reads the switch (a copy bound
+     at import would not follow it), and what a layout's ``date_runs`` field records."""
+@@ -1966,6 +1977,30 @@ def slide_label(name: str, start: dt.date, finish: dt.date, *, runs: bool = Fals
+     return f"{name} ({mdy(start)} \u2013 {mdy(finish)})"
+ 
+ 
++def percent_text(milestone: bool, percent: float | None, schedule: bool) -> str:
++    """The % complete a bar's name is written with (LODESTAR 2.10, R-A195-18): the FILE's own field,
++    ``58%`` — on a bar of a ``schedule`` that is in progress, a task's and a summary's alike. ``""``
++    for a bar at 0 %, a finished one (its check says so), a milestone, and an Excel list's or a hand
++    item. It is never rounded, so 99.6 is never ``100%``; and it is not where the shading ends."""
++    if not PERCENT_NUMBERS or milestone or not schedule or percent is None:
++        return ""
++    return f"{repr(float(percent)).removesuffix('.0')}%" if 0 < percent < 100 else ""
++
++
++def with_percent(name: str, number: str) -> tuple[str, int]:
++    """``name`` as a label writes it — ``number`` (:func:`percent_text`) after it, one blank between
++    — and where that blank is, at which no line is broken (:func:`place_label`'s ``tied``; ``0``:
++    there is none). With no number, ``name`` as it is."""
++    if not number:
++        return name, 0
++    bare = name.rstrip()
++    return (f"{bare} {number}" if bare else number), len(bare)
++
++
++#: What stands for a tied blank while a label is wrapped: no file can hold it, no split sees it.
++_TIE = "\x00"
++
++
+ def text_w(s: str, size: float, char_w: float = CHAR_W) -> float:
+     """The width ``s`` takes at ``size`` pt in a face whose EVERY glyph advances ``char_w`` em —
+     :data:`MONO_CHAR_W` for text a painter sets in a monospace face. (Proportional faces are
+@@ -2063,7 +2098,9 @@ def wrap_lines(
+     whole: Callable[[str], bool] | None = None,
+ ) -> list[str] | None:
+     """Word-wrap ``text`` so that every line measures at most ``width`` — NOTHING is cut and no
+-    mark is added: the lines joined by spaces are the text (ADR-0545). A word wider than a line
++    mark is added: the lines joined by spaces are the text (ADR-0545). Two words tied by
++    :data:`_TIE` are one, and where even they are wider than a line, a letter of the first at least
++    stays with the second (LODESTAR 2.10: a % complete never stands alone). A word wider than a line
+     is broken where the line ends when ``break_words`` (the pieces join without a space), else
+     the answer is ``None`` — the text does not fit that width. ``whole`` names a word that is
+     kept unbroken on a line of its own although it measures over ``width`` (a swimlane name's
+@@ -2085,6 +2122,8 @@ def wrap_lines(
+             if not break_words:
+                 return None
+             n = _fit_chars(word, width, measure)
++            if _TIE in word:
++                n = max(1, min(n, word.index(_TIE) - 1))
+             lines.append(word[:n])
+             word = word[n:]
+         cur = word
+@@ -2655,6 +2694,7 @@ def place_label(
+     shaft: tuple[float, float] | None = None,
+     under: float | None = None,
+     inside: bool = True,
++    tied: int = 0,
+ ) -> LabelSpot:
+     """Where ``label`` goes for a row occupying ``left..right`` of the chart ``chart`` — the
+     FIRST of these that holds the whole of it (ADR-0545, D6):
+@@ -2692,7 +2732,10 @@ def place_label(
+     goes beside the shape (1, 2, 2b) or on rows of its own (4): the one label of a bar whose
+     dates have no place at its ends, with the dates at the bar (:data:`DATE_RUNS`; the
+     operator's ruling of 2026-12-02: "put the start and finish next to the title one whichever
+-    side works")."""
++    side works").
++
++    ``tied`` is the place in ``label`` of the blank before a % complete, where no line is broken
++    (:func:`with_percent`; ``0``: none)."""
+     x0, x1 = chart
+     cl, cr = (left, right) if own is None else own
+     lw = label_width(label, label_pt) + extra_w
+@@ -2752,15 +2795,17 @@ def place_label(
+     room = x1 - x0 - 2
+ 
+     def measure(s: str) -> float:
+-        return label_width(s, label_pt)
++        return label_width(s.replace(_TIE, " "), label_pt)
+ 
+     if lw <= room:
+         lines, width = [label], lw
+     else:
+-        lines = wrap_lines(label, room, measure) or [label]
++        whole = f"{label[:tied]}{_TIE}{label[tied + 1 :]}" if tied else label
++        lines = wrap_lines(whole, room, measure) or [label]
+         if extra_w and measure(lines[-1]) + extra_w > room:  # the run follows the LAST line
+             tail = wrap_lines(lines[-1], max(room - extra_w, room * 0.25), measure) or [lines[-1]]
+             lines = [*lines[:-1], *tail]
++        lines = [s.replace(_TIE, " ") for s in lines]
+         width = max([*(measure(s) for s in lines[:-1]), measure(lines[-1]) + extra_w])
+     # under the CURRENT shape, not its ghost
+     lx = max(x0 + 1, min(cl if under is None else under, x1 - 1 - width))
+@@ -2986,6 +3031,7 @@ def place_runs(
+     gap: tuple[float, float] | None = None,
+     shaft: tuple[float, float] | None = None,
+     split: SplitRow | None = None,
++    tied: int = 0,
+ ) -> LabelSpot | None:
+     """THE THREE RUNS OF A BAR (:data:`DATE_RUNS`; operator ruling of 2026-12-01) — its start
+     date at its left end, its finish date at its right end, and its ``name`` — or ``None``: the
+@@ -3031,7 +3077,9 @@ def place_runs(
+     A SPLIT bar (``split``, LODESTAR 2.9): beside it nothing changes. A date with no room there
+     goes where :meth:`SplitRow.dates` finds one; the name first in a piece where a solid bar would
+     take it first (``inside_first``), then beside the bar, then where :meth:`SplitRow.settle` finds
+-    it a place, and only then on rows of its own."""
++    it a place, and only then on rows of its own.
++
++    ``tied``: as :func:`place_label`'s."""
+     if not DATE_RUNS:
+         return None
+     x0, x1 = chart
+@@ -3113,6 +3161,7 @@ def place_runs(
+         gap=gap,
+         shaft=shaft,
+         under=b0,
++        tied=tied,
+     )
+     if split is not None:
+         spot = split.settle(
+@@ -3617,6 +3666,9 @@ class Placed:
+     shaded: list[Run] = field(default_factory=list)
+     mark: Run | None = None
+     worked: list[tuple[str, str]] = field(default_factory=list)
++    #: LODESTAR 2.10 (:data:`ADDED_2_10_ITEMS`) — the file's % complete as ``label`` writes it after
++    #: the name (``58%``), for the page's hover; ``""``: none, and then in no JSON
++    percent_label: str = ""
+ 
+ 
+ class _Dated(Protocol):
+@@ -3899,6 +3951,10 @@ def item_done(it: OnePagerItem) -> bool | None:
+ #: file's Stop (CONTRACT ruling 24) — a task 51 % complete can be 74 % shaded — so the words say
+ #: what is drawn. The operator's to change: ONE constant, which no test repeats.
+ PROGRESS_LEGEND = "Shaded: work done through the Stop date"
++#: ... for the number after a bar's name (LODESTAR 2.10, R-A195-20) — its key is a bare ``%``: a
++#: sample number would stand on slides that hold no such bar.
++PERCENT_LEGEND = "The file's own % complete"
++PERCENT_KEY = "%"
+ #: ... and for the dotted line over a stop of a split bar (LODESTAR 2.9, R-A193-9).
+ SPLIT_LEGEND = "Dotted: work stopped"
+ 
+@@ -4672,6 +4728,7 @@ def build_layout(
+     lane_colours: Mapping[str, int] | None = None,
+     hand_mark: bool = True,
+     lane_grounds: Mapping[str, str] | None = None,
++    show_percent: bool = True,
+ ) -> Layout:
+     """Place every item on the slide. Raises ``ValueError`` with nothing to place.
+ 
+@@ -4687,6 +4744,11 @@ def build_layout(
+     WORDS of the sentences the layout writes about what it left off (:func:`words`: a schedule's
+     task is named by its Unique ID, never by a row of a sheet — CONTRACT G48).
+ 
++    ``show_percent`` (LODESTAR 2.10, R-A195-19): the analyst's switch of the % complete. On, a
++    schedule's bar in progress has the file's number after its name (:func:`percent_text`) and the
++    legend says whose it is (:data:`PERCENT_LEGEND`). Off takes away the number, the finished part
++    and both their entries; the check of a complete item stays.
++
+     ``risks`` (ADR-0544) are the register's rows the caller scoped to the window: each is packed
+     into its swimlane's rows by its date like a milestone — a swimlane the list does not carry gets
+     a band of its own, named in the notes — and drawn as a triangle in its probability's colour
+@@ -4742,6 +4804,7 @@ def build_layout(
+         lane_colours,
+         hand_mark,
+         lane_grounds,
++        show_percent,
+     )
+     e = one_slide(e)
+     return settle_capacity(e.total, e.scene, e.draw)
+@@ -4764,6 +4827,7 @@ def _timeline(
+     lane_colours: Mapping[str, int] | None = None,
+     hand_mark: bool = True,
+     lane_grounds: Mapping[str, str] | None = None,
++    show_percent: bool = True,
+ ) -> _Engine[_Scene, Layout]:
+     """:func:`build_layout`'s list made ready to lay out — its ``scene`` and ``draw`` (the old
+     seam's two, byte for byte on ``scene(k, …)``) and the DECK's units (:func:`build_deck`)."""
+@@ -4797,8 +4861,14 @@ def _timeline(
+     def part_of(it: OnePagerItem) -> float | None:
+         """The share of ``it``'s bar the slide shades (:func:`shade_part`) — a schedule's task
+         is the one whose item carries the file's shape."""
++        if not show_percent:
++            return None
+         return shade_part(it.milestone, it.percent, it.done_part, bool(it.shape))
+ 
++    def number_of(it: OnePagerItem) -> str:
++        """The % complete ``it``'s name is written with (:func:`percent_text`), ``""`` for none."""
++        return percent_text(it.milestone, it.percent, bool(it.shape)) if show_percent else ""
++
+     def risk_item(r: RiskLike) -> OnePagerItem:
+         # a risk packs as a milestone of its lane: a synthetic item at its date, keyed by the
+         # register's own key (never an item's)
+@@ -4960,6 +5030,8 @@ def _timeline(
+                 if any(shade_shows(*drawn_dates(i), part_of(i), window, i.pieces) for i in shown)
+                 else []
+             ),
++            # the % complete after a name: every item shown draws its own bar
++            *([("percent", PERCENT_LEGEND, -1)] if any(map(number_of, shown)) else []),
+             # the dotted line over a stop: a stop IN VIEW, as :meth:`draw` decides each bar's
+             *(
+                 [("split", SPLIT_LEGEND, -1)]
+@@ -4999,6 +5071,7 @@ def _timeline(
+                 start, finish = drawn_dates(it)
+                 xs, xe = x_of(start, x0), x_of(finish, x0)
+                 risk = risk_of.get(it.key)
++                named, tied = with_percent(it.name, number_of(it))
+                 impact, extra_w = "", 0.0
+                 if risk is not None:
+                     label, impact = risk_label(risk), impacts.get(it.key, "")
+@@ -5006,7 +5079,7 @@ def _timeline(
+                     if extra_w > (x1 - x0) / 2:  # an impact no row can end with: part of the label
+                         label, impact, extra_w = f"{label} {impact}", "", 0.0
+                 else:
+-                    label = slide_label(it.name, start, finish)
++                    label = slide_label(named, start, finish)
+                 bar: tuple[float, float] | None = None
+                 if it.milestone:
+                     left, right = xs - ms_half, xs + ms_half
+@@ -5027,7 +5100,7 @@ def _timeline(
+                 split = split_x(it.pieces, bar, lambda d: x_of(d, x0), window) if bar else None
+                 on_split = SplitRow(split, label_pt) if split is not None else None
+                 if bar is not None and not opens_on_resumed_work(it.pieces, window):
+-                    name = slide_label(it.name, it.start, it.finish, runs=True)
++                    name = slide_label(named, it.start, it.finish, runs=True)
+                     spot = place_runs(
+                         name,
+                         mdy(it.start),
+@@ -5038,6 +5111,7 @@ def _timeline(
+                         done_r=check_r,
+                         inside_first=inside_first,
+                         split=on_split,
++                        tied=tied,
+                     )
+                     if spot is not None:
+                         label = name
+@@ -5057,6 +5131,7 @@ def _timeline(
+                         done_r=check_r,
+                         inside_first=inside_first,
+                         inside=not (DATE_RUNS and bar is not None),
++                        tied=tied,
+                     )
+                     if on_split is not None:
+                         spot = on_split.settle(
+@@ -5225,6 +5300,7 @@ def _timeline(
+                             None if part is None else done_day(part, *drawn_dates(it)),
+                             done_r=p.done_r,
+                         ),
++                        percent_label=number_of(it),
+                     )
+                 )
+             y += h + LANE_GAP
+@@ -5362,6 +5438,7 @@ def build_deck(
+     lane_colours: Mapping[str, int] | None = None,
+     hand_mark: bool = True,
+     lane_grounds: Mapping[str, str] | None = None,
++    show_percent: bool = True,
+ ) -> Deck:
+     """THE PAGES of a One-Pager (LODESTAR 2.5, stage P — PLAN-R 1.2): :func:`build_layout`'s
+     parameters exactly. ONE PAGE FIRST — the old slide itself wherever it fits at 5.0 pt or more
+@@ -5385,6 +5462,7 @@ def build_deck(
+             lane_colours,
+             hand_mark,
+             lane_grounds,
++            show_percent,
+         )
+     )
+ 
+@@ -5407,6 +5485,7 @@ def deck_trial(
+     lane_colours: Mapping[str, int] | None = None,
+     hand_mark: bool = True,
+     lane_grounds: Mapping[str, str] | None = None,
++    show_percent: bool = True,
+ ) -> Callable[[Sequence[str]], bool]:
+     """``deck``'s OWN one-page trial (:func:`pager_trial`) — ``deck`` built by :func:`build_deck`
+     from these same parameters."""
+@@ -5428,6 +5507,7 @@ def deck_trial(
+             lane_colours,
+             hand_mark,
+             lane_grounds,
++            show_percent,
+         ),
+         deck,
+     )
+@@ -5571,8 +5651,12 @@ def plain_slide(as_json: dict[str, Any]) -> dict[str, Any]:
+ 
+ def plain_items(as_json: dict[str, Any]) -> dict[str, Any]:
+     """A layout's plain JSON (either slide's) with each item's :data:`ADDED_2_9_ITEMS` left out
+-    where its bar shows no stop, and its :data:`ADDED_2_9_GHOST` where its ghost shows none."""
++    where its bar shows no stop, its :data:`ADDED_2_9_GHOST` where its ghost shows none, and its
++    :data:`ADDED_2_10_ITEMS` where its name has no % complete."""
+     for item in as_json["items"]:
++        for name in ADDED_2_10_ITEMS:
++            if not item.get(name):
++                item.pop(name, None)
+         for names in (ADDED_2_9_ITEMS, ADDED_2_9_GHOST):
+             if item.get(names[0]) is None:
+                 for name in names:
+diff --git a/src/schedule_forensics/reports/onepager_compare.py b/src/schedule_forensics/reports/onepager_compare.py
+index a469599..6da19e8 100644
+--- a/src/schedule_forensics/reports/onepager_compare.py
++++ b/src/schedule_forensics/reports/onepager_compare.py
+@@ -100,6 +100,7 @@ from schedule_forensics.reports.onepager import (
+     MON_Y1,
+     MONO_CHAR_W,
+     MS_F,
++    PERCENT_LEGEND,
+     PROGRESS_LEGEND,
+     RISK_LEGEND,
+     RISK_PROBS,
+@@ -163,6 +164,7 @@ from schedule_forensics.reports.onepager import (
+     overlaps,
+     pager_trial,
+     paginate,
++    percent_text,
+     place_label,
+     place_legend,
+     place_runs,
+@@ -193,6 +195,7 @@ from schedule_forensics.reports.onepager import (
+     waterfall,
+     when_drawn,
+     window_text,
++    with_percent,
+     words,
+     worked_dates,
+     wrap_lines,
+@@ -1524,6 +1527,9 @@ class PlacedCompare:
+     worked: list[tuple[str, str]] = field(default_factory=list)
+     ghost_pieces: list[Run] | None = None
+     ghost_worked: list[tuple[str, str]] = field(default_factory=list)
++    #: LODESTAR 2.10 (:data:`~.onepager.ADDED_2_10_ITEMS`): the CURRENT file's % complete, as
++    #: ``label`` writes it after the name; ``""``: none (:func:`current_number`)
++    percent_label: str = ""
+ 
+ 
+ @dataclass(frozen=True)
+@@ -1632,8 +1638,9 @@ def _shown_dates(r: CompareRow) -> tuple[dt.date | None, dt.date | None]:
+     return start or finish, finish
+ 
+ 
+-def _label_for(r: CompareRow) -> tuple[str, str, str]:
+-    """``(label, delta text, badge)`` — the name and the CURRENT dates, both of them for an
++def _label_for(r: CompareRow, name: str) -> tuple[str, str, str]:
++    """``(label, delta text, badge)`` — ``name`` (the row's, with its % complete where it has one:
++    :func:`current_number`) and the CURRENT dates, both of them for an
+     activity (the prior's for a removed row; :func:`~.onepager.slide_label`), and a NEW /
+     REMOVED / DUPLICATE tag. The delta text — the signed calendar-day move of a moved finish, a
+     start-only move spelled out — is BLANK unless :data:`LABEL_VARIANCE`: the variance is written
+@@ -1641,7 +1648,7 @@ def _label_for(r: CompareRow) -> tuple[str, str, str]:
+     :func:`~.onepager.place_runs` — is labelled with its name alone: the pack asks
+     :func:`~.onepager.slide_label` for that.)"""
+     start, finish = _shown_dates(r)
+-    label = slide_label(r.name, start or finish, finish) if finish else r.name
++    label = slide_label(name, start or finish, finish) if finish else name
+     delta = ""
+     badge = ""
+     if r.status in (SLIPPED, PULLED_IN) and r.finish_delta_days:
+@@ -1738,6 +1745,18 @@ def current_shade(r: CompareRow, window: Window | None, schedule: bool) -> float
+     return part if shade_shows(start, finish, part, window, r.current_pieces) else None
+ 
+ 
++def current_number(r: CompareRow, window: Window | None, schedule: bool) -> str:
++    """The % complete ``r``'s name is written with (:func:`~.onepager.percent_text`; LODESTAR 2.10,
++    R-A195-22): its CURRENT bar's, so ``""`` where the slide draws none — a REMOVED row, a
++    duplicate name's prior copy, a current bar wholly outside the date window, whose prior outline
++    would seem to have it — and for a current milestone and a CURRENT Excel list."""
++    if r.current_start is None or r.current_finish is None:
++        return ""
++    if window is not None and not overlaps(r.current_start, r.current_finish, window):
++        return ""
++    return percent_text(bool(r.current_milestone), r.current_percent, schedule)
++
++
+ def slack_run(r: CompareRow, doc: CompareDoc) -> str:
+     """The row's DRIVING-SLACK run on the slide (CONTRACT G34, G38), ``""`` for none: only
+     between two schedules, with CURRENT's target set and "show driving slack" on, on a row with a
+@@ -1788,6 +1807,7 @@ def build_compare_layout(
+     lane_colours: Mapping[str, int] | None = None,
+     lane_grounds: Mapping[str, str] | None = None,
+     pushed: Mapping[str, tuple[str, str]] | None = None,
++    show_percent: bool = True,
+ ) -> CompareLayout:
+     """Place every compared row on the slide. Raises ``ValueError`` with nothing to place.
+ 
+@@ -1822,7 +1842,10 @@ def build_compare_layout(
+     ``pushed`` (LODESTAR 2.8.1, :func:`push_words`) is "Pushed by / Why": what each SLIPPED row's
+     own line in its CHANGE SUMMARY box ends with, by Unique ID. ``None`` — the switch is off, or
+     the comparison cannot be traced — leaves every box as it was, byte for byte; nothing else on
+-    the slide reads it."""
++    the slide reads it.
++
++    ``show_percent`` (LODESTAR 2.10): the analyst's switch of the % complete, as
++    :func:`~.onepager.build_layout`'s, of the CURRENT bars (:func:`current_number`)."""
+     e = _compare(
+         doc,
+         today,
+@@ -1837,6 +1860,7 @@ def build_compare_layout(
+         lane_colours,
+         lane_grounds,
+         pushed,
++        show_percent,
+     )
+     e = one_slide(e)
+     # the whole list when the slide holds it; else the legend's swimlane chips give way before
+@@ -1858,6 +1882,7 @@ def _compare(
+     lane_colours: Mapping[str, int] | None = None,
+     lane_grounds: Mapping[str, str] | None = None,
+     pushed: Mapping[str, tuple[str, str]] | None = None,
++    show_percent: bool = True,
+ ) -> _Engine[_Scene, CompareLayout]:
+     """:func:`build_compare_layout`'s comparison made ready to lay out — its ``scene`` and
+     ``draw`` (the old seam's two, byte for byte on ``scene(k, …)``) and the DECK's units
+@@ -1901,6 +1926,15 @@ def _compare(
+     # the CURRENT list is a schedule: its items carry the file's shape (:func:`current_part`)
+     schedule = bool(doc.current_derived)
+ 
++    def part_of(r: CompareRow) -> float | None:
++        return current_part(r, schedule) if show_percent else None
++
++    def shows_part(r: CompareRow) -> bool:
++        return show_percent and current_shade(r, window, schedule) is not None
++
++    def number_of(r: CompareRow) -> str:
++        return current_number(r, window, schedule) if show_percent else ""
++
+     def slacked(rows: Sequence[CompareRow]) -> bool:
+         return any(slack_run(r, doc) for r in rows)
+ 
+@@ -2100,11 +2134,9 @@ def _compare(
+             ("removed", "REMOVED (ghost only)", -1),
+             *([("done", complete_legend(doc.status_label), -1)] if doc.completion else []),
+             # the CURRENT bars' finished part, decided in DAYS as ``draw`` decides each span
+-            *(
+-                [("progress", PROGRESS_LEGEND, -1)]
+-                if any(current_shade(r, window, schedule) is not None for r in seq)
+-                else []
+-            ),
++            *([("progress", PROGRESS_LEGEND, -1)] if any(shows_part(r) for r in seq) else []),
++            # the % complete after a name: a CURRENT bar's, in view
++            *([("percent", PERCENT_LEGEND, -1)] if any(number_of(r) for r in seq) else []),
+             *([("slack", slack_legend(doc, SUMMARY_X1), -1)] if slacked(seq) else []),
+             # a stop of a CURRENT bar, in view: a prior outline has nothing over its stops
+             *(
+@@ -2216,10 +2248,11 @@ def _compare(
+                         else (min(arrow_ends), max(arrow_ends)),
+                     )
+                 risk = risk_of.get(r.key)
++                named, tied = with_percent(r.name, number_of(r))
+                 if risk is not None:
+                     label, delta, badge = risk_label(risk), impacts.get(r.key, ""), ""
+                 else:
+-                    label, delta, badge = _label_for(r)
++                    label, delta, badge = _label_for(r, named)
+                 # the run after the label — the delta, then the driving-slack run — and the tag
+                 # are set in a monospace face on the page (ADR-0544); the label is sized glyph by
+                 # glyph (ADR-0545)
+@@ -2253,7 +2286,7 @@ def _compare(
+                 spot: LabelSpot | None = None
+                 mid_task = at is bar and opens_on_resumed_work(r.current_pieces, window)
+                 if at is not None and starts is not None and ends is not None and not mid_task:
+-                    name = slide_label(r.name, starts, ends, runs=True)
++                    name = slide_label(named, starts, ends, runs=True)
+                     spot = place_runs(
+                         name,
+                         mdy(starts),
+@@ -2271,6 +2304,7 @@ def _compare(
+                         gap=gap,
+                         shaft=shaft,
+                         split=on_split,
++                        tied=tied,
+                     )
+                     if spot is not None:
+                         label = name
+@@ -2299,6 +2333,7 @@ def _compare(
+                         if cur is None and own is None and was_split and was_split.pieces
+                         else None,
+                         inside=not (date_runs_on() and bar is not None),
++                        tied=tied,
+                     )
+                     if on_split is not None:
+                         spot = on_split.settle(
+@@ -2455,8 +2490,8 @@ def _compare(
+                 risky = r.key in sc.risk_of
+                 # the CURRENT bar's finished part: the legend's decision, then its x on the
+                 # UNCUT current bar, held to the bar as drawn
+-                part = current_part(r, schedule)
+-                shows = pk.cur is not None and current_shade(r, window, schedule) is not None
++                part = part_of(r)
++                shows = pk.cur is not None and shows_part(r)
+                 shaded: float | None = None
+                 done: int | None = None
+                 if (
+@@ -2541,6 +2576,7 @@ def _compare(
+                         ),
+                         ghost_pieces=None if pk.was is None else pk.was.pieces,
+                         ghost_worked=[] if pk.was is None else worked_dates(r.prior_pieces),
++                        percent_label=number_of(r),
+                     )
+                 )
+             # the SWIMLANE's box on every part of it: a deck's page names it by its bare name
+@@ -2685,6 +2721,7 @@ def build_compare_deck(
+     lane_colours: Mapping[str, int] | None = None,
+     lane_grounds: Mapping[str, str] | None = None,
+     pushed: Mapping[str, tuple[str, str]] | None = None,
++    show_percent: bool = True,
+ ) -> Deck:
+     """THE PAGES of a comparison (LODESTAR 2.5, stage P): :func:`build_compare_layout`'s
+     parameters exactly, laid out as :func:`~.onepager.build_deck` lays a list — one page first
+@@ -2706,6 +2743,7 @@ def build_compare_deck(
+             lane_colours,
+             lane_grounds,
+             pushed,
++            show_percent,
+         )
+     )
+ 
+@@ -2725,6 +2763,7 @@ def compare_deck_trial(
+     lane_colours: Mapping[str, int] | None = None,
+     lane_grounds: Mapping[str, str] | None = None,
+     pushed: Mapping[str, tuple[str, str]] | None = None,
++    show_percent: bool = True,
+ ) -> Callable[[Sequence[str]], bool]:
+     """``deck``'s OWN one-page trial (:func:`~.onepager.pager_trial`) — ``deck`` built by
+     :func:`build_compare_deck` from these same parameters."""
+@@ -2743,6 +2782,7 @@ def compare_deck_trial(
+             lane_colours,
+             lane_grounds,
+             pushed,
++            show_percent,
+         ),
+         deck,
+     )
+diff --git a/src/schedule_forensics/reports/pdf.py b/src/schedule_forensics/reports/pdf.py
+index fb0b405..b20cf35 100644
+--- a/src/schedule_forensics/reports/pdf.py
++++ b/src/schedule_forensics/reports/pdf.py
+@@ -92,6 +92,7 @@ from schedule_forensics.reports.pptx import (
+     LANE_DIVIDER,
+     LANE_PALETTE,
+     LANE_TONE,
++    LETTER_KEYS,
+     MARKING_BOTTOM_UP,
+     MARKING_BOX_H,
+     MARKING_PT,
+@@ -1084,8 +1085,8 @@ def _legend_glyph(
+ ) -> None:
+     """The legend glyphs both slides share — and, as the deck does, a lane swatch for any kind
+     neither painter names. ``progress`` (LODESTAR 2.5) is the activity box in the first lane hue
+-    with its left 6 pt in that hue's tone; ``slack`` the run's own bold ``DS`` at the legend's
+-    size ``pt``, in the neutral ink."""
++    with its left 6 pt in that hue's tone; ``slack`` and ``percent`` their own bold letters
++    (:data:`~.pptx.LETTER_KEYS`) at the legend's size ``pt``, in the neutral ink."""
+     if kind == "done":
+         pg.shape(x + 2, cy - 3, 6, 6, _DONE, prst="ellipse", name="Legend: complete")
+         vx, vy = x + 4.64, cy + 1.26
+@@ -1111,19 +1112,9 @@ def _legend_glyph(
+         pg.dotted([(x + w, x + 10 - w)], cy, name="Legend: work stopped")
+         for at in (x, x + 10 - w):
+             pg.shape(at, cy - 2.5, w, 5, _SYMBOL, prst="roundRect", name="Legend: work stopped")
+-    elif kind == "slack":
+-        pg.text(
+-            x,
+-            cy - 3.5,
+-            10,
+-            7,
+-            ["DS"],
+-            pt,
+-            _MUTED,
+-            bold=True,
+-            align="ctr",
+-            name="Legend: driving slack",
+-        )
++    elif kind in LETTER_KEYS:
++        key, name = LETTER_KEYS[kind]
++        pg.text(x, cy - 3.5, 10, 7, [key], pt, _MUTED, bold=True, align="ctr", name=name)
+     elif kind.startswith("risk-"):
+         # the page's ``triangle(e.x + 5, cy, 3.6)``: apex up, in the probability colour
+         hh = _LEGEND_RISK_H
+diff --git a/src/schedule_forensics/reports/pptx.py b/src/schedule_forensics/reports/pptx.py
+index 0a7bc5b..17583b0 100644
+--- a/src/schedule_forensics/reports/pptx.py
++++ b/src/schedule_forensics/reports/pptx.py
+@@ -108,6 +108,7 @@ from typing import Any, Protocol, TypeVar
+ from schedule_forensics.reports import onepager_metrics as om
+ from schedule_forensics.reports.onepager import (
+     ON_SLIDE_REASON,
++    PERCENT_KEY,
+     SUB_EXPORT_F,
+     TITLE_EXPORT_F,
+     Band,
+@@ -1859,8 +1860,12 @@ def _finished_part(
+             )
+ 
+ 
+-#: The legend's slack glyph: the run's own two letters, and its constant name (no task's name).
+-_SLACK_GLYPH, _SLACK_GLYPH_NAME = "DS", "Legend: driving slack"
++#: The legend's keys that are letters, each with its constant name (no task's name), by the entry's
++#: kind: the slack run's own two and, since LODESTAR 2.10, the bare ``%`` of the % complete.
++LETTER_KEYS: dict[str, tuple[str, str]] = {
++    "slack": ("DS", "Legend: driving slack"),
++    "percent": (PERCENT_KEY, "Legend: % complete"),
++}
+ #: ... and its split bar (LODESTAR 2.9): each of the two pieces' width in the 10-pt cell.
+ SPLIT_GLYPH_W, _SPLIT_GLYPH_NAME = 2.8, "Legend: work stopped"
+ 
+@@ -2112,19 +2117,9 @@ def _timeline_slide(
+             _progress_legend(s, e.x, cy, e.label)
+         elif e.kind == "split":
+             _split_legend(s, e.x, cy)
+-        elif e.kind == "slack":
+-            s.text(
+-                e.x,
+-                cy - 3.5,
+-                10,
+-                7,
+-                [_SLACK_GLYPH],
+-                lp,
+-                _MUTED,
+-                bold=True,
+-                align="ctr",
+-                name=_SLACK_GLYPH_NAME,
+-            )
++        elif e.kind in LETTER_KEYS:
++            key, name = LETTER_KEYS[e.kind]
++            s.text(e.x, cy - 3.5, 10, 7, [key], lp, _MUTED, bold=True, align="ctr", name=name)
+         else:
+             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
+             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
+@@ -2477,19 +2472,9 @@ def _compare_slide(
+             _progress_legend(s, e.x, cy, e.label)
+         elif e.kind == "split":
+             _split_legend(s, e.x, cy)
+-        elif e.kind == "slack":
+-            s.text(
+-                e.x,
+-                cy - 3.5,
+-                10,
+-                7,
+-                [_SLACK_GLYPH],
+-                lp,
+-                _MUTED,
+-                bold=True,
+-                align="ctr",
+-                name=_SLACK_GLYPH_NAME,
+-            )
++        elif e.kind in LETTER_KEYS:
++            key, name = LETTER_KEYS[e.kind]
++            s.text(e.x, cy - 3.5, 10, 7, [key], lp, _MUTED, bold=True, align="ctr", name=name)
+         else:
+             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
+             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
+diff --git a/src/schedule_forensics/web/static/lodestar_slide.js b/src/schedule_forensics/web/static/lodestar_slide.js
+index 70936ba..0d4fb3f 100644
+--- a/src/schedule_forensics/web/static/lodestar_slide.js
++++ b/src/schedule_forensics/web/static/lodestar_slide.js
+@@ -36,7 +36,7 @@
+ // MARK, its last point (`max(x0, progress_x − 1) .. progress_x`) in the bar's inside ink. Both carry
+ // the bar's own class and transform origin, so they grow with it on the reveal. A Compare row's
+ // driving-slack run (`slack`) follows its label's last line in the neutral ink, as text only. The
+-// legend draws the `progress` and `slack` kinds as the exporters do; a swimlane's hue is its
++// legend draws the `progress`, `slack` and `percent` kinds as the exporters do; a swimlane's hue is its
+ // `color` (the legend chip's) — never its index, which runs past the palette on a long deck.
+ //
+ // LODESTAR 2.9: a task whose work stopped arrives in finished x runs (`pieces`, `dots`, `shaded`,
+@@ -213,13 +213,15 @@
+   function span(s, f) { return s === f ? f : s + " → " + f; }
+   // every piece's own dates, of a bar that shows a stop (LODESTAR 2.9); [] for any other
+   function worked(what, runs) { return (runs || []).length ? [what + " " + runs.map(function (q) { return span(q[0], q[1]); }).join(", ")] : []; }
++  // the % complete the layout wrote after a bar's name, said whole (LODESTAR 2.10); [] with none
++  function percent(p) { return p.percent_label ? [p.percent_label + " complete in the file"] : []; }
+   function tip(L, p) {
+     if (p.kind === "risk") {
+       var when = p.finish || p.current_finish || "";
+       return p.name + " — RISK · " + when + (p.impact || p.delta ? " · " + (p.impact || p.delta) : "") + " · probability " + (p.prob || "not read");
+     }
+     if (p.status === undefined) {
+-      return [p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish)].concat(worked("worked", p.worked)).join(" · ") +
++      return [p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish)].concat(worked("worked", p.worked), percent(p)).join(" · ") +
+         (p.done ? " · complete" + (L.status_label ? " (" + L.status_label + ")" : "") : "");
+     }
+     var parts = [p.name];
+@@ -228,7 +230,7 @@
+       if (p.prior_start) parts.push("prior " + span(p.prior_start, p.prior_finish));
+       if (p.current_start) parts.push("current " + span(p.current_start, p.current_finish));
+     }
+-    parts = parts.concat(worked("prior worked", p.ghost_worked), worked(p.ghost_worked ? "current worked" : "worked", p.worked));
++    parts = parts.concat(worked("prior worked", p.ghost_worked), worked(p.ghost_worked ? "current worked" : "worked", p.worked), percent(p));
+     if (p.start_delta_days) parts.push("start " + (p.start_delta_days >= 0 ? "+" : "−") + Math.abs(p.start_delta_days) + " cal d");
+     if (p.finish_delta_days) parts.push("finish " + (p.finish_delta_days >= 0 ? "+" : "−") + Math.abs(p.finish_delta_days) + " cal d");
+     parts.push(p.status);
+@@ -287,9 +289,10 @@
+       } else if (e.kind === "split") { // the ends of two pieces and the dotted line between them
+         g.appendChild(el("path", { d: stops([[e.x + 2.8, e.x + 7.2]], cy), class: "lss-stop" }));
+         g.appendChild(el("path", { d: boxes([[e.x, e.x + 2.8], [e.x + 7.2, e.x + 10]], cy - 2.5, 5), class: "lss-legend-sym" }));
+-      } else if (e.kind === "slack") {
+-        // the run's own two letters, centred in the symbol's 10 x 7 cell at the legend's size
+-        g.appendChild(el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds", "font-size": L.legend_pt }, "DS"));
++      } else if (e.kind === "slack" || e.kind === "percent") {
++        // the slack run's own two letters, or the bare % of a name's % complete (LODESTAR 2.10),
++        // centred in the symbol's 10 x 7 cell at the legend's size
++        g.appendChild(el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds", "font-size": L.legend_pt }, e.kind === "slack" ? "DS" : "%"));
+       }
+       else if (e.kind.indexOf("risk-") === 0) g.appendChild(el("polygon", { points: triangle(e.x + 5, cy, 3.6), class: "lss-legend-risk is-" + e.kind }));
+       else if (e.kind === "link") {
