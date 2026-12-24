@@ -613,6 +613,13 @@ _ELSEWHERE = {
     "onepager_compare_timescale": (
         "tests/lodestar/test_lodestar_timescale.py::test_a_choice_comes_back_through_every_door"
     ),
+    # ...and whether each shows its % complete, the other
+    "onepager_percent": (
+        "tests/lodestar/test_lodestar_percent.py::test_hidden_comes_back_through_every_door"
+    ),
+    "onepager_compare_percent": (
+        "tests/lodestar/test_lodestar_percent.py::test_hidden_comes_back_through_every_door"
+    ),
 }
 _NOT_THE_SLIDE = frozenset(
     {
@@ -624,6 +631,7 @@ _NOT_THE_SLIDE = frozenset(
         "onepager_links_is_error",
         "onepager_compare_links_msg",
         "onepager_compare_links_is_error",
+        "onepager_timescale_refused",  # LODESTAR 2.10: the box's last refusal, a message too
         "onepager_cache",
         "history",
         "lock",
