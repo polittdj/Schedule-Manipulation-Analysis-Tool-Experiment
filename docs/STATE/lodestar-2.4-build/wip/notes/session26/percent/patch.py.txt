@@ -1,0 +1,44 @@
+import sys
+from pathlib import Path
+R=Path('/tmp/claude-0/s/136670852619/scratchpad/percent/mock/src/schedule_forensics')
+def sub(f,*prs):
+    p=R/f; s=p.read_text()
+    for a,b in prs: assert s.count(a)==1,(f,a,s.count(a)); s=s.replace(a,b)
+    p.write_text(s)
+(R/'reports/mock_percent.py').write_text('''"""MOCK ONLY: LS_PCT = strip | number | off (unset: as 2.9.0)."""
+import os
+def mode(): return os.environ.get("LS_PCT", "")
+STRIP="Strip on a summary bar: % complete, not a date"
+NUMBER="% complete, the number in the file"
+def share(task):
+    """percent x the bar's calendar days, to whole days, half up."""
+    d=(task.finish.date()-task.start.date()).days; p=task.percent or 0
+    if p<=0 or d<=0: return None
+    return min(1.0, int((2*p*d+100)//200)/d)
+''')
+sub('web/lodestar_schedule.py',
+ ('        name = value(task, "std:Name")\n        uid = str(task.uid)\n','        name = value(task, "std:Name")\n        uid = str(task.uid)\n        pm = mock_percent.mode()\n        if pm == "number" and not task.milestone and 0 < (task.percent or 0) < 100:\n            name = f"{name} {task.percent:g}%"\n'),
+ ('                pieces=_pieces(task),\n','                pieces=_pieces(task),\n                strip=mock_percent.share(task) if pm == "strip" and task.summary else None,\n'),
+ ('    return None if unshaded_why(task) else _shading(task)\n','    if mock_percent.mode() == "off":\n        return None\n    return None if unshaded_why(task) else _shading(task)\n'))
+p=R/'web/lodestar_schedule.py'; s=p.read_text(); i=s.index('\nfrom schedule_forensics'); p.write_text(s[:i]+'\nfrom schedule_forensics.reports import mock_percent'+s[i:])
+sub('reports/onepager.py',
+ ('    pieces: tuple[tuple[dt.date, dt.date], ...] = ()\n\n    @property\n    def milestone','    pieces: tuple[tuple[dt.date, dt.date], ...] = ()\n    strip: float | None = None\n\n    @property\n    def milestone'),
+ ('    worked: list[tuple[str, str]] = field(default_factory=list)\n\n\nclass _Dated','    worked: list[tuple[str, str]] = field(default_factory=list)\n    strip_x: float | None = None\n\n\nclass _Dated'),
+ ('            # the dotted line over a stop: a stop IN VIEW, as','            *([("strip", mock_percent.STRIP, -1)] if any(i.strip for i in shown) else []),\n            *([("number", mock_percent.NUMBER, -1)] if mock_percent.mode() == "number" else []),\n            # the dotted line over a stop: a stop IN VIEW, as'),
+ ('                        progress_x=shaded,\n                        done_part=part,\n','                        progress_x=shaded,\n                        done_part=part,\n                        strip_x=None if it.strip is None else p.x0 + it.strip * (p.x1 - p.x0),\n'))
+p=R/'reports/onepager.py'; s=p.read_text(); i=s.index('\nfrom schedule_forensics'); p.write_text(s[:i]+'\nfrom schedule_forensics.reports import mock_percent'+s[i:])
+sub('web/static/lodestar_slide.js',
+ ('    var px = p.progress_x;\n','''    if (p.strip_x !== null && p.strip_x !== undefined) { // MOCK: a summary's strip, the bar's lowest quarter
+      var h = box.height * 0.26, y = box.y + box.height - h;
+      g.appendChild(el("rect", { x: p.x0, y: y, width: p.strip_x - p.x0, height: h, fill: "var(--lane-" + hue + "-done)", class: "lss-strip" }));
+      g.appendChild(el("rect", { x: p.strip_x - 1, y: y, width: 1, height: h, class: "lss-done-mark" }));
+    }
+    var px = p.progress_x;
+'''),
+ ('      else if (e.kind === "progress") {\n','''      else if (e.kind === "strip") {
+        g.appendChild(el("rect", { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1, fill: "var(--lane-1)", class: "lss-legend-done" }));
+        g.appendChild(el("rect", { x: e.x, y: cy + 1, width: 6, height: 1.5, fill: "var(--lane-1-done)" }));
+      }
+      else if (e.kind === "number") g.appendChild(el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds", "font-size": L.legend_pt }, "58%"));
+      else if (e.kind === "progress") {
+'''))

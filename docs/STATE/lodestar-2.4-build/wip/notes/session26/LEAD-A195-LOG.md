@@ -40,3 +40,11 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
   and reverses CONTRACT ruling 24 for summaries, on the operator's word. Not decided yet: shading, a number, or both. Pictures first. The trap (lead, read from the raw XML of Large_Test_File): UID 6528 is a summary, 58 %
   complete, bar 10/8/24 to 3/31/25, Stop 11/1/24. Shading it to its Stop as a task's would show about 14 % of the bar.
 - The byte check of the timescale's stages stays "equal with no choice"; the % complete stage gets its own named exceptions.
+
+## Stage 1 done (Builder 1: 8ac85b9, 3428a73), and the % complete research (PERCENT-A195.json), 16:10Z
+- **R-A195-17** Every format 9 carries the four timescale lines in Excel, "not shown" and "calendar years" included, whatever other key made it a 9: once the % complete key joins, a workbook with all four lines deleted would otherwise
+  restore without a word (Builder 1's finding).
+- % complete, what fell: a summary's Stop is the EARLIEST Stop among its tasks (1,170 of 1,186 in-progress summaries in the .mpp files), so shading to it is wrong for the percent by a median of 294 days in Large_Test_File; walking the
+  percent through the calendar passes the status date on 75 of 161. MS Project's own Gantt Chart draws no progress on a summary (19 of 19 stored views); its Tracking Gantt does, to a field (Summary Progress) that no file here gives us.
+  So only a NUMBER is exact; a shaded share of the bar would need its own look and the words "not a date".
+- The lead's proposal to the operator: the number ("58%") after the name, on summaries and on tasks in progress, with ONE show/hide switch for number and shading together. Waiting for the answer.
