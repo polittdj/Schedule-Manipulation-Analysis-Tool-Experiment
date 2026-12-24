@@ -21784,3 +21784,16 @@ commit, not a rebase. The resolution:
 - **Tests:** test 1 (`24f2a695`): a PASS that did not count (the zip was never on the operator's computer), then nine of ten and plainer panes asked for. Test 2 (`f18470c7`): **PASS, 5 of 5.**
 - **New requests recorded:** six for the One-Pager (`session23/PART-G-ONEPAGER-REQUESTS.md`); the order is the lead's: 2.9.0, 2.10.0, 2.11.0, then Marco, then the .exe.
 - **Close-out:** ADR-0581, LODESTAR 2.8.1, pyproject 1.0.325, README, USER-GUIDE, DESIGN-SYSTEM §7c, the wheel and nine installers rebuilt last.
+
+## 2026-12-24 — LODESTAR 2.9.0: swimlanes in finish order, a line between swimlanes, task splits drawn (ADR-0582; latest ADR-0582) · v1.0.326
+
+- **Lead A193 (Opus 5.6, extra high; 2026-12-22 to 24), the build.** `main`'s own run for `efa90cea`: one job red, macOS, never given a machine (0 steps); green on its one re-run. Plan mode; five readers (one lost to a restart), four
+  attackers; 12 premises fell. Pictures first; the operator: "1. yes...but for long lists I don't care if you put two per row. 2. yes 3. yes 4. no".
+- **Builders** 1 (order, sharing, the line), 2 (splits as data, record format 8) and 3 (the drawing), two fix rounds, all Opus. After each stage the lead's byte check: 5,075 files and layouts of 1,015 deck cases identical to
+  `efa90cea` with 2.8.1's rules put back.
+- **Two blind Opus rounds and a re-verify:** 7, 8 and 5 findings; four of them PRODUCT, all fixed (V1-1 by ruling R-A193-24, and V2-1 to V2-3).
+- **Test build 1** (the tree of `47828691`): **PASS, 10 of 10**, the version line seen in a screenshot.
+- **Lead A194 (Opus 5.6, extra high; 2026-12-24), the close-out.** Two Fable 5.2 verifiers on `85b32b5e`, sent to what the others had not checked: 73 mutants, no defect in the program or of LAW 1; two guards with holes and three smaller ones, closed by tests
+  and re-verified; README sentences corrected and four limits added.
+- **CI:** red by design on the installer lockstep test until the close-out; on `158f1101` ten more tests were red from a stale test cache (fixed in `30c31eb2`); on `85b32b5e` the macOS job was again never given a machine.
+- **Close-out:** ADR-0582, LODESTAR 2.9.0, pyproject 1.0.326, README, USER-GUIDE, DESIGN-SYSTEM §7c, the wheel and nine installers rebuilt last.

@@ -1,0 +1,107 @@
+{
+ "fix": {
+  "summary": "All five gaps are closed with new tests only, and nothing is committed or pushed. src/ is unchanged. No existing assert was deleted or loosened by me.\n\nEvery named mutant went red by name in a further copy of the tree. That copy diffed clean against src after each run and has since been deleted. The three extra marking mutants (each new sheet unmarked alone), two on the dots floor, and one that takes pieces from another file by Unique ID also went red.\n\nruff check and ruff format --check pass. The four touched modules pass whole: test_workbook_marking.py plus test_lodestar_stopped_tasks.py 64, test_onepager_splits.py 72, test_lodestar_several_schedules.py 57. The new tests add about 16 s in total; the slowest took about 5 s.\n\nThe whole diff against HEAD, including the earlier verified patch, is in /tmp/claude-0/s/931942063017/scratchpad/drafts/teeth2.patch (476 lines). A dry run applies cleanly to HEAD. The changed files are uncommitted in /tmp/claude-0/s/931942063017/scratchpad/teeth.\n\nThe full suite, CI and Python 3.11 were not run.",
+  "items": [
+   {
+    "id": "A-1 (LAW 1)",
+    "test": "tests/reports/test_workbook_marking.py::test_the_sheets_that_say_where_work_stopped_are_marked_as_every_other_sheet[onepager] and [onepager-compare] (Hard_File_updated2; on Compare it is PRIOR, with Hard_File_updated as CURRENT; real routes, both markings, all three sheets required by tab name). Also tests/lodestar/test_lodestar_several_schedules.py::test_every_sheet_of_a_timeline_of_three_files_is_marked (Work pieces and Summaries only: those files have no unread task).",
+    "green": "3 passed; both modules whole green",
+    "mutants_red_by_name": "c03 and c03w (the same edit): red in all 3 tests. Extra: only 'Work pieces' unmarked: red in all 3; only 'Summaries' unmarked: red in all 3; only 'Work not read' unmarked: red in the 2 tests of test_workbook_marking.py.",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "A-2 (LAW 2)",
+    "test": "tests/lodestar/test_lodestar_several_schedules.py::test_every_bar_of_a_timeline_of_several_is_drawn_in_its_own_files_pieces[2] and [3]. Three saves with the same 16 flagged tasks, splitting 4, 7 and 4 of them; Unique ID 5539 is split in the second file only. Truth: raw XML name, flag, Start and Finish, plus MPXJ's stops. PowerPoint shapes read back: 11 and 15 'Work stopped' shapes.",
+    "green": "2 passed; module whole 57 passed",
+    "mutants_red_by_name": "d02: red in [3] (leveled.xml 5541 drawn solid). d03: red in [2] and [3] (twin.xml 5541). d04: red in [2] and [3] (file2.xml 5542). Extra: pieces taken from the first file with the same Unique ID: red in [2] and [3].",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "A-3",
+    "test": "tests/lodestar/test_lodestar_stopped_tasks.py::test_a_schedule_let_go_past_the_bound_of_eight_still_names_its_unread_bars (nine schedules through the real server, then Undo; the page names Unique IDs 5, 10 and 11, and so does the record)",
+    "green": "1 passed; module whole green",
+    "mutants_red_by_name": "a25: red by name (page names [] instead of Unique IDs 5 and 10)",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "B-4",
+    "test": "tests/reports/test_onepager_splits.py::test_a_dotted_run_that_would_be_a_speck_is_not_drawn (hand numbers at 10 pt a day: 0.75 pt drawn, 0.5 pt not, before, after and between texts)",
+    "green": "1 passed; module whole 72 passed",
+    "mutants_red_by_name": "b08: red by name. Extra: '>' in place of '>=': red; DOTS_MIN = 0.5: red.",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "B-5",
+    "test": "tests/lodestar/test_lodestar_stopped_tasks.py::test_the_first_piece_starts_at_the_tasks_start_and_not_at_its_first_work_record (start 03-03, first work 03-05; checks the document, the drawn bar's hover dates and the record)",
+    "green": "1 passed; module whole green",
+    "mutants_red_by_name": "b12: red by name",
+    "verdict": "CLOSED"
+   }
+  ],
+  "problems": [
+   "b12 was not a real hole. It is the same edit as verifier A's a26, and tests/lodestar/test_lodestar_record_pieces.py::test_the_pieces_are_held_to_the_tasks_own_dates (its task 3) already went red on it; I reran that to confirm. Verifier B had not run that module. The new test adds the drawn hover dates and the record.",
+   "My first two mutant batches overlapped in one copy because the shell moved the first to the background. In the second batch, c03w and x1 also showed the b12 failure. I discarded those two results and reran b08, b12, c03w and x1 one at a time. The verdicts above are from the clean runs; b08 and b12 have results only from the rerun.",
+   "teeth2.patch also contains the earlier uncommitted patch (docs/DESIGN-SYSTEM.md and part of test_onepager_splits.py). The removed lines in the diff come from that patch, not from this work."
+  ],
+  "lead_ruling_needed": ""
+ },
+ "check": {
+  "summary": "All seven items (A-1, A-2, A-3, B-4, B-5, V3-2, V3-3) are CLOSED. The four changed test modules are green in my copies: 71, 50 and 72 passed. I planted 50 mutants there, and every mutant the verifiers had left alive now goes red by test name. 47 of the 50 went red. The three left alive: one equivalent on the case I probed, one contrived print flag, and one too weak, whose corrected form went red. I ran only the new and directly related tests against each mutant. The full suite, browser modules, Python 3.10 module and CI were not run.\n\nChanged files: src/ and LODESTAR.pyz are unchanged, and src/ equals the verifiers' head tree byte for byte. The diff touches four test files and docs/DESIGN-SYSTEM.md. No assert was deleted or loosened, and there is no new skip or xfail. The one replaced test parameter list keeps both old cases and adds a third. Ruff check and format pass on tests/lodestar and tests/reports, and the state-docs and page-hygiene tests pass.\n\nMy copies and logs are in /tmp/claude-0/s/931942063017/scratchpad/reverify (mm.py, mm2.py, log_*). I changed nothing in the teeth tree, and committed and pushed nothing.",
+  "items": [
+   {
+    "id": "A-1 (LAW 1)",
+    "test": "tests/reports/test_workbook_marking.py::test_the_sheets_that_say_where_work_stopped_are_marked_as_every_other_sheet[onepager, onepager-compare]; tests/lodestar/test_lodestar_several_schedules.py::test_every_sheet_of_a_timeline_of_three_files_is_marked",
+    "green": "Yes, 3 of 3.",
+    "mutants_red_by_name": "c03 (the same edit as c03w) turns all 3 red. Mine, all red: only Work pieces unmarked; only Summaries unmarked; only Work not read unmarked; footer missing on the three sheets; footer missing on one; header missing on one; always the CUI words; always the UNCLASSIFIED words on one sheet; List 3 and Schedule 3 unmarked (three-files test only); Work not read sheet not written; Work pieces sheet not written. Where only the Work not read sheet is at fault, the two workbook_marking cases go red and the three-files test does not, because its files have no unread task. ALIVE: differentFirst=\"1\" set on the new sheets alone (see problems). Truth is independent: the marking words are typed literals and the workbook is read back through an XML parser from the real export route. It cannot pass empty: the sheet names are required, and the three-files test also requires pieces from all three lists.",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "A-2 (LAW 2)",
+    "test": "tests/lodestar/test_lodestar_several_schedules.py::test_every_bar_of_a_timeline_of_several_is_drawn_in_its_own_files_pieces[2, 3]",
+    "green": "Yes, 2 of 2.",
+    "mutants_red_by_name": "d02 (case [3]), d03 and d04 (both cases) are red. Mine, all red: only file 1 loses its pieces; only file 2 loses them; every bar takes file 1's pieces; every bar takes the last file's; file 2 takes file 3's; file 3 takes file 1's where both are split; file 1 takes file 2's where both are split; both-split bars take file 1's; a solid bar gains another file's pieces; three pieces merged into two; no Work stopped shape at all in the PowerPoint; none for file 2 only. My first 'solid bar gains' mutant stayed alive because it was too weak; the corrected one is red. My first per-file dots mutant was red only through a crash, so I replaced it. Truth is independent: names, flags, Start and Finish come from raw XML with xml.etree, stops from the MPXJ_W literals, and the PowerPoint is read back. The slide's date scale is the layout's own t0, t1, x0 and x1. It cannot pass empty: split counts 4, 7, 4, 16 tasks per file and 11 or 15 Work stopped shapes are asserted.",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "A-3",
+    "test": "tests/lodestar/test_lodestar_stopped_tasks.py::test_a_schedule_let_go_past_the_bound_of_eight_still_names_its_unread_bars",
+    "green": "Yes.",
+    "mutants_red_by_name": "a25 is red. Mine, all red: the page names nothing without a held schedule; only the not-started task 11 forgotten; the record drops unread; MAX_HELD = 9 (the control fails, so the test cannot pass without a let-go). Unique IDs 5, 10 and 11 are typed from the hand-written plan.",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "B-4",
+    "test": "tests/reports/test_onepager_splits.py::test_a_dotted_run_that_would_be_a_speck_is_not_drawn",
+    "green": "Yes.",
+    "mutants_red_by_name": "b08 is red. Mine, all red: floor 0.5; floor 1.0; > instead of >=; the floor kept only before the first text. Expected values are worked by hand at 10 pt a day, and the unbroken bar's three runs are asserted first, so it cannot pass with no split.",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "B-5",
+    "test": "tests/lodestar/test_lodestar_stopped_tasks.py::test_the_first_piece_starts_at_the_tasks_start_and_not_at_its_first_work_record",
+    "green": "Yes.",
+    "mutants_red_by_name": "b12 is red. Mine, red: only the hover dates start late. The schedule and dates are hand written, with a control that the first work record is 03-05 while the task starts 03-03. It asserts both pieces, so it cannot pass with no split.",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "V3-2",
+    "test": "tests/reports/test_onepager_splits.py::test_a_window_that_opens_on_the_day_work_resumed_shows_no_stop_there_and_no_date_at_the_piece[compare, the PRIOR stopped elsewhere] and ::test_the_day_only_the_priors_work_resumed_takes_no_date_off_the_current_bar",
+    "green": "Yes, all cases.",
+    "mutants_red_by_name": "C1 (asks the PRIOR's pieces) turns 4 cases red. Mine, all red: asks either side (2 cases); needs both sides (2 cases); Compare never asks (6 cases). Pieces, dates and labels are typed by hand. It cannot pass empty: the piece state, label and dates of a placed bar are asserted.",
+    "verdict": "CLOSED"
+   },
+   {
+    "id": "V3-3",
+    "test": "tests/reports/test_onepager_splits.py::test_a_stop_inside_one_date_resumes_the_day_after_and_no_start_date_heads_the_piece_there[timeline, compare x two windows]",
+    "green": "Yes, 4 of 4.",
+    "mutants_red_by_name": "S2 (the file's dates, not the drawn ones) turns 4 cases red. Mine, red: any day within the resumed piece; the resume day or the day after; the Timeline alone asking the file's dates (the 2 timeline cases). ALIVE: 'the drawn day OR the file's day'. I probed UID 187 with a window opening 8/12 on both slides: labels, pieces and dots are identical to the real code, so it is equivalent there. The stop (8/12/26 08:00 to 17:00) and the 8/5 to 8/17 dates match the raw XML I read. It cannot pass empty: the item's two pieces and both raw work times are asserted first.",
+    "verdict": "CLOSED"
+   }
+  ],
+  "problems": [
+   "Not OPEN, a limit of the marking checks: they read only oddHeader and oddFooter. If only the three new sheets were written with headerFooter differentFirst=\"1\", their first printed page would carry no marking and all three A-1 tests would stay green. The product does not write that attribute. The same change made for every sheet is caught by test_an_unclassified_marking_reaches_every_sheet_and_nothing_else_moves. A cheap cure: assert that headerFooter has no attributes.",
+   "Not run: the full suite, the browser modules, the Python 3.10 module, mypy and bandit (src/ is unchanged), and CI."
+  ],
+  "lead_ruling_needed": ""
+ }
+}

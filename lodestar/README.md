@@ -215,7 +215,7 @@ slider need scripting.
 
 ## What changed in 2.9.0
 
-What the operator asked for on 2026-12-22 and 23, plus the drawing of work stoppages. In plain words:
+What the operator asked for on 2026-12-22 and 23, the drawing of work stoppages included. In plain words:
 
 1. **A swimlane reads like a waterfall.** Its tasks, milestones and risks run from top to bottom by
    **finish date**, the earliest first; two that finish on the same day go by start date. A milestone
@@ -223,24 +223,25 @@ What the operator asked for on 2026-12-22 and 23, plus the drawing of work stopp
    (for a REMOVED item, the one it had in PRIOR). There is one item on a row. The order of the
    swimlanes and of the rows in the DATA drawer and the Excel export does not change.
 2. **A long list may put two items on a row.** Only when one item a row would need more than one slide,
-   or type smaller than 7 points, and only if that gains something: fewer slides, or the same number of
-   slides with larger type. Each swimlane then reads as one waterfall with a second one to its right.
+   or type smaller than 7 points, and only if that gains something: fewer slides or, where the type was
+   under 7 points, the same number of slides with larger type. Each swimlane then reads as one waterfall with a second one to its right.
    One choice is made for the whole deck. **The waterfall takes more room than the old packing:** the
    same list can come out in smaller type, or on more slides, than in 2.8.1.
 3. **A summary stands above its own tasks.** A summary task that your Flag marks is drawn directly above
    the first of its own flagged tasks in the same swimlane, even though it finishes later than they do.
    A summary with none of its tasks drawn there is placed like any other task. An Excel list has no
    summaries.
-4. **A line rules off every swimlane.** A thin dark grey line runs between every two swimlanes, across
-   the name column and the chart (on Compare, the CHANGE SUMMARY too). Under the last swimlane it is
-   drawn only when that swimlane is White. It is on the page in all four views, in print, in the
-   PowerPoint and in the PDF, and on POLARIS²'s two One-Pager pages. 2.8.1 drew a thinner, fainter line
-   for White swimlanes only.
+4. **A line rules off every swimlane.** A thin line runs between every two swimlanes, across the name
+   column and the chart (on Compare, the CHANGE SUMMARY too): dark grey in Bright, in print, in the
+   PowerPoint and in the PDF, a light one in the three dark views. Under the last swimlane it is drawn
+   only when that swimlane is White. POLARIS²'s two One-Pager pages have it too. 2.8.1 drew a
+   much fainter one: in the PowerPoint and the PDF for White swimlanes only, on the page under each.
 5. **A task whose work stopped is drawn in pieces.** If a schedule's work records show that a task stood
    still for at least one whole working day of its calendar, its bar is drawn as separate pieces with a
    dotted grey line over each stop. A weekend or a night alone is not a stop.
    * The task's start and finish do not move. A stop too short to show on a slide's days is drawn one
-     day wide, and a very short piece is widened so that it can be seen (3 points, like any short bar).
+     day wide, and a very short piece is widened so that it can be seen: to 3 points, like any short
+     bar, or as far as the stop beside it has room.
    * **The finished part is shaded on the pieces**, up to the file's Stop date, as MS Project does. A bar
      whose work stopped before its Stop date had no shading from 2.5 to 2.8.1; it has it again. A piece
      that was over by the Stop date is shaded whole, even one day of a long task.
@@ -264,12 +265,12 @@ What the operator asked for on 2026-12-22 and 23, plus the drawing of work stopp
    program reads formats 1, 2, 4, 5, 6 and 7") rather than draw it wrong. What newly travels in an
    export is the dates of each selected split task's pieces and its finished part, which Unique ID's
    summary stands over a task, and the Unique IDs of the tasks whose work records could not be read; no
-   name, and nothing of a task you did not select. A record holds at most 5,000 pieces of work; an
+   name that was not in the export already, and nothing of a task you did not select. A record holds at most 5,000 pieces of work; an
    export of more is refused by name. The Excel export gains the sheets "Work pieces (restore)",
    "Summaries (restore)" and "Work not read (restore)", each where there is something to put in it.
    Without a split, the format is the one 2.8.1 would use.
 
-**Opening a 2.x export in LODESTAR 2.9.** Every earlier export restores. It is drawn in the new order,
+**Opening a 2.x export in LODESTAR 2.9.** Every export from LODESTAR 2.1 or later restores. It is drawn in the new order,
 with the new line, so it can take more slides or smaller type than it did. An export from 2.8.1 or
 earlier does not record where work stopped, so its bars are solid; a restored schedule slide says so
 (above), and loading the schedule file draws the splits. A Compare restored from such a file, then
@@ -514,7 +515,8 @@ where a list goes (on Compare, in either slot). You choose its swimlane field fr
 and you may add up to 6 more fields to show beside each task. The slide draws those tasks with the
 start and finish dates the schedule stores — a diamond for a task the file marks as a milestone, a
 check beside a task at 100 % complete — and shades the part of a task's bar done through its Stop
-date, to whole days (the whole bar once the task is complete; a summary's bar never). A task is known
+date, to whole days (the whole bar once the task is complete; a summary's bar never). A task whose work
+stopped is drawn in pieces ("What changed in 2.9.0", item 5). A task is known
 by its **Unique ID**, and Compare matches two schedules by it: a schedule has no header to set up.
 
 **Driving slack.** With a `.mpp` in both slots of Compare, set a target task (**Data ▸ Driving
@@ -578,11 +580,15 @@ In the PowerPoint and the PDF the marking at the top and bottom of every slide a
 
 New in 2.9:
 
-* **Work stops are read from the schedule's work records.** For a task whose work pauses only over
-  nights and weekends, what MS Project itself draws has not been compared. Check a task you rely on
-  against MS Project.
+* **Work stops are read from the schedule's work records.** Two cases have not been compared with what
+  MS Project itself draws: a task whose work pauses only over nights and weekends, and a task whose
+  Stop date lies inside a stop. Check a task you rely on against MS Project.
 * **On a crowded slide a short stop is a small notch**, not a long dotted line, and a widened short
   piece can look a little longer than its days.
+* **A stop is drawn from the start of the last day worked**, because every bar on the slide ends at the
+  start of its finish day. In a short date window you can see it: that day lies under the dots, and a
+  stop of one day looks two days wide. The dates shown when you point at the bar, and those in the
+  Excel export, are the file's own.
 * **A link between two items on different slides is not drawn**; the page and the speaker notes name it.
   A waterfall can make a list longer, so there can be more of these.
 * **A slide rebuilt from a PowerPoint that has lost its hidden record** draws a split task as one solid
@@ -591,6 +597,15 @@ New in 2.9:
   records could not be read.
 * **A date edited by hand in the "Work pieces (restore)" sheet**, still in order and inside its task's
   dates, is taken as written, like a date edited in any restore sheet.
+* **After a restore the page can doubt a stop that the file does record.** When one schedule of a 2.9
+  export has a stop and another has none (the two sides of Compare, or a Timeline of several
+  schedules), the page says that the file "may not say where work stopped". That file does say it, and
+  nothing is drawn wrong.
+* **On Compare with a date window, the page can name "this bar"** as one whose work stops could not be
+  read when only that task's PRIOR outline is in the window.
+* **A very long list takes about twice as long to draw as in 2.8.1**, because LODESTAR tries it with one
+  item a row and with two. On one test computer 1,415 tasks took 11 seconds (2.8.1: 7) and 2,829 took 22
+  (12). A list of 300 took under two seconds.
 
 Known since 2.8:
 
@@ -688,4 +703,4 @@ Known, and left for a later version:
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.8.1.
+carried inside the program under their own open licences — nothing is fetched. Version 2.9.0.

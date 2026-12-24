@@ -211,13 +211,13 @@ action's result renders where the browser lands after it (the links block), not 
 scrolled off above the slide — and lands clear of a sticky page header (daylight's top bar is
 224-458 px tall; a fixed scroll margin left the result under it).
 
-**A swimlane reads as a waterfall (LODESTAR 2.9; the operator, 2026-12-22 and 23).** Its tasks, milestones and risks stand top to
+**A swimlane reads as a waterfall (LODESTAR 2.9, ADR-0582; the operator, 2026-12-22 and 23).** Its tasks, milestones and risks stand top to
 bottom by finish, then start (`reports.onepager.waterfall`, the one order of both slides; a REMOVED row by its prior finish), one to a
-row. Only where that needs more slides, or type under 7 pt, may two share a row, and only for a gain — fewer slides, or as many at a
-larger type (`paginate`, `Deck.per_row`: one choice for the whole deck): the first items of the rows still run down in order, and so do
+row. Only where that needs more than one slide, or type under 7 pt, may two share a row, and only for a gain — fewer slides, or, where the
+type was under 7 pt, as many at a larger type (`paginate`, `Deck.per_row`: one choice for the whole deck): the first items of the rows still run down in order, and so do
 the second. A flagged summary stands directly above the first of its own tasks in its swimlane, never beside or under one.
 
-**A line between every two swimlanes (LODESTAR 2.9; the operator, 2026-12-23)**, 0.6 pt, in the middle of the 2-pt gap, from the name
+**A line between every two swimlanes (LODESTAR 2.9, ADR-0582; the operator, 2026-12-23)**, 0.6 pt, in the middle of the 2-pt gap, from the name
 column to the chart's right edge (Compare: to the CHANGE SUMMARY's). Under the last swimlane only when it is White, half a point below
 it, clear of the data-date caption. One rule says where (`reports/onepager.py` `lane_dividers`); its answer travels in the layout
 (`dividers`), so no painter works out a line. The colour is `5B6675` in the PowerPoint, the PDF, Bright and print (`--lane-divider`),
@@ -340,20 +340,22 @@ is darker than the bar, else toward black, rounded half-up in integers
 `tests/web/test_onepager_bar_ink.py` recomputes every one per hue and view. On a split bar (below)
 it is shaded on the pieces only.
 
-**A stop in a task's work is a gap with a dotted line (LODESTAR 2.9; the operator, 2026-12-23).** A
+**A stop in a task's work is a gap with a dotted line (LODESTAR 2.9, ADR-0582; the operator, 2026-12-23).** A
 schedule's task whose work stopped for a whole working day or more is drawn as its pieces, each a
 rounded box, joined by a dotted line in the muted ink; the task's own start and finish never move, a
-stop with no width on the day grid is one day wide, and a piece under 3 pt is widened to 3 pt
+stop with no width on the day grid is one day wide, and a piece under 3 pt is widened toward 3 pt
 (the floor every bar has) into the wider gap beside it, every gap keeping at least 1 pt or half its
 true width. One geometry function (`reports/onepager_splits.py`) makes the lists the layout carries
 (`pieces`, `dots`, `shaded`, `mark`, and on Compare `ghost_pieces`); no painter computes a date.
 `pieces` absent is a solid bar, `pieces` empty (a date window inside a stop) is the dots alone. The
 done part is shaded on the pieces, and the 1-pt mark stands only strictly inside one. A text stands
 whole on a piece, beside the bar or whole in a stop (the dots broken around it, at least one dot each
-side), never across an edge; the task's start date never heads a piece the work RESUMED with (a date
-window that opens on that day gives the bar one label with both dates). A PowerPoint task stays ONE shape (`Activity: …`), its dots a separate
-shape under it (`Work stopped: …`). The legend's "Dotted: work stopped" stands only on a slide that
-shows a stop. On Compare the PRIOR outline is drawn in its own pieces, without dots.
+side), never across an edge; the task's start date never heads a resumed piece at the day it resumed,
+as drawn (a date window that opens on that day gives the bar one label with both dates; one that
+opens on a later day of the piece cuts it, and keeps the plain bar's dates). A PowerPoint task stays
+ONE shape (`Activity: …`), its dots a separate shape under it (`Work stopped: …`). The legend's
+"Dotted: work stopped" stands only on a slide that shows a stop. On Compare the PRIOR outline is
+drawn in its own pieces, without dots.
 
 **A table that is the record gets its own panel, not a tooltip (ADR-0545).** The Compare page's
 **Change log** — one row per item that is not plainly unchanged — is a §3 table panel (head, a

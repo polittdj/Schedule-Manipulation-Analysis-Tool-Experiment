@@ -48,6 +48,7 @@ from test_lodestar_studio_schedule_controls import FLAG, FLAG1, LANE, MARKS, NS,
 from reports import split_paint
 from reports import splits_oracle as so
 from reports.test_onepager_progress_exports import _paint_extents, _render, _ssi_c, _ssi_t
+from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports import schedule_read as sr
@@ -514,6 +515,25 @@ ONE_DAY = (_block(2, _at(3), _at(3, "17:00")), _block(1, _at(17), _at(21, "17:00
 NIGHTS = (_block(2, _at(3, "16:00"), _at(6, "01:00")), _block(1, _at(17), _at(21, "17:00")))
 
 
+def test_the_first_piece_starts_at_the_tasks_start_and_not_at_its_first_work_record() -> None:
+    """By hand. The task starts on Monday 03-03 and its first work is recorded on Wednesday 03-05;
+    it stops from 03-07 to 03-17. An unsplit bar starts at the stored start, so the first piece
+    does too: on the slide, in the dates the bar shows on hover, and in the record."""
+    blocks = (_block(2, _at(5), _at(7, "17:00")), _block(1, _at(17), _at(21, "17:00")))
+    data = plan_xml({1: ("Dig", 0, "", blocks, True)})
+    (task,) = sr.read_mspdi(data, "plan.xml").tasks
+    assert task.segments[0][0] == dt.datetime(2025, 3, 5, 8), "the control: work begins later"
+    doc = _derive(data)
+    march = lambda n: dt.date(2025, 3, n)  # noqa: E731
+    assert [it.pieces for it in doc.items] == [((march(3), march(7)), (march(17), march(21)))]
+    (page,) = op.build_deck(doc.items, march(1), "T", derived=op.FROM_SCHEDULE).pages
+    (drawn,) = page.items
+    said = [["2025-03-03", "2025-03-07"], ["2025-03-17", "2025-03-21"]]
+    assert [list(run) for run in drawn.worked] == said
+    rec = sp.build_payload(LodestarState(onepager=doc), "timeline", program="LODESTAR")["lodestar"]
+    assert [entry[2] for entry in rec["lists"]["list"]["pieces"]] == [said]
+
+
 @pytest.mark.parametrize(
     ("blocks", "stop", "want"),
     [
@@ -765,6 +785,33 @@ def test_the_hard_files_unread_task_is_named_after_a_restore() -> None:
         assert ls.unshaded_named(dataclasses.replace(doc, schedule=None), [held.key]) == (
             (210, held.name, ""),
         )
+    finally:
+        s.close()
+
+
+def test_a_schedule_let_go_past_the_bound_of_eight_still_names_its_unread_bars() -> None:
+    """The plan, then eight other files dropped on the same slot, then Undo back to the plan. Nine
+    schedules are one more than the session holds, so the plan's own is let go. Its slide must
+    still say which bars could not be read: 5 and 10, which lose their shading, and 11, not started
+    (typed from the plan, not read off the program). The page names them, and so does the record an
+    export writes. Red with the unread tasks dropped along with the schedule."""
+    s = Server.start()
+    try:
+        s.drop("plan.xml", plan_xml())
+        map_slot(s, "list")
+        for n in range(8):
+            s.drop(f"other{n}.xml", plan_xml(QUIET) + f"<!-- {n} -->".encode())
+        while s.state.onepager is not None and s.state.onepager.source != "plan.xml":
+            s.undo("timeline")
+        doc = s.state.onepager
+        assert doc is not None and doc.items and doc.schedule_digest
+        assert doc.schedule is None, "the control: the plan's schedule was let go"
+        shading, idle = _both(s.page("timeline").text)
+        assert [line.split(" — ")[0] for line in shading[1]] == ["Unique ID 5", "Unique ID 10"]
+        assert [line.split(" — ")[0] for line in idle[1]] == ["Unique ID 11"]
+        assert f"2 {UNREAD_WORDS}" in shading[0] and IDLE_WORDS in idle[0]
+        rec = sp.build_payload(s.state, "timeline", program="LODESTAR")["lodestar"]
+        assert rec["lists"]["list"]["unread"] == ["5", "10", "11"]
     finally:
         s.close()
 

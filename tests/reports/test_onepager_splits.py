@@ -384,6 +384,24 @@ def test_a_short_piece_takes_from_the_wider_stop_and_no_stop_closes() -> None:
     ]
 
 
+def test_a_dotted_run_that_would_be_a_speck_is_not_drawn() -> None:
+    """By hand, at 10 pt a day: worked to x 100, stopped to x 200, worked on. A text in the stop
+    breaks the dots, with 2 pt of air either side. What is left of them beside a text is drawn from
+    0.75 pt on; shorter, it would be a speck."""
+    bar = _bar(_days((1, 11), (21, 31)), 10)
+    assert _runs(bar) == [(True, 0, 100), (False, 100, 200), (True, 200, 300)]
+    right = (152, 200)
+    # before a text: 100 to 100.75 is drawn, 100 to 100.5 is not
+    assert bar.dots([(102.75, 150)], 2) == [(100, 100.75), right]
+    assert bar.dots([(102.5, 150)], 2) == [right]
+    # after it: 199.25 to 200 is drawn, 199.5 to 200 is not
+    assert bar.dots([(150, 197.25)], 2) == [(100, 148), (199.25, 200)]
+    assert bar.dots([(150, 197.5)], 2) == [(100, 148)]
+    # between two texts: 142 to 142.75 is drawn, 142 to 142.5 is not
+    assert bar.dots([(110, 140), (144.75, 150)], 2) == [(100, 108), (142, 142.75), right]
+    assert bar.dots([(110, 140), (144.5, 150)], 2) == [(100, 108), right]
+
+
 def test_any_split_bar_keeps_its_ends_its_order_and_its_stops() -> None:
     """4,000 made-up bars at scales from 0.05 to 20 pt a day, a third under a date window: the
     stretches stand side by side from end to end; no stop closes and each keeps what it must; a
@@ -500,10 +518,12 @@ def test_no_shaded_entry_where_the_done_point_lies_in_the_stop_the_window_opens_
 
 #: The day work resumed on, to a day the same piece was still worked, and to one past a later stop.
 RESUMED = [(D(2025, 4, 7), D(2025, 5, 10)), (D(2025, 4, 7), D(2025, 8, 20))]
+#: The same start and finish with one stop, on other days: at work on every day of both windows.
+ELSEWHERE = [(LONG[0][0], D(2025, 3, 10)), (D(2025, 3, 24), LONG[-1][1])]
 
 
 @pytest.mark.parametrize("window", RESUMED)
-@pytest.mark.parametrize("page", ["timeline", "compare"])
+@pytest.mark.parametrize("page", ["timeline", "compare", "compare, the PRIOR stopped elsewhere"])
 def test_a_window_that_opens_on_the_day_work_resumed_shows_no_stop_there_and_no_date_at_the_piece(
     page: str, window: op.Window
 ) -> None:
@@ -515,7 +535,8 @@ def test_a_window_that_opens_on_the_day_work_resumed_shows_no_stop_there_and_no_
     if page == "timeline":
         lay, p = _one(item, window)
     else:
-        lay = _slide(_compared([item], [item]), window)
+        prior = item if page == "compare" else _item("Pumps", ELSEWHERE)
+        lay = _slide(_compared([prior], [item]), window)
         (p,) = lay.items
     split = window == RESUMED[1]
     assert p.x0 == lay.x0 and (p.pieces is not None) is split
@@ -526,6 +547,48 @@ def test_a_window_that_opens_on_the_day_work_resumed_shows_no_stop_there_and_no_
     said = " ".join(p.lines) or p.label
     assert said == "Pumps (1/6/25 \u2013 9/12/25)" and not p.inside
     assert p.start_label == p.finish_label == ""
+
+
+@pytest.mark.parametrize("window", RESUMED)
+def test_the_day_only_the_priors_work_resumed_takes_no_date_off_the_current_bar(
+    window: op.Window,
+) -> None:
+    """The bar is the CURRENT's, at work before that day and after it: a plain bar's dates."""
+    lay = _slide(_compared([_item("Pumps", LONG)], [_item("Pumps", ELSEWHERE)]), window)
+    (p,) = lay.items
+    assert p.x0 == lay.x0 and p.pieces is None and p.label == "Pumps"
+    assert (p.start_label, p.finish_label) == ("1/6/25", "9/12/25") and p.start_inside
+
+
+@pytest.mark.parametrize("last", [D(2026, 8, 17), D(2026, 8, 30)])
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_a_stop_inside_one_date_resumes_the_day_after_and_no_start_date_heads_the_piece_there(
+    page: str, last: dt.date
+) -> None:
+    """Hard_File_updated, UID 187: no work on 8/12/26 from 08:00 to 17:00, so its two pieces share
+    that date and the second is drawn from the 13th. The day that counts is the one DRAWN: a window
+    from the 13th shows the second piece alone, under one label with both dates. The day after it
+    cuts the piece, as it cuts any bar, and the dates stand at the bar's ends."""
+    name = "fuse_hardfile/Hard_File_updated"
+    (item,) = (i for i in _split(name) if i.uid == "187")
+    stopped, resumed = D(2026, 8, 12), D(2026, 8, 13)
+    assert item.pieces == ((D(2026, 8, 5), stopped), (stopped, D(2026, 8, 17)))
+    hours = [(a.isoformat(), b.isoformat()) for a, b in _raw(name)["187"]["work"]]
+    assert hours[-2][1] == "2026-08-12T08:00:00" and hours[-1][0] == "2026-08-12T17:00:00"
+
+    def drawn(first: dt.date) -> tuple[Any, Any]:
+        if page == "timeline":
+            return _one(item, (first, last))
+        lay = _slide(_compared([item], [item]), (first, last))
+        return lay, lay.items[0]
+
+    lay, p = drawn(resumed)
+    assert p.x0 == lay.x0 and p.pieces is None and not p.dots
+    assert (" ".join(p.lines) or p.label) == f"{item.name} (8/5/26 \u2013 8/17/26)"
+    assert p.start_label == p.finish_label == "" and not p.inside
+    lay, p = drawn(resumed + dt.timedelta(days=1))
+    assert p.x0 == lay.x0 and p.label == item.name
+    assert (p.start_label, p.finish_label) == ("8/5/26", "8/17/26") and p.start_inside
 
 
 def test_a_window_that_opens_a_day_later_or_a_day_sooner_keeps_the_dates_as_they_were() -> None:

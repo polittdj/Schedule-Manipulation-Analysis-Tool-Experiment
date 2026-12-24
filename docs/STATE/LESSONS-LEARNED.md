@@ -435,6 +435,19 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-24 — "It cannot save a slide" had tried one pattern; and a guard that says "every" must be asked of what is new
+
+* **A measurement of one pattern was reported as a law.** The lead told the operator that letting tasks share a row saves no slide on any real file. The operator's remark on a picture ("for long lists I don't
+  care if you put two per row") made it try again: another pattern saved a slide on two of the five lists. **Lesson:** say what was tried, not what is impossible.
+* **Pictures from a throwaway copy settled every visible choice before any code.** One agent, one evening. Then attack the operator's own change to the plan as hard as the plan: that found four faults in rules nobody had
+  built yet.
+* **A helper that puts old rules back leaked into the tests' own caches.** Ten tests were red in CI and green alone, because a cached builder still held slides made under 2.8.1's rules. **Lesson:** a fixture that swaps a rule clears
+  what was built under it, when it starts and when it ends; and "green alone, red in the shard" is a shared-state fault until proven otherwise.
+* **The marking test said "every sheet", and the three new sheets were in no workbook it opened.** The program marked them; nothing would have noticed if it had stopped. The same with stops on a Timeline of several
+  schedules. Three Opus rounds passed over both; the last verifier was told to look only where the others had not. **Lesson:** when a build adds a kind of thing (a sheet, a list, a slide), ask each old "every X" guard whether it now sees one.
+* **Brief the last verifier with the others' own "not checked" lists.** It spent its hour and a half on what was open instead of agreeing with what was known.
+* **Every push with known reds wakes the lead once per red job.** Push at the end of a stage, not at each step.
+
 ### 2026-12-22 — A PASS can be given to a build that never ran; and a fix for one LAW 1 control can break the other
 
 * **"PASS on all 10" came from a computer that did not have the build.** It was one tap on a reply button the lead had offered. The operator said "wait", and their next paste showed an empty Downloads
