@@ -217,6 +217,26 @@ def test_a_field_not_sent_keeps_what_is_held() -> None:
     assert held(st, "timeline") is None
 
 
+def test_a_row_sent_alone_joins_the_rows_of_its_own_slide() -> None:
+    """While the two slides hold different rows, on both pages: what is not sent is THIS slide's."""
+    st = both()
+    act(st, "timescale", "timeline", row1="months:long", row2="weeks:long", row3="", years="fiscal")
+    act(st, "timescale", "compare", row1="years:short", row2="halves:long", row3="")
+    act(st, "timescale", "compare", row3="months:letter")
+    assert held(st, "compare") == ot.Timescale(
+        (("years", "short"), ("halves", "long"), ("months", "letter"))
+    )
+    act(st, "timescale", "timeline", row3="days:short")
+    want = (("months", "long"), ("weeks", "long"), ("days", "short"))
+    assert held(st, "timeline") == ot.Timescale(want, True)
+
+
+def test_a_row_word_sent_with_spaces_round_it_is_that_row() -> None:
+    st = both()
+    act(st, "timescale", row1=" years:long ", row2="quarters:long\t", row3="  ", years=" fiscal ")
+    assert held(st, "timeline") == ot.Timescale((("years", "long"), ("quarters", "long")), True)
+
+
 def test_a_row_picked_out_of_order_goes_where_its_unit_belongs() -> None:
     st = both()
     act(st, "timescale", row1="days:long", row2="months:long", row3="weeks:short")
@@ -230,6 +250,11 @@ def test_the_toast_says_how_years_run_only_where_a_row_says_a_year() -> None:
     got = act(st, "timescale", row1="months:long", row2="weeks:long", row3="", years="fiscal")
     assert got.toast == "Timescale of the Timeline slide: months, weeks."
     assert held(st, "timeline") == ot.Timescale((("months", "long"), ("weeks", "long")), True)
+    for unit, name in (("years", "years"), ("quarters", "quarters"), ("halves", "half years")):
+        got = act(st, "timescale", row1=f"{unit}:long", row2="", row3="", years="fiscal")
+        assert got.toast == (
+            f"Timescale of the Timeline slide: {name}. Years run October to September."
+        )
 
 
 REFUSALS: dict[str, tuple[dict[str, str], str]] = {
@@ -673,6 +698,11 @@ BENT: dict[str, tuple[dict[str, Any], tuple[str, ...], str]] = {
         (),
         "the record is format 9 but names no format of its lists this program reads",
     ),
+    "base-9": (
+        {"base": 9},
+        (),
+        "the record is format 9 but names no format of its lists this program reads",
+    ),
     # a 9 is held to every earlier format's own rules
     "a-bent-colour-in-a-9": (
         {"colours": [["Dallas", "Pink"]]},
@@ -861,6 +891,13 @@ TITLES: dict[str, tuple[str, dict[str, Any], tuple[str, ...], str]] = {
     "split said wrong": ("timeline", {"split": "yes"}, (), MARKED),
     "split said off": ("2 plain", {"split": False}, (), MARKED),
     "a later format": ("2 plain", {"format": 10}, (), "the record is format 10; this program"),
+    # a deck's Title reaches the restore without the record's own door: the pair rule is held there
+    "pushed by, on two lists": (
+        "lists",
+        {"push": True},
+        (),
+        "the record switches “Pushed by / Why”",
+    ),
 }
 
 
