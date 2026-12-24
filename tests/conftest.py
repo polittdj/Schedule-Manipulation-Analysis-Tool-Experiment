@@ -240,7 +240,8 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     and each name it puts back has a partner test WITHOUT it (``tests/reports/
     test_onepager_waterfall.py`` for the order and the packing, ``test_onepager_lane_dividers.py``
     and ``test_onepager_lane_grounds.py`` for the lines, ``test_onepager_splits.py`` for the pieces
-    and their shading, ``test_lodestar_record_pieces.py`` for the record).
+    and their shading, ``test_lodestar_record_pieces.py`` for the record, and
+    ``test_onepager_percent.py`` for the % complete after a name, which LODESTAR 2.10 adds).
     A session that already holds a deck
     the current rules drew is refused, never silently compared."""
     import math
@@ -351,6 +352,7 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
         for module in holders:
             patch(module, name, was)
     patch(op, "SHARE_MOST", 1)  # the old packing has no choice to make
+    patch(op, "PERCENT_NUMBERS", False)  # LODESTAR 2.10's % complete after a name (R-A195-23)
     patch(lodestar_schedule, "_done_part", unshaded_past_a_stop)
     patch(lodestar_schedule, "_piece_over", lambda _task, _stop: None)  # by whole days alone
     # ...and the record's three keys, which the one module that writes a record asks for by name

@@ -354,6 +354,15 @@ is darker than the bar, else toward black, rounded half-up in integers
 `tests/web/test_onepager_bar_ink.py` recomputes every one per hue and view. On a split bar (below)
 it is shaded on the pieces only.
 
+**The % complete is a number after the name (LODESTAR 2.10; the operator, 2026-12-24).** Every schedule's bar in progress, a
+task's and a summary's, carries the FILE's own percent as part of its name's text (`Review 58%`): it is measured, wrapped and packed
+with the name, never alone on a line and never cut from it, and it may cost a crowded slide type size, never a slide. None at 0 %, at
+100 % (the check says it), on a milestone, an Excel list's or a hand item; on Compare the current bar's alone. It is not where the
+shading ends: that is a date, the Stop, and a summary's bar is never shaded. One place decides it (`reports.onepager.percent_text`);
+painters write the layout's label and nothing more. The legend's key is a bare `%`, never a sample number: "The file's own % complete".
+**Format ▸ Hide % complete** (each slide its own) takes away the number, the shading, the end mark and both entries together, and keeps the
+check and a stop's dotted line. The entry is there only where the bars drawn have a percent.
+
 **A stop in a task's work is a gap with a dotted line (LODESTAR 2.9, ADR-0582; the operator, 2026-12-23).** A
 schedule's task whose work stopped for a whole working day or more is drawn as its pieces, each a
 rounded box, joined by a dotted line in the muted ink; the task's own start and finish never move, a

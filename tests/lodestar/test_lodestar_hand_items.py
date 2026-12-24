@@ -149,6 +149,7 @@ def _every_action(st: LodestarState) -> list[tuple[str, bool]]:
     run("slack", True, act(st, "slack", show="on"))
     run("push", True, act(st, "push", "compare", push="on"))  # LODESTAR 2.8.1, Compare's switch
     run("timescale", True, act(st, "timescale", row3="quarters:short"))  # LODESTAR 2.10
+    run("percent", True, act(st, "percent", percent="off"))  # ...and its other verb
     run("upload", True, upload(st, "May.xml", cc.CURRENT_XML, add="1"))
     run("parts", True, act(st, "parts", action="remove", part="2"))
     run("upload", True, upload(st, "risks.xlsx", cc.PRIOR_XML, kind="risks"))

@@ -439,7 +439,11 @@ bottom row. Each shows years, half years, quarters, months, weeks or days, writt
 January to December, or from October to September as fiscal years (FY2027 ends September 30, 2027). The Timeline and the
 Compare each keep their own rows, and the PowerPoint, the PDF and Print carry them. Nothing in the swimlanes moves. A row whose
 names have no room is written shorter or left out, and the box says so and says what fits. "Back to the usual
-timeline" gives years over months again. A slide with rows of its own is record format 9, which 2.9.0 refuses by name.
+timeline" gives years over months again. It also writes the schedule file's own % complete after the name of every bar in
+progress, tasks and summaries (`58%`). The number can differ from the shading, which ends at the task's Stop date and counts the
+time the work stood still; a summary has the number and no shading. **Format ▸ Hide % complete** takes the number and the
+shading off the slide and its exports; each slide has its own switch, and a finished bar keeps its check. A slide with rows of
+its own, or with the % complete hidden, is record format 9, which 2.9.0 refuses by name.
 `lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)

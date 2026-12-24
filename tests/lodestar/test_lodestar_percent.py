@@ -13,7 +13,8 @@ as the session, the page and the record hold it. What a slide draws of the % com
 
 THE ORACLES are typed here. What 2.9.0 says of a hidden slide's exports was MEASURED on the released
 archive (``git show bee6f306:lodestar/LODESTAR.pyz``, sha256 ecfeb12dce8cb0ae…, run with ``python
--I`` on 2026-12-24): :data:`REFUSED_BY_2_9_0`, every carrier of :data:`TRIPS`.
+-I`` on 2026-12-24): :data:`REFUSED_BY_2_9_0`, 56 of 56 files (:data:`TRIPS` on every carrier,
+with rows of their own and without); it opens all 28 of the same sessions while it is shown.
 """
 
 from __future__ import annotations

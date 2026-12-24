@@ -243,6 +243,23 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
    task that finishes on the 8th ends at the "8". A week's date stands just right of the line that starts it.
 7. **The PowerPoint, the PDF and Print carry the same rows.** The line at the foot of each PowerPoint slide and
    PDF page names them, for example "Timeline: fiscal years (October to September), quarters and months".
+8. **A bar in progress says its % complete.** The number stands after the name (`Review the design 58%`), on
+   tasks and on summaries, on the page, in the PowerPoint, the PDF and in print. It is the schedule file's own
+   % complete. LODESTAR works nothing out.
+   * A bar at 0 % and a finished bar have no number. A finished bar has its check. A milestone has none either.
+   * On Compare the number is the CURRENT schedule's. A REMOVED task has none.
+   * An Excel list has no % complete, and nor has a bar you added by hand, so they show no number.
+   * The legend says **% The file's own % complete**, only on a slide that shows a number. Pointing at a bar on
+     the page says it too.
+9. **The number and the shading are two different things.** The shading ends at the task's Stop date, and it
+   counts the time in which the work stood still. So the two can differ: in the Large Test File, the task with
+   Unique ID 6997 is 51 % complete, and its bar is shaded 74 % of the way. A summary has the number and no
+   shading, because the Stop date the file gives a summary is the earliest one among its tasks. It is not where
+   the summary's work stands.
+10. **You can hide the % complete.** **Format ▸ Hide % complete** takes the number, the shading and their two
+    legend entries off the slide, and off its PowerPoint and PDF. A finished bar keeps its check, and a bar whose
+    work stopped keeps its dotted line. **Show % complete** brings them back. The Timeline and the Compare each
+    have their own switch. **Undo** takes it back; **Clear** and Swap leave it as it is.
 
 About how long a slide can be for each row:
 
@@ -258,10 +275,11 @@ About how long a slide can be for each row:
 The table is for a usual chart width, with a longer unit in the row above. Long swimlane names leave the chart less
 room. A row that is on top carries its year, so it needs more. The box gives the limit for your slide.
 
-**A slide with rows of its own is saved as record format 9.** **Restore a slide** brings the rows back, from a
-PowerPoint, an Excel file or a PDF, and says so. LODESTAR 2.9.0 and 2.8.1 refuse such a file by name ("the record is
-format 9; this program reads formats 1, 2, 4, 5, 6, 7 and 8"). With the usual timeline the record is the one
-2.9.0 writes, and 2.9.0 opens it.
+**A slide with rows of its own, or with the % complete hidden, is saved as record format 9.** **Restore a slide**
+brings both back, from a PowerPoint, an Excel file or a PDF, and says so. LODESTAR 2.9.0 and 2.8.1 refuse such a file
+by name ("the record is format 9; this program reads formats 1, 2, 4, 5, 6, 7 and 8"). With the usual timeline and
+the % complete shown, the record is the one 2.9.0 writes, and 2.9.0 opens it. It then draws the slide without the
+numbers. An export of an older LODESTAR shows the numbers when 2.10 restores it.
 
 ## What changed in 2.9.0
 
@@ -565,7 +583,8 @@ where a list goes (on Compare, in either slot). You choose its swimlane field fr
 and you may add up to 6 more fields to show beside each task. The slide draws those tasks with the
 start and finish dates the schedule stores — a diamond for a task the file marks as a milestone, a
 check beside a task at 100 % complete — and shades the part of a task's bar done through its Stop
-date, to whole days (the whole bar once the task is complete; a summary's bar never). A task whose work
+date, to whole days (the whole bar once the task is complete; a summary's bar never). A bar in progress, a
+summary's too, has the file's own % complete after its name ("What changed in 2.10.0", items 8 to 10). A task whose work
 stopped is drawn in pieces ("What changed in 2.9.0", item 5). A task is known
 by its **Unique ID**, and Compare matches two schedules by it: a schedule has no header to set up.
 
@@ -641,7 +660,13 @@ New in 2.10:
 * **A second choice made before the first is drawn is kept, and so is the first.** But if the first is refused, a
   second that does not put it right is refused with it. The box says so; choose again.
 * **LODESTAR 2.5 to 2.8.0 can drop the rows without a word**, only from a 2.10 PowerPoint that has lost its hidden
-  record. With the record they refuse the file by name.
+  record. With the record they refuse the file by name. The same goes for a hidden % complete: they shade
+  a finished bar again.
+* **The % complete can make a crowded slide's type smaller.** The number is part of the name and takes room. On the
+  operator's own pair in a two-month window the names go from 14 to about 11 points. Hide % complete gives the larger
+  type back. No list tried so far needs more slides for it.
+* **A PowerPoint of several schedules that has lost its hidden record comes back as a plain list**, as before, and a
+  plain list has no % complete.
 * **Not offered:** thirds of a month, hours, week numbers, a fiscal year that starts in another month.
 
 Known since 2.9:
