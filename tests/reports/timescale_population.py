@@ -30,6 +30,7 @@ CHOICES: dict[str, ot.Timescale] = {
     "years, half years": choice("years:short halves:long"),
     "fiscal quarters alone": choice("quarters:long", True),
     "half years, months": choice("halves:short months:letter", True),
+    "half years, quarters": choice("halves:short quarters:short", True),
     "quarters, weeks, days by name": choice("quarters:short weeks:short days:long"),
     "days alone": choice("days:long"),
     "years, months": choice("years:long months:long", True),
@@ -61,9 +62,10 @@ def broken_at(page: Any) -> list[tuple[float, float]]:
 
 
 def unnamed_said(rows: Sequence[cal.Expected], notes: Sequence[str]) -> list[str]:
-    """R-A195-27 and -29: a band that could hold its name and has none, because of the data-date
-    marker or because the first day's would stand over the swimlane names, is said; and nothing
-    is said to have none where every band has its own."""
+    """R-A195-27, -29 and -34: a band without a name because of the data-date marker, because the
+    first day's would stand over the swimlane names, or because the slide's edge cuts a period of
+    the top row too short, is said; and nothing is said to have none where every band has its
+    own."""
     out = []
     for row in rows:
         name = ot.UNITS[row.unit][0].lower()
@@ -72,9 +74,12 @@ def unnamed_said(rows: Sequence[cal.Expected], notes: Sequence[str]) -> list[str
             ("one has no name: the red data-date line", row.taken == 1),
             ("two have no name: the red data-date line", row.taken == 2),
             ("first has no name: it would stand over the swimlane names", row.edge),
+            ("one has no name: the slide's edge cuts it too short.", row.cut == 1),
+            ("two have no name: the slide's edges cut them too short.", row.cut == 2),
         ):
+            plain = said.replace("Another has", "one has").replace("Two more have", "two have")
             if (
-                words in said.replace("One has", "one has").replace("Two have", "two have")
+                words in plain.replace("One has", "one has").replace("Two have", "two have")
             ) != true:
                 out.append(f"{row.unit}: {words!r} is {'not ' if true else ''}said in {said!r}")
         if row.taken > 2:

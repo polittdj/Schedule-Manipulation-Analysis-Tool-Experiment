@@ -441,8 +441,9 @@ order, then press **Apply** (or Enter in a list): nothing is drawn before that, 
 refused, the box says why and the lists keep what you chose. The Timeline and the
 Compare each keep their own rows, and the PowerPoint, the PDF and Print carry them. Nothing in the swimlanes moves. A row whose
 names have no room is written shorter or left out, and the box says so, says why, and says what fits with the rows you
-chose. The one name that the red data-date line leaves no room for is written without its year, beside names that have
-theirs. "Back to the usual
+chose. A name of the top row that has no room with its year, because of the red data-date line or because the slide's edge
+cuts its half year, quarter or month short, is written without its year, beside names that have theirs; where not even that has
+room, the box says which of the two it is. "Back to the usual
 timeline" gives years over months again. It also writes the schedule file's own % complete after the name of every bar in
 progress, tasks and summaries (`58%`). The number can differ from the shading, which ends at the task's Stop date and counts the
 time the work stood still; a summary has the number and no shading. **Format ▸ Hide % complete** takes the number and the

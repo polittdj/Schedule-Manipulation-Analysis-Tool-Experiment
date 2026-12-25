@@ -1,9 +1,9 @@
 """The CHOSEN timeline rows (LODESTAR 2.10), judged from a SECOND calendar — tests only.
 
-Written from the lead's rulings (R-A195-1 to -15), never from ``reports/onepager_tiers.py``: this
-module imports nothing of the product but the committed advance tables, and it finds every period
-by WALKING, one day at a time, from a day it knows. It never divides, never asks what period a day
-"should" be in, and never sees the product's arithmetic.
+Written from the lead's rulings (R-A195-1 to -15, -27 and -34), never from
+``reports/onepager_tiers.py``: this module imports nothing of the product but the committed advance
+tables, and it finds every period by WALKING, one day at a time, from a day it knows. It never
+divides, never asks what period a day "should" be in, and never sees the product's arithmetic.
 
 * :func:`walk` — what each day of a span belongs to: its year (calendar, or fiscal from October 1,
   named for the year it ends in), half year, quarter, month, week (from Sunday) and day.
@@ -361,10 +361,9 @@ def tier_faults(layout: Any, painted: Mapping[str, Rect]) -> list[tuple[str, str
             fault("tier_name", where, "a band has words and no place for them")
         if not written:
             fault("tier_name", where, "the row is drawn and says nothing")
-        if top and today is not None:
-            written, wrong_bare = _yearless(
-                bands, want, written, t, unit, fiscal, two, float(today)
-            )
+        if top:
+            line = None if today is None else float(today)
+            written, wrong_bare = _yearless(bands, want, written, t, unit, fiscal, two, line)
             for what in wrong_bare:
                 fault("tier_name", where, what)
         said = [names(p, unit, fiscal, top=top, months=months, two=two) for _b, p in written]
@@ -485,6 +484,12 @@ def tier_faults(layout: Any, painted: Mapping[str, Rect]) -> list[tuple[str, str
     return out
 
 
+def _cut(p: Period, unit: str) -> bool:
+    """R-A195-34: whether the slide's edge cuts ``p``, a half year, a quarter or a month. (Years
+    keep their own rule; a week is named by its Sunday, a day is never cut.)"""
+    return unit in ("halves", "quarters", "months") and not p.whole
+
+
 def _beside(
     unit: str, a: float, b: float, w: float, mark: float | None
 ) -> tuple[float | None, bool]:
@@ -511,12 +516,12 @@ def _yearless(
     unit: str,
     fiscal: bool,
     two: bool,
-    mark: float,
+    mark: float | None,
 ) -> tuple[list[tuple[Any, Period]], list[str]]:
-    """R-A195-27: ``(the top row's written bands without those that say no year, what is wrong
-    with those)``. A band may leave its year out only where the marker truly leaves no room for
-    the name with it, only beside a band that says its year, only in its own true name, and never
-    a year."""
+    """R-A195-27 and -34: ``(the top row's written bands without those that say no year, what is
+    wrong with those)``. A band may leave its year out only where the marker, or the slide's edge
+    that cuts its period, truly leaves no room for the name with it, only beside a band that says
+    its year, only in its own true name, and never a year."""
     form = str(_get(tier, "form"))
     size = tuple(_get(tier, k) for k in ("pt", "track", "export_pt", "bold"))
     full = [names(p, unit, fiscal, top=True, months=False, two=two).get(form) for p in want]
@@ -532,8 +537,9 @@ def _yearless(
             kept.append((b, p))
             continue
         a, c = float(_get(b, "x0")), float(_get(b, "x1"))
-        at, _taken = _beside(unit, a, c, widest(str(full[n]), size), mark)  # type: ignore[arg-type]
-        if at is not None:
+        w = widest(str(full[n]), size)  # type: ignore[arg-type]
+        at, _taken = _beside(unit, a, c, w, mark)
+        if at is not None and not (_cut(p, unit) and c - a < w + 2 * AIR - SAME):
             wrong.append(f"{text!r} says no year, and {full[n]!r} has room")
         if not any(says[max(0, n - 1) : n + 2]):
             wrong.append(f"{text!r} says no year, and no band beside it says one")
@@ -547,7 +553,8 @@ def _yearless(
 class Expected:
     """One row a choice must draw: its form, its type, and each label with its place, in order
     (``None``: that band says nothing). ``taken``: how many bands had room for a name and lost it
-    to the data-date marker. ``edge``: the first day's name would stand over the swimlane names."""
+    to the data-date marker. ``edge``: the first day's name would stand over the swimlane names.
+    ``cut``: how many bands of a top row the slide's edge cuts too short for any name."""
 
     unit: str
     form: str
@@ -555,6 +562,7 @@ class Expected:
     labels: tuple[tuple[str, float] | None, ...]
     taken: int = 0
     edge: bool = False
+    cut: int = 0
 
 
 #: Each unit's forms, longest first.
@@ -572,7 +580,8 @@ def expected(
     cannot be written goes first and the rest are set again; a row takes the first form, and in it
     the first size, in which every whole band has room and some label shows. Where the data-date
     marker costs that one a label, the next shorter form of that size that it costs none; and where
-    there is none, the first with the lost name written without its year (R-A195-27)."""
+    there is none, the first with the lost name written without its year (R-A195-27). A period of
+    the top row that the slide's edge cuts too short for its name is written so too (R-A195-34)."""
     rows, left = list(choice), []
     while rows:
         got: list[Expected] = []
@@ -621,12 +630,13 @@ def _expected_row(
         if held is not None and size != held.size:
             continue  # the marker's cost is mended by a shorter form, never by smaller type
         labels: list[tuple[str, float] | None] = []
-        room, lost, edge = True, [], False
+        room, lost, edge, cuts = True, [], False, []
         for n, (p, called) in enumerate(zip(mine, said, strict=True)):
             a, b = x(p.first), x(p.after)
             w = widest(called[f], size)
             fits = b - a >= w + 2 * AIR - SAME
             room = room and (fits or not p.whole)
+            cuts += [n] if top and _cut(p, unit) and not fits else []
             cut = unit == "weeks" and not p.opens
             far = unit == "days" and a - w / 2 < x0 - LEFT_GAP
             edge = edge or (far and fits)
@@ -642,35 +652,15 @@ def _expected_row(
             labels.append(None if at is None else (called[f], at))
         if not room or not any(labels):
             continue
-        row = Expected(unit, f, size, tuple(labels), len(lost), edge)
+        row = Expected(unit, f, size, tuple(labels), 0, edge)
+        named, by_line = _mended(row, [*lost, *cuts], mine, unit, fiscal, two, x, mark)
+        taken = [n for n in {*lost, *by_line} if named[n] is None]
+        cut = [n for n in cuts if named[n] is None and n not in taken]
+        row = replace(row, labels=named, taken=len(taken), cut=len(cut))
         if not lost:
             return row
-        held = held or replace(row, labels=_mended(row, lost, mine, unit, fiscal, two, x, mark))
-    if held is None:
-        return None
-    blank = sum(1 for n in _lost(held, mine, unit, fiscal, two, x, mark) if not held.labels[n])
-    return replace(held, taken=blank)
-
-
-def _lost(
-    row: Expected,
-    mine: Sequence[Period],
-    unit: str,
-    fiscal: bool,
-    two: bool,
-    x: Callable[[dt.date], float],
-    mark: float | None,
-) -> list[int]:
-    """The bands of a top row whose name with its year has room, but not beside the marker."""
-    out = []
-    for n, p in enumerate(mine):
-        name = names(p, unit, fiscal, top=True, months=False, two=two)[row.form]
-        a, b, w = x(p.first), x(p.after), widest(name, row.size)
-        cut = unit == "weeks" and not p.opens
-        far = unit == "days" and a - w / 2 < x(mine[0].first) - LEFT_GAP
-        if b - a >= w + 2 * AIR - SAME and not cut and not far:
-            out += [n] if _beside(unit, a, b, w, mark)[1] else []
-    return out
+        held = held or row
+    return held
 
 
 def _mended(
@@ -682,21 +672,25 @@ def _mended(
     two: bool,
     x: Callable[[dt.date], float],
     mark: float | None,
-) -> tuple[tuple[str, float] | None, ...]:
-    """R-A195-27: ``row``'s labels, each lost one named without its year in the first form (the
+) -> tuple[tuple[tuple[str, float] | None, ...], list[int]]:
+    """R-A195-27: ``(row's labels, each lost one named without its year in the first form (the
     row's own, then each shorter one) that has room beside the marker, where a band next to it
-    says its year. A year has no such name."""
-    out = list(row.labels)
+    says its year; the bands with room for such a name but for the marker)``. A year has no such
+    name."""
+    out, by_line = list(row.labels), []
     for n in lost if unit != "years" else ():
         beside = [m for m in (n - 1, n + 1) if 0 <= m < len(mine) and row.labels[m] is not None]
         plain = names(mine[n], unit, fiscal, top=False, months=False, two=two)
         for f in FORMS[unit][FORMS[unit].index(row.form) :] if beside else ():
-            a, b = x(mine[n].first), x(mine[n].after)
-            at, _taken = _beside(unit, a, b, widest(plain[f], row.size), mark)
+            a, b, w = x(mine[n].first), x(mine[n].after), widest(plain[f], row.size)
+            if b - a < w + 2 * AIR - SAME:
+                continue
+            at, _taken = _beside(unit, a, b, w, mark)
             if at is not None:
                 out[n] = (plain[f], at)
                 break
-    return tuple(out)
+            by_line.append(n)
+    return tuple(out), by_line
 
 
 def unlike(layout: Any, choice: Sequence[tuple[str, str]], fiscal: bool) -> list[str]:

@@ -96,8 +96,11 @@ def test_each_slide_has_its_own_switch_and_each_press_is_one_step(page: str) -> 
     got = act(st, "percent", page, percent="off")
     assert (got.label, got.toast) == (
         "% complete hidden",
+        # lead note: R-A195-35 (LAW 1): the message ended at "keeps its check."; a person may hide
+        # the numbers because of who will read the file, and must know that it still holds them
         f"The {slide} slide hides the % complete: no number after a bar's name, and no shading. A "
-        "finished bar keeps its check.",
+        "finished bar keeps its check. An exported PowerPoint, PDF or Excel file still holds the "
+        "numbers, so that LODESTAR can show them again.",
     )
     assert _shows(st) == (mine != 0, mine != 1)
     assert act(st, "percent", page, percent="off").label is None  # a no-op is no step
@@ -277,6 +280,19 @@ def test_the_page_lays_out_what_the_exports_do(page: str) -> None:
     assert "done" in kinds and not {"progress", "percent"} & kinds
 
 
+def test_each_pages_legend_speaks_of_that_pages_bars() -> None:
+    """The first update of the Hard File: its first page has the numbers, its second and third have
+    none, and no key for one."""
+    st = LodestarState()
+    rp.drop(st, "hard1")
+    act(st, "mapping", lane="std:Critical", include="std:Active")
+    deck = onepager_deck(st, TODAY)
+    assert deck is not None
+    numbers = [any(i.percent_label for i in p.items) for p in deck.pages]
+    assert numbers == [True, False, False]
+    assert ["percent" in [e.kind for e in p.legend] for p in deck.pages] == numbers
+
+
 # ── the notices ───────────────────────────────────────────────────────────────────────────────
 
 
@@ -302,6 +318,26 @@ def test_hidden_the_page_no_longer_explains_a_shading_that_is_not_there() -> Non
         assert list(_notices(st)) == ["unshaded"]
         _hide(st, "timeline")
         assert _notices(st) == {}
+
+
+def test_compares_notice_asks_compares_own_switch() -> None:
+    """ "The number after its name is the file's own % complete": not while Compare hides it, and
+    still while only the Timeline does."""
+    st = _schedules()
+    fields = {"lane": MAP.lane, "include": MAP.include}
+    st.onepager_current = _one(EVM1.read_bytes(), "a.xml", **fields).onepager
+
+    def told() -> list[str]:
+        model = lodestar_studio.page_model(st, "compare", TODAY, TODAY)
+        return [n.text for n in model.notices if n.key == "unshaded"]
+
+    (shown,) = told()
+    assert "drawn without shading" in shown and "The number after its name is" in shown
+    _hide(st, "timeline")
+    assert told() == [shown]
+    act(st, "percent", "timeline", percent="on")
+    _hide(st, "compare")
+    assert told() == []
 
 
 def test_hidden_the_page_still_names_a_bar_whose_work_could_not_be_read() -> None:
@@ -374,6 +410,29 @@ def test_hidden_comes_back_through_every_door(name: str, kind: str) -> None:
             assert got.toast.count(rp.LOST) == (name in rp.SESSIONS)
         else:
             assert record(back, page) == record(st, page)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("schedule", ["current", "prior"])
+def test_a_pair_of_one_list_and_one_schedule_keeps_it_hidden(schedule: str, kind: str) -> None:
+    """One side with a % complete is enough: PRIOR an Excel list and CURRENT a schedule, whose
+    numbers are on the slide; and the other way round, whose are not, until they are swapped."""
+    st, lists = _schedules(), ts.both()
+    other = "prior" if schedule == "current" else "current"
+    setattr(st, f"onepager_{other}", getattr(lists, f"onepager_{other}"))
+
+    def numbers(held: LodestarState) -> int:
+        deck = onepager_compare_deck(held, TODAY)
+        assert deck is not None
+        return sum(bool(i.percent_label) for p in deck.pages for i in p.items)
+
+    assert (numbers(st) > 0) == (schedule == "current")
+    _hide(st, "compare")
+    rec = record(st, "compare")
+    assert (rec["format"], rec["percent"]) == (9, False)
+    back, got = _restore(*carried(_files(st, "compare"), kind))
+    assert got.label and _shows(back) == (True, False), got.toast
+    assert numbers(back) == 0
 
 
 @pytest.mark.parametrize("kind", KINDS)

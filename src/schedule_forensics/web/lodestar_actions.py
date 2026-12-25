@@ -1354,7 +1354,8 @@ _PERCENT_WORD = "Say whether to show the % complete: on or off. Nothing changed.
 _PERCENT_TOAST = {
     "on": "The {slide} slide shows the % complete: the number after a bar's name, and the shading.",
     "off": "The {slide} slide hides the % complete: no number after a bar's name, and no shading. "
-    "A finished bar keeps its check.",
+    "A finished bar keeps its check. An exported PowerPoint, PDF or Excel file still holds the "
+    "numbers, so that LODESTAR can show them again.",
 }
 
 

@@ -267,11 +267,27 @@ def slide(t0: str, t1: str, *, today: float | None = None) -> dict[str, Any]:
 
 YQM: Rows = (("years", "long"), ("quarters", "long"), ("months", "short"))
 MWD: Rows = (("months", "long"), ("weeks", "long"), ("days", "short"))
+
+
+def _cut_halves() -> dict[str, Any]:
+    """R-A195-34: 21 days of H2 FY26 and 20 of H1 FY30 at the slide's edges, too short for a name
+    with its year, named without it."""
+    lay = slide("2026-09-10", "2029-10-21")
+    lay = strip(lay, (("halves", "short"),), True)
+    for n, text in ((0, "H2"), (-1, "H1")):
+        b = _band(lay, 0, n)
+        assert b["label_x"] is None and b["x1"] - b["x0"] > 12.0
+        wide = cal.widest(text, cal.SIZES[1][0][0])
+        b.update(label=text, label_x=(b["x0"] + b["x1"]) / 2, label_w=wide)
+    return lay
+
+
 #: Strips a painter could be handed: fiscal and calendar, three rows, two and one, weeks and days.
 GOOD: dict[str, Callable[[], dict[str, Any]]] = {
     "fiscal-year": lambda: strip(slide("2026-10-01", "2027-10-01"), YQM, True),
     "calendar-cut": lambda: strip(slide("2026-08-15", "2028-02-10"), YQM[:2] + YQM[2:]),
     "halves": lambda: strip(slide("2026-10-01", "2029-10-01"), (("halves", "short"),), True),
+    "halves-cut": _cut_halves,
     "two-rows": lambda: strip(
         slide("2026-10-01", "2029-10-01"), (("years", "short"), ("halves", "long")), True
     ),
@@ -337,6 +353,11 @@ def _nameless(lay: dict[str, Any]) -> None:
     _band(lay, 0, 0).update(label="", label_x=None)
 
 
+def _alone(lay: dict[str, Any]) -> None:
+    """The half year beside the cut one loses its name, and with it the year."""
+    _band(lay, 0, 1).update(label="", label_x=None)
+
+
 def _wordless(lay: dict[str, Any]) -> None:
     for b in lay["tiers"][1]["bands"]:
         b.update(label="", label_x=None)
@@ -372,6 +393,9 @@ PLANTED: dict[str, tuple[str, Callable[[dict[str, Any]], None], set[str]]] = {
     "a week named for its Monday": ("days", _say(1, 1, "Jan 18"), {"tier_name"}),
     "one quarter in another form": ("fiscal-year", _say(1, 2, "Q3"), {"tier_name"}),
     "a bare quarter under no year": ("fiscal-year", _nameless, {"tier_name"}),
+    "a whole half year without its year": ("halves", _say(0, 1, "H2"), {"tier_name"}),
+    "a cut half year by the wrong name": ("halves-cut", _say(0, 0, "H1"), {"tier_name"}),
+    "a cut half year beside none with its year": ("halves-cut", _alone, {"tier_name"}),
     "a row with no word": ("fiscal-year", _wordless, {"tier_name"}),
     "the longest unit not on top": ("fiscal-year", _swap_rows, {"tier_row"}),
     "a row a point low": ("fiscal-year", _set(1, y0=57.0), {"tier_row"}),

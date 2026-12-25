@@ -172,6 +172,129 @@ def test_a_quarter_under_a_year_with_no_room_for_its_name_is_blank() -> None:
     assert said(named)[0][0] == "FY2017" and said(named)[1][:3] == ["Q2", "Q3", "Q4"]
 
 
+#: R-A195-34, typed: ``(first, last, choice, data date) -> what the top row says, the first and the
+#: last words of the row under it, the notes``. The slide's edge cuts the first and the last period.
+AT_THE_EDGE: dict[str, tuple[D, D, ot.Timescale, D | None, list[str], list[str], list[str]]] = {
+    "the operator's long list, no window": (
+        D(2017, 12, 1),
+        D(2029, 4, 30),
+        choice("halves:short quarters:short", True),
+        None,
+        # December 2017 to March 2018; April 2029 alone has no room for "H2"
+        ["H1", "H2 FY18", "H1 FY19", "H1 FY29", ""],
+        ["", "Q2", "Q2", ""],
+        [
+            "Timeline: half years are shown, but one has no name: the slide's edge cuts it too "
+            "short."
+        ],
+    ),
+    "a window from March 2025 to April 2028": (
+        D(2025, 3, 1),
+        D(2028, 4, 25),
+        choice("halves:short quarters:short", True),
+        None,
+        ["H1", "H2 FY25", "H1 FY26", "H1 FY28", "H2"],
+        ["Q2", "Q3", "Q2", "Q3"],
+        [],
+    ),
+    "the long form, cut": (
+        D(2026, 9, 10),
+        D(2027, 10, 10),
+        choice("quarters:long months:long", False),
+        None,
+        ["Qtr 3", "Qtr 4 2026", "Qtr 1 2027", "Qtr 3 2027", "Q4"],
+        ["September", "October", "September", ""],
+        [],
+    ),
+    "months in one letter": (
+        D(2027, 1, 28),
+        D(2027, 4, 2),
+        choice("months:long weeks:short"),
+        None,
+        ["January", "February 2027", "March 2027", "March 2027", "Apr"],
+        ["", "1/31", "3/21", "3/28"],
+        [],
+    ),
+    "too short on both sides": (
+        D(2025, 3, 17),
+        D(2028, 4, 15),
+        choice("halves:short quarters:short", True),
+        None,
+        ["", "H2 FY25", "H1 FY26", "H1 FY28", ""],
+        ["", "Q3", "Q2", ""],
+        [
+            "Timeline: half years are shown, but two have no name: the slide's edges cut them too "
+            "short. The quarters under them have none either."
+        ],
+    ),
+    "one by the line, one by the edge": (
+        D(2017, 10, 1),
+        D(2029, 11, 10),
+        choice("halves:short quarters:short", True),
+        D(2018, 4, 1),
+        ["", "H2", "H1 FY19", "H2 FY29", ""],
+        ["", "", "Q4", ""],
+        [
+            "Timeline: half years are shown, but one has no name: the red data-date line leaves no "
+            "room for it. Another has no name: the slide's edge cuts it too short. The quarters "
+            "under them have none either."
+        ],
+    ),
+    "the line stands where the short name would": (
+        D(2025, 3, 1),
+        D(2028, 9, 30),
+        choice("halves:short", True),
+        D(2025, 3, 16),
+        ["", "H2 FY25", "H1 FY26", "H1 FY28", "H2 FY28"],
+        [],
+        [
+            "Timeline: half years are shown, but one has no name: the red data-date line leaves no "
+            "room for it."
+        ],
+    ),
+    "a year keeps its own rule": (  # 45 days have room for "FY25", which no other year says
+        D(2025, 8, 17),
+        D(2029, 9, 30),
+        choice("years:long quarters:short", True),
+        None,
+        ["", "FY2026", "FY2027", "FY2028", "FY2029"],
+        ["", "Q1", "Q3", "Q4"],
+        [],
+    ),
+    "a year keeps its own rule beside the line too": (
+        D(2025, 8, 10),
+        D(2029, 9, 30),
+        choice("years:long quarters:short", True),
+        D(2025, 8, 12),  # ... and so do 51, right of the line
+        ["", "FY2026", "FY2027", "FY2028", "FY2029"],
+        ["", "Q1", "Q3", "Q4"],
+        [],
+    ),
+    "a week cut on the right": (
+        D(2027, 1, 3),
+        D(2027, 3, 28),
+        choice("weeks:short"),
+        None,
+        ["1/3/27", "1/10/27", "1/17/27", "3/21/27", ""],
+        [],
+        [],
+    ),
+}
+
+
+@pytest.mark.parametrize("name", AT_THE_EDGE)
+def test_a_period_the_slides_edge_cuts_is_named_without_its_year_or_said(name: str) -> None:
+    """R-A195-34. Between nothing and "H2 FY25" an "H1" can only be H1 FY25."""
+    first, last, chosen, today, top, under, want = AT_THE_EDGE[name]
+    # the chart of a list with long swimlane names, where the line's own case is typed for one
+    lay = page(first, last, today=today, x0=214.0 if "by the line" in name else 112.0)
+    out = drawn(lay, chosen)
+    rows = said(out)
+    assert [*rows[0][:3], *rows[0][-2:]] == top
+    assert [w for row in rows[1:] for w in (*row[:2], *row[-2:])] == under
+    assert out.notes == [*lay.notes, *want]
+
+
 def test_the_data_date_takes_no_years_name() -> None:
     """The marker on FY2025's middle, where neither side has room for ``FY2025``: every year is
     written ``FY25`` (R-A195, Design rule 5), and the name stands beside the marker. In a band
@@ -339,10 +462,10 @@ def test_a_slide_may_begin_with_the_calendar_itself() -> None:
     for rows in ("years:long quarters:short weeks:short", "halves:long", "weeks:long days:short"):
         out = drawn(page(D(1, 1, 1), D(1, 1, 31)), choice(rows, True))
         assert out.tiers
-    # ... and that half year is a CUT one: three months wide, with no room for "H1 FY0001", it stays
-    # blank and does not cost the row
+    # ... and that half year is a CUT one: three months wide, with no room for "H1 FY0001", it does
+    # not cost the row. lead note: it stayed blank until R-A195-34, which names it without its year.
     out = drawn(page(D(1, 1, 1), D(6, 12, 31)), choice("halves:short", True))
-    assert said(out)[0][:3] == ["", "H2 FY0001", "H1 FY0002"]
+    assert said(out)[0][:3] == ["H1", "H2 FY0001", "H1 FY0002"]
     out = drawn(page(D(1, 1, 1), D(1, 1, 31)), choice("weeks:short"))
     assert said(out) == [["", "1/7/0001", "1/14/0001", "1/21/0001", "1/28/0001"]]
 
@@ -366,13 +489,16 @@ def test_a_unit_that_cannot_fit_is_never_listed(monkeypatch: pytest.MonkeyPatch)
 
 #: How many names stand without their year, and how many bands without a name, over all those data
 #: dates: only a calendar quarter of 90 days on a slide of six years has no room even for "Q1".
+#: Then the same of the two periods the slide's EDGE cuts too short for their whole name
+#: (R-A195-34): April 2029 alone never has room even for "H2", and December 2017 to March 2018 has
+#: its "H1" but where the marker took the year of the name beside it. Every blank one is said.
 LONG_LIST = {
-    ("halves", True): (2868, 0),
-    ("halves", False): (3924, 0),
-    ("quarters", True): (1696, 0),
-    ("quarters", False): (2234, 14),
-    ("months", True): (506, 0),
-    ("months", False): (506, 0),
+    ("halves", True): (2868, 0, 4023, 4315),
+    ("halves", False): (3924, 0, 3949, 4389),
+    ("quarters", True): (1696, 0, 4185, 197),
+    ("quarters", False): (2234, 14, 2068, 2314),
+    ("months", True): (506, 0, 0, 0),
+    ("months", False): (506, 0, 0, 0),
 }
 
 
@@ -396,7 +522,11 @@ def test_every_data_date_on_the_long_list_leaves_each_period_its_name(
     mine = cal.periods(first, last + cal.DAY, top, fiscal)
     full = [cal.names(p, top, fiscal, top=True, months=False, two=True) for p in mine]
     bare = [cal.names(p, top, fiscal, top=False, months=False, two=True) for p in mine]
-    blank = short = 0
+    size = tuple(
+        getattr(drawn(lay, chosen).tiers[0], k) for k in ("pt", "track", "export_pt", "bold")
+    )
+    wide = [{f: cal.widest(text, size) for f, text in names.items()} for names in full]
+    blank = short = cut_blank = cut_short = 0
     for n in range((last - first).days + 1):
         x = lay.x0 + n / ((last - first).days + 1) * (lay.x1 - lay.x0)
         out = ot.timescaled((replace(lay, today_x=x),), chosen)[0]
@@ -408,7 +538,14 @@ def test_every_data_date_on_the_long_list_leaves_each_period_its_name(
                 continue
             if b.label:
                 assert b.label in names.values() and any(says[max(0, k - 1) : k + 2]), (n, b)
-                short += 1
+                # lead note: a cut period could not have a name without its year before R-A195-34;
+                # the numbers of the whole ones are what they were
+                narrow = not mine[k].whole and b.x1 - b.x0 < wide[k][form] + 2
+                cut_short += narrow
+                short += not narrow
+            elif not mine[k].whole and b.x1 - b.x0 < b.label_w + 2:
+                assert any(" no name: " in s for s in out.notes), (n, k)
+                cut_blank += 1
             elif b.x1 - b.x0 >= b.label_w + 2:
                 assert any("has no name" in s for s in out.notes), (n, k)
                 blank += 1
@@ -416,7 +553,7 @@ def test_every_data_date_on_the_long_list_leaves_each_period_its_name(
         for b in under:
             over = next(a for a in row.bands if a.x0 <= (b.x0 + b.x1) / 2 <= a.x1)
             assert bool(b.label) == bool(over.label) or b.x1 - b.x0 < 14, (n, over, b)
-    assert (short, blank) == LONG_LIST[top, fiscal]
+    assert (short, blank, cut_short, cut_blank) == LONG_LIST[top, fiscal]
 
 
 # ── what is said ──────────────────────────────────────────────────────────────────────────────

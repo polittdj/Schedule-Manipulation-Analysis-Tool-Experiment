@@ -16,19 +16,23 @@ always calendar ones, so ``fiscal`` changes only years, half years and quarters.
 ``tiers``, ``year_y0``, ``year_y1``, the header's part of ``today_gaps`` and ``notes``, and nothing
 else: no bar, row or swimlane moves. With no choice it is not run, and the usual timeline
 (``onepager.timescale``) is what it was. The rules (lead A195's rulings R-A195-1 to -15, -27 to
--29):
+-29, -34):
 
 * The rows share the usual strip, y 48 to 72 (:data:`SLOTS`). ``x`` is the bars' own formula.
 * A row is WRITTEN, or it is not there. Every WHOLE band's label fits its own band with
   :data:`AIR` either side, in the widest face of the painters; else a smaller size, then the next
   shorter form is tried; else the row is left out, and the notes say so. A band the slide's edge
-  cuts may stay blank. One form a row, one answer a deck. No row at all: the usual timeline.
+  cuts never costs a row its place. One form a row, one answer a deck. No row at all: the usual
+  timeline.
 * A fiscal year always says FY. The TOP row carries its year itself. Where the data-date marker
   leaves no room for a name with its year, that ONE band is written without it (``H1``), if a band
-  beside it says its year: between "H2 FY26" and "H2 FY27" it can be one only (R-A195-27). Years
-  are never cut so: the whole row takes ``FY27``. A bare quarter or half year
-  stands only under a year whose name shows. A bare day number needs a Months row, else ``1/4``.
-  Two digits name a year only when every year on the slide is 2000 to 2068.
+  beside it says its year: between "H2 FY26" and "H2 FY27" it can be one only (R-A195-27). So is
+  a half year, a quarter or a month that the slide's edge cuts too short for its whole name; one
+  too short for any name is blank, and the notes say so (R-A195-34). Years
+  are never cut so: the whole row takes ``FY27``, and a year the edge cuts may stay blank. A bare
+  quarter or half year stands only under a year whose name shows. A bare day number needs a
+  Months row, else ``1/4``. Two digits name a year only when every year on the slide is 2000 to
+  2068.
 * Years, half years, quarters and months are named in the middle of their band. A week's label
   stands just right of its own line and a day's label ON it: every bar ends at the START of its
   finish day (R-A194-2), so the bar of a task that finishes on the 8th ends at the "8".
@@ -406,8 +410,12 @@ class TierBand:
 
 
 #: Why a band has no label: it is too narrow; its week began before the slide does; its label
-#: would stand over the swimlane names; the data-date marker is in the way; no year over it.
-WHY = ("narrow", "cut", "names", "marker", "year")
+#: would stand over the swimlane names; the data-date marker is in the way; no year over it; the
+#: slide's edge cuts it, a period of the top row, too short.
+WHY = ("narrow", "cut", "names", "marker", "year", "edge")
+#: The units the last of them is said of. A year the edge cuts keeps its own rule, a week is named
+#: by its Sunday, and a day is never cut (R-A195-34).
+_EDGE_UNITS = ("halves", "quarters", "months")
 
 
 @dataclass(frozen=True)
@@ -519,8 +527,10 @@ def _try(axis: Axis, unit: str, form: str, size: Size, voice: _Voice, over: Tier
         text = voice.name(day, unit, form)
         width = label_w(text, size)
         at, why = _place(axis, unit, x0, x1, width, own, mark)
-        if own and after <= axis.t1 and why == "narrow":
+        if why == "narrow" and own and after <= axis.t1:
             written = False
+        elif why == "narrow" and voice.top and unit in _EDGE_UNITS:
+            why = "edge"
         if not (why or voice.top or unit not in ("halves", "quarters")) and not _named(
             over, (x0 + x1) / 2
         ):
@@ -528,7 +538,8 @@ def _try(axis: Axis, unit: str, form: str, size: Size, voice: _Voice, over: Tier
         bands.append(TierBand(x0, x1, "" if at is None else text, at, width, n % 2, why))
         days.append(day)
     lost = [n for n, b in enumerate(bands) if b.why == "marker"]
-    beside = {n for n in lost if any(b.label for b in bands[max(0, n - 1) : n + 2])}
+    short = [n for n, b in enumerate(bands) if b.why in ("marker", "edge")]
+    beside = {n for n in short if any(b.label for b in bands[max(0, n - 1) : n + 2])}
     for n in sorted(beside):  # every label there is so far says its year
         for text in voice.yearless(days[n], unit, form):
             width = label_w(text, size)
@@ -536,6 +547,8 @@ def _try(axis: Axis, unit: str, form: str, size: Size, voice: _Voice, over: Tier
             if at is not None:
                 bands[n] = replace(bands[n], label=text, label_x=at, label_w=width, why=why)
                 break
+            if why == "marker":  # the edge leaves room for this name, and the marker stands there
+                bands[n] = replace(bands[n], why=why)
     return _Try(form, size, tuple(bands), written and any(b.label for b in bands), not lost)
 
 
@@ -820,6 +833,7 @@ def timescale_notes(page: Layout | CompareLayout, choice: Timescale | None) -> d
 
 #: What the notes say of a band without a name, by :data:`WHY`.
 _AT_THE_LINE = "the red data-date line leaves no room for {them}."
+_AT_THE_EDGE = ("the slide's edge cuts it too short.", "the slide's edges cut them too short.")
 _OVER_NAMES = "it would stand over the swimlane names."
 
 
@@ -868,30 +882,36 @@ def _why_shorter(axis: Axis, choice: Timescale, unit: str) -> str:
 
 
 def _nameless(rows: Sequence[Tier], n: int) -> list[str]:
-    """What is said of the bands of a drawn row that have no name though they have room for one:
-    those at the data-date marker (never more than two, for a label with its year is wider than
-    the marker) and the units under them that go without a year, and a first day."""
+    """What is said of the bands of a drawn row without a name: those at the data-date marker
+    (never more than two, for a label with its year is wider than the marker), those the slide's
+    edge cuts too short (it has two), the units under them that go without a year, and a first
+    day."""
     row = rows[n]
-    taken = [b for b in row.bands if b.why == "marker"]
+    line, edge = ([b for b in row.bands if b.why == why] for why in ("marker", "edge"))
     out = []
-    if taken:
-        one = len(taken) == 1
+    if line:
         out.append(
-            f"{'one has' if one else 'two have'} no name: "
-            + _AT_THE_LINE.format(them="it" if one else "them")
+            f"{'one has' if len(line) == 1 else 'two have'} no name: "
+            + _AT_THE_LINE.format(them="it" if len(line) == 1 else "them")
         )
-        under = [
-            UNITS[t.unit][0].lower()
-            for t in rows[n + 1 :]
-            if any(
-                b.why == "year" and any(a.x0 <= (b.x0 + b.x1) / 2 <= a.x1 for a in taken)
-                for b in t.bands
-            )
-        ]
-        if under:
-            out.append(f"The {_list(under)} under {'it' if one else 'them'} have none either.")
+    if edge:
+        one = len(edge) == 1
+        first, more = ("one has", "Another has") if one else ("two have", "Two more have")
+        out.append(f"{more if line else first} no name: {_AT_THE_EDGE[not one]}")
+    taken = [*line, *edge]
+    under = [
+        UNITS[t.unit][0].lower()
+        for t in rows[n + 1 :]
+        if any(
+            b.why == "year" and any(a.x0 <= (b.x0 + b.x1) / 2 <= a.x1 for a in taken)
+            for b in t.bands
+        )
+    ]
+    if under:
+        them = "it" if len(taken) == 1 else "them"
+        out.append(f"The {_list(under)} under {them} have none either.")
     if any(b.why == "names" for b in row.bands):
-        out.append(f"{'The' if taken else 'the'} first has no name: {_OVER_NAMES}")
+        out.append(f"{'The' if out else 'the'} first has no name: {_OVER_NAMES}")
     return out
 
 

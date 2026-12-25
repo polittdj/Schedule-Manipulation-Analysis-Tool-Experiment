@@ -249,7 +249,8 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
 5. **The year is always there to read.** The top row carries it (`Q1 FY27`, `January 2027`), and a fiscal year
    always says FY. A two-digit year is used only when every year on the slide is 2000 to 2068. Where the red
    data-date line leaves no room for a name with its year, that one name is written without it: an `H1` between
-   `H2 FY26` and `H2 FY27` can only be the first half of FY27.
+   `H2 FY26` and `H2 FY27` can only be the first half of FY27. The same goes for a half year, a quarter or a month
+   that the slide's edge cuts short: an `H1` just before `H2 FY25` can only be the first half of FY25.
 6. **A day's number stands where the bars end.** Every bar ends at the start of its finish day. So the bar of a
    task that finishes on the 8th ends at the "8". A week's date stands just right of the line that starts it.
    The first day on the slide has no name where a long one (`Mon 4`) would stand over the swimlane names. The box
@@ -669,10 +670,17 @@ New in 2.10:
 
 * **Months do not fit a slide of more than about 10 years**, and days one of more than about three months. The box
   and the page say so. Nothing is squeezed in without a name.
-* **A name of the top row can be missing beside the red data-date line**, where not even the name without its
-  year has room next to the line. Half years and quarters under it then have no name there either. With half
-  years or quarters on top this is rare. With weeks on top it happens when the data date is a Sunday, or soon after
-  one. With days on top the data date's own day never has a name. The box and the page say so each time.
+* **A name of the top row can be missing, for one of two causes.** Half years and quarters under it then have no name
+  there either.
+  * **The red data-date line:** not even the name without its year has room next to the line. With half
+    years or quarters on top this is rare. With weeks on top it happens when the data date is a Sunday, or soon after
+    one. With days on top the data date's own day never has a name.
+  * **The slide's edge:** it cuts a half year, a quarter or a month so short that not even `H1`, `Q1` or `J` has room.
+    For example, a slide of eleven years that ends in April shows only one month of the last fiscal half year. A date window
+    that starts and ends with a whole period leaves no such piece.
+
+  The box and the page say so each time. A year or a week that the edge cuts can also stand without a name; for those
+  nothing is said.
 * **In the PowerPoint and the PDF the lines of the timeline stop at the swimlanes**, as before. On the page they run
   through them.
 * **The schedule file's own fiscal year and first day of the week are not read.** You choose the fiscal year; weeks
