@@ -100,3 +100,9 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
 - **R-A195-32** (changes R-A195-2's way, not its rule) The box has an **Apply** button, as "Date window…" and MS Project's own dialog have: the four lists are set freely, in any order, and nothing is drawn, sorted or refused before Apply. "Back to the usual timeline" still acts at once.
   This also ends the lost second choice and the refusals half way.
 - **R-A195-33** The toast says what is DRAWN; a row that was chosen and does not fit is named as not shown.
+
+## Verifier 3 (VERIFY-A195-opus3.json) and the Apply button (bef86f8 to 2bc1482), 02:35Z
+- Verifier 3, blind, on bc98710: no PRODUCT, no LAW 1 finding. Numbers: 0 wrong in 44 files and 17,402 tasks against MPXJ. 73 mutants, 10 alive, 3 of them worth a witness; verifier 2's survivors are red now.
+- **R-A195-34** A top-row period cut by the slide's EDGE without room for its name is said, or named without its year, as at the red line. This replaces "a limit to disclose" above.
+- **R-A195-35** Hiding the % complete says that an exported file still holds the numbers: a person may hide them because of the reader, and must know.
+- Backlog: the Date window box loses unsent dates when the page redraws (as in 2.9.0; found by the second fixer); an Arabic name with a "%" after it in LibreOffice.

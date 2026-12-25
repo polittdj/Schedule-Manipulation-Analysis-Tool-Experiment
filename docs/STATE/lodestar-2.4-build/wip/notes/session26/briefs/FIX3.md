@@ -1,0 +1,9 @@
+# Third fixer of LODESTAR 2.10.0: verifier 3's small findings (rules: COMMON.md; VERIFY-A195-opus3.json)
+Work in the main checkout on `claude/amazing-archimedes-78n7r7`, alone in it. Notes: append to `../FIX-NOTES.md`. Commit small, never push; trailer lines as in B1.md. Verifier 3's scripts: `/tmp/claude-0/s/136670852619/scratchpad/v3w/`.
+1. **The slide's edge (R-A195-34).** A top-row period cut by the slide's EDGE that has no room for its name, and whose lower row is therefore nameless too, is said in the box and in the page's notes, as the red line's case is. If the bare form (R-A195-27) fits and the band beside it is named with its year, write it: the reader's
+   reason is the same. Red first with edge.py's two cases (the long list with no window: December 2017 to March 2018; the window 2025-03-01 to 2028-04-25). A Years row that is cut keeps today's rule. The second calendar and the population learn it. README and USER-GUIDE name both causes.
+2. **Witnesses, each red on its mutant:** the legend's key asks the PAGE's bars, not the list's (Hard_File_updated, pages 2 and 3); Compare's "Bars drawn without shading" asks Compare's own switch; a mixed pair (PRIOR an Excel list, CURRENT a schedule) keeps "hidden" in its record; `percent` on the script's list of live verbs;
+   a single year at the red line that is written shorter.
+3. Statics, `python tools/lodestar/build_lodestar.py`, the touched files, tests/lodestar and tests/reports in parts under 4 minutes, at most 3 processes at once; mutants on the changed lines.
+Return: commits, what was built, mutants, tests changed with their lead notes, defaults taken, lead_ruling_needed.
+4. **R-A195-35 (LAW 1).** The message after "Hide % complete" says it: "The % complete is off this slide. An exported file still holds the numbers, so that LODESTAR can show them again." (your words may be better; plain and true for PowerPoint, PDF and Excel). Red first.
