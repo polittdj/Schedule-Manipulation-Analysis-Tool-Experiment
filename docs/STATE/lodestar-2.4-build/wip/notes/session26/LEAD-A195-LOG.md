@@ -106,3 +106,9 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
 - **R-A195-34** A top-row period cut by the slide's EDGE without room for its name is said, or named without its year, as at the red line. This replaces "a limit to disclose" above.
 - **R-A195-35** Hiding the % complete says that an exported file still holds the numbers: a person may hide them because of the reader, and must know.
 - Backlog: the Date window box loses unsent dates when the page redraws (as in 2.9.0; found by the second fixer); an Arabic name with a "%" after it in LibreOffice.
+
+## Test 1 handed over (LODESTAR-2.10.0-test1.zip, sha256 211b9a47…, commit 2a3cea7), 2026-12-25 04:55Z
+- Fixer 3 (11a642d to 2a3cea7): R-A195-34, 35 and five witnesses. Packager: 171 of 171 lines by script (2.9.0 fails the 102 new ones), ten of ten by eye. Verifier 4 (VERIFY-A195-opus4.json): no PRODUCT, no LAW 1; 34 mutants, 6 alive, two worth a witness (Compare's toast; the palette's
+  reset while choices wait), three TEXT points. All of these are tests or words: they go in with the close-out, together with what Fable finds.
+- CI on 626b995: the whole suite, only the installer lockstep test red; macOS passed.
+- **Next:** the operator's PASS or FAIL per line; Fable 5.2 (high), last, after asking its weekly %; then the close-out (ADR-0583).
