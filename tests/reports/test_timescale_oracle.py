@@ -288,6 +288,9 @@ GOOD: dict[str, Callable[[], dict[str, Any]]] = {
     "calendar-cut": lambda: strip(slide("2026-08-15", "2028-02-10"), YQM[:2] + YQM[2:]),
     "halves": lambda: strip(slide("2026-10-01", "2029-10-01"), (("halves", "short"),), True),
     "halves-cut": _cut_halves,
+    "halves-cut-wide": lambda: strip(
+        slide("2026-06-01", "2029-10-01"), (("halves", "short"),), True
+    ),
     "two-rows": lambda: strip(
         slide("2026-10-01", "2029-10-01"), (("years", "short"), ("halves", "long")), True
     ),
@@ -394,6 +397,7 @@ PLANTED: dict[str, tuple[str, Callable[[dict[str, Any]], None], set[str]]] = {
     "one quarter in another form": ("fiscal-year", _say(1, 2, "Q3"), {"tier_name"}),
     "a bare quarter under no year": ("fiscal-year", _nameless, {"tier_name"}),
     "a whole half year without its year": ("halves", _say(0, 1, "H2"), {"tier_name"}),
+    "a cut half year with room for its year": ("halves-cut-wide", _say(0, 0, "H2"), {"tier_name"}),
     "a cut half year by the wrong name": ("halves-cut", _say(0, 0, "H1"), {"tier_name"}),
     "a cut half year beside none with its year": ("halves-cut", _alone, {"tier_name"}),
     "a row with no word": ("fiscal-year", _wordless, {"tier_name"}),
