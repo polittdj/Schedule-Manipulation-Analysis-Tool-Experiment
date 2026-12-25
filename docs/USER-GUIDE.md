@@ -436,7 +436,9 @@ a selection with a split task is record format 8, which 2.8.1 refuses by name. A
 order and cannot show stops: load the schedule file.
 **LODESTAR 2.10** lets you choose the rows above the swimlanes. **Format ▸ Timescale…** gives a top, a middle and a
 bottom row. Each shows years, half years, quarters, months, weeks or days, written long or short, or nothing. Years run from
-January to December, or from October to September as fiscal years (FY2027 ends September 30, 2027). The Timeline and the
+January to December, or from October to September as fiscal years (FY2027 ends September 30, 2027). Set the lists in any
+order, then press **Apply** (or Enter in a list): nothing is drawn before that, and one Apply is one step for Undo. If a choice is
+refused, the box says why and the lists keep what you chose. The Timeline and the
 Compare each keep their own rows, and the PowerPoint, the PDF and Print carry them. Nothing in the swimlanes moves. A row whose
 names have no room is written shorter or left out, and the box says so, says why, and says what fits with the rows you
 chose. The one name that the red data-date line leaves no room for is written without its year, beside names that have
@@ -444,7 +446,9 @@ theirs. "Back to the usual
 timeline" gives years over months again. It also writes the schedule file's own % complete after the name of every bar in
 progress, tasks and summaries (`58%`). The number can differ from the shading, which ends at the task's Stop date and counts the
 time the work stood still; a summary has the number and no shading. **Format ▸ Hide % complete** takes the number and the
-shading off the slide and its exports; each slide has its own switch, and a finished bar keeps its check. A slide with rows of
+shading off the slide and off what its exports show; each slide has its own switch, and a finished bar keeps its check. **The
+exported file still holds every % complete**: the PowerPoint, the PDF and the Excel file in their hidden record, the PowerPoint also in the alt text
+of each bar. Restore needs them, and anyone who has the file can read them there. A slide with rows of
 its own, or with the % complete hidden, is record format 9, which 2.9.0 refuses by name.
 `lodestar/README.md` says all of it in full, with its limits.
 

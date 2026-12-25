@@ -1,7 +1,12 @@
-"""LODESTAR 2.10: Format ▸ Timescale in Chromium: a choice by pointer, by keyboard and with
-scripting off; a second choice before the first is answered; the box in a narrow, a zoomed and a
-printed window, and its inks in the four views. What the box SERVES is
-``test_lodestar_timescale_box.py``'s.
+"""LODESTAR 2.10: Format ▸ Timescale in Chromium: four lists set freely, in any order, and one
+Apply (R-A195-32), by pointer, by keyboard and with scripting off; choices not applied yet while
+the page is drawn again; the box in a narrow, a zoomed and a printed window, and its inks in the
+four views. What the box SERVES is ``test_lodestar_timescale_box.py``'s.
+
+lead note: until R-A195-32 each list committed itself. The tests of that way (a pointer's choice
+drawn at once; a second choice before the first was answered, alone and beside a refused one; a
+keyed choice sent when its list was left) are replaced here, one by one, by tests of Apply: nothing
+is sent, sorted or refused before it, so none of those moments is left.
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from itertools import permutations
 from typing import Any
 
 import pytest
@@ -28,7 +34,10 @@ from web.browser_chrome import chrome_kwargs
 PATH = {"timeline": "/onepager", "compare": "/onepager-compare"}
 PAGES = tuple(PATH)
 LISTS = ("lsRow1", "lsRow2", "lsRow3", "lsYearsRun")
+APPLY = "#lsTimescale button[value=apply]"
 TWICE = "Years are chosen for two rows, and a unit stands in one. Nothing changed."
+UNSENT = "The slide does not show these choices yet. Change them as you like, then press Apply."
+MWD = ot.Timescale((("months", "long"), ("weeks", "long"), ("days", "short")))
 
 
 @pytest.fixture(scope="module")
@@ -83,9 +92,6 @@ def _box(
         thread.join(timeout=10)
 
 
-_SETTLED = "() => !LSStudio.view.busy && !LSStudio.view.queue.length"
-
-
 def _lists(tab: Any) -> list[str]:
     return [tab.input_value(f"#{ident}") for ident in LISTS]
 
@@ -94,139 +100,351 @@ def _focus(tab: Any) -> str:
     return str(tab.evaluate("() => document.activeElement.id"))
 
 
-@pytest.mark.parametrize("page", PAGES)
-def test_a_pointers_choice_is_drawn_at_once_and_the_box_shows_it_sorted(
-    browser: Any, page: str
-) -> None:
-    """The unit picked for the BOTTOM row belongs above the months: the slide is drawn again, the
-    lists show the rows as they stand, the keyboard stays on the list, the box stays open, and
-    Undo names the step."""
-    st = both()
-    with _box(browser, st, page) as tab:
-        assert _lists(tab) == ["years:long", "", "months:short", "calendar"]
-        tab.click("#lsRow2")
-        tab.select_option("#lsRow2", "months:short")  # held by the bottom row: refused
-        tab.wait_for_selector("#lsTimescaleRefused")
-        assert "Months are chosen for two rows" in tab.inner_text("#lsTimescaleRefused")
-        assert _lists(tab) == ["years:long", "", "months:short", "calendar"]
-        assert _focus(tab) == "lsRow2" and held(st, page) is None
-        tab.select_option("#lsRow1", "")
-        tab.wait_for_function("() => LSStudio.state().undoLabel === 'Timescale changed'")
-        assert tab.locator("#lsTimescaleRefused").count() == 0
-        assert _lists(tab) == ["months:short", "", "", "calendar"]
-        tab.click("#lsRow2")
-        tab.select_option("#lsRow2", "years:long")  # longer than the months above it
-        tab.wait_for_function("() => document.getElementById('lsRow1').value === 'years:long'")
-        assert _lists(tab) == ["years:long", "", "months:short", "calendar"]
-        tab.click("#lsRow3")
-        tab.select_option("#lsRow3", "quarters:long")
-        tab.wait_for_function("() => (LSStudio.state().layout.tiers || []).length === 2")
-        assert _focus(tab) == "lsRow3" and tab.is_visible("#lsPaneTimescale")
-        assert tab.get_attribute("#lsUndo", "title") == "Undo — Timescale changed"
-        units = tab.evaluate("() => LSStudio.state().layout.tiers.map(t => t.unit)")
-        assert units == ["years", "quarters"]
-        tab.click("#lsTimescaleBack")
-        tab.wait_for_function("() => LSStudio.state().undoLabel === 'Timescale back to usual'")
-        assert held(st, page) is None and _focus(tab) == "lsTimescaleBack"
-        assert "This is the usual timeline." in tab.inner_text("#lsTimescale")
+def _pick(tab: Any, *picks: tuple[str, str]) -> None:
+    for ident, value in picks:
+        tab.click(f"#{ident}")
+        tab.select_option(f"#{ident}", value)
 
 
-#: Lists set one after the other in ONE turn of the page, as a pointer's choices: every one of them
-#: is made before the first is answered.
-_PICK = """(picks) => { for (const [id, value] of picks) {
-  const e = document.getElementById(id);
-  e.focus(); e.value = value; e.dispatchEvent(new Event('change', {bubbles: true})); } }"""
-
-
-def _slowly(tab: Any) -> list[dict[str, str]]:
-    """Every choice's answer held back; what each one posted."""
+def _calls(tab: Any) -> list[dict[str, str]]:
+    """What each choice sent posted, from here on."""
     sent: list[dict[str, str]] = []
-
-    def hold(route: Any) -> None:
-        sent.append(json.loads(route.request.post_data))
-        time.sleep(0.3)
-        route.continue_()
-
-    tab.route("**/api/timescale", hold)
+    tab.on(
+        "request",
+        lambda r: sent.append(json.loads(r.post_data)) if r.url.endswith("/api/timescale") else 0,
+    )
     return sent
 
 
-@pytest.mark.parametrize(
-    ("picks", "want"),
-    [
-        ([("lsRow2", "quarters:long"), ("lsYearsRun", "fiscal")], FYQM),
-        (  # two rows: the first moves what stands in the second's place
-            [("lsRow3", "quarters:short"), ("lsRow2", "halves:short")],
-            ot.Timescale((("years", "long"), ("halves", "short"), ("quarters", "short"))),
-        ),
-        (  # three: the last waits in the second's place, and holds it too
-            [("lsRow2", "quarters:long"), ("lsYearsRun", "fiscal"), ("lsRow1", "years:short")],
-            ot.Timescale((("years", "short"), *FYQM.rows[1:]), True),
-        ),
-        (  # the first alone would be refused: the second mends it
-            [("lsRow2", "years:short"), ("lsRow1", "quarters:long")],
-            ot.Timescale((("years", "short"), ("quarters", "long"), ("months", "short"))),
-        ),
-    ],
-    ids=["a row and the years", "two rows", "three lists", "a refused one mended"],
-)
-def test_a_second_choice_before_the_first_is_answered_loses_neither(
-    browser: Any, picks: list[tuple[str, str]], want: ot.Timescale
+@pytest.mark.parametrize("order", list(permutations(range(3))), ids=str)
+def test_three_lists_set_in_any_order_are_one_step_and_the_rows_asked_for(
+    browser: Any, order: tuple[int, ...]
+) -> None:
+    """From years, quarters and months to months, weeks and days. While each list committed itself
+    this met "Months are chosen for two rows" from the top, or lost a row (R-A195-32)."""
+    st = both()
+    hand.act(st, "window", start="2026-10-01", end="2026-12-31")
+    hand.act(st, "timescale", row1="years:long", row2="quarters:long", row3="months:short")
+    steps = len(st.history.past)
+    picks = [("lsRow1", "months:long"), ("lsRow2", "weeks:long"), ("lsRow3", "days:short")]
+    with _box(browser, st) as tab:
+        sent = _calls(tab)
+        _pick(tab, *(picks[n] for n in order))
+        assert _lists(tab) == [*(value for _ident, value in picks), "calendar"]
+        assert sent == [] and len(st.history.past) == steps
+        tab.click(APPLY)
+        tab.wait_for_function("() => (LSStudio.state().layout.tiers || []).length === 3"
+                              " && LSStudio.state().layout.tiers[2].unit === 'days'")  # fmt: skip
+        assert held(st, "timeline") == MWD and len(st.history.past) == steps + 1
+        assert len(sent) == 1 and tab.locator("#lsTimescaleRefused").count() == 0
+        assert _lists(tab) == [*(value for _ident, value in picks), "calendar"]
+        assert tab.get_attribute("#lsUndo", "title") == "Undo — Timescale changed"
+        tab.click("#lsUndo")
+        tab.wait_for_function("() => LSStudio.state().layout.tiers[2].unit === 'months'")
+        assert _lists(tab) == ["years:long", "quarters:long", "months:short", "calendar"]
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_apply_sorts_the_lists_keeps_the_keyboard_and_a_refusal_keeps_what_was_chosen(
+    browser: Any, page: str
 ) -> None:
     st = both()
-    with _box(browser, st) as tab:
-        sent = _slowly(tab)
-        tab.evaluate(_PICK, picks)
-        tab.wait_for_function(_SETTLED)
+    with _box(browser, st, page) as tab:
+        assert _lists(tab) == ["years:long", "", "months:short", "calendar"]
+        assert not tab.is_visible("#lsTimescaleUnsent")
+        wrong = ["months:letter", "years:long", "months:short", "fiscal"]
+        _pick(tab, *zip(LISTS, wrong, strict=True))
+        assert tab.inner_text("#lsTimescaleUnsent") == UNSENT
+        assert not tab.is_visible("#lsTimescaleUsual")
+        tab.click(APPLY)
+        tab.wait_for_selector("#lsTimescaleRefused")
+        assert "Months are chosen for two rows" in tab.inner_text("#lsTimescaleRefused")
+        assert _lists(tab) == wrong and held(st, page) is None
+        assert tab.is_visible("#lsTimescaleUnsent") and tab.is_visible("#lsPaneTimescale")
+        assert tab.evaluate(f"() => document.activeElement === document.querySelector('{APPLY}')")
+        _pick(tab, ("lsRow3", "halves:short"))  # the one list put right, out of order
+        tab.click(APPLY)
         tab.wait_for_function("() => LSStudio.state().undoLabel === 'Timescale changed'")
-        assert len(sent) == 2 and held(st, "timeline") == want, sent
-        shown = [ot.row_word(row) for row in want.rows]
-        assert _lists(tab) == [*shown, want.years] and _focus(tab) == picks[-1][0]
+        assert tab.locator("#lsTimescaleRefused").count() == 0
+        want = (("years", "long"), ("halves", "short"), ("months", "letter"))
+        assert held(st, page) == ot.Timescale(want, True)
+        assert _lists(tab) == ["years:long", "halves:short", "months:letter", "fiscal"]
+        assert not tab.is_visible("#lsTimescaleUnsent") and tab.is_visible("#lsPaneTimescale")
+        assert tab.evaluate(f"() => document.activeElement === document.querySelector('{APPLY}')")
+        # the way back acts at once, on choices not applied too
+        _pick(tab, ("lsRow1", "days:long"))
+        tab.click("#lsTimescaleBack")
+        tab.wait_for_function("() => LSStudio.state().undoLabel === 'Timescale back to usual'")
+        assert held(st, page) is None and _focus(tab) == "lsTimescaleBack"
+        assert _lists(tab) == ["years:long", "", "months:short", "calendar"]
+        assert "This is the usual timeline." in tab.inner_text("#lsTimescale")
+        _pick(tab, ("lsRow1", "days:long"))  # ...where there is nothing to go back from as well
+        tab.click("#lsTimescaleBack")
+        tab.wait_for_function("() => document.getElementById('lsRow1').value === 'years:long'")
 
 
-def test_a_second_choice_beside_a_refused_one_is_refused_with_it_and_said(browser: Any) -> None:
-    """The box is judged whole: what stands is what was held, and the sentence is in the box."""
+def test_the_usual_rows_picked_upside_down_are_shown_as_they_stand(browser: Any) -> None:
+    """Apply that changes nothing is no step, and the lists show the rows as drawn all the same."""
+    st = both()
+    steps = len(st.history.past)
+    with _box(browser, st) as tab:
+        _pick(tab, ("lsRow1", "months:short"), ("lsRow3", "years:long"))
+        tab.click(APPLY)
+        tab.wait_for_function("() => document.getElementById('lsRow1').value === 'years:long'")
+        assert _lists(tab) == ["years:long", "", "months:short", "calendar"]
+        assert len(st.history.past) == steps and not tab.is_visible("#lsTimescaleUnsent")
+
+
+#: What redraws the page while choices wait: ``(what the operator does, how the answer is known)``.
+_REDRAWN = {
+    "the scrubber": (
+        """() => { const r = document.getElementById('lsScrubRange'); r.value = +r.value + 40;
+        r.dispatchEvent(new Event('input', {bubbles: true}));
+        r.dispatchEvent(new Event('change', {bubbles: true})); }""",
+        "() => LSStudio.state().undoLabel.startsWith('Data date')",
+    ),
+    "a date window": (
+        """() => { document.getElementById('lsWinFrom').value = '2026-11-01';
+        document.getElementById('lsWinTo').value = '2027-06-30';
+        document.querySelector('#lsWindowForm button[value=apply]').click(); }""",
+        "() => LSStudio.state().undoLabel.startsWith('Date window')",
+    ),
+    "a refused date window": (
+        """() => { document.getElementById('lsWinFrom').value = '2027-11-01';
+        document.getElementById('lsWinTo').value = '2026-06-30';
+        document.querySelector('#lsWindowForm button[value=apply]').click(); }""",
+        "() => document.querySelectorAll('#lsToasts .aismat-toast').length > 0",
+    ),
+    "the marking": (
+        "() => document.getElementById('lsMarking').click()",
+        "() => LSStudio.state().undoLabel.startsWith('Marking')",
+    ),
+    "the rows undone": (
+        "() => document.getElementById('lsUndo').click()",
+        "() => LSStudio.state().canRedo",
+    ),
+}
+
+
+@pytest.mark.parametrize("refused", [False, True], ids=["chosen", "refused"])
+@pytest.mark.parametrize("what", list(_REDRAWN))
+def test_choices_not_applied_outlive_a_redraw_and_are_said_to_be_so(
+    browser: Any, what: str, refused: bool
+) -> None:
+    """...also those a refusal left in the lists, once the refusal itself is off the page."""
+    does, done = _REDRAWN[what]
+    st = both()
+    hand.act(st, "timescale", row2="quarters:long")
+    before = held(st, "timeline")
+    with _box(browser, st) as tab:
+        third = "weeks:short" if refused else "days:short"
+        _pick(tab, ("lsRow1", "months:long"), ("lsRow2", "weeks:long"), ("lsRow3", third))
+        _pick(tab, ("lsYearsRun", "fiscal"))
+        waiting = ["months:long", "weeks:long", third, "fiscal"]
+        if refused:
+            tab.click(APPLY)
+            tab.wait_for_selector("#lsTimescaleRefused")
+            tab.evaluate("() => { document.getElementById('lsToasts').textContent = ''; }")
+        tab.evaluate("() => { document.getElementById('lsTimescale').dataset.old = '1'; }")
+        tab.evaluate(does)
+        tab.wait_for_function(done)
+        tab.wait_for_function("() => !document.getElementById('lsTimescale').dataset.old")
+        assert _lists(tab) == waiting, what
+        assert tab.inner_text("#lsTimescaleUnsent") == UNSENT
+        assert tab.locator("#lsTimescaleRefused").count() == 0
+        assert held(st, "timeline") == (None if what == "the rows undone" else before)
+
+
+def test_a_list_changed_while_apply_is_answered_waits_for_the_next(browser: Any) -> None:
     st = both()
     with _box(browser, st) as tab:
-        _slowly(tab)
-        tab.evaluate(_PICK, [("lsRow2", "years:short"), ("lsYearsRun", "fiscal")])
-        tab.wait_for_function(
-            "() => document.querySelectorAll('#lsToasts .aismat-toast').length > 1"
+
+        def hold(route: Any) -> None:
+            time.sleep(0.4)
+            route.continue_()
+
+        tab.route("**/api/timescale", hold)
+        _pick(tab, ("lsRow2", "quarters:long"))
+        tab.evaluate(
+            """() => { document.querySelector('#lsTimescale button[value=apply]').click();
+            const e = document.getElementById('lsRow3'); e.value = 'months:letter';
+            e.dispatchEvent(new Event('change', {bubbles: true})); }"""
         )
-        assert held(st, "timeline") is None and tab.inner_text("#lsTimescaleRefused") == TWICE
+        tab.wait_for_function("() => LSStudio.state().undoLabel === 'Timescale changed'")
+        rows = (("years", "long"), ("quarters", "long"), ("months", "short"))
+        assert held(st, "timeline") == ot.Timescale(rows)
+        assert _lists(tab) == ["years:long", "quarters:long", "months:letter", "calendar"]
+        assert tab.is_visible("#lsTimescaleUnsent")
+        tab.click(APPLY)
+        tab.wait_for_function(
+            "() => (LSStudio.state().layout.tiers || []).some(t => t.form === 'letter')"
+        )
+        assert held(st, "timeline") == ot.Timescale((*rows[:2], ("months", "letter")))
+        assert not tab.is_visible("#lsTimescaleUnsent")
+
+
+def test_apply_pressed_while_another_change_is_answered_is_sent_after_it(browser: Any) -> None:
+    """...and the lists show the choice all the while."""
+    st = both()
+    with _box(browser, st) as tab:
+        sent = _calls(tab)
+
+        def hold(route: Any) -> None:
+            time.sleep(0.4)
+            route.continue_()
+
+        tab.route("**/api/marking", hold)
+        _pick(tab, ("lsRow2", "quarters:long"))
+        seen = tab.evaluate(
+            """async () => { const seen = [], list = () => document.getElementById('lsRow2').value;
+            new MutationObserver(() => seen.push(list())).observe(
+              document.getElementById('lsBar'), {childList: true});
+            document.getElementById('lsMarking').click();
+            document.querySelector('#lsTimescale button[value=apply]').click();
+            while (LSStudio.state().undoLabel !== 'Timescale changed')
+              await new Promise(r => setTimeout(r, 20));
+            return seen; }"""
+        )
+        assert set(seen) == {"quarters:long"} and len(seen) == 2
+        assert len(sent) == 1 and held(st, "timeline") is not None
+
+
+def test_a_list_changed_while_apply_waits_its_turn_is_not_lost(browser: Any) -> None:
+    """Apply waits for the marking's answer, and a list is changed meanwhile: what was applied is
+    drawn, the later choice stays in its list."""
+    st = both()
+    with _box(browser, st) as tab:
+
+        def hold(route: Any) -> None:
+            time.sleep(0.4)
+            route.continue_()
+
+        tab.route("**/api/marking", hold)
+        _pick(tab, ("lsRow2", "quarters:long"))
+        tab.evaluate(
+            """() => { document.getElementById('lsMarking').click();
+            document.querySelector('#lsTimescale button[value=apply]').click();
+            const e = document.getElementById('lsRow3'); e.value = 'months:letter';
+            e.dispatchEvent(new Event('change', {bubbles: true})); }"""
+        )
+        tab.wait_for_function("() => LSStudio.state().undoLabel === 'Timescale changed'")
+        rows = (("years", "long"), ("quarters", "long"), ("months", "short"))
+        assert held(st, "timeline") == ot.Timescale(rows)
+        assert _lists(tab) == ["years:long", "quarters:long", "months:letter", "calendar"]
+
+
+@pytest.mark.parametrize("how", ["no answer", "an error"])
+def test_choices_outlive_an_apply_that_failed(browser: Any, how: str) -> None:
+    st = both()
+    with _box(browser, st) as tab:
+        failed: Any = (
+            (lambda r: r.abort())
+            if how == "no answer"
+            else (lambda r: r.fulfill(status=500, content_type="application/json", body="{}"))
+        )
+        tab.route("**/api/timescale", failed)
+        _pick(tab, ("lsRow2", "quarters:long"))
+        tab.click(APPLY)
+        tab.wait_for_selector("#lsToasts .aismat-toast")
+        tab.click("#lsMarking")
+        tab.wait_for_function("() => LSStudio.state().undoLabel.startsWith('Marking')")
+        assert _lists(tab) == ["years:long", "quarters:long", "months:short", "calendar"]
+        assert tab.is_visible("#lsTimescaleUnsent") and held(st, "timeline") is None
+
+
+def test_choices_the_browser_puts_back_are_said_to_be_not_applied(browser: Any) -> None:
+    """Chromium's Back sets the lists as they were left, and it does so after the script began."""
+    with _box(browser, both()) as tab:
+        _pick(tab, ("lsRow2", "quarters:long"))
+        here = tab.url
+        tab.goto(here.replace("/onepager", "/static/lodestar_studio.css"))
+        tab.go_back()
+        tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
+        assert _lists(tab)[1] == "quarters:long"
+        tab.wait_for_function("() => !document.getElementById('lsTimescaleUnsent').hidden")
+
+
+def test_choices_not_applied_stay_on_their_own_page(browser: Any) -> None:
+    st = both()
+    with _box(browser, st) as tab:
+        _pick(tab, ("lsRow2", "quarters:long"))
+        tab.click("[data-ls-tab=compare]")
+        tab.wait_for_function("() => LSStudio.state().page === 'compare'")
         assert _lists(tab) == ["years:long", "", "months:short", "calendar"]
 
 
 def test_the_keyboard_alone_makes_every_choice(browser: Any) -> None:
-    """A list opens nothing: a letter picks, Tab commits it and goes on. The next list, keyed but
-    not left yet when the answer draws the box again, keeps its choice. Then the way back."""
+    """A letter or an arrow picks, Tab goes on; Enter in a list applies, as in a date of the Date
+    window box; so does Apply itself. Then the way back, and Esc."""
     st = both()
     with _box(browser, st) as tab:
         assert _focus(tab) == "lsRow1"
-        sent = _slowly(tab)
+        sent = _calls(tab)
         tab.keyboard.press("Tab")
         tab.keyboard.press("q")
-        assert sent == []  # not before the list is left
         tab.keyboard.press("Tab")
-        tab.keyboard.press("ArrowDown")  # Jan to J, while the quarters' answer is awaited
-        tab.wait_for_function("() => (LSStudio.state().layout.tiers || []).length === 3")
-        tab.wait_for_function(_SETTLED)
+        tab.keyboard.press("ArrowDown")  # Jan to J
+        assert sent == [] and tab.is_visible("#lsTimescaleUnsent")
+        tab.keyboard.press("Enter")
+        tab.wait_for_function("() => LSStudio.state().undoLabel === 'Timescale changed'")
         rows = (("years", "long"), ("quarters", "long"), ("months", "letter"))
         assert held(st, "timeline") == ot.Timescale(rows) and _focus(tab) == "lsRow3"
         tab.keyboard.press("Tab")
         assert _focus(tab) == "lsYearsRun"
         tab.keyboard.press("ArrowDown")
-        tab.keyboard.press("Enter")
-        tab.wait_for_function("() => LSStudio.state().layout.tiers[0].bands.length"
-                              " && document.getElementById('lsYearsRunNote')")  # fmt: skip
-        assert held(st, "timeline") == ot.Timescale(rows, True) and _focus(tab) == "lsYearsRun"
         tab.keyboard.press("Tab")
-        assert _focus(tab) == "lsTimescaleBack"  # Apply is for a page without scripting
+        assert tab.evaluate(f"() => document.activeElement === document.querySelector('{APPLY}')")
+        tab.keyboard.press("Enter")
+        tab.wait_for_function("() => document.getElementById('lsYearsRunNote')")
+        assert held(st, "timeline") == ot.Timescale(rows, True) and len(sent) == 2
+        assert tab.evaluate(f"() => document.activeElement === document.querySelector('{APPLY}')")
+        tab.keyboard.press("Tab")
+        assert _focus(tab) == "lsTimescaleBack"
         tab.keyboard.press("Enter")
         tab.wait_for_function("() => LSStudio.state().undoLabel === 'Timescale back to usual'")
         assert held(st, "timeline") is None and _focus(tab) == "lsTimescaleBack"
         tab.keyboard.press("Escape")
         assert not tab.is_visible("#lsPaneTimescale")
+
+
+def test_enter_in_a_date_of_the_date_window_box_applies_it_too(browser: Any) -> None:
+    """The control of what Enter in a list is held to."""
+    st = both()
+    with _box(browser, st) as tab:
+        pane(tab, "lsPaneWindow")
+        tab.fill("#lsWinFrom", "2026-11-01")
+        tab.fill("#lsWinTo", "2027-06-30")
+        tab.press("#lsWinTo", "Enter")
+        tab.wait_for_function("() => LSStudio.state().undoLabel.startsWith('Date window')")
+
+
+def test_a_sentence_about_a_row_goes_while_its_list_says_another(browser: Any) -> None:
+    """The sentence under a list is about the row on the slide: it is not said of a choice that is
+    not applied, to a screen reader either, and it is back with the row."""
+    with _box(browser, _full()) as tab:
+        seen = """() => ['lsRow2', 'lsRow3', 'lsYearsRun'].map(id =>
+          [document.getElementById(id).getAttribute('aria-describedby') === id + 'Note',
+           document.getElementById(id + 'Note').getClientRects().length > 0])"""
+        assert tab.evaluate(seen) == [[True, True]] * 3
+        _pick(tab, ("lsRow3", "weeks:long"), ("lsYearsRun", "calendar"))
+        assert tab.evaluate(seen) == [[True, True], [False, False], [False, False]]
+        _pick(tab, ("lsRow3", "days:long"), ("lsYearsRun", "fiscal"))
+        assert tab.evaluate(seen) == [[True, True]] * 3
+        assert not tab.is_visible("#lsTimescaleUnsent")
+
+
+def test_the_message_names_the_rows_drawn_and_the_one_that_is_not(browser: Any) -> None:
+    """R-A195-33: it said "years, quarters, days" over a slide that had no days."""
+    st = both()
+    with _box(browser, st) as tab:
+        _pick(tab, ("lsRow2", "quarters:long"), ("lsRow3", "days:short"))
+        tab.click(APPLY)
+        tab.wait_for_selector("#lsToasts .aismat-toast")
+        assert "Days are not shown." in tab.inner_text("#lsRow3Note")
+        assert (
+            "Timescale of the Timeline slide: years, quarters. Years run January to December. "
+            "Days are not shown. The Timescale box says why."
+        ) in tab.inner_text("#lsToasts")
 
 
 def test_the_lists_and_the_box_have_names_a_screen_reader_says(browser: Any) -> None:
@@ -248,9 +466,12 @@ def test_the_lists_and_the_box_have_names_a_screen_reader_says(browser: Any) -> 
 def test_with_scripting_off_apply_works_and_a_refusal_is_read_in_the_box(
     browser: Any, page: str
 ) -> None:
+    """...and the lists keep what was chosen (R-A195-32), so that one of them can be put right."""
     st = both()
     with _box(browser, st, page, scripting=False) as tab:
+        assert not tab.is_visible("#lsTimescaleUnsent")
         tab.select_option("#lsRow2", "years:short")
+        tab.select_option("#lsYearsRun", "fiscal")
         tab.click("#lsTimescale button[value=apply]")
         assert tab.evaluate("() => location.hash") == "#lsTimescale"
         assert held(st, page) is None and tab.inner_text("#lsTimescaleRefused") == TWICE
@@ -259,8 +480,10 @@ def test_with_scripting_off_apply_works_and_a_refusal_is_read_in_the_box(
           .getBoundingClientRect(); const e = document.elementFromPoint(b.left + 20,
           b.top + b.height / 2); return !!e.closest('#lsPaneTimescale'); }""")
         assert covered
+        # lead note: "Years run" was set a second time here; it stays set now
+        assert _lists(tab) == ["years:long", "years:short", "months:short", "fiscal"]
+        assert tab.inner_text("#lsTimescaleUnsent") == UNSENT
         tab.select_option("#lsRow2", "quarters:long")
-        tab.select_option("#lsYearsRun", "fiscal")
         tab.click("#lsTimescale button[value=apply]")
         assert held(st, page) == FYQM and tab.is_visible("#lsPaneTimescale")
         assert _lists(tab) == ["years:long", "quarters:long", "months:short", "fiscal"]
@@ -296,11 +519,13 @@ _REACH = """() => {
 def test_every_part_of_the_box_is_in_reach_in_a_narrow_and_a_zoomed_window(
     browser: Any, size: tuple[int, int]
 ) -> None:
-    """With all it can hold: two sentences under rows, the fiscal line and a refusal. 200 % of a
+    """With all it can hold: two sentences under rows, the fiscal line, a refusal and the line on
+    choices not applied. 200 % of a
     1440 x 900 window IS a window of 720 x 450."""
     with _box(browser, _full(), size=size) as tab:
         _refuse(tab)
-        assert tab.locator("#lsTimescale .ls-row-note").count() == 3
+        # lead note: three until R-A195-32, whose line on choices not applied is the fourth
+        assert tab.locator("#lsTimescale .ls-row-note:visible").count() == 4
         assert tab.evaluate(_REACH) == []
 
 
@@ -313,8 +538,13 @@ def _full() -> LodestarState:
 
 
 def _refuse(tab: Any) -> None:
-    tab.evaluate(_PICK, [("lsRow2", "years:short")])
+    # lead note: the whole box stands: the refused list is put back, so its sentence is said too
+    row = tab.input_value("#lsRow2")
+    _pick(tab, ("lsRow2", "years:short"))
+    tab.click(APPLY)
     tab.wait_for_selector("#lsTimescaleRefused")
+    _pick(tab, ("lsRow2", row), ("lsRow1", "years:short"))
+    assert tab.is_visible("#lsTimescaleUnsent")
 
 
 @pytest.mark.parametrize("view", VIEWS)

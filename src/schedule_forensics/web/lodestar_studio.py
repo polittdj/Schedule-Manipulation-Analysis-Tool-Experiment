@@ -1959,13 +1959,15 @@ _MIXED_RULE_LEAD = (
 #: How to read a pair of schedules (:func:`compare_explainer`'s second text): Polaris²'s says a
 #: check "means the status column marks it complete" and that moves are calendar days "because
 #: the list carries no calendar" — both false of a schedule.
+_SCHEDULE_PERCENT = "a number after a name is the CURRENT schedule's own % complete; "
+_MIXED_PERCENT = "a number after a name is the % complete of a CURRENT schedule; "
 _SCHEDULE_HOW = (
     "An arrow pointing right is a slip and one pointing left a pull-in; how far each moved is "
     "written in the CHANGE SUMMARY beside its swimlane (finish +N cal d) and in the change log, "
     "never beside the item. A ghost with no solid shape is REMOVED; a solid shape tagged NEW is "
     "new; an unchanged item is drawn once, solid, at its one date, with no ghost. A check "
-    "beside a shape means its schedule holds it at 100 % complete; a number after a name is the "
-    "CURRENT schedule's own % complete; a thin dark arrow between two items is a logic link the "
+    "beside a shape means its schedule holds it at 100 % complete; {percent}"
+    "a thin dark arrow between two items is a logic link the "
     "operator drew. Moves are calendar days: the days between the "
     "dates the two schedules store. A task is matched by its Unique ID, so a renamed or "
     "re-homed task is one item under its current name and the change log says what it was "
@@ -1977,8 +1979,7 @@ _MIXED_HOW = (
     "never beside the item. A ghost with no solid shape is REMOVED; a solid shape tagged NEW is "
     "new; an unchanged item is drawn once, solid, at its one date, with no ghost. A check "
     "beside a shape means the list's status column marks it complete, or the schedule holds it "
-    "at 100 %; a number after a name is the % complete of a CURRENT schedule; a thin dark arrow "
-    "between two items is a logic link the operator drew. Moves are calendar days: the days between the two files' dates. Where the list has a Unique ID "
+    "at 100 %; {percent}a thin dark arrow between two items is a logic link the operator drew. Moves are calendar days: the days between the two files' dates. Where the list has a Unique ID "
     "column a task is matched by its id, so a renamed or re-homed task is one item under its "
     "current name and the change log says what it was called; an item of the list with no "
     "usable id is matched by swimlane and name."
@@ -1994,12 +1995,13 @@ def rule_paras(said: Words) -> tuple[str, ...]:
     return (_MIXED_RULE_LEAD, *_RULE_PARAS) if said.mixed else _RULE_PARAS
 
 
-def compare_explainer(said: Words) -> tuple[str, str, str]:
+def compare_explainer(said: Words, percent: bool = True) -> tuple[str, str, str]:
     """LODESTAR's own "How to read this" — ``(what it shows, how to read it, why it matters)``
     — for the pair on the page (CONTRACT G30, G32). Two Excel lists: Polaris²'s three texts,
     the very object. A pair with a schedule in it: a NEW tuple — what it shows is Polaris²'s
     sentence with the pair and the check named as they are (so it follows the dates-at-the-bar
-    switch with it), how to read it is LODESTAR's own, why it matters is Polaris²'s."""
+    switch with it), how to read it is LODESTAR's own, why it matters is Polaris²'s. While the
+    slide hides its % complete (``percent`` false) nothing is said of the number."""
     if not (said.schedule or said.mixed):
         return COMPARE_EXPLAINER
     what, _how, why = COMPARE_EXPLAINER
@@ -2011,7 +2013,10 @@ def compare_explainer(said: Words) -> tuple[str, str, str]:
     )
     what = what.replace("Two One-Pager lists", pair, 1)
     what = what.replace("what the status column marks complete", check, 1)
-    return what, _SCHEDULE_HOW if said.schedule else _MIXED_HOW, why
+    how, told = (
+        (_SCHEDULE_HOW, _SCHEDULE_PERCENT) if said.schedule else (_MIXED_HOW, _MIXED_PERCENT)
+    )
+    return what, how.format(percent=told if percent else ""), why
 
 
 def _pair_words(st: OnePagerSession) -> Words:
@@ -2078,7 +2083,7 @@ def _compare_extras(st: OnePagerSession, model: PageModel) -> str:
         )
 
     body = "".join(row(s) for s in cdoc.lanes) + row(cdoc.totals, True)
-    what, how, why = compare_explainer(cdoc.said)
+    what, how, why = compare_explainer(cdoc.said, percent_on(st, "compare"))
     return (
         "<div class=ls-cmp-extras>"
         '<div class=ls-card style="overflow:auto"><div class="ls-card-head ls-kicker">'
@@ -3615,6 +3620,10 @@ TIMESCALE_LINE = (
 TIMESCALE_USUAL = (
     "This is the usual timeline. Its months shorten to one letter by themselves when they have to."
 )
+#: ...and while its lists show choices that are not applied (R-A195-32).
+TIMESCALE_UNSENT = (
+    "The slide does not show these choices yet. Change them as you like, then press Apply."
+)
 
 
 def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
@@ -3622,8 +3631,12 @@ def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
     it is written, how the years run, and the way back, always there. ``""`` with no slide drawn.
     Two rows stand as Top and Bottom. Under a row the slide could not show as asked, what became
     of it and what fits (:func:`~.onepager_tiers.timescale_notes`, the page's own notes); above
-    them the box's own refusal, which with scripting off would stand behind the open box. A plain
-    form: a choice commits at once with scripting on, with Apply when it is off."""
+    them the box's own refusal, which with scripting off would stand behind the open box.
+
+    A plain form with one Apply, as the Date window's: nothing is sent, sorted or refused before
+    it (R-A195-32). A refusal leaves the lists as they were set. Each list names what the slide
+    HOLDS (``data-ls-held``), so that the script keeps choices not applied over a redraw, says
+    that they are not, and takes away a sentence about a row that its list no longer shows."""
     if model.deck is None:
         return ""
     chosen = st.onepager_compare_timescale if model.page == "compare" else st.onepager_timescale
@@ -3631,56 +3644,69 @@ def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
     rows = (*shown.rows[:1], *(None,) * (3 - len(shown.rows)), *shown.rows[1:])
     notes = timescale_notes(model.deck.pages[0], chosen)
     offers = [("", "Not shown"), *row_offers(shown.fiscal)]
+    held = (*(row_word(row) if row else "" for row in rows), shown.years)
+    refused = st.onepager_timescale_refused
+    if refused and (model.page != refused.page or model.banner != (refused.said, True)):
+        refused = None
+    sent = (*refused.rows, refused.years) if refused else (None,) * len(held)
+    picks = [was if pick is None else pick for pick, was in zip(sent, held, strict=True)]
+
+    def attrs(sid: str, was: str, pick: str, note: str) -> str:
+        said = f" aria-describedby={sid}Note" if note and pick == was else ""
+        return f' data-ls-held="{_e(was)}" data-no-i18n{said}'
+
+    def noted(sid: str, was: str, pick: str, note: str) -> str:
+        off = "" if pick == was else " hidden"
+        said = f'<div class="ls-fine ls-row-note" id={sid}Note data-no-i18n{off}>{_e(note)}</div>'
+        return said if note else ""
+
     selects = ""
     for n, (label, row) in enumerate(zip(("Top", "Middle", "Bottom"), rows, strict=True), start=1):
         note = notes.get(row[0], "").removeprefix("Timeline: ") if row else ""
+        at = (f"lsRow{n}", held[n - 1], picks[n - 1], note[:1].upper() + note[1:])
         selects += select_html(
             f"row{n}",
             offers,
-            value=row_word(row) if row else "",
+            value=picks[n - 1],
             label=f"{label} row",
             sid=f"lsRow{n}",
-            attrs=" data-ls-auto data-no-i18n"
-            + (f" aria-describedby=lsRow{n}Note" if note else ""),
-        )
-        if note:
-            selects += (
-                f'<div class="ls-fine ls-row-note" id=lsRow{n}Note data-no-i18n>'
-                f"{_e(note[0].upper() + note[1:])}</div>"
-            )
-    refused = model.banner == (st.onepager_timescale_refused, True)
+            attrs=attrs(*at),
+        ) + noted(*at)
+    run = ("lsYearsRun", shown.years, picks[-1], FISCAL_NAMED if shown.fiscal else "")
+    waiting = tuple(picks) != held
     form = (
         f'<form action="{PAGES[model.page][0]}/timescale" method=post class=ls-form id=lsTimescale>'
         f"<div class=ls-fine>{_e(TIMESCALE_LINE)}</div>"
         + (
-            f"<div class=ls-warnline id=lsTimescaleRefused>{_e(st.onepager_timescale_refused)}</div>"
+            f"<div class=ls-warnline id=lsTimescaleRefused>{_e(refused.said)}</div>"
             if refused
             else ""
         )
-        + ("" if chosen else f"<div class=ls-fine>{_e(TIMESCALE_USUAL)}</div>")
+        + (
+            ""
+            if chosen
+            else f"<div class=ls-fine id=lsTimescaleUsual{' hidden' if waiting else ''}>"
+            f"{_e(TIMESCALE_USUAL)}</div>"
+        )
         + selects
         + select_html(
             "years",
             list(YEARS_RUN.items()),
-            value=shown.years,
+            value=picks[-1],
             label="Years run",
             sid="lsYearsRun",
-            attrs=" data-ls-auto data-no-i18n"
-            + (" aria-describedby=lsYearsRunNote" if shown.fiscal else ""),
+            attrs=attrs(*run),
         )
-        + (
-            '<div class="ls-fine ls-row-note" id=lsYearsRunNote data-no-i18n>'
-            f"{_e(FISCAL_NAMED)}</div>"
-            if shown.fiscal
-            else ""
-        )
-        + "<div class=ls-row>"
+        + noted(*run)
+        + '<div class="ls-fine ls-row-note" id=lsTimescaleUnsent role=status'
+        + ("" if waiting else " hidden")
+        + f">{_e(TIMESCALE_UNSENT)}</div><div class=ls-row>"
         + button(
             "Apply",
             variant="secondary",
             size="sm",
             kind="submit",
-            attrs=" name=action value=apply data-ls-nojs",
+            attrs=" name=action value=apply id=lsTimescaleApply",
         )
         + button(
             "Back to the usual timeline",

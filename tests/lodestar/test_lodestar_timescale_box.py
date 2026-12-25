@@ -7,6 +7,7 @@ page SERVES it (lead A195's rulings R-A195-2, -4, -5, -13 and -15). What a brows
 * The box posts what it shows: pressing Apply on it as served changes nothing.
 * Under a row the slide could not show as asked: what became of it, in the words of the page's own
   notes. A refusal is on the page's banner AND in the box, once; no other refusal is in the box.
+  It leaves the lists as they were set, and the box says that they are not applied (R-A195-32).
 
 THE ORACLES are typed here: every entry of the lists, every sentence.
 """
@@ -42,6 +43,7 @@ LINE = (
 USUAL = (
     "This is the usual timeline. Its months shorten to one letter by themselves when they have to."
 )
+UNSENT = "The slide does not show these choices yet. Change them as you like, then press Apply."
 #: Each row's entries, typed: ``(what is posted, what is read)``.
 ROWS = [
     ("", "Not shown"),
@@ -96,6 +98,17 @@ def shown(got: PageView, page: str) -> dict[str, str]:
     return out
 
 
+def on_the_slide(got: PageView, page: str) -> dict[str, str]:
+    """What each list says the slide holds."""
+    lists = [c for c in the_form(got, page).controls if c.tag == "select"]
+    return {c.name: c.attrs["data-ls-held"] for c in lists}
+
+
+def off(got: PageView, ident: str) -> bool:
+    """Whether the box's line ``ident`` is served hidden."""
+    return " hidden" in got.block(ident, "div").split(">")[0]
+
+
 def box(got: PageView) -> str:
     return got.block("lsPaneTimescale", "div")
 
@@ -117,7 +130,9 @@ def test_the_box_with_no_choice_shows_the_usual_rows_and_says_so(page: str) -> N
     form = the_form(got, page)
     lists = [c for c in form.controls if c.tag == "select"]
     assert [[(v, label) for v, label, _s, _o in c.options] for c in lists] == [ROWS] * 3 + [RUNS]
-    assert all("data-ls-auto" in c.attrs for c in lists)
+    # lead note: R-A195-32: the lists carried ``data-ls-auto`` (each sent itself). None does now.
+    assert not any("data-ls-auto" in c.attrs for c in lists)
+    assert on_the_slide(got, page) == shown(got, page)
     labels = re.findall(r'<label class="aismat-label" for=(\w+)>([^<]*)</label>', box(got))
     assert labels == [
         ("lsRow1", "Top row"),
@@ -129,9 +144,12 @@ def test_the_box_with_no_choice_shows_the_usual_rows_and_says_so(page: str) -> N
     buttons = [
         (c.label, c.value, "data-ls-nojs" in c.attrs) for c in form.controls if c.tag == "button"
     ]
-    assert buttons == [("Apply", "apply", True), ("Back to the usual timeline", "default", False)]
+    # lead note: R-A195-32: Apply was for a page without scripting only (``data-ls-nojs``).
+    assert buttons == [("Apply", "apply", False), ("Back to the usual timeline", "default", False)]
     lines = re.findall(r'<div class="?ls-(?:fine|warnline)[^>]*>(.*?)</div>', box(got))
-    assert [text_of(x) for x in lines] == [LINE, USUAL]
+    # lead note: R-A195-32: the third line is new, and hidden until a list says something else.
+    assert [text_of(x) for x in lines] == [LINE, USUAL, UNSENT]
+    assert off(got, "lsTimescaleUnsent") and not off(got, "lsTimescaleUsual")
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -290,8 +308,9 @@ def test_the_box_says_a_true_limit_and_how_to_have_the_rows() -> None:
 @pytest.mark.parametrize("page", PAGES)
 @pytest.mark.parametrize("which", list(REFUSALS))
 def test_a_refusal_is_on_the_banner_and_in_the_box_once(which: str, page: str) -> None:
-    """With scripting off the box stands over the start of the banner. The lists show what is
-    held; the other page says nothing; the next view of this one neither."""
+    """With scripting off the box stands over the start of the banner. The lists keep what was
+    chosen, a word that is none of theirs apart; the other page says nothing; the next view of this
+    one neither, and it shows what is held."""
     params, said = REFUSALS[which]
     st = both()
     act(st, "timescale", page, **params)
@@ -301,9 +320,40 @@ def test_a_refusal_is_on_the_banner_and_in_the_box_once(which: str, page: str) -
     assert got.banner() == said
     assert text_of(got.block("lsTimescaleRefused", "div")) == said
     assert got.block("lsTimescaleRefused", "div") in got.block("lsTimescale", "form")
-    assert shown(got, page)["row1"] == "years:long" and USUAL in box(got)
+    # lead note: R-A195-32: the lists showed what is held here; they keep what was chosen now.
+    usual = {"row1": "years:long", "row2": "", "row3": "months:short", "years": "calendar"}
+    assert on_the_slide(got, page) == usual
+    offered = {name: {v for v, _label in RUNS if name == "years"} or {v for v, _l in ROWS}
+               for name in usual}  # fmt: skip
+    kept = usual | {k: v for k, v in params.items() if v in offered.get(k, ())}
+    assert shown(got, page) == kept
+    waiting = kept != usual
+    assert off(got, "lsTimescaleUnsent") is not waiting and off(got, "lsTimescaleUsual") is waiting
     again = view(st, page)
     assert not again.banner() and "lsTimescaleRefused" not in again.text
+    assert shown(again, page) == usual and off(again, "lsTimescaleUnsent")
+
+
+def test_a_refusal_hides_what_is_said_of_a_row_its_list_no_longer_shows() -> None:
+    four = kit._window(kit._long_one, "timeline", "2022-01-01", "2025-12-31")
+    act(four, "timescale", row1="years:long", row2="months:long", row3="days:long", years="fiscal")
+    act(four, "timescale", row3="months:short", years="calendar")
+    got = view(four, "timeline")
+    assert "Months are chosen for two rows" in got.block("lsTimescaleRefused", "div")
+    assert not off(got, "lsRow2Note") and off(got, "lsRow3Note") and off(got, "lsYearsRunNote")
+    said = {c.name for c in the_form(got, "timeline").controls if "aria-describedby" in c.attrs}
+    assert said == {"row2"}
+
+
+def test_a_refusal_is_not_the_other_pages_though_its_words_are() -> None:
+    """Both slides refused in the same words, one after the other: the Timeline's box, viewed
+    last, shows no choice that was made on Compare."""
+    st = both()
+    act(st, "timescale", "timeline", row2="years:short")
+    act(st, "timescale", "compare", row1="years:short", row2="years:long", row3="")
+    got = view(st, "timeline")
+    assert got.banner() and shown(got, "timeline")["row3"] == "months:short"
+    assert shown(view(st, "compare"), "compare")["row1"] == "years:short"
 
 
 def test_no_other_refusal_and_no_good_news_is_said_in_the_box() -> None:

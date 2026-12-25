@@ -99,7 +99,7 @@ from schedule_forensics.reports.onepager_links import Link
 
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_risks import RiskDoc
-    from schedule_forensics.reports.onepager_tiers import Timescale
+    from schedule_forensics.reports.onepager_tiers import RefusedChoice, Timescale
 
 
 @dataclass(frozen=True)
@@ -826,7 +826,7 @@ class SessionState:
     #: pages take Excel lists, which have none.
     onepager_percent: bool = True
     onepager_compare_percent: bool = True
-    onepager_timescale_refused: str = ""
+    onepager_timescale_refused: RefusedChoice | None = None
     # JCL joint cost-&-schedule confidence settings (ADR-0269). Blank targets (None) mean
     # "use the run's deterministic finish / EAC"; td_share is the time-dependent cost share
     # τ; the 1/1/1 multipliers mean cost-estimating uncertainty is OFF (duration-driven

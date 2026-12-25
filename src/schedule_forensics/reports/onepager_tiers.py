@@ -155,6 +155,19 @@ def choose(rows: Iterable[Row], fiscal: bool) -> Timescale | None:
     return None if made == USUAL else made
 
 
+@dataclass(frozen=True)
+class RefusedChoice:
+    """A choice the box was refused: the ``page`` it was sent from, the sentence ``said``, and what
+    its lists were set to, so that one of them can be put right (R-A195-32). ``rows`` by their
+    words from the top list, ``""`` for none; ``None``, also for ``years``: not sent, or no word of
+    the list's."""
+
+    page: str
+    said: str
+    rows: tuple[str | None, ...]
+    years: str | None
+
+
 def row_word(row: Row) -> str:
     """A row as a form and a workbook write it: ``months:short``."""
     return f"{row[0]}:{row[1]}"

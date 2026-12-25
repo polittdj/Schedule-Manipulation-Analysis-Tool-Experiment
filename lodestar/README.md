@@ -144,7 +144,8 @@ item is on.
 
 ### Working in the studio
 
-Every change redraws the slide at once — no page reload.
+Every change redraws the slide at once — no page reload. The date window and the timescale change when you
+press their **Apply** button.
 
 * **The menu bar** under the header (LODESTAR 2.8) holds everything that is not required to draw
   the slide: **File** (open a list or a schedule, add another schedule, load the example, restore a
@@ -226,9 +227,16 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
      fiscal year is named for the year it ends in: FY2027 ends September 30, 2027. It moves years, half
      years and quarters. Months, weeks and days always follow the calendar. A week starts on Sunday.
    * **Back to the usual timeline** gives you years over months again.
-   * The longest unit always goes on top, whichever list you picked it in. The same unit twice, or no
-     row at all, is refused: the box says why, and nothing changes.
-   * A choice is drawn at once. With the arrow keys it is drawn when you leave the list. **Undo** takes it back.
+   * Set the lists in any order, then press **Apply**. Nothing is drawn before that. Enter in a list does the
+     same. One Apply is one step for **Undo**.
+   * The longest unit always goes on top, whichever list you picked it in. After Apply the lists show the rows
+     as they stand.
+   * The same unit twice, or no row at all, is refused. The box says why, nothing changes on the slide, and the
+     lists keep what you chose, so that you can put one of them right.
+   * While the lists show something the slide does not, the box says "The slide does not show these choices
+     yet." Your choices wait there while you change something else on the page. Going to the other page, or
+     loading the page again, drops them.
+   * The message after Apply names the rows the slide shows, and any row that did not fit.
 2. **The Timeline and the Compare each keep their own rows**, as they keep their own date window.
    **Clear** drops them. Swapping PRIOR and CURRENT keeps them.
 3. **Nothing in the swimlanes moves.** The new rows share the strip the two old ones had, so three rows are
@@ -265,6 +273,10 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
     legend entries off the slide, and off its PowerPoint and PDF. A finished bar keeps its check, and a bar whose
     work stopped keeps its dotted line. **Show % complete** brings them back. The Timeline and the Compare each
     have their own switch. **Undo** takes it back; **Clear** and Swap leave it as it is.
+    **The exported file still holds every % complete.** Hide changes what you see, not what the file knows. The
+    PowerPoint, the PDF and the Excel file keep the percents in their hidden record, so that **Restore a slide**
+    can bring them back, and the PowerPoint also keeps each one in the alt text of its bar. Anyone who has the
+    file can read them there. So do not use Hide to keep a percent from the person you send the file to.
 
 About how long a slide can be for each row:
 
@@ -665,8 +677,6 @@ New in 2.10:
   through them.
 * **The schedule file's own fiscal year and first day of the week are not read.** You choose the fiscal year; weeks
   start on Sunday.
-* **A second choice made before the first is drawn is kept, and so is the first.** But if the first is refused, a
-  second that does not put it right is refused with it. The box says so; choose again.
 * **LODESTAR 2.5 to 2.8.0 can drop the rows without a word**, only from a 2.10 PowerPoint that has lost its hidden
   record. With the record they refuse the file by name. The same goes for a hidden % complete: they shade
   a finished bar again.

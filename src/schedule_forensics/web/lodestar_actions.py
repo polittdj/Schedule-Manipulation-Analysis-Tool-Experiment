@@ -54,6 +54,7 @@ from schedule_forensics.reports.onepager_tiers import (
     UNITS,
     USUAL,
     YEARS_RUN,
+    RefusedChoice,
     Timescale,
     choose,
     read_row,
@@ -71,9 +72,18 @@ from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_schedule
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_history import History, capture
-from schedule_forensics.web.onepager import TEMPLATE_HEADER, TEMPLATE_ROWS, link_idents
+from schedule_forensics.web.onepager import (
+    TEMPLATE_HEADER,
+    TEMPLATE_ROWS,
+    link_idents,
+    onepager_deck,
+)
 from schedule_forensics.web.onepager_common import OnePagerSession, timeline_doc
-from schedule_forensics.web.onepager_compare import compare_link_idents, push_needs
+from schedule_forensics.web.onepager_compare import (
+    compare_link_idents,
+    onepager_compare_deck,
+    push_needs,
+)
 
 #: The studio's two pages, by the name its API uses.
 PAGES: tuple[str, str] = ("timeline", "compare")
@@ -238,13 +248,16 @@ def perform(
     max_bytes: int,
     upload: tuple[str | None, bytes] | None = None,
     schedule: tuple[Schedule, str] | str | None = None,
+    dates: tuple[dt.date, dt.date] | None = None,
 ) -> Outcome:
     """Do ``action`` with ``params`` (every value a string, as a form or a JSON body gives it) on
     ``params["page"]``, log it, and say how it went. ``upload`` is ``(file name, bytes)`` for the
     ``upload`` action. ``schedule`` is what LODESTAR's intake made of a LIST upload that is not a
     workbook (CONTRACT G31): the schedule read and the digest of the uploaded bytes — landed as an
     unmapped schedule document — or the sentence that refused it; ``None`` (a workbook) takes
-    today's path. An unknown action changes nothing and says so."""
+    today's path. ``dates`` is the page's data date and the day its slide is made, as the slide is
+    about to be drawn with them: ``timescale`` then says which rows are DRAWN. An unknown action
+    changes nothing and says so."""
     page = page_of(params.get("page"))
     get = params.get
     before = capture(st)
@@ -399,7 +412,7 @@ def perform(
     if action == "push":
         return _push(st, history, page, params, before)
     if action == "timescale":
-        return _timescale(st, history, page, params, before)
+        return _timescale(st, history, page, params, before, dates)
     if action == "percent":
         return _percent(st, history, page, params, before)
     if action == "marking":
@@ -1216,12 +1229,53 @@ _SCALE_YEARS = "Say how the years run: calendar or fiscal. Nothing changed."
 _SCALE_USUAL_TOAST = "The {slide} slide is back to the usual timeline: years over months."
 _SCALE_TOAST = "Timescale of the {slide} slide: {rows}."
 _SCALE_RUN_TOAST = " Years run {run}."
+_SCALE_LEFT_TOAST = " {rows} are not shown. The Timescale box says why."
+_SCALE_NONE_TOAST = "The {slide} slide shows the usual timeline: years over months."
 
 
-def _scale_warn(st: OnePagerSession, page: str, msg: str) -> Outcome:
-    """A refusal of the box: on the page's banner, and kept for the box to say as well."""
-    st.onepager_timescale_refused = msg
+def _scale_warn(st: OnePagerSession, page: str, params: Mapping[str, str], msg: str) -> Outcome:
+    """A refusal of the box: on the page's banner, and kept with what was chosen, for the box to
+    say the one and go on showing the other."""
+    rows = [params.get(f"row{n}") for n in range(1, MOST_ROWS + 1)]
+    words = [None if word is None else word.strip() for word in rows]
+    run = (params.get("years") or "").strip()
+    st.onepager_timescale_refused = RefusedChoice(
+        page,
+        msg,
+        tuple(word if word == "" or (word and read_row(word)) else None for word in words),
+        run if run in YEARS_RUN else None,
+    )
     return _warn(st, page, msg)
+
+
+def _scale_toast(
+    st: OnePagerSession, page: str, chosen: Timescale, dates: tuple[dt.date, dt.date] | None
+) -> str:
+    """What the slide shows now that ``chosen`` is held (R-A195-33): the rows DRAWN, and by name
+    the ones that are not. With no slide drawn, or its ``dates`` not given: the rows chosen."""
+    deck = None
+    if dates is not None:
+        deck = (onepager_compare_deck if page == "compare" else onepager_deck)(st, *dates)
+    units = [unit for unit, _form in chosen.rows]
+    drawn = units if deck is None else [tier.unit for tier in deck.pages[0].tiers or ()]
+    slide = page.capitalize()
+    if not drawn:
+        toast = _SCALE_NONE_TOAST.format(slide=slide)
+    else:
+        toast = _SCALE_TOAST.format(slide=slide, rows=_lowered(drawn, ", "))
+    if {"years", "halves", "quarters"} & set(drawn):  # the only units the choice changes
+        toast += _SCALE_RUN_TOAST.format(run=YEARS_RUN[chosen.years].split(" (")[0])
+    left = [unit for unit in units if unit not in drawn]
+    if left:
+        said = _lowered(left, " and ")
+        toast += _SCALE_LEFT_TOAST.format(rows=said[0].upper() + said[1:])
+    return toast
+
+
+def _lowered(units: Sequence[str], last: str) -> str:
+    """``units`` by the names people read: ``weeks, days``, or with ``last`` before the last."""
+    names = [UNITS[unit][0].lower() for unit in units]
+    return last.join(filter(None, (", ".join(names[:-1]), names[-1])))
 
 
 def _timescale(
@@ -1230,6 +1284,7 @@ def _timescale(
     page: str,
     params: Mapping[str, str],
     before: tuple[object, ...],
+    dates: tuple[dt.date, dt.date] | None,
 ) -> Outcome:
     """``timescale``: the rows of THIS page's timeline (LODESTAR 2.10), each slide its own, as its
     date window is. ``action=default`` goes back to the usual one. ``action=apply`` (the default)
@@ -1237,7 +1292,8 @@ def _timescale(
     ``""``, not shown — and ``years``, ``calendar`` or ``fiscal``; one not sent keeps what is
     held. The longest unit goes on top, whatever row it was picked for. Judged whole before any of
     it is taken: a word that is none of them, one unit twice or no row at all is refused by name.
-    One step of the log; a no-op is none, and the usual rows ARE the usual timeline."""
+    One step of the log; a no-op is none, and the usual rows ARE the usual timeline. The toast
+    names the rows the slide draws (:func:`_scale_toast`)."""
     compare = page == "compare"
     verb = (params.get("action") or "apply").strip().lower()
     slide = page.capitalize()
@@ -1246,36 +1302,30 @@ def _timescale(
         label, toast = "Timescale back to usual", _SCALE_USUAL_TOAST.format(slide=slide)
         return _scaled(st, history, page, None, before, label, toast)
     if verb != "apply":
-        return _scale_warn(st, page, _SCALE_VERB)
+        return _scale_warn(st, page, params, _SCALE_VERB)
     held = [*(row_word(row) for row in now.rows), "", ""]
     sent = [params.get(f"row{n}") for n in range(1, MOST_ROWS + 1)]
     run = params.get("years")
     if run is None and all(word is None for word in sent):
-        return _scale_warn(st, page, _SCALE_NONE)
+        return _scale_warn(st, page, params, _SCALE_NONE)
     rows = []
     for word, was in zip(sent, held, strict=False):
         text = was if word is None else word.strip()
         row = read_row(text)
         if text and row is None:
-            return _scale_warn(st, page, _SCALE_ROW.format(sent=text[:20]))
+            return _scale_warn(st, page, params, _SCALE_ROW.format(sent=text[:20]))
         if row is not None:
             rows.append(row)
     run = now.years if run is None else run.strip()
     if run not in YEARS_RUN:
-        return _scale_warn(st, page, _SCALE_YEARS)
+        return _scale_warn(st, page, params, _SCALE_YEARS)
     try:
         chosen = choose(rows, run == "fiscal")
     except ValueError as exc:
-        return _scale_warn(st, page, f"{exc}. Nothing changed.")
-    if chosen is None:
-        toast = _SCALE_USUAL_TOAST.format(slide=slide)
-    else:
-        units = [unit for unit, _form in chosen.rows]
-        names = ", ".join(UNITS[unit][0].lower() for unit in units)
-        toast = _SCALE_TOAST.format(slide=slide, rows=names)
-        if {"years", "halves", "quarters"} & set(units):  # the only units the choice changes
-            toast += _SCALE_RUN_TOAST.format(run=YEARS_RUN[run].split(" (")[0])
-    return _scaled(st, history, page, chosen, before, "Timescale changed", toast)
+        return _scale_warn(st, page, params, f"{exc}. Nothing changed.")
+    label = "Timescale changed"
+    toast = _SCALE_USUAL_TOAST.format(slide=slide)
+    return _scaled(st, history, page, chosen, before, label, toast, dates)
 
 
 def _scaled(
@@ -1286,11 +1336,15 @@ def _scaled(
     before: tuple[object, ...],
     label: str,
     toast: str,
+    dates: tuple[dt.date, dt.date] | None = None,
 ) -> Outcome:
+    """``chosen`` held, as one step; ``toast`` is what is said of the usual timeline."""
     if page == "compare":
         st.onepager_compare_timescale = chosen
     else:
         st.onepager_timescale = chosen
+    if chosen is not None:
+        toast = _scale_toast(st, page, chosen, dates)
     return _logged(history, label, before, st, toast=toast)
 
 

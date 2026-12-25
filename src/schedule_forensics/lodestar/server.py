@@ -104,7 +104,7 @@ from schedule_forensics.reports.onepager import (
 from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
-from schedule_forensics.reports.onepager_tiers import Timescale
+from schedule_forensics.reports.onepager_tiers import RefusedChoice, Timescale
 from schedule_forensics.reports.schedule_read import MAX_SCHEDULE_BYTES
 from schedule_forensics.reports.session_payload import json_too_deep
 from schedule_forensics.reports.tableset import TableSet
@@ -422,7 +422,7 @@ class LodestarState:
     onepager_percent: bool = True
     onepager_compare_percent: bool = True
     #: the last refusal of the Timescale box (``OnePagerSession`` says why it is kept)
-    onepager_timescale_refused: str = ""
+    onepager_timescale_refused: RefusedChoice | None = None
     unclassified: bool = False
     #: the session log — undo and redo for every committed change (ADR-0543)
     history: History = field(default_factory=History, repr=False)
@@ -948,7 +948,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return self._preview(page, raw)
         if name not in studio_actions.ACTIONS or name == "upload":
             return _json_error(f"no studio action named {name[:24]!r}", 404)
-        outcome = studio_actions.perform(st, st.history, name, body, max_bytes=MAX_UPLOAD_BYTES)
+        # a timescale changes no date, so the slide its toast speaks of is the one drawn below
+        dates = self._dates(page) if name == "timescale" else None
+        outcome = studio_actions.perform(
+            st, st.history, name, body, max_bytes=MAX_UPLOAD_BYTES, dates=dates
+        )
         return self._studio(page, reveal=name == "example", outcome=outcome)
 
     def _preview(self, page: str, raw: dict[str, Any]) -> _Reply:

@@ -1187,9 +1187,11 @@ TABLE: dict[str, str] = {
         (
             "reports.onepager_tiers._with_years",
             "reports.onepager_tiers.problem",
+            "web.lodestar_actions._SCALE_LEFT_TOAST",
             "web.lodestar_actions._SCALE_NONE",
             "web.lodestar_actions._SCALE_ROW",
             "web.lodestar_actions._SCALE_TOAST",
+            "web.lodestar_actions._scale_warn",
             "web.lodestar_actions._timescale",
             "web.lodestar_studio.TIMESCALE_LINE",
             "web.lodestar_studio._timescale_section",

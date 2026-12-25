@@ -34,7 +34,7 @@
     pick: { from: "", to: "", kind: "FS" }, hover: "", drag: null,
     dataOpen: false, historyOpen: false, tour: null, demo: null, timers: [], pane: null,
     scrubbing: false, previewSeq: 0, autoTourDone: false, busy: false, pendingToday: null,
-    queue: [], sent: {}, moving: {}, at: 0,
+    queue: [], sent: {}, moving: {}, at: 0, scaleSent: null,
   };
   try { view.autoTourDone = sessionStorage.getItem("lodestar-tour-seen") === "1"; } catch (e) { /* none */ }
   // todayKeyed: a key was pressed in the data-date box since it took focus (item 6, below);
@@ -53,18 +53,24 @@
     if (view.busy && action !== "preview") return Promise.resolve(null);
     view.busy = true;
     var body = Object.assign({ page: view.page }, fields || {});
+    if (action === "timescale") {
+      // what the box's lists said when they were sent (the palette's way back sends none of them)
+      var was = scaleOf(D);
+      view.scaleSent = "row1" in body ? [body.row1, body.row2, body.row3, body.years].join() : was ? was.now.join() : "";
+    }
     var m = moves(action, body.page);
     hold(m);
     return post("/api/" + action, body).then(function (res) {
       view.busy = false;
       letGo(m);
-      if (!res.ok) { toast(res.data && res.data.error ? res.data.error : "LODESTAR refused that.", "warn"); flushQueue(); flushPendingToday(); return null; }
+      if (!res.ok) { view.scaleSent = null; toast(res.data && res.data.error ? res.data.error : "LODESTAR refused that.", "warn"); flushQueue(); flushPendingToday(); return null; }
       if (action === "example" || action === "clear" || action === "swap") view.at = 0;
       apply(res.data);
+      view.scaleSent = null;
       flushQueue();
       flushPendingToday();
       return res.data;
-    }, function () { view.busy = false; letGo(m); toast("LODESTAR is not answering — is its window still open?", "fail"); flushQueue(); flushPendingToday(); return null; });
+    }, function () { view.busy = false; view.scaleSent = null; letGo(m); toast("LODESTAR is not answering — is its window still open?", "fail"); flushQueue(); flushPendingToday(); return null; });
   }
   // A FORM submitted while another call is in flight is never dropped: its LATEST submission
   // waits — one place per form, keyed by the form's id, in the order the forms were first
@@ -204,8 +210,9 @@
     var opened = {}, typed = {};
     each(host, "details[data-ls-keep][id]", function (d) { opened[d.id] = d.open; });
     each(host, "input[data-ls-keep][id]", function (i) { typed[i.id] = { value: i.value, server: i.defaultValue }; });
-    var scroll = host.scrollTop;
+    var scroll = host.scrollTop, scale = scaleOf(host);
     host.innerHTML = html;
+    keepScale(host, scale);
     each(host, "details[data-ls-keep][id]", function (d) { if (Object.prototype.hasOwnProperty.call(opened, d.id)) d.open = opened[d.id]; });
     each(host, "input[data-ls-keep][id]", function (i) {
       var t = Object.prototype.hasOwnProperty.call(typed, i.id) ? typed[i.id] : null;
@@ -217,6 +224,48 @@
     for (var n = 0; !to && n < next.length; n++) to = next[n] ? $(next[n]) : null;
     if (to && to.focus) try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); }
   }
+  // The Timescale box: its lists are sent by Apply alone (R-A195-32), and each carries what the
+  // slide holds (data-ls-held). Choices that differ from that wait: a swap for ANY other reason
+  // puts them back; the answer to Apply, or to the way back, shows the server's own lists (the
+  // rows as they stand, or a refused choice as it was set), but for a list changed after sending.
+  function scaleOf(host) {
+    var f = host.querySelector("#lsTimescale"), got = { now: [], held: [], url: "" };
+    if (!f) return null;
+    got.url = f.getAttribute("action");
+    each(f, "select[data-ls-held]", function (s) { got.now.push(s.value); got.held.push(s.getAttribute("data-ls-held")); });
+    return got;
+  }
+  function keepScale(host, was) {
+    var now = scaleOf(host);
+    if (!now) return;
+    if (was && was.url === now.url && was.now.join() !== was.held.join() && was.now.join() !== view.scaleSent)
+      each(host, "select[data-ls-held]", function (s, i) { s.value = was.now[i]; });
+    markScale();
+  }
+  // ...and what the box says follows its lists: that they are not applied, and nothing about a row
+  // (its sentence, "This is the usual timeline.") that is on the slide but no longer in its list
+  function markScale() {
+    var got = scaleOf(D), waiting = !!got && got.now.join() !== got.held.join();
+    if (!got) return;
+    if ($("lsTimescaleUnsent")) $("lsTimescaleUnsent").hidden = !waiting;
+    if ($("lsTimescaleUsual")) $("lsTimescaleUsual").hidden = waiting;
+    each($("lsTimescale"), "select[data-ls-held]", function (s) {
+      var note = $(s.id + "Note"), off = s.value !== s.getAttribute("data-ls-held");
+      if (!note) return;
+      note.hidden = off;
+      if (off) s.removeAttribute("aria-describedby"); else s.setAttribute("aria-describedby", note.id);
+    });
+  }
+  function isHeld(t) { return !!t && !!t.hasAttribute && t.hasAttribute("data-ls-held"); }
+  ["input", "change"].forEach(function (kind) {
+    D.addEventListener(kind, function (ev) { if (isHeld(ev.target)) markScale(); });
+  });
+  // Enter in one of them applies, as the browser lets it in a date of the Date window
+  D.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter" || !isHeld(ev.target)) return;
+    ev.preventDefault();
+    ev.target.form.requestSubmit($("lsTimescaleApply"));
+  });
   function flushDeferred() {
     Object.keys(deferred).forEach(function (id) { var html = deferred[id]; delete deferred[id]; swap(id, html); });
   }
@@ -1269,6 +1318,7 @@
   if (landedPane) { view.pane = landedPane.id; markPane(landedPane, true); }
   frame(S);
   restoreRail();
+  window.addEventListener("pageshow", markScale); // the browser's Back sets the lists as they were left
   paintSlide(false);
   // the page itself carries no ``pages`` (its weight bound): a deck asks the state for them and
   // takes nothing else from the answer — never a swap, so the page's banner stays. An ask that

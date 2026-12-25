@@ -235,7 +235,11 @@ carry their year; the one name the data-date marker leaves no room for is writte
 year, and where even that has no room the band is blank and the page says so. Years are never cut: the whole row takes `FY27`. The layout hands
 out finished labels and segments (`tiers`); no painter works out a date or a line. With no choice `tiers` is not in the layout at all.
 **The box, Format ▸ Timescale,** is one plain form: three lists (a unit and its wording in one entry), "Years run", and the way back, always there.
-Each list commits itself; the lists show the rows as sorted after the answer, two rows as Top and Bottom. What became of a row stands
+One "Apply" sends all four lists, as "Apply dates" does in the Date window's box, and Enter in a list presses it: before it nothing is sent, sorted or refused
+(lead's ruling R-A195-32: while each list sent itself, the way from years, quarters and months to months, weeks and days met a refusal half way). The
+answer shows the rows as sorted, two rows as Top and Bottom, and the keyboard stays on Apply; a refusal leaves the lists as they were set. Each list
+carries what the slide holds (`data-ls-held`); while one says something else the box says that the slide does not show these choices yet, a redraw for
+any other reason keeps them, and a sentence about a row its list no longer shows is hidden. What became of a row stands
 under that row's list, tied to it with `aria-describedby`: a limit it names is true for the rows as chosen, and where only a year is
 missing above a row it names the cure ("Show Years above them"); a refusal is on the banner and in the box, since with scripting off the box
 covers the banner.
@@ -364,7 +368,8 @@ with the name, never alone on a line and never cut from it, and it may cost a cr
 shading ends: that is a date, the Stop, and a summary's bar is never shaded. One place decides it (`reports.onepager.percent_text`);
 painters write the layout's label and nothing more. The legend's key is a bare `%`, never a sample number: "The file's own % complete".
 **Format ▸ Hide % complete** (each slide its own) takes away the number, the shading, the end mark and both entries together, and keeps the
-check and a stop's dotted line. The entry is there only where the bars drawn have a percent.
+check and a stop's dotted line. The entry is there only where the bars drawn have a percent. It hides, it does not remove: the exports keep
+every percent in their hidden record, and the PowerPoint in each bar's alt text, and the README and the USER-GUIDE say so.
 
 **A stop in a task's work is a gap with a dotted line (LODESTAR 2.9, ADR-0582; the operator, 2026-12-23).** A
 schedule's task whose work stopped for a whole working day or more is drawn as its pieces, each a

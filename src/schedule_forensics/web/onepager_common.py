@@ -29,7 +29,7 @@ from schedule_forensics.reports.session_payload import status_unrecorded as stat
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_compare import CompareDoc
     from schedule_forensics.reports.onepager_risks import RiskDoc
-    from schedule_forensics.reports.onepager_tiers import Timescale
+    from schedule_forensics.reports.onepager_tiers import RefusedChoice, Timescale
 
 #: The Compare page's title (the rail entry, the kicker and the explainer key).
 COMPARE_TITLE = "One-Pager Compare"
@@ -241,10 +241,11 @@ class OnePagerSession(Protocol):
     #: (LODESTAR 2.10; ``True`` by default). Polaris² never sets them.
     onepager_percent: bool
     onepager_compare_percent: bool
-    #: the last refusal of the Timescale box, word for word: the box says it too while it is the
-    #: page's banner (with scripting off the open box stands over the banner). Never cleared: a
-    #: banner is said once, and only the box's own refusal is equal to it. Polaris² never sets it.
-    onepager_timescale_refused: str
+    #: the last refusal of the Timescale box and what its lists were set to: the box says the one
+    #: and shows the other while it is its page's banner (with scripting off the open box stands
+    #: over the banner). Never cleared: a banner is said once, and only the box's own refusal is
+    #: equal to it. Polaris² never sets it.
+    onepager_timescale_refused: RefusedChoice | None
 
 
 @dataclass
@@ -295,7 +296,7 @@ class OnePagerSnapshot:
     onepager_compare_timescale: Timescale | None = None
     onepager_percent: bool = True
     onepager_compare_percent: bool = True
-    onepager_timescale_refused: str = ""
+    onepager_timescale_refused: RefusedChoice | None = None
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:

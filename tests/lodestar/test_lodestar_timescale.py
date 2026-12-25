@@ -262,6 +262,93 @@ def test_the_toast_says_how_years_run_only_where_a_row_says_a_year() -> None:
         )
 
 
+def _said_live(st: LodestarState, page: str = "timeline", **params: str) -> dict[str, Any]:
+    """The page's answer to a choice sent as the page sends it."""
+    s = Server.start()
+    s.server.state = st
+    try:
+        body = json.dumps({"page": page, **params}).encode()
+        got = request(s.port, "POST", "/api/timescale", body=body,
+                      headers=[("Content-Type", "application/json")])  # fmt: skip
+        answer: dict[str, Any] = json.loads(got.body)
+        return answer
+    finally:
+        s.close()
+
+
+#: R-A195-33 on the example's slide of 33 months: what is sent, and the message.
+DRAWN: dict[str, tuple[dict[str, str], str]] = {
+    "all drawn": (
+        FYQM_FORM,
+        "Timescale of the {page} slide: years, quarters, months. Years run October to September.",
+    ),
+    "days do not fit": (
+        {"row1": "years:long", "row2": "quarters:long", "row3": "days:short"},
+        "Timescale of the {page} slide: years, quarters. Years run January to December. "
+        "Days are not shown. The Timescale box says why.",
+    ),
+    "two do not, and the one left says no year of its kind": (
+        {"row1": "months:letter", "row2": "weeks:long", "row3": "days:short", "years": "fiscal"},
+        "Timescale of the {page} slide: months. "
+        "Weeks and days are not shown. The Timescale box says why.",
+    ),
+    "none does": (
+        {"row1": "weeks:long", "row2": "days:short", "row3": "", "years": "fiscal"},
+        "The {page} slide shows the usual timeline: years over months. "
+        "Weeks and days are not shown. The Timescale box says why.",
+    ),
+}
+
+
+@pytest.mark.parametrize("page", PAGES)
+@pytest.mark.parametrize("which", list(DRAWN))
+def test_the_message_names_the_rows_drawn_and_by_name_the_ones_that_are_not(
+    which: str, page: str
+) -> None:
+    params, want = DRAWN[which]
+    got = _said_live(both(), page, **params)
+    assert got["toast"]["text"] == want.format(page=page.capitalize())
+    drawn = [tier["unit"] for tier in got["layout"].get("tiers", ())]
+    left = re.findall(r"([^.]*) are not shown", got["toast"]["text"])
+    rows = [params[f"row{n}"].split(":")[0] for n in (1, 2, 3) if params[f"row{n}"]]
+    missing = " and ".join(unit for unit in rows if unit not in drawn)
+    # and the slide it speaks of is the one in the same answer
+    assert " ".join(left).strip().lower() == missing
+
+
+def test_the_message_is_true_of_the_slides_own_dates() -> None:
+    """A slide that starts nowhere near today, and one whose window holds nothing."""
+    st = both()
+    act(st, "window", start="2026-10-01", end="2026-12-31")
+    got = _said_live(st, row1="months:long", row2="weeks:long", row3="days:short")
+    assert got["toast"]["text"] == "Timescale of the Timeline slide: months, weeks, days."
+    act(st, "window", start="2001-01-01", end="2001-02-01")
+    got = _said_live(st, row1="days:long", row2="", row3="")
+    assert got["layout"] is None
+    assert got["toast"]["text"] == "Timescale of the Timeline slide: days."
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_the_message_costs_no_layout_of_its_own(page: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It asks for the very slide the answer shows: the same data date and day it is made, so the
+    one already laid out (R-A195-30: a long list takes half a minute)."""
+    module: Any = web_onepager if page == "timeline" else web_compare
+    name = "build_deck" if page == "timeline" else "build_compare_deck"
+    real, built = getattr(module, name), []
+
+    def counted(*args: Any, **kw: Any) -> Any:
+        built.append(name)
+        return real(*args, **kw)
+
+    monkeypatch.setattr(module, name, counted)
+    st = both()
+    _said_live(st, page, **FYQM_FORM)
+    first = len(built)
+    assert first > 0
+    _said_live(st, page, **DRAWN["days do not fit"][0])
+    assert len(built) == first
+
+
 REFUSALS: dict[str, tuple[dict[str, str], str]] = {
     "a unit twice": (
         {"row1": "months:long", "row2": "months:short", "row3": "days:short"},
@@ -1019,6 +1106,6 @@ def test_the_released_programs_refuse_a_format_9_by_name(
 
 def test_the_words_an_analyst_reads_are_plain_and_name_no_release() -> None:
     said = [v for k, v in vars(la).items() if k.startswith("_SCALE_") and isinstance(v, str)]
-    assert len(said) == 7
+    assert len(said) == 9  # lead note: two sentences of R-A195-33: a row left out, none drawn
     for text in (*said, sp.SCALE_RESTORED, sp.SCALE_DEFAULT):
         assert not re.search(r"\d\.\d|format|snapshot|tier", text), text

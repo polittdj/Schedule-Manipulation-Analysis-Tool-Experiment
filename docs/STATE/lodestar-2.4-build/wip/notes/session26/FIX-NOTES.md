@@ -18,3 +18,8 @@
 - LEFT AS RULED: a half year the slide's EDGE cuts too short for its name stays blank with its quarters (December 2017 to March 2018 on the long list). That is Design rule 3, not the data date; nothing is said about it.
 - [11] Runs, each file its own process: all 85 files of tests/lodestar, tests/reports (the 761 decks, 20 min), tests/web's One-Pager files, tests/guards, state docs, standing rules, the split contract. Red: the four COMMON.md names (two `pdfdetach`, two of the caption) and one of mine, mended: the "row" of the new sentence is typed as the timeline's in
   `test_lodestar_schedule_words`. `test_onepager_timescale.py` takes about two and a half minutes now (it took under one).
+
+# The second fixer (FIX2.md; R-A195-32, 33), from bd9dbe8
+- [1] MEASURED on bd9dbe8 in Chromium: the Date window pane does NOT keep unsent dates. A typed From is gone after a redraw for the data date; a refused pair of dates is gone too; and a click on "Apply dates" leaves the keyboard on the page's body. Enter in a date applies, and stays on the date.
+  So the brief's "do what the Date window pane does" cannot be the model for unsent choices; its rule ("must not lose them") is built, in the way the page keeps a typed driving-slack target. The Date window itself is not touched (for the lead).
+- [2] RED on bd9dbe8: 26 of the new browser tests (all six orders; five kinds of redraw, chosen and refused; refusal; keyboard; toast). Green there, as meant: the control "Enter in a date applies".

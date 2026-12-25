@@ -20,8 +20,10 @@ with rows of their own and without); it opens all 28 of the same sessions while 
 from __future__ import annotations
 
 import dataclasses
+import io
 import json
 import re
+import zipfile
 from typing import Any
 
 import percent_kit as pk
@@ -372,6 +374,66 @@ def test_hidden_comes_back_through_every_door(name: str, kind: str) -> None:
             assert got.toast.count(rp.LOST) == (name in rp.SESSIONS)
         else:
             assert record(back, page) == record(st, page)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("page", PAGES)
+def test_a_file_exported_while_it_is_hidden_still_holds_every_number(page: str, kind: str) -> None:
+    """LAW 1: what the README and the USER-GUIDE tell the person who hides it. Show after a restore
+    gives every number back, from each file; in the PowerPoint each bar's alt text says it too."""
+
+    def numbers(st: LodestarState) -> list[str]:
+        read = onepager_deck if page == "timeline" else onepager_compare_deck
+        deck = read(st, TODAY)
+        assert deck is not None
+        return sorted(i.percent_label for p in deck.pages for i in p.items if i.percent_label)
+
+    st = _schedules()
+    want = numbers(st)
+    assert len(want) == 9 and not numbers(_hide(st, page))
+    files = _files(st, page)
+    back, _got = _restore(*carried(files, kind))
+    assert not numbers(back)
+    act(back, "percent", page, percent="on")
+    # a stripped PowerPoint keeps what its alt texts say; the others their hidden record's
+    assert numbers(back) == want
+    if kind == "pptx":
+        with zipfile.ZipFile(io.BytesIO(files["pptx"])) as z:
+            slide = z.read("ppt/slides/slide1.xml").decode("utf-8")
+        bars = re.findall(r'<p:cNvPr id="\d+" name="(?!LODESTAR)[^"]*" descr="([^"]*)"', slide)
+        held = [m for d in bars for m in re.findall(r"&quot;percent&quot;: &quot;(\d+)", d)]
+        for number in want:
+            assert number.rstrip("%") in held
+        assert not re.findall(r"<a:t>[^<]*\d %?%</a:t>", slide)
+
+
+@pytest.mark.parametrize("sides", [("schedule", "schedule"), ("", "schedule")], ids=["two", "one"])
+def test_the_explanation_on_compare_names_the_number_only_while_it_is_shown(
+    sides: tuple[str, str],
+) -> None:
+    """Verifier 3: with the numbers hidden it still said "a number after a name is...". Nothing
+    else of it changes."""
+    st = _schedules()
+    if not sides[0]:
+        act(st, "example", "compare")
+        st.onepager_current = pk.DECKS["his pair"].make().onepager_current
+    clause = {
+        True: "a number after a name is the CURRENT schedule's own % complete; ",
+        False: "a number after a name is the % complete of a CURRENT schedule; ",
+    }[bool(sides[0])]
+
+    def told() -> str:
+        text = text_of(_view(st, "compare").text)
+        got = re.search(r"How to read it\. (.*?)Why it matters\.", text)
+        assert got is not None
+        return got.group(1)
+
+    shown = told()
+    assert shown.count(clause) == 1
+    _hide(st, "timeline")  # the other slide's switch
+    assert told() == shown
+    _hide(st, "compare")
+    assert told() == shown.replace(clause, "") and "number after" not in told()
 
 
 def test_a_restore_touches_its_own_slide_and_says_what_it_did() -> None:
