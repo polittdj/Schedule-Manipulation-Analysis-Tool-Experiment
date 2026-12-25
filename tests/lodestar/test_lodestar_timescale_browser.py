@@ -171,11 +171,14 @@ def test_every_slide_is_painted_as_its_layout_says(browser: Any, name: str) -> N
 
 
 def test_the_half_year_at_the_data_date_is_named_on_the_page(browser: Any) -> None:
-    """R-A195-27: the page paints "H1" beside the red line, its neighbours with their years."""
+    """R-A195-27 and -34: the page paints "H1" beside the red line, its neighbours with their years,
+    and "H1" over the first half year, which the slide's edge cuts."""
     with _open(browser, "the long list, half years at the data date") as (page, _layouts):
         halves, quarters = painters.svg_rows(page.evaluate(painters.SVG_ROWS, SVG))
         said = [lb[0] for lb in halves.labels]
-        at = said.index("H1")
+        # lead note: the cut one had no name before R-A195-34, and the first "H1" was the line's
+        assert said[:2] == ["H1", "H2 FY18"]
+        at = said.index("H1", 1)
         assert said[at - 1 : at + 2] == ["H2 FY26", "H1", "H2 FY27"]
         assert [lb[0] for lb in quarters.labels].count("Q1") == 11
 

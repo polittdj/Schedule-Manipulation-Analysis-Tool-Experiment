@@ -112,12 +112,16 @@ def test_the_two_exports_say_the_same_words() -> None:
 
 @pytest.mark.parametrize("kind", ["pptx", "pdf"])
 def test_the_half_year_at_the_data_date_is_named_in_both_exports(kind: str) -> None:
-    """R-A195-27, typed: "H1" between "H2 FY26" and "H2 FY27", and its two quarters under it."""
+    """R-A195-27, typed: "H1" between "H2 FY26" and "H2 FY27", and its two quarters under it. And
+    R-A195-34: the first half year, cut to December 2017 to March 2018, is an "H1" too."""
     halves, quarters = _slides_of("the long list, half years at the data date", kind)[0]
     said = [lb[0] for lb in halves.labels]
-    at = said.index("H1")
+    # lead note: the cut one had no name before R-A195-34, so there was one "H1" and it was the
+    # first; the one at the data date is the last
+    assert said[:2] == ["H1", "H2 FY18"]
+    at = len(said) - 1 - said[::-1].index("H1")
     assert said[at - 2 : at + 3] == ["H1 FY26", "H2 FY26", "H1", "H2 FY27", "H1 FY28"]
-    assert said.count("H1") == 1 and [lb[0] for lb in quarters.labels].count("Q1") == 11
+    assert said.count("H1") == 2 and [lb[0] for lb in quarters.labels].count("Q1") == 11
 
 
 def _named(slide: ET.Element) -> list[tuple[str, str]]:
