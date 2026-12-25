@@ -42,3 +42,6 @@
 - [6] R-A195-35. RED on the old message. FOUND: every message stands 4.2 seconds, whatever its length (`lodestar_studio.js`, `toast`, as in 2.9.0). My first wording had 40 words. It is the lead's now, 21 words, with the slide's name; "a finished bar keeps its check" is left to the slide and the README.
 - [7] Mutants (`fix3/mut.py.txt`, on a copy): 30, all red by name. One was alive at first, in the second calendar (every cut period excused): a planted fault each way now.
 - [8] Looked at (`fix3/shots.py.txt`): the long list whole and in a window cut on both sides, the box open.
+- [9] Runs, each file its own process: all of tests/lodestar (3.10 included), tests/reports (the 761 decks, now with 9 choices, 21 min) and tests/guards, state docs, standing rules, the split contract. Red: the two `pdfdetach` tests of COMMON.md, and three of this build's own, mended with a lead note: they looked for the FIRST "H1" of the long list,
+  which is now the cut half year's. They now also witness it in the PowerPoint, the PDF and the painted page. Not run: the installer lockstep test and the rest of tests/web (POLARIS's pages carry no chosen rows).
+- FOR THE BACKLOG: a message stands 4.2 seconds, however long it is; the longest ones cannot be read in that time.
