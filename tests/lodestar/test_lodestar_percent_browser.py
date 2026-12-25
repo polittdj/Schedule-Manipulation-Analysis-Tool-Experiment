@@ -82,7 +82,8 @@ def test_mutation_a_broken_hover_is_named(browser: Any, name: str, what: str) ->
 @pytest.mark.parametrize("name", ["his 18 tasks", "his pair"])
 def test_the_format_menu_hides_and_shows_it_in_place(browser: Any, name: str) -> None:
     """One press: the slide is drawn again without a number, a shading or either entry; the menu
-    then offers the way back; Undo is it too."""
+    then offers the way back; Undo is it too. The page is never loaded again: ``percent`` is one of
+    the script's live verbs, and what a script left on the window is still there."""
     deck = pk.DECKS[name]
     label = "() => LSStudio.state().undoLabel"
     shades = f"{SVG} :is(.lss-done-span, .lss-done-mark)"
@@ -96,10 +97,12 @@ def test_the_format_menu_hides_and_shows_it_in_place(browser: Any, name: str) ->
         def read() -> list[po.Slide]:
             return [po.from_page(page.evaluate(po.PAGE, SVG))]
 
+        page.evaluate("() => { window.stillHere = 1; }")
         assert pk.problems(name, read()) == [] and page.locator(shades).count()
         press("Hide % complete", "% complete hidden")
         assert pk.problems(name, read(), numbers=False) == []
         assert page.locator(shades).count() == 0 and page.locator(f"{SVG} .lss-done").count()
+        assert page.evaluate("() => window.stillHere") == 1
         press("Show % complete", "% complete shown")
         assert pk.problems(name, read()) == [] and page.locator(shades).count()
         page.click("#lsUndo")
