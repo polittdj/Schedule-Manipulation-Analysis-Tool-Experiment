@@ -86,3 +86,9 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
 - **R-A195-29** "Months are written as one letter." instead of an example letter. A first day or a one-day window without a name gets its true reason. A limit in days holds from every start date.
 - **R-A195-30** The usual deck is cached without the timescale, and the rows are a pass over it: a pick must not lay the whole deck out again (2,500 tasks: 25 to 37 s a pick). If that takes more than about 40 lines, stop and say so.
 - The five TEETH of verifier 2 marked "worth a witness", and the minor ones that a user could meet ("1 months", the example's year), get a witness each.
+
+## The fixes done (b1b6bbb to bc98710, FIX-NOTES.md), 2026-12-25 00:45Z
+- **Lead's byte check, stage 4 (03362f0) with `PERCENT_NUMBERS` off:** exports, record, layout and painted slides EQUAL to 2.9.0 in 1,174 cases; the page differs in the menu bar, the help's words and two notices, all meant.
+- CI on 0c7eef8: the whole suite, only the installer lockstep test red; macOS passed.
+- **R-A195-31** The demo that paints a late preview for about a second on a slow machine (`lodestar_studio.js`, not touched by this build; nothing false is printed or exported) goes to the backlog.
+- A half year cut by the slide's EDGE may stay blank with its quarters (Design rule 3): a limit to disclose, not a defect.
