@@ -728,6 +728,18 @@ AT_THE_LINE: dict[str, tuple[D, D, ot.Timescale, D, list[str]]] = {
             "room for them. The half years under them have none either."
         ],
     ),
+    # 35 years, 23.8 points each: right of the line "FY30" would have room and "FY31" would not, so
+    # the row keeps its long names, and no year of it is written shorter by itself
+    "two years, one of which would have room for its short name": (
+        D(2020, 10, 1),
+        D(2055, 9, 30),
+        choice("years:long halves:short", True),
+        D(2030, 11, 25),
+        [
+            "Timeline: years are shown, but two have no name: the red data-date line leaves no "
+            "room for them. The half years under them have none either."
+        ],
+    ),
     "the first name has no year, the form is said by one that has": (
         D(2017, 10, 1),
         D(2029, 9, 30),
@@ -752,7 +764,7 @@ AT_THE_LINE: dict[str, tuple[D, D, ot.Timescale, D, list[str]]] = {
 @pytest.mark.parametrize("name", AT_THE_LINE)
 def test_the_notes_say_which_names_the_data_date_takes(name: str) -> None:
     first, last, chosen, today, want = AT_THE_LINE[name]
-    lay = page(first, last, today=today, x0=214.0)
+    lay = page(first, last, today=today, x0=112.0 if "one of which" in name else 214.0)
     assert drawn(lay, chosen).notes == [*lay.notes, *want]
 
 

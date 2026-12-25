@@ -1353,9 +1353,9 @@ def _scaled(
 _PERCENT_WORD = "Say whether to show the % complete: on or off. Nothing changed."
 _PERCENT_TOAST = {
     "on": "The {slide} slide shows the % complete: the number after a bar's name, and the shading.",
-    "off": "The {slide} slide hides the % complete: no number after a bar's name, and no shading. "
-    "A finished bar keeps its check. An exported PowerPoint, PDF or Excel file still holds the "
-    "numbers, so that LODESTAR can show them again.",
+    # short, for it stands for four seconds: what the slide shows by itself is not said (R-A195-35)
+    "off": "The % complete is off the {slide} slide. An exported file still holds the numbers, so "
+    "that LODESTAR can show them again.",
 }
 
 

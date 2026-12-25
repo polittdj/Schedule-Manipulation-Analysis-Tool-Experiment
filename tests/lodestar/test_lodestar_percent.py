@@ -96,11 +96,11 @@ def test_each_slide_has_its_own_switch_and_each_press_is_one_step(page: str) -> 
     got = act(st, "percent", page, percent="off")
     assert (got.label, got.toast) == (
         "% complete hidden",
-        # lead note: R-A195-35 (LAW 1): the message ended at "keeps its check."; a person may hide
-        # the numbers because of who will read the file, and must know that it still holds them
-        f"The {slide} slide hides the % complete: no number after a bar's name, and no shading. A "
-        "finished bar keeps its check. An exported PowerPoint, PDF or Excel file still holds the "
-        "numbers, so that LODESTAR can show them again.",
+        # lead note: R-A195-35 (LAW 1): the message said only what the slide shows by itself (no
+        # number, no shading, the check stays); a person may hide the numbers because of who will
+        # read the file, and must know that it still holds them
+        f"The % complete is off the {slide} slide. An exported file still holds the numbers, so "
+        "that LODESTAR can show them again.",
     )
     assert _shows(st) == (mine != 0, mine != 1)
     assert act(st, "percent", page, percent="off").label is None  # a no-op is no step
