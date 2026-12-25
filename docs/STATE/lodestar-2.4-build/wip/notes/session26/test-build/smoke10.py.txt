@@ -1,0 +1,365 @@
+"""Lead A195: test 1 of 2.10.0 through the test pyz's own server (std-lib only, Python 3.10). Parts 1 to 6 are 2.9.0's smoke6.py, kept; parts 7 to 11 are new.
+usage: smoke10.py <port> <repository> <folder the zip was unpacked in> <the version line expected>
+The truths are not the program's: the file's own XML (start, finish, outline), MPXJ's pieces and MS Project's screen (tests/reports/splits_oracle.py), and a calendar that
+walks day by day, written here. No name, edge or percent is taken from the program under test."""
+import datetime as dt,io,json,re,subprocess,sys,tempfile,urllib.error,urllib.parse,urllib.request,zipfile,zlib
+from pathlib import Path
+B=f"http://127.0.0.1:{sys.argv[1]}"; R=Path(sys.argv[2]); U=Path(sys.argv[3]); V=sys.argv[4]; D=R/"00_REFERENCE_INTAKE/mpp"; bad=total=0
+sys.path.insert(0,str(R/"tests/reports")); import splits_oracle as so
+class N(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*a,**k): return None
+op=urllib.request.build_opener(urllib.request.ProxyHandler({}),N)
+def req(p,b=None,h={}):
+    try: r=op.open(urllib.request.Request(B+p,b,h),timeout=200)
+    except urllib.error.HTTPError as e: r=e
+    return r.status,r.read()
+def post(p,**f): return req(p,urllib.parse.urlencode(f).encode())[0]
+def up(p,name,data,**f):
+    b="----a193"; body=b"".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k,v in f.items())+f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()+data+f"\r\n--{b}--\r\n".encode()
+    return req(p,body,{"Content-Type":f"multipart/form-data; boundary={b}"})[0]
+get=lambda p:req(p)[1]; text=lambda p:get(p).decode()
+def ck(n,f):
+    global bad,total; total+=1
+    try: c,why=bool(f()),""
+    except Exception as e: c,why=False,f"  ({type(e).__name__}: {e})"
+    bad+=not c; print(("PASS " if c else "FAIL ")+n+why,flush=True)
+def st(p="timeline"):
+    g=json.loads(get("/api/state?page="+p)); g=g.get("state",g); g["pages"]=g.get("pages") or ([g["layout"]] if g.get("layout") else []); return g
+items=lambda s:[i for p in s["pages"] for i in p["items"]]
+def slides(b):
+    z=zipfile.ZipFile(io.BytesIO(b)); return [z.read(n).decode() for n in sorted(z.namelist(),key=lambda n:(len(n),n)) if re.fullmatch(r"ppt/slides/slide\d+\.xml",n)]
+sheets=lambda b:re.findall(r'<sheet [^>]*name="([^"]*)"',zipfile.ZipFile(io.BytesIO(b)).read("xl/workbook.xml").decode())
+exports=lambda page:{f:get(f"/export/{f}/{page}") for f in("pptx","pdf","xlsx")}
+KIND={"pptx":b"PK","pdf":b"%PDF","xlsx":b"PK"}
+want=lambda f,u:[x.split("/") for x in so.MPXJ_W[f"00_REFERENCE_INTAKE/mpp/{f}.mpp"].segments[int(u)]]
+days=lambda segs:[[a[:10],b[:10]] for a,b in segs]
+def pieces_bad(its,f,key="worked"):
+    seg=so.MPXJ_W[f"00_REFERENCE_INTAKE/mpp/{f}.mpp"].segments; out=[]
+    for i in its:
+        w=i.get(key); u=int(i["uid"]); t=days(want(f,u)) if u in seg else None
+        if w and w!=t: out.append((u,w,t))
+    return out
+def raw(xml):
+    import xml.etree.ElementTree as ET; ns="{http://schemas.microsoft.com/project}"; g={}
+    for t in ET.fromstring(xml).iter(ns+"Task"):
+        x=lambda n:t.findtext(ns+n) or ""
+        if x("Start"): g[x("UID")]=dict(s=x("Start")[:10],f=x("Finish")[:10],num=x("OutlineNumber"),sum=x("Summary")=="1",ms=x("Milestone")=="1")
+    return g
+def waterfall(s,src):
+    """(order faults, summaries not above their own tasks, most items on a row, items compared)"""
+    wrong=[]; under=[]; most=n=0
+    for p in s["pages"]:
+        for ln in {i["lane"] for i in p["items"]}:
+            rows={}
+            for i in p["items"]:
+                if i["lane"]==ln: rows.setdefault(i["row"],[]).append(i)
+            rs=[sorted(v,key=lambda i:i["x0"]) for _,v in sorted(rows.items())]; most=max([most,*map(len,rs)]); at={i["uid"]:i["row"] for r in rs for i in r}
+            own=lambda a:[b for b in at if src[b]["num"].startswith(src[a]["num"]+".")] if src[a]["sum"] else []
+            for c in range(max(map(len,rs))):
+                k=[(src[r[c]["uid"]]["f"],src[r[c]["uid"]]["f"] if src[r[c]["uid"]]["ms"] else src[r[c]["uid"]]["s"]) for r in rs if len(r)>c and not own(r[c]["uid"])]
+                n+=len(k); wrong+=[(ln,a,b) for a,b in zip(k,k[1:]) if a>b]
+            under+=[(a,b) for a in at for b in own(a) if at[b]<=at[a]]
+    return wrong,under,most,n
+def rounds(name,page,api,before,ex):
+    """every export restored into an EMPTY page gives the slide back: every shape, piece and date"""
+    for f,b in ex.items():
+        post(f"/{page}/clear",slot="all") if page.endswith("compare") else post(f"/{page}/clear")
+        ck(f"{name}: the page is empty before the {f} is restored",lambda:not items(st(api)))
+        ck(f"{name}: the {f} is taken by Restore",lambda:up(f"/{page}/restore/upload","t."+f,b)==303)
+        ck(f"{name}: restored from {f}, every item, piece, date and place is the same",lambda:items(before) and st(api)["pages"]==before["pages"])
+def markings(name,page,api,C):
+    CUI,UN="Controlled Unclassified Information","Unclassified • no CUI controls asserted"
+    for word,yes,no in(("cui",CUI,UN),("unclassified",UN,CUI)):
+        post("/marking",marking=word,next="/"+page); x=slides(get(f"/export/pptx/{page}")); pdf=get(f"/export/pdf/{page}")
+        ck(f"{name}, {word}: both strips on every one of {len(x)} PowerPoint slides, the other marking nowhere",lambda:x and all(s.count(f"<a:t>{yes}")>=2 and no not in s for s in x))
+        ck(f"{name}, {word}: the page's own banner agrees",lambda:st(api)["marking"]["cls"]==word and yes in st(api)["marking"]["text"])
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as t:
+            t.write(pdf); t.flush(); q=subprocess.run(["pdftotext","-layout",t.name,"-"],capture_output=True).stdout.decode().split("\f")[:-1]
+        ck(f"{name}, {word}: both strips on every one of {len(q)} PDF pages",lambda:len(q)==len(x) and all(s.count(yes)>=2 and no not in s for s in q))
+    # R-105: a restored file may raise the marking, never lower it
+    post("/marking",marking="cui",next="/"+page); up(f"/{page}/restore/upload","u.pptx",U_PPTX[page]); ck(f"{name}: an Unclassified export never lowers a CUI page",lambda:st(api)["marking"]["cls"]=="cui" and items(st(api)))
+    post("/marking",marking="unclassified",next="/"+page); up(f"/{page}/restore/upload","c.pptx",C); ck(f"{name}: a CUI export raises an Unclassified page to CUI",lambda:st(api)["marking"]["cls"]=="cui"); post("/marking",marking="cui",next="/"+page)
+U_PPTX={}
+def unclassified(page):
+    post("/marking",marking="unclassified",next="/"+page); U_PPTX[page]=get(f"/export/pptx/{page}"); post("/marking",marking="cui",next="/"+page)
+def mspdi(n):
+    with tempfile.TemporaryDirectory() as t:
+        o=Path(t)/"o.xml"; subprocess.run(["java","-cp",f"{U}/mpxj/classes:{U}/mpxj/lib/*","MpxjToMspdi",str(D/(n+".mpp")),str(o)],check=True,capture_output=True); return o.read_bytes()
+OPS="6997 6533 6532 6534 6535 6530 6531 5542 5541 5540 5543 6998 5571 5738 5739 6446 6528 5570".split()
+def marked(x):
+    """the real file's XML with the operator's own two fields, Text4 and Flag13, on his 18 tasks"""
+    e=lambda i,v:f"<ExtendedAttribute><FieldID>{i}</FieldID><Value>{v}</Value></ExtendedAttribute>"; s=x.decode(); k=[]
+    assert "188743740" not in s and "188743974" not in s
+    s=s.replace("</ExtendedAttributes>","".join(f"<ExtendedAttribute><FieldID>{i}</FieldID><FieldName>{n}</FieldName></ExtendedAttribute>" for i,n in((188743740,"Text4"),(188743974,"Flag13")))+"</ExtendedAttributes>",1)
+    def f(m):
+        t=m.group(0); u=re.search(r"<UID>(\d+)</UID>",t).group(1)
+        if u not in OPS: return t
+        k.append(u); i=t.rfind("</ExtendedAttribute>"); i=i+20 if i>0 else t.find("<Baseline>") if "<Baseline>" in t else t.rfind("</Task>"); return t[:i]+e(188743740,"TEST")+e(188743974,1)+t[i:]
+    s=re.sub(r"<Task>.*?</Task>",f,s,flags=re.S); assert len(k)==18,k; return s.encode()
+
+# 1. the version line
+ck("the page names the test build",lambda:V in text("/onepager"))
+LTF="Large_Test_File"; X=mspdi(LTF); src=raw(X)
+# 2. the real .mpp, every active task with a swimlane: many slides, every split
+ck("Large_Test_File.mpp is taken",lambda:up("/onepager/upload",LTF+".mpp",(D/(LTF+".mpp")).read_bytes())==303)
+post("/onepager/mapping",lane="std:Outline Level",include="std:Active"); s=st(); sp=[i for i in items(s) if i.get("worked")]
+truth=set(so.MPXJ_W[so.TWIN].segments)
+ck(f"all active tasks: {len(items(s))} items on {len(s['pages'])} slides; {len(sp)} tasks in pieces, exactly MPXJ's {len(truth)}",lambda:{int(i["uid"]) for i in sp}==truth)
+ck("every piece has MPXJ's dates",lambda:sp and not pieces_bad(sp,LTF))
+def screen():
+    g={int(i["uid"]):i["worked"] for i in sp}; o=dt.date.fromisoformat
+    return all(len(g[u])==len(w) and all(abs((o(a)-o(b)).days)<=so.SCREEN_DAYS for p,q in zip(g[u],w) for a,b in zip(p,q)) for u,w in so.SCREEN.items())
+ck("6997, 5541, 5540 and 5543 stand as on his MS Project screen, to its one day",screen)
+w=waterfall(s,src); ck(f"waterfall on every slide: {w[3]} items compared with the file's own dates, {len(w[0])} out of order",lambda:w[3]>1000 and not w[0] and not w[1])
+# 3. two items a row on a long list
+post("/onepager/mapping",lane="ext:188744015",include="ext:188743754"); s=st(); w2=waterfall(s,src)
+ck(f"a long list ({len(items(s))} tasks): two on a row, {len(s['pages'])} slide, order kept",lambda:w2[2]==2 and not w2[0] and not w2[1])
+# 4. the critical path (Flag7): 71 tasks, 6997 among them, out and back through every door
+post("/onepager/mapping",lane="ext:188744015",include="ext:188743758"); s=st(); ex=exports("onepager"); unclassified("onepager")
+for f,b in ex.items(): ck(f"Timeline: the {f} exports ({len(b):,} bytes)",lambda:b.startswith(KIND[f]))
+x="".join(slides(ex["pptx"])); ck("PowerPoint: one dotted line, one shape for 6997, the legend says why",lambda:x.count('name="Work stopped: ')==1 and "Dotted: work stopped" in x)
+ck("the Excel carries the pieces",lambda:"Work pieces (restore)" in sheets(ex["xlsx"]))
+rounds("Timeline",*("onepager","timeline"),s,ex); markings("Timeline","onepager","timeline",ex["pptx"])
+# 5. the operator's fields and his 18 tasks: one on a row, summaries above their own, one swimlane
+post("/onepager/clear"); ck("his 18 tasks (Text4, Flag13) are taken",lambda:up("/onepager/upload","Large Test File.xml",marked(X))==303)
+post("/onepager/mapping",lane="ext:188743740",include="ext:188743974"); s=st(); w=waterfall(s,src)
+ck(f"his {len(items(s))} tasks: one slide, one on a row, in finish order",lambda:len(items(s))==18 and len(s["pages"])==1 and w[2]==1 and not w[0] and w[3]>10)
+ck("each summary stands above its own tasks",lambda:sum(src[u]["sum"] for u in OPS)==3 and not w[1])
+ck("his four split bars are in pieces",lambda:{i["uid"] for i in items(s) if i.get("pieces")}=={"6997","5541","5540","5543"})
+ex=exports("onepager"); x="".join(slides(ex["pptx"])); ck("PowerPoint: four dotted lines",lambda:x.count('name="Work stopped: ')==4); rounds("His 18","onepager","timeline",s,ex)
+# 6. Compare: Hard_File, then Hard_File_updated, two real .mpp
+H=("Hard_File","Hard_File_updated")
+for slot,n in zip(("prior","current"),H):
+    ck(f"Compare: {slot} {n}.mpp is taken",lambda:up("/onepager-compare/upload",n+".mpp",(D/(n+".mpp")).read_bytes(),slot=slot)==303); post("/onepager-compare/mapping",slot=slot,lane="std:Outline Level",include="std:Active")
+s=st("compare"); I=items(s); ck(f"Compare draws {len(I)} items on {len(s['pages'])} slides",lambda:len(I)>=110)
+ck("CURRENT's pieces are MPXJ's (187 and 403)",lambda:{i["uid"] for i in I if i.get("worked")}=={"187","403"} and not pieces_bad(I,H[1]))
+ck("PRIOR's outline has its own pieces (403)",lambda:{i["uid"] for i in I if i.get("ghost_worked")}=={"403"} and not pieces_bad(I,H[0],"ghost_worked"))
+ck("a line between every two swimlanes, on every slide",lambda:all(len(p["dividers"])>=len(p["lanes"])-1 for p in s["pages"]) and any(len(p["lanes"])>1 for p in s["pages"]))
+ex=exports("onepager-compare"); unclassified("onepager-compare")
+for f,b in ex.items(): ck(f"Compare: the {f} exports ({len(b):,} bytes)",lambda:b.startswith(KIND[f]))
+rounds("Compare","onepager-compare","compare",s,ex); markings("Compare","onepager-compare","compare",ex["pptx"])
+old=total; oldbad=bad
+# ── 2.10.0: the rows above the swimlanes, and the % complete ─────────────────────────────────
+import html,statistics
+iso=dt.date.fromisoformat; DAY=dt.timedelta(1); MON="January February March April May June July August September October November December".split()
+def parts(d,unit,fy):
+    """which period of ``unit`` the day is in: the calendar of this script"""
+    y=d.year+(fy and d.month>=10); m=(d.month-10)%12 if fy else d.month-1
+    return {"years":(y,),"halves":(y,m//6+1),"quarters":(y,m//3+1),"months":(d.year,d.month),"weeks":(d-dt.timedelta((d.weekday()+1)%7),),"days":(d,)}[unit]
+def word(k,unit,form,fy,top):
+    F="FY" if fy else ""; Y=(f" {F}{k[0]%100:02d}" if fy else f" '{k[0]%100:02d}") if top and unit in("halves","quarters") else ""
+    if unit=="years": return F+(str(k[0]) if form=="long" else f"{k[0]%100:02d}" if fy else f"'{k[0]%100:02d}")
+    if unit=="halves": return ((("1st","2nd")[k[1]-1]+" Half") if form=="long" else f"H{k[1]}")+Y
+    if unit=="quarters": return ("Qtr " if form=="long" else "Q")+str(k[1])+Y
+    if unit=="months":
+        n=MON[k[1]-1]; n={"long":n,"short":n[:3],"letter":n[0]}[form]; return n+((f" {k[0]}" if form=="long" else f" '{k[0]%100:02d}") if top else "")
+    d=k[0]; return f"{MON[d.month-1][:3]} {d.day}" if unit=="weeks" else str(d.day)
+def rows_of(t0,t1,choice,fy):
+    """[(unit, [(first day, day after the last, name, whole)])] by walking every day from t0 to the day before t1"""
+    out=[]
+    for n,(unit,form) in enumerate(choice):
+        g=[]; d=t0
+        while d<t1:
+            k=parts(d,unit,fy)
+            if g and g[-1][0]==k: g[-1][2]=d+DAY
+            else: g.append([k,d,d+DAY])
+            d+=DAY
+        r=[]
+        for k,a,b in g:
+            whole=(a==t0-DAY or parts(a-DAY,unit,fy)!=k) and parts(b,unit,fy)!=k
+            r.append((a,b,"" if unit=="weeks" and a!=k[0] else word(k,unit,form,fy,n==0),whole))
+        out.append((unit,r))
+    return out
+def axis(s): return iso(s["pages"][0]["t0"]),iso(s["pages"][0]["t1"])
+def span(dates,win=None):
+    """the slide's first day and the day after its last: whole months about the file's own dates, or the window"""
+    if win: return iso(win[0]),iso(win[1])+DAY
+    a=min(dates); b=max(dates); return a.replace(day=1),(b.replace(day=28)+dt.timedelta(4)).replace(day=1)
+def judge(got,want,x,why,today):
+    """got {unit:[(name, place)]}; every name on the slide is its period's own, stands in the middle of its band (aside of the data date's
+    line in the band that line crosses; a day's name on its own line, a week's just right of it), and no
+    whole band is nameless; but a bare quarter under a year that the slide's edge cuts too short for its name has none either"""
+    out=[]
+    if [u for u in got]!=[u for u,_ in want]: return [f"{why}: rows {list(got)}"]
+    for unit,bands in want:
+        left=list(got[unit])
+        for a,b,name,whole in bands:
+            lo,hi=x(a),x(b); hit=[g for g in left if g[0]==name and (abs(g[1]-lo)<.4 if unit=="days" else lo-.1<=g[1]<=lo+4 if unit=="weeks" else (lo<=g[1]<=hi if a<=today<b else abs(g[1]-(lo+hi)/2)<.4))]
+            if unit in("halves","quarters") and unit!=want[0][0] and any(A<=a and b<=B and not W and not any(x(A)<=g[1]<=x(B) for g in got[want[0][0]]) for A,B,N,W in want[0][1]): continue
+            if hit: left.remove(hit[0])
+            elif whole and name: out.append(f"{why} {unit}: {name!r} of {a} is not in its place")
+        out+=[f"{why} {unit}: {g} is no period's name there" for g in left]
+    return out
+E=12700; U_=html.unescape
+def shapes(x):
+    r=[]
+    for t in re.findall(r"<p:(?:sp|cxnSp)>.*?</p:(?:sp|cxnSp)>",x,re.S):
+        n=U_(re.search(r'name="([^"]*)"',t).group(1)); o=re.search(r'<a:off x="(-?\d+)" y="(-?\d+)"/><a:ext cx="(\d+)" cy="(\d+)"/>',t)
+        if o: r.append((n,*(int(v)/E for v in o.groups()),U_("".join(re.findall(r"<a:t>([^<]*)</a:t>",t)))))
+    return r
+def fit(bars):
+    """days to points from the longest pair of dates, then every other bar's end must agree: (scale, worst miss)"""
+    p=sorted(set(bars)); (a,xa),(b,xb)=p[0],p[-1]; k=(xb-xa)/(b-a).days; x=lambda d:xa+k*(d-a).days
+    return x,max(abs(x(d)-v) for d,v in p)
+def bar_ends(sh,src,t0,t1):
+    """[(day, x)]: each end of each drawn bar that lies on the slide, by the raw XML's own dates (a bar widened to be seen, left out)"""
+    r=[]; by={}
+    for u,t in src.items(): by.setdefault(t["name"],[]).append(t)
+    for n,x,y,w,h,_ in sh:
+        c=by.get(n[10:]) if n.startswith("Activity: ") else None
+        if not c or len(c)>1 or c[0]["ms"]: continue
+        a,b=iso(c[0]["s"]),iso(c[0]["f"])
+        if w<3.5: continue  # a bar under 3 pt is widened so that it can be seen
+        r+=([(a,x)] if a>=t0 else [])+([(b,x+w)] if b<t1 else [])
+    return r
+def ppt_rows(sh):
+    g={}
+    for n,x,y,w,h,t in sh:
+        m=re.fullmatch(r"Timescale (\w+) label: (.*)",n,re.S)
+        if m:
+            assert t==m[2]; g.setdefault(m[1],[]).append((t,x if m[1]=="weeks" else x+w/2))
+    return g
+def pdf_words(pdf):
+    with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+        f.write(pdf); f.flush(); o=subprocess.run(["pdftotext","-bbox",f.name,"-"],capture_output=True).stdout.decode()
+    return [[(U_(m[5]),*(float(m[i]) for i in range(1,5))) for m in re.finditer(r'<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">(.*?)</word>',p)] for p in o.split("<page ")[1:]]
+def pdf_rows(words,want,x):
+    """the names in the strip, by their line; words of one name are joined by the calendar's own count of words"""
+    lines={}; 
+    for w in words:
+        if 47<w[2] and w[4]<73.5 and w[1]>=x(want[0][1][0][0])-8 and w[3]<=x(want[0][1][-1][1])+8: lines.setdefault(round((w[2]+w[4])/2/2.6),[]).append(w)
+    ls=[]
+    for k in sorted(lines):
+        if ls and k-ls[-1][0]<=1: ls[-1][1].extend(lines[k])
+        else: ls.append([k,lines[k]])
+    g={}
+    for (unit,bands),(_,ws) in zip(want,ls):
+        ws=sorted(ws,key=lambda w:w[1]); n=max(len(b[2].split()) for b in bands if b[2]); g[unit]=[]
+        for i in range(0,len(ws),n): c=ws[i:i+n]; g[unit].append((" ".join(w[0] for w in c),c[0][1] if unit=="weeks" else (c[0][1]+c[-1][3])/2))
+    return g if len(ls)==len(want) else {str(k):0 for k,_ in ls}
+def page_rows(p): return {t["unit"]:[(b["label"],b["label_x"]) for b in t["bands"] if b["label"]] for t in p.get("tiers") or ()}
+def pct(t): return f'{t["pct"]}%' if 0<t["pct"]<100 and not t["ms"] else ""
+squash=lambda t:re.sub(r"\s+","",t)
+FORMS={"years:long","years:short"}
+class View:
+    """one page of the program: what it is told, and what it is held to"""
+    def __init__(v,page,api,src,uids,win=None): v.page,v.api,v.src,v.uids,v.win,v.today=page,api,src,uids,win,src["status"]; del src["status"]
+    def rows(v,*r,fy=True): return post(f"/{v.page}/timescale",action="apply",**{f"row{n+1}":(r+("",)*3)[n] for n in range(3)},years="fiscal" if fy else "calendar")
+    def held(v,choice,fy,n=""):
+        """page state, PowerPoint and PDF against this script's calendar and the raw XML; the bars stand at their dates"""
+        s=st(v.api); ps=s["pages"]; ch=[tuple(c.split(":")) for c in choice]
+        ds=[iso(v.src[u][k]) for u in v.uids for k in "sf"]; t0,t1=span(ds,v.win); want=rows_of(t0,t1,ch,fy); lab=" / ".join(c for c in choice)
+        got=lambda f:(lambda w:not w or print("   ",*w[:3],sep="\n    "))(f())
+        ck(f"{v.api}{n}, {lab}: the page state says it on {len(ps)} slide(s), {t0} to {t1-DAY}",lambda:axis(s)==(t0,t1) and got(lambda:[w for p in ps for w in judge(page_rows(p),want,lambda d:p["x0"]+(p["x1"]-p["x0"])*(d-t0).days/(t1-t0).days,"page",v.today)]))
+        X=slides(get(f"/export/pptx/{v.page}")); P=pdf_words(get(f"/export/pdf/{v.page}")); m=[]; scale=[]
+        def pp():
+            w=[]
+            for x_ in X:
+                sh=shapes(x_); e=bar_ends(sh,v.src,t0,t1)
+                if len({d for d,_ in e})>2: scale.append(fit(e)); m.append((scale[-1][1],len(e)))
+                w+=[(sh)]
+            f=scale[0][0]; assert m and max(a for a,_ in m)<.3,m
+            return [q for sh in w for q in judge(ppt_rows(sh),want,f,"pptx",v.today)]
+        ck(f"{v.api}{n}, {lab}: the PowerPoint's names stand over their periods, on the scale of its own bars",lambda:len(X)==len(ps) and got(pp))
+        ck(f"{v.api}{n}, {lab}: {sum(k for _,k in m)} ends of bars stand at the file's dates, to {max([a for a,_ in m] or [9]):.2f} pt, under those rows",lambda:sum(k for _,k in m)>5 and page_rows(ps[0]))
+        ck(f"{v.api}{n}, {lab}: the PDF's names stand over their periods, on the same scale",lambda:len(P)==len(ps) and got(lambda:[q for p in P for q in judge(pdf_rows(p,want,scale[0][0]),want,scale[0][0],"pdf",v.today)]))
+        said=[{"years":"fiscal years (October to September)" if fy else "years","halves":"half years of the fiscal year (October to September)" if fy else "half years"}.get(u,u) for u,_ in ch]; said=", ".join(said[:-1])+" and "+said[-1] if len(said)>1 else said[0]
+        ck(f"{v.api}{n}, {lab}: the foot of every slide names the rows",lambda:all(f"Timeline: {said}" in U_(x_) for x_ in X))
+        return s,X,P,(scale[0][0] if scale else None)
+    def percents(v,s,X,P,shown=True,n=""):
+        """the number after each name in the page state, the PowerPoint and the PDF is the raw XML's own percent, and there is no other"""
+        want={u:pct(v.src[u]) for u in v.uids if not v.win or (v.src[u]["s"]<=v.win[1] and v.src[u]["f"]>=v.win[0])}; k=sum(bool(q) for q in want.values()); w="shows" if shown else "hides"
+        menu=lambda:("Hide" if shown else "Show")+" % complete" in text(f"/{v.page}")
+        ck(f"{v.api}{n}: the page {w} {k} of {len(want)} numbers, the file's own % Complete, summaries too",lambda:k and {i["uid"]:i.get("percent_label","") for i in items(s) if i["uid"] in want}=={u:q if shown else "" for u,q in want.items()} and any(v.src[u]["sum"] for u,q in want.items() if q) and menu())
+        def ppt():
+            t=[squash(q[5]) for x_ in X for q in shapes(x_) if q[0].startswith("Label: ")]; g=lambda u:[q for q in t if q.startswith(squash(v.src[u]["name"]))]
+            return all(len(g(u))==1 and re.fullmatch(re.escape(squash(v.src[u]["name"])+(q if shown else ""))+r"(\(.*\))?",g(u)[0]) for u,q in want.items())
+        ck(f"{v.api}{n}: the PowerPoint {w} them",lambda:ppt() and ("Legend text: The file's own % complete" in {q[0] for x_ in X for q in shapes(x_)})==shown and menu())
+        def pdf():
+            t=squash("".join(q[0] for p in P for q in p)); return all((squash(v.src[u]["name"])+q in t)==shown for u,q in want.items() if q) and all(squash(v.src[u]["name"]) in t for u in want) and all(squash(v.src[u]["name"])+"0%" not in t and squash(v.src[u]["name"])+"100%" not in t for u in want)
+        ck(f"{v.api}{n}: the PDF {w} them",lambda:pdf() and menu())
+    def box(v):
+        t=text(f"/{v.page}"); r=[]
+        if "lsRow1" not in t: return ["no box"]
+        for i in("lsRow1","lsRow2","lsRow3","lsYearsRun"): r.append(U_(re.search(r"<option[^>]*selected[^>]*>([^<]*)<",re.search(rf"<select[^>]*id=\"?{i}\b.*?</select>",t,re.S).group(0)).group(1)))
+        return r
+    def note(v,n): m=re.search(rf"id=\"?lsRow{n}Note[^>]*>([^<]*)<",text(f"/{v.page}")); return U_(m[1]) if m else ""
+still=lambda s:[(i["uid"],i["x0"],i["x1"],i["y"],i["label_x"],i["label_y"],i["lines"]) for i in items(s)]
+def raw2(xml):
+    import xml.etree.ElementTree as ET; ns="{http://schemas.microsoft.com/project}"; g=raw(xml)
+    for t in ET.fromstring(xml).iter(ns+"Task"):
+        u=t.findtext(ns+"UID")
+        if u in g: g[u].update(name=t.findtext(ns+"Name") or "",pct=int(t.findtext(ns+"PercentComplete") or 0),active=t.findtext(ns+"Active")!="0")
+    g["status"]=iso(ET.fromstring(xml).findtext(ns+"StatusDate")[:10]); return g
+def back(v,name,ex,chosen):
+    """into an empty page, from every export: the slide and the box's own choices, and Clear had taken them away"""
+    s=st(v.api)
+    for f,b in ex.items():
+        post(f"/{v.page}/clear",slot="all") if v.page.endswith("compare") else post(f"/{v.page}/clear")
+        post(f"/{v.page}/percent",percent="on")
+        ck(f"{name}: the {f} brings back the rows, the numbers, every bar and the box's choices",lambda:not items(st(v.api)) and up(f"/{v.page}/restore/upload","t."+f,b)==303 and st(v.api)["pages"]==s["pages"] and s["pages"][0]["tiers"] and v.box()==chosen)
+def strips(v,name):
+    """both markings with the operator's rows on: top and bottom of every slide and page, the other nowhere, the rows there"""
+    CUI,UN="Controlled Unclassified Information","Unclassified • no CUI controls asserted"
+    for wd,yes,no in(("unclassified",UN,CUI),("cui",CUI,UN)):
+        post("/marking",marking=wd,next="/"+v.page); X=slides(get(f"/export/pptx/{v.page}")); P=pdf_words(get(f"/export/pdf/{v.page}"))
+        def pg(p):
+            t=" ".join(w[0] for w in p if w[4]<14); b=" ".join(w[0] for w in p if w[2]>526); return yes in t and yes in b and no not in " ".join(w[0] for w in p)
+        ck(f"{name}, {wd}: the words stand at the top and the bottom of all {len(X)} slides and {len(P)} pages, over the chosen rows",lambda:len(X)==len(P)==len(st(v.api)["pages"]) and all(x_.count(f"<a:t>{yes}")==2 and no not in x_ and 'name="Timescale ' in x_ for x_ in X) and all(map(pg,P)))
+FY="October to September (fiscal years)"
+# 7. his 18 tasks, the checklist's lines 2 to 9
+src=raw2(X); post("/onepager-compare/clear",slot="all"); post("/onepager/clear"); up("/onepager/upload","Large Test File.xml",marked(X)); post("/onepager/mapping",lane="ext:188743740",include="ext:188743974"); T=View("onepager","timeline",dict(src),OPS); s0=st()
+ck("the box stands on the usual timeline first",lambda:T.box()==["Years: 2027","Not shown","Months: Jan","January to December (calendar years)"])
+T.rows("years:long","quarters:short","months:short",fy=False); T.held(["years:long","quarters:short","months:short"],False)
+T.rows("years:long","quarters:short","months:short"); s,Q,P,_=T.held(["years:long","quarters:short","months:short"],True); T.percents(s,Q,P); ck("no bar, name or date moved",lambda:page_rows(s["pages"][0]) and still(s)==still(s0))
+ck("fiscal Q1 starts on October 1, 2024, and FY2025 with it",lambda:[(b["label"],b["x0"]) for t in s["pages"][0]["tiers"] for b in t["bands"] if b["label"] in("FY2025","Q1","Oct")]==[(w,s["pages"][0]["x0"]+(s["pages"][0]["x1"]-s["pages"][0]["x0"])*92/396) for w in("FY2025","Q1","Oct")] and (iso(s["pages"][0]["t1"])-iso(s["pages"][0]["t0"])).days==396 or print([(b["label"],b["x0"]) for t in s["pages"][0]["tiers"] for b in t["bands"]],axis(s)))
+for form in("long","letter"):
+    T.rows("years:long","quarters:short","months:"+form); a,*_=T.held(["years:long","quarters:short","months:"+form],True); ck(f"months {form}: no bar moved",lambda:page_rows(a["pages"][0]) and still(a)==still(s0))
+T.rows("years:long","quarters:short","days:short"); a=st()
+ck("days on 13 months: the box says why, in these words, and quarters stay",lambda:T.note(3)=="Days are not shown. This slide covers 13 months. Days written “1/4” fit up to 44 days. Months fit." and list(page_rows(a["pages"][0]))==["years","quarters"] and still(a)==still(s0))
+b4=T.box()
+for bad_ in(("years:long","years:short","days:short"),()):
+    T.rows(*bad_); ck(f"rows {bad_ or 'all Not shown'}: refused in the box, nothing changed",lambda:re.search(r"id=\"?lsTimescaleRefused[^>]*>[^<]*Nothing changed",text("/onepager")) and T.box()==b4)
+W=("2025-01-15","2025-04-15"); post("/onepager/window",action="apply",start=W[0],end=W[1]); T.win=W
+T.rows("years:long","weeks:long","days:short"); T.rows("months:long","weeks:long","days:short"); s,Q,P,f=T.held(["months:long","weeks:long","days:short"],True," in his window"); T.percents(s,Q,P,n=" in his window")
+def third():
+    e=[(n,x+w) for q in Q for n,x,y,w,h,_ in shapes(q) if n.startswith("Activity: ") and any(t["name"]==n[10:] and t["f"]=="2025-03-03" for u,t in src.items() if u in OPS)]; d=[x for t,x in ppt_rows(shapes(Q[0]))["days"]]; at=d[(iso("2025-03-03")-iso(W[0])).days]
+    return len(e)==5 and all(abs(x-at)<.3 for _,x in e) and page_rows(s["pages"][0])["days"][47][0]=="3"
+ck("PowerPoint: his five bars that finish 3/3/25 end at the 3 of March",third)
+chosen=["Months: January","Weeks: Jan 3","Days: 4",FY]
+post("/onepager/percent",percent="off"); h=st(); X_,P_=slides(get("/export/pptx/onepager")),pdf_words(get("/export/pdf/onepager")); T.percents(h,X_,P_,False," hidden")
+ck("hidden: no shading and neither legend entry, on the page and in the PowerPoint; the menu offers Show",lambda:"Show % complete" in text("/onepager") and not any("Done part: " in x_ or "Shaded: " in x_ for x_ in X_) and not any("Shaded" in l["label"] or "%" in l["label"] for l in h["pages"][0]["legend"]))
+ex=exports("onepager"); 
+for fm,b in ex.items():
+    post("/onepager/clear"); post("/onepager/percent",percent="on"); ck(f"hidden: the {fm} comes back hidden, the same slide",lambda:up("/onepager/restore/upload","h."+fm,b)==303 and st()["pages"]==h["pages"] and "Show % complete" in text("/onepager"))
+post("/onepager/percent",percent="on"); ck("shown again: the same slide as before",lambda:page_rows(st()["pages"][0]) and st()["pages"]==s["pages"] and "Hide % complete" in text("/onepager"))
+ex=exports("onepager"); ck("the Excel holds the choice in words",lambda:all(w in "".join(zipfile.ZipFile(io.BytesIO(ex["xlsx"])).read(n).decode() for n in zipfile.ZipFile(io.BytesIO(ex["xlsx"])).namelist()) for w in("months:long","weeks:long","days:short")))
+strips(T,"his 18"); back(T,"his 18",ex,chosen)
+# 8. his pair on Compare: its own rows, the CURRENT schedule's numbers
+Y=mspdi("Large Test File2"); cur=raw2(Y)
+for slot,n,d in(("prior","Large Test File.xml",X),("current","Large Test File 2.xml",Y)):
+    up("/onepager-compare/upload",n,marked(d),slot=slot); post("/onepager-compare/mapping",slot=slot,lane="ext:188743740",include="ext:188743974")
+C=View("onepager-compare","compare",dict(cur),OPS); s0=st("compare")
+def cdates():
+    """Compare's slide holds both schedules' dates, so the calendar's ends come from both"""
+    a=[iso(d[u][k]) for d in(src,cur) for u in OPS for k in "sf"]; t0,t1=span(a); C.win=(str(t0),str(t1-DAY))
+cdates(); ck("Compare keeps its own rows: usual while the Timeline's are months, weeks, days",lambda:C.box()==["Years: 2027","Not shown","Months: Jan","January to December (calendar years)"] and T.box()==chosen and page_rows(st()["pages"][0]))
+C.rows("years:long","quarters:short","months:short"); s,Q,P,_=C.held(["years:long","quarters:short","months:short"],True); C.percents(s,Q,P); ck("Compare: no bar moved",lambda:page_rows(s["pages"][0]) and still(s)==still(s0)); ck("the Timeline's rows stayed",lambda:T.box()==chosen)
+post("/onepager-compare/percent",percent="off"); h=st("compare"); C.percents(h,slides(get("/export/pptx/onepager-compare")),pdf_words(get("/export/pdf/onepager-compare")),False," hidden"); post("/onepager-compare/percent",percent="on")
+ex=exports("onepager-compare"); strips(C,"his pair"); back(C,"his pair",ex,["Years: FY2027","Quarters: Q1","Months: Jan",FY])
+# 9. two real .mpp through the intake, on Compare
+post("/onepager-compare/clear",slot="all")
+for slot,n in zip(("prior","current"),H): up("/onepager-compare/upload",n+".mpp",(D/(n+".mpp")).read_bytes(),slot=slot); post("/onepager-compare/mapping",slot=slot,lane="std:Outline Level",include="std:Active")
+a,b=(raw2(mspdi(n)) for n in H); drawn={i["uid"] for i in items(st("compare"))}
+ck(f"Hard_File pair: its {len(drawn)} items carry CURRENT's own percents",lambda:{i["uid"]:i.get("percent_label","") for i in items(st("compare")) if i["uid"] in b}=={u:pct(b[u]) for u in drawn if u in b} and sum(bool(pct(b[u])) for u in drawn if u in b)>1)
+C=View("onepager-compare","compare",dict(b),sorted(drawn&set(b))); ds=[iso(d[u][k]) for d in(a,b) for u in drawn if u in d for k in "sf"]; t0,t1=span(ds); C.win=(str(t0),str(t1-DAY))
+C.rows("halves:short","quarters:short"); C.held(["halves:short","quarters:short"],True," of two .mpp"); strips(C,"two .mpp")
+# 10. the real .mpp, all its slides
+post("/onepager/clear"); up("/onepager/upload",LTF+".mpp",(D/(LTF+".mpp")).read_bytes()); post("/onepager/mapping",lane="std:Outline Level",include="std:Active"); s0=st(); L=View("onepager","timeline",dict(src),[u for u in {i["uid"] for i in items(s0)}])
+L.rows("years:long","quarters:short","months:short"); s=st(); n3=L.note(3)
+ck(f"the whole .mpp: months do not fit and the box says so ({n3!r}); no bar moved on {len(s['pages'])} slides",lambda:n3.startswith("Months are not shown. This slide covers ") and still(s)==still(s0) and len(s["pages"])>30)
+L.held(["years:long","quarters:short"],True," of the whole .mpp")
+ck("the whole .mpp: every number is the file's own",lambda:{i["uid"]:i.get("percent_label","") for i in items(s)}=={u:pct(src[u]) for u in L.uids} and sum(bool(pct(src[u])) for u in L.uids)>200)
+strips(L,"the whole .mpp")
+print(f"the lines of 2.9.0: {old-oldbad} of {old}; the new lines: {total-old-(bad-oldbad)} of {total-old}")
+print(f"{total-bad} of {total}; FAILURES {bad}")

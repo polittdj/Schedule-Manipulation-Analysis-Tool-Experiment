@@ -92,3 +92,11 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
 - CI on 0c7eef8: the whole suite, only the installer lockstep test red; macOS passed.
 - **R-A195-31** The demo that paints a late preview for about a second on a slow machine (`lodestar_studio.js`, not touched by this build; nothing false is printed or exported) goes to the backlog.
 - A half year cut by the slide's EDGE may stay blank with its quarters (Design rule 3): a limit to disclose, not a defect.
+
+## The test zip was driven before the operator saw it (packager, 159 of 159 lines; 2.9.0 fails the 90 new ones), 01:12Z
+- **Lead's byte check on bc98710, numbers off:** as stage 4: exports, record, layout and slides EQUAL to 2.9.0, the same 16 page cells differ and no other.
+- The build was HELD BACK for one thing a person trips over at once: each list commits by itself, so the lists change places between two picks (the longest unit goes on top), and going from years / quarters / months to months / weeks / days from the top meets a refusal
+  ("Months are chosen for two rows") or loses a row.
+- **R-A195-32** (changes R-A195-2's way, not its rule) The box has an **Apply** button, as "Date window…" and MS Project's own dialog have: the four lists are set freely, in any order, and nothing is drawn, sorted or refused before Apply. "Back to the usual timeline" still acts at once.
+  This also ends the lost second choice and the refusals half way.
+- **R-A195-33** The toast says what is DRAWN; a row that was chosen and does not fit is named as not shown.
