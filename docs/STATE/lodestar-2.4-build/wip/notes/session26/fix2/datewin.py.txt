@@ -1,0 +1,22 @@
+import sys; R="/home/user/Schedule-Manipulation-Analysis-Tool-Experiment"
+sys.path[:0]=[R+"/tests/lodestar",R+"/tests"]
+from test_lodestar_timescale_box_browser import _box, both, _SETTLED, pane, _focus
+from web.browser_chrome import chrome_kwargs
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    b=pw.chromium.launch(**chrome_kwargs())
+    st=both()
+    with _box(b,st) as t:
+        t.keyboard.press("Escape"); pane(t,"lsPaneWindow") if t.query_selector("#lsPaneWindow") else print([e.id for e in []])
+        t.fill("#lsWinFrom","2026-11-01")
+        t.evaluate("()=>{document.getElementById('lsToday').value='2026-12-01';document.getElementById('lsToday').dispatchEvent(new Event('change',{bubbles:true}))}")
+        t.wait_for_function("()=>LSStudio.state().dataDate==='2026-12-01'"); t.wait_for_timeout(300)
+        print("date window, typed From after a redraw for the data date:",repr(t.input_value("#lsWinFrom")))
+        t.fill("#lsWinFrom","2027-01-01"); t.fill("#lsWinTo","2026-01-01")
+        t.click("#lsWindowForm button[value=apply]"); t.wait_for_timeout(600)
+        print("refused: lists",t.input_value("#lsWinFrom"),t.input_value("#lsWinTo"),"focus",_focus(t), t.evaluate("()=>document.activeElement.outerHTML.slice(0,120)"))
+        t.fill("#lsWinFrom","2026-11-01"); t.fill("#lsWinTo","2027-06-01"); t.press("#lsWinTo","Enter"); t.wait_for_timeout(800)
+        print("Enter:",st.onepager_window,"focus",_focus(t))
+        t.click("#lsWindowForm button[value=apply]"); t.wait_for_timeout(600)
+        print("after click focus",_focus(t), t.evaluate("()=>document.activeElement.outerHTML.slice(0,120)"))
+    b.close()

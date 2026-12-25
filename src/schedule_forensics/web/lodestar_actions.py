@@ -1230,7 +1230,9 @@ _SCALE_USUAL_TOAST = "The {slide} slide is back to the usual timeline: years ove
 _SCALE_TOAST = "Timescale of the {slide} slide: {rows}."
 _SCALE_RUN_TOAST = " Years run {run}."
 _SCALE_LEFT_TOAST = " {rows} are not shown. The Timescale box says why."
-_SCALE_NONE_TOAST = "The {slide} slide shows the usual timeline: years over months."
+_SCALE_NONE_TOAST = (
+    "{rows} are not shown, so the {slide} slide has the usual timeline. The Timescale box says why."
+)
 
 
 def _scale_warn(st: OnePagerSession, page: str, params: Mapping[str, str], msg: str) -> Outcome:
@@ -1259,23 +1261,20 @@ def _scale_toast(
     units = [unit for unit, _form in chosen.rows]
     drawn = units if deck is None else [tier.unit for tier in deck.pages[0].tiers or ()]
     slide = page.capitalize()
-    if not drawn:
-        toast = _SCALE_NONE_TOAST.format(slide=slide)
-    else:
-        toast = _SCALE_TOAST.format(slide=slide, rows=_lowered(drawn, ", "))
+    left = _lowered([unit for unit in units if unit not in drawn], " and ")
+    left = left[:1].upper() + left[1:]
+    if not drawn:  # said as the box says it: the usual timeline has months too
+        return _SCALE_NONE_TOAST.format(slide=slide, rows=left)
+    toast = _SCALE_TOAST.format(slide=slide, rows=_lowered(drawn, ", "))
     if {"years", "halves", "quarters"} & set(drawn):  # the only units the choice changes
         toast += _SCALE_RUN_TOAST.format(run=YEARS_RUN[chosen.years].split(" (")[0])
-    left = [unit for unit in units if unit not in drawn]
-    if left:
-        said = _lowered(left, " and ")
-        toast += _SCALE_LEFT_TOAST.format(rows=said[0].upper() + said[1:])
-    return toast
+    return toast + (_SCALE_LEFT_TOAST.format(rows=left) if left else "")
 
 
 def _lowered(units: Sequence[str], last: str) -> str:
     """``units`` by the names people read: ``weeks, days``, or with ``last`` before the last."""
     names = [UNITS[unit][0].lower() for unit in units]
-    return last.join(filter(None, (", ".join(names[:-1]), names[-1])))
+    return last.join(filter(None, (", ".join(names[:-1]), *names[-1:])))
 
 
 def _timescale(

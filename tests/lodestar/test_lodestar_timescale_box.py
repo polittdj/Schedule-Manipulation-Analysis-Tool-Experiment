@@ -345,6 +345,13 @@ def test_a_refusal_hides_what_is_said_of_a_row_its_list_no_longer_shows() -> Non
     assert said == {"row2"}
 
 
+def test_a_refused_word_with_spaces_round_it_is_that_row_still() -> None:
+    st = both()
+    act(st, "timescale", row1=" years:short ", row2="years:long", years=" fiscal ")
+    got = shown(view(st, "timeline"), "timeline")
+    assert (got["row1"], got["row2"], got["years"]) == ("years:short", "years:long", "fiscal")
+
+
 def test_a_refusal_is_not_the_other_pages_though_its_words_are() -> None:
     """Both slides refused in the same words, one after the other: the Timeline's box, viewed
     last, shows no choice that was made on Compare."""

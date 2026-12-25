@@ -33,6 +33,7 @@ from typing import Any
 import pytest
 import test_lodestar_hand_items as hand
 import test_lodestar_record_pieces as rp
+import timescale_kit as kit
 from lodestar_probe import form, request
 from schedule_page import Server
 from test_lodestar_lane_colours import _exports, _restore
@@ -294,8 +295,8 @@ DRAWN: dict[str, tuple[dict[str, str], str]] = {
     ),
     "none does": (
         {"row1": "weeks:long", "row2": "days:short", "row3": "", "years": "fiscal"},
-        "The {page} slide shows the usual timeline: years over months. "
-        "Weeks and days are not shown. The Timescale box says why.",
+        "Weeks and days are not shown, so the {page} slide has the usual timeline. "
+        "The Timescale box says why.",
     ),
 }
 
@@ -314,6 +315,19 @@ def test_the_message_names_the_rows_drawn_and_by_name_the_ones_that_are_not(
     missing = " and ".join(unit for unit in rows if unit not in drawn)
     # and the slide it speaks of is the one in the same answer
     assert " ".join(left).strip().lower() == missing
+
+
+def test_the_message_says_no_fiscal_year_of_a_slide_that_has_none() -> None:
+    """Quarters and months on nine years: neither is drawn, and the usual timeline that is has
+    calendar years, and months: "years over months. ... months are not shown" cannot stand."""
+    nine = kit._window(kit._long_one, "timeline", "2018-10-01", "2027-09-30")
+    sent = {"row1": "quarters:short", "row2": "months:letter", "row3": "", "years": "fiscal"}
+    got = _said_live(nine, **sent)
+    assert got["layout"].get("tiers", []) == []
+    assert got["toast"]["text"] == (
+        "Quarters and months are not shown, so the Timeline slide has the usual timeline. "
+        "The Timescale box says why."
+    )
 
 
 def test_the_message_is_true_of_the_slides_own_dates() -> None:
