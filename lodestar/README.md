@@ -233,9 +233,9 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
      as they stand.
    * The same unit twice, or no row at all, is refused. The box says why, nothing changes on the slide, and the
      lists keep what you chose, so that you can put one of them right.
-   * While the lists show something the slide does not, the box says "The slide does not show these choices
-     yet." Your choices wait there while you change something else on the page. Going to the other page, or
-     loading the page again, drops them.
+   * While the lists show something the slide does not, the box says "These choices are not on the slide yet."
+     They wait there while you change something else on the page. Going to the other page, or loading the page
+     again, drops them.
    * The message after Apply names the rows the slide shows, and any row that did not fit.
 2. **The Timeline and the Compare each keep their own rows**, as they keep their own date window.
    **Clear** drops them. Swapping PRIOR and CURRENT keeps them.

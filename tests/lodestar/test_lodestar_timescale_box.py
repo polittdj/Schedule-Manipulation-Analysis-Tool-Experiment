@@ -43,7 +43,7 @@ LINE = (
 USUAL = (
     "This is the usual timeline. Its months shorten to one letter by themselves when they have to."
 )
-UNSENT = "The slide does not show these choices yet. Change them as you like, then press Apply."
+UNSENT = "These choices are not on the slide yet. Change them as you like, then press Apply."
 #: Each row's entries, typed: ``(what is posted, what is read)``.
 ROWS = [
     ("", "Not shown"),

@@ -190,12 +190,16 @@ def test_one_slide_has_no_pager_and_the_old_dom(browser: Any, path: str) -> None
         sb._load_example(s.page, s.base, path)
         s.page.wait_for_timeout(300)
         rows = s.page.evaluate(WITHOUT_TIMESCALE)
-        ids = ["lsPaneTimescale", "lsTimescale", "lsRow1", "lsRow2", "lsRow3", "lsYearsRun"]
-        ids.append("lsTimescaleBack")  # the keyboard stays on it when the box is drawn again
-        # the pane (1), its close link (3), its title (2), the form and its two lines (3), three
+        # lead note: R-A195-32: one line more, on choices not applied, so 87 for 86; it and the
+        # usual line have ids (the script shows one or the other), and Apply has one as the way
+        # back has: the keyboard stays on it when the box is drawn again
+        ids = ["lsPaneTimescale", "lsTimescale", "lsTimescaleUsual"]
+        ids += ["lsRow1", "lsRow2", "lsRow3", "lsYearsRun"]
+        ids += ["lsTimescaleUnsent", "lsTimescaleApply", "lsTimescaleBack"]
+        # the pane (1), its close link (3), its title (2), the form and its three lines (4), three
         # rows of a field (7) with 14 entries each (63), the years' field with its two (9) and the
         # two buttons' row (5)
-        assert rows == [ids, [86, 1]], rows
+        assert rows == [ids, [87, 1]], rows
         named = s.page.evaluate(WITHOUT_GROUNDS)
         # MOVED BY NAME (R-A192-14: a pane of its own). Was [["lsGround1", "lsGround2",
         # "lsGround3"], 33]: the lists beside the colours

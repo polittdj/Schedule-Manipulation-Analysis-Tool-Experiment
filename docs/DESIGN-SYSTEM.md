@@ -238,7 +238,7 @@ out finished labels and segments (`tiers`); no painter works out a date or a lin
 One "Apply" sends all four lists, as "Apply dates" does in the Date window's box, and Enter in a list presses it: before it nothing is sent, sorted or refused
 (lead's ruling R-A195-32: while each list sent itself, the way from years, quarters and months to months, weeks and days met a refusal half way). The
 answer shows the rows as sorted, two rows as Top and Bottom, and the keyboard stays on Apply; a refusal leaves the lists as they were set. Each list
-carries what the slide holds (`data-ls-held`); while one says something else the box says that the slide does not show these choices yet, a redraw for
+carries what the slide holds (`data-ls-held`); while one says something else the box says that these choices are not on the slide yet, a redraw for
 any other reason keeps them, and a sentence about a row its list no longer shows is hidden. What became of a row stands
 under that row's list, tied to it with `aria-describedby`: a limit it names is true for the rows as chosen, and where only a year is
 missing above a row it names the cure ("Show Years above them"); a refusal is on the banner and in the box, since with scripting off the box

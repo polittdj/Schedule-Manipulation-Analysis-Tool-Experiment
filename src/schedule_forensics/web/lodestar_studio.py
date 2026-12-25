@@ -3622,7 +3622,7 @@ TIMESCALE_USUAL = (
 )
 #: ...and while its lists show choices that are not applied (R-A195-32).
 TIMESCALE_UNSENT = (
-    "The slide does not show these choices yet. Change them as you like, then press Apply."
+    "These choices are not on the slide yet. Change them as you like, then press Apply."
 )
 
 

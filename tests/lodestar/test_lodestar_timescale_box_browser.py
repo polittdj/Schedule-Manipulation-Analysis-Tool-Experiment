@@ -36,7 +36,7 @@ PAGES = tuple(PATH)
 LISTS = ("lsRow1", "lsRow2", "lsRow3", "lsYearsRun")
 APPLY = "#lsTimescale button[value=apply]"
 TWICE = "Years are chosen for two rows, and a unit stands in one. Nothing changed."
-UNSENT = "The slide does not show these choices yet. Change them as you like, then press Apply."
+UNSENT = "These choices are not on the slide yet. Change them as you like, then press Apply."
 MWD = ot.Timescale((("months", "long"), ("weeks", "long"), ("days", "short")))
 
 
