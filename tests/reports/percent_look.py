@@ -14,14 +14,15 @@ air at each letter's sides and the kerning the decks need.
 
 :func:`problems` names each thing wrong; the first word is the rule:
 ``part`` the finished part's colour · ``mark`` the colour of the line at its end, or its width: the
-last point, never more than half of the finished run it closes (R-A196-7) · ``hidden`` a finished
-run that such a line, with the bar's own edge, leaves less than half of to see · ``faint`` a
-letter under 3:1 on a ground it stands on, or on paper, where a letter has one ink, one that the
-other ink would leave more of (R-A196-6) · ``stray`` a letter beyond the finished part that is not
-in its bar's own ink · ``low`` one under 4.5:1 that stands on one ground alone · ``torn`` a letter
-that is not painted whole, once · ``number`` a number that is not the one tag, or glows · ``close``
-a tag over the letter before it or after it · ``count`` a number that is not there, or not whole on
-its ground."""
+last point, never more than half of the finished run it closes (R-A196-7) · ``crossed`` on paper, a
+letter that stands on such a line · ``bare`` a finished part whose line is left out though no letter
+would stand on it (R-A196-10) · ``hidden`` a finished run that such a line, with the bar's own edge,
+leaves less than half of to see · ``faint`` a letter under 3:1 on a ground it stands on, or on
+paper, where a letter has one ink, one in its bar's ink with a tenth of it on the finished part ·
+``stray`` a letter beyond the finished part that is not in its bar's own ink · ``low`` one under
+4.5:1 that stands on one ground alone · ``torn`` a letter that is not painted whole, once ·
+``number`` a number that is not the one tag, or glows · ``close`` a tag over the letter before it or
+after it · ``count`` a number that is not there, or not whole on its ground."""
 
 from __future__ import annotations
 
@@ -93,7 +94,11 @@ HELVETICA_BOLD_AIR = (
     (35, 41), (12, 12), (62, 66), (4, 4), (-3, -2), (7, 7), (8, 5), (40, 36), (16, 21), (76, 76),
     (21, 15), (40, 38),
 )
+#: How far a program sets a letter from its place by these widths, of its way from the line's end:
+#: LibreOffice's, over 117 type sizes (R-A196-10).
+DRIFT = 0.015
 #: Carlito Bold's kerning of the pairs the decks write inside a bar, and of the sweep's own.
+#: Two letters its program may set as one glyph are narrower too: the last row.
 KERN_CARLITO = {
     "AV": -51, "Ay": -30, "Bf": -10, "CG": -7, "DJ": -12, "EC": -15, "ES": -10, "Eo": -17,
     "Ey": -26, "Gv": -13, "Ks": -7, "LO": -18, "LT": -73, "LV": -78, "OT": -22, "OV": -17,
@@ -104,6 +109,7 @@ KERN_CARLITO = {
     "ny": -18, "ov": -3, "ow": -2, "oy": -6, "ra": -22, "re": -11, "rg": -12, "ro": -12, "rv": 9,
     "ry": 4, "st": -11, "ta": -10, "te": -12, "to": -10, "ve": -9, "wo": -8, "xc": -23, "xo": -23,
     "yc": -13, "ys": -6, "yz": -6, "ze": -19,
+    "ff": -32, "fi": -8, "fl": -8, "ft": -27, "ti": -7, "tt": -37,
 }
 # fmt: on
 
@@ -198,8 +204,10 @@ class Letter:
     #: the ink it shows, by x: one on paper, more where the page cuts it
     inks: list[tuple[float, float, str]]
     #: on paper: where its INK may stand, its cell less its side air. One place in a PDF, two in a
-    #: PowerPoint, whose program may kern the text or not; none for a letter of no known width
+    #: PowerPoint, the tightest and the widest its program may set it: kerned, and not, with
+    #: :data:`DRIFT`; none for a letter of no known width, but its text's ``cell``
     places: list[Run] = field(default_factory=list)
+    cell: Run | None = None
     #: on paper: the text it is of (``Label``, ``Start date``, ``Finish date``)
     of: str = ""
 
@@ -253,10 +261,10 @@ class Bit:
 def _places(line: Sequence[Bit], x: float, scale: float, right: float | None) -> list[list[Run]]:
     """The ink boxes of every letter of a bold line from ``x`` on: as the PDF sets it, or
     (``right``: the line's end where it is set from there, else ``-inf``) as a PowerPoint may:
-    kerned, and not. Its colours cut no pair: the runs are one text."""
+    kerned, and not, each :data:`DRIFT` further. Its colours cut no pair: the runs are one text."""
     faces, air = (HELV[1], HELV_AIR) if right is None else (CALIBRI[1], CALIBRI_AIR)
     out: list[list[Run]] = [[] for bit in line for _ch in bit.text]
-    for kern in ({},) if right is None else (KERN, {}):
+    for kern, k in (({}, 1.0),) if right is None else ((KERN, 1 - DRIFT), ({}, 1 + DRIFT)):
         at, before, boxes = 0.0, "", []
         for bit in line:
             size = bit.size * scale
@@ -266,9 +274,9 @@ def _places(line: Sequence[Bit], x: float, scale: float, right: float | None) ->
                 wide = faces.get(ch, 0.5) * size
                 boxes.append((at + left * size, at + wide - end * size))
                 at, before = at + wide, "" if bit.ground else ch
-        start = x if right is None or right < 0 else right - at
+        start = x if right is None or right < 0 else right - at * k
         for n, (a, b) in enumerate(boxes):
-            out[n].append((start + a, start + b))
+            out[n].append((start + a * k, start + b * k))
     known = all(ch in faces for bit in line for ch in bit.text)
     return out if known else [[] for _ in out]
 
@@ -381,6 +389,7 @@ def from_pptx(slide: ET.Element) -> list[Bar]:
                 _set(bar, line, x, 1.0, CALIBRI, max(b.size for b in line), end)
             for x in bar.letters[held:]:
                 x.of = name.split(":")[0]
+                x.cell = None if x.places else runs[0]
             if bar.name == LEGEND:
                 out.append(bar)
         elif name == WORDS:
@@ -643,50 +652,75 @@ def own_ink(hue: str) -> str:
     return max("FFFFFF", "000000", key=lambda ink: ratio(ink, hue))
 
 
-def _readable(ink: str, place: Run, grounds: Iterable[tuple[str, Sequence[Run]]]) -> float:
-    """The share of a letter's ink box where ``ink`` has 3:1 or better on what lies under it."""
-    held = sum(_share(*place, runs) for ground, runs in grounds if runs and ratio(ink, ground) >= 3)
-    return held / (place[1] - place[0])
+#: What of a letter's ink BOX may lie on the finished part and its bar's own ink still be right: a
+#: tenth of the letter at most, and a letter's stem is at its box's edge. So up to the first of
+#: these that ink is wanted, from the second on it is wrong, and between them the pixels say
+#: (``tests/lodestar/test_lodestar_letter_ink.py``).
+OWN, OTHER = 0.02, 0.1
+#: How far a letter may reach into the line at the finished part's end, in points.
+TOUCH = 0.05
 
 
-def _one_ink(bar: Bar, x: Letter, grounds: Sequence[tuple[str, Sequence[Run]]]) -> str:
-    """What is wrong with a paper letter's one ink on a bar with a finished part (R-A196-6), or
-    ``""``: worked out from the three grounds as painted, and at each place the letter may have."""
+def _one_ink(bar: Bar, x: Letter) -> str:
+    """What is wrong with a paper letter's one ink on a bar with a finished part (R-A196-10), or
+    ``""``: the opposite where a tenth of it or more may lie on that part, else its bar's own."""
     ((_a, _b, ink),) = x.inks
     if not x.places:
         return "" if ink == OPPOSITE else f"faint: %s is {ink}, and nobody knows where it stands"
+    # lead note: WAS judged on three grounds, by the ink that leaves most of it (R-A196-6 and 9): a
+    # digit on the white line was gone all the same. No line is drawn under a letter any more, so
+    # there are two grounds and no third ink (R-A196-10)
     own = own_ink(bar.hue)
-    other = DONE if own == OPPOSITE else OPPOSITE
-    # lead note: R-A196-9: the dark ink counts on the BAR only where it is the bar's own, elsewhere
-    # on the end mark alone. WAS on every bar it has 3:1 on: in Green, Steel and Brown one dark
-    # letter stood among white ones, and those three chose otherwise than the other four
-    under = {own: grounds, other: [g for g in grounds if other == OPPOSITE or g[0] != bar.hue]}
-    worst = {c: min(_readable(c, at, under[c]) for at in x.places) for c in (own, other)}
-    if ink not in worst or worst[ink] < max(worst.values()) - ROUNDING:
-        return f"faint: %s is {ink}, and of its ink can be read {worst}"
-    clear = all(_share(a - 0.02, b + 0.02, bar.done) == 0 for a, b in x.places)
-    return f"stray: %s is {ink} on the bar alone, not {own}" if clear and ink != own else ""
+    over = max(_share(a, b, bar.done) / (b - a) for a, b in x.places)
+    if ink != OPPOSITE and (ink != own or over > OTHER):
+        return f"faint: %s is {ink} with {over:.2f} of it on the finished part"
+    return f"stray: %s is {ink} on the bar alone, not {own}" if ink != own and over < OWN else ""
+
+
+def _short(bar: Bar) -> bool:
+    """Whether the finished part stops short of the end of its piece."""
+    return not any(abs(max(bar.done)[1] - end) <= DUST for _start, end in bar.pieces)
 
 
 def _ends(bar: Bar, who: str) -> list[str]:
-    """R-A196-7: what is wrong with the line at the end of a bar's finished part. It is there where
-    the part stops short of the end of its piece, and there alone; it is the last point of the
-    finished run it closes, or half of that run where the run is under 2 pt; and half of the run or
-    more is left to see in the finished part's colour."""
+    """R-A196-7 and R-A196-10: what is wrong with the line at the end of a bar's finished part. It
+    is there where the part stops short of the end of its piece, but on paper not where a letter
+    would stand on it; it is the last point of the finished run it closes, or half of that run where
+    the run is under 2 pt; and half of the run or more is left to see in the part's colour."""
     if not bar.done:
         return []
     a, b = max(bar.done)
-    short = not any(abs(b - end) <= DUST for _start, end in bar.pieces)
-    if short != bool(bar.mark):
-        return [f"mark: {who} stops at {b:.2f} of {bar.pieces} and its marks are {bar.mark}"]
-    if not short:
-        return []
+    short = _short(bar)
+    line = (b - min(1.0, (b - a) / 2), b)
+    boxes = [(min(x.places)[0], max(x.places)[1]) for x in bar.letters if x.places and x.ch != " "]
+    # lead note: WAS there wherever the part stops short; R-A196-10 leaves it out under a letter
+    over = [_share(*box, [line]) for box in (*boxes, *(x.cell for x in bar.letters if x.cell))]
+    if not short or max(over, default=0.0) > TOUCH + ROUNDING:
+        why = "crossed" if short else "mark"
+        return [f"{why}: {who} stops at {b:.2f} of {bar.pieces}, marks {bar.mark}"] * bool(bar.mark)
+    if not bar.mark:
+        clear = max(over, default=0.0) < TOUCH - ROUNDING
+        return [f"bare: {who} stops at {b:.2f} of {bar.pieces} with no mark"] * clear
     ((u, v),) = bar.mark
     out = []
-    if abs(v - b) > ROUNDING or abs(v - u - min(1.0, (b - a) / 2)) > ROUNDING:
+    if abs(v - b) > ROUNDING or abs(u - line[0]) > ROUNDING:
         out.append(f"mark: {who} has the mark {u:.2f} to {v:.2f} on a run from {a:.2f} to {b:.2f}")
     if u - a - bar.edge < (b - a) / 2 - ROUNDING:
         out.append(f"hidden: {who} shows {u - a - bar.edge:.2f} pt of a run of {b - a:.2f}")
+    return out
+
+
+def left_out(data: bytes, kind: str) -> list[list[str]]:
+    """Per slide of a PowerPoint (``pptx``) or page of a PDF, the bars whose finished part stops
+    short and has no line at its end: a letter would stand on it. A line that is left out, or drawn,
+    anywhere else fails here."""
+    pages = sp.slides(data) if kind == "pptx" else sp.pages(data)
+    read = from_pptx if kind == "pptx" else from_pdf
+    out = []
+    for page in pages:
+        bars = [b for b in read(page) if b.done and not b.name.startswith(LEGEND)]
+        assert [said for b in bars for said in _ends(b, b.name)] == []
+        out.append([b.name for b in bars if not b.mark and _short(b)])
     return out
 
 
@@ -701,9 +735,9 @@ def problems(
 ) -> list[str]:
     """What breaks the one look. ``want``: every number the file says the slides must show, once.
     ``paper``: a PowerPoint or a PDF, whose letters have ONE ink each: one that stands on two
-    grounds cannot be cut, so it is judged by how much of it can be read (:func:`_one_ink`; until
-    R-A196-6 it was judged on the finished part and the bar alone, never on the mark). ``near``: how
-    far a letter may stand from where the widths put it in the other program (kerning)."""
+    grounds cannot be cut, so it is judged by how much of it can be read (:func:`_one_ink`), by its
+    box here and by its pixels in ``reports/letter_ink.py``. ``near``: how far a letter may stand
+    from where the widths put it in the other program (kerning)."""
     out: list[str] = []
     seen: list[str] = []
     for bar in bars:
@@ -725,7 +759,7 @@ def problems(
                 out.append(f"torn: {where} shows {x.inks}")
                 continue
             if paper and bar.done:
-                said = _one_ink(bar, x, grounds)
+                said = _one_ink(bar, x)
                 out += [said % where] if said else []
             for u, v, ink in x.inks:
                 for ground, runs in grounds:

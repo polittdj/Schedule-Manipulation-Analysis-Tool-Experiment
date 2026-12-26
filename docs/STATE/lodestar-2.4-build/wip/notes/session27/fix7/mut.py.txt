@@ -1,0 +1,75 @@
+"""Mutants of the changed lines, each in a copy: python mut.py <k> <n>"""
+import sys,os,subprocess
+S='/tmp/claude-0/s/200256565992/scratchpad/f7'; k,n=int(sys.argv[1]),int(sys.argv[2]); C=f'{S}/copy{k}'
+R='src/schedule_forensics/reports/'; PX,PD,OM=R+'pptx.py',R+'pdf.py',R+'onepager_metrics.py'
+E='tests/lodestar/test_lodestar_look_exports.py'; I='tests/lodestar/test_lodestar_letter_ink.py'
+M=[
+(PX,'_ON_PART = 0.03','_ON_PART = 0.1'),
+(PX,'_ON_PART = 0.03','_ON_PART = 0.05'),
+(PX,'_ON_PART = 0.03','_ON_PART = 0.015'),
+(PX,'_ON_PART = 0.03','_ON_PART = 0.5'),
+(PX,'_ON_MARK = 0.05','_ON_MARK = 0.3'),
+(PX,'_ON_MARK = 0.05','_ON_MARK = 0.0'),
+(PX,'_DRIFT = 0.015','_DRIFT = 0.0'),
+(PX,'_DRIFT = 0.015','_DRIFT = 0.03'),
+(PX,'(1 - _DRIFT, 1 + _DRIFT)','(1, 1 + _DRIFT)'),
+(PX,'(1 - _DRIFT, 1 + _DRIFT)','(1 - _DRIFT, 1)'),
+(PX,'if not done:\n        return list(line)','if False:\n        return list(line)'),
+(PX,'sum(_overlap(place, run) for run in done) >','sum(_overlap(place, run) for run in done[:1]) >'),
+(PX,'sum(_overlap(place, run) for run in done) >','sum(_overlap(place, run) for run in done[-1:]) >'),
+(PX,'* (place[1] - place[0])',''),
+(PX,'places is None or any(map(on_part, places[n][i]))','places is not None and any(map(on_part, places[n][i]))'),
+(PX,'any(map(on_part, places[n][i])) else ink','all(map(on_part, places[n][i])) else ink'),
+(PX,'any(map(on_part, places[n][i])) else ink','on_part(places[n][i][-1]) else ink'),
+(PX,'any(map(on_part, places[n][i])) else ink','any(map(on_part, places[n][i])) else bit.color'),
+(PX,'        if bit.ground:\n            out.append(bit)\n            continue\n        for i','        for i'),
+(PX,'mark, pt = finished_mark(p), lay.label_pt','mark, pt = p.mark, lay.label_pt'),
+(PX,'for _which, text, align, x, _y, w, _h, inside in date_run_blocks(lay, p)\n        if inside\n    ]','for _which, text, align, x, _y, w, _h, inside in date_run_blocks(lay, p)\n    ]'),
+(PX,'for _which, text, align, x, _y, w, _h, inside in date_run_blocks(lay, p)\n        if inside\n    ]','for _which, text, align, x, _y, w, _h, inside in date_run_blocks(lay, p)[:1]\n        if inside\n    ]'),
+(PX,'for _which, text, align, x, _y, w, _h, inside in date_run_blocks(lay, p)\n        if inside\n    ]','for _which, text, align, x, _y, w, _h, inside in date_run_blocks(lay, p)[1:]\n        if inside\n    ]'),
+(PX,'    if p.inside:  # with','    if False:  # with'),
+(PX,'    if p.inside:  # with','    if True:  # with'),
+(PX,'after = (p.delta, p.slack) if','after = (p.delta,) if'),
+(PX,'after = (p.delta, p.slack) if','after = (p.slack,) if'),
+(PX,'texts += [(line, x, w, align) for line in paras]','texts += [(line, x, w, align) for line in paras[:1]]'),
+(PX,'inked = [(x, x + w)] if placed is None else []','inked = []'),
+(PX,'inked = [(x, x + w)] if placed is None else []','inked = [(x, x + w)]'),
+(PX,'letters = [] if bit.ground else zip(bit.text','letters = zip(bit.text'),
+(PX,'(min(at)[0], max(at)[1]) for','min(at) for'),
+(PX,'(min(at)[0], max(at)[1]) for','max(at) for'),
+(PX,'if not ch.isspace()]','if True]'),
+(PX,'if any(_overlap(place, mark) > _ON_MARK','if all(_overlap(place, mark) > _ON_MARK'),
+(PX,'    last = end_mark(lay, p, _calibri_places)\n    mark = cut','    last = finished_mark(p)\n    mark = cut'),
+(PX,'    last = end_mark(lay, p, _calibri_places)\n    if last','    last = finished_mark(p)\n    if last'),
+(PX,'    last = end_mark(lay, p, _calibri_places)\n    if last','    last = None\n    if last'),
+(PX,'x + w - end if align == "r" else x','x'),
+(PD,'{p.name}", end_mark(lay, p, _letter_places)','{p.name}", finished_mark(p)'),
+(PD,'    last = end_mark(lay, p, _letter_places)\n    for','    last = p.mark\n    for'),
+(PD,'over_finished(line, _letter_places(line, pt, x, w, align), done, ink)','over_finished(line, _letter_places(line, pt, x, w, align), [], ink)'),
+(PD,'line = over_finished(line, places, finished_runs(p), ink)','pass'),
+(PX,'line = over_finished(line, places, finished_runs(p), ink)','pass'),
+(OM,'    ("t", "t", -37), ("f", "f", -32), ("t", "f", -30), ("f", "t", -27), ("f", "j", -18),\n    ("f", "k", -9), ("f", "bhil", -8), ("t", "i", -7),\n','    ("t", "t", -12),\n'),
+(PX,'max(mark[0], (a + b) / 2), b','mark[0], b'),
+]
+env={**os.environ,'PYTHONPATH':C+'/src','PYTHONDONTWRITEBYTECODE':'1'}
+if not os.path.isdir(C): 
+    subprocess.run(['git','clone','-q','/home/user/Schedule-Manipulation-Analysis-Tool-Experiment',C],check=True)
+subprocess.run(f"cd /home/user/Schedule-Manipulation-Analysis-Tool-Experiment && cp -r src tests {C}/",shell=True,check=True)
+p=subprocess.run([sys.executable,'-c','import schedule_forensics;print(schedule_forensics.__file__)'],cwd=C,env=env,capture_output=True,text=True).stdout; assert p.startswith(C),p
+only=[int(x) for x in sys.argv[3:]]
+for i,(f,a,b) in enumerate(M):
+    if (only and i not in only) or (not only and i%n!=k): continue
+    q=C+'/'+f; s=open(q,encoding='utf-8').read()
+    if s.count(a)<1: print(i,'NOT FOUND',repr(a[:60]),flush=True); continue
+    t=s.replace(a,b)
+    if 'finished_mark(p)' in b and f==PD: t=t.replace('    finished_runs,\n','    finished_mark,\n    finished_runs,\n',1)
+    open(q,'w',encoding='utf-8').write(t)
+    try:
+        hit=[]
+        for args in ([E,'-k','not mutation'],[I,'-k','pdf and (14 or 5.0) and timeline or split']):
+            r=subprocess.run([sys.executable,'-m','pytest','-q','-x','-p','no:cacheprovider',*args],cwd=C,env=env,capture_output=True,text=True)
+            hit=[l for l in r.stdout.split('\n') if l.startswith('FAILED')]
+            if 'ERROR' in r.stdout: print(i,'BROKEN RUN',r.stdout[-300:]); break
+            if hit: break
+        print(i,'red' if hit else 'ALIVE',f.split('/')[-1],repr(b[:70]),hit[0].split(' - ')[0].split('::')[-1][:120] if hit else '',flush=True)
+    finally: open(q,'w',encoding='utf-8').write(s)

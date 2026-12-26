@@ -126,6 +126,11 @@ def ten_colours(later: int = 0, kinds: tuple[Plan, ...] = KINDS) -> bytes:
             tasks.append(_task(100 * (n + 1) + k, lane, plan))
     if kinds is KINDS:
         tasks.append(_task(9000, COLOURS[-1], (WRAPPED, 8 + later, 700, 44, 0.45, None)))
+    return _project(tasks)
+
+
+def _project(tasks: list[tuple[str, str]]) -> bytes:
+    """The file of ``tasks``, each with its booking."""
     return (
         f'<?xml version="1.0" encoding="UTF-8"?><Project {NS}><Name>ten colours</Name>'
         f"<StartDate>{_day(0)}</StartDate><MinutesPerDay>480</MinutesPerDay>"
@@ -164,14 +169,35 @@ def compare(kinds: tuple[Plan, ...] = KINDS) -> LodestarState:
     return _painted(st, "compare")
 
 
+@cache
+def dated(page: str, bars: int, lanes: int) -> LodestarState:
+    """``bars`` bars that begin on 11/6/25, the date written inside each: the fewer there are, the
+    larger the type. The same file on both sides of a Compare."""
+    plan: Plan = ("Review", 304, 600, 10, 0.1, None)
+    x = _project([_task(n + 1, COLOURS[n % lanes], plan) for n in range(bars)])
+    st = LodestarState()
+    for slot in ("",) if page == "timeline" else ("prior", "current"):
+        side = {"slot": slot} if slot else {}
+        assert hand.upload(st, "dates.xml", x, page, **side).label
+        assert hand.act(st, "mapping", page, lane=LANE, include=INCLUDE, **side).status != "warn"
+    return st
+
+
 def swept(deck: Any, ends: Callable[[int], float]) -> Any:
     """``deck`` with the finished part of its n-th bar ending at ``ends(n)`` and nothing else moved:
-    a point no day falls on, so every place of the end under a letter can be looked at."""
+    a point no day falls on, so every place of the end under a letter can be looked at. A split bar
+    is finished on its pieces up to there, with its mark where that is inside one."""
     n, pages = 0, []
     for lay in deck.pages:
         items = []
         for p in lay.items:
-            items.append(replace(p, progress_x=ends(n)))
+            end = ends(n)
+            if p.pieces:
+                done = [(a, min(b, end)) for a, b in p.pieces if a < end]
+                mark = (end - 1, end) if done[-1][1] < p.pieces[len(done) - 1][1] else None
+                items.append(replace(p, shaded=done, mark=mark))
+            else:
+                items.append(replace(p, progress_x=end))
             n += 1
         pages.append(replace(lay, items=type(lay.items)(items)))
     return replace(deck, pages=type(deck.pages)(pages))

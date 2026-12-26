@@ -702,13 +702,14 @@ New in 2.10:
   record. With the record they refuse the file by name. The same goes for a hidden % complete: they shade
   a finished bar again.
 * **The % complete can make a crowded slide's type smaller.** The number is part of the name and takes room. On the
-  operator's own pair in a two-month window the names go from 14 to about 11 points. Hide % complete gives the larger
-  type back. No list tried so far needs more slides for it.
-* **In the PowerPoint and the PDF a letter has one colour.** On the page a letter changes colour exactly where the
-  finished part ends. In the two files the letter that stands there is white or dark as a whole. So up to one point of
-  that one letter can still be hard to see. In the PowerPoint a name with letters whose width
-  LODESTAR does not know (Arabic, Chinese, an emoji) is white as a whole when it stands inside a bar with a finished
-  part.
+  operator's own pair in a two-month window the names go from 14 to about 11 points. On a crowded slide a swimlane can
+  also take one more row, or a bar can go to the next slide. No date moves, and no list tried so far needs more slides
+  for it. Hide % complete gives the larger type back.
+* **In the PowerPoint and the PDF a letter has one colour**, so the thin white line is left out where a name or a date
+  crosses it. In the PowerPoint a name with letters whose width LODESTAR does not know (Arabic, Chinese, an emoji) is
+  white as a whole when it stands inside a bar with a finished part.
+* **In the PowerPoint the number's tag is a text highlight.** A program that does not draw highlights shows the number
+  without it.
 * **A PowerPoint of several schedules that has lost its hidden record comes back as a plain list**, as before, and a
   plain list has no % complete.
 * **Not offered:** thirds of a month, hours, week numbers, a fiscal year that starts in another month.

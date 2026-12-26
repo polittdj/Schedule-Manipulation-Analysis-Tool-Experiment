@@ -239,7 +239,7 @@ _TONES = [
 
 def put_back_the_tones(patch: Callable[[Any, str, Any], None]) -> None:
     """The finished part of LODESTAR 2.5 to 2.9 in the PowerPoint and the PDF: a tone of the bar's
-    own colour, its mark in the bar's inside ink, and a text over it in that ink too. LODESTAR 2.10
+    own colour, its mark in the bar's inside ink, under a text too, which is in that ink. 2.10
     paints one look in every swimlane (R-A196-1), which moves every slide with a finished part."""
     from schedule_forensics.reports import pdf, pptx
 
@@ -259,7 +259,8 @@ def put_back_the_tones(patch: Callable[[Any, str, Any], None]) -> None:
     for module in (pptx, pdf):
         for name in ("_finished_part", "_split_bar"):
             patch(module, name, toned(module, getattr(module, name)))
-        patch(module, "over_finished", lambda line, _places, _on, _ink: list(line))
+        patch(module, "over_finished", lambda line, _places, _done, _ink: list(line))
+        patch(module, "end_mark", lambda _lay, p, _places: pptx.finished_mark(p))
         patch(module, "DONE_PART", _TONES[0])  # the legend's key
 
 

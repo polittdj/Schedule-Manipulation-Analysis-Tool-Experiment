@@ -236,6 +236,8 @@ EXPECTED: dict[str, tuple[set[str], set[str], set[str] | None]] = {
     "INS": (set(), set(), None),
     "LONG": ({"1"}, {"1"}, set()),
 }
+#: The bars whose mark is left out: a letter of their own name would stand on it (R-A196-10).
+CROSSED = {"TL": {"1"}}
 #: The inside ink a mark is filled with, by lane hue index, TYPED: black on the orange, the amber
 #: and the teal (indices 1, 4, 5), white on the other seven — with the dates at the bar.
 INK = {i: ("000000" if i in (1, 4, 5) else "FFFFFF") for i in range(10)}
@@ -752,13 +754,20 @@ def test_each_exporter_paints_one_done_mark_per_bar_done_short_of_its_end(
     ``progress_x < x1`` (never on a whole bar: TL 3 / 5, CMP 7, SSI 7195), 1 pt wide —
     ``px - 1 .. px`` within 0.01 pt, or half of a part under 2 pt (lead note: R-A196-7, WAS all of a
     part under 1 pt; no bar here has one) — inside the bar's height, in the one opposite
-    colour (white on the blue TL 1 and on the orange TL 2), right after its span. LONG's mark
+    colour (white on the orange TL 2), right after its span. LONG's mark
     stands within half a point of its bar's end: the comparison is ``<`` itself, not ``< x1 - d``.
     Seen red: none painted; the mark at ``px < x1 - 0.5`` (mutants N3 / N3p) on LONG."""
+    from reports import percent_look as look  # here: it reads blocks with this module's reader
+
     lay = FIXTURES[case]()
     _spans, marks, _checks = EXPECTED[case]
     marked = [p for p in lay.items if p.mark or (p.progress_x is not None and p.progress_x < p.x1)]
     assert {p.uid for p in marked} == marks
+    # lead note: WAS a mark on each; none under a letter now (R-A196-10): ``percent_look`` works out
+    # from the file which those are
+    crossed = [p.name for p in marked if p.uid in CROSSED.get(case, set())]
+    assert [n for page in look.left_out(_render(lay, fmt), fmt) for n in page] == crossed
+    marked = [p for p in marked if p.name not in crossed]
     if case == "LONG":  # the case's teeth: a done point within half a point of the bar's end
         (p,) = marked
         assert (p.start, p.finish, p.done_part) == ("2020-01-01", "2026-03-27", 0.999561)
@@ -781,10 +790,7 @@ def test_each_exporter_paints_one_done_mark_per_bar_done_short_of_its_end(
         assert s["fill"] == OPPOSITE  # lead note: WAS its hue's inside ink, black on three
         assert order[s["i"] - 1] == f"Done part: {p.name}"
     if case == "TL":
-        assert {s["name"]: s["fill"] for s in painted} == {
-            "Done mark: Activity 1": "FFFFFF",
-            "Done mark: Activity 2": "FFFFFF",
-        }
+        assert {s["name"]: s["fill"] for s in painted} == {"Done mark: Activity 2": "FFFFFF"}
 
 
 #: The PDF bar's own edge, TYPED: white (``1 1 1 RG``) at 0.5 pt — brief item 3's ``line _WHITE
@@ -833,7 +839,8 @@ def test_the_pdf_span_restrokes_the_bars_white_edge_on_the_bars_own_path(case: s
             assert path.endswith(" f Q") and path.removesuffix(" f Q") in _after_state(bar)
             assert _after_state(bar).count(" m ") > 1 or path[:-4] == _after_state(bar)[:-4]
             marks += 1
-    assert (spans, marks) == (len(EXPECTED[case][0]), len(EXPECTED[case][1]))
+    left_out = len(CROSSED.get(case, ()))  # lead note: R-A196-10, WAS none
+    assert (spans, marks + left_out) == (len(EXPECTED[case][0]), len(EXPECTED[case][1]))
 
 
 @pytest.mark.parametrize("fmt", FMTS)

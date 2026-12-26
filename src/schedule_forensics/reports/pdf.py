@@ -46,9 +46,10 @@ bar (:func:`~schedule_forensics.reports.pptx.inside_ink`, flags G9, G19 and G20:
 label ink, white and black, on a slide whose layout draws the dates at the bar) — the deck's inks
 exactly.
 
-**The % complete (LODESTAR 2.10).** The deck's one look: the finished part, its mark and the inks of
-a text that runs over it (:func:`~schedule_forensics.reports.pptx.over_finished`, asked with
-Helvetica-Bold's own widths), and the number as a tag, over a small rounded ground drawn here.
+**The % complete (LODESTAR 2.10).** The deck's one look: the finished part, its mark, left out where
+a letter would stand on it (:func:`~schedule_forensics.reports.pptx.end_mark`), and the inks of a
+text that runs over it (:func:`~schedule_forensics.reports.pptx.over_finished`), both asked with
+Helvetica-Bold's own widths, and the number as a tag, over a small rounded ground drawn here.
 
 **Payload.** With ``payload`` (the LODESTAR session JSON, opaque bytes owned by
 ``reports/session_payload.py``) the PDF carries it as a standard EmbeddedFile named
@@ -112,12 +113,12 @@ from schedule_forensics.reports.pptx import (
     Bit,
     Places,
     Text,
-    bar_grounds,
     caption_box,
     compare_read_me,
     cross_slide_notes,
     date_run_blocks,
-    finished_mark,
+    end_mark,
+    finished_runs,
     footer_boxes,
     hand_line,
     header_blocks,
@@ -345,7 +346,7 @@ def _line_starts(
     return [x, *(x + end * tz / 100.0 for end in ends[1:])], tz
 
 
-def _letter_places(runs: Sequence[Bit], x: float, w: float, size: float, align: str) -> Places:
+def _letter_places(runs: Sequence[Bit], size: float, x: float, w: float, align: str) -> Places:
     """Where the ink of each letter of a line stands, for :func:`~.pptx.over_finished`: one place,
     because the page is set by these widths."""
     starts, tz = _line_starts(runs, x, w, size, align)
@@ -1013,9 +1014,9 @@ def _label(
     pt, ink = lay.label_pt, inside_ink(lay, hue) if p.inside else _INK
     paras = label_bits(p, lines, runs, ink, pt)
     if p.inside:
-        on = bar_grounds(p, hue)
+        done = finished_runs(p)
         paras = [
-            over_finished(line, _letter_places(line, x, w, pt, align), on, ink) for line in paras
+            over_finished(line, _letter_places(line, pt, x, w, align), done, ink) for line in paras
         ]
     pg.paragraphs(x, y, w, h, paras, pt, align=align, glow=not p.inside, name=f"Label: {p.name}")
 
@@ -1032,13 +1033,14 @@ def _finished_part(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCom
     """A bar's FINISHED part (LODESTAR 2.5), the deck writer's twin: the SPAN ``Done part:
     <name>`` — the bar's own rounded outline in ``DONE_PART``, the same in every swimlane, its white
     edge re-stroked, clipped from the bar's drawn left end to the layout's ``progress_x`` — and,
-    where the part stops short of the bar's end, the MARK ``Done mark: <name>`` (``finished_mark``)
-    in ``DONE_OPPOSITE``. Nothing where the layout carries no ``progress_x`` (LAW 2)."""
+    where the part stops short of the bar's end and no letter stands there, the MARK ``Done mark:
+    <name>`` (``end_mark``) in ``DONE_OPPOSITE``. Nothing where the layout carries no
+    ``progress_x`` (LAW 2)."""
     px = p.progress_x
     if px is None or p.x0 is None or p.x1 is None:
         return
     y0, w = p.y - lay.bar_h / 2, p.x1 - p.x0
-    name, last = f"Done part: {p.name}", finished_mark(p)
+    name, last = f"Done part: {p.name}", end_mark(lay, p, _letter_places)
     edge = _done_edge((p.x0, px), last)
     pg.clipped((p.x0, px), p.x0, y0, w, lay.bar_h, DONE_PART, line=edge, name=name)
     name = f"Done mark: {p.name}"
@@ -1068,7 +1070,7 @@ def _split_bar(
         a, b = piece_with(pieces, run)
         pg.clipped(run, a, y0, b - a, lay.bar_h, fill, line=line, name=name)
 
-    last = finished_mark(p)
+    last = end_mark(lay, p, _letter_places)
     for n, run in enumerate(r for r in p.shaded if r[1] > r[0]):
         cut(run, DONE_PART, _done_edge(run, last), "" if n else f"Done part: {p.name}")
     if last:
@@ -1109,8 +1111,8 @@ def _dates(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hu
         ink = inside_ink(lay, hue) if inside else _INK
         line = [Bit(text, ink, inside)]
         if inside:
-            places = _letter_places(line, x, w, lay.label_pt, align)
-            line = over_finished(line, places, bar_grounds(p, hue), ink)
+            places = _letter_places(line, lay.label_pt, x, w, align)
+            line = over_finished(line, places, finished_runs(p), ink)
         name = f"{which}: {p.name}"
         pg.text_runs(x, y, w, h, line, lay.label_pt, align=align, glow=not inside, name=name)
 

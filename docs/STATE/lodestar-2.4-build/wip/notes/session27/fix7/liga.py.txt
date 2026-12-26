@@ -1,0 +1,10 @@
+from PIL import ImageFont
+f=ImageFont.truetype("/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf",2048)
+out={}
+C=[chr(c) for c in range(33,127)]
+for a in C:
+    for b in C:
+        x=f.getlength(a+b,features=["-liga","-clig"]); y=f.getlength(a+b); z=f.getlength(a+b,features=["-kern","-liga","-clig"])
+        if x!=y: out[a+b]=(round((y-x)*1000/2048),round((x-z)*1000/2048))
+print(out)
+for t in ("ffi","fft","tti","ttf","fti","ftf","tft","ttt","fff"): print(t,round((f.getlength(t)-f.getlength(t,features=["-liga","-clig"]))*1000/2048), [round((f.getlength(t[i:i+2])-f.getlength(t[i:i+2],features=["-liga","-clig"]))*1000/2048) for i in (0,1)])

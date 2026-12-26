@@ -73,7 +73,8 @@ CALIBRI BOLD (LODESTAR 2.10): WHERE A LETTER STANDS, not how much to reserve
     (:func:`calibri_bold_edges`) and what of each cell is the letter (:func:`side_air`). The
     advances and the kerning pairs are Carlito Bold's (Debian's ``fonts-crosextra-carlito``, 2048
     units an em, read through Pillow 13's HarfBuzz on 2026-12-26): it is made to Calibri's
-    advances. LibreOffice kerns these runs (measured). UNVERIFIED: whether PowerPoint does, and
+    advances. LibreOffice kerns these runs and sets pairs like "ft" and "tt" as one glyph, which
+    is narrower (measured; the pairs' table holds both). UNVERIFIED: whether PowerPoint does, and
     Calibri's own pairs; so an edge is known at two ends, kerned and not kerned. The air at each
     letter's sides is read from the outlines of the same file, and for the PDF from Liberation
     Sans Bold's, which is made to Helvetica Bold's advances.
@@ -321,7 +322,7 @@ _KERN_CALIBRI_BOLD: tuple[tuple[str, str, int], ...] = (
     ("B", ",x\u2018\u201c", -12), ("D", "JZ", -12), ("E", "Ac", -12), ("F", "Xcos", -12),
     ("L", "C", -12), ("O", "W", -12), ("P", "dq", -12), ("R", "V", -12), ("S", "A", -12),
     ("U", ",", -12), ("V", "f", -12), ("W", "GOQv", -12), ("bp", "z\u2018\u201c", -12),
-    ("k", "au", -12), ("r", "dgoqs", -12), ("t", "et", -12), ("v", "c", -12), ("G", "w", -11),
+    ("k", "au", -12), ("r", "dgoqs", -12), ("t", "e", -12), ("v", "c", -12), ("G", "w", -11),
     ("K", "Wmnpru", -11), ("P", "s", -11), ("R", "wy", -11), ("S", "v", -11), ("g", "deq", -11),
     ("r", "e", -11), ("s", "tx", -11), ("t", "dq", -11), ("v", "g", -11), ("w", "a", -11),
     ("y", "deoq", -11), ("-", "y", -10), ("B", "AZftvy", -10), ("D", "W", -10), ("E", "S", -10),
@@ -359,6 +360,9 @@ _KERN_CALIBRI_BOLD: tuple[tuple[str, str, int], ...] = (
     ("vw", "\u2019\u201d", 29), ("C", "\u2019\u201d", 30), ("y", "\u2019\u201d", 32),
     ("g", "\u2019\u201d", 34), ("r", "\u2019\u201d", 37), ("\u2018\u201c", "T", 37), ("Q", "j", 39),
     ("f", "\u2019\u201d", 44), ("Q", ",", 46), ("Q", "/", 54),
+    # two letters set as one glyph
+    ("t", "t", -37), ("f", "f", -32), ("t", "f", -30), ("f", "t", -27), ("f", "j", -18),
+    ("f", "k", -9), ("f", "bhil", -8), ("t", "i", -7),
 )
 #: The air at the left and the right of each letter in its cell, by :data:`KEYS`: Carlito Bold's.
 _CALIBRI_BOLD_AIR: tuple[tuple[int, int], ...] = (
