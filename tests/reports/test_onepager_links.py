@@ -1319,14 +1319,15 @@ def test_mutation_a_date_run_with_the_wrong_glow_is_named(
     """MUTATION (LODESTAR 2.4): a date run BESIDE its bar painted without the label's glow, or one
     INSIDE its bar painted with it — the same check names each such run by its box, and only
     those."""
-    real = pptx._Slide.text
+    # lead note: a date is painted by ``text_runs`` since LODESTAR 2.10 (WAS ``text``)
+    real = pptx._Slide.text_runs
 
     def text(self: Any, *args: Any, **kw: Any) -> None:
         if str(kw.get("name", "")).startswith(("Start date: ", "Finish date: ")):
             kw["glow"] = wrong == "inside-with"
         real(self, *args, **kw)
 
-    monkeypatch.setattr(pptx._Slide, "text", text)
+    monkeypatch.setattr(pptx._Slide, "text_runs", text)
     doc = _doc(ROUTE_ROWS)
     lay = build_layout(doc.items, TODAY, "T", links=_chain(doc))
     errors = _glow_errors(_slide(_render(lay)), lay)
@@ -1346,14 +1347,15 @@ def test_mutation_an_inside_finish_date_with_the_glow_is_named(
     """MUTATION (LODESTAR 2.4, D1c's re-check, its note N1): a FINISH date run painted with the
     label's glow wherever it stands — so the one that stands INSIDE its bar glows — is named by
     its box, and only that box, on a Timeline and on a Compare slide alike."""
-    real = pptx._Slide.text
+    # lead note: a date is painted by ``text_runs`` since LODESTAR 2.10 (WAS ``text``)
+    real = pptx._Slide.text_runs
 
     def text(self: Any, *args: Any, **kw: Any) -> None:
         if str(kw.get("name", "")).startswith("Finish date: "):
             kw["glow"] = True
         real(self, *args, **kw)
 
-    monkeypatch.setattr(pptx._Slide, "text", text)
+    monkeypatch.setattr(pptx._Slide, "text_runs", text)
     ends, cends = _both_ends_layout(), _both_ends_compare()
     for slide, data in (
         (ends, _render(ends)),
@@ -1423,8 +1425,10 @@ def test_mutation_a_glow_on_the_wrong_runs_is_caught(
     latter glows the legend, the title and the inside label's coloured delta."""
     real = pptx._run
 
-    def every(text: str, size: float, color: str, bold: bool, glow: bool = False) -> str:
-        return real(text, size, color, bold, color != "FFFFFF" if colour_rule else True)
+    def every(
+        text: str, size: float, color: str, bold: bool, glow: bool = False, ground: str = ""
+    ) -> str:
+        return real(text, size, color, bold, color != "FFFFFF" if colour_rule else True, ground)
 
     monkeypatch.setattr(pptx, "_run", every)
     assert _glow_errors(_slide(_render(linked_layout)), linked_layout) != []
