@@ -1,0 +1,94 @@
+from my import *
+import re,zipfile,io,numpy as np
+from PIL import Image
+import test_lodestar_timescale_browser as tb
+TX=re.compile(r'<p:sp>(?:(?!</p:sp>).)*?name="(?:Label|Start date|Finish date): .*?</p:sp>',re.S)
+def _zmap(data,fn):
+    zi=zipfile.ZipFile(io.BytesIO(data)); o=io.BytesIO()
+    with zipfile.ZipFile(o,"w",zipfile.ZIP_DEFLATED) as zo:
+        for n in zi.namelist():
+            d=zi.read(n)
+            if re.fullmatch(r"ppt/slides/slide\d+\.xml",n): d=fn(d.decode()).encode()
+            zo.writestr(n,d)
+    return o.getvalue()
+def mask_run(m):
+    s=m.group(0)
+    s=re.sub(r"<a:effectLst>.*?</a:effectLst>","",s)
+    def r(q):
+        t=q.group(0); tag="highlight" in t
+        t=re.sub(r"<a:highlight>.*?</a:highlight>","",t)
+        return re.sub(r'(<a:solidFill><a:srgbClr val=")\w{6}',r'\g<1>'+("00FFFF" if tag else "FF00FF"),t)
+    return re.sub(r"<a:rPr.*?</a:rPr>",r,s,flags=re.S)
+def png_pptx(data,stem,dpi):
+    f=f"out/x/{stem}.pptx"; open(f,"wb").write(data)
+    subprocess.run(["soffice","--headless","--convert-to","pdf:impress_pdf_Export","--outdir","out/x",f],check=True,capture_output=True)
+    return png_pdf(open(f"out/x/{stem}.pdf","rb").read(),stem,dpi)
+def png_pdf(data,stem,dpi):
+    f=f"out/x/{stem}.pdf"; open(f,"wb").write(data)
+    for o in os.listdir("out/x"):
+        if o.startswith(stem+"-") and o.endswith(".png"): os.remove("out/x/"+o)
+    subprocess.run(["pdftoppm","-r",str(dpi),"-png",f,f"out/x/{stem}"],check=True)
+    return [np.asarray(Image.open("out/x/"+o).convert("RGB")).astype(float) for o in sorted(os.listdir("out/x")) if o.startswith(stem+"-") and o.endswith(".png")]
+def three_pptx(deck,page,stem,dpi=250):
+    d=R[page,"pptx"](deck,marking="CUI TEST",source="t.xml")
+    return list(zip(png_pptx(d,stem+"A",dpi),png_pptx(_zmap(d,lambda s:TX.sub("",s)),stem+"B",dpi),png_pptx(_zmap(d,lambda s:TX.sub(mask_run,s)),stem+"C",dpi)))
+def three_pdf(deck,page,stem,dpi=250):
+    real=pdf_mod._Page._block; f=R[page,"pdf"]; out=[png_pdf(f(deck,marking="CUI TEST",source="t.xml"),stem+"A",dpi)]
+    def want(k): return (k.get("name") or "").startswith(("Label: ","Start date: ","Finish date: "))
+    def B(self,*a,**k):
+        if want({"name":k.get("name") or next((q for q in a if isinstance(q,str) and ": " in q),"")}): return None
+        return real(self,*a,**k)
+    def Cc(self,x,y,w,h,lines,*a,**k):
+        nm=k.get("name") or next((q for q in a if isinstance(q,str) and ": " in q),"")
+        if want({"name":nm}):
+            lines=[[pp.Bit(*r)._replace(color="00FFFF" if pp.Bit(*r).ground else "FF00FF",ground="") for r in l] for l in lines]
+            k["glow"]=False if "glow" in k else None
+            if k["glow"] is None: del k["glow"]; a=tuple(False if q is True else q for q in a)
+        return real(self,x,y,w,h,lines,*a,**k)
+    try:
+        pdf_mod._Page._block=B; out.append(png_pdf(f(deck,marking="CUI TEST",source="t.xml"),stem+"B",dpi))
+        pdf_mod._Page._block=Cc; out.append(png_pdf(f(deck,marking="CUI TEST",source="t.xml"),stem+"C",dpi))
+    finally: pdf_mod._Page._block=real
+    return list(zip(*out))
+CB=".lss-label,.lss-date,.lss-over,.lss-number-bg{visibility:hidden!important} .lss-label *,.lss-date *,.lss-over *{visibility:hidden!important}"
+CC=".lss-label,.lss-date{fill:#f0f!important;stroke:none!important;clip-path:none!important} .lss-label .lss-delta,.lss-label .lss-slack{fill:#f0f!important} .lss-item .lss-over,.lss-item .lss-number-bg{display:none!important} .lss-label .lss-number{fill:#0ff!important;stroke:none!important}"
+def big(pg,w=3200,sel="#lsSlide svg"):
+    pg.set_viewport_size({"width":3400,"height":2100})
+    pg.add_style_tag(content=f"{sel}{{position:fixed!important;left:0!important;top:0!important;width:{w}px!important;height:{w*9//16}px!important;max-width:none!important;max-height:none!important;z-index:99999;background:#fff}}")
+    pg.wait_for_timeout(250)
+def shots(pg,sel="#lsSlide svg"):
+    out=[]
+    for css in ("",CB,CC):
+        h=pg.add_style_tag(content=css or "x{}"); b=pg.locator(sel).screenshot(); h.evaluate("e=>e.remove()")
+        out.append(np.asarray(Image.open(io.BytesIO(b)).convert("RGB")).astype(float))
+    return tuple(out)
+def lum(a):
+    v=a/255; v=np.where(v<=.04045,v/12.92,((v+.055)/1.055)**2.4); return v@np.array([.2126,.7152,.0722])
+def con(a,b):
+    x,y=lum(a),lum(b); return (np.maximum(x,y)+.05)/(np.minimum(x,y)+.05)
+def comps(m):
+    ys,xs=np.nonzero(m); s=set(zip(ys.tolist(),xs.tolist())); out=[]
+    while s:
+        q=[s.pop()]; c=[q[0]]
+        while q:
+            y,x=q.pop()
+            for p in ((y+1,x),(y-1,x),(y,x+1),(y,x-1),(y+1,x+1),(y-1,x-1),(y+1,x-1),(y-1,x+1)):
+                if p in s: s.remove(p); q.append(p); c.append(p)
+        out.append(np.array(c))
+    return out
+def judge(A,B,Cx,floor=3.0,least=.6,tol=60):
+    """[(kind, x, y, w, share readable, bg)]"""
+    bad=[];n=0
+    for col,kind in (((255,0,255),"letter"),((0,255,255),"tag")):
+        core=np.abs(Cx-np.array(col)).max(2)<tol
+        for c in comps(core):
+            if len(c)<6: continue
+            n+=1; yy,xx=c[:,0],c[:,1]; 
+            if kind=="letter": k=con(A[yy,xx],B[yy,xx]); share=(k>=floor).mean()
+            else:
+                y0,y1,x0,x1=yy.min(),yy.max(),xx.min(),xx.max(); box=A[y0:y1+1,x0:x1+1]; mk=core[y0:y1+1,x0:x1+1]
+                far=np.abs(Cx[y0:y1+1,x0:x1+1]-B[y0:y1+1,x0:x1+1]).max(2)<3
+                g=np.median(box[far],axis=0) if far.any() else np.array([128.]*3)
+                k=con(A[yy,xx],g[None,:]); share=(k>=7).mean()
+            if share<least: bad.append((kind,int(xx.min()),int(yy.min()),int(xx.max()-xx.min()+1),round(float(share),2),tuple(np.median(B[yy,xx],axis=0).astype(int).tolist())))
+    return n,bad

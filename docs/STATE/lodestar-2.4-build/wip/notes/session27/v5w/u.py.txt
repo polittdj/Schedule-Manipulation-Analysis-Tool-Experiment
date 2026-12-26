@@ -1,0 +1,15 @@
+from my import *
+P=[]
+for l in C:
+    P+= [(l,"Uniform work of the phase",30,520,45,200,None),(l,"Done",30,300,100,"full",None),(l,"Short one",400,25,50,12,None)]
+from playwright.sync_api import sync_playwright
+import test_lodestar_timescale_browser as tb
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for g in (None,"White","Grey"):
+        st=tl(P,g); n=f"u-{g}"
+        d=files(st,"timeline",n); print(n,len(d.pages),[ (p.name,p.inside,p.start_inside) for p in d.pages[0].items[:3]])
+        for v in ("bright","dark","contrast","console"):
+            with tb.served(b,st,"timeline",view=v) as (pg,L):
+                pg.set_viewport_size({"width":2400,"height":1500}); pg.wait_for_timeout(200)
+                pg.locator("#lsSlide svg").screenshot(path=f"out/{n}-{v}.png")

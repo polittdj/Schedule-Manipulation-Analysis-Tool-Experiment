@@ -1288,6 +1288,28 @@ def without_grounds(bar: str) -> str:
     return bar
 
 
+#: ...and LODESTAR 2.10's pane of its own, Format ▸ Timescale, with its entry: there exactly where a
+#: slide is drawn (the colours pane is the witness), whole, by its frame and its form.
+TIMESCALE_PANE = re.compile(
+    r'<div class=ls-pane id=lsPaneTimescale role=region aria-label="Timescale">'
+    r'(?:(?!<div class=ls-pane ).)*?<form action="/onepager(?:-compare)?/timescale" method=post '
+    r"class=ls-form id=lsTimescale>(?:(?!</form>).)*</form></section></div>",
+    re.S,
+)
+TIMESCALE_ENTRY = (
+    '<a class=ls-menu-item href="#lsPaneTimescale" data-ls-pane=lsPaneTimescale>Timescale…</a>'
+)
+
+
+def without_timescale(bar: str) -> str:
+    """The menu bar with :data:`TIMESCALE_PANE` and :data:`TIMESCALE_ENTRY` taken off."""
+    drawn = "id=lsColours" in bar
+    assert bar.count(TIMESCALE_ENTRY) == drawn
+    bar, taken = TIMESCALE_PANE.subn("", bar.replace(TIMESCALE_ENTRY, ""))
+    assert taken == drawn and "imescale" not in bar, "a timescale control this does not name"
+    return bar
+
+
 #: ...and its one entry in Compare's Format menu (LODESTAR 2.8.1, "Pushed by / Why"): the whole
 #: form, off, with the words it has for a pair that can be traced and for one that cannot.
 PUSH_ENTRY = re.compile(
@@ -1306,6 +1328,52 @@ def without_push(bar: str, page: str) -> str:
     return bar
 
 
+#: ...and 2.10's other entry of the Format menu, "Hide % complete": the whole form, where the bars
+#: drawn have a percent.
+PERCENT_ENTRY = re.compile(
+    r'<form action="/onepager(?:-compare)?/percent" method=post class=ls-menu-form>'
+    r'<input type=hidden name=percent value="off"><button type=submit class=ls-menu-item>'
+    r"Hide % complete</button></form>"
+)
+
+
+def without_percent(bar: str) -> str:
+    """The menu bar with :data:`PERCENT_ENTRY` taken off; where it stands is
+    ``test_lodestar_percent.py``'s."""
+    bar, taken = PERCENT_ENTRY.subn("", bar)
+    assert taken <= 1 and "/percent" not in bar, "a % complete control this does not name"
+    return bar
+
+
+_NAMED = "The number after {} name is the file's own % complete."
+_BEFORE = "so LODESTAR cannot tell how much of the bar is done."
+#: What 2.10 says of the % complete on a page, taken back by name (new -> old): the end of the two
+#: sentences on a bar in progress that is not shaded, the help's two sentences, and the clause in
+#: "How to read this" of a schedule's Compare.
+PERCENT_WORDS = (
+    *(
+        (f"{why} {_NAMED.format(whose)}", _BEFORE)
+        for why in ("so there is no date to shade to.", "so there is nothing to shade.")
+        for whose in ("its", "each")
+    ),
+    (
+        " A bar in progress, a summary's too, has the file's own <b>% complete</b> after its name. "
+        "The two can differ: the shading ends at a date, and time in which the work stopped counts "
+        "in it. “Hide % complete” in the Format menu takes both off the slide.",
+        "",
+    ),
+    ("; a number after a name is the CURRENT schedule's own % complete", ""),
+    ("; a number after a name is the % complete of a CURRENT schedule", ""),
+)
+
+
+def without_percent_words(text: str) -> str:
+    """``text`` with :data:`PERCENT_WORDS` taken back, as written and as HTML escapes it."""
+    for new, old in PERCENT_WORDS:
+        text = text.replace(new, old).replace(new.replace("'", "&#x27;"), old)
+    return text
+
+
 def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     """The studio state split by item 12's move (class PAGE RE-HOMED): its REST — every key, and
     the MAIN region with item 12's one word taken back by name — and its CONTROLS, the side panel
@@ -1313,14 +1381,20 @@ def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]
     read with item 9's "Add another schedule", item 11's colours form and item 8's "Added by hand"
     section taken off by name, ``_without_add_control``: those three now live in the bar.) The
     bar is read with LODESTAR 2.8.1's named moves undone (:func:`without_push`,
-    :func:`without_grounds`)."""
+    :func:`without_grounds`), and 2.10's (:func:`without_timescale`, :func:`without_percent`), whose
+    words of the % complete are taken back too (lead note: :func:`without_percent_words`)."""
     out = dict(state)
     regions = out.pop("regions")
     new, old = ITEM12_MAIN
-    main = str(regions["main"])
+    main = without_percent_words(str(regions["main"]))
     assert main.count(new) <= 1 and old not in main
+    out["notices"] = [
+        {**n, "text": without_percent_words(n["text"])} if n.get("text") else n
+        for n in out["notices"]
+    ]
     rest = {**out, "regions": {"main": main.replace(new, old)}}
-    bar = without_push(str(regions["bar"]), str(state["page"]))
+    bar = without_timescale(without_push(str(regions["bar"]), str(state["page"])))
+    bar = without_percent(bar)
     return rest, {"rail": str(regions["rail"]), "bar": without_grounds(bar)}
 
 

@@ -366,7 +366,7 @@ pages: since **LODESTAR 2.8** a menu bar under the header — **File** (open, ad
 the example, restore a slide, clear, the PowerPoint / Excel / PDF exports, print, quit), **Edit**
 (undo, redo, add a task or milestone by hand and remove those, logic links), **View** (the four
 views, full screen, the DATA table, the change history and the session log), **Format** (the title,
-the date window, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on Compare "Pushed by / Why"), **Data** (Excel columns, risks;
+the date window, the timescale, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on Compare "Pushed by / Why"), **Data** (Excel columns, risks;
 on Compare the swap and driving slack) and **Help** (the tour, the Show me demonstrations, the
 keyboard shortcuts, the handling & export-control drawer) — whose entries that need input open a
 pane under the bar (Esc closes it); a side panel that holds only what is still required — the file
@@ -434,6 +434,26 @@ working day as pieces joined by a dotted line, with "Dotted: work stopped" in th
 the pieces. Excel lists, and POLARIS²'s own two One-Pager pages (which read Excel lists), have no pieces. An export of
 a selection with a split task is record format 8, which 2.8.1 refuses by name. An older export restores in the new
 order and cannot show stops: load the schedule file.
+**LODESTAR 2.10** (ADR-0583) lets you choose the rows above the swimlanes. **Format ▸ Timescale…** gives a top, a middle and a
+bottom row. Each shows years, half years, quarters, months, weeks or days, written long or short, or nothing. Years run from
+January to December, or from October to September as fiscal years (FY2027 ends September 30, 2027). Set the lists in any
+order, then press **Apply** (or Enter in a list): nothing is drawn before that, and one Apply is one step for Undo. If a choice is
+refused, the box says why and the lists keep what you chose. The Timeline and the
+Compare each keep their own rows, and the PowerPoint, the PDF and Print carry them. Nothing in the swimlanes moves. A row whose
+names have no room is written shorter or left out, and the box says so, says why, and says what fits with the rows you
+chose. A name of the top row that has no room with its year, because of the red data-date line or because the slide's edge
+cuts its half year, quarter or month short, is written without its year, beside names that have theirs; where not even that has
+room, or the red line has also taken the year from the name beside it, there is no name, and the box says why. "Back to the usual
+timeline" gives years over months again. It also writes the schedule file's own % complete after the name of every bar in
+progress, tasks and summaries (`58%`). It looks the same in every swimlane: the number is a small tag, dark on white, and the
+finished part of a bar is almost black with a thin white line where it ends, whatever colour the bar has (in the three dark views
+the other way round: almost white, with a dark line and a dark tag). A name that runs over it changes colour there;
+in the PowerPoint and the PDF the line is left out where a name or a date crosses or touches it. The number can differ from the shading, which ends at the task's Stop date and counts the
+time the work stood still; a summary has the number and no shading. **Format ▸ Hide % complete** takes the number and the
+shading off the slide, the PowerPoint and the PDF; each slide has its own switch, and a finished bar keeps its check. **The
+exported file still holds every % complete**: the PowerPoint and the PDF in their hidden record, the Excel file in its open "(restore)" sheet, the
+PowerPoint also in the alt text of each bar. Restore needs them, and anyone who has the file can read them. A slide with rows of
+its own, or with the % complete hidden, is record format 9, which 2.9.0 refuses by name.
 `lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)

@@ -1013,7 +1013,8 @@ def test_a_format_number_that_is_not_whole_is_refused_by_name_at_both_doors() ->
         "Nothing restored from x.xlsx: the record is format 2.9; this program reads formats 1, 2, "
         # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS "4, 5 and 6."
         # lead note: LODESTAR 2.9 reads format 8: WAS "4, 5, 6 and 7."
-        "4, 5, 6, 7 and 8."
+        # lead note: LODESTAR 2.10 reads format 9: WAS "4, 5, 6, 7 and 8."
+        "4, 5, 6, 7, 8 and 9."
     )
     rec = _json(excel, "timeline")
     rec[sp.ROOT]["format"] = 2.9

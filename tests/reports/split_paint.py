@@ -187,7 +187,9 @@ def problems(
                 ended = on[0]
         if left:
             out.append(f"shading: {uid} is shaded over a stop, {left}")
-        marks = [] if ended is None else [(max(ended[0], ended[1] - MARK), ended[1])]
+        # lead note: R-A196-7: never more than half of the finished run it closes, WAS the last
+        # point and the whole of a shorter run (Large_Test_File's 4198 is finished for 1.55 pt)
+        marks = [] if ended is None else [(max(sum(ended) / 2, ended[1] - MARK), ended[1])]
         if len(marks) != len(bar.mark) or any(
             abs(m[end] - n[end]) > NEAR
             for m, n in zip(marks, bar.mark, strict=False)

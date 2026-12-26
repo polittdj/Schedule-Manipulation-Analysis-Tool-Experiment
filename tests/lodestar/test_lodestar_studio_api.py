@@ -99,6 +99,9 @@ OWNED = (
     # LODESTAR 2.8.1: the swimlane backgrounds and Compare's "Pushed by / Why" switch
     "onepager_lane_grounds",
     "onepager_compare_push",
+    # LODESTAR 2.10: the rows of each slide's timeline
+    "onepager_timescale",
+    "onepager_compare_timescale",
     "unclassified",
 )
 

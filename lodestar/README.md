@@ -144,14 +144,15 @@ item is on.
 
 ### Working in the studio
 
-Every change redraws the slide at once — no page reload.
+Every change redraws the slide at once — no page reload. The date window and the timescale change when you
+press their **Apply** button.
 
 * **The menu bar** under the header (LODESTAR 2.8) holds everything that is not required to draw
   the slide: **File** (open a list or a schedule, add another schedule, load the example, restore a
   slide, clear, export PowerPoint / Excel / PDF, print, quit), **Edit** (undo, redo, add a task or
   milestone by hand and remove those, logic links, remove all links), **View** (the four views, full
   screen, the DATA table, the change history, the session log), **Format** (the title, the date
-  window, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on
+  window, the timescale, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on
   Compare "Pushed by / Why"), **Data** (Excel columns, risks; on
   Compare, swap and driving slack) and **Help** (the tour, the Show me demonstrations, the keyboard
   shortcuts, the handling & export-control notice). An entry that does not apply to the page or to
@@ -212,6 +213,101 @@ dates, data date, links, swap, undo/redo, marking and the exports — and the pa
 each one, showing the pane the form was in; a menu opens and closes by a click on its name, and a
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
+
+## What changed in 2.10.0
+
+What the operator asked for from 2026-12-22 to 26. In plain words:
+
+1. **You choose the rows above the swimlanes.** Until now they were always years over months. **Format ▸
+   Timescale…** now gives up to three rows, as in MS Project.
+   * **Top row, Middle row, Bottom row.** Each list has "Not shown", and every unit with the way it is
+     written: years `2027` or `'27`, half years `1st Half` or `H1`, quarters `Qtr 1` or `Q1`, months
+     `January`, `Jan` or `J`, weeks `Jan 3` or `1/3`, days `Mon 4` or `4`.
+   * **Years run.** "January to December (calendar years)" or "October to September (fiscal years)". A
+     fiscal year is named for the year it ends in: FY2027 ends September 30, 2027. It moves years, half
+     years and quarters. Months, weeks and days always follow the calendar. A week starts on Sunday.
+   * **Back to the usual timeline** gives you years over months again.
+   * Set the lists in any order, then press **Apply**. Nothing is drawn before that. Enter in a list does the
+     same. One Apply is one step for **Undo**.
+   * The longest unit always goes on top, whichever list you picked it in. After Apply the lists show the rows
+     as they stand.
+   * The same unit twice, or no row at all, is refused. The box says why, nothing changes on the slide, and the
+     lists keep what you chose, so that you can put one of them right.
+   * While the lists show something the slide does not, the box says "These choices are not on the slide yet."
+     They wait there while you change something else on the page. Going to the other page, or loading the page
+     again, drops them; the browser's Back can bring them back. With scripting switched off the box cannot follow the lists. It says instead: "A choice in
+     these lists is on the slide only after you press Apply."
+   * The message after Apply names the rows the slide shows, and any row that did not fit.
+2. **The Timeline and the Compare each keep their own rows**, as they keep their own date window.
+   **Clear** drops them. Swapping PRIOR and CURRENT keeps them.
+3. **Nothing in the swimlanes moves.** The new rows share the strip the two old ones had, so three rows are
+   in small type (6 points, a full lower row 5.5). Every bar, name and date stays where it was.
+4. **A row is written whole or it is not there.** Where the names of a row have no room, LODESTAR writes them
+   shorter (`Jan`, then `J`). Where the shortest has no room either, the row is left out. If no row has room,
+   the usual timeline is drawn. The box says so under the row, and how long a slide may be for it with the rows
+   you chose; the page says it too. Where only a year is missing above a row, the box says "Show Years above
+   them". A narrower **date window** makes room for finer rows.
+5. **The year is always there to read.** The top row carries it (`Q1 FY27`, `January 2027`), and a fiscal year
+   always says FY. A two-digit year is used only when every year on the slide is 2000 to 2068. Where the red
+   data-date line leaves no room for a name with its year, that one name is written without it: an `H1` between
+   `H2 FY26` and `H2 FY27` can only be the first half of FY27. The same goes for a half year, a quarter or a month
+   that the slide's edge cuts short: an `H1` just before `H2 FY25` can only be the first half of FY25.
+6. **A day's number stands where the bars end.** Every bar ends at the start of its finish day. So the bar of a
+   task that finishes on the 8th ends at the "8". A week's date stands just right of the line that starts it.
+   The first day on the slide has no name where a long one (`Mon 4`) would stand over the swimlane names. The box
+   says so.
+7. **The PowerPoint, the PDF and Print carry the same rows.** The line at the foot of each PowerPoint slide and
+   PDF page names them, for example "Timeline: fiscal years (October to September), quarters and months".
+8. **A bar in progress says its % complete.** The number stands after the name (`Review the design 58%`), on
+   tasks and on summaries, on the page, in the PowerPoint, the PDF and in print. It is the schedule file's own
+   % complete. LODESTAR works nothing out.
+   * **It looks the same in every swimlane.** The number is a small tag: bold, dark on white, the same inside a bar and
+     beside one. The finished part of a bar is one colour in every swimlane, almost black, with a thin white line where
+     it ends. So a finished task's bar is almost black as a whole. Until 2.9.0 the finished part was a shade of each
+     bar's own colour: darker in seven of the ten colours, lighter in Orange, Gold and Teal.
+   * In the Dark, High contrast and Console views it is the other way round: the finished part is almost white, the line
+     and the tag dark. Print always looks like Bright.
+   * A name or a date that runs over the finished part changes colour there, so that you can read every letter.
+   * A bar at 0 % and a finished bar have no number. A finished bar has its check. A milestone has none either.
+   * On Compare the number is the CURRENT schedule's. A REMOVED task has none.
+   * An Excel list has no % complete, and nor has a bar you added by hand, so they show no number.
+   * The legend says **% The file's own % complete**, only on a slide that shows a number. Pointing at a bar on
+     the page says it too.
+9. **The number and the shading are two different things.** The shading ends at the task's Stop date, and it
+   counts the time in which the work stood still. So the two can differ: in the Large Test File, the task with
+   Unique ID 6997 is 51 % complete, and its bar is shaded 74 % of the way. A summary has the number and no
+   shading, because the Stop date a file gives a summary is nearly always the earliest one among its tasks. It is
+   not where the summary's work stands.
+10. **You can hide the % complete.** **Format ▸ Hide % complete** takes the number, the shading and their two
+    legend entries off the slide, and off its PowerPoint and PDF. A finished bar keeps its check, and a bar whose
+    work stopped keeps its dotted line. **Show % complete** brings them back. The Timeline and the Compare each
+    have their own switch. **Undo** takes it back; **Clear** and Swap leave it as it is.
+    **The exported file still holds every % complete.** Hide changes what you see, not what the file knows. The
+    PowerPoint and the PDF keep the percents in their hidden record, the Excel file in a sheet anyone can open
+    ("Schedule (restore)"), so that **Restore a slide** can bring them back. The PowerPoint also keeps each one in
+    the alt text of its bar. Anyone who has the file can read them. So do not use Hide to keep a percent from the
+    person you send the file to.
+
+About how long a slide can be for each row:
+
+| Row | On the Timeline | On Compare |
+|---|---|---|
+| Years | `FY2027` 35 years, `FY27` 50 | `FY2027` 30 years, `FY27` 43 |
+| Half years | `1st Half` 14 years, `H1` 45 | `1st Half` 12 years, `H1` 39 |
+| Quarters | `Qtr 1` 11 years, `Q1` 21 | `Qtr 1` 9 years, `Q1` 18 |
+| Months | `January` 2 years, `Jan` 5, `J` 10 | `January` 21 months, `Jan` 4 years, `J` 9 |
+| Weeks | `Jan 3` 8 months, `1/3` 10 | `Jan 3` 7 months, `1/3` 8 |
+| Days | `Mon 4` 38 days, `4` 96 | `Mon 4` 32 days, `4` 82 |
+
+The table is for a usual chart width, with a longer unit in the row above; for days, with Months above. Long swimlane names leave the chart less
+room. A row that is on top carries its year, so it needs more, and a row under it goes no further than the top row
+does. The box gives the limit for your slide and the rows you chose.
+
+**A slide with rows of its own, or with the % complete hidden, is saved as record format 9.** **Restore a slide**
+brings both back, from a PowerPoint, an Excel file or a PDF, and says so. LODESTAR 2.9.0 and 2.8.1 refuse such a file
+by name (2.9.0: "the record is format 9; this program reads formats 1, 2, 4, 5, 6, 7 and 8"). With the usual timeline and
+the % complete shown, the record is the one 2.9.0 writes, and 2.9.0 opens it. It then draws the slide without the
+numbers. An export of an older LODESTAR shows the numbers when 2.10 restores it.
 
 ## What changed in 2.9.0
 
@@ -515,7 +611,9 @@ where a list goes (on Compare, in either slot). You choose its swimlane field fr
 and you may add up to 6 more fields to show beside each task. The slide draws those tasks with the
 start and finish dates the schedule stores — a diamond for a task the file marks as a milestone, a
 check beside a task at 100 % complete — and shades the part of a task's bar done through its Stop
-date, to whole days (the whole bar once the task is complete; a summary's bar never). A task whose work
+date, to whole days (the whole bar once the task is complete; a summary's bar never). A bar in progress, a
+summary's too, has the file's own % complete after its name. Both look the same in every swimlane ("What changed in
+2.10.0", items 8 to 10). A task whose work
 stopped is drawn in pieces ("What changed in 2.9.0", item 5). A task is known
 by its **Unique ID**, and Compare matches two schedules by it: a schedule has no header to set up.
 
@@ -576,9 +674,48 @@ CUI marking by default — switch it with the button at the top when your list i
 In the PowerPoint and the PDF the marking at the top and bottom of every slide and page is set in
 **9-point** bold type (LODESTAR 2.6; it was 6 point).
 
-## Limits of 2.9
+## Limits of 2.10
 
-New in 2.9:
+New in 2.10:
+
+* **Months do not fit a slide of more than about 10 years**, and days one of more than about three months. The box
+  and the page say so. Nothing is squeezed in without a name.
+* **A name of the top row can be missing, for one of two causes, or both.** Half years and quarters under it then have
+  no name there either.
+  * **The red data-date line:** not even the name without its year has room next to the line. With half
+    years or quarters on top this is rare. With weeks on top it happens when the data date is a Sunday, or soon after
+    one. With days on top the data date's own day never has a name.
+  * **The slide's edge:** it cuts a half year, a quarter or a month so short that not even `H1`, `Q1` or `J` has room.
+    For example, a slide of eleven years that ends in April shows only one month of the last fiscal half year. A date window
+    that starts and ends with a whole period leaves no such piece.
+  * **Both at once, rarely:** the edge leaves room for the short name, but the red line has taken the year from the
+    name beside it. Nothing would then say which year the short name belongs to, so it is left out. For example,
+    months on a slide from April 16, 2024 to November 28, 2025, with the data date on May 14, 2024: May stands
+    without its year, and April has no name.
+
+  The box and the page say so each time. A year or a week that the edge cuts can also stand without a name; for those
+  nothing is said.
+* **In the PowerPoint and the PDF the lines of the timeline stop at the swimlanes**, as before. On the page they run
+  through them.
+* **The schedule file's own fiscal year and first day of the week are not read.** You choose the fiscal year; weeks
+  start on Sunday.
+* **LODESTAR 2.5 to 2.8.0 can drop the rows without a word**, only from a 2.10 PowerPoint that has lost its hidden
+  record. With the record they refuse the file by name. The same goes for a hidden % complete, but
+  nothing shows: they draw no number, and such a deck has lost its shading.
+* **The % complete can make a crowded slide's type smaller.** The number is part of the name and takes room. On the
+  operator's own pair in a two-month window the names go from 14 to about 11 points. On a crowded slide a swimlane can
+  also take one more row, or a bar can go to the next slide. No date moves, and no list tried so far needs more slides
+  for it. Hide % complete gives the larger type back.
+* **In the PowerPoint and the PDF a letter has one colour**, so the thin white line is left out where a name or a date
+  crosses or touches it. In the PowerPoint a name with letters whose width LODESTAR does not know (Arabic, Chinese,
+  an emoji) is white as a whole when it stands inside a bar with a finished part.
+* **In the PowerPoint the number's tag is a text highlight.** In a program that does not draw highlights a number that
+  stands on the finished part cannot be seen.
+* **A PowerPoint of several schedules that has lost its hidden record comes back as a plain list**, as before, and a
+  plain list has no % complete.
+* **Not offered:** thirds of a month, hours, week numbers, a fiscal year that starts in another month.
+
+Known since 2.9:
 
 * **Work stops are read from the schedule's work records.** Two cases have not been compared with what
   MS Project itself draws: a task whose work pauses only over nights and weekends, and a task whose
@@ -601,8 +738,6 @@ New in 2.9:
   export has a stop and another has none (the two sides of Compare, or a Timeline of several
   schedules), the page says that the file "may not say where work stopped". That file does say it, and
   nothing is drawn wrong.
-* **On Compare with a date window, the page can name "this bar"** as one whose work stops could not be
-  read when only that task's PRIOR outline is in the window.
 * **A very long list takes about twice as long to draw as in 2.8.1**, because LODESTAR tries it with one
   item a row and with two. On one test computer 1,415 tasks took 11 seconds (2.8.1: 7) and 2,829 took 22
   (12). A list of 300 took under two seconds.
@@ -623,8 +758,8 @@ Known since 2.8:
   say so.
 * **On a busy Compare slide the CHANGE SUMMARY's type is small** (down to 3.2 points, as before), and with
   "Pushed by / Why" on more swimlanes reach it. The change log has every line.
-* **On Grey, the finished part of a Gold, Orange or Teal bar and a Gold PRIOR outline are paler against the
-  swimlane** than on its own tint. White is better than either.
+* **On Grey, a Gold PRIOR outline is paler against the swimlane** than on its own tint. White is better than either.
+  (Until 2.9.0 so was the finished part of a Gold, Orange or Teal bar.)
 * **In the Dark, High contrast and Console views Grey is faint**: a stronger one would hide bars.
 * **A slide of hand items alone names them as its source** ("Source: Added by hand"), even with the
   mark switched off: it has no file to name.
@@ -695,7 +830,7 @@ Known, and left for a later version:
 * **Two LODESTARs that share one temporary folder** (two computers using one network folder, say)
   must keep their clocks within 5 minutes of each other: one whose clock runs ahead can remove a
   `.mpp` copy the other is still converting.
-* **Not in 2.9:** a finish-variance column (Finish minus a date field you pick, in working days, as MS
+* **Not in 2.10:** a finish-variance column (Finish minus a date field you pick, in working days, as MS
   Project's Finish Variance). The operator asked for it on 2026-12-04 and put it off on 2026-12-05; it
   is not one of the requests of 2026-12-18, and it gets a build of its own.
 
@@ -703,4 +838,4 @@ Known, and left for a later version:
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.9.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.10.0.

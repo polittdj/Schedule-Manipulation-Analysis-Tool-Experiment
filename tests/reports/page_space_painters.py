@@ -50,6 +50,7 @@ from typing import Any
 import pytest
 
 from reports import page_space_oracle as oracle
+from schedule_forensics.reports import onepager_metrics as om
 
 # ── the data-date line ────────────────────────────────────────────────────────────────────────
 
@@ -91,14 +92,16 @@ def spans_problems(
 #: Every ``<text>`` of the slide's SVG (the argument is the SVG's selector), in document order.
 #: ``x0`` / ``x1`` are the text's advance extent in its own user space; ``box`` its bounding
 #: rectangle mapped back into the slide's coordinates (what a rotated caption needs); ``nat``
-#: the length the face gives it with the painter's squeeze lifted.
+#: the length the face gives it with the painter's squeeze lifted. lead note: but for the copies of
+#: LODESTAR 2.10 (``lss-over``, aria-hidden): the same words at the same place, cut to the finished
+#: part of their bar; ``percent_look`` judges them.
 SVG_TEXTS = r"""(sel) => {
   const svg = document.querySelector(sel);
   const inv = svg.getScreenCTM().inverse();
   const at = (x, y) => {
     const p = svg.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(inv);
   };
-  return [...svg.querySelectorAll('text')].map(t => {
+  return [...svg.querySelectorAll('text:not(.lss-over)')].map(t => {
     const k = t.getNumberOfChars(), tl = t.getAttribute('textLength');
     const a = k ? t.getStartPositionOfChar(0).x : 0, b = k ? t.getEndPositionOfChar(k - 1).x : 0;
     t.removeAttribute('textLength');
@@ -152,6 +155,7 @@ LODESTAR_ROLES: Mapping[str, str] = {
     "lss-sub": "subtitle",
     "lss-year-label": "year",
     "lss-month-label": "month",
+    "lss-tier-label": oracle.TIER_ROLE,
     "lss-sum-head": "summary-head",
     "lss-lane-name": "lane-name",
     "lss-sum-text": "summary",
@@ -293,6 +297,9 @@ EXPORT_SCALE: Mapping[str, float] = {"title": 16 / 15, "subtitle": 7.5 / 6.2}
 #: timescale's labels and the strip's head are centred in their header rows, a year label is
 #: 8 pt, and a CHANGE SUMMARY box's lines are single-spaced where the layout allows 1.25 em.
 OWN_PLACE = frozenset({"year", "month", "summary-head", "summary"})
+#: A chosen timeline row's label (LODESTAR 2.10) is centred in its row by every painter, at the
+#: row's own export size: 8 pt where the page sets 7, else the page's.
+TIER_EXPORT: Mapping[float, float] = {7.0: 8.0}
 
 
 def misplaced(
@@ -313,6 +320,9 @@ def misplaced(
         base, size = got
         scale = EXPORT_SCALE.get(b.role, 1.0)
         want = b.y1 - oracle.DESCENT * b.pt
+        if b.role == oracle.TIER_ROLE:
+            scale = TIER_EXPORT.get(b.pt, b.pt) / b.pt
+            want += oracle.BASELINE_F * b.pt * (scale - 1)
         if b.role in first:
             want = first[b.role] + b.n * oracle.LINE_PITCH * b.pt * scale
         off = base - drop * size - want
@@ -335,6 +345,235 @@ def lifted(
 
     scene_ = replace(painted.scene, texts=[up(b) for b in painted.scene.texts])
     return replace(painted, scene=scene_), [up(b) for b in furniture]
+
+
+# ── the chosen timeline rows, as each painter drew them (LODESTAR 2.10) ───────────────────────
+
+
+@dataclass(frozen=True)
+class RowInk:
+    """One chosen row as ONE painter drew it, in slide points: each label's ``(text, centre or
+    left edge, baseline, size, bold)`` — whichever of the two its unit is set by — its bands
+    ``(x0, x1, shaded)``, its strokes ``(x, y0, y1)`` and its hairline ``(x0, x1, y)``."""
+
+    unit: str
+    labels: tuple[tuple[str, float, float, float, bool], ...] = ()
+    bands: tuple[tuple[float, float, bool], ...] = ()
+    strokes: tuple[tuple[float, float, float], ...] = ()
+    rule: tuple[float, float, float] | None = None
+
+
+#: The rows of the slide's SVG (argument: the slide's selector), each as :class:`RowInk`'s parts.
+SVG_ROWS = r"""(sel) => {
+  const svg = document.querySelector(sel), n = (e, k) => Number(e.getAttribute(k));
+  const shades = [...svg.querySelectorAll('.lss-tiers > .lss-year')].map(b =>
+    [n(b, 'x'), n(b, 'x') + n(b, 'width'), b.classList.contains('is-shade'), n(b, 'y'),
+     n(b, 'y') + n(b, 'height')]);
+  return [...svg.querySelectorAll('.lss-tier')].map((g, i) => {
+    const r = g.querySelector('.lss-tier-rule');
+    return {unit: g.dataset.unit, shades: i ? [] : shades,
+      labels: [...g.querySelectorAll('.lss-tier-label')].map(t => {
+        const cs = getComputedStyle(t);
+        return [t.textContent, n(t, 'x'), n(t, 'y'), parseFloat(cs.fontSize),
+          Number(cs.fontWeight) >= 700, cs.textAnchor];
+      }),
+      strokes: [...g.querySelectorAll('.lss-tier-line')].map(l =>
+        [n(l, 'x1'), n(l, 'y1'), n(l, 'y2'), n(l, 'x2')]),
+      rule: r && [n(r, 'x1'), n(r, 'x2'), n(r, 'y1'), n(r, 'y2')]};
+  });
+}"""
+
+
+def svg_rows(got: Sequence[Mapping[str, Any]]) -> list[RowInk]:
+    """:data:`SVG_ROWS`'s answer. A stroke that is not upright, or a hairline that is not level,
+    is a painter's own fault and stops here."""
+    out = []
+    for g in got:
+        assert all(a == d for a, _b, _c, d in g["strokes"]), "a stroke is not upright"
+        assert g["rule"] is None or g["rule"][2] == g["rule"][3], "a hairline is not level"
+        anchors = {lb[5] for lb in g["labels"]}
+        assert anchors <= {"start" if g["unit"] == "weeks" else "middle"}, anchors
+        out.append(
+            RowInk(
+                g["unit"],
+                tuple((t, x, y, pt, bold) for t, x, y, pt, bold, _a in g["labels"]),
+                tuple((a, b, shaded) for a, b, shaded, _y0, _y1 in g["shades"]),
+                tuple((a, b, c) for a, b, c, _d in g["strokes"]),
+                None if g["rule"] is None else tuple(g["rule"][:3]),
+            )
+        )
+    return out
+
+
+#: What the exporters call a chosen row's shapes.
+_ROW_SHAPE = re.compile(r"Timescale (\w+) (band|label|line|rule)(?:: (.*))?")
+_EMU = 12700.0
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+_P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+
+
+def _rows(parts: Sequence[tuple[str, str, Any]]) -> list[RowInk]:
+    """The rows out of ``(unit, what, value)``, from the top one down by where their labels are
+    (a row with none last: it is wrong in any order)."""
+    height = {u: 1e9 for u, _w, _v in parts}
+    height |= {u: v[2] for u, w, v in reversed(parts) if w == "label"}
+    units = sorted(height, key=height.__getitem__)
+    out = []
+    for unit in units:
+        mine = [(w, v) for u, w, v in parts if u == unit]
+        rules = [v for w, v in mine if w == "rule"]
+        assert len(rules) <= 1, f"{unit}: {len(rules)} hairlines"
+        out.append(
+            RowInk(
+                unit,
+                tuple(v for w, v in mine if w == "label"),
+                tuple(v for w, v in mine if w == "band"),
+                tuple(v for w, v in mine if w == "line"),
+                rules[0] if rules else None,
+            )
+        )
+    return out
+
+
+def pptx_rows(slide: ET.Element, shaded: str) -> list[RowInk]:
+    """The rows of ONE slide's XML, read from its shapes' own names, boxes and runs. ``shaded``:
+    the fill of a shaded band."""
+    parts: list[tuple[str, str, Any]] = []
+    for sp in slide.iter():
+        if sp.tag not in (f"{_P}sp", f"{_P}cxnSp"):
+            continue
+        name = next(e.get("name", "") for e in sp.iter(f"{_P}cNvPr"))
+        found = _ROW_SHAPE.fullmatch(name)
+        if found is None:
+            continue
+        unit, what = found.group(1), found.group(2)
+        off, ext = next(sp.iter(f"{_A}off")), next(sp.iter(f"{_A}ext"))
+        x, y = int(off.get("x", "0")) / _EMU, int(off.get("y", "0")) / _EMU
+        w, h = int(ext.get("cx", "0")) / _EMU, int(ext.get("cy", "0")) / _EMU
+        if what == "band":
+            fill = next(sp.iter(f"{_A}srgbClr")).get("val")
+            parts.append((unit, what, (x, x + w, fill == shaded)))
+        elif what == "line":
+            parts.append((unit, what, (x, y, y + h)))
+        elif what == "rule":
+            parts.append((unit, what, (x, x + w, y)))
+        else:
+            (text,) = [t.text or "" for t in sp.iter(f"{_A}t")]
+            assert text == found.group(3), (name, text)
+            run, align = next(sp.iter(f"{_A}rPr")), next(sp.iter(f"{_A}pPr")).get("algn")
+            pt = int(run.get("sz", "0")) / 100
+            at = {"ctr": x + w / 2, "l": x}[str(align)]
+            base = y + h / 2 + oracle.BASELINE_F * pt
+            parts.append((unit, what, (text, at, base, pt, run.get("b") == "1")))
+    return _rows(parts)
+
+
+_PDF_NUM = r"(-?[\d.]+)"
+_PDF_BAND = re.compile(rf"{_PDF_NUM} {_PDF_NUM} {_PDF_NUM} {_PDF_NUM} re")
+_PDF_STROKE = re.compile(rf"{_PDF_NUM} {_PDF_NUM} m {_PDF_NUM} {_PDF_NUM} l S")
+_PDF_TEXT = re.compile(
+    rf"BT 100 Tz 1 0 0 1 {_PDF_NUM} {_PDF_NUM} Tm [\d. ]+ rg /(F[12]) {_PDF_NUM} Tf "
+    r"\((.*?)\) Tj ET"
+)
+
+
+def pdf_rows(content: str, shaded: str, page_h: float = 540.0) -> list[RowInk]:
+    """The rows of ONE page's content stream, read from its marks (``% Timescale …``) and the
+    operators under each. A label that had to be squeezed (``Tz`` not 100) is not read at all, and
+    is then missing by name. ``shaded``: the fill operands of a shaded band."""
+    parts: list[tuple[str, str, Any]] = []
+    for chunk in re.split(r"^% ", content, flags=re.M)[1:]:
+        name, _nl, ops = chunk.partition("\n")
+        found = _ROW_SHAPE.fullmatch(name)
+        if found is None:
+            continue
+        unit, what = found.group(1), found.group(2)
+        if what == "band":
+            m = _PDF_BAND.search(ops)
+            assert m is not None, chunk
+            x, _y, w, _h = (float(v) for v in m.groups())
+            parts.append((unit, what, (x, x + w, f"{shaded} rg" in ops)))
+        elif what in ("line", "rule"):
+            m = _PDF_STROKE.search(ops)
+            assert m is not None, chunk
+            xa, ya, xb, yb = (float(v) for v in m.groups())
+            if what == "line":
+                assert xa == xb, chunk
+                parts.append((unit, what, (xa, page_h - ya, page_h - yb)))
+            else:
+                assert ya == yb, chunk
+                parts.append((unit, what, (xa, xb, page_h - ya)))
+        else:
+            m = _PDF_TEXT.search(ops)
+            if m is None:
+                continue
+            left, base, pt = float(m.group(1)), page_h - float(m.group(2)), float(m.group(4))
+            text, bold = m.group(5).replace("\\", ""), m.group(3) == "F2"
+            width = om.text_width(text, pt, om.HELVETICA_BOLD if bold else om.HELVETICA)
+            at = left if unit == "weeks" else left + width / 2
+            parts.append((unit, what, (text, at, base, pt, bold)))
+    return _rows(parts)
+
+
+def rows_problems(painted: Sequence[RowInk], layout: Any, *, export: bool) -> list[str]:
+    """What is wrong with the rows a painter drew, against the layout's own ``tiers``: ``[]``
+    when every row is there, in order, with every label, band, stroke and hairline where the
+    layout put it and nothing more. ``export``: the row's export size, and its baseline then."""
+    get = oracle._get
+    tiers = list(get(layout, "tiers") or ())
+    out: list[str] = []
+    want_units = [str(get(t, "unit")) for t in tiers]
+    got_units = [r.unit for r in painted]
+    if got_units != want_units:
+        out.append(f"the rows drawn are {got_units}, the layout has {want_units}")
+    by_unit = {r.unit: r for r in painted}
+    for i, t in enumerate(tiers):
+        unit = str(get(t, "unit"))
+        row = by_unit.get(unit)
+        if row is None:
+            out.append(f"the {unit} row is missing")
+            continue
+        page_pt = float(get(t, "pt"))
+        pt = float(get(t, "export_pt")) if export else page_pt
+        base = float(get(t, "base")) + oracle.BASELINE_F * (pt - page_pt)
+        bands = list(get(t, "bands"))
+        want = [
+            (str(get(b, "label")), float(get(b, "label_x")), base, pt, bool(get(t, "bold")))
+            for b in bands
+            if get(b, "label_x") is not None
+        ]
+        out += _unlike(f"{unit} label", row.labels, want, 0.1)
+        shades = [
+            (float(get(b, "x0")), float(get(b, "x1")), bool(get(b, "shade")))
+            for b in (bands if i == 0 else ())
+        ]
+        out += _unlike(f"{unit} band", row.bands, shades, 0.02)
+        strokes = [tuple(float(v) for v in s) for s in get(t, "lines")]
+        out += _unlike(f"{unit} line", row.strokes, strokes, 0.02)
+        rule = get(t, "rule")
+        out += _unlike(
+            f"{unit} rule",
+            [] if row.rule is None else [row.rule],
+            [] if rule is None else [tuple(float(v) for v in rule)],
+            0.02,
+        )
+    return out
+
+
+def _unlike(what: str, got: Sequence[Any], want: Sequence[Any], tol: float) -> list[str]:
+    def same(a: Any, b: Any) -> bool:
+        if isinstance(a, float) and isinstance(b, float):
+            return abs(a - b) <= tol
+        return bool(a == b)
+
+    out = []
+    if len(got) != len(want):
+        out.append(f"{what}: {len(got)} drawn, the layout has {len(want)}")
+    for g, w in zip(got, want, strict=False):
+        if len(g) != len(w) or not all(same(a, b) for a, b in zip(g, w, strict=True)):
+            out.append(f"{what}: drawn {g}, the layout has {w}")
+            break
+    return out
 
 
 def judged(painted: Painted, expect: oracle.Expect | None = None) -> list[oracle.Fault]:
@@ -508,12 +747,18 @@ def _lined(words: Sequence[Word], face: Face) -> list[Word]:
     """``words`` line by line, each line left to right. A line is the words whose baselines
     agree to an eighth of an em — clustered, not rounded: a word that carries a glyph of
     another face (a real minus from the PDF's Symbol) is boxed a few hundredths of a point
-    off its neighbours, and a rounded baseline would file it under another line."""
+    off its neighbours, and a rounded baseline would file it under another line. lead note: a word
+    on the VERY baseline of the one before it stays with it whatever its size (LODESTAR 2.10: a %
+    complete is set smaller than its name; with a CHANGE SUMMARY line 0.64 pt higher, its own
+    eighth of an em cut the line in two)."""
     out: list[Word] = []
     row: list[Word] = []
     for w in sorted(words, key=lambda w: w.baseline(face)):
-        if row and w.baseline(face) - row[0].baseline(face) > 0.12 * min(
-            w.size(face), row[0].size(face)
+        near = 0.12 * min(w.size(face), row[0].size(face)) if row else 0.0
+        if (
+            row
+            and w.baseline(face) - row[0].baseline(face) > near
+            and w.baseline(face) - row[-1].baseline(face) > 0.05
         ):
             out += sorted(row, key=lambda w: w.x0)
             row = []
@@ -594,9 +839,11 @@ def pdf_scene(
     # key's 10-pt cell) — a glyph of the legend, not a text of the model, and not the exporter's
     # furniture: its cell claims exactly ONE unused "DS" (A178's R-46, the PDF twin of R-23's
     # ``lss-legend-ds``), so the judge does not read the key's own symbol as a word lying on it.
-    # A cell with none, or with two, is named.
+    # A cell with none, or with two, is named. Since LODESTAR 2.10 the % complete's key is a "%".
+    letters = {"slack": ("DS", "driving-slack"), "percent": ("%", "% complete")}
     for e in getattr(layout, "legend", None) or ():
-        if getattr(e, "kind", "") != "slack":
+        key, said = letters.get(getattr(e, "kind", ""), ("", ""))
+        if not key:
             continue
         x, y = float(e.x), float(e.y)
         pt = float(getattr(layout, "legend_pt", 6.5))
@@ -604,13 +851,13 @@ def pdf_scene(
             k
             for k, w in enumerate(lined)
             if k not in used
-            and _fold(w.text) == "DS"
+            and _fold(w.text) == key
             and x - 1.0 <= w.x0
             and w.x1 <= x + oracle.LEGEND_SYM_W + 1.0
             and abs(w.baseline(face) - y) <= pt
         ]
         if len(cell) != 1:
-            problems.append(f"the driving-slack key's cell holds {len(cell)} 'DS', not 1")
+            problems.append(f"the {said} key's cell holds {len(cell)} {key!r}, not 1")
         used.update(cell[:1])
     rest = [w for k, w in enumerate(lined) if k not in used]
     return Painted(replace(sc, texts=measured), [], [], problems, placed), rest

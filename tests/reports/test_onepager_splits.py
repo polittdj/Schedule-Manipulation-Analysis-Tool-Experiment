@@ -462,7 +462,9 @@ def test_a_window_wholly_inside_a_stop_shows_the_dotted_line_the_name_and_both_d
     lay, p = _one(_item("Install the pumps", LONG, part=0.4, percent=40), window)
     assert p.pieces == [] and p.shaded == [] and p.mark is None and p.progress is None
     assert (p.x0, p.x1) == (lay.x0, lay.x1) and p.uid == "1" and p.key == "u1"
-    assert [p.start_label, p.label, p.finish_label] == ["1/6/25", "Install the pumps", "9/12/25"]
+    # lead note: LODESTAR 2.10 writes the task's 40 % after its name
+    named = "Install the pumps 40%"
+    assert [p.start_label, p.label, p.finish_label] == ["1/6/25", named, "9/12/25"]
     assert not (p.start_inside or p.finish_inside or p.inside or p.lines)
     assert lay.x0 < p.start_x < p.label_x < p.finish_x < lay.x1
     assert len(p.dots) == 2 and p.dots[0][0] > p.start_x and p.dots[-1][1] < p.finish_x
@@ -584,10 +586,12 @@ def test_a_stop_inside_one_date_resumes_the_day_after_and_no_start_date_heads_th
 
     lay, p = drawn(resumed)
     assert p.x0 == lay.x0 and p.pieces is None and not p.dots
-    assert (" ".join(p.lines) or p.label) == f"{item.name} (8/5/26 \u2013 8/17/26)"
+    # lead note: LODESTAR 2.10 writes the file's % complete after the name, before the dates
+    named = f"{item.name} {_raw(name)['187']['percent']}%"
+    assert (" ".join(p.lines) or p.label) == f"{named} (8/5/26 \u2013 8/17/26)"
     assert p.start_label == p.finish_label == "" and not p.inside
     lay, p = drawn(resumed + dt.timedelta(days=1))
-    assert p.x0 == lay.x0 and p.label == item.name
+    assert p.x0 == lay.x0 and p.label == named
     assert (p.start_label, p.finish_label) == ("8/5/26", "8/17/26") and p.start_inside
 
 

@@ -4,21 +4,25 @@ Plan A190's premise P5 fell: the page painted six ``--viz-N`` hues (``PAL = [3, 
 where the PowerPoint and the PDF paint ten (``reports.pptx.LANE_PALETTE``) — only colour 0 was of
 the same family. The operator chose "the screen matches the export". So ``lodestar_tokens.css``
 carries ten ``--lane-N`` tokens per view, ``N = colour + 1``, with ``-contrast`` (the ink of a text
-set inside the bar) and ``-done`` (the finished part), and ``lodestar_slide.js`` paints colour
-``c`` as ``--lane-{c % 10 + 1}``.
+set inside the bar), and ``lodestar_slide.js`` paints colour ``c`` as ``--lane-{c % 10 + 1}``.
 
 The rules, recomputed here from the sheet and the exporters' palette (the arithmetic — WCAG 2's
-relative luminance and ratio, G19's three inks, THE TONE RULE — is the bar-ink module's, typed
-from WCAG 2 there, never imported from the product):
+relative luminance and ratio, G19's three inks — is the bar-ink module's, typed from WCAG 2 there,
+never imported from the product):
 
-* **Bright and print** carry ``LANE_PALETTE`` EXACTLY, and ``-done`` is ``LANE_TONE`` exactly.
+* **Bright and print** carry ``LANE_PALETTE`` EXACTLY.
 * **Dark, High contrast and Console** carry a LIGHTER SHADE of the same hue (P6: three export
   hues fall under 3:1 on the dark ground): the hue mixed toward white by the least whole percent
   ``k`` (``0`` where the hue already does) that reaches 3:1 against the view's slide ground, its
   16 % lane band and its void, with an inside ink of 4.5:1 — per channel
   ``(c * (100 - k) + 255 * k + 50) // 100``.
 * Every view: ``-contrast`` is the highest-contrast of G19's three inks and reaches 4.5:1 on the
-  bar AND on its done tone; ``-done`` is THE TONE RULE; the done mark is seen at 3:1 against both.
+  bar.
+* **The finished part is ONE colour a view** (LODESTAR 2.10, R-A196-1: the operator wants the %
+  complete "uniformly shown the same way in all swimlanes in the same color"): ``--done-part``, a
+  neutral, and ``--done-opposite``, the mark at its end, the letters over it and the ground of the
+  number. The two are 4.5:1 and more from each other; the part is 2.5:1 from every bar, the opposite
+  3:1; in Bright and print they are the exports' own two.
 
 Each check names any view and colour that breaks it; the ``test_mutation_*`` twins break the
 sheet in memory and see the same check go red by name.
@@ -32,11 +36,10 @@ from collections.abc import Mapping, Sequence
 import pytest
 
 from schedule_forensics.reports import pdf, pptx
-from schedule_forensics.reports.pptx import LANE_PALETTE, LANE_TONE
+from schedule_forensics.reports.pptx import LANE_PALETTE
 from web.test_onepager_bar_ink import (
     AA,
     MARK,
-    SEPARATION,
     STATIC,
     Colour,
     _colour,
@@ -44,7 +47,6 @@ from web.test_onepager_bar_ink import (
     _over,
     _value,
     candidates,
-    done_tone,
     lodestar_views,
     ratio,
 )
@@ -66,6 +68,11 @@ GRAPHIC = 3.0
 #: name block's is 28 % (was 16 %). TYPED here: ``test_the_band_strengths…`` holds the exports and
 #: the sheet to them.
 BAND, NAME_BLOCK = 0.16, 0.28
+#: The finished part is told apart from every bar by this at least. lead note: WAS 1.05:1, all that
+#: a shade of the bar's own colour could keep (``SEPARATION`` in the bar-ink module).
+APART = 2.5
+#: The one look on paper, typed from R-A196-1: the finished part and its opposite.
+ON_PAPER = ("#1A1A1A", "#FFFFFF")
 
 
 def _views(css: str | None = None) -> dict[str, list[dict[str, str]]]:
@@ -98,39 +105,72 @@ def _best_ink(view: str, chain: Sequence[Mapping[str, str]], hue: Colour) -> flo
 
 def lanes(
     views: Mapping[str, Sequence[Mapping[str, str]]],
-) -> list[tuple[str, int, Colour, Colour, Colour]]:
-    """``(view, N, hue, inside ink, done tone)`` for the ten lanes of every view."""
-    out = []
-    for view, chain in views.items():
-        for n in range(1, 11):
-            out.append(
-                (
-                    view,
-                    n,
-                    _colour(_value(f"--lane-{n}", chain)),
-                    _colour(_value(f"--lane-{n}-contrast", chain)),
-                    _colour(_value(f"--lane-{n}-done", chain)),
-                )
-            )
-    return out
+) -> list[tuple[str, int, Colour, Colour]]:
+    """``(view, N, hue, inside ink)`` for the ten lanes of every view."""
+    return [
+        (
+            view,
+            n,
+            _colour(_value(f"--lane-{n}", chain)),
+            _colour(_value(f"--lane-{n}-contrast", chain)),
+        )
+        for view, chain in views.items()
+        for n in range(1, 11)
+    ]
 
 
 def not_the_export(views: Mapping[str, Sequence[Mapping[str, str]]]) -> set[str]:
-    """Bright and print: the ``view-N`` whose hue is not ``LANE_PALETTE[N - 1]`` exactly, or whose
-    done tone is not ``LANE_TONE[N - 1]``."""
+    """Bright and print: the ``view-N`` whose hue is not ``LANE_PALETTE[N - 1]`` exactly."""
     return {
         f"{view}-{n}"
-        for view, n, hue, _ink, tone in lanes(views)
-        if view in EXACT
-        and (_hex(hue) != "#" + LANE_PALETTE[n - 1] or _hex(tone) != "#" + LANE_TONE[n - 1])
+        for view, n, hue, _ink in lanes(views)
+        if view in EXACT and _hex(hue) != "#" + LANE_PALETTE[n - 1]
     }
+
+
+def done_look(chain: Sequence[Mapping[str, str]]) -> tuple[str, str]:
+    """A view's finished part and its opposite, each as WRITTEN in the block that decides it."""
+    part, opposite = (
+        next(b[token] for b in chain if token in b) for token in ("--done-part", "--done-opposite")
+    )
+    return part, opposite
+
+
+def bad_looks(views: Mapping[str, Sequence[Mapping[str, str]]]) -> dict[str, str]:
+    """What is wrong with the finished part's one look, by view, or by ``view-N`` where a
+    swimlane's colour is what it fails against."""
+    out: dict[str, str] = {}
+    for view, chain in views.items():
+        written = done_look(chain)
+        if not all(re.fullmatch(r"#[0-9A-F]{6}", w) for w in written):
+            out[view] = f"not two literal colours: {written}"
+            continue
+        part, opposite = map(_colour, written)
+        light = ratio(part, (0.0, 0.0, 0.0, 1.0)) > ratio(part, (255.0, 255.0, 255.0, 1.0))
+        if view in EXACT and written != ON_PAPER:
+            out[view] = f"{written} is not what the exports paint"
+        elif max(part[:3]) - min(part[:3]) > 12:
+            out[view] = f"{written[0]} is no neutral: it reads as a swimlane's colour"
+        elif (view in DARK) != light:
+            out[view] = f"{written[0]} is {'light' if light else 'dark'} in this view"
+        elif ratio(opposite, part) < AA:
+            out[view] = f"a letter over the part has {ratio(opposite, part):.2f}:1"
+    for view, n, hue, _ink in lanes(views):
+        if view in out:
+            continue
+        part, opposite = map(_colour, done_look(views[view]))
+        if ratio(part, hue) < APART:
+            out[f"{view}-{n}"] = f"the part is {ratio(part, hue):.2f}:1 from its bar"
+        elif ratio(opposite, hue) < MARK:
+            out[f"{view}-{n}"] = f"the mark is {ratio(opposite, hue):.2f}:1 from its bar"
+    return out
 
 
 def not_the_shade(views: Mapping[str, Sequence[Mapping[str, str]]]) -> set[str]:
     """The dark views: the ``view-N`` whose hue is not ``LANE_PALETTE[N - 1]`` mixed toward white
     by the LEAST whole percent that reaches 3:1 on every ground and 4.5:1 inside."""
     out = set()
-    for view, n, hue, _ink, _tone in lanes(views):
+    for view, n, hue, _ink in lanes(views):
         if view not in DARK:
             continue
         chain = views[view]
@@ -149,55 +189,57 @@ def unseen_bars(views: Mapping[str, Sequence[Mapping[str, str]]]) -> dict[str, f
     """The dark views' ``view-N`` whose bar is under 3:1 against a ground it is drawn on."""
     found = {
         f"{view}-{n}": _grounds(views[view], hue)
-        for view, n, hue, _ink, _tone in lanes(views)
+        for view, n, hue, _ink in lanes(views)
         if view in DARK
     }
     return {k: r for k, r in found.items() if r < GRAPHIC}
 
 
 def bad_inks(views: Mapping[str, Sequence[Mapping[str, str]]]) -> dict[str, str]:
-    """The ``view-N`` whose inside ink is not G19's highest of three, or under 4.5:1 on its bar or
-    its done tone, or whose done tone is not THE TONE RULE, or whose done mark is under 3:1, or
-    whose tone is not told apart from its bar — with what is wrong."""
+    """The ``view-N`` whose inside ink is not G19's highest of three, or under 4.5:1 on its bar —
+    with what is wrong. lead note: it asked the same of the bar's finished tone, and THE TONE RULE;
+    over the finished part a letter takes the opposite now (:func:`bad_looks`)."""
     out: dict[str, str] = {}
-    for view, n, hue, ink, tone in lanes(views):
-        pair, chain = f"{view}-{n}", views[view]
-        best = _best_ink(view, chain, hue)
+    for view, n, hue, ink in lanes(views):
+        best = _best_ink(view, views[view], hue)
         if abs(ratio(ink, hue) - best) > 1e-9:
-            out[pair] = f"ink {ratio(ink, hue):.2f}:1, not the best {best:.2f}"
+            out[f"{view}-{n}"] = f"ink {ratio(ink, hue):.2f}:1, not the best {best:.2f}"
         elif best < AA:
-            out[pair] = f"no ink reaches 4.5:1 ({best:.2f})"
-        elif _hex(tone) != _hex(done_tone(hue, ink)):
-            out[pair] = f"done {_hex(tone)} is not the rule's {_hex(done_tone(hue, ink))}"
-        elif ratio(ink, tone) < AA:
-            out[pair] = f"ink on done {ratio(ink, tone):.2f}:1"
-        elif min(ratio(ink, hue), ratio(ink, tone)) < MARK:
-            out[pair] = "done mark under 3:1"
-        elif ratio(hue, tone) < SEPARATION:
-            out[pair] = f"done tone {ratio(hue, tone):.3f}:1 from its bar"
+            out[f"{view}-{n}"] = f"no ink reaches 4.5:1 ({best:.2f})"
     return out
 
 
 # ── the tests ─────────────────────────────────────────────────────────────────────────────────
 
 
-def test_every_view_carries_ten_lane_colours_with_their_inks_and_tones() -> None:
-    """Five views (four and print) by ten colours, each ``--lane-N`` / ``-contrast`` / ``-done``
-    a colour this module reads; every hue and tone WRITTEN as a literal ``#RRGGBB`` in the
-    block that decides it (the exports' values carry without a browser)."""
+# lead note: RENAMED (LODESTAR 2.10). Was: ..._with_their_inks_and_tones, each hue's own ``-done``
+# among them; the finished part is one colour a view and ``bad_looks`` holds how it is written.
+def test_every_view_carries_ten_lane_colours_with_their_inks() -> None:
+    """Five views (four and print) by ten colours, each ``--lane-N`` / ``-contrast`` a colour this
+    module reads; every hue WRITTEN as a literal ``#RRGGBB`` in the block that decides it (the
+    exports' values carry without a browser)."""
     views = _views()
     assert len(lanes(views)) == 50
     for view, chain in views.items():
         for n in range(1, 11):
-            for token in (f"--lane-{n}", f"--lane-{n}-done"):
-                written = next(b[token] for b in chain if token in b)
-                assert re.fullmatch(r"#[0-9A-F]{6}", written), (view, token, written)
+            written = next(b[f"--lane-{n}"] for b in chain if f"--lane-{n}" in b)
+            assert re.fullmatch(r"#[0-9A-F]{6}", written), (view, n, written)
 
 
 def test_bright_and_print_paint_the_exporters_palette_exactly() -> None:
-    """P5's remedy: in Bright and print colour ``c`` is ``LANE_PALETTE[c]`` and its finished
-    part ``LANE_TONE[c]`` — what the PowerPoint and the PDF paint."""
+    """P5's remedy: in Bright and print colour ``c`` is ``LANE_PALETTE[c]``, what the PowerPoint and
+    the PDF paint."""
     assert not_the_export(_views()) == set()
+
+
+def test_the_finished_part_is_one_colour_in_every_swimlane_of_every_view() -> None:
+    """R-A196-1, in the four views and in print, against all ten swimlane colours; and the exports'
+    two constants are the typed ones, one pair for both writers."""
+    assert bad_looks(_views()) == {}
+    assert ("#" + pptx.DONE_PART, "#" + pptx.DONE_OPPOSITE) == ON_PAPER
+    assert (pdf.DONE_PART, pdf.DONE_OPPOSITE) == (pptx.DONE_PART, pptx.DONE_OPPOSITE)
+    for view, chain in _views().items():  # decided in the view's own block, never inherited
+        assert {"--done-part", "--done-opposite"} <= set(chain[0]), view
 
 
 def test_the_dark_views_paint_the_least_lighter_shade_that_is_seen() -> None:
@@ -209,14 +251,14 @@ def test_the_dark_views_paint_the_least_lighter_shade_that_is_seen() -> None:
     assert unseen_bars(views) == {}
     lightened = {
         f"{view}-{n}"
-        for view, n, hue, _i, _t in lanes(views)
+        for view, n, hue, _i in lanes(views)
         if view in DARK and _hex(hue) != "#" + LANE_PALETTE[n - 1]
     }
     # the lead's measurement (P6): 2E5C9A, 7B3F9E and A0334F fall under 3:1 on the dark ground
     assert {"lodestar:dark-1", "lodestar:dark-4", "lodestar:dark-7"} <= lightened
 
 
-def test_every_text_inside_a_bar_and_every_done_part_keeps_the_rules() -> None:
+def test_every_text_inside_a_bar_keeps_the_rule() -> None:
     assert bad_inks(_views()) == {}
 
 
@@ -268,7 +310,7 @@ def test_in_bright_and_print_every_bar_is_seen_against_its_outline() -> None:
     views = _views()
     seen = {
         f"{view}-{n}": ratio(hue, _colour(_value("--bg-panel", views[view])))
-        for view, n, hue, _i, _t in lanes(views)
+        for view, n, hue, _i in lanes(views)
         if view in EXACT
     }
     assert min(seen.values()) >= GRAPHIC and len(seen) == 20, seen
@@ -294,7 +336,7 @@ def unseen_on_grey(views: Mapping[str, Sequence[Mapping[str, str]]]) -> set[str]
     """The ``view-N`` whose bar is under 3:1 on its view's Grey."""
     return {
         f"{view}-{n}"
-        for view, n, hue, _i, _t in lanes(views)
+        for view, n, hue, _i in lanes(views)
         if ratio(hue, grey_ground(views[view])) < GRAPHIC
     }
 
@@ -374,12 +416,43 @@ def test_mutation_a_shade_lighter_than_it_need_be_is_named() -> None:
     ("block", "token", "value", "named"),
     [
         ('[data-theme="console"]', "--lane-2-contrast", "#FFFFFF", "lodestar:console-2"),
-        ('[data-theme="contrast"]', "--lane-9-done", "#4A6FA5", "lodestar:contrast-9"),
         ("@media print {", "--lane-5-contrast", "#FFFFFF", "lodestar:print-5"),
     ],
 )
-def test_mutation_an_ink_or_tone_off_the_rule_is_named(
+def test_mutation_an_ink_off_the_rule_is_named(
     block: str, token: str, value: str, named: str
 ) -> None:
     css = CSS.read_text(encoding="utf-8")
     assert set(bad_inks(_views(_replaced(css, block, token, value)))) == {named}
+
+
+ROOT = ":root {\n  /* ---- Base ramp"
+
+
+@pytest.mark.parametrize(
+    ("block", "token", "value", "named"),
+    [
+        # another colour than the exports'; a colour in place of a neutral; dark in a dark view
+        ('[data-theme="bright"]', "--done-part", "#1C2330", {"lodestar:bright"}),
+        ("@media print {", "--done-opposite", "#FDFDFD", {"lodestar:print"}),
+        ('[data-theme="console"]', "--done-part", "#CDEDF3", {"lodestar:console"}),
+        (ROOT, "--done-part", "#1A1A1A", {"lodestar:dark"}),
+        # one that points at another token, so the exports could not carry it
+        ('[data-theme="contrast"]', "--done-part", "var(--lane-1)", {"lodestar:contrast"}),
+        # a letter over the part, and the mark, that cannot be read against it
+        (ROOT, "--done-opposite", "#9AA3AF", {"lodestar:dark"}),
+        # near to the one lightest bar, Gold; and a mark near to every darker one
+        (ROOT, "--done-part", "#D8DADF", {"lodestar:dark-5"}),
+        (
+            '[data-theme="contrast"]',
+            "--done-opposite",
+            "#3A3A3A",
+            {f"lodestar:contrast-{n}" for n in (1, 2, 3, 4, 6, 7, 8, 9, 10)},
+        ),
+    ],
+)
+def test_mutation_a_finished_part_off_the_one_look_is_named(
+    block: str, token: str, value: str, named: set[str]
+) -> None:
+    css = CSS.read_text(encoding="utf-8")
+    assert set(bad_looks(_views(_replaced(css, block, token, value)))) == named

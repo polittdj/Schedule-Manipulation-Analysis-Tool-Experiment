@@ -1,0 +1,198 @@
+"""The prover's OWN reading of R-A196-1 to 3, laid over a tree in memory: the positive control of the proof (it must come out EQUAL with only the allowed differences), and the ground the faults are planted in. Not the builder's code."""
+import dataclasses, faces
+DONE, MARK = "1A1A1A", "FFFFFF"
+FAULTS = {"bar-longer": "a bar 0.1 pt longer", "day-too-far": "a finished part one day too far", "tone-left": "one finished part left in its old tone", "number-lost": "one % complete lost", "number-elsewhere": "a % complete on another bar", "letter-lost": "a name's last letter lost",
+          "marking-paler": "the marking a shade paler", "not-a-tag": "a % complete that is not a tag", "date-black": "a start date left black on the finished part", "layout-key": "a layout key changed", "name-weight": "a name in another weight", "group": "a logic link's group moved with its shapes left alone", "order": "two shapes change places",
+          "quiet-slide": "a slide with nothing finished gets another line colour", "record": "the record changed", "xlsx": "the Excel file changed", "mark-dark": "the end mark in the finished part's colour", "tag-small": "a tag at half size", "legend-word": "a legend word changed",
+          "page-tone": "one finished part of the page in its old tone, in one dark view", "page-number": "the page writes no % complete on one bar", "page-letter": "the page loses a name's last letter", "page-bar": "the page's bar 0.1 px longer", "page-date": "the page's start date black on the finished part", "page-tag": "the page's tag has no ground",
+          "page-css": "a Compare delta in another weight on the page", "state-word": "a word of the page changed", "date-moved": "a date 0.3 pt to the left", "legend-key": "the legend's finished key in its old tone", "name-white": "a name white where its bar's own ink is due", "edge-letter": "a letter across the end of the finished part in the bar's own ink", "page-cut": "the page's recoloured letters end 1.5 px before the finished part", "page-legend": "the page's legend key in the old tone", "page-aria": "a word of the painted slide changed", "page-finish": "on the page the second of a one-day bar's two equal dates 0.2 px to the right", "page-moved": "a label of the page 0.1 px to the right", "page-print": "print paints one finished part in the old tone"}
+
+FORMS = {"other-form": "the same look built another way: the ground a shape of its own before the label in the PDF, the page's copies hidden and without the number"}  # must be EQUAL too
+
+
+def runs_of(lay, p):
+    if p.pieces is not None: return [tuple(r) for r in p.shaded]
+    return [(p.x0, p.progress_x)] if p.progress_x is not None else []
+
+
+def exports(op, pptx, pdf, fault):
+    assert not fault or fault in FAULTS or fault in FORMS, fault
+    once = {}
+    def hit(where=""):  # the first chance only, once in each export
+        once[where] = once.get(where, 0) + 1; return once[where] == 1
+    old_tone, own_ink = pptx.LANE_TONE, pptx.inside_ink
+    for m in (pptx, pdf):
+        m.LANE_TONE = (DONE,) * 10; m._CUI = "4B2E84" if fault == "marking-paler" else m._CUI
+        def white(fn, m=m):
+            def go(s, lay, p, *rest):
+                ink, m.inside_ink = m.inside_ink, lambda *_: DONE if fault == "mark-dark" else MARK
+                left = fault == "tone-left" and runs_of(lay, p) and hit(m.__name__); m.LANE_TONE = old_tone if left else (DONE,) * 10
+                q = p
+                if fault == "day-too-far" and p.progress_x is not None and p.progress_x < p.x1 - 1: q = dataclasses.replace(p, progress_x=p.progress_x + (p.x1 - p.x0) / max(1, (op.dt.date.fromisoformat(str(getattr(p, "finish", None) or p.current_finish)) - op.dt.date.fromisoformat(str(getattr(p, "start", None) or p.current_start))).days))
+                try: return fn(s, lay, q, *rest)
+                finally: m.inside_ink = ink; m.LANE_TONE = (DONE,) * 10
+            return go
+        m._finished_part, m._split_bar = white(m._finished_part), white(m._split_bar)
+
+    def inked(family, text, x, pt, ink, spans, at_black=False):
+        out = []; first = x
+        for ch in text:
+            w = faces.adv(family, True, ch) * pt; c = MARK if not at_black and any((a <= first + w / 2 <= b) if fault == "edge-letter" else (first < b and first + w > a) for a, b in spans) else ink; first += w
+            if out and out[-1][1] == c: out[-1][0] += ch
+            else: out.append([ch, c])
+        return [(t, c, True, None) for t, c in out]
+
+    def label_runs(family, lay, p, runs, hue):  # paragraphs of (text, colour, bold, None or the tag's size)
+        lines, al, x, y, w, h = pptx.label_block(lay, p); ink = own_ink(lay, hue) if p.inside else pptx._INK; number = p.percent_label; pt = lay.label_pt; small = max(.85 * pt, min(pt, 5.0)); paras = []; k = 0; at = len(p.name.rstrip()) + 1 if p.name.strip() else 0
+        if fault == "tag-small": small = pt / 2
+        if fault == "number-elsewhere":  # the number stands on the next bar that has one of its own: here, simply another bar's number
+            number_of = [q.percent_label for q in lay.items if getattr(q, "percent_label", "")]; other = next((n for n in number_of if n != number), number)
+        if fault == "letter-lost" and hit(family): lines = [lines[0][:len(p.name) - 1] + lines[0][len(p.name):], *lines[1:]]; at -= 1
+        for line in lines:
+            i = at - k if number and 0 <= at - k < len(line) else None; k += len(line) + 1; r = []; pos = x
+            for part in ([line] if i is None else [line[:i], None, line[i + len(number):]]):
+                if part is None:
+                    if fault == "number-lost" and hit(family): continue
+                    text = other if fault == "number-elsewhere" else number; r.append((text, DONE, True, small) if not (fault == "not-a-tag" and hit(family)) else (text, ink, bool(p.inside), None)); pos += faces.width(family, True, number, small)
+                elif part:
+                    if p.inside: r += [(t, "FFFFFF" if fault == "name-white" else c, b, s) for t, c, b, s in inked(family, part, pos, pt, ink, runs_of(lay, p))]
+                    else: r.append((part, ink, fault == "name-weight", None))
+                    pos += faces.width(family, bool(p.inside), part, pt)
+            paras.append((r, pos))
+        r, pos = paras[-1]
+        for t, c in runs:
+            t = " " + t; r += inked(family, t, pos, pt, c, runs_of(lay, p)) if p.inside else [(t, c, True, None)]; pos += faces.width(family, True, t, pt)
+        return al, x, y, w, h, [r for r, _ in paras]
+
+    run = pptx._run
+    def tag_run(t, c, b, small, pt, glow):
+        if small is None: return run(t, pt, c, b, glow)
+        x = run(t, small, c, True, False); return x.replace("</a:solidFill>", f'</a:solidFill><a:highlight><a:srgbClr val="{MARK}"/></a:highlight>', 1)
+    def ppt_label(s, lay, p, runs, hue):
+        al, x, y, w, h, paras = label_runs("calibri", lay, p, runs, hue)
+        pptx._run = lambda t, pt, c, b, glow=False: tag_run(*t, pt, glow)
+        try: s.paragraphs(x, y, w, h, [[(q, None, None) for q in r] for r in paras], lay.label_pt, align=al, glow=not p.inside, name=f"Label: {p.name}")
+        finally: pptx._run = run
+    def ppt_dates(s, lay, p, hue):
+        for which, text, al, x, y, w, h, inside in pptx.date_run_blocks(lay, p):
+            if fault == "date-moved" and hit("ppt"): x -= .3
+            if not inside: s.text(x, y, w, h, [text], lay.label_pt, pptx._INK, bold=False, align=al, glow=True, name=f"{which}: {p.name}"); continue
+            at = x if al == "l" else x + w - faces.width("calibri", True, text, lay.label_pt)
+            s.paragraphs(x, y, w, h, [[q[:3] for q in inked("calibri", text, at, lay.label_pt, own_ink(lay, hue), runs_of(lay, p), fault == "date-black")]], lay.label_pt, align=al, name=f"{which}: {p.name}")
+    def only(mine, own):  # an item with nothing finished and no number is the program's own
+        return lambda s, lay, p, *rest: (mine if runs_of(lay, p) or p.percent_label or fault in ("letter-lost", "name-weight", "date-moved") else own)(s, lay, p, *rest)
+    pptx._label, pptx._dates = only(ppt_label, pptx._label), only(ppt_dates, pptx._dates)
+
+    def pdf_line(pg, x, base, runs, pt, w, al, glow):
+        n, rgb = pdf._n, pdf._rgb; nat = sum(faces.width("helvetica", b, t, s or pt) for t, _c, b, s in runs); told = sum(pdf.text_width(t, s or pt, b) for t, _c, b, s in runs); tz = w / told if w > 0 and told > w + 1e-6 else 1.0; nat = told; at = x if al == "l" else x + w - nat * tz; tail = " % squeezed" if tz < 1 else ""; ground, pos = "", at
+        for t, _c, b, s in runs:
+            wide = faces.width("helvetica", b, t, s or pt) * tz
+            if s: ground += f"q {rgb(MARK)} rg {n(pos)} {n(pg._py(base + .22 * s))} {n(wide)} {n(.95 * s)} re f Q\n"
+            pos += wide
+        def show(): return f"BT {n(tz * 100)} Tz 1 0 0 1 {n(at)} {n(pg._py(base))} Tm " + " ".join(f"{rgb(c)} rg " + " ".join(f"/{f} {n(s or pt)} Tf {pdf._lit(r).decode()} Tj" for f, r in pdf.encode_runs(t, b)) for t, c, b, s in runs) + " ET"
+        return (f"q {rgb('FFFFFF')} RG {n(pdf._HALO_W)} w 1 j 1 Tr {show()} Q\n" if glow else "") + ground + f"q {show()} Q{tail}"
+    def pdf_block(pg, x, y, w, h, paras, pt, al, glow, name):
+        pitch = pt * pdf._LINE_PITCH; top = y + h / 2 - len(paras) * pitch / 2; body = "\n".join(pdf_line(pg, x, top + (i + .5) * pitch + pt * pdf._BASELINE_F, r, pt, w, al, glow) for i, r in enumerate(paras)).split("\n")
+        if fault == "other-form" and (grounds := [q for q in body if " re f Q" in q]): pg._mark("A ground"); pg.ops.append("\n".join(grounds).encode()); body = [q for q in body if " re f Q" not in q]
+        pg._mark(name); pg.ops.append("\n".join(body).encode())
+    def pdf_label(pg, lay, p, runs, hue): al, x, y, w, h, paras = label_runs("helvetica", lay, p, runs, hue); pdf_block(pg, x, y, w, h, paras, lay.label_pt, al, not p.inside, f"Label: {p.name}")
+    def pdf_dates(pg, lay, p, hue):
+        for which, text, al, x, y, w, h, inside in pptx.date_run_blocks(lay, p):
+            if fault == "date-moved" and hit("pdf"): x -= .3
+            if not inside: pg.text(x, y, w, h, [text], lay.label_pt, pptx._INK, bold=False, align=al, glow=True, name=f"{which}: {p.name}"); continue
+            at = x if al == "l" else x + w - faces.width("helvetica", True, text, lay.label_pt)
+            pdf_block(pg, x, y, w, h, [inked("helvetica", text, at, lay.label_pt, own_ink(lay, hue), runs_of(lay, p), fault == "date-black")], lay.label_pt, al, False, f"{which}: {p.name}")
+    pdf._label, pdf._dates = only(pdf_label, pdf._label), only(pdf_dates, pdf._dates)
+
+    # the legend's two keys: the finished key takes the one colour by LANE_TONE; the "%" becomes a small tag
+    for cls in (pptx._Slide, pdf._Page):
+        text, is_ppt = cls.text, cls is pptx._Slide
+        def legend(self, x, y, w, h, lines, pt, color, *, name, text=text, is_ppt=is_ppt, **kw):
+            if fault == "legend-word" and name.startswith("Legend text: Complete"): lines = ["Completed"]
+            if name != "Legend: % complete": return text(self, x, y, w, h, lines, pt, color, name=name, **kw)
+            small = max(.85 * pt, min(pt, 5.0))
+            if is_ppt:
+                pptx._run = lambda t, p2, c, b, glow=False: tag_run(t, DONE, True, small, pt, False)
+                try: text(self, x, y, w, h, lines, pt, color, name=name, **kw)
+                finally: pptx._run = run
+            else: at = x + (w - faces.width("helvetica", True, "%", small)) / 2; pdf_block(self, at, y, 0, h, [[("%", DONE, True, small)]], pt, "l", False, name)
+        cls.text = legend
+        shape = cls.shape
+        def bar(self, x, y, w, h, *a, name, shape=shape, is_ppt=is_ppt, **kw):
+            if fault == "bar-longer" and name.startswith("Activity:") and hit(is_ppt): w += .1
+            return shape(self, x, y, w, h, *a, name=name, **kw)
+        if fault == "bar-longer": cls.shape = bar
+    if fault == "legend-key":
+        for m, fn in ((pptx, "_progress_legend"), (pdf, "_legend_glyph")):
+            def left(*a, fn=getattr(m, fn), m=m, **k):
+                m.LANE_TONE = old_tone
+                try: return fn(*a, **k)
+                finally: m.LANE_TONE = (DONE,) * 10
+            setattr(m, fn, left)
+    if fault == "order":
+        old = pptx._activity
+        def swapped(s, *a): old(s, *a); s.parts[-1], s.parts[-2] = (s.parts[-2], s.parts[-1]) if hit() else (s.parts[-1], s.parts[-2])
+        pptx._activity = swapped
+    if fault == "group":
+        g = pptx._Slide.group
+        def moved(self, start, name): g(self, start, name); self.parts[-1] = self.parts[-1].replace('<a:chOff x="', '<a:chOff x="1', 1)
+        pptx._Slide.group = moved
+    if fault == "quiet-slide": pptx.LANE_DIVIDER = pdf.LANE_DIVIDER = "5B6676"
+    if fault == "layout-key":
+        js = op.layout_json
+        def key(p): d = js(p); d["label_pt"] = round(d["label_pt"] + .01, 4); return d
+        op.layout_json = key
+    if fault == "record":
+        from schedule_forensics.reports import session_payload as sp
+        b = sp.build_payload
+        def rec(*a, **k):
+            r = b(*a, **k); v = next(iter(r.values())); v["shade"] = "one"; return r
+        sp.build_payload = rec
+    if fault == "xlsx":
+        from schedule_forensics.reports import xlsx
+        r = xlsx.render_xlsx
+        def wrong(*a, **k): return r(*a, **k).replace(b"xl/styles.xml", b"xl/styleS.xml")
+        xlsx.render_xlsx = wrong
+
+
+JS_TOOLS = """
+  // the prover's mock: the runs of the finished part, and a text's letters over them in the opposite colour
+  function doneRuns(p) { return p.pieces ? p.shaded || [] : p.progress_x === null || p.progress_x === undefined ? [] : [[p.x0, p.progress_x]]; }
+  function overDone(g, L, clip, id, p, t) {
+    var runs = doneRuns(p); if (!runs.length) return;
+    var cp = el("clipPath", { id: id }); runs.forEach(function (q) { cp.appendChild(el("rect", { x: q[0], y: p.y - L.bar_h, width: Math.max(0, q[1] - q[0] - CUTBACK), height: 2 * L.bar_h })); }); clip().appendChild(cp);
+    var c = t.cloneNode(true); c.setAttribute("clip-path", "url(#" + id + ")"); c.setAttribute("aria-hidden", "true"); c.classList.add("is-over"); g.appendChild(c); return c;
+  }
+  function tagged(t, line, p, L, from) {
+    var n = p.percent_label, i = n ? line.indexOf(n, from) : -1; if (i < 0) { t.textContent = line; return null; }
+    t.textContent = line.slice(0, i); var s = el("tspan", { class: "lss-pct", "font-size": Math.max(.85 * L.label_pt, Math.min(L.label_pt, 5)) }, n); t.appendChild(s); if (line.slice(i + n.length)) t.appendChild(D.createTextNode(line.slice(i + n.length))); return s;
+  }
+"""
+
+
+def assets(a, fault):
+    global JS_TOOLS; JS_TOOLS = JS_TOOLS.replace('CUTBACK', '1.5' if fault == 'page-cut' else '0')
+    js, ct = a["lodestar_slide.js"]; css, ct2 = a["lodestar_studio.css"]; tok, ct3 = a["lodestar_tokens.css"]; js, css, tok = js.decode(), css.decode(), tok.decode()
+    def sub(s, x, y, n=1): assert s.count(x) >= 1, x[:60]; return s.replace(x, y) if n == 0 else s.replace(x, y, n)
+    js = sub(js, "  // ── item extents", JS_TOOLS + "  // ── item extents"); tone = '"var(--done-part)"'
+    js = sub(js, '"var(--lane-" + hue + "-done)"', ('(p === L0.items.filter(function (q) { return doneRuns(q).length; })[0] ? "var(--one-tone)" : "var(--done-part)")' if fault in ("page-tone", "page-print") else tone), 0); js = sub(js, '"var(--lane-1-done)"', '"#1E3C64"' if fault == "page-legend" else tone)
+    if fault == "other-form": js = sub(js, 'c.classList.add("is-over");', 'c.classList.add("is-over"); var q = c.querySelector(".lss-pct"); if (q && !q.nextSibling && t.getAttribute("text-anchor") === "start") q.remove();')
+    if fault == "page-aria": js = sub(js, 'e.label)), e.w - 13', 'e.label.replace("Complete", "Completed"))), e.w - 13')
+    if fault == "page-finish": js = sub(js, 'x: p[side + "_x"], y:', 'x: p[side + "_x"] + (side === "finish" && doneRuns(p).length && p.start_label === p.finish_label ? .2 : 0), y:')
+    if fault == "page-moved": js = sub(js, "x: tx, y: ly", "x: tx + .1, y: ly")
+    js = sub(js, "var svg = el(\"svg\", {", "L0 = L; var svg = el(\"svg\", {"); js = sub(js, "var serial = 0;", "var serial = 0, L0 = null;")
+    js = sub(js, "dateRuns(g, L, fits, p);", 'dateRuns(g, L, fits, p); [].forEach.call(g.querySelectorAll(".lss-date.is-in"), function (d, k) { ' + ("return; " if fault == "page-date" else "") + 'overDone(g, L, clip, sid + "-d" + i + "-" + k, p, d); });')
+    if fault == "page-bar": js = sub(js, "width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2 };", "width: Math.max(0, p.x1 - p.x0) + .1, height: barH, rx: 1.2 };")
+    js = sub(js, "}, line);\n        if (extra", '});\n        var pct = tagged(t, line' + (".slice(0, -1)" if fault == "page-letter" else "") + ", p, L, 0);" + ('if (pct) { pct.remove(); pct = null; }' if fault == "page-number" else "") + "\n        if (extra")
+    js = sub(js, "g.appendChild(t);\n        fits.push([t, p.label_w, 1.02]);", """g.appendChild(t); fits.push([t, p.label_w, 1.02]); if (p.inside) overDone(g, L, clip, sid + "-l" + i + "-" + j, p, t);
+        if (pct) { marks.push([g, t, pct]); }""")
+    js = sub(js, "fitAll(fits);\n    refit", """fitAll(fits); marks.forEach(function (m) { var a = m[2].getStartPositionOfChar(0), b = m[2].getEndPositionOfChar(m[2].getNumberOfChars() - 1), s = +m[2].getAttribute("font-size");
+      m[0].insertBefore(el("rect", { x: a.x, y: a.y - .75 * s, width: b.x - a.x, height: .97 * s, rx: .8, class: "lss-pct-bg" }), m[1]); });
+    refit"""); js = sub(js, "var fits = [];", "var fits = [], marks = [];")
+    css += ("" if fault == "page-tag" else ".lss-pct-bg{fill:var(--done-mark)}") + ("" if fault != "page-tag" else ".lss-pct-bg{fill:none}") + ".lss-label .lss-pct,.lss-label.is-in .lss-pct{fill:var(--done-part);stroke:none;font-weight:700}.lss-label.is-over,.lss-date.is-over,.lss-label.is-over .lss-slack{fill:var(--done-mark)}"
+    css = sub(css, ".lss-done-mark{fill:var(--bar-ink,var(--accent-contrast))}", ".lss-done-mark{fill:var(--done-mark)}"); css = sub(css, ".lss-legend-ds{", '.lss-legend[data-kind="percent"] .lss-legend-ds{fill:var(--done-part)}.lss-legend[data-kind="percent"] .lss-legend-ds{fill:var(--done-part)!important}.lss-legend-ds{')
+    if fault == "page-css": css = sub(css, ".lss-delta{font-family:var(--font-mono);font-weight:600}", ".lss-delta{font-family:var(--font-mono);font-weight:700}")
+    bright, dark = "--done-part:#1A1A1A;--done-mark:#FFFFFF;", "--done-part:#E9EDF2;--done-mark:#10141A;"
+    tok += f':root{{{dark}--one-tone:{"#2D486B" if fault == "page-tone" else "var(--done-part)"}}}[data-theme="bright"]{{{bright}--one-tone:var(--done-part)}}[data-theme="contrast"],[data-theme="console"]{{--one-tone:var(--done-part)}}@media print{{:root,:root[data-theme]{{{bright}--one-tone:{"#1E3C64" if fault == "page-print" else "var(--done-part)"}}}}}'
+    js = sub(js, 'e.kind === "slack" ? "DS" : "%"));', 'e.kind === "slack" ? "DS" : "%")); if (e.kind === "percent") g.insertBefore(el("rect", { x: e.x + 1.5, y: cy - 3, width: 7, height: 6, rx: .8, class: "lss-pct-bg" }), g.firstChild);')
+    a["lodestar_slide.js"], a["lodestar_studio.css"], a["lodestar_tokens.css"] = (js.encode(), ct), (css.encode(), ct2), (tok.encode(), ct3)

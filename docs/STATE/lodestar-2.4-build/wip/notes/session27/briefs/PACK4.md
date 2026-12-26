@@ -1,0 +1,7 @@
+# The packager of LODESTAR 2.10.0 test 2, second zip (COMMON.md; PACK3.md is the first brief, its method stands)
+The first zip (39642c9) was not handed over: since then the white end line is left out in the PowerPoint and the PDF where a name or a date crosses or touches it (R-A196-10 and 13). The main checkout is quiet; its HEAD is the program.
+1. `bash S/lead/mkzip.sh HEAD 2 2026-12-26`: the zip and the sums go to `session27/test-build/`. "differ" must name only `lodestar_shell.py`; the version line must hold HEAD's short name.
+2. Run `session26/test-build/smoke10.py.txt` and `session27/test-build/smoke11.py.txt` on it as you did before (fresh server, Python 3.10, real .mpp through its own converter). A line of smoke11 that wants a white line under a letter follows R-A196-10 and 13 (say so beside it); no other line changes. Test 1's zip must still fail the new lines.
+3. Drive the five lines of TEST-BUILD-2.md again in Chromium and LOOK; for line 4 open the PowerPoint through LibreOffice and look at every bar whose name or date crosses the black.
+4. TEST-BUILD-2.md: the new commit name everywhere; line 2 or 4 changed only if a word is no longer true; under "Known in this test" one line: "In the PowerPoint a thin white line ends the black part. Where a name or a date touches it, the line is left out on purpose, so no letter is lost."; "Result (the operator): Open".
+Return as PACK3.md says. Leave no server running. No commit.

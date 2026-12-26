@@ -299,10 +299,13 @@ jobs:
       # not be loaded"). The test refuses to judge the writer on an instrument it has not first
       # watched load a PowerPoint-authored control deck; without this step it would skip, and the
       # step after it turns a skip into a failure. So the gate cannot go quietly decorative.
+      # Carlito is Calibri's metric twin: without it LibreOffice sets the slide's letters in another
+      # face, elsewhere. Poppler renders both exports for the letters' pixels (LODESTAR 2.10,
+      # R-A196-10: `tests/lodestar/test_lodestar_letter_ink.py`, which runs in no other job).
       - name: Install LibreOffice Impress (the interop gate's instrument)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libreoffice-impress
+          sudo apt-get install -y --no-install-recommends libreoffice-impress fonts-crosextra-carlito poppler-utils
 
       # `set -o pipefail` is load-bearing here for the same reason it is above: GitHub's shell is
       # `bash -e {0}` (no pipefail), so `pytest | tee` would yield TEE's exit code and a real
@@ -312,7 +315,7 @@ jobs:
       - name: The exported .pptx loads in LibreOffice, and a skip is a FAILURE (R-52)
         run: |
           set -o pipefail
-          pytest -q tests/reports/test_pptx_libreoffice_interop.py -p no:cacheprovider -rs 2>&1 | tee lo.txt
+          pytest -q tests/reports/test_pptx_libreoffice_interop.py tests/lodestar/test_lodestar_letter_ink.py -p no:cacheprovider -rs 2>&1 | tee lo.txt
           if grep -qE "^SKIPPED|[0-9]+ skipped" lo.txt; then
             echo "::error::the .pptx interop gate SKIPPED — the instrument was missing, so nothing was measured"
             grep -E "^SKIPPED" lo.txt || true

@@ -532,6 +532,8 @@ MEMBERS = (
     "schedule_forensics/reports/onepager_risks.py",
     # LODESTAR 2.9: where a split task's pieces and stops are drawn — a TEXT member
     "schedule_forensics/reports/onepager_splits.py",
+    # LODESTAR 2.10: the rows of a slide's timeline, as chosen — a TEXT member
+    "schedule_forensics/reports/onepager_tiers.py",
     "schedule_forensics/reports/pdf.py",
     "schedule_forensics/reports/pdf_read.py",
     "schedule_forensics/reports/pptx.py",
@@ -601,7 +603,9 @@ def _member_list_problem(names: list[str]) -> str | None:
 #     test_the_archive_holds_exactly_60_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5
 # RENAMED (LODESTAR 2.9: 61 -> 62 members). Was:
 #     test_the_archive_holds_exactly_61_members_adr_0539_0541_0543_0544_0545_lodestar_2_5_2_7
-def test_the_archive_holds_exactly_62_members_adr_0539_0541_0543_0544_0545_lodestar_2_5_2_7_2_9(
+# RENAMED (LODESTAR 2.10: 62 -> 63 members). Was:
+#     test_the_archive_holds_exactly_62_members_adr_0539_0541_0543_0544_0545_lodestar_2_5_2_7_2_9
+def test_the_archive_holds_exactly_63_members_adr_0539_to_0545_lodestar_2_5_2_7_2_9_2_10(
     tool: ModuleType,
 ) -> None:
     # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
@@ -618,7 +622,9 @@ def test_the_archive_holds_exactly_62_members_adr_0539_0541_0543_0544_0545_lodes
     #     assert len(MEMBERS) == 60
     # 61 -> 62 (LODESTAR 2.9): ``reports/onepager_splits`` joined — a TEXT member,
     # ``BINARY_MEMBERS`` unchanged. lead note: was ``== 61``
-    assert len(MEMBERS) == 62
+    # 62 -> 63 (LODESTAR 2.10): ``reports/onepager_tiers`` joined — a TEXT member,
+    # ``BINARY_MEMBERS`` unchanged. lead note: was ``== 62``
+    assert len(MEMBERS) == 63
     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
     shared = [m for m in static if not ("/lodestar" in m or "/fonts/" in m)]
     # MOVED BY NAME (lane P, R-169 Q-h, pin 8b): LODESTAR's own — but for exactly ONE file of

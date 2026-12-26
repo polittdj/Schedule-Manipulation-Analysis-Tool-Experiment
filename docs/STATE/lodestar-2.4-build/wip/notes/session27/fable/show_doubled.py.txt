@@ -1,0 +1,25 @@
+"""One command: a workbook whose "% complete" line is written twice, hidden then shown (and a deck
+whose record names "percent" twice), restored by the tree's own code. Run:
+  PYTHONPATH=/tmp/claude-0/s/200256565992/scratchpad/f-a/src python3 /tmp/claude-0/s/200256565992/scratchpad/f-a-w/py/show_doubled.py"""
+import sys, os, pickle, json
+sys.path.insert(0, os.path.dirname(__file__))
+import schedule_forensics
+assert schedule_forensics.__file__.startswith('/tmp/claude-0/s/200256565992/scratchpad/f-a/'), schedule_forensics.__file__
+from hostile import get_lines, put_lines, P, Y
+import carriers as k
+from schedule_forensics.lodestar.server import LodestarState
+from schedule_forensics.web import lodestar_actions as la
+W = '/tmp/claude-0/s/200256565992/scratchpad/f-a-w'
+b = pickle.load(open(W + '/out/hostile_bases2.pk', 'rb'))['rows+hidden']   # made by the archive from Large Test File2.mpp
+def restore(name, data):
+    st = LodestarState(); got = la.perform(st, st.history, 'upload', {'page': 'timeline', 'kind': 'restore'}, max_bytes=20 << 20, upload=(name, data))
+    return f"label={got.label!r} % shown={st.onepager_percent} rows={getattr(st.onepager_timescale, 'rows', None)} fiscal={getattr(st.onepager_timescale, 'fiscal', None)}\n      says: …{got.toast[-150:]}"
+lines = get_lines(b['xlsx']); i = [n for n, (key, v) in enumerate(lines) if key == P][0]
+print('as exported         :', restore('a.xlsx', b['xlsx']))
+print('"% complete" twice, hidden then shown:', restore('b.xlsx', put_lines(b['xlsx'], lines[:i + 1] + [(P, 'shown')] + lines[i + 1:])))
+print('"% complete" twice, shown then hidden:', restore('c.xlsx', put_lines(b['xlsx'], lines[:i] + [(P, 'shown')] + lines[i:])))
+j = [n for n, (key, v) in enumerate(lines) if key == Y][0]
+print('"timescale years" twice, fiscal then calendar:', restore('d.xlsx', put_lines(b['xlsx'], lines[:j + 1] + [(Y, 'calendar')] + lines[j + 1:])))
+t = k.part_get(b['pptx']); assert '"percent":false' in t
+print('deck, "percent" twice (true, then false):', restore('e.pptx', k.part_put(b['pptx'], t.replace('"percent":false', '"percent":true,"percent":false'))))
+print('deck, "percent": true alone (refused, as it should be):', restore('f.pptx', k.part_put(b['pptx'], t.replace('"percent":false', '"percent":true'))))

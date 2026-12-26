@@ -1,0 +1,4 @@
+P='src/schedule_forensics/'
+O=P+'reports/onepager.py'
+L=['tests/reports/test_onepager_percent.py','--deselect=tests/reports/test_onepager_percent.py::test_only_the_deck_cases_that_hold_a_bar_in_progress_change_and_none_gains_a_slide']
+M=[('timeline ignores the switch',O,'    numbered = show_percent\n','    numbered = True\n',L),('no list has any',O,'    numbered = any(map(number_of, items))\n','    numbered = False\n',L),('asks the first item alone',O,'any(map(number_of, items))','any(map(number_of, list(items)[:1]))',L)]

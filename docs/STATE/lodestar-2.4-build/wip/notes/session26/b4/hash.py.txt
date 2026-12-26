@@ -1,0 +1,32 @@
+"""python hash.py TREE on|off|head OUT : every deck case (and |window, |chosen of those with a number possible), the byte check's real files and the kit's real lists: the layout JSON's facts."""
+import sys, json, datetime as dt, hashlib, gzip, functools, dataclasses
+from pathlib import Path
+TREE,MODE,OUT=sys.argv[1:4]; R=Path(TREE); sys.path[:0]=[f'{TREE}/src',f'{TREE}/tests',f'{TREE}/tests/lodestar']
+import schedule_forensics; assert schedule_forensics.__file__.startswith(TREE+'/')
+src=(R/'docs/STATE/lodestar-2.4-build/wip/notes/session26/lead-byte-check.py.txt').read_text()
+from reports import deck_population as pop
+from schedule_forensics.lodestar.server import LodestarState
+from schedule_forensics.reports import onepager as op, onepager_compare as oc, schedule_read as sr, session_payload as sp
+from schedule_forensics.web import lodestar_actions as la, lodestar_schedule as ls, onepager as pt, onepager_actions as oa, onepager_compare as pc
+MB=20<<20
+exec(src[src.index('# ── the extras'):src.index('T0 = time.time(); DECK')])
+if MODE!='head': op.PERCENT_NUMBERS=MODE=='on'
+out={}
+def look(name,st,page,today):
+    d=(pt.onepager_deck if page=='timeline' else pc.onepager_compare_deck)(st,today,today)
+    if d is None: out[name]=None; return None
+    J=[(op.layout_json if page=='timeline' else oc.compare_layout_json)(p) for p in d.pages]
+    out[name]={'sha':hashlib.sha256(json.dumps(J).encode()).hexdigest()[:20],'pages':len(J),'pt':round(J[0]['label_pt'],4),'leg':J[0]['legend_pt'],'legrows':len({e['y'] for e in J[0]['legend']}),
+      'rows':sum(l['rows'] for p in J for l in p['lanes']),'nums':sum(bool(i.get('percent_label')) for p in J for i in p['items'])}
+    return d
+for i,c in enumerate(pop.deck_cases()):
+    page='compare' if c.kind=='compare' else 'timeline'; today=pop.today(c); st=pop.session(c); d=look(c.ident,st,page,today)
+    docs=[x for x in ([st.onepager] if page=='timeline' else [st.onepager_current]) if x]
+    if d and any(it.percent is not None and 0<it.percent<100 for x in docs for it in x.items):
+        s=pop.session(c); choose(s,page,d,i,today); look(c.ident+'|chosen',s,page,today)
+        s=pop.session(c); narrowed(s,page,d); look(c.ident+'|window',s,page,today)
+    if i%100==0: print(i,flush=True)
+for names,fields,page,how in EXTRAS: look('extra|'+'+'.join(names)+'|'+fields[1]+'|'+page+''.join('|'+h for h in how),extra(names,fields,page,**how),page,dt.date(2026,6,1))
+import timescale_kit as tk
+for n,v in tk.DECKS.items(): look('kit|'+n,tk.usual(n),v[0],tk.TODAY)
+json.dump(out,open(OUT,'w'),indent=0); print('done',len(out))

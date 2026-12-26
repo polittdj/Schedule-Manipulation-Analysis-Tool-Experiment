@@ -104,6 +104,7 @@ from schedule_forensics.reports.onepager import (
 from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.onepager_links import Link
 from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
+from schedule_forensics.reports.onepager_tiers import RefusedChoice, Timescale
 from schedule_forensics.reports.schedule_read import MAX_SCHEDULE_BYTES
 from schedule_forensics.reports.session_payload import json_too_deep
 from schedule_forensics.reports.tableset import TableSet
@@ -276,6 +277,12 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
     "/onepager-compare/colours": ("colours", "compare"),
     "/onepager/grounds": ("grounds", "timeline"),
     "/onepager-compare/grounds": ("grounds", "compare"),
+    # the rows of each slide's timeline (LODESTAR 2.10): one setting per slide
+    "/onepager/timescale": ("timescale", "timeline"),
+    "/onepager-compare/timescale": ("timescale", "compare"),
+    # whether each slide shows its schedule's % complete (LODESTAR 2.10): one switch per slide
+    "/onepager/percent": ("percent", "timeline"),
+    "/onepager-compare/percent": ("percent", "compare"),
     # the items added by hand (LODESTAR 2.8, item 8): the Timeline's alone — no Compare route
     "/onepager/manual": ("manual", "timeline"),
     # "Pushed by / Why" in the CHANGE SUMMARY (LODESTAR 2.8.1): Compare's alone
@@ -285,13 +292,15 @@ _FORM_ROUTES: dict[str, tuple[str, str]] = {
 #: element the pane ALWAYS holds: the list of links, ``#lsLinks``, exists only while one is held,
 #: so a refused first link or the removal of the last one landed on nothing, its pane and message
 #: hidden with scripting off, V-A190-4; a schedule's driving-slack section for its target and
-#: switches; the form of a swimlane's bar and milestone colour, or of its background's).
+#: switches; the form of a swimlane's bar and milestone colour, or of its background's; the
+#: timeline's rows).
 _LANDING = {
     "links": "#lsLinkForm",
     "target": "#lsSlack",
     "slack": "#lsSlack",
     "colours": "#lsColours",
     "grounds": "#lsGrounds",
+    "timescale": "#lsTimescale",
     "manual": "#lsManual",
 }
 #: Where a ``mapping`` form lands: on the card of its own slot. The fragment goes into a
@@ -405,6 +414,15 @@ class LodestarState:
     #: and whether they are drawn with their mark
     onepager_manual: tuple[OnePagerItem, ...] = ()
     onepager_manual_mark: bool = True
+    #: each slide's chosen timeline rows (LODESTAR 2.10), held per slide as its date window is;
+    #: ``None`` is no choice: years over months
+    onepager_timescale: Timescale | None = None
+    onepager_compare_timescale: Timescale | None = None
+    #: whether each slide shows its schedule's % complete (LODESTAR 2.10): on until it is hidden
+    onepager_percent: bool = True
+    onepager_compare_percent: bool = True
+    #: the last refusal of the Timescale box (``OnePagerSession`` says why it is kept)
+    onepager_timescale_refused: RefusedChoice | None = None
     unclassified: bool = False
     #: the session log — undo and redo for every committed change (ADR-0543)
     history: History = field(default_factory=History, repr=False)
@@ -930,7 +948,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return self._preview(page, raw)
         if name not in studio_actions.ACTIONS or name == "upload":
             return _json_error(f"no studio action named {name[:24]!r}", 404)
-        outcome = studio_actions.perform(st, st.history, name, body, max_bytes=MAX_UPLOAD_BYTES)
+        # a timescale changes no date, so the slide its toast speaks of is the one drawn below
+        dates = self._dates(page) if name == "timescale" else None
+        outcome = studio_actions.perform(
+            st, st.history, name, body, max_bytes=MAX_UPLOAD_BYTES, dates=dates
+        )
         return self._studio(page, reveal=name == "example", outcome=outcome)
 
     def _preview(self, page: str, raw: dict[str, Any]) -> _Reply:

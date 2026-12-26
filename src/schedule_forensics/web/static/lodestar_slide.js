@@ -32,12 +32,21 @@
 // a bar's FINISHED part is the layout's `progress_x` — read, never computed here from a percent, a
 // done part or a date (LAW 2: no `progress_x`, nothing drawn). Right after the bar (so the bar stays
 // the item's first shape) come two COPIES of it, each clipped to a band: the SPAN, `x0 .. progress_x`
-// in the hue's `--lane-N-done` tone, and — only where the part stops short of the bar's end — the
-// MARK, its last point (`max(x0, progress_x − 1) .. progress_x`) in the bar's inside ink. Both carry
+// in `--done-part`, and — only where the part stops short of the bar's end — the MARK, its last
+// point, never more than half of the part (`markRun`), in `--done-opposite`: one colour and its opposite
+// in every swimlane (LODESTAR 2.10, the operator's test 1; a tone of each hue before). Both carry
 // the bar's own class and transform origin, so they grow with it on the reveal. A Compare row's
 // driving-slack run (`slack`) follows its label's last line in the neutral ink, as text only. The
-// legend draws the `progress` and `slack` kinds as the exporters do; a swimlane's hue is its
+// legend draws the `progress`, `slack` and `percent` kinds as the exporters do; a swimlane's hue is its
 // `color` (the legend chip's) — never its index, which runs past the palette on a long deck.
+//
+// LODESTAR 2.10: every letter takes the ink of the ground it stands on. A text INSIDE a bar is
+// painted in the bar's inside ink, and over it a copy in `--done-opposite`, clipped to the finished
+// part, and one in `--done-part` over the mark, which is the opposite itself. The cut is the part's
+// own edge, so nothing is measured. The copies (`lss-over*`, aria-hidden) have classes of their own,
+// so what reads a label reads it once. The % complete after a name is a TAG, in the finished part's
+// colour on its opposite, everywhere the same: `numberAt` finds it by the place the layout tied it
+// to, and its ground is the one thing measured here (`placeTags`).
 //
 // LODESTAR 2.9: a task whose work stopped arrives in finished x runs (`pieces`, `dots`, `shaded`,
 // `mark`; a prior ghost's `ghost_pieces`), and is drawn from them alone. It is still ONE shape: a
@@ -133,7 +142,7 @@
   // LAYOUT put it: beside the bar in the label's ink with the label's halo, or inside it at that
   // end in the bar's contrast ink with none (lodestar_studio.css: .lss-date / .lss-date.is-in).
   // Each is held to its cell — exactly inside the bar, with a label's 2% beside it.
-  function dateRuns(g, L, fits, p) {
+  function dateRuns(g, L, fits, p, over) {
     RUNS.forEach(function (r) {
       var side = r[0], inside = !!p[side + "_inside"];
       if (!runSpan(p, side)) return;
@@ -143,11 +152,85 @@
       }, p[side + "_label"]);
       g.appendChild(t);
       fits.push([t, p[side + "_w"], inside ? 1 : 1.02]);
+      if (inside) over(t, runSpan(p, side), side);
     });
   }
 
+  // where the % complete stands in the lines a label is painted in: [line, place], null for none
+  // (reports/onepager.py `number_at`, its twin): right after the name, counted without blanks
+  // because a wrapped label loses some — never by its digits: a name may hold "58%" itself.
+  // BLANK is Python's own idea of one, which split the lines (a script's \s differs from it)
+  var BLANK = /[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/;
+  function numberAt(p, lines) {
+    var left = p.name.split(BLANK).join("").length, n, i;
+    if (!p.percent_label) return null;
+    for (n = 0; n < lines.length; n++) for (i = 0; i < lines[n].length; i++) {
+      if (BLANK.test(lines[n][i])) continue;
+      if (!left) return lines[n].substr(i, p.percent_label.length) === p.percent_label ? [n, i] : null;
+      left--;
+    }
+    return null;
+  }
+  // its size in a text of `pt` (reports/pptx.py number_bit): 85 %, never under 5 where that is as large
+  function numberPt(pt) { return Math.max(0.85 * pt, Math.min(pt, 5)); }
+  // a number's ground, UNDER its text: a small rounded box, placed once the text can be measured
+  function numberGround(g, tags, number, base, pt) {
+    var h = numberPt(pt);
+    tags.push([g.appendChild(el("rect", { x: 0, y: base - 0.85 * h, width: 0, height: h, rx: h / 6, class: "lss-number-bg", "aria-hidden": "true" })), number, 0.1 * pt]);
+  }
+
+  // the x runs of a bar drawn as finished: the layout's; and the mark at their end, the last point,
+  // never more than half of the run it closes (reports/pptx.py finished_mark, its twin)
+  function doneRuns(p) {
+    if (p.pieces) return p.shaded || [];
+    return p.progress_x === null || p.progress_x === undefined ? [] : [[p.x0, p.progress_x]];
+  }
+  function markRun(p) {
+    var m = p.pieces ? p.mark : p.progress_x < p.x1 ? [p.progress_x - 1, p.progress_x] : null;
+    return doneRuns(p).filter(function (q) { return m && q[1] === m[1]; }).map(function (q) { return [Math.max(m[0], (q[0] + q[1]) / 2), q[1]]; });
+  }
+  // the finished part's class; `is-short`: without the bar's own edge, of which a quarter of a point
+  // lies inside, where that would leave less than half of the run its mark closes to see
+  // (reports/pdf.py _done_edge, its twin)
+  function doneClass(p) {
+    var mark = markRun(p)[0], run = doneRuns(p).filter(function (q) { return mark && q[1] === mark[1]; })[0];
+    return "lss-glyph lss-shape lss-done-span" + (run && mark[0] - run[0] - 0.25 < (run[1] - run[0]) / 2 ? " is-short" : "");
+  }
+  // a text INSIDE a bar, over its finished part: the same text once more in the opposite ink, cut
+  // at the part's own edges, and once more in the part's own colour over the mark, which IS the
+  // opposite; the text itself is cut away there (two paints of one letter look bolder than one),
+  // but for its % complete, which has its own ground. `cell`: the text's x extent; what lies clear
+  // of it needs no copy.
+  function inkOver(clip, id, p, t, cell, copies, tags) {
+    var pt = +t.getAttribute("font-size"), y = +t.getAttribute("y"), done = doneRuns(p), mark = markRun(p), g = t.parentNode;
+    var dark = done.map(function (q) { return mark.length && q[1] === mark[0][1] ? [q[0], mark[0][0]] : q; });
+    function band(a, b) { return el("rect", { x: a, y: y - 1.5 * pt, width: Math.max(0, b - a), height: 2.5 * pt }); }
+    function cut(which, runs) {
+      var cp = clip().appendChild(el("clipPath", { id: id + which }));
+      runs.forEach(function (q) { cp.appendChild(band(q[0], q[1])); });
+      return cp;
+    }
+    [["lss-over", dark, "o"], ["lss-over is-mark", mark, "m"]].forEach(function (ink) {
+      var runs = ink[1].filter(function (q) { return q[0] < cell[1] && q[1] > cell[0]; });
+      if (!runs.length) return;
+      var c = t.cloneNode(true);
+      cut(ink[2], runs);
+      c.setAttribute("class", ink[0]);
+      c.setAttribute("clip-path", "url(#" + id + ink[2] + ")");
+      c.setAttribute("aria-hidden", "true");
+      Array.prototype.forEach.call(c.children, function (n) { n.setAttribute("class", n.classList.contains("lss-number") ? "lss-over-number" : "lss-over-run"); });
+      g.appendChild(c);
+      copies.push([t, c]);
+    });
+    if (g.lastChild === t) return;
+    var at = -1e4, rest = done.concat([[1e4, 1e4]]).map(function (q) { var gap = [at, q[0]]; at = q[1]; return gap; });
+    var keep = cut("k", rest), url = "url(#" + id + "k)", tag = tags[tags.length - 1];
+    if (tag && tag[1].parentNode === t) tag[3] = [t, url, keep.appendChild(band(0, 0))]; // placeTags
+    else t.setAttribute("clip-path", url);
+  }
+
   // a COPY of a box clipped to the band ``a .. b`` (a <clipPath> in the slide's one <defs>): the
-  // finished part's span and mark, and the legend's tone — the copy keeps the box's rounded ends
+  // finished part's span and mark, and the legend's — the copy keeps the box's rounded ends
   function clipped(clip, id, box, a, b, attrs) {
     var cp = el("clipPath", { id: id });
     cp.appendChild(el("rect", { x: a, y: box.y, width: Math.max(0, b - a), height: box.height }));
@@ -157,13 +240,13 @@
     return r;
   }
   // a bar's FINISHED part (LODESTAR 2.5) — the layout's `progress_x`, read: the span from the bar's
-  // left end in the hue's tone, and, only where it stops short of the bar's end, the 1-pt mark in
-  // the bar's inside ink (lodestar_studio.css .lss-done-mark). Nothing without a `progress_x`.
-  function finishedPart(g, clip, id, p, box, hue, origin) {
+  // left end, and, only where it stops short of the bar's end, the mark (`markRun`) in the opposite colour
+  // (lodestar_studio.css .lss-done-mark). Nothing without a `progress_x`.
+  function finishedPart(g, clip, id, p, box, origin) {
     var px = p.progress_x;
     if (px === null || px === undefined) return;
-    g.appendChild(clipped(clip, id, box, p.x0, px, { fill: "var(--lane-" + hue + "-done)", class: "lss-glyph lss-shape lss-done-span", style: origin }));
-    if (px < p.x1) g.appendChild(clipped(clip, id + "-m", box, Math.max(p.x0, px - 1), px, { class: "lss-glyph lss-done-mark", style: origin }));
+    g.appendChild(clipped(clip, id, box, p.x0, px, { fill: "var(--done-part)", class: doneClass(p), style: origin }));
+    markRun(p).forEach(function (q) { g.appendChild(clipped(clip, id + "-m", box, q[0], q[1], { class: "lss-glyph lss-done-mark", style: origin })); });
   }
 
   // ── a SPLIT bar (LODESTAR 2.9) ──
@@ -177,7 +260,7 @@
     }).join("");
   }
   function stops(runs, y) { return runs.map(function (q) { return "M" + q[0] + " " + y + "H" + q[1]; }).join(""); }
-  // the dots under it, its pieces, then the finished runs in the hue's tone and the mark: copies of
+  // the dots under it, its pieces, then the finished runs and the mark: copies of
   // the same path, each clipped to the layout's runs (a <clipPath> of several bands is their union)
   function splitBar(g, L, clip, id, p, hue, origin) {
     var y = p.y - L.bar_h / 2, d = boxes(p.pieces, y, L.bar_h);
@@ -191,8 +274,9 @@
     if (p.dots.length) g.appendChild(el("path", { d: stops(p.dots, p.y), class: "lss-glyph lss-stop", style: origin }));
     if (!p.pieces.length) return;
     g.appendChild(el("path", { d: d, fill: "var(--lane-" + hue + ")", class: "lss-glyph lss-shape", style: origin }));
-    if (p.shaded.length) copy(id, p.shaded, { fill: "var(--lane-" + hue + "-done)", class: "lss-glyph lss-shape lss-done-span" });
-    if (p.mark) copy(id + "-m", [p.mark], { class: "lss-glyph lss-done-mark" });
+    if (p.shaded.length) copy(id, p.shaded, { fill: "var(--done-part)", class: doneClass(p) });
+    var mark = markRun(p);
+    if (mark.length) copy(id + "-m", mark, { class: "lss-glyph lss-done-mark" });
   }
 
   function doneBadge(parent, cx, cy, r) {
@@ -213,13 +297,15 @@
   function span(s, f) { return s === f ? f : s + " → " + f; }
   // every piece's own dates, of a bar that shows a stop (LODESTAR 2.9); [] for any other
   function worked(what, runs) { return (runs || []).length ? [what + " " + runs.map(function (q) { return span(q[0], q[1]); }).join(", ")] : []; }
+  // the % complete the layout wrote after a bar's name, said whole (LODESTAR 2.10); [] with none
+  function percent(p) { return p.percent_label ? [p.percent_label + " complete in the file"] : []; }
   function tip(L, p) {
     if (p.kind === "risk") {
       var when = p.finish || p.current_finish || "";
       return p.name + " — RISK · " + when + (p.impact || p.delta ? " · " + (p.impact || p.delta) : "") + " · probability " + (p.prob || "not read");
     }
     if (p.status === undefined) {
-      return [p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish)].concat(worked("worked", p.worked)).join(" · ") +
+      return [p.name + (p.milestone ? " — " + p.finish : " — " + p.start + " → " + p.finish)].concat(worked("worked", p.worked), percent(p)).join(" · ") +
         (p.done ? " · complete" + (L.status_label ? " (" + L.status_label + ")" : "") : "");
     }
     var parts = [p.name];
@@ -228,7 +314,7 @@
       if (p.prior_start) parts.push("prior " + span(p.prior_start, p.prior_finish));
       if (p.current_start) parts.push("current " + span(p.current_start, p.current_finish));
     }
-    parts = parts.concat(worked("prior worked", p.ghost_worked), worked(p.ghost_worked ? "current worked" : "worked", p.worked));
+    parts = parts.concat(worked("prior worked", p.ghost_worked), worked(p.ghost_worked ? "current worked" : "worked", p.worked), percent(p));
     if (p.start_delta_days) parts.push("start " + (p.start_delta_days >= 0 ? "+" : "−") + Math.abs(p.start_delta_days) + " cal d");
     if (p.finish_delta_days) parts.push("finish " + (p.finish_delta_days >= 0 ? "+" : "−") + Math.abs(p.finish_delta_days) + " cal d");
     parts.push(p.status);
@@ -263,7 +349,7 @@
   }
 
   // ── the legend ──
-  function legend(svg, L, right, fits, clip, sid) {
+  function legend(svg, L, right, fits, clip, sid, tags) {
     svg.appendChild(el("line", { x1: L.lane_col_x0, y1: L.legend_y0, x2: right, y2: L.legend_y0, class: "lss-rule" }));
     (L.legend || []).forEach(function (e) {
       var g = el("g", { class: "lss-legend", "data-kind": e.kind }), cy = e.y - 2.5;
@@ -280,16 +366,20 @@
       else if (e.kind === "pull") moveArrow(g, e.x + 10, e.x, cy, 2.4, false);
       else if (e.kind === "new") g.appendChild(el("text", { x: e.x, y: cy + 2, class: "lss-legend-new" }, "NEW"));
       else if (e.kind === "progress") {
-        // the activity box in the first swimlane hue, its left 6 pt that hue's finished tone; no mark
+        // the activity box in the first swimlane hue, its left 6 pt finished; no mark
         var box = { x: e.x, y: cy - 2.5, width: 10, height: 5, rx: 1 };
         g.appendChild(el("rect", { x: box.x, y: box.y, width: 10, height: 5, rx: 1, fill: "var(--lane-1)", class: "lss-legend-done" }));
-        g.appendChild(clipped(clip, sid + "-legend", box, e.x, e.x + 6, { fill: "var(--lane-1-done)", class: "lss-legend-done" }));
+        g.appendChild(clipped(clip, sid + "-legend", box, e.x, e.x + 6, { fill: "var(--done-part)", class: "lss-legend-done" }));
       } else if (e.kind === "split") { // the ends of two pieces and the dotted line between them
         g.appendChild(el("path", { d: stops([[e.x + 2.8, e.x + 7.2]], cy), class: "lss-stop" }));
         g.appendChild(el("path", { d: boxes([[e.x, e.x + 2.8], [e.x + 7.2, e.x + 10]], cy - 2.5, 5), class: "lss-legend-sym" }));
       } else if (e.kind === "slack") {
-        // the run's own two letters, centred in the symbol's 10 x 7 cell at the legend's size
+        // the slack run's own two letters, centred in the symbol's 10 x 7 cell at the legend's size
         g.appendChild(el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds", "font-size": L.legend_pt }, "DS"));
+      } else if (e.kind === "percent") { // the bare % of a name's % complete (LODESTAR 2.10), its tag
+        var key = el("text", { x: e.x + 5, y: cy + 0.35 * L.legend_pt, "text-anchor": "middle", class: "lss-legend-ds lss-number", "font-size": numberPt(L.legend_pt) }, "%");
+        numberGround(g, tags, key, cy + 0.35 * L.legend_pt, L.legend_pt);
+        g.appendChild(key);
       }
       else if (e.kind.indexOf("risk-") === 0) g.appendChild(el("polygon", { points: triangle(e.x + 5, cy, 3.6), class: "lss-legend-risk is-" + e.kind }));
       else if (e.kind === "link") {
@@ -301,6 +391,27 @@
       // the entry's cell: from its text's start to the next entry's symbol (``w`` is the whole entry)
       fits.push([g.appendChild(el("text", { x: e.x + 13, y: e.y, class: "lss-legend-text", "font-size": L.legend_pt }, e.label)), e.w - 13, 1]);
       svg.appendChild(g);
+    });
+  }
+
+  // ── the CHOSEN timeline rows (LODESTAR 2.10), drawn INSTEAD of the years over the months: every
+  // band, stroke, hairline and label where the LAYOUT put it (reports/onepager_tiers.py). The top
+  // row's shading fills the timescale strip only, as the years' does ──
+  function chosenRows(svg, L, fits) {
+    var strip = svg.appendChild(el("g", { class: "lss-tiers" })), top = L.tiers[0];
+    top.bands.forEach(function (b) {
+      strip.appendChild(el("rect", { x: b.x0, y: top.y0, width: Math.max(0, b.x1 - b.x0), height: Math.max(0, L.lanes_y0 - top.y0), class: "lss-year" + (b.shade ? " is-shade" : "") }));
+    });
+    L.tiers.forEach(function (t) {
+      var row = strip.appendChild(el("g", { class: "lss-tier", "data-unit": t.unit }));
+      t.lines.forEach(function (s) {
+        row.appendChild(el("line", { x1: s[0], y1: s[1], x2: s[0], y2: s[2], class: "lss-tier-line is-" + t.style }));
+      });
+      if (t.rule) row.appendChild(el("line", { x1: t.rule[0], y1: t.rule[2], x2: t.rule[1], y2: t.rule[2], class: "lss-tier-rule" }));
+      t.bands.forEach(function (b) {
+        if (b.label_x === null) return;
+        fits.push([row.appendChild(el("text", { x: b.label_x, y: t.base, "text-anchor": t.anchor, class: "lss-tier-label" + (t.bold ? " is-top" : ""), "font-size": t.pt, "letter-spacing": t.track || null }, b.label)), b.label_w, 1]);
+      });
     });
   }
 
@@ -324,6 +435,8 @@
     }
     // every text with the width of the cell the layout gave it: [element, width, tolerance]
     var fits = [];
+    // a number's ground with the number, and a text over a finished part with its copy: settle()
+    var tags = [], copies = [];
     // ── the title and the subtitle AS THE LAYOUT FITTED THEM (ADR-0545): its size, its lines —
     // joined they are the whole text (the svg's aria-label) — line j one 1.2-em pitch lower ──
     var headW = right - L.lane_col_x0;
@@ -339,18 +452,21 @@
     // the lanes: the lanes are drawn at 16 % over the slide's ground, so a shade under them made
     // every lane step at each 1 January (the operator's request of 2026-12-18, item 7). The PDF
     // and the PowerPoint draw their lanes opaque, so this is where they show it too.
-    L.years.forEach(function (b) {
-      svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: Math.max(0, b.x1 - b.x0), height: Math.max(0, (L.lanes_y0 === undefined ? L.lanes_y1 : L.lanes_y0) - L.year_y0), class: "lss-year" + (b.shade ? " is-shade" : "") }));
-      svg.appendChild(el("line", { x1: b.x0, y1: L.year_y0, x2: b.x0, y2: L.lanes_y1, class: "lss-year-line" }));
-      // the year label where the LAYOUT centred it (ADR-0545): the band's middle, or beside the
-      // data-date marker when that stands there; no label_x, no label
-      if (b.label_x !== null && b.label_x !== undefined) svg.appendChild(el("text", { x: b.label_x, y: L.year_y0 + 8.5, "text-anchor": "middle", class: "lss-year-label" }, b.label));
-    });
-    svg.appendChild(el("line", { x1: L.x1, y1: L.year_y0, x2: L.x1, y2: L.lanes_y1, class: "lss-year-line" }));
-    L.months.forEach(function (m) {
-      svg.appendChild(el("line", { x1: m.x, y1: L.year_y1, x2: m.x, y2: L.lanes_y1, class: "lss-month-line" }));
-      if (m.label) svg.appendChild(el("text", { x: m.label_x, y: L.mon_y1 - 3.5, "text-anchor": "middle", class: "lss-month-label", "font-size": L.month_pt }, m.label));
-    });
+    if (L.tiers && L.tiers.length) chosenRows(svg, L, fits);
+    else {
+      L.years.forEach(function (b) {
+        svg.appendChild(el("rect", { x: b.x0, y: L.year_y0, width: Math.max(0, b.x1 - b.x0), height: Math.max(0, (L.lanes_y0 === undefined ? L.lanes_y1 : L.lanes_y0) - L.year_y0), class: "lss-year" + (b.shade ? " is-shade" : "") }));
+        svg.appendChild(el("line", { x1: b.x0, y1: L.year_y0, x2: b.x0, y2: L.lanes_y1, class: "lss-year-line" }));
+        // the year label where the LAYOUT centred it (ADR-0545): the band's middle, or beside the
+        // data-date marker when that stands there; no label_x, no label
+        if (b.label_x !== null && b.label_x !== undefined) svg.appendChild(el("text", { x: b.label_x, y: L.year_y0 + 8.5, "text-anchor": "middle", class: "lss-year-label" }, b.label));
+      });
+      svg.appendChild(el("line", { x1: L.x1, y1: L.year_y0, x2: L.x1, y2: L.lanes_y1, class: "lss-year-line" }));
+      L.months.forEach(function (m) {
+        svg.appendChild(el("line", { x1: m.x, y1: L.year_y1, x2: m.x, y2: L.lanes_y1, class: "lss-month-line" }));
+        if (m.label) svg.appendChild(el("text", { x: m.label_x, y: L.mon_y1 - 3.5, "text-anchor": "middle", class: "lss-month-label", "font-size": L.month_pt }, m.label));
+      });
+    }
     svg.appendChild(el("line", { x1: L.lane_col_x0, y1: L.mon_y1, x2: right, y2: L.mon_y1, class: "lss-rule" }));
     if (compare) svg.appendChild(el("text", { x: L.summary_x0 + 2, y: L.mon_y1 - 3.5, class: "lss-sum-head" }, "CHANGE SUMMARY"));
     // ── the swimlanes: band, name block, edge, divider, name ──
@@ -428,28 +544,37 @@
         else {
           var box = { x: p.x0, y: p.y - barH / 2, width: Math.max(0, p.x1 - p.x0), height: barH, rx: 1.2 };
           g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, fill: c, class: "lss-glyph lss-shape", style: origin }));
-          finishedPart(g, clip, sid + "-" + i, p, box, laneHue(L, p.lane), origin);
+          finishedPart(g, clip, sid + "-" + i, p, box, origin);
           if (p.dashed) g.appendChild(el("rect", { x: box.x, y: box.y, width: box.width, height: barH, rx: 1.2, class: "lss-hand", style: origin }));
         }
       }
       if (p.done && p.done_x !== null && p.done_x !== undefined) doneBadge(g, p.done_x, p.y, p.done_r);
-      dateRuns(g, L, fits, p); // a bar's start and finish dates, where the layout put them
+      function over(t, cell, which) { inkOver(clip, sid + "-" + i + "-" + which, p, t, cell, copies, tags); }
+      dateRuns(g, L, fits, p, over); // a bar's start and finish dates, where the layout put them
       // the label: ONE run centred on the row — or, on rows of its own, the layout's lines
       // start-anchored at label_x, line j centred 1.2 em lower; a risk's impact (or a delta)
       // follows the LAST line. Each line is held to the width the layout reserved (label_w).
       var tx = (!own && p.label_anchor === "end" && p.badge) ? p.label_x - p.badge_w - 2 : p.label_x;
-      var extra = risk ? (p.impact || p.delta) : p.delta, t = null;
+      var extra = risk ? (p.impact || p.delta) : p.delta, t = null, at = numberAt(p, lines);
       lines.forEach(function (line, j) {
+        var tied = at && at[0] === j ? at[1] : -1, base = ly + j * 1.2 * L.label_pt + L.label_pt * 0.35;
         t = el("text", {
-          x: tx, y: ly + j * 1.2 * L.label_pt + L.label_pt * 0.35, "text-anchor": own ? "start" : p.label_anchor, "font-size": L.label_pt,
+          x: tx, y: base, "text-anchor": own ? "start" : p.label_anchor, "font-size": L.label_pt,
           class: "lss-label" + (p.inside ? " is-in" : ""), "stroke-width": p.inside ? null : (0.42 * L.label_pt).toFixed(3),
-        }, line);
+        }, tied < 0 ? line : line.slice(0, tied));
+        if (tied >= 0) { // the % complete: a run of its own, its ground under the whole line
+          var after = tied + p.percent_label.length, number = el("tspan", { class: "lss-number", "font-size": numberPt(L.label_pt) }, p.percent_label);
+          t.appendChild(number);
+          if (after < line.length) t.appendChild(D.createTextNode(line.slice(after)));
+          numberGround(g, tags, number, base, L.label_pt);
+        }
         if (extra && j === lines.length - 1) t.appendChild(el("tspan", { class: "lss-delta " + (risk ? riskClass(p) : "is-st-" + slug(p.status)) }, " " + extra));
         // a Compare row's driving-slack run (LODESTAR 2.5) after the delta: the layout's text, set as
         // text (never markup), in the neutral ink — never a date-status colour
         if (p.slack && j === lines.length - 1) t.appendChild(el("tspan", { class: "lss-slack" }, " " + p.slack));
         g.appendChild(t);
         fits.push([t, p.label_w, 1.02]);
+        if (p.inside) over(t, [p.label_x, p.label_x + (p.label_w || 0)], "n" + j);
       });
       if (p.badge) {
         g.appendChild(el("rect", { x: p.badge_x, y: p.y - L.label_pt * 0.6, width: p.badge_w, height: L.label_pt * 1.2, rx: 1, class: "lss-badge-bg is-st-" + slug(p.status) }));
@@ -476,7 +601,7 @@
     // the line under a White last swimlane, over the caption's halo: under it, it was cut away
     laneLine(svg, L, right, L.lanes.length - 1);
     // ── the legend ──
-    legend(svg, L, right, fits, clip, sid);
+    legend(svg, L, right, fits, clip, sid, tags);
     // ── the overlays: rings (picks, hover, demo) and the drag lead — never printed ──
     var rings = el("g", { class: "lss-rings", "data-noprint": "1" });
     var lead = el("g", { class: "lss-drag", "data-noprint": "1" });
@@ -491,8 +616,8 @@
     // swimlane-name line and every legend entry, and since LODESTAR 2.4 a bar's two date runs
     // (`start_w` / `finish_w`). A backstop for a face the browser substitutes —
     // never what makes a slide fit: the layout sizes each cell for the vendored faces.
-    fitAll(fits);
-    refit(svg, fits);
+    settle(svg, fits, copies, tags);
+    refit(svg, function () { settle(svg, fits, copies, tags); });
     return { svg: svg, L: L, index: index, rings: rings, lead: lead, dd: ddLayer };
   }
 
@@ -510,10 +635,45 @@
     } catch (e) { /* not laid out (hidden): leave it */ }
   }
   function fitAll(fits) { fits.forEach(function (f) { squeeze(f[0], f[1], f[2]); }); }
-  // the first paint may precede the web fonts: once they are in, fit again against the real faces
-  function refit(svg, fits) {
+  // each number's ground, from its first letter's left edge to its last one's right (either may
+  // come first: a name written right to left turns them round), and a little beyond
+  function placeTags(tags) {
+    tags.forEach(function (tag) {
+      try {
+        var a = tag[1].getExtentOfChar(0), b = tag[1].getExtentOfChar(tag[1].getNumberOfChars() - 1);
+        var x0 = Math.min(a.x, b.x) - tag[2], x1 = Math.max(a.x + a.width, b.x + b.width) + tag[2];
+        (tag[3] ? [tag[0], tag[3][2]] : [tag[0]]).forEach(function (box) {
+          box.setAttribute("x", x0.toFixed(3));
+          box.setAttribute("width", (x1 - x0).toFixed(3));
+        });
+        if (tag[3]) tag[3][0].setAttribute("clip-path", tag[3][1]);
+      } catch (e) { /* not laid out: the number keeps the halo of its ground (.lss-number) */ }
+    });
+  }
+  // what is MEASURED, in order: each text held to its cell, its copy held alike, the tags' grounds.
+  // A slide painted where nothing is laid out yet (the full-screen box is filled before it opens)
+  // is laid out for this on a stage beside the window, and put back
+  function settle(svg, fits, copies, tags) {
+    var home = svg.parentNode, stage = null;
+    if (home && !svg.getBoundingClientRect().width) {
+      stage = D.createElement("div");
+      stage.setAttribute("aria-hidden", "true");
+      stage.className = "lss-stage";
+      D.body.appendChild(stage).appendChild(svg);
+    }
+    fitAll(fits);
+    copies.forEach(function (c) {
+      ["textLength", "lengthAdjust"].forEach(function (k) {
+        if (c[0].hasAttribute(k)) c[1].setAttribute(k, c[0].getAttribute(k)); else c[1].removeAttribute(k);
+      });
+    });
+    placeTags(tags);
+    if (stage) { home.appendChild(svg); D.body.removeChild(stage); }
+  }
+  // the first paint may precede the web fonts: once they are in, measure again with the real faces
+  function refit(svg, again) {
     if (!D.fonts || !D.fonts.ready) return;
-    D.fonts.ready.then(function () { if (svg.isConnected) fitAll(fits); });
+    D.fonts.ready.then(function () { if (svg.isConnected) again(); });
   }
 
   // ── overlays the studio drives ──

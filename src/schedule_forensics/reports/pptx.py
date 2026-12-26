@@ -85,6 +85,17 @@ and so is a NAME set inside its bar (flag G9: every text inside a bar; :func:`in
 slide laid out with the switch off (its layout's ``date_runs``, flag G20) is painted exactly as
 before, colour included: white inside every bar.
 
+**The % complete has one look (LODESTAR 2.10, R-A196-1 to 3).** A bar's finished part is
+:data:`DONE_PART` in every swimlane, its mark :data:`DONE_OPPOSITE`. Where a text inside the bar
+runs over the part, its run is cut letter by letter (:func:`over_finished`): each letter, placed by
+Calibri Bold's widths (:func:`~.onepager_metrics.calibri_bold_edges`), is white where the part would
+take a tenth of it, in the bar's own ink beyond; and where a letter would stand on the mark, or a
+white one so near it that the two melt into one, the mark is left out (:func:`end_mark`), so no
+letter is lost (R-A196-10 and 13). The number after a name is a run of its own in the same text
+(:func:`number_bit`), highlighted, so it moves with it (a program that draws no highlight shows
+nothing of a number on the finished part); after a name written right to left it stands between two
+left-to-right marks (:func:`number_set_apart`).
+
 **A task whose work stopped (LODESTAR 2.9).** The layout hands a SPLIT bar over in finished x runs
 (``pieces``, ``dots``, ``shaded``, ``mark``) and this module draws them as they are. The task is
 still ONE shape, ``Activity: <name>``, a custom geometry of one rounded box a piece with its alt
@@ -101,13 +112,15 @@ import io
 import json
 import math
 import re
+import unicodedata
 import zipfile
-from collections.abc import Mapping, Sequence
-from typing import Any, TypeVar
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, NamedTuple, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
     ON_SLIDE_REASON,
+    PERCENT_KEY,
     SUB_EXPORT_F,
     TITLE_EXPORT_F,
     Band,
@@ -116,12 +129,14 @@ from schedule_forensics.reports.onepager import (
     Layout,
     LegendEntry,
     Placed,
+    number_at,
     record_complete,
     wrap_lines,
 )
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
 from schedule_forensics.reports.onepager_splits import Run
+from schedule_forensics.reports.onepager_tiers import Tier, rows_said
 
 _EMU_PER_PT = 12700
 _SLIDE_W, _SLIDE_H = 12192000, 6858000  # 13.333 x 7.5 in — 16:9
@@ -157,26 +172,13 @@ LANE_PALETTE = (
     "4A6FA5",
     "8C6D46",
 )
-#: The FINISHED part of a bar of each print hue (LODESTAR 2.5, CONTRACT ruling 22 — the span from
-#: the bar's left end to the layout's ``progress_x``), by THE TONE RULE: each channel 35 % of the
-#: way from the hue to a POLE, integer half up — ``(13 * hue + 7 * pole + 10) // 20`` — the pole
-#: white (255) where the hue's contrast ink (:func:`contrast_ink`) is DARKER than the hue, black
-#: (0) where it is lighter. So the text set inside the bar keeps its ink and its 4.5:1 over the
-#: finished part too (8.37:1 at the least), and the done mark, drawn in that ink, stands out of
-#: both. Lighter than its hue on the orange, the amber and the teal (black ink), darker on the
-#: other seven (white ink). POLARIS² daylight's ``--lane-K-done`` tokens hold the same ten.
-LANE_TONE = (
-    "1E3C64",
-    "D99464",
-    "26512C",
-    "502967",
-    "D1B060",
-    "6DB3B3",
-    "682133",
-    "37461F",
-    "30486B",
-    "5B472E",
-)
+#: The FINISHED part of a bar (the span from its left end to the layout's ``progress_x``) and its
+#: OPPOSITE: one colour in every swimlane (LODESTAR 2.10, R-A196-1, the operator: "uniformly shown
+#: the same way in all swimlanes in the same color"). The opposite is the 1-pt mark at the part's
+#: end, the ink of a letter that stands over the part, and the ground of the % complete. Until
+#: 2.10 the part was a tone of the bar's own colour, lighter in three swimlanes, darker in seven.
+#: LODESTAR's page holds the same two in Bright and in print (``--done-part``, ``--done-opposite``).
+DONE_PART, DONE_OPPOSITE = "1A1A1A", "FFFFFF"
 _INK, _MUTED, _LINE, _GRID = "1C2330", "5B6675", "C9D1DC", "9AA5B5"
 #: The line between two swimlanes (LODESTAR 2.9): the muted ink, at least 3.6:1 on every tint, on
 #: White and on Grey. LODESTAR's page draws it in the same grey in Bright and in print.
@@ -310,6 +312,149 @@ def inside_ink(lay: Layout | CompareLayout, hue: str) -> str:
     switch off, white on every hue, as 2.2 set it — so that slide is painted byte for byte as
     main painted it, colour included."""
     return contrast_ink(hue) if lay.date_runs else _WHITE
+
+
+class Bit(NamedTuple):
+    """One run of a line of text. ``size``: its own, ``0`` where it is its box's; ``ground``: the
+    colour painted behind it, ``""`` for none (the % complete alone has one, :func:`number_bit`)."""
+
+    text: str
+    color: str
+    bold: bool
+    size: float = 0.0
+    ground: str = ""
+
+
+#: A run as the painters take it: a :class:`Bit`, or its first three alone.
+Text = Bit | tuple[str, str, bool]
+
+#: The % complete is set at 85 % of the text it stands in, but never under 5 pt, LODESTAR's
+#: smallest label, where that text is as large (R-A196-3).
+NUMBER_F, NUMBER_MIN = 0.85, 5.0
+
+
+def number_bit(text: str, pt: float) -> Bit:
+    """The % complete as every slide writes it, in a text of ``pt``: a small TAG, bold, in the
+    finished part's colour on its opposite, the same in every swimlane, inside a bar and beside
+    one."""
+    return Bit(text, DONE_PART, True, max(NUMBER_F * pt, min(pt, NUMBER_MIN)), DONE_OPPOSITE)
+
+
+def label_bits(
+    p: Placed | PlacedCompare,
+    lines: Sequence[str],
+    runs: Sequence[tuple[str, str]],
+    ink: str,
+    pt: float,
+) -> list[list[Bit]]:
+    """The ``lines`` of an item's label as runs in ``ink`` (bold inside its bar), its % complete a
+    tag of its own where it stands (:func:`~.onepager.number_at`), and ``runs`` after the LAST
+    line, bold, each after a space. The runs of a line, joined, are the line."""
+    bold = bool(p.inside)
+    paras = [[Bit(line, ink, bold)] for line in lines]
+    at = number_at(p.name, p.percent_label, lines)
+    if at is not None:
+        n, i = at
+        j = i + len(p.percent_label)
+        cut = (lines[n][:i], lines[n][i:j], lines[n][j:])
+        bits = [Bit(cut[0], ink, bold), number_bit(cut[1], pt), Bit(cut[2], ink, bold)]
+        paras[n] = [bit for bit in bits if bit.text]
+    paras[-1] += [Bit(" " + text, color, True) for text, color in runs]
+    return paras
+
+
+def finished_runs(p: Placed | PlacedCompare) -> Sequence[Run]:
+    """The x runs of ``p``'s bar that are drawn as finished: the layout's, never worked out here."""
+    if p.pieces is not None:
+        return p.shaded
+    return [] if p.progress_x is None or p.x0 is None else [(p.x0, p.progress_x)]
+
+
+def finished_mark(p: Placed | PlacedCompare) -> Run | None:
+    """The end mark of ``p``'s finished part: its last 1 pt, in :data:`DONE_OPPOSITE`, but never
+    more than half of the finished run it closes: on a very short one it hid all of it, and the bar
+    seemed to start late (R-A196-7). ``None`` where the bar is finished to its end, and on a split
+    bar where the layout has none."""
+    mark = p.mark
+    if p.pieces is None and p.progress_x is not None and p.x1 is not None and p.progress_x < p.x1:
+        mark = p.progress_x - 1, p.progress_x
+    for a, b in finished_runs(p):
+        if mark is not None and b == mark[1]:
+            return max(mark[0], (a + b) / 2), b
+    return None
+
+
+#: Where the INK of each letter of each run of a line stands (its cell less its side air), in slide
+#: points: one place, or one for each way its program may set the line. ``None``: not known.
+Places = Sequence[Sequence[Sequence[Run]]]
+
+#: A face's own way to place a line: ``(line, pt, x, width, align)``, its cell from ``x`` on.
+Setter = Callable[[Sequence[Bit], float, float, float, str], Places | None]
+
+#: What of a letter's ink box may lie on the finished part and leave the letter its bar's own ink:
+#: a letter begins with its stem, so the first tenth of an "L" holds a quarter of its ink, and this
+#: much of the box never more than a tenth of any letter's.
+_ON_PART = 0.03
+#: How far a letter's ink may reach into the end mark that is drawn all the same, in points, and
+#: how far off a WHITE letter's must stand: nearer, it melts into the mark, which is white too.
+_ON_MARK, _OFF_MARK = 0.05, 0.5
+
+
+def _overlap(place: Run, run: Run) -> float:
+    return max(0.0, min(place[1], run[1]) - max(place[0], run[0]))
+
+
+def _on_part(place: Run, done: Sequence[Run]) -> bool:
+    return sum(_overlap(place, run) for run in done) > _ON_PART * (place[1] - place[0])
+
+
+def over_finished(
+    line: Sequence[Bit], places: Places | None, done: Sequence[Run], ink: str
+) -> list[Bit]:
+    """A line set INSIDE a bar whose finished runs are ``done``, letter by letter (LODESTAR 2.10,
+    R-A196-2 and R-A196-10). A letter has ONE colour here and stands on two grounds at most, as no
+    end mark is drawn under one (:func:`end_mark`): it is the opposite, which is read on both,
+    where at any of its places the finished part would take a tenth of it from the bar's own
+    ``ink`` (:data:`_ON_PART`), and in that ink elsewhere. Both exporters ask here; they differ in
+    ``places``, their faces. Where ``places`` is not known the whole line is the opposite: white is
+    3.25:1 at least on every bar, a bar's ink over the finished part as low as 1.2:1. The %
+    complete keeps its own ground and ink, and a line on a bar with no finished run is given back
+    as it is."""
+    if not done:
+        return list(line)
+
+    out: list[Bit] = []
+    for n, bit in enumerate(line):
+        if bit.ground:
+            out.append(bit)
+            continue
+        for i, ch in enumerate(bit.text):
+            over = places is None or any(_on_part(place, done) for place in places[n][i])
+            color = DONE_OPPOSITE if over else ink
+            last = out[-1] if out and i else None  # a letter goes on with its own run alone
+            if last is not None and (last.color == color or ch.isspace()):
+                out[-1] = last._replace(text=last.text + ch)
+            else:
+                out.append(bit._replace(text=ch, color=color))
+    return out
+
+
+#: The left-to-right mark: it is not seen, and what stands between two is read from the left.
+_LTR = "\u200e"
+
+
+def number_set_apart(line: Sequence[Bit], name: str) -> list[Bit]:
+    """A label's ``line`` with its % complete between two left-to-right marks where the ``name``
+    holds a letter written right to left, else as it is. Such a name takes the digits to its left
+    and leaves the "%" on its right: one tag became two (R-A196-8). The marks are runs of their own,
+    so the number's run is the number."""
+    if not any(unicodedata.bidirectional(ch) in ("R", "AL", "AN") for ch in name):
+        return list(line)
+    out: list[Bit] = []
+    for bit in line:
+        mark = [line[0]._replace(text=_LTR, size=0.0, ground="")] if bit.ground else []
+        out += [*mark, bit, *mark]
+    return out
 
 
 #: DrawingML's ``roundRect`` default corner: 16.667 % of the shorter side (its ``adj`` 16667) —
@@ -587,13 +732,18 @@ def _ln(color: str | None, width_pt: float, dash: str | None = None) -> str:
 _GLOW = f'<a:effectLst><a:glow rad="{_emu(1.5)}"><a:srgbClr val="{_WHITE}"/></a:glow></a:effectLst>'
 
 
-def _run(text: str, size_pt: float, color: str, bold: bool, glow: bool = False) -> str:
+def _run(
+    text: str, size_pt: float, color: str, bold: bool, glow: bool = False, ground: str = ""
+) -> str:
     """One run. ``glow`` is opt-in, never inferred from the colour: an item's label OUTSIDE its
-    bar and a link's type tag glow; a label inside its bar and a tag's badge text never do."""
+    bar and a link's type tag glow; a label inside its bar and a tag's badge text never do.
+    ``ground`` is the text's HIGHLIGHT, the % complete's tag (LODESTAR 2.10): it stands after
+    ``effectLst`` and before ``latin``, and it moves with its text."""
     b = ' b="1"' if bold else ""
+    mark = f'<a:highlight><a:srgbClr val="{ground}"/></a:highlight>' if ground else ""
     return (
         f'<a:r><a:rPr lang="en-US" sz="{round(size_pt * 100)}"{b} dirty="0">'
-        f'{_fill(color)}{_GLOW if glow else ""}<a:latin typeface="Calibri"/></a:rPr>'
+        f'{_fill(color)}{_GLOW if glow else ""}{mark}<a:latin typeface="Calibri"/></a:rPr>'
         f"<a:t>{_esc(text)}</a:t></a:r>"
     )
 
@@ -716,7 +866,7 @@ class _Slide:
         y: float,
         w: float,
         h: float,
-        runs: list[tuple[str, str, bool]],
+        runs: Sequence[Text],
         size_pt: float,
         *,
         align: str = "l",
@@ -748,7 +898,7 @@ class _Slide:
         y: float,
         w: float,
         h: float,
-        paras: list[list[tuple[str, str, bool]]],
+        paras: Sequence[Sequence[Text]],
         size_pt: float,
         *,
         align: str = "l",
@@ -762,7 +912,10 @@ class _Slide:
         impact or delta run after the LAST line's text."""
         body = "".join(
             f'<a:p><a:pPr algn="{align}"/>'
-            + "".join(_run(t, size_pt, c, b, glow) for t, c, b in runs)
+            + "".join(
+                _run(t, pt or size_pt, c, b, glow and not ground, ground)
+                for t, c, b, pt, ground in (Bit(*run) for run in runs)
+            )
             + "</a:p>"
             for runs in paras
         )
@@ -1258,23 +1411,26 @@ def _risk_legend(s: _Slide, kind: str, x: float, cy: float) -> None:
 _RISK_READ_ME = " · triangles = risks (colour = probability)"
 
 
-def timeline_read_me(risks: bool) -> str:
-    """The Timeline slide's read-me line (both exporters)."""
+def timeline_read_me(risks: bool, rows: Sequence[Tier] = ()) -> str:
+    """The Timeline slide's read-me line (both exporters). ``rows``: the timeline rows the slide
+    draws where the analyst chose them (LODESTAR 2.10), each named."""
     return (
-        "Timeline: months and years · bars = activities · diamonds = milestones · "
-        "red line = data date" + (_RISK_READ_ME if risks else "")
+        f"Timeline: {rows_said(rows) if rows else 'months and years'} · bars = activities · "
+        "diamonds = milestones · red line = data date" + (_RISK_READ_ME if risks else "")
     )
 
 
-def compare_read_me(status_label: str, risks: bool) -> str:
+def compare_read_me(status_label: str, risks: bool, rows: Sequence[Tier] = ()) -> str:
     """The Compare slide's read-me line (both exporters). ADR-0545: it no longer promises a
     ``(±N cal d)`` run beside the arrow — the variance is written in the CHANGE SUMMARY — and
     it names the status column the lists USED (``column F`` with a Unique-ID column, ``column
     E`` without, ``the status column`` when the two lists differ; it used to say ``col. D``
-    whatever the sheet), or no column when neither list has one."""
+    whatever the sheet), or no column when neither list has one. It names the timeline's rows only
+    where the analyst chose them (``rows``, LODESTAR 2.10)."""
     check = f"check = complete ({status_label})" if status_label else "check = complete"
     return (
-        "Solid = current (unchanged: once) · ghost = prior · arrow = finish moved · "
+        (f"Timeline: {rows_said(rows)} · " if rows else "")
+        + "Solid = current (unchanged: once) · ghost = prior · arrow = finish moved · "
         f"{check} · red line = data date" + (_RISK_READ_ME if risks else "")
     )
 
@@ -1389,6 +1545,45 @@ def date_run_blocks(
     return out
 
 
+def end_mark(lay: Layout | CompareLayout, p: Placed | PlacedCompare, places: Setter) -> Run | None:
+    """The end mark of ``p``'s finished part as a file DRAWS it: :func:`finished_mark`, and none
+    where a letter of a text inside the bar would stand on it (R-A196-10): a white "1" on the white
+    mark was gone, and 11/6/25 read as 1/6/25. Nor is it drawn where a WHITE letter, on either side,
+    would stand less than half a point from it (R-A196-13): "Phase II" read as "Phase I" and a thick
+    line. A dark letter beyond it may touch it: there it is what parts the letter from the black. A
+    letter's ink counts from the first of the places its program may set it at (``places``, the face
+    of the file) to the last, a line that cannot be placed as its whole cell, white, the % complete
+    not at all: it has its own ground."""
+    mark, pt, done = finished_mark(p), lay.label_pt, finished_runs(p)
+    if mark is None:
+        return None
+    texts = [
+        ([Bit(text, "", True)], x, w, align)
+        for _which, text, align, x, _y, w, _h, inside in date_run_blocks(lay, p)
+        if inside
+    ]
+    if p.inside:  # with the runs that follow a compared bar's name
+        after = (p.delta, p.slack) if isinstance(p, PlacedCompare) else ()
+        lines, align, x, _y, w, _h = label_block(lay, p)
+        paras = label_bits(p, lines, [(text, "") for text in after if text], "", pt)
+        texts += [(line, x, w, align) for line in paras]
+    hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]
+    white = inside_ink(lay, hue) == DONE_OPPOSITE  # beyond the finished part; on it every letter is
+    for line, x, w, align in texts:
+        placed = places(line, pt, x, w, align)
+        inked = [(x, x + w, True)] if placed is None else []
+        for bit, spots in zip(line, placed or (), strict=False):
+            for ch, at in [] if bit.ground else zip(bit.text, spots, strict=True):
+                if not ch.isspace():
+                    light = white or any(_on_part(place, done) for place in at)
+                    inked.append((min(at)[0], max(at)[1], light))
+        for a, b, light in inked:
+            off = _OFF_MARK if light else -_ON_MARK
+            if a - off < mark[1] and b + off > mark[0]:
+                return None
+    return mark
+
+
 def legend_text_box(e: LegendEntry, pt: float) -> tuple[float, float, float, float]:
     """A legend entry's text box ``(x, y, width, height)``: from the text's start to the next
     entry's symbol (``w`` is the whole entry), its one line's baseline on ``e.y``."""
@@ -1405,6 +1600,144 @@ def year_label_box(band: Band) -> tuple[float, float] | None:
         return None
     half = min(band.label_x - band.x0, band.x1 - band.label_x)
     return band.label_x - half, 2 * half
+
+
+class _Strip(Protocol):
+    """What :func:`chosen_rows` asks of a painter: the deck's slide and the PDF's page have it."""
+
+    def shape(
+        self, x: float, y: float, w: float, h: float, fill: str | None, *, name: str
+    ) -> None: ...
+    def vline(
+        self,
+        x: float,
+        y0: float,
+        y1: float,
+        color: str,
+        width_pt: float,
+        *,
+        dash: str | None = None,
+        name: str,
+    ) -> None: ...
+    def hline(
+        self, x0: float, x1: float, y: float, color: str, width_pt: float, *, name: str
+    ) -> None: ...
+    def text(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        lines: list[str],
+        size_pt: float,
+        color: str,
+        *,
+        bold: bool = False,
+        align: str = "l",
+        name: str,
+    ) -> None: ...
+
+
+#: A chosen timeline row's strokes, by its style: ``(colour, width, dash)``. The top row's are the
+#: year line's and the bottom row's the month line's; a middle row's stay in the strip.
+_TIER_STROKE: Mapping[str, tuple[str, float, str | None]] = {
+    "solid": (_LINE, 0.6, None),
+    "header": (_LINE, 0.6, None),
+    "dotted": (_GRID, 0.4, "sysDot"),
+}
+
+
+def chosen_rows(p: _Strip, lay: Layout | CompareLayout) -> None:
+    """The CHOSEN timeline rows (LODESTAR 2.10) in both exports, drawn INSTEAD of the years over
+    the months and in their place: behind the swimlanes. Everything is where the layout put it
+    (:mod:`~schedule_forensics.reports.onepager_tiers`): the top row's shading, every stroke as a
+    finished segment, the hairlines between the rows, then each label in its own row's box, whose
+    middle is the row's."""
+    for band in lay.tiers[0].bands:
+        p.shape(
+            band.x0,
+            lay.tiers[0].y0,
+            band.x1 - band.x0,
+            lay.lanes_y1 - lay.tiers[0].y0,
+            _YEAR_SHADE[band.shade],
+            name=f"Timescale {lay.tiers[0].unit} band",
+        )
+    for row in reversed(lay.tiers):  # the top row's solid strokes over the dotted ones
+        color, width, dash = _TIER_STROKE[row.style]
+        for x, y0, y1 in row.lines:
+            p.vline(x, y0, y1, color, width, dash=dash, name=f"Timescale {row.unit} line")
+    for row in lay.tiers:
+        if row.rule is not None:
+            x0, x1, y = row.rule
+            p.hline(x0, x1, y, _LINE, 0.5, name=f"Timescale {row.unit} rule")
+        for band in row.bands:
+            if band.label_x is None:
+                continue
+            middle = row.anchor == "middle"
+            p.text(
+                band.label_x - (band.label_w / 2 if middle else 0.0),
+                row.y0,
+                band.label_w,
+                row.y1 - row.y0,
+                [band.label],
+                row.export_pt,
+                _INK if row.bold else _MUTED,
+                bold=row.bold,
+                align="ctr" if middle else "l",
+                name=f"Timescale {row.unit} label: {band.label}",
+            )
+
+
+def timeline_rows(p: _Strip, lay: Layout | CompareLayout) -> None:
+    """The timeline's rows and their lines in both exports: the usual years over the months, or
+    the rows the analyst chose (:func:`chosen_rows`). Both stand behind the swimlanes."""
+    if lay.tiers:
+        chosen_rows(p, lay)
+        return
+    top, bot = lay.year_y0, lay.lanes_y1
+    for band in lay.years:
+        p.shape(
+            band.x0,
+            top,
+            band.x1 - band.x0,
+            bot - top,
+            _YEAR_SHADE[band.shade],
+            name=f"Year band {band.label}",
+        )
+        cell = year_label_box(band)
+        if cell is not None:
+            p.text(
+                cell[0],
+                top,
+                cell[1],
+                lay.year_y1 - top,
+                [band.label],
+                8,
+                _INK,
+                bold=True,
+                align="ctr",
+                name=f"Year {band.label}",
+            )
+    for tick in lay.months:
+        p.vline(
+            tick.x, lay.year_y1, bot, _GRID, 0.4, dash="sysDot", name=f"Month line {tick.x:.0f}"
+        )
+        if tick.label:
+            half = tick.label_x - tick.x
+            p.text(
+                tick.x,
+                lay.year_y1,
+                2 * half,
+                lay.mon_y1 - lay.year_y1,
+                [tick.label],
+                lay.month_pt,
+                _MUTED,
+                align="ctr",
+                name="Month label",
+            )
+    for band in lay.years:
+        p.vline(band.x0, top, bot, _LINE, 0.6, name="Year line")
+    p.vline(lay.x1, top, bot, _LINE, 0.6, name="Year line")
 
 
 def caption_box(lay: Layout | CompareLayout) -> tuple[float, float, float, float, str]:
@@ -1597,6 +1930,46 @@ def _lane_dividers(s: _Slide, lay: Layout | CompareLayout, right: float) -> None
         s.hline(lay.lane_col_x0, right, y, LANE_DIVIDER, 0.6, name=name)
 
 
+#: How far a program sets a letter from where the font's widths put it, of its way from the end the
+#: line is aligned to. LibreOffice rounds the type size and each width: measured over 117 sizes from
+#: 5 to 14 pt and ten texts, this holds every letter within a tenth of a point. UNVERIFIED for
+#: PowerPoint.
+_DRIFT = 0.015
+
+
+def _calibri_places(
+    line: Sequence[Bit], pt: float, x: float, w: float, align: str
+) -> Places | None:
+    """Where the ink of each letter of ``line`` stands in Calibri Bold, from ``x`` on, or (``align``
+    ``r``) up to ``x + w``: the tightest its program may set it, kerned, and the widest, not kerned,
+    each with :data:`_DRIFT`; nobody knows here which program opens the slide, nor which of the two
+    it does (:func:`~.onepager_metrics.calibri_bold_edges`)."""
+    ends = [0.0, 0.0]
+    runs: list[list[list[Run]]] = []
+    for bit in line:
+        edges = om.calibri_bold_edges(bit.text)
+        if edges is None:
+            return None
+        sizes = [(bit.size or pt) * k for k in (1 - _DRIFT, 1 + _DRIFT)]
+        run: list[list[Run]] = []
+        for ch, at, after in zip(bit.text, edges, edges[1:], strict=False):
+            left, right_air = om.side_air(ch, om.CALIBRI_BOLD)
+            wide = after[1] - at[1]  # the letter's own advance: the plain edges hold no kerning
+            run.append(
+                [
+                    (end + (a + left) * size, end + (a + wide - right_air) * size)
+                    for end, a, size in zip(ends, at, sizes, strict=True)
+                ]
+            )
+        runs.append(run)
+        ends = [end + a * size for end, a, size in zip(ends, edges[-1], sizes, strict=True)]
+    starts = [x + w - end if align == "r" else x for end in ends]
+    return [
+        [[(s + a, s + b) for s, (a, b) in zip(starts, spots, strict=True)] for spots in run]
+        for run in runs
+    ]
+
+
 def _label(
     s: _Slide,
     lay: Layout | CompareLayout,
@@ -1604,19 +1977,22 @@ def _label(
     runs: Sequence[tuple[str, str]],
     hue: str,
 ) -> None:
-    """An item's label (:func:`label_block`) — bold inside its bar of ``hue``, in that bar's
-    inside ink (:func:`inside_ink`: white, or on a slide with the dates at the bar its contrast
-    ink), glowing outside it — with ``runs`` (``(text, colour)`` each: a risk's impact or a
-    delta, then the Compare row's driving-slack run) as bold runs after the LAST line, each after
-    a space — the text the layout measured (``" " + " ".join(runs)``)."""
+    """An item's label (:func:`label_block`, :func:`label_bits`) — bold inside its bar of ``hue``,
+    in that bar's inside ink (:func:`inside_ink`: white, or on a slide with the dates at the bar
+    its contrast ink) and, over the bar's finished part, letter by letter (:func:`over_finished`);
+    glowing outside it — with ``runs`` (``(text, colour)`` each: a risk's impact or a delta, then
+    the Compare row's driving-slack run) as bold runs after the LAST line, each after a space —
+    the text the layout measured (``" " + " ".join(runs)``)."""
     lines, align, x, y, w, h = label_block(lay, p)
-    ink = inside_ink(lay, hue) if p.inside else _INK
-    paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
-    for text, color in runs:
-        paras[-1].append((" " + text, color, True))
-    s.paragraphs(
-        x, y, w, h, paras, lay.label_pt, align=align, glow=not p.inside, name=f"Label: {p.name}"
-    )
+    pt, ink = lay.label_pt, inside_ink(lay, hue) if p.inside else _INK
+    paras = label_bits(p, lines, runs, ink, pt)
+    if p.inside:
+        done = finished_runs(p)
+        paras = [
+            over_finished(line, _calibri_places(line, pt, x, w, align), done, ink) for line in paras
+        ]
+    paras = [number_set_apart(line, p.name) for line in paras]
+    s.paragraphs(x, y, w, h, paras, pt, align=align, glow=not p.inside, name=f"Label: {p.name}")
 
 
 def _slack_ink(lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> str:
@@ -1657,10 +2033,11 @@ def _split_bar(
 
     rings = [ring for ring in map(cut, p.shaded) if ring]
     if rings:
-        s.polygons(rings, LANE_TONE[color % len(LANE_TONE)], name=f"Done part: {name}")
-    mark = cut(p.mark, p.mark[0]) if p.mark else []
+        s.polygons(rings, DONE_PART, name=f"Done part: {name}")
+    last = end_mark(lay, p, _calibri_places)
+    mark = cut(last, last[0]) if last else []
     if mark:
-        s.polygons([mark], inside_ink(lay, hue), name=f"Done mark: {name}")
+        s.polygons([mark], DONE_OPPOSITE, name=f"Done mark: {name}")
 
 
 def _activity(
@@ -1687,51 +2064,61 @@ def _activity(
         name=f"Activity: {p.name}",
         descr=descr,
     )
-    _finished_part(s, lay, p, color)
+    _finished_part(s, lay, p)
 
 
-def _finished_part(
-    s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare, color: int
-) -> None:
-    """A bar's FINISHED part (LODESTAR 2.5, CONTRACT ruling 22), painted right over its bar: the
-    SPAN ``Done part: <name>`` from the bar's drawn left end to the layout's ``progress_x`` in the
-    lane's :data:`LANE_TONE`, its shape the bar's own rounded outline cut there
-    (:func:`done_span_points`), and — where the part stops short of the bar's end — the MARK
-    ``Done mark: <name>``, the last 1 pt of it, in the bar's inside ink. Nothing where the layout
-    carries no ``progress_x`` (LAW 2: never derived here from a percent), and nothing for an
-    outline clipped to nothing."""
+def _finished_part(s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare) -> None:
+    """A bar's FINISHED part (LODESTAR 2.5), painted right over its bar: the SPAN ``Done part:
+    <name>`` from the bar's drawn left end to the layout's ``progress_x`` in :data:`DONE_PART`, the
+    same in every swimlane, its shape the bar's own rounded outline cut there
+    (:func:`done_span_points`), and — where the part stops short of the bar's end and no letter
+    is in its way — the MARK ``Done mark: <name>`` (:func:`end_mark`), in :data:`DONE_OPPOSITE`.
+    Nothing where the layout carries no ``progress_x`` (LAW 2: never derived here from a percent),
+    and nothing for an outline clipped to nothing."""
     px = p.progress_x
     if px is None or p.x0 is None or p.x1 is None:
         return
     y0 = p.y - lay.bar_h / 2
     span = done_span_points(p.x0, p.x1, y0, lay.bar_h, px)
     if span:
-        tone = LANE_TONE[color % len(LANE_TONE)]
-        s.freeform(span, line=None, line_pt=0, fill=tone, closed=True, name=f"Done part: {p.name}")
-    if px < p.x1:
-        mark = done_span_points(p.x0, p.x1, y0, lay.bar_h, px, left=max(p.x0, px - 1))
+        name = f"Done part: {p.name}"
+        s.freeform(span, line=None, line_pt=0, fill=DONE_PART, closed=True, name=name)
+    last = end_mark(lay, p, _calibri_places)
+    if last is not None:
+        mark = done_span_points(p.x0, p.x1, y0, lay.bar_h, px, left=last[0])
         if mark:
-            ink = inside_ink(lay, LANE_PALETTE[color % len(LANE_PALETTE)])
-            s.freeform(
-                mark, line=None, line_pt=0, fill=ink, closed=True, name=f"Done mark: {p.name}"
-            )
+            name = f"Done mark: {p.name}"
+            s.freeform(mark, line=None, line_pt=0, fill=DONE_OPPOSITE, closed=True, name=name)
 
 
-#: The legend's slack glyph: the run's own two letters, and its constant name (no task's name).
-_SLACK_GLYPH, _SLACK_GLYPH_NAME = "DS", "Legend: driving slack"
-#: ... and its split bar (LODESTAR 2.9): each of the two pieces' width in the 10-pt cell.
+#: The legend's keys that are letters, each with its constant name (no task's name), by the entry's
+#: kind: the slack run's own two and, since LODESTAR 2.10, the bare ``%`` of the % complete.
+LETTER_KEYS: dict[str, tuple[str, str]] = {
+    "slack": ("DS", "Legend: driving slack"),
+    "percent": (PERCENT_KEY, "Legend: % complete"),
+}
+
+
+def letter_key(kind: str, pt: float) -> tuple[Bit, str]:
+    """A letter key at the legend's ``pt``, and its shape's name: the neutral ink's bold letters,
+    or the % complete's own tag (:func:`number_bit`)."""
+    text, name = LETTER_KEYS[kind]
+    return number_bit(text, pt) if kind == "percent" else Bit(text, _MUTED, True), name
+
+
+#: The legend's split bar (LODESTAR 2.9): each of the two pieces' width in the 10-pt cell.
 SPLIT_GLYPH_W, _SPLIT_GLYPH_NAME = 2.8, "Legend: work stopped"
 
 
 def _progress_legend(s: _Slide, x: float, cy: float, label: str) -> None:
     """The legend's ``progress`` glyph: the activity box 10 x 5 in the first lane hue with its
-    left 6 pt as a finished part in that hue's tone — both named for the entry's words."""
+    left 6 pt as a finished part — both named for the entry's words."""
     s.shape(x, cy - 2.5, 10, 5, LANE_PALETTE[0], prst="roundRect", name=f"Legend: {label}")
     s.freeform(
         done_span_points(x, x + 10, cy - 2.5, 5, x + 6),
         line=None,
         line_pt=0,
-        fill=LANE_TONE[0],
+        fill=DONE_PART,
         closed=True,
         name=f"Legend: {label}",
     )
@@ -1747,21 +2134,16 @@ def _split_legend(s: _Slide, x: float, cy: float) -> None:
 def _dates(s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
     """A bar's two date runs, each in its cell (:func:`date_run_blocks`): beside the bar in the
     label ink, glowing like a label outside its bar; inside it bold, in the bar's contrast ink
-    (:func:`inside_ink`, flags G9 and G19), like a label inside its bar."""
+    (:func:`inside_ink`, flags G9 and G19) and, over its finished part, letter by letter
+    (:func:`over_finished`), like a label inside its bar."""
     for which, text, align, x, y, w, h, inside in date_run_blocks(lay, p):
-        s.text(
-            x,
-            y,
-            w,
-            h,
-            [text],
-            lay.label_pt,
-            inside_ink(lay, hue) if inside else _INK,
-            bold=inside,
-            align=align,
-            glow=not inside,
-            name=f"{which}: {p.name}",
-        )
+        ink = inside_ink(lay, hue) if inside else _INK
+        line = [Bit(text, ink, inside)]
+        if inside:
+            places = _calibri_places(line, lay.label_pt, x, w, align)
+            line = over_finished(line, places, finished_runs(p), ink)
+        name = f"{which}: {p.name}"
+        s.text_runs(x, y, w, h, line, lay.label_pt, align=align, glow=not inside, name=name)
 
 
 def _today(s: _Slide, lay: Layout | CompareLayout) -> None:
@@ -1855,50 +2237,7 @@ def _timeline_slide(
     s = _Slide()
     _marking_strips(s, lay.w, lay.h, marking)
     _header(s, lay, lay.x1, settings)
-    top, bot = lay.year_y0, lay.lanes_y1
-    for band in lay.years:
-        s.shape(
-            band.x0,
-            top,
-            band.x1 - band.x0,
-            bot - top,
-            _YEAR_SHADE[band.shade],
-            name=f"Year band {band.label}",
-        )
-        cell = year_label_box(band)
-        if cell is not None:
-            s.text(
-                cell[0],
-                top,
-                cell[1],
-                lay.year_y1 - top,
-                [band.label],
-                8,
-                _INK,
-                bold=True,
-                align="ctr",
-                name=f"Year {band.label}",
-            )
-    for tick in lay.months:
-        s.vline(
-            tick.x, lay.year_y1, bot, _GRID, 0.4, dash="sysDot", name=f"Month line {tick.x:.0f}"
-        )
-        if tick.label:
-            half = tick.label_x - tick.x
-            s.text(
-                tick.x,
-                lay.year_y1,
-                2 * half,
-                lay.mon_y1 - lay.year_y1,
-                [tick.label],
-                lay.month_pt,
-                _MUTED,
-                align="ctr",
-                name="Month label",
-            )
-    for band in lay.years:
-        s.vline(band.x0, top, bot, _LINE, 0.6, name="Year line")
-    s.vline(lay.x1, top, bot, _LINE, 0.6, name="Year line")
+    timeline_rows(s, lay)
     s.hline(lay.lane_col_x0, lay.x1, lay.mon_y1, _LINE, 0.7, name="Header line")
     col_w = lay.lane_col_x1 - lay.lane_col_x0
     for lane in lay.lanes:
@@ -2013,24 +2352,14 @@ def _timeline_slide(
             _progress_legend(s, e.x, cy, e.label)
         elif e.kind == "split":
             _split_legend(s, e.x, cy)
-        elif e.kind == "slack":
-            s.text(
-                e.x,
-                cy - 3.5,
-                10,
-                7,
-                [_SLACK_GLYPH],
-                lp,
-                _MUTED,
-                bold=True,
-                align="ctr",
-                name=_SLACK_GLYPH_NAME,
-            )
+        elif e.kind in LETTER_KEYS:
+            key, name = letter_key(e.kind, lp)
+            s.text_runs(e.x, cy - 3.5, 10, 7, [key], lp, align="ctr", name=name)
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
         s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
-    _footer(s, lay, source, timeline_read_me(risks_drawn), lay.x1)
+    _footer(s, lay, source, timeline_read_me(risks_drawn, lay.tiers), lay.x1)
     return s
 
 
@@ -2113,50 +2442,7 @@ def _compare_slide(
     s = _Slide()
     _marking_strips(s, lay.w, lay.h, marking)
     _header(s, lay, lay.summary_x1, settings)
-    top, bot = lay.year_y0, lay.lanes_y1
-    for band in lay.years:
-        s.shape(
-            band.x0,
-            top,
-            band.x1 - band.x0,
-            bot - top,
-            _YEAR_SHADE[band.shade],
-            name=f"Year band {band.label}",
-        )
-        cell = year_label_box(band)
-        if cell is not None:
-            s.text(
-                cell[0],
-                top,
-                cell[1],
-                lay.year_y1 - top,
-                [band.label],
-                8,
-                _INK,
-                bold=True,
-                align="ctr",
-                name=f"Year {band.label}",
-            )
-    for tick in lay.months:
-        s.vline(
-            tick.x, lay.year_y1, bot, _GRID, 0.4, dash="sysDot", name=f"Month line {tick.x:.0f}"
-        )
-        if tick.label:
-            half = tick.label_x - tick.x
-            s.text(
-                tick.x,
-                lay.year_y1,
-                2 * half,
-                lay.mon_y1 - lay.year_y1,
-                [tick.label],
-                lay.month_pt,
-                _MUTED,
-                align="ctr",
-                name="Month label",
-            )
-    for band in lay.years:
-        s.vline(band.x0, top, bot, _LINE, 0.6, name="Year line")
-    s.vline(lay.x1, top, bot, _LINE, 0.6, name="Year line")
+    timeline_rows(s, lay)
     s.hline(lay.lane_col_x0, lay.summary_x1, lay.mon_y1, _LINE, 0.7, name="Header line")
     s.text(
         lay.summary_x0 + 2,
@@ -2421,24 +2707,16 @@ def _compare_slide(
             _progress_legend(s, e.x, cy, e.label)
         elif e.kind == "split":
             _split_legend(s, e.x, cy)
-        elif e.kind == "slack":
-            s.text(
-                e.x,
-                cy - 3.5,
-                10,
-                7,
-                [_SLACK_GLYPH],
-                lp,
-                _MUTED,
-                bold=True,
-                align="ctr",
-                name=_SLACK_GLYPH_NAME,
-            )
+        elif e.kind in LETTER_KEYS:
+            key, name = letter_key(e.kind, lp)
+            s.text_runs(e.x, cy - 3.5, 10, 7, [key], lp, align="ctr", name=name)
         else:
             hue = LANE_PALETTE[e.color % len(LANE_PALETTE)]
             s.shape(e.x, cy - 3, 10, 6, hue, prst="roundRect", name=f"Legend: {e.label}")
         s.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
-    _footer(s, lay, source, compare_read_me(lay.status_label, risks_drawn), lay.summary_x1)
+    _footer(
+        s, lay, source, compare_read_me(lay.status_label, risks_drawn, lay.tiers), lay.summary_x1
+    )
     return s
 
 

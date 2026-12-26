@@ -263,7 +263,8 @@ def test_every_tasks_summary_is_the_one_the_files_outline_number_names(name: str
 #: Each real list: the file, its include flag, the swimlane field; then ``(slides, label size)`` at
 #: ONE task per row, of the deck as drawn, and how many a row it takes. Measured 2026-12-23.
 LISTS = {
-    "one slide, larger type: 46 tasks": (LTF, "Plng Pkg", (1, 5.0), (1, 5.72), 2),
+    # lead note: 5.72 until LODESTAR 2.10, whose % complete after a name takes room (R-A195-25)
+    "one slide, larger type: 46 tasks": (LTF, "Plng Pkg", (1, 5.0), (1, 5.45), 2),
     "one slide, no gain: 39 tasks": (LTF, "90Day", (1, 5.98), (1, 5.98), 1),
     "a slide saved: 75 tasks": (LTF, "Honeycutt", (2, 6.0), (1, 5.0), 2),
     "a slide saved: 185 tasks": (LTF, "Handoff", (4, 5.0), (3, 5.0), 2),

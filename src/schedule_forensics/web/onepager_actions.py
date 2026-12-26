@@ -86,6 +86,8 @@ from schedule_forensics.reports.session_payload import (
     ROOT,
     SCHEDULE_FORMAT,
     VALUES_WIDTH,
+    VIEW_FORMAT,
+    VIEW_KEYS,
     MergeParts,
     PayloadError,
     Restored,
@@ -98,13 +100,16 @@ from schedule_forensics.reports.session_payload import (
     check_sheets,
     export_refusal,
     extend_record,
+    may_hold_pieces,
     options,
     parse_payload,
     payload_bytes,
     payload_from_sheets,
     payload_tables,
+    pieced,
     restore_payload,
     sniff_export,
+    viewed,
 )
 from schedule_forensics.reports.tableset import Table, TableSet
 from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx_numbered
@@ -540,12 +545,13 @@ def drop_hand(st: OnePagerSession) -> None:
 
 
 def clear_list(st: OnePagerSession) -> None:
-    """The list, its window, its title AND its logic links go — they described that list — and
-    the items added by hand to it (LODESTAR 2.8, item 8)."""
+    """The list, its window, its timescale (LODESTAR 2.10), its title AND its logic links go — they
+    described that list — and the items added by hand to it (LODESTAR 2.8, item 8)."""
     gone = len(st.onepager_links)
     drop_hand(st)
     st.onepager = None
     st.onepager_window = None
+    st.onepager_timescale = None  # chosen for this list's dates (LODESTAR 2.10, R-A195-4)
     st.onepager_title = ""
     st.onepager_links = ()
     st.onepager_msg = "List cleared." + (f" Its {gone} logic link(s) went with it." if gone else "")
@@ -638,6 +644,7 @@ def clear_compare(st: OnePagerSession) -> None:
     st.onepager_prior = None
     st.onepager_current = None
     st.onepager_compare_window = None
+    st.onepager_compare_timescale = None  # as the Timeline's (LODESTAR 2.10, R-A195-4)
     st.onepager_compare_title = ""
     gone = len(st.onepager_compare_links)
     st.onepager_compare_links = ()
@@ -840,6 +847,16 @@ PIECES_LOST = (
 )
 
 
+#: The key of a format-9 deck's Title that says its slide held split tasks (LODESTAR 2.10): an 8
+#: says it by its number alone, and keeps its bytes.
+SPLIT_MARK = "split"
+
+
+def _held_splits(settings: Mapping[str, Any]) -> bool:
+    """Whether a deck's Title says its slide held split tasks: an 8 does, and a 9 that is marked."""
+    return settings.get("format") == PIECES_FORMAT or settings.get(SPLIT_MARK) is True
+
+
 def restore_export(
     st: OnePagerSession,
     page: str,
@@ -893,7 +910,7 @@ def restore_export(
                     _from_shapes(got.page, ids, marked) if marked else _from_shapes(got.page, ids)
                 )
                 said += _parts_lost(deck.settings or {})
-                if (deck.settings or {}).get("format") == PIECES_FORMAT:
+                if _held_splits(deck.settings or {}):
                     said += PIECES_LOST
                 return Restored(got.page, got.message + said, got.counts)
             else:
@@ -1068,9 +1085,10 @@ def _payload_from_deck(
         # judged by the restore's own reader (``hand_of``), refused by name if bent
         rec["manual"] = settings["manual"]
         rec["manual_mark"] = settings.get("manual_mark")
-    for key in OPTIONS_KEYS:
-        # the swimlane backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1),
-        # judged the same way (``grounds_of``, ``push_of``)
+    for key in (*OPTIONS_KEYS, *VIEW_KEYS):
+        # the swimlane backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1), and the
+        # timeline's rows and the % complete's switch (2.10), judged the same way (``grounds_of``,
+        # ``push_of``, ``timescale_of``, ``percent_of``)
         if key in settings:
             rec[key] = settings[key]
     extend_record(rec, fmt)  # its format, once every key is in — the record writer's own rule
@@ -1078,10 +1096,14 @@ def _payload_from_deck(
         # a Title names its record's format from LODESTAR 2.8.1 on, where that is 7 or later: one
         # this program does not read is refused by name, and so is one its keys do not make —
         # but an 8, which no Title's keys can make (LODESTAR 2.9: the pieces were in the record
-        # alone), is rebuilt without them, and the restore says so (:data:`PIECES_LOST`)
-        check_format_read(settings["format"])
-        if settings["format"] not in (rec["format"], PIECES_FORMAT):
+        # alone), is rebuilt without them, and the restore says so (:data:`PIECES_LOST`); an 8
+        # that holds a key of a 9 is no deck's
+        named = settings["format"]
+        check_format_read(named)
+        if named != rec["format"] and (named != PIECES_FORMAT or viewed(rec)):
             raise PayloadError("the deck's Title names a format its settings are not in")
+    if SPLIT_MARK in settings and (settings[SPLIT_MARK] is not True or not viewed(rec)):
+        raise PayloadError("the deck's Title marks split tasks in a way no export does")
     return {"lodestar": rec}
 
 
@@ -1120,14 +1142,17 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
         # those on the slide), each marked as one, and the mark's switch — as the record has them
         settings["manual"] = rec["manual"]
         settings["manual_mark"] = rec["manual_mark"]
-    if options(rec) or rec["format"] == PIECES_FORMAT:
+    if options(rec) or may_hold_pieces(rec):
         # LODESTAR 2.8.1 (format 7): the backgrounds and Compare's "Pushed by / Why" switch, as the
         # record has them — and the record's FORMAT, so a program that does not know it can refuse
         # the deck by name even when its record is gone (2.8.0's Title named none, and 2.8.0 reads
         # none: it drops the two without a word — a disclosed limit). LODESTAR 2.9: an 8 too, and
         # of a Timeline of several schedules, whose settings end early below
         settings["format"] = rec["format"]
-        settings.update({key: rec[key] for key in OPTIONS_KEYS if key in rec})
+        settings.update({key: rec[key] for key in (*OPTIONS_KEYS, *VIEW_KEYS) if key in rec})
+        if rec["format"] == VIEW_FORMAT and pieced(rec):
+            # LODESTAR 2.10: a 9 no longer says by its number that the slide held split tasks
+            settings[SPLIT_MARK] = True
     if base_format(rec) == PARTS_FORMAT and st.onepager is not None:
         # a Timeline of several schedules (LODESTAR 2.7, item 9): a deck that loses its record
         # can rebuild no schedule from its shapes — one Unique ID may stand in two files, and no
