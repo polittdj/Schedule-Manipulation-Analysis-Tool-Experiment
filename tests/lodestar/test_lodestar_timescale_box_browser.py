@@ -37,6 +37,7 @@ LISTS = ("lsRow1", "lsRow2", "lsRow3", "lsYearsRun")
 APPLY = "#lsTimescale button[value=apply]"
 TWICE = "Years are chosen for two rows, and a unit stands in one. Nothing changed."
 UNSENT = "These choices are not on the slide yet. Change them as you like, then press Apply."
+ON_APPLY = "A choice in these lists is on the slide only after you press Apply."
 MWD = ot.Timescale((("months", "long"), ("weeks", "long"), ("days", "short")))
 
 
@@ -364,6 +365,31 @@ def test_choices_the_browser_puts_back_are_said_to_be_not_applied(browser: Any) 
         tab.wait_for_function("() => !document.getElementById('lsTimescaleUnsent').hidden")
 
 
+@pytest.mark.parametrize("page", PAGES)
+def test_with_scripting_off_the_box_says_what_puts_a_choice_on_the_slide(
+    browser: Any, page: str
+) -> None:
+    """Back puts choices into the lists then too, and nothing can show the line on choices not
+    applied: a line that is always true stands in its place. Not beside that line, and not where the
+    script runs."""
+    with _box(browser, both(), page, scripting=False) as tab:
+        tab.select_option("#lsRow2", "quarters:long")
+        here = tab.url
+        tab.goto(here.split(PATH[page])[0] + "/static/lodestar_studio.css")
+        tab.go_back()
+        pane(tab, "lsPaneTimescale")
+        assert _lists(tab)[1] == "quarters:long" and not tab.is_visible("#lsTimescaleUnsent")
+        assert tab.is_visible("#lsTimescaleOnApply")
+        assert tab.inner_text("#lsTimescaleOnApply") == ON_APPLY
+        tab.select_option("#lsRow2", "years:short")
+        tab.click(APPLY)
+        assert tab.is_visible("#lsTimescaleUnsent")
+        assert tab.locator("#lsTimescaleOnApply").count() == 0
+    with _box(browser, both(), page) as tab:
+        assert tab.locator("#lsTimescaleOnApply").count() == 1
+        assert not tab.is_visible("#lsTimescaleOnApply")
+
+
 def test_choices_not_applied_stay_on_their_own_page(browser: Any) -> None:
     st = both()
     with _box(browser, st) as tab:
@@ -585,3 +611,23 @@ def test_the_palette_opens_the_box_and_goes_back_to_the_usual_timeline(browser: 
         tab.wait_for_function("() => window.LSStudio && LSStudio.state().layout === null")
         run(tab, "Timescale…")
         assert "There is no slide on this page yet" in tab.inner_text("#lsToasts")
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_the_palettes_way_back_takes_the_choices_that_wait_with_it(browser: Any, page: str) -> None:
+    """The box's own button sends what its lists say; the palette's entry sends none of them. Both
+    leave the usual rows in the lists, and nothing said to be waiting."""
+    st = both()
+    hand.act(st, "timescale", page, years="fiscal")
+    with _box(browser, st, page) as tab:
+        _pick(tab, ("lsRow2", "quarters:long"), ("lsRow3", "months:letter"))
+        assert tab.is_visible("#lsTimescaleUnsent")
+        tab.evaluate("() => document.activeElement.blur()")
+        tab.keyboard.press("Control+k")
+        tab.wait_for_function("() => document.activeElement.id === 'lsPaletteQ'")
+        tab.keyboard.type("Back to the usual timeline")
+        tab.keyboard.press("Enter")
+        tab.wait_for_function("() => LSStudio.state().undoLabel === 'Timescale back to usual'")
+        assert held(st, page) is None
+        assert _lists(tab) == ["years:long", "", "months:short", "calendar"]
+        assert tab.locator("#lsTimescaleUnsent").is_hidden()

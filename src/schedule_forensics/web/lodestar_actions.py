@@ -1368,7 +1368,8 @@ def _percent(
 ) -> Outcome:
     """``percent``: whether THIS page's slide shows its schedule's % complete (R-A195-19) —
     ``percent`` ``on`` / ``off``: the number after a bar's name, its finished part and their two
-    legend entries, together. One step of the log; a no-op is none."""
+    legend entries, together. One step of the log; a no-op is none. That a file still holds what is
+    hidden goes on the page's banner too: with scripting off there is no toast (R-A195-35)."""
     want = (params.get("percent") or "").strip().lower()
     if want not in _PERCENT_TOAST:
         return _warn(st, page, _PERCENT_WORD)
@@ -1378,7 +1379,12 @@ def _percent(
         st.onepager_percent = want == "on"
     label = f"% complete {'shown' if want == 'on' else 'hidden'}"
     toast = _PERCENT_TOAST[want].format(slide=page.capitalize())
-    return _logged(history, label, before, st, toast=toast)
+    out = _logged(history, label, before, st, toast=toast)
+    if out.label and want == "off" and page == "compare":
+        st.onepager_compare_msg, st.onepager_compare_is_error = toast, False
+    elif out.label and want == "off":
+        st.onepager_msg, st.onepager_is_error = toast, False
+    return out
 
 
 # ── items added by hand (LODESTAR 2.8, item 8 — the Timeline only) ─────────────────────────────

@@ -3624,6 +3624,9 @@ TIMESCALE_USUAL = (
 TIMESCALE_UNSENT = (
     "These choices are not on the slide yet. Change them as you like, then press Apply."
 )
+#: ...and in its place on a page without scripting, where the browser's Back can put choices into
+#: the lists and nothing can show the line above: always true, so it can always stand.
+TIMESCALE_ON_APPLY = "A choice in these lists is on the slide only after you press Apply."
 
 
 def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
@@ -3700,7 +3703,14 @@ def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
         + noted(*run)
         + '<div class="ls-fine ls-row-note" id=lsTimescaleUnsent role=status'
         + ("" if waiting else " hidden")
-        + f">{_e(TIMESCALE_UNSENT)}</div><div class=ls-row>"
+        + f">{_e(TIMESCALE_UNSENT)}</div>"
+        + (
+            ""
+            if waiting
+            else '<div class="ls-fine ls-row-note" id=lsTimescaleOnApply data-ls-nojs>'
+            f"{_e(TIMESCALE_ON_APPLY)}</div>"
+        )
+        + "<div class=ls-row>"
         + button(
             "Apply",
             variant="secondary",

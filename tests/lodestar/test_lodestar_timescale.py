@@ -342,6 +342,25 @@ def test_the_message_is_true_of_the_slides_own_dates() -> None:
     assert got["toast"]["text"] == "Timescale of the Timeline slide: days."
 
 
+def test_compares_message_is_true_at_compares_own_data_date() -> None:
+    """The operator's pair has its data date from its files, March 10, 2025; the Timeline, empty
+    here, would have the computer's. In a window of that day and the one before it neither day has a
+    name, and only because the red line stands on the second."""
+    st = kit._window(kit.operators_pair, "compare", "2025-03-09", "2025-03-10")
+    got = _said_live(st, "compare", row1="days:short", row2="", row3="")
+    assert got["dataDate"] == "2025-03-10"
+    assert got["layout"].get("tiers", []) == []
+    assert got["toast"]["text"] == (
+        "Days are not shown, so the Compare slide has the usual timeline. "
+        "The Timescale box says why."
+    )
+    # with the data date elsewhere the second day has its name, and the message says days
+    act(st, "today", today=TODAY.isoformat())
+    got = _said_live(st, "compare", row1="days:short", row2="", row3="", years="fiscal")
+    assert [t["unit"] for t in got["layout"]["tiers"]] == ["days"]
+    assert got["toast"]["text"] == "Timescale of the Compare slide: days."
+
+
 @pytest.mark.parametrize("page", PAGES)
 def test_the_message_costs_no_layout_of_its_own(page: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """It asks for the very slide the answer shows: the same data date and day it is made, so the

@@ -44,6 +44,7 @@ USUAL = (
     "This is the usual timeline. Its months shorten to one letter by themselves when they have to."
 )
 UNSENT = "These choices are not on the slide yet. Change them as you like, then press Apply."
+ON_APPLY = "A choice in these lists is on the slide only after you press Apply."
 #: Each row's entries, typed: ``(what is posted, what is read)``.
 ROWS = [
     ("", "Not shown"),
@@ -148,8 +149,13 @@ def test_the_box_with_no_choice_shows_the_usual_rows_and_says_so(page: str) -> N
     assert buttons == [("Apply", "apply", False), ("Back to the usual timeline", "default", False)]
     lines = re.findall(r'<div class="?ls-(?:fine|warnline)[^>]*>(.*?)</div>', box(got))
     # lead note: R-A195-32: the third line is new, and hidden until a list says something else.
-    assert [text_of(x) for x in lines] == [LINE, USUAL, UNSENT]
+    # lead note: stage 5: the fourth is new, for a page without scripting, where nothing can show
+    # the third when the browser's Back puts choices into the lists.
+    assert [text_of(x) for x in lines] == [LINE, USUAL, UNSENT, ON_APPLY]
     assert off(got, "lsTimescaleUnsent") and not off(got, "lsTimescaleUsual")
+    # a screen reader says the third by itself when it appears
+    assert " role=status" in got.block("lsTimescaleUnsent", "div").split(">")[0]
+    assert " data-ls-nojs" in got.block("lsTimescaleOnApply", "div").split(">")[0]
 
 
 @pytest.mark.parametrize("page", PAGES)

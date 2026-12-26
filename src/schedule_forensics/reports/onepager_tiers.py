@@ -28,7 +28,8 @@ else: no bar, row or swimlane moves. With no choice it is not run, and the usual
   leaves no room for a name with its year, that ONE band is written without it (``H1``), if a band
   beside it says its year: between "H2 FY26" and "H2 FY27" it can be one only (R-A195-27). So is
   a half year, a quarter or a month that the slide's edge cuts too short for its whole name; one
-  too short for any name is blank, and the notes say so (R-A195-34). Years
+  too short for any name, or beside a band whose year the marker took, is blank, and the notes say
+  so (R-A195-34). Years
   are never cut so: the whole row takes ``FY27``, and a year the edge cuts may stay blank. A bare
   quarter or half year stands only under a year whose name shows. A bare day number needs a
   Months row, else ``1/4``. Two digits name a year only when every year on the slide is 2000 to
@@ -411,10 +412,11 @@ class TierBand:
 
 #: Why a band has no label: it is too narrow; its week began before the slide does; its label
 #: would stand over the swimlane names; the data-date marker is in the way; no year over it; the
-#: slide's edge cuts it, a period of the top row, too short.
-WHY = ("narrow", "cut", "names", "marker", "year", "edge")
-#: The units the last of them is said of. A year the edge cuts keeps its own rule, a week is named
-#: by its Sunday, and a day is never cut (R-A195-34).
+#: slide's edge cuts it, a period of the top row, too short; and so cut, it has room for a name
+#: without its year, but the marker has taken the year beside it that such a name needs.
+WHY = ("narrow", "cut", "names", "marker", "year", "edge", "alone")
+#: The units the last two of them are said of. A year the edge cuts keeps its own rule, a week is
+#: named by its Sunday, and a day is never cut (R-A195-34).
 _EDGE_UNITS = ("halves", "quarters", "months")
 
 
@@ -549,6 +551,10 @@ def _try(axis: Axis, unit: str, form: str, size: Size, voice: _Voice, over: Tier
                 break
             if why == "marker":  # the edge leaves room for this name, and the marker stands there
                 bands[n] = replace(bands[n], why=why)
+    for n in (n for n in short if n not in beside and bands[n].why == "edge"):
+        b, plain = bands[n], voice.yearless(days[n], unit, form)
+        if any(b.x1 - b.x0 >= label_w(text, size) + 2 * AIR - _SAME for text in plain):
+            bands[n] = replace(b, why="alone")
     return _Try(form, size, tuple(bands), written and any(b.label for b in bands), not lost)
 
 
@@ -834,6 +840,9 @@ def timescale_notes(page: Layout | CompareLayout, choice: Timescale | None) -> d
 #: What the notes say of a band without a name, by :data:`WHY`.
 _AT_THE_LINE = "the red data-date line leaves no room for {them}."
 _AT_THE_EDGE = ("the slide's edge cuts it too short.", "the slide's edges cut them too short.")
+_NO_YEAR_BESIDE = (
+    "A shorter name needs a year beside it, and the red data-date line has taken that year."
+)
 _OVER_NAMES = "it would stand over the swimlane names."
 
 
@@ -887,7 +896,8 @@ def _nameless(rows: Sequence[Tier], n: int) -> list[str]:
     edge cuts too short (it has two), the units under them that go without a year, and a first
     day."""
     row = rows[n]
-    line, edge = ([b for b in row.bands if b.why == why] for why in ("marker", "edge"))
+    line = [b for b in row.bands if b.why == "marker"]
+    edge = [b for b in row.bands if b.why in ("edge", "alone")]
     out = []
     if line:
         out.append(
@@ -898,6 +908,7 @@ def _nameless(rows: Sequence[Tier], n: int) -> list[str]:
         one = len(edge) == 1
         first, more = ("one has", "Another has") if one else ("two have", "Two more have")
         out.append(f"{more if line else first} no name: {_AT_THE_EDGE[not one]}")
+        out += [_NO_YEAR_BESIDE] if any(b.why == "alone" for b in edge) else []
     taken = [*line, *edge]
     under = [
         UNITS[t.unit][0].lower()
