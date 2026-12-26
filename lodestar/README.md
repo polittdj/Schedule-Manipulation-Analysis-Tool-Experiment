@@ -736,8 +736,6 @@ Known since 2.9:
   export has a stop and another has none (the two sides of Compare, or a Timeline of several
   schedules), the page says that the file "may not say where work stopped". That file does say it, and
   nothing is drawn wrong.
-* **On Compare with a date window, the page can name "this bar"** as one whose work stops could not be
-  read when only that task's PRIOR outline is in the window.
 * **A very long list takes about twice as long to draw as in 2.8.1**, because LODESTAR tries it with one
   item a row and with two. On one test computer 1,415 tasks took 11 seconds (2.8.1: 7) and 2,829 took 22
   (12). A list of 300 took under two seconds.
