@@ -112,3 +112,12 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
   reset while choices wait), three TEXT points. All of these are tests or words: they go in with the close-out, together with what Fable finds.
 - CI on 626b995: the whole suite, only the installer lockstep test red; macOS passed.
 - **Next:** the operator's PASS or FAIL per line; Fable 5.2 (high), last, after asking its weekly %; then the close-out (ADR-0583).
+
+## The operator's test 1 (2026-12-25, evening): the version line seen, everything passed but one wish
+> I want when I tell it to show % complete to be uniformly shown the same way in all swimlanes in the same color.  Everything else is a pass.
+
+- The screenshots showed `LODESTAR 2.10.0 TEST1 2026-12-25 2a3cea7` on the operator's computer, and a Compare of two of the operator's own .mpp files with fiscal years over quarters over months. (One screenshot held names from a real schedule: nothing of it is written here, and the operator was told.)
+- CI on cbb3f17: the whole suite and the browser job, only the installer lockstep test red.
+- Lead's byte check on 2a3cea7, numbers off: as before, the same 16 page cells and no other.
+- The cause, seen by the lead in the long list's picture: the "done" tone is chosen per swimlane colour (`--lane-N-done`), darker in some lanes and LIGHTER in others, and the number is white inside a bar and dark beside it.
+- **R-A195-36** The done part has ONE colour in every swimlane (per view: one token; one colour in the exports), and the number ONE look and colour everywhere, inside or beside a bar. Pictures first, then a stage of its own, then a short test 2.
