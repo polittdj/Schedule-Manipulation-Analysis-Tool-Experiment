@@ -116,7 +116,7 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
 ## The operator's test 1 (2026-12-25, evening): the version line seen, everything passed but one wish
 > I want when I tell it to show % complete to be uniformly shown the same way in all swimlanes in the same color.  Everything else is a pass.
 
-- The screenshots showed `LODESTAR 2.10.0 TEST1 2026-12-25 2a3cea7` on the operator's computer, and a Compare of two of the operator's own .mpp files with fiscal years over quarters over months. (One screenshot held names from a real schedule: nothing of it is written here, and the operator was told.)
+- The screenshots showed `LODESTAR 2.10.0 TEST1 2026-12-25 2a3cea7` on the operator's computer, and a Compare of two of the operator's own .mpp files with fiscal years over quarters over months. (The lead asked whether the names in one screenshot were from a real schedule; the operator, 2026-12-26: "Its just a test file".)
 - CI on cbb3f17: the whole suite and the browser job, only the installer lockstep test red.
 - Lead's byte check on 2a3cea7, numbers off: as before, the same 16 page cells and no other.
 - The cause, seen by the lead in the long list's picture: the "done" tone is chosen per swimlane colour (`--lane-N-done`), darker in some lanes and LIGHTER in others, and the number is white inside a bar and dark beside it.

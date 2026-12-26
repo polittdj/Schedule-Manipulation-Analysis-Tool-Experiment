@@ -14,8 +14,8 @@ Written by lead A195, 2026-12-26. Model Opus 5.6, effort extra high, Ultracode o
 - It changes DEFAULT slides: the byte check needs a constant that puts the old tones and the old number back (as `PERCENT_NUMBERS`); then prove that nothing else moved, and list by name what did.
 - With it, verifier 4's leftovers (VERIFY-A195-opus4.json): two witnesses (Compare's toast asks Compare's dates; the palette's "Back to the usual timeline" while choices wait), two minor ones, three TEXT points.
 ## 2. Test 2
-`test-build/mkzip.sh.txt COMMIT 2 DATE` builds the zip (its paths are this session's: adapt them; it needs session24's zip unpacked for the .jar files). Drive it with `smoke10.py.txt` first. Give the operator the download command, the hash, and four or five lines only: the version line, the look in every swimlane, PowerPoint, Hide and Show, Restore. Ask for the version line CROPPED: a screenshot of a real
-schedule must not come into this chat.
+`test-build/mkzip.sh.txt COMMIT 2 DATE` builds the zip (its paths are this session's: adapt them; it needs session24's zip unpacked for the .jar files). Drive it with `smoke10.py.txt` first. Give the operator the download command, the hash, and four or five lines only: the version line, the look in every swimlane, PowerPoint, Hide and Show, Restore. Ask for a screenshot of the version line
+(test 1's screenshots showed a test file, the operator says; a real schedule must not come into the chat).
 ## 3. Fable 5.2, effort high, the LAST verifier, two agents with separate scopes
 Ask the operator for its weekly % first. Send them to what the four Opus verifiers did not check: real `.mpp` files through the whole door with a chosen timescale; the three dark views, print and full screen by eye; Python 3.10; PDF marking with a choice; the README's sentences; hostile workbooks of format 9; stage 5. VERIFY-A195-opus1 to 4.json hold their "not checked" lists.
 ## 4. Close-out (session25's log is the model)
