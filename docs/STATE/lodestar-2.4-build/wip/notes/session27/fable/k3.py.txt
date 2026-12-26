@@ -1,0 +1,51 @@
+from fb import *
+import test_lodestar_timescale_browser as tb
+from playwright.sync_api import sync_playwright
+AE="()=>{const a=document.activeElement;const cs=getComputedStyle(a);return {tag:a.tagName,id:a.id,text:(a.textContent||a.value||'').trim().slice(0,40),outline:cs.outlineStyle+' '+cs.outlineWidth}}"
+def tab_to(pg,pred,limit=80):
+    for i in range(limit):
+        pg.keyboard.press("Tab"); a=pg.evaluate(AE)
+        if pred(a): return a,i+1
+    return None,limit
+ST="""()=>{const S=LSStudio.state();const L=S.pages?S.pages[0]:S.layout;return {numbers:document.querySelectorAll('#lsSlide .lss-number').length, done:document.querySelectorAll('#lsSlide .lss-done-span').length, tiers:(L.tiers||[]).map(t=>t.unit)}}"""
+OBS="""()=>{window.__t=[];new MutationObserver(()=>{document.querySelectorAll('[class*=toast]').forEach(e=>{const t=e.textContent.trim(); if(t&&!window.__t.includes(t)) window.__t.push(t)})}).observe(document.body,{subtree:true,childList:true,characterData:true})}"""
+st=lk.timeline()
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    with tb.served(b,st,"timeline") as (pg,L):
+        pg.evaluate(OBS)
+        a,n=tab_to(pg,lambda a:a["tag"]=="SUMMARY" and a["text"]=="Format"); pg.keyboard.press("Enter"); pg.wait_for_timeout(150)
+        a,n=tab_to(pg,lambda a:"% complete" in a["text"],20); print("item",a and a["text"]); pg.keyboard.press("Enter"); pg.wait_for_timeout(1200)
+        print("HIDE",pg.evaluate(ST),"toasts",pg.evaluate("()=>window.__t"))
+        print("  menu item now:",pg.evaluate("()=>[...document.querySelectorAll('button')].map(b=>b.textContent.trim()).filter(t=>/% complete/.test(t))"))
+        print("  legend:",pg.evaluate("()=>[...document.querySelectorAll('#lsSlide .lss-legend text, #lsSlide [class*=legend] text')].map(t=>t.textContent).join(' | ').slice(0,300)"))
+        # Timescale by keys, a choice that is right: years, quarters, months
+        pg.focus("body"); a,n=tab_to(pg,lambda a:a["tag"]=="SUMMARY" and a["text"]=="Format"); pg.keyboard.press("Enter"); pg.wait_for_timeout(150)
+        a,n=tab_to(pg,lambda a:a["text"].startswith("Timescale"),20); pg.keyboard.press("Enter"); pg.wait_for_timeout(600)
+        print("lists at start",pg.evaluate("()=>['lsRow1','lsRow2','lsRow3','lsYearsRun'].map(i=>document.getElementById(i).value)"))
+        pg.keyboard.type("Y"); pg.keyboard.press("Tab"); pg.keyboard.type("Q"); pg.keyboard.press("Tab"); pg.keyboard.type("M"); pg.keyboard.press("Tab"); pg.keyboard.type("O"); pg.wait_for_timeout(150)
+        print("lists typed",pg.evaluate("()=>['lsRow1','lsRow2','lsRow3','lsYearsRun'].map(i=>document.getElementById(i).value)"),"slide still",pg.evaluate(ST)["tiers"])
+        pg.keyboard.press("Enter"); pg.wait_for_timeout(1800)
+        print("APPLY",pg.evaluate(ST),"focus",pg.evaluate(AE)["id"],"toasts",pg.evaluate("()=>window.__t.slice(-1)"))
+        pg.keyboard.press("Control+z"); pg.wait_for_timeout(1500); print("UNDO",pg.evaluate(ST))
+    # scripting off
+    ctx=b.new_context(java_script_enabled=False,viewport={"width":1500,"height":950})
+    sv=Srv(lk.timeline()); pg=ctx.new_page(); pg.goto(sv.u+"/onepager")
+    print("NOJS page: slide text present",pg.locator("#lsNoScriptSlide").count(), pg.locator("#lsNoScriptSlide").inner_text()[:200] if pg.locator("#lsNoScriptSlide").count() else "")
+    vis=lambda sel: pg.locator(sel).first.is_visible() if pg.locator(sel).count() else None
+    print("  box line visible:",vis("#lsTimescaleOnApply"), pg.locator("#lsTimescaleOnApply").inner_text() if pg.locator("#lsTimescaleOnApply").count() else "")
+    # open Format, press Hide (a form button works without script)
+    pg.locator("summary",has_text="Format").first.click(); pg.get_by_role("button",name="Hide % complete").click(); pg.wait_for_load_state()
+    body=pg.locator("body").inner_text()
+    print("  after Hide, url",pg.url.replace(sv.u,""),"| says:",[l for l in body.split("\n") if "still hold" in l or "% complete" in l][:4])
+    print("  banner visible:",[ (e.inner_text()[:160]) for e in pg.locator("[class*=banner],[class*=flash],[role=status],[role=alert]").all() if e.is_visible() and "%" in e.inner_text()][:2])
+    x=sv.get("/export/pptx/onepager"); s1=zipfile.ZipFile(io.BytesIO(x)).read("ppt/slides/slide1.xml").decode()
+    print("  export while hidden: highlights",s1.count("<a:highlight>"),"Done part shapes",s1.count('name="Done part:'),"percent in alt text",len(re.findall(r'descr="[^"]*\d+ ?% complete',s1)),"sample descr",re.findall(r'descr="([^"]*% complete[^"]*)"',s1)[:1])
+    # Timescale without script: choose and Apply
+    pg.goto(sv.u+"/onepager#lsTimescale")
+    pg.select_option("#lsRow1","years:long"); pg.select_option("#lsRow2","quarters:short"); pg.select_option("#lsRow3","months:short"); pg.select_option("#lsYearsRun","fiscal")
+    pg.locator("#lsTimescaleApply").click(); pg.wait_for_load_state()
+    print("  timescale no-js: url",pg.url.replace(sv.u,""),"lists",[pg.locator(i).input_value() for i in ("#lsRow1","#lsRow2","#lsRow3","#lsYearsRun")])
+    x=sv.get("/export/pptx/onepager"); print("  export foot:",re.findall(r"<a:t>(Timeline: [^·<]*)",zipfile.ZipFile(io.BytesIO(x)).read("ppt/slides/slide1.xml").decode())[:1])
+    body=pg.locator("body").inner_text(); print("  page says:",[l[:170] for l in body.split("\n") if "fiscal years" in l.lower() and "timeline" in l.lower()][:2])
+    sv.close()

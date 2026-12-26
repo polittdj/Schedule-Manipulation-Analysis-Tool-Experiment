@@ -1,0 +1,121 @@
+{
+ "A": {
+  "verdict": "PASS on 39642c9 for Scope A: nothing I found holds the merge. On real .mpp files through the archive's own door on Python 3.10, every period name, bar end, date and % complete I read agrees with MPXJ and with my own calendar, and no slide of 2.9.0 with no choice lost or moved a date. Open: one small PRODUCT finding (a line written twice), its missing guard, one TEXT point.",
+  "commit": "39642c9ee16d2d2cc41aeb511476eadc9bc98882",
+  "measured": [
+   "The shipped LODESTAR.pyz on CPython 3.10.20, over HTTP, with Java: 26 distinct .mpp files (29; three are copies). 225 Timeline cases (327 slides) and 66 Compare cases (113 slides): 12 row choices; windows on a leap day, on fiscal and calendar year ends, from each weekday, of one day; % shown and hidden; every active task of two large files.",
+   "Read from the PowerPoint's XML against my own MPXJ dump (FaDump.java) and my own calendar: 16,051 row names, 15,559 row lines, 14,248 bars, 2,633 prior outlines, 1,843 diamonds, 2,730 arrows, 24,374 dates, 1,849 numbers (468 on summaries). 0 wrong. On Compare the number is CURRENT's (96 where PRIOR's differs); 8 REMOVED rows in progress have none.",
+   "PDF: 56,485 texts say the same in the same place as the PowerPoint. Excel: 3,664 rows equal MPXJ. The foot line names exactly the rows drawn on 327 slides.",
+   "Three schedules with the same Unique IDs on one Timeline: each of 48 bars has its own file's dates and number.",
+   "Swap equals the pair loaded the other way round, byte for byte, 12 of 12 pairs.",
+   "Each case's own PowerPoint, PDF and Excel restored: 444 of 444 give the same slide back, shape for shape.",
+   "1,964 hostile files of format 9, both pages, four carriers (workbook, deck part, Title alone, PDF): 1,467 refused by name, the session left empty every time; every wrong month refused. A hidden % made visible comes back with MPXJ's own numbers, or is refused where nothing else makes a 9.",
+   "2.9.0's archive (bee6f306) beside the tree, no choice: 82 Timeline and 39 Compare cases (175 slides): no bar, diamond, outline, arrow or date moved sideways; no slide gained; Excel equal part for part. Each opens the other's exports and draws its own slide (246 of 246).",
+   "Python 3.13 against 3.10, same archive: 82 cases, all three files byte-equal. tests/lodestar/test_lodestar_py310.py on the real 3.10: 24 passed.",
+   "My judges go red by name on seven faults planted on the oracle side, and on a mismatched PDF."
+  ],
+  "findings": [
+   {
+    "class": "PRODUCT",
+    "holds_the_merge": false,
+    "what": "A line written twice with two values is not refused: the last one wins, without a word. \"% complete\" hidden then shown restores shown; shown then hidden restores hidden; \"timescale years\" and each row line do the same. A record's key written twice does the same in a deck's part, a Title alone and a PDF. 251 of my hostile files. The restore then says \"as in the file\".",
+    "reproduce": "PYTHONPATH=/tmp/claude-0/s/200256565992/scratchpad/f-a/src python3 /tmp/claude-0/s/200256565992/scratchpad/f-a-w/py/show_doubled.py",
+    "why": "No date or number comes out false, and one edited line does as much, so it does not hold the merge. But it is neither \"refused by name\" nor provably \"restored truly\". The cause is older than 2.10: the settings reader keeps the last of two lines and json.loads the last of two keys, so every older line behaves so too."
+   },
+   {
+    "class": "TEETH",
+    "holds_the_merge": false,
+    "what": "No test says which of two lines of the same name counts. With the FIRST made to win (mutant m01) the six record test files stay green.",
+    "reproduce": "cd /tmp/claude-0/s/200256565992/scratchpad/f-a-w/py && python3 mut.py m01",
+    "why": "Whichever rule the lead picks for the finding above needs a witness that has been seen red."
+   },
+   {
+    "class": "TEXT",
+    "holds_the_merge": false,
+    "what": "README, Limits: \"The % complete can make a crowded slide's type smaller\" is not all of it. On 6 of 107 slides of real files (5 of 82 cases) the type stays and the bars change place: a swimlane takes one more row (bars up to 7 % thinner), and in Project5_FX04_TamperDuration one bar goes to the next slide. No slide is gained and no date moves.",
+    "reproduce": "python3 /tmp/claude-0/s/200256565992/scratchpad/f-a-w/py/repack.py",
+    "why": "R-A195-25 allows it, but the README speaks of type only. A person who lays a 2.9.0 deck beside a 2.10 one finds a bar on another row or slide."
+   }
+  ],
+  "mutants": "45 mutants in the doors and the numbers, each in a copy, judged by 11 guard files (701 tests, green when clean): the record's readers and writers, the restore of each slide, the switch, Clear, Swap and Undo, the number's text, Compare's number, the fiscal calendar, the week's first day, the foot line, the exports' row names. 44 red by a test's name. 1 alive: m01, the doubled line (finding 2). Logs: f-a-w/out/mut_run.log, mut_run2.log, mut_run3.log.",
+  "not_checked": [
+   "The painted page in a browser, real PowerPoint, Edge and Firefox, the marking: scope B's or UNVERIFIED",
+   "Windows and macOS; any Java but this container's 21; the operator's own two .mpp files, which are not in the repository",
+   "Split bars and their shading against MPXJ's raw work splits: my oracle differs on 20 of about 3,300 finished parts and on pieces finer than LODESTAR draws. These are 2.9.0's rules and equal 2.9.0's geometry here; not judged further",
+   "The whole test suite and CI",
+   "Excel lists with a timescale, XER, risks, links, hostile list rows: earlier verifiers'",
+   "Speed"
+  ],
+  "defaults_taken": [
+   "17 files have no Flag field, so the page offers no include flag for them: I sent std:Active through the API, as the suite's own Hard File does",
+   "My oracle called a line written twice with two values \"should be refused\", after the brief's wording",
+   "A bar under 3 pt keeps its start and its 3-pt width, as in 2.9.0",
+   "Tolerances: 0.03 pt for an edge, 0.6 pt for a name's place, 1.6 pt between PDF and PowerPoint",
+   "Format numbers written \"9.0\" or \" 9\" read as 9: taken as harmless",
+   "At times two of my processes ran at once (a test run and a small HTTP client), beside idle servers",
+   "From memory (cloud-container note): the editable install points at the main checkout, so every in-process run used PYTHONPATH of my clone",
+   "Seen here, for memory: this container has no rsync, and pdfdetach takes only -list and -savetmp"
+  ],
+  "lead_ruling_needed": [
+   "A line or key written twice with two values (finding 1): refuse it by name, for the five lines and two keys of format 9 or for every line, or keep \"the last one wins\" and say so in the README's limits? I suggest refusing it for format 9's own lines and keys, with a witness, and leaving the older lines as they are."
+  ]
+ },
+ "B": {
+  "verdict": "PASS on 39642c9 for Scope B, with two questions for the lead. R-A196-6, 7, 8 and 9 hold as ruled in every output I ran, and nothing I found is new in this stage. Two things need a ruling before the operator's test: a date's digit can still vanish on the white end mark in the PowerPoint and the PDF, and the number depends on text highlight, which I could not see in real PowerPoint.",
+  "commit": "39642c9ee16d2d2cc41aeb511476eadc9bc98882 (my clone: /tmp/claude-0/s/200256565992/scratchpad/f-b; all work and scripts under /tmp/claude-0/s/200256565992/scratchpad/f-b-w)",
+  "measured": [
+   "R-A196-7, by pixels at 1200 dpi: finished parts of 0.55 to 4.4 pt in all ten colours. PDF and PowerPoint (LibreOffice): 70 bars each, the finished colour covers half of the part or more, to within a pixel, then the white line, then the bar. Page in Bright, Dark, High contrast and Console: 90 bars each, split bars too, the same.",
+   "R-A196-6 and 9, by pixels: my own judge (three renders of each slide, each letter's ink against the ground under it), the end of the finished part swept through start date, name and finish date at 14 places, ten colours, about 890 letters a slide, PowerPoint and PDF. No letter beyond the mark in a wrong ink. The seven white-ink colours choose alike. All 123 alarms are the ruling's own measure (ink box, not ink). 14 dark thin letters in LibreOffice after a kerned LTV, which fixer 5 already named.",
+   "R-A196-8: 27 labels with Arabic, Hebrew, mixed names, a name ending in a digit or holding its own 50%, inside, beside and before the bar: one whole tag each in LibreOffice, dates in order. The marks stand only as runs of their own. None in the alt text, the record, the Excel file or the PDF. Restore from PowerPoint, PDF and Excel gives the bare names and the same slide XML.",
+   "Schema: every PowerPoint part of 9 real exports (36 parts, through the server, with rows chosen or the % hidden) is valid against the ISO/IEC 29500-4 schema; python-pptx opens them.",
+   "LAW 1: the marking stands top and bottom on all 18 slides, all 18 PDF pages, all 99 Excel sheets, and all 14 printed sheets of three decks (browser print to PDF, from Dark and Bright). No remote reference was added in this stage.",
+   "By eye: Dark, High contrast and print from Dark, ten colours: one finished colour, one tag, letters cut exactly.",
+   "Keyboard only: Hide % complete, the Timescale box (focus lands in the first list, Enter applies, a refusal by name, Escape gives focus back) all work. Scripting off: the box's line shows, Hide says the file still holds the numbers, Apply works.",
+   "README against the program: Undo, Clear and Swap as item 10 and item 2 say; each page its own switch; the alt text keeps all 35 percents while hidden; Unique ID 6997 is 51 % and shaded 74 %; the limit removed in the last commit is truly gone."
+  ],
+  "findings": [
+   {
+    "class": "LAW 2",
+    "holds_the_merge": false,
+    "what": "In the PowerPoint and the PDF a digit of a date can still vanish on the white end mark. With the start date 11/6/25 inside a bar and the finished part ending on its first \"1\", the stem is white on white: at 6.7-pt type the date can be read as 1/6/25. A name's \"L\" loses its stem the same way.",
+    "reproduce": "cd /tmp/claude-0/s/200256565992/scratchpad/f-b-w && python b4.py, then open out/b4.png (left PowerPoint through LibreOffice, right PDF; rows 9 to 16). At 14 pt: python b3.py, out/b3.png.",
+    "why": "The rule weighs a letter's ink BOX, so a \"1\" stays white while most of its ink lies on the mark (worst letter in my sweep: 25 % readable in the PowerPoint, 30 % in the PDF). Not new: 2.9.0 drew the mark in the text's own ink (read in bee6f306). R-A196-6 narrowed it. The README names letters, not dates. The page is exact. Possible cure: no mark behind a text, or weigh the ink."
+   },
+   {
+    "class": "PRODUCT",
+    "holds_the_merge": false,
+    "what": "The number in the PowerPoint rests on text highlight alone. In a program that does not draw highlight, the number over a finished part is dark on dark and gone, and on a Blue bar it is 2.6 : 1.",
+    "reproduce": "cd /tmp/claude-0/s/200256565992/scratchpad/f-b-w && python e1.py, then open out/e1.png (top as written, bottom with the 63 highlights taken out)",
+    "why": "A bar in progress would then show no number. UNVERIFIED in real PowerPoint. Microsoft's help offers the highlight tool for PowerPoint 2019 and 365 only (web page, testimony). Whether 2016 draws a highlight that is in the file I could not settle."
+   },
+   {
+    "class": "PRODUCT",
+    "holds_the_merge": false,
+    "what": "Keyboard: after Apply by Enter in a list of the Timescale box, Ctrl+Z does nothing, because focus stays in the list and the page ignores shortcuts there. After Hide from the menu, focus falls to the page's body.",
+    "reproduce": "cd /tmp/claude-0/s/200256565992/scratchpad/f-b-w && python k3.py (line UNDO still shows years, quarters, months)",
+    "why": "Small. The shortcut rule is older than 2.10, and Ctrl+Z works once focus has left the list. A keyboard user meets it first in the new box."
+   }
+  ],
+  "mutants": "29 mutants in a worktree of my clone, 29 red by name, none alive. 22 on the code of R-A196-7, 8 and 9 (16 in the exports, 6 on the page: the mark's half, the split bar's mark, the edge rule and its quarter point, ties, the R-A196-9 line, one mark only, Hebrew left out, side air, the page's class and CSS). Verifier 5's four survivors, red now. Two page inks. One for the limit the last commit took out of the README. My own instruments were seen red too: the letter judge on two mutants, the schema check on three broken slides. Runner and logs: f-b-w/mrun.py, out/mrun-all.log, out/mrun-v5.log.",
+  "not_checked": [
+   "Real PowerPoint: highlight, the two left-to-right marks, kerning, and whether it repairs a file. I rest on the schema, LibreOffice 24.2 and python-pptx only",
+   "The browser's real print dialog with Margins None. Stored memory says only the real dialog shows that fault; I used print to PDF",
+   "Console and full screen by eye (Console by pixels for short parts only); slide 2's five colours by eye on screen (seen in print)",
+   "The letter sweep on Compare (Timeline only), and letters on the page beyond the repository's own tests",
+   "Late web fonts, the opening animation, a screen reader, POLARIS's own page",
+   "README items 1 to 7 and the table of limits (earlier verifiers), and what 2.9.0 says to a format 9 file (scope A)",
+   "The whole test suite"
+  ],
+  "defaults_taken": [
+   "A letter counts as readable where its ink is 3 : 1 or better against the ground under it",
+   "The sweep took 14 places of the end, not every tenth of a letter",
+   "LibreOffice stands in for PowerPoint wherever a slide was rendered",
+   "The schema is ISO/IEC 29500-4 (transitional), found under /mnt/skills/public/pptx/scripts/office/schemas",
+   "From stored memory I used two notes: the print fault that only the real dialog shows, and the container's browser path. Nothing in memory asked for an action"
+  ],
+  "lead_ruling_needed": [
+   "A date's digit on the white end mark in the PowerPoint and the PDF (finding 1): accept it as the README's limit, name dates there, or cure it before test 2? The fix brief called a lost digit of a date \"not a matter of taste\"; R-A196-6 as built does not end it.",
+   "The number as a highlighted run (finding 2): which PowerPoint does the operator, and those who get the slides, use? If any does not draw highlight, the number needs a ground of its own or an ink that reads without one. Test 2 should include a bar whose number stands over its finished part."
+  ]
+ }
+}

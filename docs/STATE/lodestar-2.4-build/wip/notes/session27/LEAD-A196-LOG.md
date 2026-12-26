@@ -37,3 +37,12 @@
 - CI on 3e8ff90: beside the installer test, two reds in the browser job: the census of ids did not know builder 6's new line. Named with the next fix.
 - Fixer 6 (1c5c524, 1c29885, 0f1b715): R-A196-7, 8, 9 built; 49 of 50 mutants red, one equivalent and its line taken out. The bar's half-point edge is left off a finished run under 2.5 pt that a mark closes, or less than half of it would be seen: accepted. The lead looked at the short bars and the ten colours again: right.
 - Fable runs beside the packager, on the frozen tree, before the operator tests: what it finds is mended before that test, not after.
+
+## The last verifier: Fable 5.2, effort high, two agents on 39642c9 (VERIFY-A196-fable.json), and the packager, 2026-12-26 06:30Z
+- **A, numbers and doors: PASS.** 26 real .mpp files on Python 3.10 through the archive: 16,051 row names, 14,248 bars, 24,374 dates, 1,849 percents, 0 wrong against MPXJ and its own calendar; 444 of 444 restores; 1,964 hostile files; 44 of 45 mutants red.
+- **B, what people see and read: PASS**, 29 of 29 mutants red; 36 PowerPoint parts valid against the ISO schema; the marking on every slide, page, sheet and printed sheet.
+- CI on 39642c9: every job green, macOS too, but the installer lockstep test. The proof on 0f1b715: every difference is one of R-A196-6 to 9's own.
+- **R-A196-10** (Fable B's LAW 2 finding; it does not hold the merge by its verdict, the lead cures it all the same): "11/6/25" could read "1/6/25" in the PowerPoint and the PDF. The end mark is left out there where a letter crosses it, and a letter has two grounds only. It replaces R-A196-6 and 9 in the exports. After it one narrow Fable check, so that Fable stays the last verifier.
+- **R-A196-11** (Fable A) A line of format 9 written twice with two values: the last one wins, as for every line since the first format. Backlog, disclosed: no date or percent comes out false, and it is what editing one line does.
+- **R-A196-12** (Fable B) The tag is a text highlight. Test 2 shows it in the operator's own PowerPoint; the README says it. Keyboard: Ctrl+Z after Enter in a list of the Timescale box waits until the focus leaves the list: backlog.
+- Test 2 was packed from 39642c9 (171 of 171 and 25 of 25 by script, 5 of 5 by eye) and NOT handed over: it is packed again after R-A196-10.

@@ -1,0 +1,24 @@
+"""2.9.0 against the new tree, the same real .mpp, no choice made: the slides whose bars changed row or slide.
+Run: python3 /tmp/claude-0/s/200256565992/scratchpad/f-a-w/py/repack.py"""
+import sys, glob, os, json
+sys.path.insert(0, os.path.dirname(__file__))
+import px, ver
+W = '/tmp/claude-0/s/200256565992/scratchpad/f-a-w'; cases = slides = xmoved = 0
+for ca in sorted(glob.glob(W + '/out/plain290/*/')):
+    n = os.path.basename(ca.rstrip('/')); cb = f'{W}/out/plain210/{n}/'; cases += 1
+    da, db = px.slides(open(ca + 'deck.pptx', 'rb').read()), px.slides(open(cb + 'deck.pptx', 'rb').read())
+    sa, sb = json.load(open(ca + 'state.json')), json.load(open(cb + 'state.json'))
+    pa, pb = sa.get('pages') or [sa['layout']], sb.get('pages') or [sb['layout']]
+    m = json.load(open(cb + 'meta.json'))
+    assert len(da) == len(db), 'a slide was gained'
+    for i, (x, y) in enumerate(zip(da, db)):
+        slides += 1
+        A = {g['alt']['uid']: g['head'] for g in ver.groups(x)}; B = {g['alt']['uid']: g['head'] for g in ver.groups(y)}
+        both = set(A) & set(B)
+        xd = sum(abs(A[u]['x'] - B[u]['x']) > 1e-3 or abs(A[u]['w'] - B[u]['w']) > 1e-3 for u in both); xmoved += xd
+        yd = sum(abs(A[u]['y'] - B[u]['y']) > 1e-3 or abs(A[u]['h'] - B[u]['h']) > 1e-3 for u in both)
+        if yd or set(A) != set(B):
+            la, lb = pa[i], pb[i]
+            print(f"{n} {m['rel']} slide {i + 1}: bars moved up or down {yd} of {len(both)}; on another slide {len(set(A) ^ set(B))}; rows {sum(l['rows'] for l in la['lanes'])} -> {sum(l['rows'] for l in lb['lanes'])}; "
+                  f"row height {la['row_h']:.2f} -> {lb['row_h']:.2f}; label type {la['label_pt']} -> {lb['label_pt']} pt")
+print(f'{cases} cases, {slides} slides; bars or diamonds moved sideways: {xmoved}; no slide gained')
