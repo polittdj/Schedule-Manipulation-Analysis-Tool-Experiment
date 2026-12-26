@@ -18,3 +18,10 @@
 - **R-A196-4 Nothing moves.** The layouts (every key) stay equal to d97671d's. The exports differ only in the colours of those texts, the finished parts and marks, the tag and the two legend keys; all is listed by name.
 - **R-A196-5** The old tone rule (CONTRACT ruling 22's "a shade of the bar's own colour") ends, on the operator's word: `LANE_TONE`, `--lane-N-done` and any `--viz-N-done` nobody paints go out of both programs' sheets, with their tests rewritten to the new rule.
 - A finished task's bar is now wholly the finished colour, with its check, as picture 7's own caption said. A finished milestone keeps its swimlane's colour. A summary keeps its number and no finished part (ruling 24).
+
+## Built, and looked at by the lead: every sheet, every colour (Builder 5: 02cb4d6; 2026-12-26 02:20Z)
+- The operator's word on Fable's week, 2026-12-26: "Fable is under 70%". Two agents, effort high, last.
+- All ten colours in Bright, three dark views, print, PowerPoint (LibreOffice) and PDF, Timeline and Compare: one finished colour, one tag, names readable. Two flaws seen: a lone white "B" just past the finished part in Orange, Gold and Teal in the exports; a letter or a date's digit that stands on the white end mark is lost, in every colour (2.9.0 did it too).
+- **R-A196-6** The bar has three grounds: finished part, end mark, bar. Each letter takes the ink that leaves most of it readable; the page cuts exactly at both edges.
+- **The proof on 02cb4d6** (the prover's instrument, 37 planted faults named): 1,267 cases, 113,365 layout keys, 177,693 painted elements, every record and Excel cell EQUAL to d97671d. What differs: the colours, tags and legend key of R-A196-4, and one meant sentence of the page's help. One alarm was the instrument's own (it read the number in an unpainted copy; mended by the lead).
+- Builder 6 (a7541ec) merged as 05ef4ca: four witnesses, a truer sentence at the red line, and with scripting off the page says that an exported file still holds the numbers.
