@@ -1,5 +1,8 @@
 # LODESTAR — One-Pager Studio
 
+To put LODESTAR on a computer: [INSTALL.md](INSTALL.md) (in the release zip: the Install Guide PDF).
+To use it, task by task: [MANUAL.md](MANUAL.md) (in the release zip: the User Manual PDF).
+
 **Created by David Politte.** Questions or issues: [david.j.politte@nasa.gov](mailto:david.j.politte@nasa.gov)
 
 LODESTAR turns a plain Excel list — or a Microsoft Project schedule, a `.mpp` file or its XML — into
