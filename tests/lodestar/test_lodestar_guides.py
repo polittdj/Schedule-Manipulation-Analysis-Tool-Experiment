@@ -36,8 +36,9 @@ def _text(name: str) -> str:
 
 def _wrong_versions(text: str) -> list[str]:
     """Every three-part version in ``text`` that is not the program's. An address (127.0.0.1) has
-    four parts and an example of Python's version says Python: neither is LODESTAR's."""
-    found = re.findall(r"(?<![\d.])(?<!Python )\d+\.\d+\.\d+(?!\.?\d)", text)
+    four parts and an example of Python's version or of its file says Python: neither is
+    LODESTAR's."""
+    found = re.findall(r"(?<![\d.])(?<!Python )(?<!python-)\d+\.\d+\.\d+(?!\.?\d)", text)
     return [v for v in found if v != VERSION]
 
 
@@ -104,6 +105,8 @@ def test_the_checks_go_red_on_a_guide_that_is_wrong() -> None:
     manual = _text("MANUAL.md")
     pages = _on_the_page()
     assert _wrong_versions(manual.replace(f"LODESTAR {VERSION}:", "LODESTAR 2.9.0:")) == ["2.9.0"]
+    file = "`python-3.14.11-amd64.exe` and `LODESTAR-2.9.0.zip`"  # Python's file is no fault
+    assert _wrong_versions(file) == ["2.9.0"]
     renamed = manual.replace("Format ▸ Timescale…", "Format ▸ Time scale…", 1)
     assert _not_on_the_page(renamed, pages) == ["Format ▸ Time scale…"]
     moved = manual.replace("**Edit ▸ Logic links…**", "**Data ▸ Logic links…**", 1)

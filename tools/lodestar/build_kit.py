@@ -178,7 +178,7 @@ li { margin: 0 0 3.2pt; break-inside: avoid; }
 code { font-family: 'Mono', 'DejaVu Sans Mono', monospace; font-size: .89em; background: #eef2f7;
        padding: .5pt 2.5pt; border-radius: 2pt; overflow-wrap: anywhere; }
 a { color: #0b6b61; }
-table { width: 100%; border-collapse: collapse; margin: 3pt 0 9pt; font-size: .93em; }
+table { width: calc(100% - 1pt); border-collapse: collapse; margin: 3pt 0 9pt; font-size: .93em; }
 th { text-align: left; background: #e6eef0; }
 th, td { border: .6pt solid #b9c4d0; padding: 3pt 5.5pt; vertical-align: top; }
 tr { break-inside: avoid; }
@@ -187,13 +187,14 @@ table.short { break-inside: avoid; }
 p:has(+ table.short) { break-after: avoid; }
 table.c2 td:first-child { width: 42%; }
 figure { margin: 7pt 0 10pt; break-inside: avoid; text-align: center; }
-figure img { max-width: 100%; border: .6pt solid #b9c4d0; border-radius: 3pt; }
+figure img { max-width: calc(100% - 1pt); border: .6pt solid #b9c4d0; border-radius: 3pt; }
 figcaption { font-size: 8.8pt; color: #4a586a; margin-top: 2pt; }
 figure.fields img, figure.links-box img { width: 3.1in; }
 figure.timescale-box img { width: 3in; }
-figure.menu img { width: 4.3in; }
-figure.page img { width: 3.9in; }
+figure.menu img { width: 4.1in; }
 figure.pushed img { width: 5.8in; }
+figure.compare-lane img { width: 6in; }
+body.manual ol { break-inside: avoid; }
 blockquote { margin: 4pt 0 9pt; padding: 6pt 10pt; background: #fdf3e1;
              border-left: 3pt solid #b45309; break-inside: avoid; }
 hr { border: 0; border-top: .6pt solid #b9c4d0; margin: 10pt 0 6pt; }
@@ -203,14 +204,16 @@ hr { border: 0; border-top: .6pt solid #b9c4d0; margin: 10pt 0 6pt; }
 .by { color: #4a586a; margin: 0 0 10pt; }
 .next { break-before: page; }
 .next > h2:first-child, .next + h2 { margin-top: 0; }
-body.guide { font-size: 9.35pt; line-height: 1.36; }
+body.guide { font-size: 9.2pt; line-height: 1.34; }
 body.guide h1 { font-size: 19pt; }
 body.guide h2 { font-size: 13.5pt; margin: 9pt 0 4pt; }
 body.guide h3 { font-size: 10.6pt; margin: 7pt 0 2.5pt; }
 body.guide p { margin-bottom: 4pt; }
 body.guide ul, body.guide ol { margin-bottom: 4pt; }
 body.guide li { margin-bottom: 1.7pt; }
-body.guide th, body.guide td { padding: 1.6pt 5pt; }
+body.guide th, body.guide td { padding: 1.3pt 5pt; }
+body.guide table.c2 td:first-child { width: 36%; }
+body.guide table.c3 td:first-child { width: 21%; }
 body.guide table { margin: 2pt 0 5pt; }
 """
 
@@ -251,8 +254,8 @@ def page(source: Path, *, contents: dict[str, int] | None = None) -> str:
             if level == 2
         )
         rest = (
-            '<p class="by">Created by David Politte. For the program whose last line reads '
-            f"LODESTAR {version()}.</p>"
+            '<p class="by">Created by David Politte. For the program that says '
+            f"LODESTAR {version()} at the bottom right of its page.</p>"
             f'<h2 id="contents">Contents</h2><nav class="toc">{rows}</nav>'
             f'<div class="next">{rest}</div>'
         )

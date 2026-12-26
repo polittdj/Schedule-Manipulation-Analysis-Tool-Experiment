@@ -19,18 +19,20 @@ The pictures show the shipped example list and a made-up project, the *Riverside
 2. On the first page press **Skip to the studio**. Tick **Go straight to the studio next time** if you want to pass that page by.
 3. Press **Load the example list**. The slide is drawn. A short tour starts; press Esc to close it. It is always there under **Help ▸ Tour**.
 4. Drag the round handle of the **DATA DATE** slider. The red line walks across the slide.
-5. Choose **Format ▸ Title…**, type a title and press Enter.
+5. Choose **Format ▸ Title…**. Press Ctrl+A to select the old title, type yours and press Enter.
 6. Choose **File ▸ Export PowerPoint**. The file is in your downloads.
 7. Press **Compare** at the top, then **Load the example pair**, to see the other page.
 8. Press **Quit** at the top right when you are done.
 
-![The Timeline page with the example list](manual/page.png)
-
-The page from top to bottom: the marking strip; the two pages, the search box, Undo and Redo, the view, the marking button and **Quit**; the six menus; a few counts; the **DATA DATE** control; and the slide. The four small buttons over the slide start a demonstration, open the DATA table, export to Excel, and show the slide on the full screen. The last line shows the version.
-
 ![The File menu](manual/menu.png)
 
-If you would rather type than look for a menu, press Ctrl+K, type a few letters of what you want and press Enter.
+If you would rather type than look for a menu, press Ctrl+K. This finds the most used commands: load, export, print, restore, the views, the marking, the timescale and the colours. Type a few letters, read the line it offers, and press Enter. Not every menu entry is there: the title, the DATA table and Hide % complete, for example, are only in the menus.
+
+![The Timeline page with the example list](manual/page.png)
+
+Your page starts with purple strips and the button **Mark Unclassified**, because LODESTAR starts as CUI. The pictures in this manual are marked Unclassified. Chapter 17 explains the marking.
+
+The page from top to bottom: the marking strip; the two pages, the search box, Undo and Redo, the view, the marking button and **Quit**; the six menus; a few counts; the **DATA DATE** control; and the slide. The four small buttons over the slide start a demonstration, open the DATA table, export to Excel, and show the slide on the full screen. The version is at the bottom right, above the marking strip.
 
 ## 3. Your list in Excel
 
@@ -48,9 +50,10 @@ Use one sheet, with the headings in row 1 and one row for each task or milestone
 To load it, drop the file anywhere on the Timeline page, or choose **File ▸ Open a list or a schedule…** and press **Choose a file**.
 
 - **Milestone or bar?** A row whose start and finish are the same day, or that has only one date, is a milestone. Every other row is a bar. A lone month such as `Jan 2027` is drawn across the whole month.
-- **Unique ID.** This is the number or code that stays with a task from one list to the next. Compare uses it to recognize a task that was renamed or moved. The heading of column B must say **Unique ID**, UID, ID, Task ID or Activity ID; that is how LODESTAR knows the column is there. A list without that column is still read: A swimlane, B name, C start, D finish, E complete.
+- **Unique ID.** This is the number or code that stays with a task from one list to the next. Compare uses it to recognize a task that was renamed or moved. The heading of column B must say **Unique ID**, UID, ID, Task ID or Activity ID; that is how LODESTAR knows the column is there. Head column C with **Task** or **Activity**: a heading with a date word in it, such as *Planned task* or *Finish item*, is taken for a date column, and then the list cannot be read. A list without that column is still read: A swimlane, B name, C start, D finish, E complete.
 - **Complete.** `Complete`, `Completed`, `Done`, `Finished`, `Closed`, `Yes`, `X`, `TRUE` or a check mark draws a check. A number does not: Excel stores a typed 100% as the number 1. The page names such a cell.
 - **Swimlanes** stand in the order in which they first appear in the list. Blank rows are fine.
+- **Excel layout**, the choice beside the file button, can stay on *Detect the layout*. It also finds the older layout: one date column, with a date or a range such as `04/20/2027 - 06/20/2027`, and then the status. Choose a layout yourself only if your list was read in the wrong one.
 
 LODESTAR never drops a row in silence. Rows it could not read are listed under the slide with the reason. An Excel file can be up to 20 MB.
 
@@ -83,7 +86,7 @@ The slide then shows every flagged task with the start and finish the schedule s
 - **A diamond** is a milestone, with its name and date.
 - **A check** marks what is complete.
 - **The red dashed line** is the data date.
-- **Inside a swimlane** the items run from top to bottom by finish date, the earliest first.
+- **Inside a swimlane** the items run from top to bottom by finish date, the earliest first. On a long list two items may share a row. Then read the left run from top to bottom first, and the right run after it.
 - **The legend** at the foot explains only what this slide shows.
 
 The slide fills the page: a short list gets large type, a long one smaller type. When a list is too long for one readable slide, LODESTAR makes several slides. Step through them with ‹ and › under the slide, or with the left and right arrow keys. The PowerPoint, the PDF and Print carry them all. A swimlane that runs on is named again with "(continued)".
@@ -104,7 +107,11 @@ Point at a bar to see its dates in full. **View ▸ DATA table** opens the rows 
 - **NEW** and **REMOVED** are written beside the item. A removed item shows the dates it had.
 - **CHANGE SUMMARY**, at the right, counts the changes in each swimlane and lists them, the worst slip first. Every move is in calendar days.
 
-Tasks are matched by their Unique ID. A task with a new name or a new swimlane is still one task. Two Excel lists without Unique IDs are matched by swimlane and name, so there a renamed task reads as one removed and one new.
+![One swimlane of the picture above, enlarged: a slip, a pull-in, and what the summary says](manual/compare-lane.png)
+
+**Slipped** and **pulled in** go by the finish date alone. *Shelving and furniture* starts 28 days later but finishes 7 days earlier: it counts as pulled in. A task whose start moved and whose finish did not is counted as **start moved**.
+
+**How tasks are matched.** Tasks are matched by their Unique ID when both files have them. A task with a new name or a new swimlane is then still one task. If one of two Excel lists has no Unique ID column, LODESTAR matches everything by swimlane and name. It does the same for a single row that has no ID, or an ID that stands on another row too. There a renamed or moved task reads as one removed and one new. *How the lists were matched*, under the slide, says which way was used.
 
 **The change log** has every change in full: what moved, from which date to which, and for schedules what pushed it (chapter 16). Open it with **View ▸ DATA table**, or find it as a sheet of its own in the Excel export. When a summary box is full, it says "+N more in the change log".
 
@@ -120,11 +127,13 @@ The red line starts at the schedule's own status date. For an Excel list, or a s
 
 To set another date, drag the slider, use the calendar button, or type the date and press Enter. Check the date that the box shows before you export. One data date serves both pages.
 
-**File's status date**, at the right of the slider, puts it back. For a list the button is called **Computer's date**. A date that you set stays until you put it back. It does not move on with the days, and a new file does not change it.
+Once you have set a date, a button appears at the right of the slider: **File's status date** puts the line back. For a list the button is called **Computer's date**. A date that you set stays until you put it back. It does not move on with the days, and a new file does not change it.
 
 ### The date window
 
-**Format ▸ Date window…** shows only a part of the time: fill in **From** and **To** and press **Apply dates**. A task that lies wholly outside the window is left off the slide, the PowerPoint, the DATA table and the Excel list. The page names each one. A bar that crosses the edge is cut there, but keeps its true dates. **Show all dates**, in the same box, ends it. The Timeline and the Compare each keep their own window.
+**Format ▸ Date window…** shows only a part of the time: fill in **From** and **To** and press **Apply dates**. A task that lies wholly outside the window is not drawn, and it is left out of the DATA table and of the list in the Excel export. The page names each one, and so does the Excel sheet *Notes*. On Compare the change log keeps every task that changed. A bar that crosses the edge is cut there, but keeps its true dates. **Show all dates**, in the same box, ends it. The Timeline and the Compare each keep their own window.
+
+> **Left off is not removed.** The exported files still hold the tasks outside the window, with their names and dates: the Excel file on the open sheets whose names end in "(restore)", the PowerPoint and the PDF in a record inside the file. The note on the page says that these tasks are left off the PowerPoint and the Excel export. It means the slide and the list, not the file. To keep a task from the person you send the file to, delete its row or clear its include flag, load the file again, and export.
 
 ## 8. The timeline rows and fiscal years
 
@@ -159,7 +168,7 @@ A task at 0 % shows no number. A finished task is dark as a whole and has a chec
 
 **To hide both**, choose **Format ▸ Hide % complete**. The number and the dark part leave the slide, the PowerPoint and the PDF. Finished tasks keep their check. **Format ▸ Show % complete** brings them back. The Timeline and the Compare each have their own switch.
 
-> **Hidden is not removed.** The exported files still hold every percent, so that LODESTAR can show them again after a restore. Anyone who has the file can read them. Do not use Hide to keep a percent from the person you send the file to.
+> **Hidden is not removed.** The exported files still hold every percent, so that LODESTAR can show them again after a restore. Anyone who has the file can read them: in the Excel file on an open sheet, *Schedule (restore)*; in the PowerPoint in the alt text of each bar; in the PDF in an attached file. Do not use Hide to keep a percent from the person you send the file to.
 
 ## 10. Work that stopped
 
@@ -189,7 +198,7 @@ On the Timeline you can add something that is in no file. In the picture above i
 3. Choose a **Swimlane**, or type a name under **New swimlane**. A new swimlane is drawn last.
 4. Press **Add**.
 
-The item has a dashed outline and a line in the legend. **Format ▸ Hide the "added by hand" mark** takes that mark off the slide, the PowerPoint and the PDF. The DATA table and the Excel export always say which items were added by hand.
+The item has a dashed outline and a line in the legend. **Format ▸ Hide the "added by hand" mark** takes that mark off the slide, the PowerPoint and the PDF. The DATA table and the Excel export always say which items were added by hand, and so does the record inside every exported file (chapter 18).
 
 An item cannot be edited: remove it with the × beside it in the same box, and add it again. **Edit ▸ Remove the items added by hand** removes them all. Up to 50 items are possible. They go when you clear the page or load another file over the old one.
 
@@ -271,7 +280,7 @@ The PowerPoint and the PDF are named after the slide's title. All of them look l
 
 **Printing** marks every page in Microsoft Edge and Google Chrome. Another browser prints one page that says it cannot. Do not use "Selection only" in the print box. To send a slide to somebody, use **Export PDF** instead of printing to a PDF: only an export can be restored.
 
-**What travels in a file.** Every export also carries what the slide was made from, so that it can be restored: the items, their Unique IDs, the dates, the percents, the links and the risks. It holds only the tasks that you selected, not the rest of the schedule. The Excel file shows it on sheets named "(restore)"; in the PowerPoint and the PDF you do not see it. Think of this before you send a file outside.
+**What travels in a file.** Every export also carries what the slide was made from, so that it can be restored: the items, their Unique IDs, the dates, the percents, the links and the risks. It holds only the tasks that you selected, not the rest of the schedule. You do not see it on the slide, but anyone can open it: in the Excel file it is on open sheets whose names end in "(restore)", in the PowerPoint in the alt text of the shapes and in a hidden part of the file, in the PDF in an attached file. That goes too for what you have hidden and for tasks outside the date window. Think of this before you send a file outside.
 
 ## 19. Restore a slide
 
@@ -280,8 +289,9 @@ LODESTAR keeps nothing when it stops. To go on later, keep an export.
 1. Choose **File ▸ Restore a slide…**.
 2. Drop a PowerPoint, PDF or Excel file that LODESTAR exported, or press **Choose a file**.
 
-The slide comes back on the page it came from, with its title, dates, marking, links, risks, colours and rows. Before you restore, export what is on the page: the restored slide takes its place.
+The slide comes back on the page it came from, with its title, dates, links, risks, colours and rows. Before you restore, export what is on the page: the restored slide takes its place.
 
+- **Check the marking.** A slide saved as CUI marks both pages CUI. A slide saved as Unclassified does not change a page that is marked CUI: press **Mark Unclassified** yourself if that is right.
 - A PowerPoint that you opened and saved in PowerPoint restores too. What you changed there by hand does not come back: LODESTAR draws the slide from its own record.
 - To choose other fields, or to see "Pushed by / Why" again, load the schedule files again. An export does not carry the whole schedule.
 - A PDF made in the browser's print box cannot be restored.
@@ -290,7 +300,7 @@ The slide comes back on the page it came from, with its title, dates, marking, l
 
 ## 20. Undo, Clear and a new file
 
-- **Edit ▸ Undo** and **Edit ▸ Redo**, or the two arrows at the top, step through your last 60 changes, loads included. **View ▸ Session log…** lists them.
+- **Edit ▸ Undo** and **Edit ▸ Redo**, or the two arrows at the top, step through your last 60 changes, loads included. **View ▸ Change history** lists them above the slide, **View ▸ Session log…** in a box.
 - **File ▸ Clear** empties the page. Undo brings it back.
 - **Quit** ends LODESTAR, and everything on the page is gone.
 
@@ -313,7 +323,7 @@ The list at the top right, or the **View** menu, changes how the page looks: **B
 
 | Keys | What they do |
 |---|---|
-| Ctrl+K | Find a command: type a few letters, press Enter |
+| Ctrl+K | Find one of the most used commands (chapter 2) |
 | Ctrl+Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | Redo |
 | Left and right arrow | The previous or next slide |
@@ -351,16 +361,16 @@ On a Mac use ⌘ in place of Ctrl. The page itself writes ⌘ on every computer.
 | The Flag or Text field I need is not in the list | The file does not use it. Fill it in MS Project, save, and load the file again. |
 | *No Java runtime was found …* | Install Java 17 or newer, or save the schedule as XML in MS Project and load that. |
 | *The .mpp converter was not found …* | Put the `mpxj` folder back beside `LODESTAR.pyz`. |
-| *No usable rows in …* | Compare your sheet with the template: headings in row 1, dates in D and E. The rows that were left out are listed on the page with the reason. |
+| *No usable rows in …* | Compare your sheet with the template: headings in row 1, no date word in the heading of column C, dates in D and E. The rows that were left out are listed on the page with the reason. |
 | *… was not loaded: a list slot takes an Excel list (.xlsx) …* | Save the list as `.xlsx`. Older `.xls` files and text files are not read. |
 | Tasks are missing from the slide | Look for *DATE WINDOW* or a list of left-out tasks under the slide, and at the include flag in MS Project. |
 | No check for a task at 100% in Excel | Write a word such as `Complete`. Excel stores 100% as a number. |
-| Renamed tasks read as REMOVED and NEW | Give both Excel lists the Unique ID column. |
-| The red line is in the wrong place | Press **File's status date** or **Computer's date** beside the slider. |
-| *That file carries no slide record …* | Only a PowerPoint, PDF or Excel file that LODESTAR exported can be restored. Load the original list. |
+| Renamed tasks read as REMOVED and NEW | Give both Excel lists the Unique ID column, with an ID of its own in every row. |
+| The red line is in the wrong place | If **File's status date** or **Computer's date** stands beside the slider, press it. If not, set the date you want (chapter 7). |
+| *Nothing restored from …* or *That file carries no slide record …* | Only a PowerPoint, PDF or Excel file that LODESTAR exported can be restored. Load the original list. |
 | The other page still shows CUI, or no longer does | There is one marking for both pages and all exports. Set it with the button beside **Quit**. |
 
-Questions or issues: David Politte, [david.j.politte@nasa.gov](mailto:david.j.politte@nasa.gov). Name the version in the last line of the page.
+Questions or issues: David Politte, [david.j.politte@nasa.gov](mailto:david.j.politte@nasa.gov). Name the version, at the bottom right of the page.
 
 ## 25. What is new in 2.10
 
