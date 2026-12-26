@@ -54,7 +54,8 @@ HELP = (
     "task's bar done through its Stop date is shaded, to whole days (the whole bar once the task "
     "is complete; a summary's bar never is). "
     # lead note: the next three sentences are LODESTAR 2.10's, on the number after a name
-    "A bar in progress, a summary's too, has the file's own % complete after its name. The two can "
+    "A bar in progress, a summary's too, has the file's own % complete after its name. Both "
+    "look the same in every swimlane. The two can "
     "differ: the shading ends at a date, and time in which the work stopped counts in it. “Hide % "
     "complete” in the Format menu takes both off the slide. A task is "
     "known by its Unique ID, and Compare matches two schedules by it: a schedule has no header "

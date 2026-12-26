@@ -159,7 +159,7 @@
   // where the % complete stands in the lines a label is painted in: [line, place], null for none
   // (reports/onepager.py `number_at`, its twin): right after the name, counted without blanks
   // because a wrapped label loses some — never by its digits: a name may hold "58%" itself.
-  // BLANK is Python's own idea of one, which split the lines (a script's \\s differs from it)
+  // BLANK is Python's own idea of one, which split the lines (a script's \s differs from it)
   var BLANK = /[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/;
   function numberAt(p, lines) {
     var left = p.name.split(BLANK).join("").length, n, i;

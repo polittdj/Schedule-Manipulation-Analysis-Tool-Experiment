@@ -203,11 +203,12 @@ def test_a_bar_with_no_finished_part_is_written_as_before() -> None:
 
 def test_each_letter_is_cut_where_it_stands_on_every_finished_run() -> None:
     """BY HAND, each letter 5 pt wide from x = 0: the finished runs 0..12 (it ends in the third
-    letter) and 30..41 (it ends in the ninth), so white is 1-3 and 7-9; an edge that only touches a
-    letter's is not on it. A blank goes with the letter before it, so a run is not cut for one."""
+    letter) and 26..41 (from the blank to the ninth), so white is 1-3 and 7-9; an edge
+    that only touches a letter's is not on it. A blank goes with the letter before
+    it, so a run is not cut for one."""
     line = [pp.Bit("abcde fghij", "000000", True)]
     places = [[(5.0 * i, 5.0 * i + 5.0) for i in range(11)]]
-    done = [(0.0, 12.0), (30.0, 41.0)]
+    done = [(0.0, 12.0), (26.0, 41.0)]
     got = pp.over_finished(line, places, done, "000000")
     assert [(b.text, b.color) for b in got] == [
         ("abc", "FFFFFF"),

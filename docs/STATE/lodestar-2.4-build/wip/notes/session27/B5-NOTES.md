@@ -13,3 +13,5 @@
 - [3] Old tree against new, 40 decks (the ten colours, `percent_kit`, both with the % hidden, `timescale_kit`): every layout equal; the 27 slides with no finished part and no number byte for byte equal in PowerPoint and PDF; the other 45 changed, all of them.
 - [4] POLARIS²'s two One-Pager pages, run on the base tree in all four themes with its forty old tones turned magenta in the served sheet: 0 magenta pixels. Control, the forty bar colours turned magenta: 27,000 to 46,000 pixels. Nothing painted the old tones.
 - [6] Sheets in `S/b5/shots/` (Timeline and Compare); looked at one by one.
+- [7] Mutants (scripts kept in `b5/`): 48 patches of the changed lines, 47 red by name in the end, 1 alive and equivalent (the highlight before `effectLst`: no run has both). Nine lived at first and each got a witness; one witness found a REAL defect: the copy of a name over the finished part held its number in the plain weight, so a name squeezed to its cell was torn. Beside them 37 `test_mutation_*` cases in the suite.
+- [check] The ten-colour decks through LibreOffice, read with pdfplumber: 1,344 letters over a finished part, all white.

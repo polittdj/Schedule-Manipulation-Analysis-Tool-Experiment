@@ -1,0 +1,20 @@
+import pdfplumber,sys
+sys.path.insert(0,'/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/tests')
+from reports.percent_look import ratio
+hx=lambda c:''.join(f'{round(v*255):02X}' for v in (c if len(c)==3 else c*3))
+bad=n=0
+for f in ('tmp/ten-colours.pdf','tmp/ten-colours-compare.pdf'):
+    for pg in pdfplumber.open(f).pages:
+        sh=[(r['x0'],r['top'],r['x1'],r['bottom'],hx(r['non_stroking_color'])) for r in pg.rects+pg.curves if r.get('fill') and r['non_stroking_color'] is not None]
+        dark=[s for s in sh if s[4]=='1A1A1A']; 
+        for c in pg.chars:
+            if 'Bold' not in c['fontname'] or not c['text'].strip(): continue
+            y=(c['top']+c['bottom'])/2; ink=hx(c['non_stroking_color'])
+            for s in dark:
+                o=min(c['x1'],s[2]-1)-max(c['x0'],s[0])   # the part less its 1-pt mark
+                if s[1]<y<s[3] and s[3]-s[1]<12 and o>.05:
+                    n+=1
+                    if ink!='FFFFFF' :
+                        tag=any(q[4]=='FFFFFF' and q[0]-.2<=c['x0'] and c['x1']<=q[2]+.2 and q[1]<y<q[3] and q[2]-q[0]<40 for q in sh)
+                        if not tag: bad+=1; print(f,pg.page_number,c['text'],round(c['x0'],2),round(c['x1'],2),ink,s)
+print('letters over the finished part as LibreOffice sets them',n,'not white',bad)

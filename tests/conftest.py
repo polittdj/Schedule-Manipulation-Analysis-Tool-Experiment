@@ -222,6 +222,47 @@ def tints_of_2_7(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(module, "NAME_TINT", 0.16)
 
 
+#: The finished part of a bar of each swimlane colour as LODESTAR 2.5 to 2.9 painted it.
+_TONES = [
+    "1E3C64",
+    "D99464",
+    "26512C",
+    "502967",
+    "D1B060",
+    "6DB3B3",
+    "682133",
+    "37461F",
+    "30486B",
+    "5B472E",
+]
+
+
+def put_back_the_tones(patch: Callable[[Any, str, Any], None]) -> None:
+    """The finished part of LODESTAR 2.5 to 2.9 in the PowerPoint and the PDF: a tone of the bar's
+    own colour, its mark in the bar's inside ink, and a text over it in that ink too. LODESTAR 2.10
+    paints one look in every swimlane (R-A196-1), which moves every slide with a finished part."""
+    from schedule_forensics.reports import pdf, pptx
+
+    def toned(module: Any, real: Callable[..., None]) -> Callable[..., None]:
+        def paint(slide: Any, lay: Any, p: Any, *rest: Any) -> None:
+            color = lay.lanes[p.lane].color % 10
+            now = (module.DONE_PART, module.DONE_OPPOSITE)
+            ink = pptx.inside_ink(lay, pptx.LANE_PALETTE[color])
+            module.DONE_PART, module.DONE_OPPOSITE = _TONES[color], ink
+            try:
+                real(slide, lay, p, *rest)
+            finally:
+                module.DONE_PART, module.DONE_OPPOSITE = now
+
+        return paint
+
+    for module in (pptx, pdf):
+        for name in ("_finished_part", "_split_bar"):
+            patch(module, name, toned(module, getattr(module, name)))
+        patch(module, "over_finished", lambda line, _places, _done, _ink: list(line))
+        patch(module, "DONE_PART", _TONES[0])  # the legend's key
+
+
 def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     """LODESTAR 2.8.1's order, packing and lines of a One-Pager slide, in every module that holds
     them, and its record.
@@ -241,7 +282,9 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     test_onepager_waterfall.py`` for the order and the packing, ``test_onepager_lane_dividers.py``
     and ``test_onepager_lane_grounds.py`` for the lines, ``test_onepager_splits.py`` for the pieces
     and their shading, ``test_lodestar_record_pieces.py`` for the record, and
-    ``test_onepager_percent.py`` for the % complete after a name, which LODESTAR 2.10 adds).
+    ``test_onepager_percent.py`` for the % complete after a name, which LODESTAR 2.10 adds, and
+    ``tests/lodestar/test_lodestar_look_exports.py`` for the finished part's one look:
+    :func:`put_back_the_tones`).
     A session that already holds a deck
     the current rules drew is refused, never silently compared."""
     import math
@@ -353,6 +396,7 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
             patch(module, name, was)
     patch(op, "SHARE_MOST", 1)  # the old packing has no choice to make
     patch(op, "PERCENT_NUMBERS", False)  # LODESTAR 2.10's % complete after a name (R-A195-23)
+    put_back_the_tones(patch)
     patch(lodestar_schedule, "_done_part", unshaded_past_a_stop)
     patch(lodestar_schedule, "_piece_over", lambda _task, _stop: None)  # by whole days alone
     # ...and the record's three keys, which the one module that writes a record asks for by name

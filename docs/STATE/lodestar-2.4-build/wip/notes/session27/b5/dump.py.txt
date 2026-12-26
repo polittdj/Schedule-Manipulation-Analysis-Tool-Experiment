@@ -1,0 +1,25 @@
+import sys,os,json,hashlib,re
+R=os.environ['TREE']; T='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/tests'; sys.path[:0]=[R+'/src',T,T+'/lodestar']
+import schedule_forensics; assert schedule_forensics.__file__.startswith(R+'/src')
+import look_kit as lk, timescale_kit as tk, percent_kit as pk, test_lodestar_hand_items as hand
+from reports import split_paint as sp
+from schedule_forensics.reports import pptx,pdf,onepager as op
+import xml.etree.ElementTree as ET
+h=lambda b:hashlib.sha256(b).hexdigest()[:16]
+def hidden(st,page): hand.act(st,'percent',page,percent='off'); return st
+cases={f'ten {p}':(p,lk.MAKERS['ten colours, '+p][0]) for p in ('timeline','compare')}
+cases|={n:(d.page,d.make) for n,d in pk.DECKS.items()}
+cases|={n+' hidden':(p,(lambda m=m,p=p:hidden(m(),p))) for n,(p,m) in list(cases.items())}
+cases|={'tk '+n:(v[0],v[1]) for n,v in tk.DECKS.items()}
+out={}
+for n,(page,make) in cases.items():
+    d=tk.deck_of(make(),page); c=page!='timeline'
+    a=(pptx.render_onepager_compare_deck_pptx if c else pptx.render_onepager_deck_pptx)(d,marking='CUI TEST',source='x')
+    b=(pdf.render_onepager_compare_deck_pdf if c else pdf.render_onepager_deck_pdf)(d,marking='CUI TEST',source='x')
+    js=json.dumps(op.deck_json(d),sort_keys=True,default=str) if hasattr(op,'deck_json') else ''
+    S=[ET.tostring(s) for s in sp.slides(a)]; P=[repr(x).encode() for x in sp.pages(b)]
+    for k,l in enumerate(d.pages):
+        plain=not any(p.percent_label or p.progress_x is not None or p.shaded for p in l.items) and not any(e.kind in('percent','progress') for e in l.legend)
+        out[f'{n}|{k}']=[plain,h(repr(l).encode()),h(S[k]),h(P[k])]
+    out[n+'|deck']=[None,h(js.encode()),len(S),len(P)]
+json.dump(out,open(sys.argv[1],'w'))
