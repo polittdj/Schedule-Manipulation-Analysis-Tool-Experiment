@@ -1,0 +1,32 @@
+"""LibreOffice's own letter places against the rule: python lo.py"""
+import sys,os,subprocess,glob
+R='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'; T=R+'/tests'; sys.path[:0]=[R+'/src',T,T+'/lodestar']
+import test_lodestar_look_exports as E, look_kit as lk, timescale_kit as kit, pdfplumber
+from reports import percent_look as L
+W=F='/tmp/claude-0/s/200256565992/scratchpad/f5/lo/'; os.makedirs(W,exist_ok=True)
+hx=lambda c:''.join(f'{round(v*255):02X}' for v in (c if len(c)==3 else c*3))
+deck=kit.deck_of(lk.timeline(lk.SWEPT),'timeline');
+bars=[b for b in E._bars(E._file('timeline',deck,'pptx'),'pptx') if b.letters]
+for k in range(16):
+    def ends(n):
+        x=[x for x in bars[n].letters if x.of==E.TEXTS[n%3]]; i=(k*7+n*3)%(len(x)*10); q=x[i//10]; return q.x0+(q.x1-q.x0)*(i%10)/10
+    open(W+f's{k:02}.pptx','wb').write(E._file('timeline',lk.swept(deck,ends),'pptx'))
+subprocess.run(['soffice','--headless','--convert-to','pdf','--outdir',W,*sorted(glob.glob(W+'*.pptx'))],check=True,capture_output=True)
+n=0; gaps=[]
+for f in sorted(glob.glob(W+'*.pdf')):
+    for pg in pdfplumber.open(f).pages:
+        sh=[(r['x0'],r['top'],r['x1'],r['bottom'],hx(r['non_stroking_color'])) for r in pg.rects+pg.curves if r.get('fill') and r['non_stroking_color'] is not None and r['bottom']-r['top']<20]
+        for d in (s for s in sh if s[4]=='1A1A1A' and s[2]-s[0]>15):
+            y0=(d[1]+d[3])/2
+            hue=[s for s in sh if s[4] in E.pp.LANE_PALETTE and s[1]<y0<s[3] and s[0]-1<d[0]<s[2] and s[2]>d[2]]
+            if not hue: continue
+            hue=hue[-1][4]; mark=(d[2]-1,d[2]); g=[('1A1A1A',[(d[0],d[2]-1)]),('FFFFFF',[mark]),(hue,[(d[2],2000)])]
+            own=L.own_ink(hue); other='1A1A1A' if own=='FFFFFF' else 'FFFFFF'
+            for c in pg.chars:
+                y=(c['top']+c['bottom'])/2
+                if 'Bold' not in c['fontname'] or not c['text'].strip() or not d[1]<y<d[3] or not(c['x0']<d[2] and c['x1']>d[2]-1) or c['text'] not in L.CALIBRI_AIR: continue
+                ink=hx(c['non_stroking_color']); a,b=L.CALIBRI_AIR[c['text']]; s=c['size']; at=(c['x0']+a*s,c['x1']-b*s)
+                r={i:L._readable(i,at,g) for i in {own,other}}
+                if ink not in r: continue
+                n+=1; gaps.append((max(r.values())-r[ink],c['text'],hue,ink,{k:round(v,2) for k,v in r.items()}))
+gaps.sort(reverse=True,key=lambda q:q[0]); print(n,'letters at an end;','worse than the best ink by >0.02:',sum(q[0]>.02 for q in gaps),'by >0.1:',sum(q[0]>.1 for q in gaps),'by >.25',sum(q[0]>.25 for q in gaps)); print(*gaps[:12],sep='\n')

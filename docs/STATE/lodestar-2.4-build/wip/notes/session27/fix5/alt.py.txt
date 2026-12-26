@@ -1,0 +1,17 @@
+import sys
+from collections import defaultdict
+R='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'; T=R+'/tests'; sys.path[:0]=[R+'/src',T,T+'/lodestar']
+import test_lodestar_look_exports as E
+from reports import percent_look as L
+D=defaultdict(list); real=L._one_ink
+def spy(bar,x,g):
+    u,v=x.places[0]; w=v-u; m=L._share(u,v,bar.mark)/w; d=L._share(u,v,bar.done)/w-m
+    if m>0 and x.ch!=' ': D[bar.hue].append((x.inks[0][2],d,m,1-d-m))
+    return real(bar,x,g)
+L._one_ink=spy
+E._sweep.__wrapped__('compare','pdf',3)
+for n,h in zip("Blue Orange Green Purple Gold Teal Rose Olive Steel Brown".split(),E.pp.LANE_PALETTE):
+    q=D[h]; dark=[r for r in q if r[0]!='FFFFFF' and r[3]>.5]
+    lost_now=[ (r[1] if r[0]!='FFFFFF' else r[2]) for r in q]
+    white=[min(r[2], 1.0) for r in q]
+    print(n,len(q),'letters touch the mark; dark with over half on the bar:',len(dark),'mean lost now %.2f'%(sum(lost_now)/len(q)),'; as in Blue (dark counts only on the mark) mean lost %.2f, worst %.2f'%(sum(min(r[2],1-r[2]) for r in q)/len(q),max(min(r[2],1-r[2]) for r in q)))

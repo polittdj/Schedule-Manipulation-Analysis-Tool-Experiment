@@ -1,0 +1,41 @@
+import sys,re,json,hashlib
+R=sys.argv[1]; T='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/tests'; sys.path[:0]=[R+'/src',T,T+'/lodestar']
+import schedule_forensics; assert schedule_forensics.__file__.startswith(R)
+from schedule_forensics.reports import onepager_metrics as om
+if not hasattr(om,'CALIBRI_BOLD'): om.CALIBRI_BOLD='calibri-bold'
+import test_lodestar_look_exports as E
+from reports import split_paint as sp
+import xml.etree.ElementTree as ET
+A='{http://schemas.openxmlformats.org/drawingml/2006/main}'
+def runs(rs):
+    out=[]
+    for key,text in rs:
+        if out and out[-1][0]==key: out[-1][1]+=text
+        else: out.append([key,text])
+    return out
+out={}
+for name in [*E.TEN,*E.pk.DECKS]:
+    page,deck,_=E._deck(name)
+    out[name+'|layout']=hashlib.sha256(repr(deck).encode()).hexdigest()
+    d=E._file(page,deck,'pptx')
+    for n,s in enumerate(sp.slides(d)):
+        got=[]
+        for p in s.iter(A+'p'):
+            rs=[]
+            for r in list(p.findall(A+'r')):
+                pr=r.find(A+'rPr'); f=pr.find(A+'solidFill')
+                if pr.get('b')=='1' and f is not None: pr.remove(f)
+                rs.append((ET.tostring(pr,encoding='unicode'),r.findtext(A+'t') or '')); p.remove(r)
+            got.append(runs(rs))
+        out[f'{name}|pptx{n}']=[ET.tostring(s,encoding='unicode'),got]
+    for n,pg in enumerate(sp.pages(E._file(page,deck,'pdf'))):
+        got=[]
+        for nm,ops in pg:
+            if nm.startswith(('Label: ','Start date: ','Finish date: ')):
+                ops=re.sub(r'(?<= )?[\d.]+ [\d.]+ [\d.]+ rg','',ops)
+                ops=re.sub(r'\s+',' ',ops)
+                prev=None
+                while prev!=ops: prev=ops; ops=re.sub(r'(/F\d [\d.]+ Tf) \(((?:\\.|[^\\)])*)\) Tj \1 \(',lambda m:f'{m[1]} ({m[2]}',ops)
+            got.append((nm,ops))
+        out[f'{name}|pdf{n}']=got
+json.dump(out,open(sys.argv[2],'w'))
