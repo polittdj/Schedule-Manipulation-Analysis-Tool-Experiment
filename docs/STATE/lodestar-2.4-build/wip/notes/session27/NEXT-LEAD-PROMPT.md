@@ -42,6 +42,12 @@ These are the leads' readings, not the operator's words.
 ## Then
 Part E (Marco) and Part F (the .exe, last): `session22/NEXT-LEAD-PROMPT.md`, whole. Both start in plan mode.
 
+## First, before any plan: one untrue sentence in the program (found 2026-12-26 while the manual was checked)
+With a date window set, the note under the slide says that the tasks outside it "are left off the slide, the PowerPoint, DATA and the Excel export". The exported files still hold them: the PowerPoint and the PDF in their hidden record, the Excel file on its open "(restore)" sheets and its Notes. Somebody could send a file and believe that those tasks are not in it.
+Correct the sentence, on both pages, with a witness (as R-A195-35 did for Hide % complete). The manual's chapters 7 and 18 already warn of it. Smaller, in the same change: `LODESTAR.bat` takes the Microsoft Store's stand-in for a real Python; the Restore box says that the marking comes back, though an Unclassified file leaves a CUI session CUI.
+- `main`'s own runs for the 2.10.0 merge (0d1d7895): 27 of 27 green, 2026-12-26.
+- The release kit (zip, install guide, manual): `python tools/lodestar/build_kit.py`; the sources are `lodestar/INSTALL.md` and `lodestar/MANUAL.md`. A new version changes both and builds the kit again.
+
 ## Backlog (ADR-0583 §9 has the list)
 V3-1; the demo's late preview; the Date window box's unsent dates; messages that go after 4.2 s; a lone surrogate to `/api/*`; a format 9 line written twice; three keyboard points (Ctrl+Z after Enter in the Timescale box, focus after Hide, Escape in a box opened from a menu); ADR-0582's V2-7 and very long list; ADR-0581's list; finish variance (ruling 16, its own build).
 
