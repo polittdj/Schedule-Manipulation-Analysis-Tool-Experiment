@@ -87,8 +87,9 @@ before, colour included: white inside every bar.
 
 **The % complete has one look (LODESTAR 2.10, R-A196-1 to 3).** A bar's finished part is
 :data:`DONE_PART` in every swimlane, its mark :data:`DONE_OPPOSITE`. Where a text inside the bar
-runs over the part, its run is cut letter by letter (:func:`over_finished`), each letter placed by
-Calibri Bold's widths (:func:`~.onepager_metrics.calibri_bold_edges`). The number after a name is a
+runs over the part, its run is cut letter by letter (:func:`over_finished`): each letter, placed by
+Calibri Bold's widths (:func:`~.onepager_metrics.calibri_bold_edges`), takes the ink that leaves
+most of it readable on the part, on the mark and on the bar (R-A196-6). The number after a name is a
 run of its own in the same text (:func:`number_bit`), highlighted, so it moves with it.
 
 **A task whose work stopped (LODESTAR 2.9).** The layout hands a SPLIT bar over in finished x runs
@@ -109,7 +110,6 @@ import math
 import re
 import zipfile
 from collections.abc import Mapping, Sequence
-from itertools import pairwise
 from typing import Any, NamedTuple, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager_metrics as om
@@ -170,8 +170,8 @@ LANE_PALETTE = (
 #: The FINISHED part of a bar (the span from its left end to the layout's ``progress_x``) and its
 #: OPPOSITE: one colour in every swimlane (LODESTAR 2.10, R-A196-1, the operator: "uniformly shown
 #: the same way in all swimlanes in the same color"). The opposite is the 1-pt mark at the part's
-#: end, every letter that stands over the part, and the ground of the % complete. Until 2.10 the
-#: part was a tone of the bar's own colour, lighter in three swimlanes and darker in seven.
+#: end, the ink of a letter that stands over the part, and the ground of the % complete. Until
+#: 2.10 the part was a tone of the bar's own colour, lighter in three swimlanes, darker in seven.
 #: LODESTAR's page holds the same two in Bright and in print (``--done-part``, ``--done-opposite``).
 DONE_PART, DONE_OPPOSITE = "1A1A1A", "FFFFFF"
 _INK, _MUTED, _LINE, _GRID = "1C2330", "5B6675", "C9D1DC", "9AA5B5"
@@ -365,31 +365,76 @@ def finished_runs(p: Placed | PlacedCompare) -> Sequence[Run]:
     return [] if p.progress_x is None or p.x0 is None else [(p.x0, p.progress_x)]
 
 
-#: Where each letter of each run of a line stands, ``(its leftmost edge, its rightmost)`` in slide
-#: points; ``None``: not known.
-Places = Sequence[Sequence[tuple[float, float]]]
+def finished_mark(p: Placed | PlacedCompare) -> Run | None:
+    """The end mark of ``p``'s finished part: its last 1 pt, in :data:`DONE_OPPOSITE`. ``None``
+    where the bar is finished to its end, and on a split bar where the layout has none."""
+    if p.pieces is not None:
+        return p.mark
+    if p.progress_x is None or p.x0 is None or p.x1 is None or p.progress_x >= p.x1:
+        return None
+    return max(p.x0, p.progress_x - 1), p.progress_x
 
 
-def over_finished(
-    line: Sequence[Bit], places: Places | None, done: Sequence[Run], ink: str
-) -> list[Bit]:
-    """A line set INSIDE a bar, each letter in the ink of the ground under it (LODESTAR 2.10,
-    R-A196-2): :data:`DONE_OPPOSITE` for one that touches a finished run or may touch it, the bar's
-    own ``ink`` for every other. Both exporters ask here; they differ in ``places``, their faces. In
-    doubt, and where ``places`` is not known, a letter takes the opposite: white is 3.25:1 at least
-    on every bar, a bar's ink over the finished part as low as 1.2:1. The % complete keeps its own
-    ground and ink, and a line over no finished run is given back as it is."""
-    if not done:
+class Grounds(NamedTuple):
+    """What a text inside a bar stands on: the finished runs (:data:`DONE_PART`), the mark that ends
+    them, painted over the last (:data:`DONE_OPPOSITE`), and the ``bar``'s own colour elsewhere."""
+
+    done: Sequence[Run]
+    mark: Run | None
+    bar: str
+
+
+def bar_grounds(p: Placed | PlacedCompare, hue: str) -> Grounds:
+    """The three grounds of ``p``'s bar of ``hue``."""
+    return Grounds(finished_runs(p), finished_mark(p), hue)
+
+
+#: Where the INK of each letter of each run of a line stands (its cell less its side air), in slide
+#: points: one place, or one for each way its program may set the line. ``None``: not known.
+Places = Sequence[Sequence[Sequence[Run]]]
+
+#: The least contrast a letter can be read at.
+_READABLE = 3.0
+
+
+def _overlap(place: Run, run: Run) -> float:
+    return max(0.0, min(place[1], run[1]) - max(place[0], run[0]))
+
+
+def over_finished(line: Sequence[Bit], places: Places | None, on: Grounds, ink: str) -> list[Bit]:
+    """A line set INSIDE a bar, each letter in the ink that leaves most of it readable (LODESTAR
+    2.10, R-A196-2 and R-A196-6). A letter has ONE ink here, and a bar three grounds (``on``), so a
+    letter may stand on two or on all of them. Of the bar's own ``ink`` and the other one (the
+    opposite, or the finished part's colour where the bar's own is white) it takes the one that is
+    3:1 or better on the larger share of the letter's own ink; on a tie the bar's. Where the letter
+    may stand in two places, the ink whose worse place is better. Both exporters ask here; they
+    differ in ``places``, their faces. Where ``places`` is not known the whole line is the opposite:
+    white is 3.25:1 at least on every bar, a bar's ink over the finished part as low as 1.2:1. The
+    % complete keeps its own ground and ink, and a line on a bar with no finished run is given back
+    as it is."""
+    if not on.done:
         return list(line)
+    pair = (ink, DONE_PART if ink == DONE_OPPOSITE else DONE_OPPOSITE)
+    colours = (DONE_PART, DONE_OPPOSITE, on.bar)
+    clear = [[contrast_ratio(c, ground) >= _READABLE for ground in colours] for c in pair]
+
+    def readable(which: int, place: Run) -> float:
+        done = sum(_overlap(place, run) for run in on.done)
+        mark = _overlap(place, on.mark) if on.mark else 0.0
+        shares = (done - mark, mark, place[1] - place[0] - done)
+        return sum(share for share, ok in zip(shares, clear[which], strict=True) if ok)
+
+    def ink_at(letter: Sequence[Run]) -> str:
+        own, other = (min(readable(which, place) for place in letter) for which in (0, 1))
+        return pair[other > own + 1e-9]
+
     out: list[Bit] = []
     for n, bit in enumerate(line):
         if bit.ground:
             out.append(bit)
             continue
         for i, ch in enumerate(bit.text):
-            a, b = places[n][i] if places is not None else (-math.inf, math.inf)
-            over = any(a < v and b > u for u, v in done)
-            color = DONE_OPPOSITE if over else ink
+            color = DONE_OPPOSITE if places is None else ink_at(places[n][i])
             last = out[-1] if out and i else None  # a letter goes on with its own run alone
             if last is not None and (last.color == color or ch.isspace()):
                 out[-1] = last._replace(text=last.text + ch)
@@ -1832,29 +1877,36 @@ def _lane_dividers(s: _Slide, lay: Layout | CompareLayout, right: float) -> None
         s.hline(lay.lane_col_x0, right, y, LANE_DIVIDER, 0.6, name=name)
 
 
-#: How far a letter may stand from where the widths put it: a renderer's own rounding, in points.
-_NEAR = 0.25
-
-
 def _calibri_places(
     line: Sequence[Bit], pt: float, x: float, w: float, right: bool
 ) -> Places | None:
-    """Where the letters of ``line`` stand in Calibri Bold, from ``x`` on, or ``right``-aligned to
-    ``x + w`` (:func:`~.onepager_metrics.calibri_bold_edges`: from kerned to not kerned)."""
-    low = high = 0.0
-    lefts: list[list[tuple[float, float]]] = []
+    """Where the ink of each letter of ``line`` stands in Calibri Bold, from ``x`` on, or
+    ``right``-aligned to ``x + w``: kerned, and not kerned, as nobody knows here which of the two
+    the program that opens the slide does (:func:`~.onepager_metrics.calibri_bold_edges`)."""
+    ends = [0.0, 0.0]
+    runs: list[list[list[Run]]] = []
     for bit in line:
         edges = om.calibri_bold_edges(bit.text)
         if edges is None:
             return None
         size = bit.size or pt
-        lefts.append([(low + a * size, high + b * size) for a, b in edges])
-        low, high = lefts[-1][-1]
-    if right:  # what lies between a letter and the line's end, kerned as the letters before it
-        lefts = [[(x + w - high + b, x + w - low + a) for a, b in run] for run in lefts]
-    else:
-        lefts = [[(x + a, x + b) for a, b in run] for run in lefts]
-    return [[(a[0] - _NEAR, b[1] + _NEAR) for a, b in pairwise(run)] for run in lefts]
+        run: list[list[Run]] = []
+        for ch, at, after in zip(bit.text, edges, edges[1:], strict=False):
+            left, right_air = om.side_air(ch, om.CALIBRI_BOLD)
+            wide = after[1] - at[1]  # the letter's own advance: the plain edges hold no kerning
+            run.append(
+                [
+                    (end + (a + left) * size, end + (a + wide - right_air) * size)
+                    for end, a in zip(ends, at, strict=True)
+                ]
+            )
+        runs.append(run)
+        ends = [end + a * size for end, a in zip(ends, edges[-1], strict=True)]
+    starts = [x + w - end if right else x for end in ends]
+    return [
+        [[(s + a, s + b) for s, (a, b) in zip(starts, spots, strict=True)] for spots in run]
+        for run in runs
+    ]
 
 
 def _label(
@@ -1866,7 +1918,7 @@ def _label(
 ) -> None:
     """An item's label (:func:`label_block`, :func:`label_bits`) — bold inside its bar of ``hue``,
     in that bar's inside ink (:func:`inside_ink`: white, or on a slide with the dates at the bar
-    its contrast ink) and, over the bar's finished part, in the opposite (:func:`over_finished`);
+    its contrast ink) and, over the bar's finished part, letter by letter (:func:`over_finished`);
     glowing outside it — with ``runs`` (``(text, colour)`` each: a risk's impact or a delta, then
     the Compare row's driving-slack run) as bold runs after the LAST line, each after a space —
     the text the layout measured (``" " + " ".join(runs)``)."""
@@ -1874,9 +1926,9 @@ def _label(
     pt, ink = lay.label_pt, inside_ink(lay, hue) if p.inside else _INK
     paras = label_bits(p, lines, runs, ink, pt)
     if p.inside:
-        done = finished_runs(p)
+        on = bar_grounds(p, hue)
         paras = [
-            over_finished(line, _calibri_places(line, pt, x, w, align == "r"), done, ink)
+            over_finished(line, _calibri_places(line, pt, x, w, align == "r"), on, ink)
             for line in paras
         ]
     s.paragraphs(x, y, w, h, paras, pt, align=align, glow=not p.inside, name=f"Label: {p.name}")
@@ -1969,8 +2021,9 @@ def _finished_part(s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCom
     if span:
         name = f"Done part: {p.name}"
         s.freeform(span, line=None, line_pt=0, fill=DONE_PART, closed=True, name=name)
-    if px < p.x1:
-        mark = done_span_points(p.x0, p.x1, y0, lay.bar_h, px, left=max(p.x0, px - 1))
+    last = finished_mark(p)
+    if last is not None:
+        mark = done_span_points(p.x0, p.x1, y0, lay.bar_h, px, left=last[0])
         if mark:
             name = f"Done mark: {p.name}"
             s.freeform(mark, line=None, line_pt=0, fill=DONE_OPPOSITE, closed=True, name=name)
@@ -2019,14 +2072,14 @@ def _split_legend(s: _Slide, x: float, cy: float) -> None:
 def _dates(s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
     """A bar's two date runs, each in its cell (:func:`date_run_blocks`): beside the bar in the
     label ink, glowing like a label outside its bar; inside it bold, in the bar's contrast ink
-    (:func:`inside_ink`, flags G9 and G19) and, over its finished part, in the opposite
+    (:func:`inside_ink`, flags G9 and G19) and, over its finished part, letter by letter
     (:func:`over_finished`), like a label inside its bar."""
     for which, text, align, x, y, w, h, inside in date_run_blocks(lay, p):
         ink = inside_ink(lay, hue) if inside else _INK
         line = [Bit(text, ink, inside)]
         if inside:
             places = _calibri_places(line, lay.label_pt, x, w, align == "r")
-            line = over_finished(line, places, finished_runs(p), ink)
+            line = over_finished(line, places, bar_grounds(p, hue), ink)
         name = f"{which}: {p.name}"
         s.text_runs(x, y, w, h, line, lay.label_pt, align=align, glow=not inside, name=name)
 

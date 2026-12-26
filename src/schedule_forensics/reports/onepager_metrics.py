@@ -68,12 +68,15 @@ WHAT IT DOES NOT KNOW (UNVERIFIED — say so wherever a width is load-bearing)
     narrower face, not a bound.
 
 CALIBRI BOLD (LODESTAR 2.10): WHERE A LETTER STANDS, not how much to reserve
-    PowerPoint sets a text inside a bar in Calibri Bold, and each of its letters takes the ink of
-    the ground under it, so its writer asks where they stand (:func:`calibri_bold_edges`). The
+    PowerPoint sets a text inside a bar in Calibri Bold, and each of its letters takes the ink
+    that the ground under it leaves readable, so its writer asks where they stand
+    (:func:`calibri_bold_edges`) and what of each cell is the letter (:func:`side_air`). The
     advances and the kerning pairs are Carlito Bold's (Debian's ``fonts-crosextra-carlito``, 2048
     units an em, read through Pillow 13's HarfBuzz on 2026-12-26): it is made to Calibri's
     advances. LibreOffice kerns these runs (measured). UNVERIFIED: whether PowerPoint does, and
-    Calibri's own pairs; so an edge is a span, from kerned to not kerned.
+    Calibri's own pairs; so an edge is known at two ends, kerned and not kerned. The air at each
+    letter's sides is read from the outlines of the same file, and for the PDF from Liberation
+    Sans Bold's, which is made to Helvetica Bold's advances.
 """
 
 from __future__ import annotations
@@ -357,8 +360,46 @@ _KERN_CALIBRI_BOLD: tuple[tuple[str, str, int], ...] = (
     ("g", "\u2019\u201d", 34), ("r", "\u2019\u201d", 37), ("\u2018\u201c", "T", 37), ("Q", "j", 39),
     ("f", "\u2019\u201d", 44), ("Q", ",", 46), ("Q", "/", 54),
 )
+#: The air at the left and the right of each letter in its cell, by :data:`KEYS`: Carlito Bold's.
+_CALIBRI_BOLD_AIR: tuple[tuple[int, int], ...] = (
+    (0, 0), (88, 88), (63, 91), (8, 5), (48, 47), (25, 25), (31, -3), (63, 63), (61, 47), (47, 61),
+    (94, 95), (18, 19), (58, 55), (30, 30), (59, 59), (-9, -10), (21, 21), (67, 38), (34, 35),
+    (37, 28), (7, 15), (29, 51), (33, 22), (40, 26), (30, 30), (54, 21), (64, 63), (63, 63),
+    (40, 83), (39, 39), (83, 40), (48, 46), (91, 87), (2, 0), (58, 33), (21, 10), (57, 23),
+    (58, 34), (53, 24), (26, 42), (55, 55), (69, 69), (7, 47), (47, 2), (53, 17), (68, 68),
+    (60, 60), (23, 23), (56, 26), (28, -26), (58, 10), (19, 30), (9, 9), (55, 55), (0, 0), (4, 4),
+    (3, 3), (-7, -7), (17, 15), (72, 55), (-14, -2), (55, 72), (19, 19), (0, 0), (38, 34), (36, 52),
+    (61, 31), (27, 10), (31, 61), (31, 30), (10, 3), (23, 11), (61, 52), (44, 45), (-32, 48),
+    (52, 6), (61, 61), (62, 54), (61, 52), (30, 30), (60, 31), (31, 60), (54, 15), (25, 25),
+    (9, 15), (52, 61), (5, 5), (3, 3), (8, 8), (1, 5), (27, 26), (42, 63), (189, 189), (63, 42),
+    (20, 20), (0, 0), (41, 41), (72, 72), (87, 87), (68, 47), (63, 52), (68, 64), (63, 69),
+    (59, 59), (55, 56),
+)
+#: The same of Liberation Sans Bold, for Helvetica Bold (the PDF).
+_HELVETICA_BOLD_AIR: tuple[tuple[int, int], ...] = (
+    (0, 0), (94, 95), (66, 66), (17, 16), (13, 14), (25, 26), (44, 31), (53, 52), (50, 1), (1, 50),
+    (3, 1), (42, 41), (68, 67), (39, 40), (68, 69), (10, 10), (40, 41), (63, 28), (35, 40),
+    (23, 36), (15, 5), (31, 28), (37, 36), (43, 44), (32, 31), (35, 37), (96, 96), (95, 95),
+    (42, 41), (42, 41), (42, 41), (46, 58), (57, 58), (25, 26), (67, 45), (41, 27), (67, 42),
+    (67, 39), (67, 37), (41, 62), (67, 67), (67, 67), (15, 68), (67, 9), (67, 31), (67, 67),
+    (67, 67), (41, 42), (67, 34), (41, 42), (67, 21), (29, 39), (11, 11), (60, 61), (7, 7), (1, 1),
+    (9, 9), (17, 16), (30, 29), (56, 12), (10, 9), (12, 56), (22, 22), (-10, -9), (32, 52),
+    (29, -6), (66, 41), (39, 29), (41, 66), (39, 34), (17, -2), (41, 67), (70, 62), (70, 71),
+    (-16, 70), (70, -1), (70, 71), (66, 62), (66, 62), (39, 39), (66, 41), (41, 67), (66, 15),
+    (35, 41), (12, 12), (62, 66), (4, 4), (-3, -2), (7, 7), (8, 5), (40, 36), (16, 21), (76, 76),
+    (21, 15), (40, 38), (0, 0), (69, 124), (30, 31), (0, 0), (68, 68), (68, 68), (74, 74), (74, 74),
+    (110, 113), (42, 41),
+)
 # fmt: on
 
+#: The air at each side of a letter no table here knows, in 1/1000 em (R-A196-6).
+_UNKNOWN_AIR = (70, 70)
+#: Calibri Bold, for :func:`side_air` alone: no layout asks for its widths.
+CALIBRI_BOLD = "calibri-bold"
+_AIR = {
+    CALIBRI_BOLD: dict(zip(KEYS, _CALIBRI_BOLD_AIR, strict=True)),
+    HELVETICA_BOLD: dict(zip(KEYS, _HELVETICA_BOLD_AIR, strict=True)),
+}
 _CALIBRI = dict(zip(KEYS, _CALIBRI_BOLD, strict=True))
 _KERN_CALIBRI = {a + b: k for lefts, rights, k in _KERN_CALIBRI_BOLD for a in lefts for b in rights}
 
@@ -434,11 +475,20 @@ def widest(text: str, pt: float, faces: Iterable[str], *, track: float = 0.0) ->
     return max(text_width(text, pt, face, track=track) for face in faces)
 
 
+def side_air(ch: str, face: str) -> tuple[float, float]:
+    """The air at the left and the right of ``ch`` in its cell, in em, in :data:`CALIBRI_BOLD` or
+    :data:`HELVETICA_BOLD`: what is left of the cell is the letter's ink. An accented letter has
+    its plain one's; one no table knows has 0.07 em a side."""
+    plain = unicodedata.normalize("NFD", ch.translate(_AS_SPACE))[0]
+    left, right = _AIR[face].get(plain, _UNKNOWN_AIR)
+    return left / UNITS_PER_EM, right / UNITS_PER_EM
+
+
 def calibri_bold_edges(text: str) -> list[tuple[float, float]] | None:
     """Where the letters of ``text`` stand in Calibri Bold, in em from its start: for each letter
-    its left edge, then the text's end, each as ``(lowest, highest)`` (kerned, not kerned). An
-    accented letter is as wide as its plain one. ``None``: a character no table here knows, so
-    nothing is known of what follows it."""
+    its left edge, then the text's end, each as ``(kerned, not kerned)``. An accented letter is as
+    wide as its plain one. ``None``: a character no table here knows, so nothing is known of what
+    follows it."""
     keys = []
     for ch in text.translate(_AS_SPACE):
         split = unicodedata.normalize("NFD", ch)
@@ -446,11 +496,10 @@ def calibri_bold_edges(text: str) -> list[tuple[float, float]] | None:
         if plain not in _CALIBRI or not all(map(unicodedata.combining, split[1:])):
             return None
         keys.append(plain)
-    low = high = 0
+    kerned = plainly = 0
     out = []
     for i, key in enumerate(keys):
-        kern = _KERN_CALIBRI.get(keys[i - 1] + key, 0) if i else 0
-        low, high = low + min(kern, 0), high + max(kern, 0)
-        out.append((low / UNITS_PER_EM, high / UNITS_PER_EM))
-        low, high = low + _CALIBRI[key], high + _CALIBRI[key]
-    return [*out, (low / UNITS_PER_EM, high / UNITS_PER_EM)]
+        kerned += _KERN_CALIBRI.get(keys[i - 1] + key, 0) if i else 0
+        out.append((kerned / UNITS_PER_EM, plainly / UNITS_PER_EM))
+        kerned, plainly = kerned + _CALIBRI[key], plainly + _CALIBRI[key]
+    return [*out, (kerned / UNITS_PER_EM, plainly / UNITS_PER_EM)]

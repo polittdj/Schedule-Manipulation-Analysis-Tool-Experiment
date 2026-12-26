@@ -361,8 +361,11 @@ white; each dark view has a light neutral and a dark ground. The part is at leas
 3:1 from them and 4.5:1 from the part (`tests/lodestar/test_lodestar_lane_tokens.py`).
 **Every letter takes the ink of the ground it stands on:** a text inside a bar is in the bar's contrast ink beyond the finished
 part and in the opposite over it. The page cuts the text exactly at the part's edge (a clipped copy, `aria-hidden`, with classes
-of its own; over the mark, which is the opposite, it is in the part's colour). A PowerPoint and a PDF give each letter one ink:
-the opposite where it touches the part or may touch it (`over_finished`; white is 3.25:1 at least on every bar).
+of its own; over the mark, which is the opposite, it is in the part's colour). A PowerPoint and a PDF give each letter one ink
+(`over_finished`, R-A196-6). There the bar has three grounds: the part, the mark and the bar. Of the bar's own ink and the other one
+(the opposite, or the part's colour where the bar's own is white) a letter takes the one that is 3:1 or better on the larger share
+of its ink, its cell less its side air; on a tie the bar's own. A PowerPoint's letter is judged where it stands kerned and where it
+stands not kerned. A text with a letter of unknown width is in the opposite as a whole (white is 3.25:1 at least on every bar).
 **The number is a tag**, bold, 85 % of the text it stands in (never under 5 pt where that is as large), inside a bar and beside
 one alike: a highlighted run in the PowerPoint, a drawn rounded box in the PDF and on the page. It is found by the place the
 layout tied it to (`onepager.number_at`), never by its digits. What is painted is judged by `tests/reports/percent_look.py`.

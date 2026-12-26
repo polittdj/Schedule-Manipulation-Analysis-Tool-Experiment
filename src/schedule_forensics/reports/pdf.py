@@ -69,6 +69,7 @@ from collections.abc import Mapping, Sequence
 from itertools import accumulate, pairwise
 from typing import Any
 
+from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import Deck, Layout, Placed, wrap_lines
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
@@ -111,11 +112,12 @@ from schedule_forensics.reports.pptx import (
     Bit,
     Places,
     Text,
+    bar_grounds,
     caption_box,
     compare_read_me,
     cross_slide_notes,
     date_run_blocks,
-    finished_runs,
+    finished_mark,
     footer_boxes,
     hand_line,
     header_blocks,
@@ -161,8 +163,6 @@ _HALO_W = 1.2
 #: its height, and how far its top stands above the baseline, in em of the number's own size.
 #: ``lodestar_slide.js`` draws the same box.
 NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.85
-#: How far a letter may stand from where the widths put it: the stream's own rounding, in points.
-_NEAR = 0.05
 #: DrawingML's ``roundRect`` default corner (16.667 % of the shorter side) is the deck writer's
 #: ``_ROUND_F``, imported above: ONE constant for both painters (LODESTAR 2.5).
 #: The Bézier arc constant for a quarter circle.
@@ -346,14 +346,15 @@ def _line_starts(
 
 
 def _letter_places(runs: Sequence[Bit], x: float, w: float, size: float, align: str) -> Places:
-    """Where each letter of a line stands, for :func:`~.pptx.over_finished`: exactly, because the
-    page is set by these widths."""
+    """Where the ink of each letter of a line stands, for :func:`~.pptx.over_finished`: one place,
+    because the page is set by these widths."""
     starts, tz = _line_starts(runs, x, w, size, align)
     out = []
     for run, a in zip(runs, starts, strict=False):
-        wide = [text_width(ch, run.size or size, run.bold) * tz / 100.0 for ch in run.text]
-        edges = pairwise(accumulate(wide, initial=a))
-        out.append([(u - _NEAR, v + _NEAR) for u, v in edges])
+        em = (run.size or size) * tz / 100.0
+        edges = pairwise(accumulate((text_width(ch, em, run.bold) for ch in run.text), initial=a))
+        air = [om.side_air(ch, om.HELVETICA_BOLD) for ch in run.text]
+        out.append([[(u + p * em, v - q * em)] for (u, v), (p, q) in zip(edges, air, strict=True)])
     return out
 
 
@@ -1003,8 +1004,8 @@ def _label(
     """An item's label in the box the deck writer gives it (``label_block``): one run on the
     item's row, or the layout's lines on rows of their own (ADR-0545), its % complete a tag
     (``label_bits``) — bold inside its bar, in the deck's inside ink (``inside_ink``: white, or on a
-    slide with the dates at the bar the bar's contrast ink) and, over the bar's finished part, in
-    the opposite (``over_finished``); haloed outside it — with ``runs`` (``(text, colour)``
+    slide with the dates at the bar the bar's contrast ink) and, over the bar's finished part,
+    letter by letter (``over_finished``); haloed outside it — with ``runs`` (``(text, colour)``
     each: a risk's impact or a delta, then the Compare row's driving-slack run) as bold runs after
     the LAST line, each after a space (a U+2212 reaches the page as Symbol's minus,
     ``encode_runs``). Each line is held to the width the layout reserved."""
@@ -1012,9 +1013,9 @@ def _label(
     pt, ink = lay.label_pt, inside_ink(lay, hue) if p.inside else _INK
     paras = label_bits(p, lines, runs, ink, pt)
     if p.inside:
-        done = finished_runs(p)
+        on = bar_grounds(p, hue)
         paras = [
-            over_finished(line, _letter_places(line, x, w, pt, align), done, ink) for line in paras
+            over_finished(line, _letter_places(line, x, w, pt, align), on, ink) for line in paras
         ]
     pg.paragraphs(x, y, w, h, paras, pt, align=align, glow=not p.inside, name=f"Label: {p.name}")
 
@@ -1031,8 +1032,8 @@ def _finished_part(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCom
     y0, w = p.y - lay.bar_h / 2, p.x1 - p.x0
     name = f"Done part: {p.name}"
     pg.clipped((p.x0, px), p.x0, y0, w, lay.bar_h, DONE_PART, line=_WHITE, name=name)
-    if px < p.x1:
-        last, name = (max(p.x0, px - 1), px), f"Done mark: {p.name}"
+    last, name = finished_mark(p), f"Done mark: {p.name}"
+    if last is not None:
         pg.clipped(last, p.x0, y0, w, lay.bar_h, DONE_OPPOSITE, name=name)
 
 
@@ -1092,14 +1093,14 @@ def _activity(
 def _dates(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
     """A bar's two date runs in the deck writer's cells (``date_run_blocks``): beside the bar in
     the label ink, haloed like a label outside its bar; inside it in Helvetica-Bold, in the
-    bar's contrast ink (``inside_ink``, flags G9 and G19) and, over its finished part, in the
-    opposite (``over_finished``), like a label inside its bar."""
+    bar's contrast ink (``inside_ink``, flags G9 and G19) and, over its finished part, letter by
+    letter (``over_finished``), like a label inside its bar."""
     for which, text, align, x, y, w, h, inside in date_run_blocks(lay, p):
         ink = inside_ink(lay, hue) if inside else _INK
         line = [Bit(text, ink, inside)]
         if inside:
             places = _letter_places(line, x, w, lay.label_pt, align)
-            line = over_finished(line, places, finished_runs(p), ink)
+            line = over_finished(line, places, bar_grounds(p, hue), ink)
         name = f"{which}: {p.name}"
         pg.text_runs(x, y, w, h, line, lay.label_pt, align=align, glow=not inside, name=name)
 

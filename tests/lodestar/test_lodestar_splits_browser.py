@@ -257,6 +257,9 @@ def test_the_hover_gives_every_pieces_own_dates(browser: Any) -> None:
 def test_the_dots_are_the_views_muted_ink_and_the_pieces_its_hue_and_the_one_look(
     browser: Any, view: str
 ) -> None:
+    """lead note: RENAMED, WAS ``..._and_the_pieces_its_two_tones``: until LODESTAR 2.10 the
+    finished part was a tone of the bar's own colour (``--lane-1-done``). It is one colour in every
+    swimlane now (``--done-part``, R-A196-1), and that is what the finished pieces are held to."""
     with _served(browser, view=view) as page:
         _got, raw = _read(page, _json(exports._timeline(LTF, exports._batches(LTF)[1])))
         ink = {

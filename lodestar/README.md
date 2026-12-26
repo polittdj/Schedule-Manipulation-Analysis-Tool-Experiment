@@ -704,10 +704,11 @@ New in 2.10:
 * **The % complete can make a crowded slide's type smaller.** The number is part of the name and takes room. On the
   operator's own pair in a two-month window the names go from 14 to about 11 points. Hide % complete gives the larger
   type back. No list tried so far needs more slides for it.
-* **In the PowerPoint and the PDF a letter has one colour.** The letter that stands where the finished part ends is white,
-  also over the bar's own colour. A thin one, such as an "l", that falls exactly on the white line there is hard to see.
-  On the page each letter changes colour exactly at the line. In the PowerPoint a name with letters whose width LODESTAR
-  does not know (Arabic, Chinese, an emoji) is white as a whole when it stands inside a bar with a finished part.
+* **In the PowerPoint and the PDF a letter has one colour.** On the page a letter changes colour exactly where the
+  finished part ends. In the two files the letter that stands there is white or dark, whichever leaves more of it to
+  read. So a part of that one letter can still be hard to see. In the PowerPoint a name with letters whose width
+  LODESTAR does not know (Arabic, Chinese, an emoji) is white as a whole when it stands inside a bar with a finished
+  part.
 * **A PowerPoint of several schedules that has lost its hidden record comes back as a plain list**, as before, and a
   plain list has no % complete.
 * **Not offered:** thirds of a month, hours, week numbers, a fiscal year that starts in another month.

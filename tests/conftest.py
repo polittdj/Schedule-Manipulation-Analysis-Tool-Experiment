@@ -259,7 +259,7 @@ def put_back_the_tones(patch: Callable[[Any, str, Any], None]) -> None:
     for module in (pptx, pdf):
         for name in ("_finished_part", "_split_bar"):
             patch(module, name, toned(module, getattr(module, name)))
-        patch(module, "over_finished", lambda line, _places, _done, _ink: list(line))
+        patch(module, "over_finished", lambda line, _places, _on, _ink: list(line))
         patch(module, "DONE_PART", _TONES[0])  # the legend's key
 
 

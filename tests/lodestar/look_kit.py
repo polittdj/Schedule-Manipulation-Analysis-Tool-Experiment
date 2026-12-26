@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable
+from dataclasses import replace
 from functools import cache
+from typing import Any
 from xml.sax.saxutils import escape
 
 import test_lodestar_hand_items as hand
@@ -45,6 +47,9 @@ SPLITS: tuple[Plan, ...] = (
     ("Stopped later in its life", 25, 560, 9, 0.09, (300, 60)),
     ("Resumed after a false start", 90, 500, 22, 0.24, (12, 40)),
 )
+#: Three bars a swimlane with both dates and the name inside, the finished part ending under
+#: whichever text the test says (:func:`swept`): letters thin, wide and kerned, a digit, a stroke.
+SWEPT: tuple[Plan, ...] = tuple((f"LTV jill {n}/7", 0, 720, 62, 0.03, None) for n in (1, 2, 3))
 
 
 def _day(n: int, clock: str = "08:00") -> str:
@@ -123,13 +128,26 @@ def timeline(kinds: tuple[Plan, ...] = KINDS) -> LodestarState:
     return _painted(st, "timeline")
 
 
-def compare() -> LodestarState:
+def compare(kinds: tuple[Plan, ...] = KINDS) -> LodestarState:
     st = LodestarState()
     for slot, later in (("prior", 0), ("current", 21)):
-        assert hand.upload(st, "ten.xml", ten_colours(later), "compare", slot=slot).label
+        assert hand.upload(st, "ten.xml", ten_colours(later, kinds), "compare", slot=slot).label
         got = hand.act(st, "mapping", "compare", slot=slot, lane=LANE, include=INCLUDE)
         assert got.status != "warn", got.toast
     return _painted(st, "compare")
+
+
+def swept(deck: Any, ends: Callable[[int], float]) -> Any:
+    """``deck`` with the finished part of its n-th bar ending at ``ends(n)`` and nothing else moved:
+    a point no day falls on, so every place of the end under a letter can be looked at."""
+    n, pages = 0, []
+    for lay in deck.pages:
+        items = []
+        for p in lay.items:
+            items.append(replace(p, progress_x=ends(n)))
+            n += 1
+        pages.append(replace(lay, items=type(lay.items)(items)))
+    return replace(deck, pages=type(deck.pages)(pages))
 
 
 def _due(kinds: tuple[Plan, ...] = KINDS) -> list[po.Due]:
