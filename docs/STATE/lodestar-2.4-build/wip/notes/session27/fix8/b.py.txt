@@ -1,0 +1,9 @@
+import sys,time,pathlib,tempfile; sys.path[:0]=['tests','tests/lodestar','src']
+import test_lodestar_letter_ink as t
+kind,size,color=sys.argv[1],float(sys.argv[2]),int(sys.argv[3])
+t0=time.time()
+d=pathlib.Path(tempfile.mkdtemp(dir='/tmp/claude-0/s/200256565992/scratchpad/f8/w'))
+got=t._beside_strokes(kind,size,color,d)
+print(kind,size,color,len(got),'drawn',sum(g.drawn for g,_ in got),'melt',sum(g.drawn and g.white<t.SEEN for g,_ in got),'dark near a drawn line',sum(g.drawn and g.dark<.5 for g,_ in got),'| left out needlessly, most',max((round(min(g.white-.5,g.dark)-a,2) for g,a in got if not g.drawn),default=None),'most places apart',max(a for _,a in got),round(time.time()-t0,1),'s')
+print(' drawn nearest white',sorted(round(g.white,2) for g,_ in got if g.drawn)[:12],flush=True)
+import shutil; shutil.rmtree(d)
