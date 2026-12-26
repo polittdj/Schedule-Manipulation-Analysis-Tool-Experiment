@@ -46,3 +46,9 @@
 - **R-A196-11** (Fable A) A line of format 9 written twice with two values: the last one wins, as for every line since the first format. Backlog, disclosed: no date or percent comes out false, and it is what editing one line does.
 - **R-A196-12** (Fable B) The tag is a text highlight. Test 2 shows it in the operator's own PowerPoint; the README says it. Keyboard: Ctrl+Z after Enter in a list of the Timescale box waits until the focus leaves the list: backlog.
 - Test 2 was packed from 39642c9 (171 of 171 and 25 of 25 by script, 5 of 5 by eye) and NOT handed over: it is packed again after R-A196-10.
+
+## No digit lost (Fixer 7: f6a5403, e477419) and Fable's last check on it (VERIFY-A196-fable-last.json), 2026-12-26 09:20Z
+- R-A196-10 built: in the PowerPoint and the PDF the white line is left out under a letter, and a letter has two grounds. Red first: a "1" kept 27 % of its ink. 45 of 46 mutants red, one unreachable. A pixel oracle runs in CI's LibreOffice job.
+- **Fable: PASS**, 585,036 parts of date digits and 2.9 million of names by pixels: none lost; 598 slides equal but for single letters' inks and the marks; 18 of 18 mutants red. Two small findings:
+- **R-A196-13** A white letter less than half a point from the white line melts into it: "Phase II" showed as "Phase I" and a thick line (rare, as in 2.9.0). The line is left out there too. Not a blocker by its verdict; a common name, so it is cured.
+- The README's sentence on programs without text highlight promised a number that is not there: corrected.
