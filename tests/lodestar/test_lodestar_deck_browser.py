@@ -195,11 +195,14 @@ def test_one_slide_has_no_pager_and_the_old_dom(browser: Any, path: str) -> None
         # back has: the keyboard stays on it when the box is drawn again
         ids = ["lsPaneTimescale", "lsTimescale", "lsTimescaleUsual"]
         ids += ["lsRow1", "lsRow2", "lsRow3", "lsYearsRun"]
-        ids += ["lsTimescaleUnsent", "lsTimescaleApply", "lsTimescaleBack"]
-        # the pane (1), its close link (3), its title (2), the form and its three lines (4), three
+        # lead note: one line more again (a7541ec), so 88 for 87: with scripting off the box says
+        # that a choice is on the slide only after Apply. The script hides that line and keeps it in
+        # the page, so it is counted, by its id
+        ids += ["lsTimescaleUnsent", "lsTimescaleOnApply", "lsTimescaleApply", "lsTimescaleBack"]
+        # the pane (1), its close link (3), its title (2), the form and its four lines (5), three
         # rows of a field (7) with 14 entries each (63), the years' field with its two (9) and the
         # two buttons' row (5)
-        assert rows == [ids, [87, 1]], rows
+        assert rows == [ids, [88, 1]], rows
         named = s.page.evaluate(WITHOUT_GROUNDS)
         # MOVED BY NAME (R-A192-14: a pane of its own). Was [["lsGround1", "lsGround2",
         # "lsGround3"], 33]: the lists beside the colours
