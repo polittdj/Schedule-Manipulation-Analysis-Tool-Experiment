@@ -15,10 +15,11 @@ air at each letter's sides and the kerning the decks need.
 :func:`problems` names each thing wrong; the first word is the rule:
 ``part`` the finished part's colour · ``mark`` the colour of the line at its end, or its width: the
 last point, never more than half of the finished run it closes (R-A196-7) · ``crossed`` on paper, a
-letter that stands on such a line · ``bare`` a finished part whose line is left out though no letter
-would stand on it (R-A196-10) · ``hidden`` a finished run that such a line, with the bar's own edge,
-leaves less than half of to see · ``faint`` a letter under 3:1 on a ground it stands on, or on
-paper, where a letter has one ink, one in its bar's ink with a tenth of it on the finished part ·
+letter that stands on such a line, or a white one that stands beside it with no gap to see ·
+``bare`` a finished part whose line is left out though no letter is there (R-A196-10 and 13) ·
+``hidden`` a finished run that such a line, with the bar's own edge, leaves less than half of to
+see · ``faint`` a letter under 3:1 on a ground it stands on, or on paper, where a letter has one
+ink, one in its bar's ink with a tenth of it on the finished part ·
 ``stray`` a letter beyond the finished part that is not in its bar's own ink · ``low`` one under
 4.5:1 that stands on one ground alone · ``torn`` a letter that is not painted whole, once ·
 ``number`` a number that is not the one tag, or glows · ``close`` a tag over the letter before it or
@@ -657,8 +658,9 @@ def own_ink(hue: str) -> str:
 #: these that ink is wanted, from the second on it is wrong, and between them the pixels say
 #: (``tests/lodestar/test_lodestar_letter_ink.py``).
 OWN, OTHER = 0.02, 0.1
-#: How far a letter may reach into the line at the finished part's end, in points.
-TOUCH = 0.05
+#: How far a letter may reach into the line at the finished part's end, in points, and how far off
+#: a WHITE one must stand, which would melt into it.
+TOUCH, MELT = 0.05, 0.5
 
 
 def _one_ink(bar: Bar, x: Letter) -> str:
@@ -683,23 +685,32 @@ def _short(bar: Bar) -> bool:
 
 
 def _ends(bar: Bar, who: str) -> list[str]:
-    """R-A196-7 and R-A196-10: what is wrong with the line at the end of a bar's finished part. It
+    """R-A196-7, 10 and 13: what is wrong with the line at the end of a bar's finished part. It
     is there where the part stops short of the end of its piece, but on paper not where a letter
-    would stand on it; it is the last point of the finished run it closes, or half of that run where
-    the run is under 2 pt; and half of the run or more is left to see in the part's colour."""
+    would stand on it, nor where one that is WRITTEN white would stand beside it; it is the last
+    point of the finished run it closes, or half of that run where the run is under 2 pt; and half
+    of the run or more is left to see in the part's colour."""
     if not bar.done:
         return []
     a, b = max(bar.done)
     short = _short(bar)
     line = (b - min(1.0, (b - a) / 2), b)
-    boxes = [(min(x.places)[0], max(x.places)[1]) for x in bar.letters if x.places and x.ch != " "]
     # lead note: WAS there wherever the part stops short; R-A196-10 leaves it out under a letter
-    over = [_share(*box, [line]) for box in (*boxes, *(x.cell for x in bar.letters if x.cell))]
-    if not short or max(over, default=0.0) > TOUCH + ROUNDING:
+    # lead note: WAS any letter more than TOUCH into it, white ones too; R-A196-13 (the lead,
+    # 2026-12-26) leaves it out also where a white letter stands less than MELT from it, on either
+    # side: "Phase II" read as "Phase I" and a thick line. A dark letter keeps the old measure
+    over = []  # by how much each letter is too near
+    for x in bar.letters:
+        if x.cell is None and (not x.places or x.ch.isspace()):
+            continue
+        left, right = x.cell or (min(x.places)[0], max(x.places)[1])
+        off = max(line[0] - right, left - line[1])
+        over.append((MELT if x.inks[0][2] == OPPOSITE else -TOUCH) - off)
+    if not short or max(over, default=-1.0) > ROUNDING:
         why = "crossed" if short else "mark"
         return [f"{why}: {who} stops at {b:.2f} of {bar.pieces}, marks {bar.mark}"] * bool(bar.mark)
     if not bar.mark:
-        clear = max(over, default=0.0) < TOUCH - ROUNDING
+        clear = max(over, default=-1.0) < -ROUNDING
         return [f"bare: {who} stops at {b:.2f} of {bar.pieces} with no mark"] * clear
     ((u, v),) = bar.mark
     out = []
@@ -712,8 +723,8 @@ def _ends(bar: Bar, who: str) -> list[str]:
 
 def left_out(data: bytes, kind: str) -> list[list[str]]:
     """Per slide of a PowerPoint (``pptx``) or page of a PDF, the bars whose finished part stops
-    short and has no line at its end: a letter would stand on it. A line that is left out, or drawn,
-    anywhere else fails here."""
+    short and has no line at its end: a letter would stand on it or melt into it. A line that is
+    left out, or drawn, anywhere else fails here."""
     pages = sp.slides(data) if kind == "pptx" else sp.pages(data)
     read = from_pptx if kind == "pptx" else from_pdf
     out = []

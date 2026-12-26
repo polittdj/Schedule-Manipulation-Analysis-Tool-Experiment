@@ -28,15 +28,8 @@ PAINTERS = {"pptx": pp._Slide, "pdf": pdf_mod._Page}
 SIZES = {14.0: (16, 1, 2), 9.0: (28, 1, 1), 6.7: (36, 3, 1), 5.0: (48, 3, 1)}
 
 
-def _read(
-    page: str, kind: str, deck: Any, folder: Path, strip: tuple[float, float] = (90.0, 870.0)
-) -> list[ink.Read]:
-    if kind == "pptx":
-        painters.tool("soffice")
-        if not ink.CARLITO.exists():
-            pytest.skip("Carlito is not installed: LibreOffice sets Calibri's letters elsewhere")
-    painters.tool("pdftoppm")
-    bars = [
+def _boxes(deck: Any) -> list[list[tuple[float, float, float, float]]]:
+    return [
         [
             (p.x0, p.y - lay.bar_h / 2, p.x1, p.y + lay.bar_h / 2)
             for p in lay.items
@@ -44,6 +37,21 @@ def _read(
         ]
         for lay in deck.pages
     ]
+
+
+def _tools(kind: str) -> None:
+    if kind == "pptx":
+        painters.tool("soffice")
+        if not ink.CARLITO.exists():
+            pytest.skip("Carlito is not installed: LibreOffice sets Calibri's letters elsewhere")
+    painters.tool("pdftoppm")
+
+
+def _read(
+    page: str, kind: str, deck: Any, folder: Path, strip: tuple[float, float] = (90.0, 870.0)
+) -> list[ink.Read]:
+    _tools(kind)
+    bars = _boxes(deck)
     dpi = round(3000 / min(lay.label_pt for lay in deck.pages))
     return ink.letters(
         kind, lambda: ex._file(page, deck, kind), PAINTERS[kind], bars, dpi, strip, folder
@@ -137,6 +145,67 @@ def test_every_letter_of_the_decks_as_they_are_reads(name: str, kind: str, tmp_p
     read = _read(page, kind, deck, tmp_path)
     assert len(read) > (90 if "18" in name else 200)
     assert ink.lost(read) == []
+
+
+#: ``label size -> bars`` of one slide of :func:`look_kit.stems` that give it.
+STEMS = {14.0: 16, 7.0: 36}
+#: Half a point less one pixel at each side, and how fine the pixels are for that.
+SEEN, FINE = 0.35, 960
+
+
+def _beside_strokes(
+    kind: str, size: float, color: int, folder: Path
+) -> list[tuple[ink.Beside, float]]:
+    """The white line moved in steps of 0.1 pt past the first and the last stroke of two names and
+    two start dates, from 0.9 pt clear of each to 0.3 pt into it, wherever its program may set the
+    stroke: what is seen, each with how far apart those places are."""
+    _tools(kind)
+    bars = STEMS[size]
+    deck = kit.deck_of(lk.stems(bars), "timeline")
+    (lay,) = deck.pages
+    assert abs(lay.label_pt - size) < 0.1 and len(lay.items) == bars
+    assert {p.start_label for p in lay.items} == {"11/6/25", "12/31/25"}
+    read = [b for b in ex._bars(ex._file("timeline", deck, kind), kind) if b.letters]
+    stops: list[tuple[int, float, float]] = []
+    for n in range(4):
+        for of, last in (("Start date", 8), ("Label", len(("Phase II", "Illicit")[n % 2]))):
+            text = [x for x in read[n].letters if x.of == of][:last]
+            for x, side, near in ((text[0], 0, -0.9), (text[-1], 1, 0.7)):
+                at = sorted(place[side] for place in x.places)
+                wide = at[-1] - at[0]
+                steps = range(13 + round(10 * wide))
+                stops += [(n, at[0] + near + 0.1 * k, wide) for k in steps]
+    # each stop on a bar that has its texts: the n-th bar of the slides reads as the n % 4-th
+    ends: dict[int, float] = {}
+    apart = {}
+    for n, end, wide in stops:
+        i = next(i for i in range(n, 4 * len(stops), 4) if i not in ends)
+        ends[i], apart[i] = end, wide
+    lay = replace(lay, lanes=[replace(lane, color=color) for lane in lay.lanes])
+    pages = type(deck.pages)([lay] * (max(ends) // bars + 1))
+    many = lk.swept(replace(deck, pages=pages), lambda n: ends.get(n, lay.items[0].x0 + 3.0))
+    where = [[p.progress_x for p in q.items] for q in many.pages]
+    box = (lay.items[0].x0 - 1, 9 * size + 8)
+    make = lambda: ex._file("timeline", many, kind)  # noqa: E731
+    got = ink.beside(kind, make, PAINTERS[kind], _boxes(many), where, FINE, box, folder)
+    return [(g, apart[at]) for g in got if (at := g.page * bars + g.bar) in ends]
+
+
+@pytest.mark.parametrize("kind", ex.KINDS)
+@pytest.mark.parametrize("size", list(STEMS))
+@pytest.mark.parametrize("color", [0, 1], ids=["Blue", "Orange"])
+def test_no_white_letter_melts_into_the_white_line(
+    color: int, size: float, kind: str, tmp_path: Path
+) -> None:
+    """R-A196-13: "Phase II" read as "Phase I" and a thick line. A white letter and the line have
+    the ground's own colour between them; a dark letter beyond the line (Orange) needs none, there
+    the line is what parts it from the black. And the line is there wherever no letter is that
+    near, by as much as a PowerPoint's letter may stand elsewhere."""
+    got = _beside_strokes(kind, size, color, tmp_path)
+    assert len(got) >= 208 and sum(g.drawn for g, _apart in got) > 50
+    assert [g for g, _apart in got if g.drawn and g.white < SEEN] == []
+    assert [g for g, apart in got if not g.drawn and min(g.white - 0.5, g.dark) > apart + 0.1] == []
+    assert any(g.drawn and g.dark < SEEN for g, _apart in got) == (color == 1)
 
 
 #: ``what is broken -> (the painter's name, what it is instead, the colours a letter is lost in)``.

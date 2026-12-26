@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import subprocess
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -75,8 +75,9 @@ def _drawn(painter: Any, how: str, make: Callable[[], bytes]) -> bytes:
         return make()
 
 
-def _pages(path: Path, dpi: int, x: float, wide: float) -> list[tuple[int, bytes]]:
-    """``(a row's bytes, the pixels)`` of the strip ``x .. x + wide`` of every page of a PDF."""
+def _pages(path: Path, dpi: int, x: float, wide: float) -> Iterator[tuple[int, bytes]]:
+    """``(a row's bytes, the pixels)`` of the strip ``x .. x + wide`` of every page of a PDF, one
+    page at a time: a deck's pixels are gigabytes."""
     stem = path.with_suffix("")
     k = dpi / 72
     for old in path.parent.glob(f"{stem.name}-*.ppm"):
@@ -88,14 +89,12 @@ def _pages(path: Path, dpi: int, x: float, wide: float) -> list[tuple[int, bytes
         timeout=300,
         check=True,
     )
-    out = []
     for ppm in sorted(path.parent.glob(f"{stem.name}-*.ppm")):
         data = ppm.read_bytes()
         head = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
         assert head is not None
-        out.append((3 * int(head[1]), data[head.end() :]))
         ppm.unlink()
-    return out
+        yield 3 * int(head[1]), data[head.end() :]
 
 
 Runs = list[tuple[int, int, int]]
@@ -133,17 +132,20 @@ def _letters(row: int, pixels: bytes, top: int, bottom: int, left: int, right: i
     return [p for p in parts if sum(b - a for _y, a, b in p) >= 12]
 
 
-def letters(
+#: Per page, the box ``(x0, y0, x1, y1)`` of each bar with a finished part.
+Boxes = Sequence[Sequence[tuple[float, float, float, float]]]
+
+
+def _shots(
     kind: str,
     make: Callable[[], bytes],
     painter: Any,
-    bars: Sequence[Sequence[tuple[float, float, float, float]]],
+    bars: Boxes,
     dpi: int,
     strip: tuple[float, float],
     folder: Path,
-) -> list[Read]:
-    """Every letter inside a bar with a finished part. ``bars``: per page, each such bar's box
-    ``(x0, y0, x1, y1)``. ``strip``: what of the page's width is looked at."""
+) -> Iterator[tuple[Any, ...]]:
+    """Of each page its bars and its three renders: as it is, without its texts, with them found."""
     shots = []
     for how in ("seen", "bare", "found"):
         path = folder / f"{how}.{kind}"
@@ -151,8 +153,20 @@ def letters(
         if kind == "pptx":
             path = painters.libreoffice_pdf(painters.tool("soffice"), path, folder)
         shots.append(_pages(path, dpi, *strip))
-    seen, bare, found = shots
-    assert len(seen) == len(bare) == len(found) == len(bars)
+    return zip(bars, *shots, strict=True)
+
+
+def letters(
+    kind: str,
+    make: Callable[[], bytes],
+    painter: Any,
+    bars: Boxes,
+    dpi: int,
+    strip: tuple[float, float],
+    folder: Path,
+) -> list[Read]:
+    """Every letter inside a bar with a finished part. ``strip``: what of the page's width is
+    looked at."""
     out = []
     k = dpi / 72
 
@@ -160,8 +174,8 @@ def letters(
     def reads(ink: bytes, ground: bytes) -> bool:
         return ratio(ink.hex(), ground.hex()) >= 3
 
-    for n, page in enumerate(bars):
-        (row, top), (_r, under), (_s, where) = seen[n], bare[n], found[n]
+    shots = _shots(kind, make, painter, bars, dpi, strip, folder)
+    for n, (page, (row, top), (_r, under), (_s, where)) in enumerate(shots):
         for i, (x0, y0, x1, y1) in enumerate(page):
             left, right = max(0, int((x0 - strip[0]) * k)), min(row // 3, int((x1 - strip[0]) * k))
             for part in _letters(row, where, int(y0 * k), int(y1 * k), left, right):
@@ -181,3 +195,63 @@ def letters(
 
 def lost(read: Iterable[Read], least: float = 0.9) -> list[Read]:
     return [r for r in read if r.share < least]
+
+
+class Beside(NamedTuple):
+    """What stands beside the white line at the end of one bar's finished part, as rendered."""
+
+    page: int
+    bar: int
+    #: whether the line is there, read without the texts
+    drawn: bool
+    #: how much of the ground's own colour is seen between the line, or its place where it is left
+    #: out, and the nearest WHITE letter, in points, on the row of pixels where it is least
+    white: float
+    #: the same for the nearest letter of any other colour
+    dark: float
+
+
+def beside(
+    kind: str,
+    make: Callable[[], bytes],
+    painter: Any,
+    bars: Boxes,
+    ends: Sequence[Sequence[float]],
+    dpi: int,
+    strip: tuple[float, float],
+    folder: Path,
+) -> list[Beside]:
+    """The white line at the end of each finished part, and the letters beside it (R-A196-13).
+    ``ends``: per page, where each bar's finished part ends; the line is its last point. A white
+    letter is one that is white where it is seen; the % complete has its own ground and is none."""
+    out = []
+    k = dpi / 72
+
+    @cache
+    def light(ink: bytes) -> bool:
+        return ratio(ink.hex(), "FFFFFF") < 1.5
+
+    shots = _shots(kind, make, painter, bars, dpi, strip, folder)
+    for n, (page, (row, top), (_r, under), (_s, where)) in enumerate(shots):
+        for i, (x0, y0, x1, y1) in enumerate(page):
+            left, right = max(0, int((x0 - strip[0]) * k)), min(row // 3, int((x1 - strip[0]) * k))
+            u, v = (round((ends[n][i] - back - strip[0]) * k) for back in (1, 0))
+            at = int((y0 + y1) / 2 * k) * row + 3 * ((u + v) // 2)
+            near = {True: 99.0, False: 99.0}
+            for y in range(int(y0 * k), int(y1 * k)):
+                line = y * row
+                for m in _SOLID.finditer(where[line + 3 * left : line + 3 * right]):
+                    a = left + (m.start() + 2) // 3
+                    b = a + (m.end() - m.start()) // 3
+                    if a - v > 3 * k or u - b > 3 * k:
+                        continue
+                    gap = sum(
+                        top[q : q + 3] == under[q : q + 3]
+                        for side in (range(b, u), range(v, a))
+                        for q in range(line + 3 * side.start, line + 3 * side.stop, 3)
+                    )
+                    mid = line + 3 * ((a + b) // 2)
+                    ink = light(top[mid : mid + 3])
+                    near[ink] = min(near[ink], gap / k)
+            out.append(Beside(n, i, light(under[at : at + 3]), near[True], near[False]))
+    return out

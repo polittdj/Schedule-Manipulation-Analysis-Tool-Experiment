@@ -183,6 +183,21 @@ def dated(page: str, bars: int, lanes: int) -> LodestarState:
     return st
 
 
+@cache
+def stems(bars: int) -> LodestarState:
+    """``bars`` bars in one swimlane whose names and start dates begin and end with a stroke: a
+    white letter beside the white line could be taken for more of it (R-A196-13)."""
+    plans: list[Plan] = [
+        (("Phase II", "Illicit")[n % 2], (304, 359)[n // 2 % 2], 600, 10, 0.1, None)
+        for n in range(bars)
+    ]
+    x = _project([_task(n + 1, COLOURS[0], plan) for n, plan in enumerate(plans)])
+    st = LodestarState()
+    assert hand.upload(st, "stems.xml", x).label
+    assert hand.act(st, "mapping", lane=LANE, include=INCLUDE).status != "warn"
+    return st
+
+
 def swept(deck: Any, ends: Callable[[int], float]) -> Any:
     """``deck`` with the finished part of its n-th bar ending at ``ends(n)`` and nothing else moved:
     a point no day falls on, so every place of the end under a letter can be looked at. A split bar

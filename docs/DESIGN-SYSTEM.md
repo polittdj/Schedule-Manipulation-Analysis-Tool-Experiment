@@ -363,14 +363,17 @@ white; each dark view has a light neutral and a dark ground. The part is at leas
 part and in the opposite over it. The page cuts the text exactly at the part's edge (a clipped copy, `aria-hidden`, with classes
 of its own; over the mark, which is the opposite, it is in the part's colour). A PowerPoint and a PDF give each letter one ink
 (R-A196-10), so there the mark is NOT drawn where a letter would stand on it, by more than 0.05 pt of its ink (`end_mark`; the
-number has its own ground and does not count): the part simply meets the bar. That leaves two grounds and no third ink. A letter is
+number has its own ground and does not count), nor where a WHITE letter stands less than 0.5 pt from it, on either side, and would
+melt into it (R-A196-13: "Phase II" read as "Phase I"): the part simply meets the bar. A dark letter beyond the mark (Orange, Gold,
+Teal) may touch it, as it is the mark that parts it from the black. That leaves two grounds and no third ink. A letter is
 in the opposite, which is read on both, where the part would take a tenth of it from the bar's own ink, else in that ink
 (`over_finished`). A letter begins with its stem, so 3 % of its box is the limit. A PowerPoint's letter may stand anywhere between
 its tightest place (kerned) and its widest (not kerned), each with the 1.5 % by which LibreOffice was measured to round. A text with
 a letter of unknown width is in the opposite as a whole (white is 3.25:1 at least on every bar), and counts as its whole cell. The
 letters are judged by their pixels, too: `tests/lodestar/test_lodestar_letter_ink.py`, nine tenths of each at 3:1.
 **The number is a tag**, bold, 85 % of the text it stands in (never under 5 pt where that is as large), inside a bar and beside
-one alike: a highlighted run in the PowerPoint, a drawn rounded box in the PDF and on the page. It is found by the place the
+one alike: a highlighted run in the PowerPoint, a drawn rounded box in the PDF and on the page. In a program that does not draw
+highlights a number that stands on the finished part cannot be seen (the README says so). It is found by the place the
 layout tied it to (`onepager.number_at`), never by its digits. After a name with a letter written right to left the PowerPoint
 writes it between two left-to-right marks (R-A196-8); the page isolates it. What is painted is judged by
 `tests/reports/percent_look.py`.

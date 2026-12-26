@@ -47,9 +47,10 @@ label ink, white and black, on a slide whose layout draws the dates at the bar) 
 exactly.
 
 **The % complete (LODESTAR 2.10).** The deck's one look: the finished part, its mark, left out where
-a letter would stand on it (:func:`~schedule_forensics.reports.pptx.end_mark`), and the inks of a
-text that runs over it (:func:`~schedule_forensics.reports.pptx.over_finished`), both asked with
-Helvetica-Bold's own widths, and the number as a tag, over a small rounded ground drawn here.
+a letter would stand on it or melt into it (:func:`~schedule_forensics.reports.pptx.end_mark`), and
+the inks of a text that runs over it (:func:`~schedule_forensics.reports.pptx.over_finished`), both
+asked with Helvetica-Bold's own widths, and the number as a tag, over a small rounded ground drawn
+here.
 
 **Payload.** With ``payload`` (the LODESTAR session JSON, opaque bytes owned by
 ``reports/session_payload.py``) the PDF carries it as a standard EmbeddedFile named
@@ -1033,7 +1034,7 @@ def _finished_part(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCom
     """A bar's FINISHED part (LODESTAR 2.5), the deck writer's twin: the SPAN ``Done part:
     <name>`` — the bar's own rounded outline in ``DONE_PART``, the same in every swimlane, its white
     edge re-stroked, clipped from the bar's drawn left end to the layout's ``progress_x`` — and,
-    where the part stops short of the bar's end and no letter stands there, the MARK ``Done mark:
+    where the part stops short of the bar's end and no letter is in its way, the MARK ``Done mark:
     <name>`` (``end_mark``) in ``DONE_OPPOSITE``. Nothing where the layout carries no
     ``progress_x`` (LAW 2)."""
     px = p.progress_x

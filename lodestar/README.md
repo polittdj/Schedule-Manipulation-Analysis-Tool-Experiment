@@ -706,10 +706,10 @@ New in 2.10:
   also take one more row, or a bar can go to the next slide. No date moves, and no list tried so far needs more slides
   for it. Hide % complete gives the larger type back.
 * **In the PowerPoint and the PDF a letter has one colour**, so the thin white line is left out where a name or a date
-  crosses it. In the PowerPoint a name with letters whose width LODESTAR does not know (Arabic, Chinese, an emoji) is
-  white as a whole when it stands inside a bar with a finished part.
-* **In the PowerPoint the number's tag is a text highlight.** A program that does not draw highlights shows the number
-  without it.
+  crosses or touches it. In the PowerPoint a name with letters whose width LODESTAR does not know (Arabic, Chinese,
+  an emoji) is white as a whole when it stands inside a bar with a finished part.
+* **In the PowerPoint the number's tag is a text highlight.** In a program that does not draw highlights a number that
+  stands on the finished part cannot be seen.
 * **A PowerPoint of several schedules that has lost its hidden record comes back as a plain list**, as before, and a
   plain list has no % complete.
 * **Not offered:** thirds of a month, hours, week numbers, a fiscal year that starts in another month.

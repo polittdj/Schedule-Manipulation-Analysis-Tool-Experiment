@@ -180,11 +180,14 @@ class Seen(NamedTuple):
 
 
 @cache
-def _sweep(page: str, kind: str, every: int = 1) -> tuple[tuple[str, ...], tuple[Seen, ...]]:
+def _sweep(
+    page: str, kind: str, every: int = 1
+) -> tuple[tuple[str, ...], tuple[Seen, ...], frozenset[str]]:
     """The end of the finished part moved through a start date, a name and a finish date in steps of
-    a tenth of each letter (``every``: every n-th of them), in all ten colours: what is wrong, and
-    the letters at the ends. A bar is swept through ONE of its texts, the first of a swimlane
-    through the start date, the second through the name, the third through the finish."""
+    a tenth of each letter (``every``: every n-th of them), in all ten colours: what is wrong, the
+    letters at the ends, and the colours that have an end mark somewhere. A bar is swept through ONE
+    of its texts, the first of a swimlane through the start date, the second through the name, the
+    third through the finish."""
     state = lk.timeline(lk.SWEPT) if page == "timeline" else lk.compare(lk.SWEPT)
     deck = kit.deck_of(state, page)
     assert sum(len(lay.items) for lay in deck.pages) == 30
@@ -196,10 +199,12 @@ def _sweep(page: str, kind: str, every: int = 1) -> tuple[tuple[str, ...], tuple
         stops.append([*ends, *(mine[-1].x1 + 0.3 * k for k in range(8))])
     said: list[str] = []
     seen: list[Seen] = []
+    drawn: set[str] = set()
     for step in range(0, max(map(len, stops)), every):
         moved = lk.swept(deck, lambda n, k=step: stops[n][min(k, len(stops[n]) - 1)])
         bars = [b for b in _bars(_file(page, moved, kind), kind) if b.letters]
         said += [s for s in look.problems(bars, (), near=NEAR[kind]) if "count: " not in s]
+        drawn |= {bar.hue for bar in bars if bar.mark}
         for bar in bars:
             for x in (x for x in bar.letters if x.ch != " "):
                 end = bar.done[-1][1]
@@ -209,7 +214,7 @@ def _sweep(page: str, kind: str, every: int = 1) -> tuple[tuple[str, ...], tuple
                 last = look._share(min(x.places)[0], max(x.places)[1], [(end - 1, end)])
                 part = max(look._share(*q, bar.done) for q in x.places) / wide
                 seen.append(Seen(bar.hue, x.of, x.inks[0][2], last, part, bool(bar.mark)))
-    return tuple(said), tuple(seen)
+    return tuple(said), tuple(seen), frozenset(drawn)
 
 
 TEXTS = ("Start date", "Label", "Finish date")
@@ -224,9 +229,10 @@ def _items(deck: Any) -> list[Any]:
 def test_no_letter_is_lost_wherever_the_finished_part_ends(page: str, kind: str) -> None:
     """R-A196-10, in all ten colours, under a name, a start date and a finish date: a letter with a
     tenth of it on the finished part is white, one beyond the part has its bar's own ink, and the
-    end mark is missing where a letter would stand on it and nowhere else. The same by the pixels
+    end mark is missing where a letter would stand on it, or a white one within half a point of it,
+    and nowhere else. The same by the pixels
     of the letters: ``test_lodestar_letter_ink.py``."""
-    said, seen = _sweep(page, kind)
+    said, seen, _drawn = _sweep(page, kind)
     assert {(x.hue, x.text) for x in seen} == {
         (hue, text) for hue in pp.LANE_PALETTE for text in TEXTS
     }
@@ -253,19 +259,22 @@ def test_a_letter_whose_side_air_alone_meets_the_finished_part_keeps_the_bars_in
 @pytest.mark.parametrize("page", ["timeline", "compare"])
 def test_no_letter_stands_on_an_end_mark_and_every_other_end_has_one(page: str, kind: str) -> None:
     """R-A196-10, both counted: a letter that reaches into the last point of a finished part leaves
-    that part without a mark, in every colour and under every text; between two words, and where
-    letters stand further apart than the mark is wide, it is drawn.
+    that part without a mark, in every colour and under every text; and in every colour it is drawn
+    somewhere. A letter whose cell touches a mark that is drawn is dark, just beyond it, in Orange,
+    Gold or Teal: a white one keeps half a point off (R-A196-13).
 
     lead note: WAS ``test_a_thin_letter_on_the_end_mark_is_dark_in_every_colour``: a letter with
     half of itself on the white mark had a dark ink (R-A196-6). A "1" had less than half of its box
     there and all of its stem, so 11/6/25 read as 1/6/25. No letter has a third ink any more."""
-    seen = _sweep(page, kind)[1]
+    _said, seen, drawn = _sweep(page, kind)
     assert not [x for x in seen if x.marked and x.last > 0.07]
     left_out = {(x.hue, x.text) for x in seen if x.last > 0.07}
     assert left_out == {(hue, text) for hue in pp.LANE_PALETTE for text in TEXTS}
     assert {x.ink for x in seen} == {"FFFFFF", "000000"}
-    drawn = {x.hue for x in seen if x.marked}
-    assert drawn == set(pp.LANE_PALETTE) and sum(x.marked for x in seen) > 30
+    # lead note: WAS a mark beside a letter's cell in all ten colours, more than 30 of them; in
+    # seven that letter is white, and melted into it (R-A196-13)
+    assert drawn == set(pp.LANE_PALETTE)
+    assert {(x.hue, x.ink) for x in seen if x.marked} == {(hue, "000000") for hue in DARK}
 
 
 # ── where the number stands ───────────────────────────────────────────────────────────────────
@@ -576,8 +585,11 @@ def test_the_mark_is_left_out_exactly_where_a_letter_would_stand_on_it(
 
 #: ``deck -> file -> (end marks drawn, left out)``, counted by ``percent_look``'s own reading. The
 #: two files' faces differ: a name in the PowerPoint may stand in more places than one.
+#: lead note: WAS (45, 6) on the first deck in both files. "Both dates inside" begins less than half
+#: a point after the finished part and is white in seven colours, and in Rose an "n" of the PDF ends
+#: less than a tenth before the mark (R-A196-13)
 MARKS = {
-    "ten colours, timeline": {"pptx": (45, 6), "pdf": (45, 6)},
+    "ten colours, timeline": {"pptx": (38, 13), "pdf": (37, 14)},
     "ten colours, compare": {"pptx": (38, 13), "pdf": (38, 13)},
     "split bars, timeline": {"pptx": (0, 20), "pdf": (10, 10)},
     "short parts, timeline": {"pptx": (50, 10), "pdf": (50, 10)},
@@ -591,34 +603,67 @@ def _placed_at(*at: tuple[float, float]) -> pp.Setter:
     return lambda line, pt, x, w, align: [[list(at) for _ch in bit.text] for bit in line]
 
 
-def _one_bar(**change: Any) -> tuple[Any, Any]:
-    """The first bar of the ten colours with a name inside and no date, finished to x = 200."""
+def _one_bar(hue: str = WHITE[0], **change: Any) -> tuple[Any, Any]:
+    """The first bar of the ten colours with a name inside and no date, finished to x = 200; its
+    swimlane painted in ``hue``."""
     _page, deck, _want = _deck("ten colours, timeline")
     lay = deck.pages[0]
+    color = pp.LANE_PALETTE.index(hue)
+    lay = replace(lay, lanes=[replace(lane, color=color) for lane in lay.lanes])
     p = next(p for p in lay.items if p.inside and p.percent_label and p.progress_x is not None)
     bare = {"start_label": "", "finish_label": "", "x0": 100.0, "x1": 300.0, "progress_x": 200.0}
     return lay, replace(p, **{**bare, **change})
 
 
 @pytest.mark.parametrize(
-    ("at", "drawn"),
+    ("at", "white", "dark"),
     [
-        ([(190.0, 199.0)], True),
-        ([(190.0, 199.04)], True),
-        ([(190.0, 199.06)], False),
-        ([(199.4, 199.6)], False),
-        ([(199.94, 210.0)], False),
-        ([(199.96, 210.0)], True),
-        ([(190.0, 198.0), (201.0, 209.0)], False),  # it may stand anywhere between the two
-        ([(201.0, 209.0), (190.0, 198.0)], False),
-        ([(190.0, 196.0), (192.0, 198.0)], True),
+        # before the mark a letter lies on the finished part: it is white in every colour
+        ([(190.0, 198.5)], True, True),
+        ([(190.0, 198.51)], False, False),
+        ([(190.0, 199.0)], False, False),
+        ([(190.0, 199.04)], False, False),
+        ([(190.0, 199.06)], False, False),
+        ([(199.4, 199.6)], False, False),
+        # beyond it, it is in its bar's own ink: a dark one may touch the mark, a white one not
+        ([(199.94, 210.0)], False, False),
+        ([(199.96, 210.0)], False, True),
+        ([(200.49, 210.0)], False, True),
+        ([(200.5, 210.0)], True, True),
+        # so thin that what of it touches the mark turns it white
+        ([(199.96, 200.96)], False, False),
+        ([(199.96, 200.96), (200.1, 201.1)], False, False),  # at one of its places
+        ([(190.0, 198.0), (201.0, 209.0)], False, False),  # it may stand anywhere between the two
+        ([(201.0, 209.0), (190.0, 198.0)], False, False),
+        ([(190.0, 196.0), (192.0, 198.0)], True, True),
+        ([(190.0, 196.0), (192.6, 198.6)], False, False),
+        ([(200.4, 209.0), (202.0, 211.0)], False, True),
     ],
 )
-def test_a_letter_that_reaches_into_the_mark_takes_it_away(at: Any, drawn: bool) -> None:
-    """BY HAND: the mark is 199 to 200, and every letter of the bar's name stands at ``at``; more
-    than 0.05 pt of a letter in it leaves it out (R-A196-10)."""
-    lay, p = _one_bar()
-    assert pp.end_mark(lay, p, _placed_at(*at)) == ((199.0, 200.0) if drawn else None)
+def test_a_letter_that_reaches_into_the_mark_takes_it_away(
+    at: Any, white: bool, dark: bool
+) -> None:
+    """BY HAND: the mark is 199 to 200, and every letter of the bar's name stands at ``at``, in the
+    seven colours whose own ink is ``white`` and in the three whose own is ``dark``: more than 0.05
+    pt of a letter in it leaves it out (R-A196-10), and so does a white letter less than half a
+    point from it, on either side (R-A196-13).
+
+    lead note: WAS nine cases alike in every colour, drawn beside a white letter that touched it
+    (190 to 199, 199.04 and, on white-inked bars, from 199.96): R-A196-13, the lead, 2026-12-26."""
+    assert {*WHITE, *DARK} == set(pp.LANE_PALETTE)
+    for hue in pp.LANE_PALETTE:
+        lay, p = _one_bar(hue)
+        drawn = dark if hue in DARK else white
+        assert pp.end_mark(lay, p, _placed_at(*at)) == ((199.0, 200.0) if drawn else None), hue
+
+
+def test_a_slide_laid_out_without_dates_at_its_bars_is_white_inside_every_bar() -> None:
+    """BY HAND: there every text inside a bar is white, in Orange too (``inside_ink``), so a letter
+    that touches the mark takes it away."""
+    lay, p = _one_bar(ORANGE)
+    at = _placed_at((200.2, 210.0))
+    assert pp.end_mark(lay, p, at) == (199.0, 200.0)
+    assert pp.end_mark(replace(lay, date_runs=False), p, at) is None
 
 
 def test_what_takes_the_mark_away_is_a_letter_inside_the_bar() -> None:
@@ -649,9 +694,13 @@ def test_what_takes_the_mark_away_is_a_letter_inside_the_bar() -> None:
     def unknown(line: Any, pt: float, x: float, w: float, align: str) -> None:
         return None
 
-    assert pp.end_mark(lay, replace(p, label_x=150.0, label_w=49.04), unknown) == (199.0, 200.0)
-    assert pp.end_mark(lay, replace(p, label_x=150.0, label_w=49.06), unknown) is None
-    assert pp.end_mark(lay, replace(p, label_x=199.96, label_w=49.0), unknown) == (199.0, 200.0)
+    # lead note: WAS up to 0.05 pt into the mark. Such a text is white as a whole, so its cell ends
+    # half a point off, in every colour (R-A196-13)
+    for hue in (WHITE[0], ORANGE):
+        lay, p = _one_bar(hue)
+        for x, wide, drawn in ((150, 48.5, 1), (150, 48.6, 0), (200.5, 49, 1), (200.4, 49, 0)):
+            cell = replace(p, label_x=float(x), label_w=float(wide))
+            assert pp.end_mark(lay, cell, unknown) == ((199.0, 200.0) if drawn else None), hue
     _page, deck, _want = _deck("ten colours, compare")
     lay = deck.pages[0]
     p = next(p for p in lay.items if p.inside and p.x0 is not None)
@@ -1013,7 +1062,7 @@ def _end(old: str, new: str) -> Callable[[pytest.MonkeyPatch], None]:
     return _source(pp, "end_mark", old, new)
 
 
-#: ``what of R-A196-10 is broken -> (how, the exports it breaks, the rule)``.
+#: ``what of R-A196-10 and 13 is broken -> (how, the exports it breaks, the rule)``.
 #: lead note: WAS the parts of R-A196-6 and 9 (the mark no ground, every ink read everywhere, the
 #: dark ink read on every bar); those that are parts of R-A196-10 too stand here as they were.
 RULE: dict[str, tuple[Callable[[pytest.MonkeyPatch], None], tuple[str, ...], str]] = {
@@ -1027,11 +1076,32 @@ RULE: dict[str, tuple[Callable[[pytest.MonkeyPatch], None], tuple[str, ...], str
     "the names do not count": (_end("    if p.inside:", "    if False:"), KINDS, "crossed"),
     "a blank counts as a letter": (_end("if not ch.isspace()", "if True"), KINDS, "bare"),
     "a mark left out where a letter is near it": (_patch_both("_ON_MARK", -0.5), KINDS, "bare"),
-    "half a point of a letter on the mark": (_patch_both("_ON_MARK", 0.5), KINDS, "crossed"),
     "the last place of a letter alone": (
-        _end("(min(at)[0], max(at)[1])", "max(at)"),
+        _end("(min(at)[0], max(at)[1], light)", "(*max(at), light)"),
         ("pptx",),
         "crossed",
+    ),
+    # R-A196-13
+    "a white letter as near the mark as a dark one": (
+        _patch_both("_OFF_MARK", 0.05),
+        KINDS,
+        "crossed",
+    ),
+    "a white letter kept a whole point off": (_patch_both("_OFF_MARK", 1.0), KINDS, "bare"),
+    "a white letter near it after the mark alone": (
+        _end("b + off > mark[0]", "b - _ON_MARK > mark[0]"),
+        KINDS,
+        "crossed",
+    ),
+    "a white letter near it before the mark alone": (
+        _end("a - off < mark[1]", "a + _ON_MARK < mark[1]"),
+        KINDS,
+        "crossed",
+    ),
+    "a dark letter kept off it like a white one": (
+        _end("light = white or", "light = True or"),
+        KINDS,
+        "bare",
     ),
     "a third of a letter on the finished part": (_patch_both("_ON_PART", 0.33), KINDS, "faint"),
     "white on the bar beyond the finished part": (
@@ -1108,7 +1178,24 @@ RULE: dict[str, tuple[Callable[[pytest.MonkeyPatch], None], tuple[str, ...], str
 def test_mutation_a_rule_for_a_letters_ink_that_is_not_the_one_is_named(
     what: str, kind: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each part of R-A196-10 broken in the painter, named on every seventh step of the sweep."""
+    """Each part of R-A196-10 and 13 broken in the painter, named on every third step of the sweep.
+
+    lead note: WAS every seventh. White letters keep half a point off now, so a mark is drawn at
+    fewer of the steps, and two parts were named on none of them. "Half a point of a letter on the
+    mark" went to the case by hand below: what may reach that far is a dark letter alone, with less
+    than a thirtieth of itself, and no step of this sweep has one (R-A196-13)."""
     how, _kinds, rule = RULE[what]
     how(monkeypatch)
-    assert rule in look.rules(_sweep.__wrapped__("timeline", kind, 7)[0])
+    assert rule in look.rules(_sweep.__wrapped__("timeline", kind, 3)[0])
+
+
+def test_mutation_a_dark_letter_half_a_point_into_the_mark_is_drawn_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A dark "m" of 14 pt may reach 0.3 pt into the mark and stay dark: the case by hand
+    (:func:`test_a_letter_that_reaches_into_the_mark_takes_it_away`) is what holds it back."""
+    lay, p = _one_bar(ORANGE)
+    at = _placed_at((199.94, 210.0))
+    assert pp.end_mark(lay, p, at) is None
+    monkeypatch.setattr(pp, "_ON_MARK", 0.5)
+    assert pp.end_mark(lay, p, at) == (199.0, 200.0)

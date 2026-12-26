@@ -89,10 +89,12 @@ before, colour included: white inside every bar.
 :data:`DONE_PART` in every swimlane, its mark :data:`DONE_OPPOSITE`. Where a text inside the bar
 runs over the part, its run is cut letter by letter (:func:`over_finished`): each letter, placed by
 Calibri Bold's widths (:func:`~.onepager_metrics.calibri_bold_edges`), is white where the part would
-take a tenth of it, in the bar's own ink beyond; and where a letter would stand on the mark the mark
-is left out (:func:`end_mark`), so no letter is lost (R-A196-10). The number after a name is a run
-of its own in the same text (:func:`number_bit`), highlighted, so it moves with it; after a name
-written right to left it stands between two left-to-right marks (:func:`number_set_apart`).
+take a tenth of it, in the bar's own ink beyond; and where a letter would stand on the mark, or a
+white one so near it that the two melt into one, the mark is left out (:func:`end_mark`), so no
+letter is lost (R-A196-10 and 13). The number after a name is a run of its own in the same text
+(:func:`number_bit`), highlighted, so it moves with it (a program that draws no highlight shows
+nothing of a number on the finished part); after a name written right to left it stands between two
+left-to-right marks (:func:`number_set_apart`).
 
 **A task whose work stopped (LODESTAR 2.9).** The layout hands a SPLIT bar over in finished x runs
 (``pieces``, ``dots``, ``shaded``, ``mark``) and this module draws them as they are. The task is
@@ -393,12 +395,17 @@ Setter = Callable[[Sequence[Bit], float, float, float, str], Places | None]
 #: a letter begins with its stem, so the first tenth of an "L" holds a quarter of its ink, and this
 #: much of the box never more than a tenth of any letter's.
 _ON_PART = 0.03
-#: How far a letter's ink may reach into the end mark that is drawn all the same, in points.
-_ON_MARK = 0.05
+#: How far a letter's ink may reach into the end mark that is drawn all the same, in points, and
+#: how far off a WHITE letter's must stand: nearer, it melts into the mark, which is white too.
+_ON_MARK, _OFF_MARK = 0.05, 0.5
 
 
 def _overlap(place: Run, run: Run) -> float:
     return max(0.0, min(place[1], run[1]) - max(place[0], run[0]))
+
+
+def _on_part(place: Run, done: Sequence[Run]) -> bool:
+    return sum(_overlap(place, run) for run in done) > _ON_PART * (place[1] - place[0])
 
 
 def over_finished(
@@ -416,16 +423,14 @@ def over_finished(
     if not done:
         return list(line)
 
-    def on_part(place: Run) -> bool:
-        return sum(_overlap(place, run) for run in done) > _ON_PART * (place[1] - place[0])
-
     out: list[Bit] = []
     for n, bit in enumerate(line):
         if bit.ground:
             out.append(bit)
             continue
         for i, ch in enumerate(bit.text):
-            color = DONE_OPPOSITE if places is None or any(map(on_part, places[n][i])) else ink
+            over = places is None or any(_on_part(place, done) for place in places[n][i])
+            color = DONE_OPPOSITE if over else ink
             last = out[-1] if out and i else None  # a letter goes on with its own run alone
             if last is not None and (last.color == color or ch.isspace()):
                 out[-1] = last._replace(text=last.text + ch)
@@ -1543,10 +1548,13 @@ def date_run_blocks(
 def end_mark(lay: Layout | CompareLayout, p: Placed | PlacedCompare, places: Setter) -> Run | None:
     """The end mark of ``p``'s finished part as a file DRAWS it: :func:`finished_mark`, and none
     where a letter of a text inside the bar would stand on it (R-A196-10): a white "1" on the white
-    mark was gone, and 11/6/25 read as 1/6/25. A letter's ink counts from the first of the places
-    its program may set it at (``places``, the face of the file) to the last, a line that cannot be
-    placed as its whole cell, the % complete not at all: it has its own ground."""
-    mark, pt = finished_mark(p), lay.label_pt
+    mark was gone, and 11/6/25 read as 1/6/25. Nor is it drawn where a WHITE letter, on either side,
+    would stand less than half a point from it (R-A196-13): "Phase II" read as "Phase I" and a thick
+    line. A dark letter beyond it may touch it: there it is what parts the letter from the black. A
+    letter's ink counts from the first of the places its program may set it at (``places``, the face
+    of the file) to the last, a line that cannot be placed as its whole cell, white, the % complete
+    not at all: it has its own ground."""
+    mark, pt, done = finished_mark(p), lay.label_pt, finished_runs(p)
     if mark is None:
         return None
     texts = [
@@ -1559,14 +1567,20 @@ def end_mark(lay: Layout | CompareLayout, p: Placed | PlacedCompare, places: Set
         lines, align, x, _y, w, _h = label_block(lay, p)
         paras = label_bits(p, lines, [(text, "") for text in after if text], "", pt)
         texts += [(line, x, w, align) for line in paras]
+    hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]
+    white = inside_ink(lay, hue) == DONE_OPPOSITE  # beyond the finished part; on it every letter is
     for line, x, w, align in texts:
         placed = places(line, pt, x, w, align)
-        inked = [(x, x + w)] if placed is None else []
+        inked = [(x, x + w, True)] if placed is None else []
         for bit, spots in zip(line, placed or (), strict=False):
-            letters = [] if bit.ground else zip(bit.text, spots, strict=True)
-            inked += [(min(at)[0], max(at)[1]) for ch, at in letters if not ch.isspace()]
-        if any(_overlap(place, mark) > _ON_MARK for place in inked):
-            return None
+            for ch, at in [] if bit.ground else zip(bit.text, spots, strict=True):
+                if not ch.isspace():
+                    light = white or any(_on_part(place, done) for place in at)
+                    inked.append((min(at)[0], max(at)[1], light))
+        for a, b, light in inked:
+            off = _OFF_MARK if light else -_ON_MARK
+            if a - off < mark[1] and b + off > mark[0]:
+                return None
     return mark
 
 
@@ -2058,7 +2072,7 @@ def _finished_part(s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCom
     <name>`` from the bar's drawn left end to the layout's ``progress_x`` in :data:`DONE_PART`, the
     same in every swimlane, its shape the bar's own rounded outline cut there
     (:func:`done_span_points`), and — where the part stops short of the bar's end and no letter
-    stands there — the MARK ``Done mark: <name>`` (:func:`end_mark`), in :data:`DONE_OPPOSITE`.
+    is in its way — the MARK ``Done mark: <name>`` (:func:`end_mark`), in :data:`DONE_OPPOSITE`.
     Nothing where the layout carries no ``progress_x`` (LAW 2: never derived here from a percent),
     and nothing for an outline clipped to nothing."""
     px = p.progress_x
