@@ -1,0 +1,4 @@
+# reds.sh SHA : every red job of a commit and the tests that failed in it
+R=repos/polittdj/schedule-manipulation-analysis-tool-experiment; cd /tmp/claude-0/s/136670852619/scratchpad/ci
+gh api "$R/commits/$1/check-runs?per_page=100" --jq '[.check_runs[]|(.status+"/"+(.conclusion//"-"))]|group_by(.)|map([.[0],length])|tostring'
+gh api "$R/commits/$1/check-runs?per_page=100" --jq '.check_runs[]|select(.conclusion=="failure" or .conclusion=="cancelled")|[.id,.conclusion,.name]|@tsv' | while IFS=$'\t' read id c n; do echo "== $n ($c)"; [ "$c" = failure ] && { [ -s job-$id.txt ] || gh api $R/actions/jobs/$id/logs > job-$id.txt 2>&1; grep -E " FAILED tests| ERROR tests|[0-9]+ (passed|failed).* in |##\[error\]" job-$id.txt | sed 's/^[^ ]* //' | cut -c1-230 | sort -u | tail -8; }; done

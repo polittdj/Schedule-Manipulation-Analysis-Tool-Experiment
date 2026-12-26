@@ -1,0 +1,9 @@
+import json
+S='/tmp/claude-0/s/136670852619/scratchpad/uni/shots/'
+for j in 'a tp4 ltf2 c plng'.split():
+    t,o,w=(json.load(open(f'{S}{j}-{k}.json')) for k in('today','1','2'))
+    print(j,'look1 layout identical:',t==o,'| slides',len(t),len(w))
+    A={i['key']:(n,i) for n,L in enumerate(t) for i in L['items']};B={i['key']:(n,i) for n,L in enumerate(w) for i in L['items']}
+    c=lambda f:sum(1 for k in A if k in B and f(A[k])!=f(B[k]))
+    num=[k for k in B if B[k][1].get('percent_label')]
+    print('  look2: label_pt',[(L['label_pt'],M['label_pt']) for L,M in zip(t,w)][:4],'| items',len(A),'numbers',len(num),'| bars moved x',c(lambda v:(v[1]['x0'],v[1]['x1'])),'y',c(lambda v:round(v[1]['y'],3)),'row',c(lambda v:v[1]['row']),'slide',c(lambda v:v[0]),'| finish inside today',sum(bool(A[k][1].get('finish_inside')) for k in num),'look2',sum(bool(B[k][1].get('finish_inside')) for k in num),'no run at all',sum(not B[k][1].get('finish_label') for k in num),'| name inside today',sum(bool(A[k][1]['inside']) for k in num))

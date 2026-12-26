@@ -47,6 +47,9 @@ sys.dont_write_bytecode = True  # the tree under test is read, never written
 sys.path[:0] = [f"{TREE}/src", f"{TREE}/tests", f"{TREE}/tests/lodestar"]
 import schedule_forensics; assert schedule_forensics.__file__.startswith(TREE + "/")
 from schedule_forensics.web import lodestar_shell; lodestar_shell.VERSION = VERSION  # before any module takes it by name
+import os
+if os.environ.get("LB_NUMBERS") == "off":  # LODESTAR 2.10: no % complete number is written (R-A195-23)
+    from schedule_forensics.reports import onepager as _op; assert _op.PERCENT_NUMBERS is True; _op.PERCENT_NUMBERS = False; print("numbers off")
 from reports import deck_population as pop
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.reports import onepager as op, onepager_compare as oc, pdf, pptx, schedule_read as sr, session_payload as sp

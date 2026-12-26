@@ -121,3 +121,9 @@ Questions 1, 2, 3 and 5 were not answered; each stated its default ("if you say 
 - Lead's byte check on 2a3cea7, numbers off: as before, the same 16 page cells and no other.
 - The cause, seen by the lead in the long list's picture: the "done" tone is chosen per swimlane colour (`--lane-N-done`), darker in some lanes and LIGHTER in others, and the number is white inside a bar and dark beside it.
 - **R-A195-36** The done part has ONE colour in every swimlane (per view: one token; one colour in the exports), and the number ONE look and colour everywhere, inside or beside a bar. Pictures first, then a stage of its own, then a short test 2.
+
+## Picture 7 (two uniform looks) and the hand-over, 2026-12-26 01:25Z
+- Cause, measured: Orange, Gold and Teal get a LIGHTER done tone, the other seven a darker one, in all four views and the exports; tone against bar only 1.56 to 1.84 : 1. The number is black in those three bars and white in the rest.
+- Look 1: done part #1A1A1A in every swimlane (2.53 : 1 on Purple to 5.35 on Gold, a 1-pt white end mark between), the number a small white tag after the name; layouts identical on five files. Look 2: the number after the finish date; it lands inside the bar at the right edge (3 of 18), 2 and 3 items change row on
+  two crowded files. The lead recommends look 1.
+- The session is at 84 % of its context: the lead role goes to a fresh session. NEXT-LEAD-PROMPT.md is the kickoff.
