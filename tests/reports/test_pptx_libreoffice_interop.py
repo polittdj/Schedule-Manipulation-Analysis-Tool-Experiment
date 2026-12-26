@@ -58,14 +58,17 @@ import io
 import re
 import shutil
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from schedule_forensics.lodestar.server import MAX_UPLOAD_BYTES, LodestarState
+from schedule_forensics.reports import pptx as painter
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem, build_layout
 from schedule_forensics.reports.onepager_compare import build_compare_layout, compare_onepager_docs
@@ -1205,3 +1208,87 @@ def test_mutation_the_alt_text_pin_fails_when_either_record_does_what_its_versio
     # ... and a deck that carried no alt text to lose is no yardstick at all
     with pytest.raises(AssertionError, match="carries no alt text to judge"):
         _check_alt_text(all_gone, all_gone, dropper)
+
+
+# ── the % complete after a name written right to left (LODESTAR 2.10, R-A196-8) ───────────────
+
+#: In the PDF that LibreOffice makes of a deck: a white box, and right after it the text it is the
+#: highlight of, in the finished part's colour: the glyphs of one run, as hex codes.
+_NUM = r"[-\d.]+"
+_TAG = re.compile(
+    rf"\n1 1 1 rg\s+(?:{_NUM}\s+)+(?:re|[mlh][^A-Za-z]*(?:[lch]\s+[-\d.\s]*)*)\s*f\*?\s+"
+    rf"q 0\.10[12]\d* 0\.10[12]\d* 0\.10[12]\d* rg\s+BT\s+(.*?)\bET\b",
+    re.S,
+)
+
+
+def _tags_seen(pdf: bytes) -> list[str]:
+    """Each number's white box as LibreOffice draws it, by the pattern of its glyphs read from the
+    left (``A``: one that is there twice, the "3"): ``"AAB"`` is ``33%``, ``"BAA"`` is ``%33``,
+    ``"AA"`` and ``"B"`` its two halves; the legend's bare "%" is a ``"B"`` too."""
+    out = []
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S):
+        try:
+            ops = zlib.decompress(m[1]).decode("latin-1")
+        except zlib.error:
+            continue
+        for tag in _TAG.finditer(ops):
+            codes = re.findall("..", "".join(re.findall(r"<([0-9A-Fa-f]+)>", tag[1])))
+            out.append("".join("A" if codes.count(c) == 2 else "B" for c in codes))
+    return out
+
+
+def _right_to_left(soffice: str, tmp_path: Path) -> tuple[list[str], int, int]:
+    """The boxes on ``look_kit``'s slides of such names, then how many bars and slides there are.
+    The kits are imported here, never above: tests of theirs import THIS module."""
+    folder = str(Path(__file__).resolve().parents[1] / "lodestar")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import look_kit as lk
+    import timescale_kit
+
+    deck = timescale_kit.deck_of(lk.timeline(lk.RIGHT_TO_LEFT), "timeline")
+    src = tmp_path / "names.pptx"
+    src.write_bytes(painter.render_onepager_deck_pptx(deck, marking=_MARKING, source="names.xml"))
+    out = tmp_path / "out"
+    out.mkdir(exist_ok=True)
+    done = subprocess.run(
+        [
+            soffice,
+            f"-env:UserInstallation=file://{tmp_path}/profile",
+            "--headless",
+            "--convert-to",
+            "pdf",
+            "--outdir",
+            str(out),
+            str(src),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=_TIMEOUT,
+        check=False,
+    )
+    made = out / "names.pdf"
+    assert made.exists(), done.stderr
+    return _tags_seen(made.read_bytes()), 10 * len(lk.RIGHT_TO_LEFT), len(deck.pages)
+
+
+def test_the_number_after_a_name_written_right_to_left_is_one_white_box(
+    soffice: str, tmp_path: Path
+) -> None:
+    """Arabic, Hebrew, both mixed with Latin, an Arabic digit: inside a bar, beside it, before it at
+    the slide's edge, and wrapped. Red without the two marks: an Arabic name left the "33" in one
+    white box on its left and the "%" in another on its right."""
+    seen, bars, slides = _right_to_left(soffice, tmp_path)
+    assert bars == 70 and sorted(seen) == ["AAB"] * bars + ["B"] * slides
+
+
+def test_mutation_a_number_torn_by_its_name_is_named(
+    soffice: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the two marks; and the Latin name of the same deck is read as one box all the same,
+    so the instrument is not what is red."""
+    monkeypatch.setattr(painter, "number_set_apart", lambda line, name: list(line))
+    seen, _bars, slides = _right_to_left(soffice, tmp_path)
+    assert seen.count("AA") >= 10 and seen.count("B") >= slides + 10
+    assert seen.count("AAB") >= 10

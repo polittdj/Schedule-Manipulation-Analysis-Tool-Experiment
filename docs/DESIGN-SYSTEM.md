@@ -355,8 +355,8 @@ with their item.
 **The % complete has ONE look in every swimlane (LODESTAR 2.10, R-A196-1 to 5; the operator, 2026-12-25: "uniformly shown the
 same way in all swimlanes in the same color").** A schedule's bar is shaded through its Stop date, to whole days (on a split
 bar, below, on the pieces only). The finished part is `--done-part`, one neutral a view, and what stands against it is
-`--done-opposite`: the 1-pt mark at its end, every letter over it, and the ground of the number, which is written in
-`--done-part`. In Bright and print they are the exports' `DONE_PART` and `DONE_OPPOSITE` (`reports/pptx.py`), `#1A1A1A` and
+`--done-opposite`: the mark at its end (its last point, never more than half of the finished run it closes; a run so
+short is drawn without the bar's edge, so half of it or more is seen: R-A196-7), every letter over it, and the ground of the number, which is written in `--done-part`. In Bright and print they are the exports' `DONE_PART` and `DONE_OPPOSITE` (`reports/pptx.py`), `#1A1A1A` and
 white; each dark view has a light neutral and a dark ground. The part is at least 2.5:1 from all ten bar colours, the opposite
 3:1 from them and 4.5:1 from the part (`tests/lodestar/test_lodestar_lane_tokens.py`).
 **Every letter takes the ink of the ground it stands on:** a text inside a bar is in the bar's contrast ink beyond the finished
@@ -364,11 +364,14 @@ part and in the opposite over it. The page cuts the text exactly at the part's e
 of its own; over the mark, which is the opposite, it is in the part's colour). A PowerPoint and a PDF give each letter one ink
 (`over_finished`, R-A196-6). There the bar has three grounds: the part, the mark and the bar. Of the bar's own ink and the other one
 (the opposite, or the part's colour where the bar's own is white) a letter takes the one that is 3:1 or better on the larger share
-of its ink, its cell less its side air; on a tie the bar's own. A PowerPoint's letter is judged where it stands kerned and where it
+of its ink, its cell less its side air; on a tie the bar's own. The part's colour counts on the mark alone, never on the bar
+(R-A196-9), so all seven white-inked colours choose alike. A PowerPoint's letter is judged where it stands kerned and where it
 stands not kerned. A text with a letter of unknown width is in the opposite as a whole (white is 3.25:1 at least on every bar).
 **The number is a tag**, bold, 85 % of the text it stands in (never under 5 pt where that is as large), inside a bar and beside
 one alike: a highlighted run in the PowerPoint, a drawn rounded box in the PDF and on the page. It is found by the place the
-layout tied it to (`onepager.number_at`), never by its digits. What is painted is judged by `tests/reports/percent_look.py`.
+layout tied it to (`onepager.number_at`), never by its digits. After a name with a letter written right to left the PowerPoint
+writes it between two left-to-right marks (R-A196-8); the page isolates it. What is painted is judged by
+`tests/reports/percent_look.py`.
 This replaces ruling 22's shade of the bar's own colour (2.5 to 2.9), which was lighter than its bar in three swimlane colours
 and darker in seven.
 

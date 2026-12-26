@@ -47,6 +47,33 @@ SPLITS: tuple[Plan, ...] = (
     ("Stopped later in its life", 25, 560, 9, 0.09, (300, 60)),
     ("Resumed after a false start", 90, 500, 22, 0.24, (12, 40)),
 )
+#: Bars done for a day or two: the finished part is about as wide as the 1-pt mark at its end, or
+#: narrower than twice that (R-A196-7), whole bars and split ones, on the first piece and on a later
+#: one, short bars and long ones with a date over the mark.
+SHORT: tuple[Plan, ...] = (
+    ("Three days, one done", 300, 3, 33, 0.4, None),
+    ("One day of many", 30, 600, 1, 1 / 600, None),
+    ("Two days of many", 40, 600, 1, 2 / 600, None),
+    ("Two days of twenty", 200, 20, 10, 0.1, None),
+    ("Stopped after a day", 25, 560, 1, 1 / 560, (300, 60)),
+    ("A day after the stop", 90, 500, 20, 141 / 500, (100, 40)),
+)
+#: Names with letters written right to left (R-A196-8): Arabic, Hebrew, the two mixed with Latin, an
+#: Arabic digit first; inside a bar, beside one, before one at the slide's right edge, and wrapped.
+#: The last is Latin, and must stay as it was.
+_AR, _HE = (
+    "\u0645\u0631\u0627\u062c\u0639\u0629 \u0627\u0644\u062a\u0635\u0645\u064a\u0645",
+    "\u05e1\u05e7\u05d9\u05e8\u05ea \u05d4\u05ea\u05db\u05df",
+)
+RIGHT_TO_LEFT: tuple[Plan, ...] = (
+    (_AR, 20, 500, 33, 0.14, None),
+    (_HE, 300, 30, 33, 0.3, None),
+    (f"Review {_AR}", 690, 30, 33, 0.3, None),
+    (f"\u0663 {_AR}", 300, 30, 33, 0.3, None),
+    (f"{_AR} the design", 690, 30, 33, 0.3, None),
+    (" ".join([_AR, _HE] * 9), 8, 700, 33, 0.45, None),
+    ("Plain review", 300, 30, 33, 0.3, None),
+)
 #: Three bars a swimlane with both dates and the name inside, the finished part ending under
 #: whichever text the test says (:func:`swept`): letters thin, wide and kerned, a digit, a stroke.
 SWEPT: tuple[Plan, ...] = tuple((f"LTV jill {n}/7", 0, 720, 62, 0.03, None) for n in (1, 2, 3))
@@ -63,7 +90,7 @@ def _task(uid: int, lane: str, plan: Plan) -> tuple[str, str]:
     done = "" if not share else f"<Stop>{_day(first + round(days * share), '17:00')}</Stop>"
     if percent == 100:
         done = f"<Stop>{_day(last, '17:00')}</Stop>"
-    said = f"{escape(name)} {lane}" if len(name) < 60 else escape(name)
+    said = f"{escape(name)} {lane}" if len(name) < 60 and name.isascii() else escape(name)
     task = (
         f"<Task><UID>{uid}</UID><ID>{uid}</ID><Name>{said}</Name>"
         f"<Summary>{int(share is None)}</Summary>"
@@ -165,4 +192,6 @@ MAKERS: dict[str, tuple[Callable[[], LodestarState], Callable[[], list[po.Due]]]
     "ten colours, timeline": (timeline, _due),
     "ten colours, compare": (compare, _due_pair),
     "split bars, timeline": (lambda: timeline(SPLITS), lambda: _due(SPLITS)),
+    "short parts, timeline": (lambda: timeline(SHORT), lambda: _due(SHORT)),
+    "right to left, timeline": (lambda: timeline(RIGHT_TO_LEFT), lambda: _due(RIGHT_TO_LEFT)),
 }

@@ -33,7 +33,7 @@
 // done part or a date (LAW 2: no `progress_x`, nothing drawn). Right after the bar (so the bar stays
 // the item's first shape) come two COPIES of it, each clipped to a band: the SPAN, `x0 .. progress_x`
 // in `--done-part`, and — only where the part stops short of the bar's end — the MARK, its last
-// point (`max(x0, progress_x − 1) .. progress_x`) in `--done-opposite`: one colour and its opposite
+// point, never more than half of the part (`markRun`), in `--done-opposite`: one colour and its opposite
 // in every swimlane (LODESTAR 2.10, the operator's test 1; a tone of each hue before). Both carry
 // the bar's own class and transform origin, so they grow with it on the reveal. A Compare row's
 // driving-slack run (`slack`) follows its label's last line in the neutral ink, as text only. The
@@ -179,14 +179,22 @@
     tags.push([g.appendChild(el("rect", { x: 0, y: base - 0.85 * h, width: 0, height: h, rx: h / 6, class: "lss-number-bg", "aria-hidden": "true" })), number, 0.1 * pt]);
   }
 
-  // the x runs of a bar drawn as finished, and the mark at their end: the layout's
+  // the x runs of a bar drawn as finished: the layout's; and the mark at their end, the last point,
+  // never more than half of the run it closes (reports/pptx.py finished_mark, its twin)
   function doneRuns(p) {
     if (p.pieces) return p.shaded || [];
     return p.progress_x === null || p.progress_x === undefined ? [] : [[p.x0, p.progress_x]];
   }
   function markRun(p) {
-    if (p.pieces) return p.mark ? [p.mark] : [];
-    return doneRuns(p).filter(function (q) { return q[1] < p.x1; }).map(function (q) { return [Math.max(q[0], q[1] - 1), q[1]]; });
+    var m = p.pieces ? p.mark : p.progress_x < p.x1 ? [p.progress_x - 1, p.progress_x] : null;
+    return doneRuns(p).filter(function (q) { return m && q[1] === m[1]; }).map(function (q) { return [Math.max(m[0], (q[0] + q[1]) / 2), q[1]]; });
+  }
+  // the finished part's class; `is-short`: without the bar's own edge, of which a quarter of a point
+  // lies inside, where that would leave less than half of the run its mark closes to see
+  // (reports/pdf.py _done_edge, its twin)
+  function doneClass(p) {
+    var mark = markRun(p)[0], run = doneRuns(p).filter(function (q) { return mark && q[1] === mark[1]; })[0];
+    return "lss-glyph lss-shape lss-done-span" + (run && mark[0] - run[0] - 0.25 < (run[1] - run[0]) / 2 ? " is-short" : "");
   }
   // a text INSIDE a bar, over its finished part: the same text once more in the opposite ink, cut
   // at the part's own edges, and once more in the part's own colour over the mark, which IS the
@@ -232,13 +240,13 @@
     return r;
   }
   // a bar's FINISHED part (LODESTAR 2.5) — the layout's `progress_x`, read: the span from the bar's
-  // left end, and, only where it stops short of the bar's end, the 1-pt mark in the opposite colour
+  // left end, and, only where it stops short of the bar's end, the mark (`markRun`) in the opposite colour
   // (lodestar_studio.css .lss-done-mark). Nothing without a `progress_x`.
   function finishedPart(g, clip, id, p, box, origin) {
     var px = p.progress_x;
     if (px === null || px === undefined) return;
-    g.appendChild(clipped(clip, id, box, p.x0, px, { fill: "var(--done-part)", class: "lss-glyph lss-shape lss-done-span", style: origin }));
-    if (px < p.x1) g.appendChild(clipped(clip, id + "-m", box, Math.max(p.x0, px - 1), px, { class: "lss-glyph lss-done-mark", style: origin }));
+    g.appendChild(clipped(clip, id, box, p.x0, px, { fill: "var(--done-part)", class: doneClass(p), style: origin }));
+    markRun(p).forEach(function (q) { g.appendChild(clipped(clip, id + "-m", box, q[0], q[1], { class: "lss-glyph lss-done-mark", style: origin })); });
   }
 
   // ── a SPLIT bar (LODESTAR 2.9) ──
@@ -266,8 +274,9 @@
     if (p.dots.length) g.appendChild(el("path", { d: stops(p.dots, p.y), class: "lss-glyph lss-stop", style: origin }));
     if (!p.pieces.length) return;
     g.appendChild(el("path", { d: d, fill: "var(--lane-" + hue + ")", class: "lss-glyph lss-shape", style: origin }));
-    if (p.shaded.length) copy(id, p.shaded, { fill: "var(--done-part)", class: "lss-glyph lss-shape lss-done-span" });
-    if (p.mark) copy(id + "-m", [p.mark], { class: "lss-glyph lss-done-mark" });
+    if (p.shaded.length) copy(id, p.shaded, { fill: "var(--done-part)", class: doneClass(p) });
+    var mark = markRun(p);
+    if (mark.length) copy(id + "-m", mark, { class: "lss-glyph lss-done-mark" });
   }
 
   function doneBadge(parent, cx, cy, r) {

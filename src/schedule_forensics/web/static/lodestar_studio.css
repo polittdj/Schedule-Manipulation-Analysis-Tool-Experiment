@@ -523,6 +523,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
    opposite, one look in every swimlane (2.10). A Compare row's driving-slack run is in the neutral
    muted ink or, inside its bar, in that bar's ink like the label it follows; so is a delta there */
 .lss-done-span,.lss-done-mark,.lss-legend-done{stroke:none;pointer-events:none}
+/* a finished run so short that the bar's edge (.lss-item .lss-shape) would take what is left of it */
+.lss-item .lss-done-span.is-short{stroke:none}
 /* a split bar's stops (LODESTAR 2.9): dotted, where a link is solid and a hand item's outline dashed */
 .lss-stop{fill:none;stroke:var(--text-muted);stroke-width:1;stroke-dasharray:1 1.6;pointer-events:none}
 .lss-done-mark{fill:var(--done-opposite)}

@@ -1020,19 +1020,29 @@ def _label(
     pg.paragraphs(x, y, w, h, paras, pt, align=align, glow=not p.inside, name=f"Label: {p.name}")
 
 
+def _done_edge(run: Run, mark: Run | None) -> str | None:
+    """The white edge stroked again round a finished ``run``: a quarter of a point of it lies inside
+    the run. ``None`` where the ``mark`` closes the run and less than half of it would be left to
+    see (R-A196-7)."""
+    closes = mark is not None and mark[1] == run[1]
+    seen = mark[0] - run[0] - 0.25 if mark is not None else 0.0
+    return None if closes and seen < (run[1] - run[0]) / 2 else _WHITE
+
+
 def _finished_part(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare) -> None:
     """A bar's FINISHED part (LODESTAR 2.5), the deck writer's twin: the SPAN ``Done part:
     <name>`` — the bar's own rounded outline in ``DONE_PART``, the same in every swimlane, its white
     edge re-stroked, clipped from the bar's drawn left end to the layout's ``progress_x`` — and,
-    where the part stops short of the bar's end, the MARK ``Done mark: <name>``: the last 1 pt of it
+    where the part stops short of the bar's end, the MARK ``Done mark: <name>`` (``finished_mark``)
     in ``DONE_OPPOSITE``. Nothing where the layout carries no ``progress_x`` (LAW 2)."""
     px = p.progress_x
     if px is None or p.x0 is None or p.x1 is None:
         return
     y0, w = p.y - lay.bar_h / 2, p.x1 - p.x0
-    name = f"Done part: {p.name}"
-    pg.clipped((p.x0, px), p.x0, y0, w, lay.bar_h, DONE_PART, line=_WHITE, name=name)
-    last, name = finished_mark(p), f"Done mark: {p.name}"
+    name, last = f"Done part: {p.name}", finished_mark(p)
+    edge = _done_edge((p.x0, px), last)
+    pg.clipped((p.x0, px), p.x0, y0, w, lay.bar_h, DONE_PART, line=edge, name=name)
+    name = f"Done mark: {p.name}"
     if last is not None:
         pg.clipped(last, p.x0, y0, w, lay.bar_h, DONE_OPPOSITE, name=name)
 
@@ -1059,10 +1069,11 @@ def _split_bar(
         a, b = piece_with(pieces, run)
         pg.clipped(run, a, y0, b - a, lay.bar_h, fill, line=line, name=name)
 
+    last = finished_mark(p)
     for n, run in enumerate(r for r in p.shaded if r[1] > r[0]):
-        cut(run, DONE_PART, _WHITE, "" if n else f"Done part: {p.name}")
-    if p.mark:
-        cut(p.mark, DONE_OPPOSITE, None, f"Done mark: {p.name}")
+        cut(run, DONE_PART, _done_edge(run, last), "" if n else f"Done part: {p.name}")
+    if last:
+        cut(last, DONE_OPPOSITE, None, f"Done mark: {p.name}")
 
 
 def _activity(

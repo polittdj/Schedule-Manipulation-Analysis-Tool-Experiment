@@ -90,7 +90,8 @@ before, colour included: white inside every bar.
 runs over the part, its run is cut letter by letter (:func:`over_finished`): each letter, placed by
 Calibri Bold's widths (:func:`~.onepager_metrics.calibri_bold_edges`), takes the ink that leaves
 most of it readable on the part, on the mark and on the bar (R-A196-6). The number after a name is a
-run of its own in the same text (:func:`number_bit`), highlighted, so it moves with it.
+run of its own in the same text (:func:`number_bit`), highlighted, so it moves with it; after a name
+written right to left it stands between two left-to-right marks (:func:`number_set_apart`).
 
 **A task whose work stopped (LODESTAR 2.9).** The layout hands a SPLIT bar over in finished x runs
 (``pieces``, ``dots``, ``shaded``, ``mark``) and this module draws them as they are. The task is
@@ -108,6 +109,7 @@ import io
 import json
 import math
 import re
+import unicodedata
 import zipfile
 from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple, Protocol, TypeVar
@@ -366,13 +368,17 @@ def finished_runs(p: Placed | PlacedCompare) -> Sequence[Run]:
 
 
 def finished_mark(p: Placed | PlacedCompare) -> Run | None:
-    """The end mark of ``p``'s finished part: its last 1 pt, in :data:`DONE_OPPOSITE`. ``None``
-    where the bar is finished to its end, and on a split bar where the layout has none."""
-    if p.pieces is not None:
-        return p.mark
-    if p.progress_x is None or p.x0 is None or p.x1 is None or p.progress_x >= p.x1:
-        return None
-    return max(p.x0, p.progress_x - 1), p.progress_x
+    """The end mark of ``p``'s finished part: its last 1 pt, in :data:`DONE_OPPOSITE`, but never
+    more than half of the finished run it closes: on a very short one it hid all of it, and the bar
+    seemed to start late (R-A196-7). ``None`` where the bar is finished to its end, and on a split
+    bar where the layout has none."""
+    mark = p.mark
+    if p.pieces is None and p.progress_x is not None and p.x1 is not None and p.progress_x < p.x1:
+        mark = p.progress_x - 1, p.progress_x
+    for a, b in finished_runs(p):
+        if mark is not None and b == mark[1]:
+            return max(mark[0], (a + b) / 2), b
+    return None
 
 
 class Grounds(NamedTuple):
@@ -406,17 +412,20 @@ def over_finished(line: Sequence[Bit], places: Places | None, on: Grounds, ink: 
     2.10, R-A196-2 and R-A196-6). A letter has ONE ink here, and a bar three grounds (``on``), so a
     letter may stand on two or on all of them. Of the bar's own ``ink`` and the other one (the
     opposite, or the finished part's colour where the bar's own is white) it takes the one that is
-    3:1 or better on the larger share of the letter's own ink; on a tie the bar's. Where the letter
-    may stand in two places, the ink whose worse place is better. Both exporters ask here; they
-    differ in ``places``, their faces. Where ``places`` is not known the whole line is the opposite:
-    white is 3.25:1 at least on every bar, a bar's ink over the finished part as low as 1.2:1. The
-    % complete keeps its own ground and ink, and a line on a bar with no finished run is given back
-    as it is."""
+    3:1 or better on the larger share of the letter's own ink; on a tie the bar's. The finished
+    part's colour counts on the mark alone, never on the bar (R-A196-9): on three of the seven hues
+    whose own ink is white it is just over 3:1, and one dark letter stood among white ones. Where
+    the letter may stand in two places, the ink whose worse place is better. Both exporters ask
+    here; they differ in ``places``, their faces. Where ``places`` is not known the whole line is
+    the opposite: white is 3.25:1 at least on every bar, a bar's ink over the finished part as low
+    as 1.2:1. The % complete keeps its own ground and ink, and a line on a bar with no finished run
+    is given back as it is."""
     if not on.done:
         return list(line)
     pair = (ink, DONE_PART if ink == DONE_OPPOSITE else DONE_OPPOSITE)
     colours = (DONE_PART, DONE_OPPOSITE, on.bar)
     clear = [[contrast_ratio(c, ground) >= _READABLE for ground in colours] for c in pair]
+    clear[1][2] = clear[1][2] and pair[1] != DONE_PART
 
     def readable(which: int, place: Run) -> float:
         done = sum(_overlap(place, run) for run in on.done)
@@ -440,6 +449,24 @@ def over_finished(line: Sequence[Bit], places: Places | None, on: Grounds, ink: 
                 out[-1] = last._replace(text=last.text + ch)
             else:
                 out.append(bit._replace(text=ch, color=color))
+    return out
+
+
+#: The left-to-right mark: it is not seen, and what stands between two is read from the left.
+_LTR = "\u200e"
+
+
+def number_set_apart(line: Sequence[Bit], name: str) -> list[Bit]:
+    """A label's ``line`` with its % complete between two left-to-right marks where the ``name``
+    holds a letter written right to left, else as it is. Such a name takes the digits to its left
+    and leaves the "%" on its right: one tag became two (R-A196-8). The marks are runs of their own,
+    so the number's run is the number."""
+    if not any(unicodedata.bidirectional(ch) in ("R", "AL", "AN") for ch in name):
+        return list(line)
+    out: list[Bit] = []
+    for bit in line:
+        mark = [line[0]._replace(text=_LTR, size=0.0, ground="")] if bit.ground else []
+        out += [*mark, bit, *mark]
     return out
 
 
@@ -1931,6 +1958,7 @@ def _label(
             over_finished(line, _calibri_places(line, pt, x, w, align == "r"), on, ink)
             for line in paras
         ]
+    paras = [number_set_apart(line, p.name) for line in paras]
     s.paragraphs(x, y, w, h, paras, pt, align=align, glow=not p.inside, name=f"Label: {p.name}")
 
 
@@ -1973,7 +2001,8 @@ def _split_bar(
     rings = [ring for ring in map(cut, p.shaded) if ring]
     if rings:
         s.polygons(rings, DONE_PART, name=f"Done part: {name}")
-    mark = cut(p.mark, p.mark[0]) if p.mark else []
+    last = finished_mark(p)
+    mark = cut(last, last[0]) if last else []
     if mark:
         s.polygons([mark], DONE_OPPOSITE, name=f"Done mark: {name}")
 
@@ -2010,7 +2039,7 @@ def _finished_part(s: _Slide, lay: Layout | CompareLayout, p: Placed | PlacedCom
     <name>`` from the bar's drawn left end to the layout's ``progress_x`` in :data:`DONE_PART`, the
     same in every swimlane, its shape the bar's own rounded outline cut there
     (:func:`done_span_points`), and — where the part stops short of the bar's end — the MARK ``Done
-    mark: <name>``, the last 1 pt of it, in :data:`DONE_OPPOSITE`. Nothing where the layout
+    mark: <name>`` (:func:`finished_mark`), in :data:`DONE_OPPOSITE`. Nothing where the layout
     carries no ``progress_x`` (LAW 2: never derived here from a percent), and nothing for an
     outline clipped to nothing."""
     px = p.progress_x

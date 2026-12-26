@@ -349,6 +349,70 @@ BROKEN = {
 }
 
 
+#: The mark of R-A196-7 broken, on the bars done for a day or two: ``what -> (old, new, the rule)``.
+ENDS = {
+    "the mark a whole point on every run": (
+        "[Math.max(m[0], (q[0] + q[1]) / 2), q[1]]",
+        "[Math.max(m[0], q[0]), q[1]]",
+        "hidden",
+    ),
+    "the mark half of every run": (
+        "[Math.max(m[0], (q[0] + q[1]) / 2), q[1]]",
+        "[(q[0] + q[1]) / 2, q[1]]",
+        "mark",
+    ),
+    "a split bar's mark as its layout has it": (
+        'copy(id + "-m", mark, {',
+        'copy(id + "-m", [p.mark], {',
+        "hidden",
+    ),
+    "the bar's edge over a short part": (
+        '" is-short" : "")',
+        '"" : "")',
+        "hidden",
+    ),
+}
+
+
+@pytest.mark.parametrize("what", list(ENDS))
+def test_mutation_an_end_mark_that_hides_the_finished_part_is_named(
+    browser: Any, what: str
+) -> None:
+    old, new, rule = ENDS[what]
+    state, which = _state("short parts, timeline")
+    with served(browser, state, which, patch=(SCRIPT, old, new)) as (page, layouts):
+        assert rule in look.rules(_wrong(_all(page, layouts), _deck("short parts, timeline")[2]))
+
+
+def _name_over_it(p: dict[str, Any]) -> None:
+    """A name inside its bar moved to the bar's very start: the layout leaves room there, so no text
+    of a real slide stands on so short a part."""
+    if p["inside"]:
+        p["label_x"] = p["x0"]
+
+
+def test_a_text_over_a_short_part_is_cut_at_its_narrow_mark(browser: Any) -> None:
+    state, which = _state("short parts, timeline")
+    with served(browser, state, which) as (page, layouts):
+        moved = _changed(layouts[0], _name_over_it)
+        page.evaluate(_PAINT, moved)
+        assert sum(p["inside"] for p in moved["items"]) > 10
+        assert _wrong(_read(page), _numbers(moved)) == []
+
+
+def test_mutation_a_text_cut_where_the_wide_mark_was_is_named(browser: Any) -> None:
+    state, which = _state("short parts, timeline")
+    patch = (
+        SCRIPT,
+        "done = doneRuns(p), mark = markRun(p),",
+        "done = doneRuns(p), mark = done.map(function (q) { return [q[1] - 1, q[1]]; }),",
+    )
+    with served(browser, state, which, patch=patch) as (page, layouts):
+        moved = _changed(layouts[0], _name_over_it)
+        page.evaluate(_PAINT, moved)
+        assert "faint" in look.rules(_wrong(_read(page), _numbers(moved)))
+
+
 @pytest.mark.parametrize("what", list(BROKEN))
 def test_mutation_a_look_that_is_not_the_one_is_named(browser: Any, what: str) -> None:
     asset, old, new, rule = BROKEN[what]

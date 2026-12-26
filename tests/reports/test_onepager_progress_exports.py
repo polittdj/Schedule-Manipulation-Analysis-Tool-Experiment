@@ -750,7 +750,8 @@ def test_each_exporter_paints_one_done_mark_per_bar_done_short_of_its_end(
 ) -> None:
     """The thin line where "done" ends (ruling 22): ``Done mark: <name>`` exactly where
     ``progress_x < x1`` (never on a whole bar: TL 3 / 5, CMP 7, SSI 7195), 1 pt wide —
-    ``max(x0, px - 1) .. px`` within 0.01 pt — inside the bar's height, in the one opposite
+    ``px - 1 .. px`` within 0.01 pt, or half of a part under 2 pt (lead note: R-A196-7, WAS all of a
+    part under 1 pt; no bar here has one) — inside the bar's height, in the one opposite
     colour (white on the blue TL 1 and on the orange TL 2), right after its span. LONG's mark
     stands within half a point of its bar's end: the comparison is ``<`` itself, not ``< x1 - d``.
     Seen red: none painted; the mark at ``px < x1 - 0.5`` (mutants N3 / N3p) on LONG."""
@@ -773,7 +774,8 @@ def test_each_exporter_paints_one_done_mark_per_bar_done_short_of_its_end(
         top, bot = _bar_top(lay, p)
         x0, y0, x1, y1 = s["ext"]
         end = p.progress_x if p.progress_x is not None else p.shaded[-1][1]
-        assert x0 == pytest.approx(max(p.x0, end - 1), abs=0.01)
+        begin = p.x0 if p.progress_x is not None else p.shaded[-1][0]
+        assert x0 == pytest.approx(max((begin + end) / 2, end - 1), abs=0.01)
         assert x1 == pytest.approx(end, abs=0.01)
         assert top - 0.01 <= y0 and y1 <= bot + 0.01
         assert s["fill"] == OPPOSITE  # lead note: WAS its hue's inside ink, black on three

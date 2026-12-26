@@ -149,10 +149,11 @@ FAULTS: dict[str, tuple[str, str, set[str]]] = {
         "copy(id, [[p.x0, p.x1]], {",
         {"shading"},
     ),
-    "no mark": ("if (p.mark) copy(", "if (false) copy(", {"mark"}),
+    # lead note: the same two faults, in the script's new words (R-A196-7)
+    "no mark": ("if (mark.length) copy(", "if (false) copy(", {"mark"}),
     "a mark at the bar's end": (
-        'copy(id + "-m", [p.mark]',
-        'copy(id + "-m", [[p.x1 - 1, p.x1]]',
+        'copy(id + "-m", mark,',
+        'copy(id + "-m", [[p.x1 - 1, p.x1]],',
         {"mark"},
     ),
     "no legend symbol": ('} else if (e.kind === "split") {', "} else if (false) {", {"legend"}),

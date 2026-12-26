@@ -6,8 +6,10 @@ memory and is red by name."""
 
 from __future__ import annotations
 
+import inspect
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -101,6 +103,21 @@ def test_the_ten_colour_deck_holds_what_can_go_wrong(page: str) -> None:
         assert any(p.percent_label == "35%" and p.progress_x is None for p in mine), color
         assert any("58%" in p.name and p.percent_label == "43%" for p in mine), color
     assert any(p.lines and p.percent_label == "44%" and len(p.lines) > 1 for p, _lane in items)
+
+
+def test_the_short_parts_are_shorter_than_two_marks() -> None:
+    """In each of the ten colours a finished run under 1 pt, one between 1 and 2 pt that ends inside
+    a whole bar and one inside a split bar, on a first piece and on a later one."""
+    _page, deck, _want = _deck("short parts, timeline")
+    items = [(p, lay.lanes[p.lane].color) for lay in deck.pages for p in lay.items]
+    for color in range(10):
+        mine = [p for p, c in items if c == color]
+        wide = {p.name.rsplit(" ", 1)[0]: pp.finished_runs(p)[-1] for p in mine}
+        size = {name: round(b - a, 3) for name, (a, b) in wide.items()}
+        assert len(size) == 6 and all(0.5 < w < 3 for w in size.values()), size
+        assert sum(w < 2 for w in size.values()) >= 4, size
+        later = next(p for p in mine if p.name.startswith("A day after"))
+        assert len(later.shaded) == 2 and later.mark is not None
 
 
 def test_the_split_bars_are_finished_under_their_names() -> None:
@@ -277,6 +294,97 @@ def test_every_number_of_every_deck_is_found_where_its_name_ends() -> None:
     assert found > 200
 
 
+# ── a name written right to left ──────────────────────────────────────────────────────────────
+
+LTR = "\u200e"
+
+
+def _labels(data: bytes) -> list[tuple[str, list[list[look.Bit]]]]:
+    """``(a label's item, its lines as runs)`` of every label of a PowerPoint, as written."""
+    out = []
+    for slide in split_paint.slides(data):
+        for shape in slide.iter(f"{split_paint.P}sp"):
+            cnv = shape.find(f".//{split_paint.P}cNvPr")
+            name = "" if cnv is None else cnv.get("name", "")
+            if name.startswith("Label: "):
+                lines = [look._bits(p) for p in shape.iter(f"{split_paint.A}p")]
+                out.append((name.removeprefix("Label: "), lines))
+    return out
+
+
+def test_after_a_name_written_right_to_left_the_number_stands_between_two_marks() -> None:
+    """R-A196-8, in the PowerPoint: Arabic, Hebrew, mixed, an Arabic digit; inside, beside, before
+    the bar and wrapped. The text without the marks is the layout's own, and the number's run is the
+    bare number. The Latin name of the same deck is as it was."""
+    _page, deck, want = _deck("right to left, timeline")
+    held = {p.name: p for p in _items(deck)}
+    assert {bool(p.inside) for p in held.values()} == {True, False}
+    assert {p.label_anchor for p in held.values()} == {"start", "end"}
+    assert any(p.lines and len(p.lines) > 1 and not p.name.isascii() for p in held.values())
+    got = _labels(_file("timeline", deck, "pptx"))
+    assert len(got) == len(want) == 70
+    for name, lines in got:
+        p = held[name]
+        said = ["".join(b.text for b in line) for line in lines]
+        assert [s.replace(LTR, "") for s in said] == list(p.lines or [p.label])
+        assert "".join(said).count(LTR) == (0 if name.isascii() else 2), name
+        (runs,) = [[b.text for b in line] for line in lines if any(b.ground for b in line)]
+        at = runs.index("33%")
+        if not name.isascii():
+            assert runs[at - 1] == runs[at + 1] == LTR, name
+
+
+def test_no_other_text_of_a_powerpoint_holds_such_a_mark() -> None:
+    """Every deck but that one, whole: slides, notes, record, alt texts; and that one outside its
+    labels, which is where a restore reads the names."""
+    for name in (*TEN, *pk.DECKS):
+        page, deck, _want = _deck(name)
+        for slide in split_paint.slides(_file(page, deck, "pptx")):
+            for shape in slide.iter(f"{split_paint.P}sp"):
+                for el in shape.iter():
+                    texts = [el.text or "", *el.attrib.values()]
+                    label = name.startswith("right to left") and el.tag == f"{split_paint.A}t"
+                    assert label or not any(LTR in text for text in texts), name
+
+
+@pytest.mark.parametrize("name", ["\u0645", "a \u05e1 b", "\u0663", "\ufefb", "\u07ca x"])
+def test_one_letter_written_right_to_left_is_enough(name: str) -> None:
+    tag = pp.number_bit("7%", 6.0)
+    line = [pp.Bit(f"{name} ", "0", False), tag, pp.Bit(" +3", "1", True)]
+    mark = pp.Bit(LTR, "0", False)
+    assert pp.number_set_apart(line, name) == [line[0], mark, tag, mark, line[2]]
+    assert pp.number_set_apart(line[:1], name) == line[:1]  # a line without the number
+    # a number alone on its line: the marks have no ground of their own
+    assert [(b.text, b.ground, b.size) for b in pp.number_set_apart([tag], name)] == [
+        (LTR, "", 0.0),
+        ("7%", "FFFFFF", tag.size),
+        (LTR, "", 0.0),
+    ]
+
+
+def test_every_other_name_leaves_the_line_as_it_is() -> None:
+    line = [pp.Bit("x ", "0", False), pp.number_bit("7%", 6.0)]
+    for name in (
+        "Build 58%",
+        "\u00c9cran",
+        "\u8bbe\u8ba1",
+        "\u0416",
+        "\U0001f680",
+        "",
+        "(a) - 1/2",
+    ):
+        assert pp.number_set_apart(line, name) == line
+
+
+def test_the_pdf_keeps_the_number_whole_after_such_a_name() -> None:
+    """What it did before, held: the PDF's faces have no such letters, so each is a "?"; everything
+    is set from the left and the number is one tag after the name."""
+    page, deck, want = _deck("right to left, timeline")
+    bars = _bars(_file(page, deck, "pdf"), "pdf")
+    assert [t.text for b in bars if b.name != look.LEGEND for t in b.tags] == list(want)
+    assert LTR.encode() not in _file(page, deck, "pdf")
+
+
 # ── the size, the runs, the places ────────────────────────────────────────────────────────────
 
 
@@ -362,6 +470,51 @@ def test_a_letter_on_two_or_three_grounds_takes_the_ink_that_leaves_most_of_it(
     assert [b.color for b in got] == [want]
 
 
+#: The hues whose own ink is white. The finished part's colour has 3.4:1 to 3.6:1 on three of them.
+WHITE = ("2E5C9A", "3A7D44", "7B3F9E", "A0334F", "556B2F", "4A6FA5", "8C6D46")
+
+
+@pytest.mark.parametrize("hue", WHITE)
+def test_the_dark_ink_counts_on_the_mark_alone_where_the_bars_own_ink_is_white(hue: str) -> None:
+    """BY HAND, one letter 10 pt wide (R-A196-9): 1 pt on the mark and 9 on the bar, white is read
+    on 9 and the dark ink on 1; 5 and 5, a tie, white; 6 and 4, dark. Until then Green, Steel and
+    Brown wrote it dark each time."""
+    for mark, want in ((1, "FFFFFF"), (5, "FFFFFF"), (6, "1A1A1A")):
+        on = pp.Grounds([(-9.0, float(mark))], (0.0, float(mark)), hue)
+        got = pp.over_finished([pp.Bit("a", "FFFFFF", True)], [[[(0.0, 10.0)]]], on, "FFFFFF")
+        assert [b.color for b in got] == [want], (hue, mark)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("page", ["timeline", "compare"])
+def test_the_seven_white_inked_colours_choose_letter_for_letter_alike(page: str, kind: str) -> None:
+    """The same slides with every swimlane in one colour, the end of the finished part moved through
+    every text: each letter's ink in Green, Steel and Brown is the one it has in Blue."""
+    assert _choices(page, kind, WHITE[0], 3) and all(
+        _choices(page, kind, hue, 3) == _choices(page, kind, WHITE[0], 3) for hue in WHITE[1:]
+    )
+
+
+@cache
+def _choices(page: str, kind: str, hue: str, every: int) -> tuple[tuple[str, float, str], ...]:
+    state = lk.timeline(lk.SWEPT) if page == "timeline" else lk.compare(lk.SWEPT)
+    deck, color = kit.deck_of(state, page), pp.LANE_PALETTE.index(hue)
+    pages = [replace(q, lanes=[replace(n, color=color) for n in q.lanes]) for q in deck.pages]
+    deck = replace(deck, pages=type(deck.pages)(pages))
+    first = [b for b in _bars(_file(page, deck, kind), kind) if b.letters]
+    out: list[tuple[str, float, str]] = []
+    for step in range(0, 100, every):
+        ends = [
+            b.letters[0].x0 + (b.letters[-1].x1 - b.letters[0].x0) * (step + n / 30) / 100
+            for n, b in enumerate(first)
+        ]
+        moved = lk.swept(deck, lambda n, at=ends: at[n])
+        bars = [b for b in _bars(_file(page, moved, kind), kind) if b.letters]
+        assert {b.hue for b in bars} == {hue}
+        out += [(x.ch, x.x0, x.inks[0][2]) for b in bars for x in b.letters]
+    return tuple(out)
+
+
 def test_a_letter_that_may_stand_in_two_places_is_judged_by_its_worse_one() -> None:
     """BY HAND, a letter 10 pt wide on Orange. (1) All on the finished part, or 4 on it and 6 on the
     mark: white is read on 10 or 4, black on none or 6: white. (2) 2 on the part and 8 on the mark,
@@ -380,13 +533,16 @@ def test_a_letter_that_may_stand_in_two_places_is_judged_by_its_worse_one() -> N
 
 
 def test_the_mark_a_text_is_judged_on_is_the_mark_that_is_painted() -> None:
-    """The bars of the decks: the last 1 pt of a part that stops short, the layout's own on a split
-    bar, none on a finished bar or one with no finished part; and each is in the file."""
+    """The bars of the decks: a part that stops short has one, a split bar where its layout has, a
+    finished bar and one with no finished part have none; and each is in the file. How wide it is,
+    ``percent_look`` works out by itself (R-A196-7: ``mark``)."""
     for name in (*TEN, "his 18 tasks"):
         page, deck, _want = _deck(name)
         for kind in KINDS:
             painted = {b.name: b.mark for b in _bars(_file(page, deck, kind), kind) if b.mark}
-            told = {p.name: pp.finished_mark(p) for p in _items(deck) if p.x0 is not None}
+            told = {
+                p.name: pp.bar_grounds(p, ORANGE).mark for p in _items(deck) if p.x0 is not None
+            }
             told = {who: mark for who, mark in told.items() if mark is not None}
             assert set(painted) == set(told), (name, kind)
             for who, mark in told.items():
@@ -491,7 +647,9 @@ def test_the_kerning_the_oracle_knows_is_all_the_decks_need() -> None:
     """Every pair the decks and the sweep write inside a bar: the oracle's typed kerning is the
     program's, and the font file's own where a shaping engine and the font are installed."""
     pairs = set()
-    decks = [_deck(name)[1] for name in (*TEN, *pk.DECKS)]
+    # lead note: the names written right to left are left out: no table here has their letters, and
+    # a text that holds one is not placed at all (R-A196-8); WAS every deck, before that one was
+    decks = [_deck(name)[1] for name in (*TEN, *pk.DECKS) if not name.startswith("right to left")]
     decks += [kit.deck_of(lk.timeline(lk.SWEPT), "timeline")]
     for p in (p for deck in decks for p in _items(deck)):
         texts = [*((p.lines or [p.label]) if p.inside else [])]
@@ -557,6 +715,22 @@ def _inked(over: Callable[..., Any]) -> Callable[[pytest.MonkeyPatch], None]:
     return _patch_both("over_finished", over)
 
 
+def _source(owner: Any, name: str, old: str, new: str) -> Callable[[pytest.MonkeyPatch], None]:
+    """A function of a painter written anew, ``old`` turned into ``new``, wherever it is asked."""
+    real = getattr(owner, name)
+    held: dict[str, Any] = {}
+
+    def go(m: pytest.MonkeyPatch) -> None:
+        text = inspect.getsource(real)
+        assert text.count(old) == 1, (name, old)
+        exec(compile(text.replace(old, new), name, "exec"), vars(owner), held)
+        for module in (pp, pdf_mod):
+            if getattr(module, name, None) is real:
+                m.setattr(module, name, held[name])
+
+    return go
+
+
 _real_over = pp.over_finished
 #: ``what is broken -> (how, the rule it breaks)``, in both exports.
 BROKEN: dict[str, tuple[Callable[[pytest.MonkeyPatch], None], str]] = {
@@ -612,6 +786,107 @@ def test_mutation_a_tag_that_reaches_the_letters_beside_it_is_named(
     assert "close" in look.rules(_wrong("ten colours, timeline", "pdf"))
 
 
+@pytest.mark.parametrize(("what", "value"), [("NUMBER_H", 0.5), ("NUMBER_H", 1.6)])
+def test_mutation_a_ground_of_another_height_is_named(
+    what: str, value: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The PDF's own box: at half its height the digits stand half on the bar, dark on dark."""
+    monkeypatch.setattr(pdf_mod, what, value)
+    assert "count" in look.rules(_wrong("ten colours, timeline", "pdf"))
+
+
+@pytest.mark.parametrize("up", [0.35, 1.2])
+def test_mutation_a_ground_that_is_not_about_its_digits_is_named(
+    up: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pdf_mod, "NUMBER_UP", up)
+    assert "count" in look.rules(_wrong("ten colours, timeline", "pdf"))
+
+
+def test_mutation_a_glow_left_on_the_tag_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = pp._run
+    monkeypatch.setattr(
+        pp, "_run", lambda t, s, c, b, glow=False, on="": real(t, s, c, b, glow or bool(on), on)
+    )
+    said = [s for s in _wrong("ten colours, timeline", "pptx") if s.endswith("glows")]
+    assert len(said) > 50
+
+
+#: ``what of R-A196-7 is broken -> (how, the exports it breaks, the rule)``.
+ENDS: dict[str, tuple[Callable[[pytest.MonkeyPatch], None], tuple[str, ...], str]] = {
+    "the mark a whole point on every run": (
+        _source(pp, "finished_mark", "max(mark[0], (a + b) / 2), b", "max(mark[0], a), b"),
+        KINDS,
+        "mark",
+    ),
+    "the mark half of every run": (
+        _source(pp, "finished_mark", "max(mark[0], (a + b) / 2), b", "(a + b) / 2, b"),
+        KINDS,
+        "mark",
+    ),
+    "a split bar's mark as its layout has it": (
+        _source(
+            pp,
+            "finished_mark",
+            "    mark = p.mark\n",
+            "    mark = p.mark\n    if mark: return mark\n",
+        ),
+        KINDS,
+        "mark",
+    ),
+    "the bar's white edge over a short part": (
+        lambda m: m.setattr(pdf_mod, "_done_edge", lambda run, mark: "FFFFFF"),
+        ("pdf",),
+        "hidden",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("what", "kind"), [(what, kind) for what, (_h, kinds, _r) in ENDS.items() for kind in kinds]
+)
+def test_mutation_an_end_mark_that_hides_the_finished_part_is_named(
+    what: str, kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    how, _kinds, rule = ENDS[what]
+    how(monkeypatch)
+    said = _wrong("short parts, timeline", kind)
+    assert rule in look.rules(said)
+    if "split" not in what:  # in every one of the ten colours
+        assert {hue for hue in pp.LANE_PALETTE for s in said if f"on {hue}" in s} == set(
+            pp.LANE_PALETTE
+        )
+
+
+def _name_over_it() -> Any:
+    """The bars done for a day or two, each name inside its bar moved to the bar's very start: the
+    layout leaves room there, so no text of a real slide stands on so short a part."""
+    deck = _deck("short parts, timeline")[1]
+    pages = [
+        replace(q, items=[replace(p, label_x=p.x0) if p.inside else p for p in q.items])
+        for q in deck.pages
+    ]
+    assert sum(bool(p.inside) for q in pages for p in q.items) > 20
+    return replace(deck, pages=type(deck.pages)(pages))
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_text_over_a_short_part_is_judged_on_its_narrow_mark(kind: str) -> None:
+    """That the letters are told the mark that is painted is
+    ``test_the_mark_a_text_is_judged_on_is_the_mark_that_is_painted``, on these bars too."""
+    bars = _bars(_file("timeline", _name_over_it(), kind), kind)
+    assert look.problems(bars, _deck("short parts, timeline")[2], near=NEAR[kind]) == []
+
+
+def test_a_finished_part_with_room_keeps_its_white_edge() -> None:
+    """BY HAND: a run of 3 pt with a mark of 1 shows 1.75 of 3 inside the edge, one of 2.4 shows
+    1.15 of 2.4; a run the mark does not close is no short part."""
+    assert pdf_mod._done_edge((0.0, 3.0), (2.0, 3.0)) == "FFFFFF"
+    assert pdf_mod._done_edge((0.0, 2.4), (1.4, 2.4)) is None
+    assert pdf_mod._done_edge((0.0, 1.0), (4.0, 5.0)) == "FFFFFF"
+    assert pdf_mod._done_edge((0.0, 1.0), None) == "FFFFFF"
+
+
 def _without_the_mark(p: Any, hue: str) -> pp.Grounds:
     return pp.Grounds(pp.finished_runs(p), None, hue)
 
@@ -632,9 +907,11 @@ RULE: dict[str, tuple[Callable[[pytest.MonkeyPatch], None], tuple[str, ...], str
         "stray",
     ),
     "a letter's side air is ink": (
+        # lead note: WAS "stray", for a letter dark on Green, Steel or Brown by its air on the mark;
+        # the dark ink no longer counts on those bars (R-A196-9), so what is left is "faint"
         lambda m: m.setattr(om, "side_air", lambda ch, face: (0.0, 0.0)),
         KINDS,
-        "stray",
+        "faint",
     ),
     # lead note: WAS ``test_mutation_kerning_left_out_of_a_letters_place_is_named``, a line of A and
     # V whose first letters turned white one letter further on. A letter has two places now, not one
@@ -649,6 +926,33 @@ RULE: dict[str, tuple[Callable[[pytest.MonkeyPatch], None], tuple[str, ...], str
             om, "calibri_bold_edges", lambda text: [(a, a) for a, _b in _real_edges(text) or []]
         ),
         ("pptx",),
+        "faint",
+    ),
+    # the two of verifier 5 (the finish date alone, its label as it is): alive on 3e8ff90
+    "a finish date's letters placed from the left in the PowerPoint": (
+        _source(pp, "_dates", 'align == "r"', "False"),
+        ("pptx",),
+        "faint",
+    ),
+    "a finish date's letters placed from the left in the PDF": (
+        _source(pdf_mod, "_dates", "lay.label_pt, align)", 'lay.label_pt, "l")'),
+        ("pdf",),
+        "faint",
+    ),
+    # ``_NEAR`` until R-A196-6: a letter that near the finished part was white
+    "a letter 2.5 pt beyond the finished part taken as on it": (
+        _patch_both(
+            "bar_grounds",
+            lambda p, hue: pp.Grounds(
+                [(a, b + 2.5) for a, b in pp.finished_runs(p)], pp.finished_mark(p), hue
+            ),
+        ),
+        KINDS,
+        "stray",
+    ),
+    "the dark ink read on every bar": (
+        _source(pp, "over_finished", "pair[1] != DONE_PART", "True"),
+        KINDS,
         "faint",
     ),
     "a finish date placed from the left": (

@@ -13,12 +13,15 @@ PowerPoint (:data:`CARLITO_BOLD`, its metric twin), both typed here from the fon
 air at each letter's sides and the kerning the decks need.
 
 :func:`problems` names each thing wrong; the first word is the rule:
-``part`` the finished part's colour · ``mark`` the colour of the line at its end · ``faint`` a
+``part`` the finished part's colour · ``mark`` the colour of the line at its end, or its width: the
+last point, never more than half of the finished run it closes (R-A196-7) · ``hidden`` a finished
+run that such a line, with the bar's own edge, leaves less than half of to see · ``faint`` a
 letter under 3:1 on a ground it stands on, or on paper, where a letter has one ink, one that the
 other ink would leave more of (R-A196-6) · ``stray`` a letter beyond the finished part that is not
 in its bar's own ink · ``low`` one under 4.5:1 that stands on one ground alone · ``torn`` a letter
-that is not painted whole, once · ``number`` a number that is not the one tag · ``close`` a tag over
-the letter before it or after it · ``count`` a number that is not there."""
+that is not painted whole, once · ``number`` a number that is not the one tag, or glows · ``close``
+a tag over the letter before it or after it · ``count`` a number that is not there, or not whole on
+its ground."""
 
 from __future__ import annotations
 
@@ -96,10 +99,11 @@ KERN_CARLITO = {
     "Ey": -26, "Gv": -13, "Ks": -7, "LO": -18, "LT": -73, "LV": -78, "OT": -22, "OV": -17,
     "Pe": -16, "RO": -10, "Re": -15, "Ro": -18, "Rw": -11, "TG": -27, "Te": -86, "Tg": -72,
     "Tw": -29, "VA": -53, "Vd": -45, "We": -36, "Wn": -27, "Xo": -19, "Xu": -17, "Xv": -36,
-    "YJ": -56, "Zy": -17, "af": -5, "at": -9, "ev": -5, "ew": -5, "fa": -16, "fe": -18, "fo": -15,
-    "fs": -10, "fy": 5, "ge": -11, "ka": -12, "ke": -27, "kt": -5, "mw": -8, "nt": -9, "ov": -3,
-    "ow": -2, "oy": -6, "ra": -22, "re": -11, "rg": -12, "ro": -12, "rv": 9, "ry": 4, "st": -11,
-    "ta": -10, "te": -12, "to": -10, "ve": -9, "xc": -23, "xo": -23, "yc": -13, "yz": -6, "ze": -19,
+    "YJ": -56, "Zy": -17, "af": -5, "at": -9, "ay": -18, "ev": -5, "ew": -5, "fa": -16, "fe": -18,
+    "fo": -15, "fs": -10, "fy": 5, "ge": -11, "ka": -12, "ke": -27, "kt": -5, "mw": -8, "nt": -9,
+    "ny": -18, "ov": -3, "ow": -2, "oy": -6, "ra": -22, "re": -11, "rg": -12, "ro": -12, "rv": 9,
+    "ry": 4, "st": -11, "ta": -10, "te": -12, "to": -10, "ve": -9, "wo": -8, "xc": -23, "xo": -23,
+    "yc": -13, "ys": -6, "yz": -6, "ze": -19,
 }
 # fmt: on
 
@@ -214,6 +218,8 @@ class Tag:
     after: float | None
     #: the size of the text it stands in
     of: float
+    #: whether a PowerPoint's run glows: a white cloud round its white box
+    glow: bool = False
 
 
 @dataclass
@@ -225,6 +231,8 @@ class Bar:
     mark: list[Run] = field(default_factory=list)
     done_ink: str = ""
     mark_ink: str = ""
+    #: how much of a finished run an edge stroked over it takes at each of its ends (a PDF's bars)
+    edge: float = 0.0
     #: the letters set inside the bar
     letters: list[Letter] = field(default_factory=list)
     tags: list[Tag] = field(default_factory=list)
@@ -239,6 +247,7 @@ class Bit:
     bold: bool
     size: float
     ground: str
+    glow: bool = False
 
 
 def _places(line: Sequence[Bit], x: float, scale: float, right: float | None) -> list[list[Run]]:
@@ -293,7 +302,18 @@ def _set(
             follows = "".join(b.text for b in line[n + 1 :])
             after = None if not follows else x + space * (follows[0] == " ")
             bar.tags.append(
-                Tag(bit.text, bit.ink, bit.ground, bit.bold, bit.size, (a, x), before, after, pt)
+                Tag(
+                    bit.text,
+                    bit.ink,
+                    bit.ground,
+                    bit.bold,
+                    bit.size,
+                    (a, x),
+                    before,
+                    after,
+                    pt,
+                    bit.glow,
+                )
             )
 
 
@@ -324,6 +344,7 @@ def _bits(p: ET.Element) -> list[Bit]:
                 pr.get("b") == "1",
                 int(pr.get("sz", "0")) / 100,
                 _colour(pr.find(f"{A}highlight")),
+                pr.find(f"{A}effectLst") is not None,
             )
         )
     return out
@@ -346,6 +367,7 @@ def from_pptx(slide: ET.Element) -> list[Bar]:
             out.append(Bar(name.split(": ", 1)[1]))
         elif name.startswith("Done part: "):
             out[-1].done, out[-1].done_ink = runs, fill
+            assert sppr.find(f"{A}ln/{A}solidFill") is None, "a finished part with an edge"
         elif name.startswith("Done mark: "):
             out[-1].mark, out[-1].mark_ink = runs, fill
         elif name.startswith(_TEXTS) or name == KEY:
@@ -388,17 +410,21 @@ def from_pdf(page: Sequence[tuple[str, str]]) -> list[Bar]:
             out.append(Bar(name.split(": ", 1)[1]))
         elif name.startswith("Done part: "):
             out[-1].done, out[-1].done_ink = _runs(ops), _fill(ops)
+            # an edge is stroked along the bar's own outline, half of it inside: judged on the LAST
+            # finished run, the one a mark closes
+            edge = re.search(r" RG ([\d.]+) w .* B Q$", ops.strip().split("\n")[-1])
+            out[-1].edge = float(edge[1]) / 2 if edge else 0.0
         elif name.startswith("Done mark: "):
             out[-1].mark, out[-1].mark_ink = _runs(ops), _fill(ops)
         elif name.startswith(_TEXTS) or name == KEY:
             bar = out[-1] if name.startswith(_TEXTS) else Bar(LEGEND)
             held = len(bar.letters)
-            grounds: list[tuple[str, Run]] = []
+            grounds: list[tuple[str, Run, Run]] = []
             for op in ops.split("\n"):
                 if " re W" in op or " 1 Tr " in op:
                     continue  # the halo: the same words, stroked
                 if "BT " not in op:
-                    grounds.append((_fill(op), _runs(op)[0]))
+                    grounds.append((_fill(op), _runs(op)[0], _tall(op)))
                     continue
                 _pdf_line(bar, op, grounds)
                 grounds = []
@@ -412,11 +438,21 @@ def from_pdf(page: Sequence[tuple[str, str]]) -> list[Bar]:
     return out
 
 
-def _pdf_line(bar: Bar, op: str, grounds: Sequence[tuple[str, Run]]) -> None:
-    ink, x, scale, line = "", 0.0, 1.0, []
+#: A digit's height in Helvetica and the least and the most of its ground above and under it, in em.
+DIGIT, AIR_LEAST, AIR_MOST = 0.71, 0.02, 0.25
+
+
+def _tall(op: str) -> Run:
+    """From where to where up the page a ground reaches: the ends of every step of its outline."""
+    ys = [float(m[1]) for m in re.finditer(r"-?[\d.]+ (-?[\d.]+) [mlc]\b", op)]
+    return min(ys), max(ys)
+
+
+def _pdf_line(bar: Bar, op: str, grounds: Sequence[tuple[str, Run, Run]]) -> None:
+    ink, x, base, scale, line = "", 0.0, 0.0, 1.0, []
     for m in _SETTING.finditer(op):
         if m["tz"]:
-            x, scale = float(m["x"]), float(m["tz"]) / 100
+            x, base, scale = float(m["x"]), float(m["y"]), float(m["tz"]) / 100
         elif m["rgb"]:
             ink = _hex(m["rgb"])
         else:
@@ -425,7 +461,7 @@ def _pdf_line(bar: Bar, op: str, grounds: Sequence[tuple[str, Run]]) -> None:
             line.append(Bit(text, ink, m["face"] == "2", float(m["size"]), ""))
     pt = max(b.size for b in line)
     if grounds:  # a line has one number: the run that its ground lies under
-        ((ground, box),) = grounds
+        ((ground, box, tall),) = grounds
         at, best = x, (1e9, -1)
         for n, bit in enumerate(line):
             wide = _width([bit], HELV) * scale
@@ -433,11 +469,15 @@ def _pdf_line(bar: Bar, op: str, grounds: Sequence[tuple[str, Run]]) -> None:
             at += wide
         bit = line[best[1]]
         line[best[1]] = Bit(bit.text, bit.ink, bit.bold, bit.size, ground)
+        # the page's own check of its box, and that it is no larger than the number needs
+        above, under = tall[1] - base - DIGIT * bit.size, base - tall[0]
+        whole = all(AIR_LEAST <= air / bit.size <= AIR_MOST for air in (above, under))
     held = len(bar.tags)
     _set(bar, line, x, scale, HELV, pt)
     for tag in bar.tags[held:]:
         assert box[0] <= tag.box[0] and tag.box[1] <= box[1], f"{tag.text} hangs out of its ground"
         tag.box = box
+        tag.text += "" if whole else " (not whole)"
 
 
 def _runs(ops: str) -> list[Run]:
@@ -499,12 +539,15 @@ PAGE = r"""(sel) => {
     letters: [], tags: []});
   for (const g of svg.querySelectorAll('.lss-item')) {
     const it = bar(g.querySelector('title').textContent);
+    it.edge = 0;
     const s = g.querySelector(':is(rect, path).lss-shape:not(.lss-done-span)');
     if (s) { it.hue = ink(s); it.pieces = boxes(s); }
     for (const k of ['done', 'mark']) {
       const e = g.querySelectorAll(k === 'done' ? '.lss-done-span' : '.lss-done-mark');
       if (e.length) it[k] = cross(boxes(e[0]), bands(e[0]));
       if (e.length) it[k + '_ink'] = e.length > 1 ? 'twice' : ink(e[0]);
+      const s = e.length && getComputedStyle(e[0]);
+      if (k === 'done' && s && s.stroke !== 'none') it.edge = parseFloat(s.strokeWidth) / 2;
     }
     for (const t of g.querySelectorAll('.lss-label, .lss-date')) {
       const num = t.querySelector('.lss-number'), layers = [];
@@ -541,6 +584,7 @@ def from_page(got: Sequence[Mapping[str, Any]]) -> list[Bar]:
         bar = Bar(g["name"], g["hue"], [tuple(q) for q in g["pieces"]])
         bar.done, bar.mark = [tuple(q) for q in g["done"]], [tuple(q) for q in g["mark"]]
         bar.done_ink, bar.mark_ink = g["done_ink"], g["mark_ink"]
+        bar.edge = g.get("edge", 0.0)
         bar.letters = [
             Letter(q["ch"], q["x0"], q["x1"], [(u, v, c) for u, v, c in q["inks"]])
             for q in g["letters"]
@@ -613,11 +657,37 @@ def _one_ink(bar: Bar, x: Letter, grounds: Sequence[tuple[str, Sequence[Run]]]) 
         return "" if ink == OPPOSITE else f"faint: %s is {ink}, and nobody knows where it stands"
     own = own_ink(bar.hue)
     other = DONE if own == OPPOSITE else OPPOSITE
-    worst = {c: min(_readable(c, at, grounds) for at in x.places) for c in (own, other)}
+    # lead note: R-A196-9: the dark ink counts on the BAR only where it is the bar's own, elsewhere
+    # on the end mark alone. WAS on every bar it has 3:1 on: in Green, Steel and Brown one dark
+    # letter stood among white ones, and those three chose otherwise than the other four
+    under = {own: grounds, other: [g for g in grounds if other == OPPOSITE or g[0] != bar.hue]}
+    worst = {c: min(_readable(c, at, under[c]) for at in x.places) for c in (own, other)}
     if ink not in worst or worst[ink] < max(worst.values()) - ROUNDING:
         return f"faint: %s is {ink}, and of its ink can be read {worst}"
     clear = all(_share(a - 0.02, b + 0.02, bar.done) == 0 for a, b in x.places)
     return f"stray: %s is {ink} on the bar alone, not {own}" if clear and ink != own else ""
+
+
+def _ends(bar: Bar, who: str) -> list[str]:
+    """R-A196-7: what is wrong with the line at the end of a bar's finished part. It is there where
+    the part stops short of the end of its piece, and there alone; it is the last point of the
+    finished run it closes, or half of that run where the run is under 2 pt; and half of the run or
+    more is left to see in the finished part's colour."""
+    if not bar.done:
+        return []
+    a, b = max(bar.done)
+    short = not any(abs(b - end) <= DUST for _start, end in bar.pieces)
+    if short != bool(bar.mark):
+        return [f"mark: {who} stops at {b:.2f} of {bar.pieces} and its marks are {bar.mark}"]
+    if not short:
+        return []
+    ((u, v),) = bar.mark
+    out = []
+    if abs(v - b) > ROUNDING or abs(v - u - min(1.0, (b - a) / 2)) > ROUNDING:
+        out.append(f"mark: {who} has the mark {u:.2f} to {v:.2f} on a run from {a:.2f} to {b:.2f}")
+    if u - a - bar.edge < (b - a) / 2 - ROUNDING:
+        out.append(f"hidden: {who} shows {u - a - bar.edge:.2f} pt of a run of {b - a:.2f}")
+    return out
 
 
 def problems(
@@ -642,6 +712,7 @@ def problems(
             out.append(f"part: {who} is finished in {bar.done_ink}, not {done}")
         if bar.mark and bar.mark_ink != opposite:
             out.append(f"mark: {who} ends in {bar.mark_ink}, not {opposite}")
+        out += _ends(bar, who) if not bar.name.startswith(LEGEND) else []
         dark = _less(bar.done, bar.mark)
         rest = _less(bar.pieces, bar.done)
         grounds = [(bar.done_ink, dark), (bar.mark_ink, bar.mark), (bar.hue, rest)]
@@ -677,6 +748,8 @@ def problems(
             got = (tag.ink, tag.ground, tag.bold)
             if got != (done, opposite, True) or abs(tag.size - size) > 0.011:
                 out.append(f"number: {who} {tag.text} is {got}, {tag.size:.2f} pt of {tag.of:.2f}")
+            if tag.glow:
+                out.append(f"number: {who} {tag.text} glows")
             if tag.before is not None and tag.box[0] < tag.before - 0.01:
                 out.append(f"close: {who} {tag.text} lies over the letter before it")
             if tag.after is not None and tag.box[1] > tag.after + 0.01:

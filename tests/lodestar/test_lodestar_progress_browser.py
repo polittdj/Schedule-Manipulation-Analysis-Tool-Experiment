@@ -8,10 +8,10 @@ nothing drawn — never a part of the browser's own from a percent, a done part 
 
 * **the SPAN** — a copy of the bar, clipped to ``x0 .. progress_x``, in ``--done-part``; **the
   MARK** — only where the part stops short of the bar's end, a copy clipped to
-  ``max(x0, progress_x - 1) .. progress_x`` in ``--done-opposite`` (one look in every swimlane since
-  LODESTAR 2.10, R-A196-1; a tone of each hue and the bar's inside ink before); both RIGHT
-  AFTER the bar, so the bar stays the item's first shape, and both with the bar's own class and
-  transform origin, so they grow with it;
+  the part's last point, never more than half of it, in ``--done-opposite`` (one look in every
+  swimlane since LODESTAR 2.10, R-A196-1; a tone of each hue and the bar's inside ink before); both
+  RIGHT AFTER the bar, so the bar stays the item's first shape, and both with the bar's own class
+  and transform origin, so they grow with it;
 * **the slack run** — a ``<tspan>`` of the label's own last ``<text>`` after the delta, set as
   text, in the neutral muted ink (inside its bar: the bar's ink), never a date-status class;
 * **the legend** — ``progress`` the activity box in the first swimlane hue with its left 6 pt in
@@ -453,7 +453,8 @@ def test_the_slide_paints_one_done_mark_per_bar_done_short_of_its_end(
 ) -> None:
     """A mark exactly where ``progress_x < x1`` (none on the complete bar, whose part reaches
     its end; ONE on a bar whose part stops a fraction of a point short of it), clipped to
-    ``max(x0, progress_x - 1) .. progress_x``, a copy of the bar in the finished part's opposite —
+    the last point of the part, never more than half of it (lead note: R-A196-7, WAS all of a part
+    under 1 pt; no bar here has one), a copy of the bar in the finished part's opposite —
     the resolved ``--done-opposite``, whatever the swimlane (lead note: WAS the bar's inside ink) —
     in EVERY view: High contrast's is black, SVG's default fill, so a mark that lost its ink rule is
     told in the other three (D2p-v2's mutant MV9)."""
@@ -486,7 +487,7 @@ def test_the_slide_paints_one_done_mark_per_bar_done_short_of_its_end(
             problems.append(f"{p['name']}: {n} marks")
             continue
         mark, px = g["marks"][0], p["progress_x"]
-        problems += _clip_problems(p["name"], mark, max(p["x0"], px - 1), px, L, p)
+        problems += _clip_problems(p["name"], mark, max((p["x0"] + px) / 2, px - 1), px, L, p)
         if mark["ink"] != opposite:
             problems.append(f"{p['name']}: mark in {mark['ink']}, not {opposite}")
     assert problems == []
