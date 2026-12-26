@@ -554,7 +554,9 @@ class Expected:
     """One row a choice must draw: its form, its type, and each label with its place, in order
     (``None``: that band says nothing). ``taken``: how many bands had room for a name and lost it
     to the data-date marker. ``edge``: the first day's name would stand over the swimlane names.
-    ``cut``: how many bands of a top row the slide's edge cuts too short for any name."""
+    ``cut``: how many bands of a top row the slide's edge cuts too short for its name and leaves
+    blank. ``alone``: one of those has room for a name without its year, but no band beside it says
+    one."""
 
     unit: str
     form: str
@@ -563,6 +565,7 @@ class Expected:
     taken: int = 0
     edge: bool = False
     cut: int = 0
+    alone: bool = False
 
 
 #: Each unit's forms, longest first.
@@ -656,7 +659,13 @@ def _expected_row(
         named, by_line = _mended(row, [*lost, *cuts], mine, unit, fiscal, two, x, mark)
         taken = [n for n in {*lost, *by_line} if named[n] is None]
         cut = [n for n in cuts if named[n] is None and n not in taken]
-        row = replace(row, labels=named, taken=len(taken), cut=len(cut))
+        alone = any(
+            x(mine[n].after) - x(mine[n].first) >= widest(plain, size) + 2 * AIR - SAME
+            for n in cut
+            for g, plain in names(mine[n], unit, fiscal, top=False, months=False, two=two).items()
+            if FORMS[unit].index(g) >= FORMS[unit].index(f)
+        )
+        row = replace(row, labels=named, taken=len(taken), cut=len(cut), alone=alone)
         if not lost:
             return row
         held = held or row

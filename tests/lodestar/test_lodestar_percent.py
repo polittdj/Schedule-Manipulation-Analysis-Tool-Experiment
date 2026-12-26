@@ -183,6 +183,37 @@ def test_the_form_door_and_the_studio_door_are_one_action(page: str) -> None:
     assert "percent: 1 };" in script  # the live verb
 
 
+@pytest.mark.parametrize("page", PAGES)
+def test_with_scripting_off_the_page_says_that_a_file_still_holds_the_numbers(page: str) -> None:
+    """R-A195-35 (LAW 1) said it in a message that only the script can show. Without scripting it is
+    the page's banner, once, on the slide it is about."""
+    s = Server.start()
+    try:
+        s.server.state = _schedules()
+        route = "/onepager" if page == "timeline" else "/onepager-compare"
+        said = (
+            f"The % complete is off the {page.capitalize()} slide. An exported file still holds "
+            "the numbers, so that LODESTAR can show them again."
+        )
+
+        def told(which: str) -> str:
+            got = s.page(which)
+            return got.banner() if "id=lsBanner" in got.text else ""
+
+        for one in PAGES:  # what the making of the session left to be said
+            told(one)
+        s.press(f"{route}/percent", {"percent": "off"})
+        assert told(PAGES[page == "timeline"]) == ""
+        assert told(page) == said
+        assert told(page) == ""
+        s.press(f"{route}/percent", {"percent": "off"})  # hidden already: nothing happened
+        assert told(page) == ""
+        s.press(f"{route}/percent", {"percent": "on"})
+        assert told(page) == ""
+    finally:
+        s.close()
+
+
 def _entry(st: LodestarState, page: str) -> list[tuple[str, str]]:
     """``(what the Format menu's entry says, what it posts)``."""
     route = "/onepager" if page == "timeline" else "/onepager-compare"

@@ -415,6 +415,9 @@ def _reasons_wrong(lay: Any, chosen: ot.Timescale, notes: list[str]) -> list[str
             out.append(note)
         if "leaves no room for a name." in note and "The first day" not in note and not forms:
             out.append(note)
+        beside = "A shorter name needs a year beside it"
+        if beside in note and any(beside in n for n in calm.notes):
+            out.append(note)
         if "has room for its name" in note:
             out.append(f"no true reason: {note}")
     return out
@@ -685,6 +688,32 @@ AT_THE_LINE: dict[str, tuple[D, D, ot.Timescale, D, list[str]]] = {
         [
             "Timeline: weeks are shown, but one has no name: the red data-date line leaves no room "
             "for it."
+        ],
+    ),
+    "one by the line, and two more by both edges": (
+        D(2017, 9, 10),
+        D(2029, 11, 10),
+        choice("halves:short quarters:short", True),
+        D(2018, 4, 1),
+        [
+            "Timeline: half years are shown, but one has no name: the red data-date line leaves no "
+            "room for it. Two more have no name: the slide's edges cut them too short. The "
+            "quarters under them have none either."
+        ],
+    ),
+    # April has room for "Apr", but not for "Apr '24"; and "May" beside it stands at the line
+    # without its year, so that nothing would say which April it is
+    "a short name the edge leaves room for, beside a name without its year": (
+        D(2024, 4, 16),
+        D(2025, 11, 28),
+        choice("months:short weeks:short"),
+        D(2024, 5, 14),
+        [
+            "Timeline: months are shown, but one has no name: the slide's edge cuts it too short. "
+            "A shorter name needs a year beside it, and the red data-date line has taken that "
+            "year.",
+            "Timeline: weeks are not shown. This slide covers 20 months. Weeks written “1/3” fit "
+            "up to 9 months. Months fit.",
         ],
     ),
     "the only week": (

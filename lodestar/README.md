@@ -235,7 +235,8 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
      lists keep what you chose, so that you can put one of them right.
    * While the lists show something the slide does not, the box says "These choices are not on the slide yet."
      They wait there while you change something else on the page. Going to the other page, or loading the page
-     again, drops them.
+     again, drops them. With scripting switched off the box cannot follow the lists. It says instead: "A choice in
+     these lists is on the slide only after you press Apply."
    * The message after Apply names the rows the slide shows, and any row that did not fit.
 2. **The Timeline and the Compare each keep their own rows**, as they keep their own date window.
    **Clear** drops them. Swapping PRIOR and CURRENT keeps them.
@@ -678,14 +679,18 @@ New in 2.10:
 
 * **Months do not fit a slide of more than about 10 years**, and days one of more than about three months. The box
   and the page say so. Nothing is squeezed in without a name.
-* **A name of the top row can be missing, for one of two causes.** Half years and quarters under it then have no name
-  there either.
+* **A name of the top row can be missing, for one of two causes, or both.** Half years and quarters under it then have
+  no name there either.
   * **The red data-date line:** not even the name without its year has room next to the line. With half
     years or quarters on top this is rare. With weeks on top it happens when the data date is a Sunday, or soon after
     one. With days on top the data date's own day never has a name.
   * **The slide's edge:** it cuts a half year, a quarter or a month so short that not even `H1`, `Q1` or `J` has room.
     For example, a slide of eleven years that ends in April shows only one month of the last fiscal half year. A date window
     that starts and ends with a whole period leaves no such piece.
+  * **Both at once, rarely:** the edge leaves room for the short name, but the red line has taken the year from the
+    name beside it. Nothing would then say which year the short name belongs to, so it is left out. For example,
+    months on a slide from April 16, 2024 to November 28, 2025, with the data date on May 14, 2024: May stands
+    without its year, and April has no name.
 
   The box and the page say so each time. A year or a week that the edge cuts can also stand without a name; for those
   nothing is said.

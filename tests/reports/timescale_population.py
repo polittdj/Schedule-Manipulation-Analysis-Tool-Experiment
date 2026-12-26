@@ -76,6 +76,7 @@ def unnamed_said(rows: Sequence[cal.Expected], notes: Sequence[str]) -> list[str
             ("first has no name: it would stand over the swimlane names", row.edge),
             ("one has no name: the slide's edge cuts it too short.", row.cut == 1),
             ("two have no name: the slide's edges cut them too short.", row.cut == 2),
+            ("A shorter name needs a year beside it, and the red data-date line", row.alone),
         ):
             plain = said.replace("Another has", "one has").replace("Two more have", "two have")
             if (
