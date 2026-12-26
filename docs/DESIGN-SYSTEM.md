@@ -223,7 +223,7 @@ it, clear of the data-date caption. One rule says where (`reports/onepager.py` `
 (`dividers`), so no painter works out a line. The colour is `5B6675` in the PowerPoint, the PDF, Bright and print (`--lane-divider`),
 the muted ink (`--text-muted`) in LODESTAR's dark views and `--muted` on Polaris²'s two pages.
 
-**The rows above the swimlanes (LODESTAR 2.10; the operator, 2026-12-22 and 24).** Years over months is the usual timeline. The
+**The rows above the swimlanes (LODESTAR 2.10, ADR-0583; the operator, 2026-12-22 and 24).** Years over months is the usual timeline. The
 analyst may choose one to three rows instead, each slide its own: years, half years, quarters, months, weeks, days
 (`reports/onepager_tiers.py` `UNITS`, the one table of their words), calendar years or fiscal ones from October. They share the usual strip,
 y 48 to 72, so no swimlane moves: three rows of 8 pt in 6-pt type (a lower row may go to 5.5), two in the usual sizes. The longest unit is on
@@ -338,7 +338,7 @@ no code with the layout (`tests/reports/page_space_oracle.py`) judges the model,
 Chromium, poppler and LibreOffice actually paint, over a seeded population.
 
 **A text inside a bar takes that bar's contrast ink (ADR-0555; the operator's ask of
-2026-12-01).** A name or a date run set INSIDE a bar is drawn in whichever of three inks has the
+2026-12-01).** Over a finished part the rule below holds instead (ADR-0583). A name or a date run set INSIDE a bar is drawn in whichever of three inks has the
 highest WCAG 2 contrast against the bar's fill — the view's dark label ink (the darker of its label
 ink and the ink 2.2 set inside a bar), white, and its darkest ink (`--ink-darkest`: `#000000` where
 the view is light, that same dark ink where it is dark) — and it must reach 4.5:1: a hue and view
@@ -352,7 +352,7 @@ where the layout says the dates are at the bar (`date_runs`): a slide laid out w
 bar's two dates are text boxes of their own, named "Start date: …" and "Finish date: …", painted
 with their item.
 
-**The % complete has ONE look in every swimlane (LODESTAR 2.10, R-A196-1 to 5; the operator, 2026-12-25: "uniformly shown the
+**The % complete has ONE look in every swimlane (LODESTAR 2.10, ADR-0583, R-A196-1 to 13; the operator, 2026-12-25: "uniformly shown the
 same way in all swimlanes in the same color").** A schedule's bar is shaded through its Stop date, to whole days (on a split
 bar, below, on the pieces only). The finished part is `--done-part`, one neutral a view, and what stands against it is
 `--done-opposite`: the mark at its end (its last point, never more than half of the finished run it closes; a run so
@@ -380,9 +380,9 @@ writes it between two left-to-right marks (R-A196-8); the page isolates it. What
 This replaces ruling 22's shade of the bar's own colour (2.5 to 2.9), which was lighter than its bar in three swimlane colours
 and darker in seven.
 
-**The % complete is a number after the name (LODESTAR 2.10; the operator, 2026-12-24).** Every schedule's bar in progress, a
+**The % complete is a number after the name (LODESTAR 2.10, ADR-0583; the operator, 2026-12-24).** Every schedule's bar in progress, a
 task's and a summary's, carries the FILE's own percent as part of its name's text (`Review 58%`): it is measured, wrapped and packed
-with the name, never alone on a line and never cut from it, and it may cost a crowded slide type size, never a slide. None at 0 %, at
+with the name, never alone on a line and never cut from it, and it may cost a crowded slide type size or a row; no list tried gained a slide. None at 0 %, at
 100 % (the check says it), on a milestone, an Excel list's or a hand item; on Compare the current bar's alone. It is not where the
 shading ends: that is a date, the Stop, and a summary's bar is never shaded. One place decides it (`reports.onepager.percent_text`);
 painters write the layout's label and nothing more. The legend's key is a bare `%`, a tag like the number, never a sample number: "The file's own % complete".
@@ -398,7 +398,7 @@ stop with no width on the day grid is one day wide, and a piece under 3 pt is wi
 true width. One geometry function (`reports/onepager_splits.py`) makes the lists the layout carries
 (`pieces`, `dots`, `shaded`, `mark`, and on Compare `ghost_pieces`); no painter computes a date.
 `pieces` absent is a solid bar, `pieces` empty (a date window inside a stop) is the dots alone. The
-done part is shaded on the pieces, and the 1-pt mark stands only strictly inside one. A text stands
+done part is shaded on the pieces, and the mark (1 pt at most) stands only strictly inside one. A text stands
 whole on a piece, beside the bar or whole in a stop (the dots broken around it, at least one dot each
 side), never across an edge; the task's start date never heads a resumed piece at the day it resumed,
 as drawn (a date window that opens on that day gives the bar one label with both dates; one that

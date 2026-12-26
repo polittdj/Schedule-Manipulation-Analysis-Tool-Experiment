@@ -99,7 +99,8 @@ def test_the_launch_page_is_lodestars_own_and_never_polaris(
     # RE-DERIVED 2026-12-19 (LODESTAR 2.6 build 1; was "LODESTAR 2.5.0"): LODESTAR 2.6.
     # RE-DERIVED 2026-12-21 (LODESTAR 2.8 build 3; was "LODESTAR 2.7.0"): LODESTAR 2.8.
     # RE-DERIVED 2026-12-24 (ADR-0582; was "LODESTAR 2.8.1"): LODESTAR 2.9.
-    assert "LODESTAR 2.9.0" in page  # the version the program reports (README lockstep: pyz test)
+    # RE-DERIVED 2026-12-26 (ADR-0583; was "LODESTAR 2.9.0"): LODESTAR 2.10.
+    assert "LODESTAR 2.10.0" in page  # the version the program reports (README lockstep: pyz test)
     # not Polaris²'s words, on either side of the transit
     for polaris in ("POLARIS", "Polaris", "Twelve chapters", "ENTER THE DECK", "GO TO IMPORT"):
         assert polaris not in page, polaris

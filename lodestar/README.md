@@ -216,7 +216,7 @@ slider need scripting.
 
 ## What changed in 2.10.0
 
-What the operator asked for on 2026-12-22 and 24. In plain words:
+What the operator asked for from 2026-12-22 to 26. In plain words:
 
 1. **You choose the rows above the swimlanes.** Until now they were always years over months. **Format ▸
    Timescale…** now gives up to three rows, as in MS Project.
@@ -235,13 +235,13 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
      lists keep what you chose, so that you can put one of them right.
    * While the lists show something the slide does not, the box says "These choices are not on the slide yet."
      They wait there while you change something else on the page. Going to the other page, or loading the page
-     again, drops them. With scripting switched off the box cannot follow the lists. It says instead: "A choice in
+     again, drops them; the browser's Back can bring them back. With scripting switched off the box cannot follow the lists. It says instead: "A choice in
      these lists is on the slide only after you press Apply."
    * The message after Apply names the rows the slide shows, and any row that did not fit.
 2. **The Timeline and the Compare each keep their own rows**, as they keep their own date window.
    **Clear** drops them. Swapping PRIOR and CURRENT keeps them.
 3. **Nothing in the swimlanes moves.** The new rows share the strip the two old ones had, so three rows are
-   in small type (6 points). Every bar, name and date stays where it was.
+   in small type (6 points, a full lower row 5.5). Every bar, name and date stays where it was.
 4. **A row is written whole or it is not there.** Where the names of a row have no room, LODESTAR writes them
    shorter (`Jan`, then `J`). Where the shortest has no room either, the row is left out. If no row has room,
    the usual timeline is drawn. The box says so under the row, and how long a slide may be for it with the rows
@@ -283,9 +283,10 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
     work stopped keeps its dotted line. **Show % complete** brings them back. The Timeline and the Compare each
     have their own switch. **Undo** takes it back; **Clear** and Swap leave it as it is.
     **The exported file still holds every % complete.** Hide changes what you see, not what the file knows. The
-    PowerPoint, the PDF and the Excel file keep the percents in their hidden record, so that **Restore a slide**
-    can bring them back, and the PowerPoint also keeps each one in the alt text of its bar. Anyone who has the
-    file can read them there. So do not use Hide to keep a percent from the person you send the file to.
+    PowerPoint and the PDF keep the percents in their hidden record, the Excel file in a sheet anyone can open
+    ("Schedule (restore)"), so that **Restore a slide** can bring them back. The PowerPoint also keeps each one in
+    the alt text of its bar. Anyone who has the file can read them. So do not use Hide to keep a percent from the
+    person you send the file to.
 
 About how long a slide can be for each row:
 
@@ -298,13 +299,13 @@ About how long a slide can be for each row:
 | Weeks | `Jan 3` 8 months, `1/3` 10 | `Jan 3` 7 months, `1/3` 8 |
 | Days | `Mon 4` 38 days, `4` 96 | `Mon 4` 32 days, `4` 82 |
 
-The table is for a usual chart width, with a longer unit in the row above. Long swimlane names leave the chart less
+The table is for a usual chart width, with a longer unit in the row above; for days, with Months above. Long swimlane names leave the chart less
 room. A row that is on top carries its year, so it needs more, and a row under it goes no further than the top row
 does. The box gives the limit for your slide and the rows you chose.
 
 **A slide with rows of its own, or with the % complete hidden, is saved as record format 9.** **Restore a slide**
 brings both back, from a PowerPoint, an Excel file or a PDF, and says so. LODESTAR 2.9.0 and 2.8.1 refuse such a file
-by name ("the record is format 9; this program reads formats 1, 2, 4, 5, 6, 7 and 8"). With the usual timeline and
+by name (2.9.0: "the record is format 9; this program reads formats 1, 2, 4, 5, 6, 7 and 8"). With the usual timeline and
 the % complete shown, the record is the one 2.9.0 writes, and 2.9.0 opens it. It then draws the slide without the
 numbers. An export of an older LODESTAR shows the numbers when 2.10 restores it.
 
@@ -699,8 +700,8 @@ New in 2.10:
 * **The schedule file's own fiscal year and first day of the week are not read.** You choose the fiscal year; weeks
   start on Sunday.
 * **LODESTAR 2.5 to 2.8.0 can drop the rows without a word**, only from a 2.10 PowerPoint that has lost its hidden
-  record. With the record they refuse the file by name. The same goes for a hidden % complete: they shade
-  a finished bar again.
+  record. With the record they refuse the file by name. The same goes for a hidden % complete, but
+  nothing shows: they draw no number, and such a deck has lost its shading.
 * **The % complete can make a crowded slide's type smaller.** The number is part of the name and takes room. On the
   operator's own pair in a two-month window the names go from 14 to about 11 points. On a crowded slide a swimlane can
   also take one more row, or a bar can go to the next slide. No date moves, and no list tried so far needs more slides
@@ -837,4 +838,4 @@ Known, and left for a later version:
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.9.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.10.0.

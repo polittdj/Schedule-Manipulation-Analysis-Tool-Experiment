@@ -1,0 +1,7 @@
+# Two fact checkers of LODESTAR 2.10.0's close-out documents (COMMON.md)
+The drafts are in `S/final/`: ADR-0583.md, HANDOFF.md, SESSION-LOG.md, LESSONS.md, NEXT-LEAD-PROMPT.md, VERSIONS.md. Read only; write nothing outside `S/facts-<your letter>/`. `@@…@@` markers are filled later: leave them.
+Judge every sentence that states a fact: true, false, too wide, or not provable, against the source itself (the code at HEAD, the notes and JSON reports under `docs/STATE/lodestar-2.4-build/wip/notes/session26` and `session27`, `git log`, `gh api` for CI and PR #769, older ADRs), never against another draft. Run the program where a sentence says what it does. A number is checked where it was
+first printed. Say for each fault: file, the sentence, what is true, your proposed sentence (plain English, no longer than the old one).
+- **Checker A:** ADR-0583.md, sections 1 to 5 and 7, against the code and the rulings; the README's part on 2.10.0 (`lodestar/README.md`, "What changed in 2.10.0" and its limits) and USER-GUIDE's, sentence by sentence against the program as it runs: they were edited by five builders and must agree with each other.
+- **Checker B:** ADR-0583.md, sections 2, 6, 8, 9, 10; HANDOFF, SESSION-LOG, LESSONS, NEXT-LEAD-PROMPT and VERSIONS (its line numbers too: the tree has moved); `docs/DESIGN-SYSTEM.md` §7c.
+Return only faults, most serious first, at most 500 words; then "checked and true" as one count.

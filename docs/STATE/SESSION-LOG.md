@@ -21797,3 +21797,17 @@ commit, not a rebase. The resolution:
   and re-verified; README sentences corrected and four limits added.
 - **CI:** red by design on the installer lockstep test until the close-out; on `158f1101` ten more tests were red from a stale test cache (fixed in `30c31eb2`); on `85b32b5e` the macOS job was again never given a machine.
 - **Close-out:** ADR-0582, LODESTAR 2.9.0, pyproject 1.0.326, README, USER-GUIDE, DESIGN-SYSTEM §7c, the wheel and nine installers rebuilt last.
+
+## 2026-12-26 — LODESTAR 2.10.0: up to three timeline rows, calendar or fiscal years, the file's % complete in one look (ADR-0583; latest ADR-0583) · v1.0.327
+
+- **Lead A195 (2026-12-24 to 26), the build.** `main`'s own run for the 2.9.0 merge (`bee6f306`): green on the first attempt. Plan mode; six readers, four attackers; pictures first. The operator: fiscal years October to September only, a summary shows its
+  % complete too, and a way to hide it; then "Build B with the switch".
+- **Builders** 1 (the choice as data, record format 9), 2 (the rows and three painters), 3 (the box) and 4 (% complete and its switch), then three fixers. After each stage the lead's byte check: 1,174 cases, the slides and exports equal to 2.9.0 with no choice made (from stage 4 on with the numbers off).
+- **Four blind Opus verifiers:** two PRODUCT findings (verifier 2), fixed; no LAW 1 finding. Rulings R-A193-27 and R-A195-24 were withdrawn.
+- **Test build 1** (the tree of `2a3cea7`), driven 171 of 171 by script before hand-over. The operator: every line passed, one wish: % complete the same in every swimlane.
+- **Lead A196 (2026-12-26), the one look and the close-out.** The operator picked Look 1 of picture 7. Rulings R-A196-1 to 13: one colour for the finished part, each letter in the ink of its ground, the number as one tag, no layout change. CONTRACT ruling 22's tone rule ended.
+  A builder and four fixers, a second builder for verifier 4's leftovers, a prover with an instrument of its own (1,267 cases, nothing moved), and blind verifier 5 (nothing holds the merge; two small findings, mended).
+- **Test build 2:** the tree of `a437b5f`, five lines; handed over on 2026-12-26 from a437b5f; its result stands on pull request #769 before the merge.
+- **Fable 5.2, last:** two agents on 39642c9, both PASS: 26 real .mpp files, 24,374 dates and 1,849 percents, 0 wrong. Its LAW 2 finding ("11/6/25" could read "1/6/25" in the PowerPoint and the PDF) was mended and checked by Fable again on e477419: none lost. Its last remark ("Phase II" beside the white line) was mended too (1bbe1f9).
+- **CI:** red by design on the installer lockstep test until the close-out. On `39642c9` every other job was green, macOS too; on `3e8ff90` two browser tests did not know a new line of the page (named in `1c5c524`).
+- **Close-out:** ADR-0583, LODESTAR 2.10.0, pyproject 1.0.327, README, USER-GUIDE, DESIGN-SYSTEM §7c, the wheel and nine installers rebuilt last.
