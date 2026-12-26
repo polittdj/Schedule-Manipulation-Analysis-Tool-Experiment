@@ -1,0 +1,25 @@
+import sys,subprocess
+R='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'; T=R+'/tests'; sys.path[:0]=[R+'/src',T,T+'/lodestar']
+from PIL import Image
+import look_kit as lk, timescale_kit as tk
+from schedule_forensics.reports import pptx,pdf
+from test_lodestar_timescale_browser import served
+from playwright.sync_api import sync_playwright
+st=lk.timeline(lk.SHORT); d=tk.deck_of(st,'timeline')
+open('out/sh.pptx','wb').write(pptx.render_onepager_deck_pptx(d,marking='CUI TEST',source='t')); open('out/shp.pdf','wb').write(pdf.render_onepager_deck_pdf(d,marking='CUI TEST',source='t'))
+subprocess.run(['soffice','--headless','--convert-to','pdf','--outdir','out','out/sh.pptx'],check=True,capture_output=True)
+for f,n in (('out/sh.pdf','shx'),('out/shp.pdf','shp')): subprocess.run(['pdftoppm','-r','288','-png','-f','1','-l','1',f,'out/'+n],check=True)
+import glob
+ims=[Image.open(sorted(glob.glob('out/'+n+'-*.png'))[0]).convert('RGB') for n in ('shx','shp')]
+with sync_playwright() as pw:
+    b0=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    class B:
+        def new_context(self,**k): return b0.new_context(device_scale_factor=4,**k)
+    for v in ('bright','dark'):
+        with served(B(),st,'timeline',view=v) as (pg,L):
+            pg.evaluate("""()=>{const h=document.createElement('div');h.id='shot';h.style.cssText='position:fixed;left:0;top:0;width:960px;height:540px;z-index:99999;background:var(--bg-panel)';document.body.appendChild(h)}""")
+            pg.evaluate("L=>LSSlide.paint(document.getElementById('shot'),L,{})",L[0]); pg.wait_for_timeout(250); pg.locator('#shot').screenshot(path='out/sh-'+v+'.png'); ims.append(Image.open('out/sh-'+v+'.png').convert('RGB'))
+o=Image.new('RGB',(4*620,1500),(255,0,255))
+for k,i in enumerate(ims):
+    s=i.width/960; o.paste(i.crop([round(q*s) for q in (110,75,260,440)]).resize((600,1460)),(k*620,0))
+o.save('out/short-sheet.png')

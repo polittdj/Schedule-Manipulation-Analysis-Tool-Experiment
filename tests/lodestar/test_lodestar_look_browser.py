@@ -384,6 +384,17 @@ def test_mutation_an_end_mark_that_hides_the_finished_part_is_named(
         assert rule in look.rules(_wrong(_all(page, layouts), _deck("short parts, timeline")[2]))
 
 
+def test_only_a_short_part_goes_without_the_bars_edge(browser: Any) -> None:
+    """Every finished part of the ten colours has room for the bar's edge and keeps it."""
+    count = f"() => [...document.querySelectorAll('{SVG} .lss-done-span')]"
+    count += ".map(e => getComputedStyle(e).stroke === 'none')"
+    for name, bare in (("ten colours, timeline", False), ("short parts, timeline", True)):
+        state, which = _state(name)
+        with served(browser, state, which) as (page, _layouts):
+            got = page.evaluate(count)
+        assert len(got) > 20 and set(got) == {bare}, name
+
+
 def _name_over_it(p: dict[str, Any]) -> None:
     """A name inside its bar moved to the bar's very start: the layout leaves room there, so no text
     of a real slide stands on so short a part."""

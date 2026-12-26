@@ -1022,11 +1022,10 @@ def _label(
 
 def _done_edge(run: Run, mark: Run | None) -> str | None:
     """The white edge stroked again round a finished ``run``: a quarter of a point of it lies inside
-    the run. ``None`` where the ``mark`` closes the run and less than half of it would be left to
-    see (R-A196-7)."""
-    closes = mark is not None and mark[1] == run[1]
-    seen = mark[0] - run[0] - 0.25 if mark is not None else 0.0
-    return None if closes and seen < (run[1] - run[0]) / 2 else _WHITE
+    the run. ``None`` where that and the ``mark``, which closes the last run, would leave less than
+    half of it to see (R-A196-7)."""
+    short = mark is not None and mark[0] - run[0] - 0.25 < (run[1] - run[0]) / 2
+    return None if short else _WHITE
 
 
 def _finished_part(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare) -> None:
