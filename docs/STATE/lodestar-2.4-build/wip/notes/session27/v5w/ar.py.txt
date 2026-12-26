@@ -1,0 +1,4 @@
+from judge import *
+st=tl([("Orange","مراجعة التصميم النهائي",20,500,33,70,None),("Orange","مراجعة التصميم",300,30,33,7,None),("Orange","סקירת התכן הסופי",20,500,33,70,None)],None); d=kit.deck_of(st,"timeline")
+tag="base" if "base" in T else "head"
+a=png_pptx(R["timeline","pptx"](d,marking="CUI",source="t"),"ar"+tag,200)[0]; Image.fromarray(a.astype("uint8")).crop((250,200,2000,1400)).resize((875,600)).save(f"out/ar-{tag}.png")

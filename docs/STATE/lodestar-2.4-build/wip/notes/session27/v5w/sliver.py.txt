@@ -1,0 +1,8 @@
+from judge import *
+import percent_kit as pk
+# bars whose finished part is no longer than its mark, on the real decks
+for n in pk.DECKS:
+    d=pk.deck_of(n); it=[p for q in d.pages for p in q.items if p.x0 is not None and not p.milestone]
+    s=[(round(p.progress_x-p.x0,2),p.percent_label) for p in it if p.progress_x is not None and p.pieces is None and p.progress_x<p.x1 and p.progress_x-p.x0<=1.5]
+    s+=[("split",p.shaded) for p in it if p.pieces is not None and p.shaded and p.mark and sum(b-a for a,b in p.shaded)<=1.5]
+    print(n,len(it),"in progress",sum(1 for p in it if p.progress_x is not None and p.progress_x<p.x1),"slivers",s)

@@ -1,0 +1,53 @@
+import sys, datetime as dt, subprocess, os
+T=os.environ.get("TREE","/tmp/claude-0/s/200256565992/scratchpad/v5")
+sys.path[:0]=[T+"/src",T+"/tests",T+"/tests/lodestar","/tmp/claude-0/s/200256565992/scratchpad/v5/tests","/tmp/claude-0/s/200256565992/scratchpad/v5/tests/lodestar"]
+import schedule_forensics; assert schedule_forensics.__file__.startswith(T+"/"), schedule_forensics.__file__
+from xml.sax.saxutils import escape
+import test_lodestar_hand_items as hand
+import timescale_kit as kit
+from test_lodestar_stopped_tasks import _DEFS,_WEEK,FLAG1,NS,TEXT1
+from schedule_forensics.lodestar.server import LodestarState
+from schedule_forensics.reports import pptx as pp, pdf as pdf_mod
+C=("Blue","Orange","Green","Purple","Gold","Teal","Rose","Olive","Steel","Brown")
+FIRST=dt.date(2025,1,6)
+def day(n,c="08:00"): return f"{FIRST+dt.timedelta(days=n)}T{c}:00"
+def xml(plans):
+    """plans: (lane,name,first,days,pct,stopdays|None(summary)|'full', split(at,len)|None)"""
+    ts=[];bs=[]
+    for uid,(lane,name,f,d,p,stop,split) in enumerate(plans,1):
+        last=f+d
+        done="" if not stop else (f"<Stop>{day(last,'17:00')}</Stop>" if stop=="full" else f"<Stop>{day(f+stop,'17:00')}</Stop>")
+        ts.append(f"<Task><UID>{uid}</UID><ID>{uid}</ID><Name>{escape(name)}</Name><Summary>{int(stop is None)}</Summary><Start>{day(f)}</Start><Finish>{day(last,'17:00')}</Finish><PercentComplete>{p}</PercentComplete>{done}<ExtendedAttribute><FieldID>{TEXT1}</FieldID><Value>{lane}</Value></ExtendedAttribute><ExtendedAttribute><FieldID>{FLAG1}</FieldID><Value>1</Value></ExtendedAttribute></Task>")
+        if split:
+            b="".join(f"<TimephasedData><Type>{k}</Type><UID>1</UID><Start>{day(a)}</Start><Finish>{day(z,'17:00')}</Finish><Unit>2</Unit><Value>PT40H0M0S</Value></TimephasedData>" for k,a,z in ((2,f,f+split[0]),(1,f+sum(split),last)))
+            bs.append(f"<Assignment><UID>{uid}</UID><TaskUID>{uid}</TaskUID><ResourceUID>-65535</ResourceUID>{b}</Assignment>")
+    return (f'<?xml version="1.0" encoding="UTF-8"?><Project {NS}><Name>v5</Name><StartDate>{day(0)}</StartDate><MinutesPerDay>480</MinutesPerDay><CalendarUID>1</CalendarUID><ExtendedAttributes>{_DEFS}</ExtendedAttributes><Calendars><Calendar><UID>1</UID><Name>Standard</Name><IsBaseCalendar>1</IsBaseCalendar><WeekDays>{_WEEK}</WeekDays></Calendar></Calendars><Tasks>{"".join(ts)}</Tasks><Assignments>{"".join(bs)}</Assignments></Project>').encode()
+M=dict(lane=f"ext:{TEXT1}",include=f"ext:{FLAG1}")
+def paint(st,page,lanes,ground=None):
+    L={f"lane{n}":l for n,l in enumerate(lanes,1)}
+    # lane colours by the lane's name prefix
+    o=hand.act(st,"colours",page,action="apply",**L,**{f"colour{n}":l.split()[0] for n,l in enumerate(lanes,1)}); assert o.label,o.toast
+    if ground:
+        o=hand.act(st,"grounds",page,action="apply",**L,**{f"ground{n}":ground for n in range(1,len(lanes)+1)}); assert o.label,o.toast
+    return st
+def tl(plans,ground=None,color=True):
+    st=LodestarState(); o=hand.upload(st,"t.xml",xml(plans)); assert o.label,o.toast
+    o=hand.act(st,"mapping",**M); assert o.status!="warn",o.toast
+    if color: paint(st,"timeline",list(dict.fromkeys(p[0] for p in plans)),ground)
+    return st
+def cmp(a,b,ground=None):
+    st=LodestarState()
+    for s,p in (("prior",a),("current",b)):
+        o=hand.upload(st,"t.xml",xml(p),"compare",slot=s); assert o.label,o.toast
+        o=hand.act(st,"mapping","compare",slot=s,**M); assert o.status!="warn",o.toast
+    return paint(st,"compare",list(dict.fromkeys(p[0] for p in b)),ground)
+R={("timeline","pptx"):pp.render_onepager_deck_pptx,("compare","pptx"):pp.render_onepager_compare_deck_pptx,("timeline","pdf"):pdf_mod.render_onepager_deck_pdf,("compare","pdf"):pdf_mod.render_onepager_compare_deck_pdf}
+def files(st,page,stem,png=True,dpi=150):
+    deck=kit.deck_of(st,page); out=[]
+    for k in("pptx","pdf"):
+        d=R[page,k](deck,marking="CUI TEST",source="t.xml"); f=f"out/{stem}.{k}"; open(f,"wb").write(d)
+    subprocess.run(["soffice","--headless","--convert-to","pdf:impress_pdf_Export","--outdir","out/lo",f"out/{stem}.pptx"],check=True,capture_output=True)
+    if png:
+        subprocess.run(["pdftoppm","-r",str(dpi),"-png",f"out/lo/{stem}.pdf",f"out/{stem}-pptx"],check=True)
+        subprocess.run(["pdftoppm","-r",str(dpi),"-png",f"out/{stem}.pdf",f"out/{stem}-pdf"],check=True)
+    return deck

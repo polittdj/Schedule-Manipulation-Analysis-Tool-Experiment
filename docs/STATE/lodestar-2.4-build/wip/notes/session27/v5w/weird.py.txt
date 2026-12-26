@@ -1,0 +1,30 @@
+from judge import *
+from playwright.sync_api import sync_playwright
+import sys
+A200=("Verification of the flight software and the ground software and the simulators with every report of every board and all actions closed and all waivers signed and all lessons written down for the next ones")
+N=[("Tiny",300,3,50,1,None),("Tiny full",310,2,100,"full",None),("Reach 58% of 58%",60,420,58,150,None),("58%",0,500,58,60,None),
+ ("Écran à côté, Prüfstände für Ångström",20,500,33,110,None),("設計審査の準備と実施",20,500,33,70,None),("مراجعة التصميم النهائي",20,500,33,70,None),
+ ("Split ends under its name here",20,560,41,95,(100,60)),("Split many",40,600,71,300,(30,40)),("Both dates inside to the very end",0,725,62,690,None),("Complete, both inside",0,725,100,"full",None),
+ (A200,10,700,44,200,None),("Zero done",30,300,0,0,None),("One percent",30,300,1,1,None),("Ninety-nine",30,300,99,299,None),("Summary here",90,360,35,None,None)]
+def plans(lanes,shift=0): return [(l,n,f+shift,d,p,s,sp) for l in lanes for n,f,d,p,s,sp in N]
+def run(b,st,page,stem,views=("bright","dark","contrast","console"),w=3200,dpi=300,show=8):
+    d=kit.deck_of(st,page); print(stem,"pages",len(d.pages),"pt",[q.label_pt for q in d.pages])
+    for nm,f in (("pdf",three_pdf),("pptx",three_pptx)):
+        for pn,t in enumerate(f(d,page,f"{stem}{nm}",dpi)):
+            n,bad=judge(*t); print(" ",nm,pn,"glyphs",n,"bad",len(bad),bad[:show])
+    for v in views:
+        with tb.served(b,st,page,view=v) as (pg,L):
+            big(pg,w)
+            for i,l in enumerate(L):
+                if i: pg.evaluate("L=>LSSlide.paint(document.getElementById('lsSlide'),L,{})",l); pg.wait_for_timeout(100)
+                t=shots(pg); Image.fromarray(t[0].astype("uint8")).save(f"out/{stem}-{v}-{i}.png")
+                n,bad=judge(*t); print(" ",v,i,"glyphs",n,"bad",len(bad),bad[:show])
+    return d
+if __name__=="__main__":
+  with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    a=sys.argv[1]
+    if a=="tl": 
+        for i,ls in enumerate((("Orange","Blue"),("Gold","Purple"),("Teal","Green"))): run(b,tl(plans(ls),(None,"White","Grey")[i]),"timeline",f"w{i}",("bright","console") if i else ("bright","dark","contrast","console"))
+    if a=="cmp":
+        for i,ls in enumerate((("Orange","Blue"),("Gold","Purple"))): run(b,cmp(plans(ls),plans(ls,21)),"compare",f"wc{i}",("bright","console"))

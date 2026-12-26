@@ -1,0 +1,29 @@
+from weird import *
+import dataclasses
+from schedule_forensics.reports import onepager_compare as oc
+names=["Integration of the flight hardware","Assembly","Test of all the parts in the chamber"]
+def P(sh): 
+    out=[]
+    for li,l in enumerate(("Orange","Gold","Teal","Blue")):
+        for k in range(7): out.append((l,names[k%3],20+sh,600,20+k,40+k*28+li*5,None))
+    return out
+st=cmp(P(0),P(30)); deck=kit.deck_of(st,"compare")
+# the layout with a slack and a delta run on every inside label (as a target task would add)
+def dress(q):
+    its=[dataclasses.replace(p,slack="DS 4.00 d (was 2.00, +2.00)",delta="+30 cal d",label_w=p.label_w+150) if p.inside else p for p in q.items]
+    return dataclasses.replace(q,items=type(q.items)(its))
+d2=dataclasses.replace(deck,pages=type(deck.pages)(dress(q) for q in deck.pages))
+for nm,f in (("pdf",three_pdf),("pptx",three_pptx)):
+    for i,t in enumerate(f(d2,"compare","sk"+nm,300)): n,bad=judge(*t); print(nm,i,n,len(bad),bad[:8])
+from schedule_forensics.web import lodestar_actions
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for v in ("bright","dark","contrast","console"):
+        with tb.served(b,st,"compare",view=v) as (pg,L):
+            big(pg)
+            for i,l in enumerate(L):
+                for p in l["items"]:
+                    if p["inside"]: p.update(slack="DS 4.00 d (was 2.00, +2.00)",delta="+30 cal d",label_w=p["label_w"]+150)
+                pg.evaluate("L=>LSSlide.paint(document.getElementById('lsSlide'),L,{})",l); pg.wait_for_timeout(100)
+                t=shots(pg); Image.fromarray(t[0].astype("uint8")).save(f"out/sk-{v}-{i}.png"); n,bad=judge(*t); bad=[q for q in bad if q[0]=="letter"]; print(v,i,n,len(bad),bad[:8])
+Image.open("out/sk-bright-0.png").crop((380,240,1900,760)).save("out/c1.png"); Image.open("out/x/skpptxA-1.png").crop((450,300,2350,950)).save("out/c2.png")

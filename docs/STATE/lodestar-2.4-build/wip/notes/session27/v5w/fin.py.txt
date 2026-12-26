@@ -1,0 +1,10 @@
+from weird import *
+# the finished part ends under a FINISH date set inside the bar, in every step of its length
+P=[]
+for li,l in enumerate(("Gold","Blue","Teal","Orange")):
+    for k in range(7): P.append((l,"Up to the edge",0,725,97,694+k*4+li,None))
+st=tl(P); assert hand.act(st,"window",start="2025-01-06",end="2026-12-31").label
+d=kit.deck_of(st,"timeline"); print({(p.start_inside,p.finish_inside) for q in d.pages for p in q.items}, sum(p.finish_inside and p.finish_x-p.finish_w<(p.progress_x or 0)<p.finish_x for q in d.pages for p in q.items))
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium'); run(b,st,"timeline","fin",("bright","dark"),3200,300,10)
+Image.open("out/x/finpptxA-1.png").crop((3300,250,4000,1000)).save("out/c1.png")

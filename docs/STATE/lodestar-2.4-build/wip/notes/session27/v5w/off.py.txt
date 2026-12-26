@@ -1,0 +1,5 @@
+from judge import *
+import percent_kit as pk, look_kit as lk, hashlib, copy
+for n,(mk,page) in {**{n:(pk.DECKS[n].make,pk.DECKS[n].page) for n in pk.DECKS},**{n:(lk.MAKERS[n][0],n.rsplit(" ",1)[1]) for n in lk.MAKERS}}.items():
+    st=mk(); assert hand.act(st,"percent",page,percent="off").label; d=kit.deck_of(st,page)
+    z=zipfile.ZipFile(io.BytesIO(R[page,"pptx"](d,marking="C",source="t"))); print(n,hashlib.md5(b"".join(z.read(q) for q in sorted(z.namelist()))).hexdigest(),hashlib.md5(R[page,"pdf"](d,marking="C",source="t")).hexdigest())

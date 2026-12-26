@@ -25,3 +25,13 @@
 - **R-A196-6** The bar has three grounds: finished part, end mark, bar. Each letter takes the ink that leaves most of it readable; the page cuts exactly at both edges.
 - **The proof on 02cb4d6** (the prover's instrument, 37 planted faults named): 1,267 cases, 113,365 layout keys, 177,693 painted elements, every record and Excel cell EQUAL to d97671d. What differs: the colours, tags and legend key of R-A196-4, and one meant sentence of the page's help. One alarm was the instrument's own (it read the number in an unpainted copy; mended by the lead).
 - Builder 6 (a7541ec) merged as 05ef4ca: four witnesses, a truer sentence at the red line, and with scripting off the page says that an exported file still holds the numbers.
+
+## Verifier 5, blind, on 3e8ff90 (VERIFY-A196-opus5.json): PASS, nothing holds the merge
+- Read by pixels: one finished colour and one mark in 36 of 36 places; 143 layouts of 74 decks equal; 572 marking strips byte-equal; with the % hidden the PowerPoint's parts and the PDF are byte-equal to d97671d's. 52 mutants, 4 alive that matter.
+- The lead's instrument, mended, on 02cb4d6: **EQUAL** (the page help's one new sentence allowed by name).
+- **R-A196-7** The end mark is never more than half of the finished run it closes: on a very short finished part it hid all of it, and a bar seemed to start a day late. Not called a blocker by the verifier; the lead fixes it, because it is a false start on a slide.
+- **R-A196-8** After a name written right to left, the number's run stands between two left-to-right marks in the PowerPoint: it was torn into two white boxes.
+- Two guards had holes (the PDF tag's height and place; a finish date over the end of the finished part): closed with it.
+- Fixer 5 (3254301, e204a20): R-A196-6 in the exports; swept in tenths of a letter through names and dates in ten colours: 1,344 to 1,376 wrong letters of about 4,000 in each file before, none after; 42 of 42 mutants red.
+- **R-A196-9** (Fixer 5's question) The dark ink counts on the bar only where it is the bar's own ink: as R-A196-6 was written, a lone dark letter stood among white ones in Green, Steel and Brown. All seven white-ink colours now choose alike. What stays: a wide letter on the mark loses up to the mark's width (as in 2.9.0, in every colour); said in the README.
+- CI on 3e8ff90: beside the installer test, two reds in the browser job: the census of ids did not know builder 6's new line. Named with the next fix.
