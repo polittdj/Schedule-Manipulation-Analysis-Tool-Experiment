@@ -1,0 +1,11 @@
+from judge import *
+import percent_kit as pk
+import inspect
+print(inspect.getsource(kit.deck_of))
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    st=pk.DECKS["the Hard File"].make(); print("deck",[len(q.items) for q in kit.deck_of(st,"timeline").pages])
+    with tb.served(b,st,"timeline") as (pg,L): print("page",[len(l["items"]) for l in L]); print(len(kit.deck_of(st,"timeline").pages)); 
+    for f in ("pptx",):
+        pass

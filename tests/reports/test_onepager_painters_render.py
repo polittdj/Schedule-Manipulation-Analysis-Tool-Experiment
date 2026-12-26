@@ -70,6 +70,7 @@ from reports import deck_population as dpop
 from reports import page_space_oracle as oracle
 from reports import page_space_painters as painters
 from reports import page_space_population as pop
+from reports import percent_look as look
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports import pdf as pdf_mod
@@ -946,13 +947,15 @@ def test_the_pair_is_what_this_module_says(flagged: bool) -> None:
 def _pptx_named(data: bytes) -> list[tuple[int, int, int]]:
     """Per slide of the PowerPoint: ``(driving-slack runs, finished parts, marks)`` read from
     the SHAPES — a label's text that holds a run, the shapes named ``Done part: …`` and
-    ``Done mark: …`` (a complete item's CHECK is ``Done: …``: another name, not counted)."""
+    ``Done mark: …`` (a complete item's CHECK is ``Done: …``: another name, not counted).
+    lead note: a mark is a line drawn or one left out because a letter would stand on it, which
+    ``percent_look`` works out (R-A196-10); WAS each one drawn."""
     out = []
-    for slide in dx._slides(data):
+    for slide, gone in zip(dx._slides(data), look.left_out(data, "pptx"), strict=True):
         shapes = dx._shapes(slide)
         runs = sum(1 for name, _d, text in shapes if name.startswith("Label: ") and " DS " in text)
         spans = sum(1 for name, _d, _t in shapes if name.startswith("Done part: "))
-        marks = sum(1 for name, _d, _t in shapes if name.startswith("Done mark: "))
+        marks = sum(1 for name, _d, _t in shapes if name.startswith("Done mark: ")) + len(gone)
         out.append((runs, spans, marks))
     return out
 
@@ -961,10 +964,10 @@ def _pdf_named(data: bytes) -> list[tuple[int, int, int]]:
     """Per page of the PDF, the same three counts from its named blocks (``% Label: …`` whose
     text holds a run, ``% Done part: …``, ``% Done mark: …``)."""
     out = []
-    for blocks in dx._pdf_pages(data):
+    for blocks, gone in zip(dx._pdf_pages(data), look.left_out(data, "pdf"), strict=True):
         runs = sum(1 for name, text in blocks if name.startswith("Label: ") and " DS " in text)
         spans = sum(1 for name, _t in blocks if name.startswith("Done part: "))
-        marks = sum(1 for name, _t in blocks if name.startswith("Done mark: "))
+        marks = sum(1 for name, _t in blocks if name.startswith("Done mark: ")) + len(gone)
         out.append((runs, spans, marks))
     return out
 

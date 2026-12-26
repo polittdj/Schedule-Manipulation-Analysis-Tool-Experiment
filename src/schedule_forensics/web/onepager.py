@@ -64,6 +64,7 @@ from schedule_forensics.reports.onepager_links import (
     gone_reason,
 )
 from schedule_forensics.reports.onepager_risks import OnePagerRisk, impact_label
+from schedule_forensics.reports.onepager_tiers import months_said
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.web.htmlkit import _e, _panel_head, _shell_tools, _utility_takeaway
 from schedule_forensics.web.onepager_common import (
@@ -77,6 +78,7 @@ from schedule_forensics.web.onepager_common import (
     snapshot,
     timeline_doc,
     timeline_source,
+    with_rows,
 )
 from schedule_forensics.web.onepager_common import OnePagerSession as SessionState
 
@@ -251,7 +253,8 @@ def onepager_layout(
     when they differ. Laid out once per state (ADR-0540, :func:`cached_layout`): the key is the
     whole list, the window, the title, both dates and every field of the links — read from ONE
     snapshot of the session, the same snapshot the layout reads (:func:`snapshot`), so a POST
-    landing while the slide is laid out can never leave its state's slide under this key."""
+    landing while the slide is laid out can never leave its state's slide under this key. The
+    chosen timeline rows are no part of it: they are laid over the slide (:func:`with_rows`)."""
     snap = snapshot(st)
     made = today if prepared is None else prepared
     key = (
@@ -266,8 +269,10 @@ def onepager_layout(
         snap.onepager_lane_grounds,
         snap.onepager_manual,
         snap.onepager_manual_mark,
+        snap.onepager_percent,
     )
-    return cached_layout(st, "onepager", key, lambda: _onepager_layout(snap, today, made))
+    usual = cached_layout(st, "onepager", key, lambda: _onepager_layout(snap, today, made))
+    return with_rows(st, "onepager", usual, snap.onepager_timescale)
 
 
 def _onepager_layout(
@@ -292,6 +297,7 @@ def _onepager_layout(
         lane_colours=lane_choices(st),
         lane_grounds=ground_choices(st),
         hand_mark=hand_mark(st),
+        show_percent=st.onepager_percent,
     )
     return build_layout(
         doc.items,
@@ -310,6 +316,7 @@ def _onepager_layout(
         lane_colours=lane_choices(st),
         lane_grounds=ground_choices(st),
         hand_mark=hand_mark(st),
+        show_percent=st.onepager_percent,
     )
 
 
@@ -339,8 +346,10 @@ def _cached_deck(st: SessionState, today: dt.date, prepared: dt.date | None = No
         snap.onepager_lane_grounds,
         snap.onepager_manual,
         snap.onepager_manual_mark,
+        snap.onepager_percent,
     )
-    return cached_layout(st, "onepager-deck", key, lambda: _onepager_deck(snap, today, made))
+    usual = cached_layout(st, "onepager-deck", key, lambda: _onepager_deck(snap, today, made))
+    return with_rows(st, "onepager-deck", usual, snap.onepager_timescale)
 
 
 def _deck_inputs(
@@ -372,6 +381,7 @@ def _deck_inputs(
         "lane_colours": lane_choices(st),
         "lane_grounds": ground_choices(st),
         "hand_mark": hand_mark(st),
+        "show_percent": st.onepager_percent,
     }
 
 
@@ -379,7 +389,9 @@ def _onepager_deck(
     st: SessionState, today: dt.date, prepared: dt.date | None = None
 ) -> Deck | None:
     args = _deck_inputs(st, today, prepared)
-    return None if args is None else build_deck(**args)
+    if args is None:
+        return None
+    return build_deck(**args)
 
 
 def _deck_trial(
@@ -816,6 +828,9 @@ def slide_sentences(
     span = (
         f"the date window {window_text(win)}"
         if win is not None
+        # with timeline rows of the analyst's own the slide may show no calendar year: its months
+        else months_said(lay)
+        if lay.tiers
         else f"{lay.years[0].label} to {lay.years[-1].label}"
     )
     head = (

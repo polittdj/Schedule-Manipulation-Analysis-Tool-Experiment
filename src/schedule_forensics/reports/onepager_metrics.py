@@ -61,15 +61,28 @@ WHAT IT DOES NOT KNOW (UNVERIFIED — say so wherever a width is load-bearing)
     and no table can bound that. Measured in this build container only: in the sans stack the
     arrows U+2190 / U+2192 are 0.954 em (under the charge) but U+25B2 is 1.011 and an emoji
     1.248 (over it); in the mono stack the arrows are 0.602 em, a CJK glyph 1.0 — against the
-    flat 0.6 charged. Calibri (the .pptx and the Polaris² pages) has no table here. The plan
-    attack's own measurement, not repeated for this module: its metric twin set bold averaged
-    0.474 em a character over twenty swimlane names against 0.531 for IBM Plex Sans 600, but
-    ran wider on one of them (0.816 against 0.812) — evidence that it is usually the narrower
-    face, not a bound.
+    flat 0.6 charged. Calibri (the .pptx and the Polaris² pages) has no table a
+    LAYOUT reads. The plan attack's own measurement, not repeated for this module: its metric twin
+    set bold averaged 0.474 em a character over twenty swimlane names against 0.531 for IBM Plex
+    Sans 600, but ran wider on one of them (0.816 against 0.812) — evidence that it is usually the
+    narrower face, not a bound.
+
+CALIBRI BOLD (LODESTAR 2.10): WHERE A LETTER STANDS, not how much to reserve
+    PowerPoint sets a text inside a bar in Calibri Bold, and each of its letters takes the ink
+    that the ground under it leaves readable, so its writer asks where they stand
+    (:func:`calibri_bold_edges`) and what of each cell is the letter (:func:`side_air`). The
+    advances and the kerning pairs are Carlito Bold's (Debian's ``fonts-crosextra-carlito``, 2048
+    units an em, read through Pillow 13's HarfBuzz on 2026-12-26): it is made to Calibri's
+    advances. LibreOffice kerns these runs and sets pairs like "ft" and "tt" as one glyph, which
+    is narrower (measured; the pairs' table holds both). UNVERIFIED: whether PowerPoint does, and
+    Calibri's own pairs; so an edge is known at two ends, kerned and not kerned. The air at each
+    letter's sides is read from the outlines of the same file, and for the PDF from Liberation
+    Sans Bold's, which is made to Helvetica Bold's advances.
 """
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Iterable
 
 #: The faces :func:`text_width` answers for. The first three are the committed tables.
@@ -232,6 +245,168 @@ _WIDEN_DISPLAY_600: tuple[tuple[str, str, int], ...] = (
 )
 # fmt: on
 
+#: Calibri Bold, by Carlito Bold (the module doc): each key's advance in :data:`KEYS`' order, and
+#: every pair its kerning moves, tightened (below 0) or widened.
+# fmt: off
+_CALIBRI_BOLD: tuple[int, ...] = (
+    226, 326, 438, 498, 507, 729, 705, 233, 312, 312, 498, 498, 258, 306, 267, 430,
+    507, 507, 507, 507, 507, 507, 507, 507, 507, 507, 276, 276, 498, 498, 498, 463,
+    898, 606, 561, 529, 630, 488, 459, 637, 631, 267, 331, 547, 423, 874, 659, 676,
+    532, 686, 563, 473, 495, 653, 591, 906, 551, 520, 478, 325, 430, 325, 498, 498,
+    300, 494, 537, 418, 537, 503, 316, 474, 537, 246, 255, 480, 246, 813, 537, 538,
+    537, 537, 355, 399, 347, 537, 473, 745, 459, 474, 397, 344, 475, 344, 498, 226,
+    268, 498, 905, 258, 258, 435, 435, 711, 498,
+)
+_KERN_CALIBRI_BOLD: tuple[tuple[str, str, int], ...] = (
+    ("\u2019\u201d", "A", -119), ("Y", ",", -116), ("Y", ".", -112), ("L", "'", -110),
+    ("P", ",.", -110), ("V", ".", -95), ("\u2019\u201d", ",", -95), ("L", "\u2018\u201c", -93),
+    ("T", ",", -93), (".", "Y\u2018\u201c", -90), ("\u2019\u201d", ".", -90), ("L", "Y", -88),
+    ("r", ".", -88), ("T", "c", -87), ("T", "eo", -86), ("W", ".", -86), ("F", ",", -85),
+    ("Y", "Ac", -85), ("\u2018\u201c", ".", -85), ("W", ",", -84), ("T", ".", -83),
+    ("\u2018\u201c", ",", -83), ("A", "Y", -82), ("A", "\u2018\u201c", -81), ("Y", "o", -81),
+    ("Y", "e", -80), ("\u2018\u201c", "A", -80), ("'", ".A", -79), (".A", "'", -79),
+    ("F", ".", -79), ("T", "A", -79), ("A", "T", -78), ("L", "V", -78), ("V", ",", -77),
+    ("T", "a", -76), ("Y", "g", -75), (".", "\u2019\u201d", -73), ("L", "T", -73), ("rw", ",", -73),
+    ("L", "\u2019\u201d", -72), ("T", "dgq", -72), (",", "\u2018\u201c", -71), ("-", "T", -71),
+    ("Y", "dq", -71), ("v", ".", -71), ("\u2019\u201d", "co", -71), ("Y", ":", -69),
+    (".", "T", -68), ("P", "A", -68), ("T", "-", -68), ("Y", "a", -68), (".", "V", -66),
+    ("T", "s", -66), ("Y", "/;", -66), ("\u2019\u201d", "deq", -66), ("'L", "-", -63),
+    ("-", "'", -63), ("Y", "s", -62), ("\u2019\u201d", "a", -62), (",", "Y", -61), ("y", ",.", -61),
+    ("\u2019\u201d", "g", -61), ("P", "J", -60), (",", "\u2019\u201d", -59), ("T", "/", -59),
+    ("v", ",", -59), ("w", ".", -58), ("F", "A", -57), ("L", "W", -56), ("Y", "J", -56),
+    ("\u2019\u201d", "Js", -56), ("C", "-", -55), ("V", "a", -55), ("Y", "z", -55), ("W", ";", -54),
+    ("Y", "-", -54), ("f", ".", -54), ("F", "J", -53), ("V", "Ac", -53), ("T", "z", -52),
+    ("-", ".", -51), ("Ao", "V", -51), ("T", "mnpru", -51), ("V", "e", -51), (",", "TV", -49),
+    ("V", "g", -49), ("Y", "mnpru", -49), ("f", ",", -49), (",.", "W", -47), ("-", "V", -47),
+    ("V", "/", -47), ("W", "A", -47), ("A", "\u2019\u201d", -46), ("V", "o", -46), ("V", "dq", -45),
+    ("/", "A", -44), ("K", "OQ", -44), ("K", "v", -43), ("-", "Y", -42), ("K", "w", -42),
+    ("P", "/", -42), ("T", ":;", -42), ("V", "-;s", -42), ("W", "J", -42), ("Y", "x", -42),
+    ("\u2018\u201c", "Jc", -42), ("A", "?", -41), ("L", "y", -41), ("'", "o", -40), (".", "-", -40),
+    ("K", "y", -40), ("o", "'", -40), ("v", "A", -40), ("A", "W", -39), ("K", "G", -39),
+    ("V", "J", -39), ("W", "o", -39), ("Y", "CG", -39), ("\u2018\u201c", "deq", -39),
+    ("L", "v", -38), ("V", "z", -38), ("W", "c", -38), ("Y", "OQ", -38), ("K", "C", -37),
+    ("T", "x", -37), ("X", "G", -37), ("Y", "y", -37), ("T", "J", -36), ("W", "ae", -36),
+    ("X", "v", -36), ("L", "w", -35), (".", "vy", -34), ("B", "Y", -34), ("O", "X", -34),
+    ("X", "COQ", -34), ("Y", "v", -34), ("k", "-", -34), ("\u2018\u201c", "o", -34),
+    ("\u2019\u201d", "GOQ", -34), ("W", "dqs", -33), ("-", "A", -32), (".", "w", -32),
+    ("O", "Y", -32), ("V", "x", -32), ("Wx", "-", -32), ("X", "-wy", -32), ("Y", "f", -32),
+    ("n", "'", -32), ("\u2018\u201c", "g", -32), ("\u2019\u201d", "C", -32), ("A", "t", -31),
+    ("L", "\xb7", -31), ("T", "vy", -31), ("Y", "w", -31), ("A", "y", -30), ("Q", "Y", -29),
+    ("T", "w", -29), ("V", ":", -29), ("V", "mnpru", -28), ("W", "g", -28), ("k", "o", -28),
+    ("\u2018\u201c", "a", -28), ("'", "a", -27), ("-", "X", -27), ("/", "s", -27), ("D", "Y", -27),
+    ("E", "f", -27), ("F", "/a", -27), ("T", "GOQ", -27), ("U", "A", -27), ("V", "v", -27),
+    ("W", "mnpru", -27), ("k", "e", -27), ("E", "vy", -26), ("D", "X", -25), ("K", "t", -25),
+    (".Y", "t", -24), ("/", "Jace", -24), ("A", "v", -24), ("B", "X", -24), ("L", "U", -24),
+    ("t", "-", -24), ("x", "e", -24), ("D", "A", -23), ("F", "n", -23), ("R", "U", -23),
+    ("x", "co", -23), ("/", "go", -22), ("B", "T", -22), ("D", ",.", -22), ("J", "A", -22),
+    ("O", ",T", -22), ("P", "-X", -22), ("T", "C", -22), ("X", "dqt", -22), ("Y", "j", -22),
+    ("f", "-", -22), ("k", "cdq", -22), ("r", "a", -22), ("Z", "v", -21), (",", "\u2013", -20),
+    ("-", "Z", -20), (".", "f", -20), ("E", "-w", -20), ("K", "-c", -20), ("L", "?G", -20),
+    ("P", "a", -20), ("Q", "T", -20), ("V", "OQt", -20), ("f", "g", -20), ("o", "Wx", -20),
+    ("rv", "-", -20), ("\u2018\u201c", "s", -20), ("\u2019\u201d", "x", -20), ("L", "t", -19),
+    ("P", "c", -19), ("RS", "Y", -19), ("X", "eo", -19), ("Z", "w", -19), ("x", "dq", -19),
+    ("z", "deq", -19), ("Kf", "deq", -18), ("L", "OQ", -18), ("R", "o", -18), ("Wahmn", "y", -18),
+    ("bp", "x", -18), ("z", "c", -18), ("-", "x", -17), (".", "CG", -17), ("A", "U", -17),
+    ("BOQ", "V", -17), ("E", "OQeo", -17), ("K", "f", -17), ("V", "G", -17), ("X", "u", -17),
+    ("Z", "-Cy", -17), ("f", "c", -17), ("g", "a", -17), ("y", "-", -17), ("z", "o", -17),
+    ("\u2019\u201d", "mnpruz", -17), ("'", "O", -16), ("(", "Oo", -16), ("-", "W", -16),
+    ("KL", "o", -16), ("O", "')Z", -16), ("P", "eo", -16), ("U", "J", -16), ("V", "C", -16),
+    ("e", "x", -16), ("fx", "a", -16), ("o", ")", -16), (",", "t", -15), ("B", "W", -15),
+    ("D", "V", -15), ("E", "CGdqt", -15), ("FR", "e", -15), ("G", "Yy", -15), ("O", ".", -15),
+    ("Y", "Si", -15), ("Z", "GOQe", -15), ("ahmn", "\u2018\u201c", -15), ("f", "o", -15),
+    ("o", ",", -15), ("s\u2019\u201d", "y", -15), ("vy", "a", -15), ("w", "-", -15),
+    ("\u2018\u201c", "G", -15), ("A", "OQ", -14), ("D", "T", -14), ("L", "f", -14), ("O", "A", -14),
+    ("P", "Z", -14), ("SV", "y", -14), ("ahmns", "v", -14), ("r", "c", -14), ("Ez", "a", -13),
+    ("F", "S", -13), ("G", "v", -13), ("K", "Ua", -13), ("U", ".", -13), ("W", "C", -13),
+    ("Z", "o", -13), ("ty", "c", -13), (".\u2018\u201c", "OQ", -12), ("A", "-CG", -12),
+    ("B", ",x\u2018\u201c", -12), ("D", "JZ", -12), ("E", "Ac", -12), ("F", "Xcos", -12),
+    ("L", "C", -12), ("O", "W", -12), ("P", "dq", -12), ("R", "V", -12), ("S", "A", -12),
+    ("U", ",", -12), ("V", "f", -12), ("W", "GOQv", -12), ("bp", "z\u2018\u201c", -12),
+    ("k", "au", -12), ("r", "dgoqs", -12), ("t", "e", -12), ("v", "c", -12), ("G", "w", -11),
+    ("K", "Wmnpru", -11), ("P", "s", -11), ("R", "wy", -11), ("S", "v", -11), ("g", "deq", -11),
+    ("r", "e", -11), ("s", "tx", -11), ("t", "dq", -11), ("v", "g", -11), ("w", "a", -11),
+    ("y", "deoq", -11), ("-", "y", -10), ("B", "AZftvy", -10), ("D", "W", -10), ("E", "S", -10),
+    ("Fv", "dq", -10), ("G", "x", -10), ("J", ",X", -10), ("O", "J", -10), ("R", "OQST", -10),
+    ("S", "TV\u2018\u2019\u201c\u201d", -10), ("X", "S\u2019\u201d", -10), ("eo", "z", -10),
+    ("f", "sz", -10), ("g", "o", -10), ("s", "\u2018\u201c", -10), ("t", "ao", -10),
+    ("x", "u", -10), ("y", "g", -10), ("\u2019\u201d", "vw", -10), ("R", "v", -9), ("S", "Xw", -9),
+    ("ahmn", "tx", -9), ("e", "y", -9), ("v", "eoz", -9), ("w", "c", -9), ("z", "s", -9),
+    ("R", "G", -8), ("V", "S", -8), ("ahmnz", "w", -8), ("k", "s", -8), ("s", "f", -8),
+    ("w", "ego", -8), ("-", "fv", -7), (".", "U", -7), ("C", "GOQ", -7), ("F", "CGOQZ", -7),
+    ("J", ".", -7), ("K", "Ss", -7), ("O", "x\u2018\u201c", -7), ("QS", "W", -7), ("R", "CW", -7),
+    ("W", "X", -7), ("Z", "Acdq", -7), ("e", "ft\u2018\u201c", -7), ("g", "ct", -7), ("s", "z", -7),
+    ("w", "dq", -7), ("x", "s", -7), ("z", "vy", -7), ("D", "\u2018\u201c", -6), ("P", "Y", -6),
+    ("Z", "WY", -6), ("c", "a", -6), ("o", "y", -6), ("wy", "sz", -6), ("EY", "Z", -5),
+    ("G", "TV", -5), ("H", "\u2018\u201c", -5), ("O", "z", -5), ("P", "V", -5), ("TW", "S", -5),
+    ("Z", "as", -5), ("ahmn", "f", -5), ("bp", "fsvwy", -5), ("c", "o", -5), ("e", "vw", -5),
+    ("k", "t", -5), ("s", "w", -5), ("z", "fgu", -5), ("\u2019\u201d", "j", -5), ("G", "W", -4),
+    ("S", "-J", -4), ("bp", "t", -4), ("C", ",", -3), ("P", "T", -3), ("X", "g", -3),
+    ("o", "v", -3), ("v", "s", -3), ("o", "w", -2), ("Q", "X", 2), ("\u2019\u201d", "i", 2),
+    ("f", "w", 3), ("w", "ft", 3), ("V", "V", 4), ("q", "g", 4), ("r", "y", 4), ("(", "g", 5),
+    (".", "z", 5), ("C", "T", 5), ("DF", "\u2019\u201d", 5), ("R", ".", 5), ("f", "y", 5),
+    ("v", "t", 5), ("y", "fty", 5), ("QW", "\u2019\u201d", 6), ("rwy", "w", 6),
+    ("t", "\u2018\u201c", 6), (".", "A", 7), ("A", ".", 7), ("C", "J\u2018\u201c", 7),
+    ("O", "\u2019\u201d", 7), ("P", "fty", 7), ("v", "fvwy", 7), ("w", "vy", 7), ("y", "v", 7),
+    ("\u2018\u201c", "W", 7), ("g", "g", 8), (",", "X", 9), ("g", "\u2018\u201c", 9), ("r", "v", 9),
+    ("P", "\u2018\u201c", 10), ("Y", "\u2019\u201d", 10), ("f", "v", 10), ("\u2019\u201d", "Y", 10),
+    ("Q", "x", 11), ("+", "+", 12), (".", "g", 12), ("?ijz", "\u2019\u201d", 12), ("A", ",", 12),
+    ("FVWYZ", "?", 12), ("T", "T\u2018\u201c", 12), ("rvwy", "\u2018\u201c", 12),
+    ("\u2019\u201d", "T", 12), ("A", "J", 14), (",", "A", 15), ("Lg", ",", 15), ("Q", ")}", 15),
+    ("f", ")", 15), ("'", "VWY", 16), ("LQ", "J", 16), ("VWY", "'", 16), ("Z", "\u2019\u201d", 16),
+    (".", "J", 17), ("Q", "]", 17), ("f", "\u2018\u201c", 17), ("x", "\u2019\u201d", 17),
+    ("TV", "\u2019\u201d", 18), ("\u2018\u201c", "Y", 19), (",", "J", 22),
+    ("P", "\u2019\u201d", 22), ("\u2018\u201c", "V", 22), ("L", ".", 23), ("f", "'", 23),
+    ("(", "j", 24), ("Q", "g", 27), ("t", "\u2019\u201d", 27), ("Q", ";", 29), ("g", "/", 29),
+    ("vw", "\u2019\u201d", 29), ("C", "\u2019\u201d", 30), ("y", "\u2019\u201d", 32),
+    ("g", "\u2019\u201d", 34), ("r", "\u2019\u201d", 37), ("\u2018\u201c", "T", 37), ("Q", "j", 39),
+    ("f", "\u2019\u201d", 44), ("Q", ",", 46), ("Q", "/", 54),
+    # two letters set as one glyph
+    ("t", "t", -37), ("f", "f", -32), ("t", "f", -30), ("f", "t", -27), ("f", "j", -18),
+    ("f", "k", -9), ("f", "bhil", -8), ("t", "i", -7),
+)
+#: The air at the left and the right of each letter in its cell, by :data:`KEYS`: Carlito Bold's.
+_CALIBRI_BOLD_AIR: tuple[tuple[int, int], ...] = (
+    (0, 0), (88, 88), (63, 91), (8, 5), (48, 47), (25, 25), (31, -3), (63, 63), (61, 47), (47, 61),
+    (94, 95), (18, 19), (58, 55), (30, 30), (59, 59), (-9, -10), (21, 21), (67, 38), (34, 35),
+    (37, 28), (7, 15), (29, 51), (33, 22), (40, 26), (30, 30), (54, 21), (64, 63), (63, 63),
+    (40, 83), (39, 39), (83, 40), (48, 46), (91, 87), (2, 0), (58, 33), (21, 10), (57, 23),
+    (58, 34), (53, 24), (26, 42), (55, 55), (69, 69), (7, 47), (47, 2), (53, 17), (68, 68),
+    (60, 60), (23, 23), (56, 26), (28, -26), (58, 10), (19, 30), (9, 9), (55, 55), (0, 0), (4, 4),
+    (3, 3), (-7, -7), (17, 15), (72, 55), (-14, -2), (55, 72), (19, 19), (0, 0), (38, 34), (36, 52),
+    (61, 31), (27, 10), (31, 61), (31, 30), (10, 3), (23, 11), (61, 52), (44, 45), (-32, 48),
+    (52, 6), (61, 61), (62, 54), (61, 52), (30, 30), (60, 31), (31, 60), (54, 15), (25, 25),
+    (9, 15), (52, 61), (5, 5), (3, 3), (8, 8), (1, 5), (27, 26), (42, 63), (189, 189), (63, 42),
+    (20, 20), (0, 0), (41, 41), (72, 72), (87, 87), (68, 47), (63, 52), (68, 64), (63, 69),
+    (59, 59), (55, 56),
+)
+#: The same of Liberation Sans Bold, for Helvetica Bold (the PDF).
+_HELVETICA_BOLD_AIR: tuple[tuple[int, int], ...] = (
+    (0, 0), (94, 95), (66, 66), (17, 16), (13, 14), (25, 26), (44, 31), (53, 52), (50, 1), (1, 50),
+    (3, 1), (42, 41), (68, 67), (39, 40), (68, 69), (10, 10), (40, 41), (63, 28), (35, 40),
+    (23, 36), (15, 5), (31, 28), (37, 36), (43, 44), (32, 31), (35, 37), (96, 96), (95, 95),
+    (42, 41), (42, 41), (42, 41), (46, 58), (57, 58), (25, 26), (67, 45), (41, 27), (67, 42),
+    (67, 39), (67, 37), (41, 62), (67, 67), (67, 67), (15, 68), (67, 9), (67, 31), (67, 67),
+    (67, 67), (41, 42), (67, 34), (41, 42), (67, 21), (29, 39), (11, 11), (60, 61), (7, 7), (1, 1),
+    (9, 9), (17, 16), (30, 29), (56, 12), (10, 9), (12, 56), (22, 22), (-10, -9), (32, 52),
+    (29, -6), (66, 41), (39, 29), (41, 66), (39, 34), (17, -2), (41, 67), (70, 62), (70, 71),
+    (-16, 70), (70, -1), (70, 71), (66, 62), (66, 62), (39, 39), (66, 41), (41, 67), (66, 15),
+    (35, 41), (12, 12), (62, 66), (4, 4), (-3, -2), (7, 7), (8, 5), (40, 36), (16, 21), (76, 76),
+    (21, 15), (40, 38), (0, 0), (69, 124), (30, 31), (0, 0), (68, 68), (68, 68), (74, 74), (74, 74),
+    (110, 113), (42, 41),
+)
+# fmt: on
+
+#: The air at each side of a letter no table here knows, in 1/1000 em (R-A196-6).
+_UNKNOWN_AIR = (70, 70)
+#: Calibri Bold, for :func:`side_air` alone: no layout asks for its widths.
+CALIBRI_BOLD = "calibri-bold"
+_AIR = {
+    CALIBRI_BOLD: dict(zip(KEYS, _CALIBRI_BOLD_AIR, strict=True)),
+    HELVETICA_BOLD: dict(zip(KEYS, _HELVETICA_BOLD_AIR, strict=True)),
+}
+_CALIBRI = dict(zip(KEYS, _CALIBRI_BOLD, strict=True))
+_KERN_CALIBRI = {a + b: k for lefts, rights, k in _KERN_CALIBRI_BOLD for a in lefts for b in rights}
+
 _TABLES: dict[str, tuple[int, ...]] = {
     SANS_400: _SANS_400,
     SANS_600: _SANS_600,
@@ -302,3 +477,33 @@ def widest(text: str, pt: float, faces: Iterable[str], *, track: float = 0.0) ->
     """The largest :func:`text_width` over ``faces`` — what one layout reserves for a string
     that several painters set in different faces (the larger wins)."""
     return max(text_width(text, pt, face, track=track) for face in faces)
+
+
+def side_air(ch: str, face: str) -> tuple[float, float]:
+    """The air at the left and the right of ``ch`` in its cell, in em, in :data:`CALIBRI_BOLD` or
+    :data:`HELVETICA_BOLD`: what is left of the cell is the letter's ink. An accented letter has
+    its plain one's; one no table knows has 0.07 em a side."""
+    plain = unicodedata.normalize("NFD", ch.translate(_AS_SPACE))[0]
+    left, right = _AIR[face].get(plain, _UNKNOWN_AIR)
+    return left / UNITS_PER_EM, right / UNITS_PER_EM
+
+
+def calibri_bold_edges(text: str) -> list[tuple[float, float]] | None:
+    """Where the letters of ``text`` stand in Calibri Bold, in em from its start: for each letter
+    its left edge, then the text's end, each as ``(kerned, not kerned)``. An accented letter is as
+    wide as its plain one. ``None``: a character no table here knows, so nothing is known of what
+    follows it."""
+    keys = []
+    for ch in text.translate(_AS_SPACE):
+        split = unicodedata.normalize("NFD", ch)
+        plain = split[0]
+        if plain not in _CALIBRI or not all(map(unicodedata.combining, split[1:])):
+            return None
+        keys.append(plain)
+    kerned = plainly = 0
+    out = []
+    for i, key in enumerate(keys):
+        kerned += _KERN_CALIBRI.get(keys[i - 1] + key, 0) if i else 0
+        out.append((kerned / UNITS_PER_EM, plainly / UNITS_PER_EM))
+        kerned, plainly = kerned + _CALIBRI[key], plainly + _CALIBRI[key]
+    return [*out, (kerned / UNITS_PER_EM, plainly / UNITS_PER_EM)]

@@ -1,0 +1,5 @@
+#!/bin/bash
+# run.sh TREE PREFIX N : every shard of N, two at a time
+S=/tmp/claude-0/s/136670852619/scratchpad; cd $S/bytes
+seq 0 $(($3-1)) | xargs -P ${4:-2} -I{} sh -c "python bc-num.py $1 $2{}.json {} $3 >> $2log.txt 2>&1"
+echo done >> $2log.txt

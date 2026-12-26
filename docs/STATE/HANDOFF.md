@@ -1,46 +1,45 @@
-# Handoff — 2026-12-24 (LODESTAR 2.9.0 on PR #768: swimlanes in finish order like a waterfall, a line between swimlanes, MS Project's task splits drawn · ADR-0582 · v1.0.326)
+# Handoff — 2026-12-26 (LODESTAR 2.10.0 on PR #769: up to three timeline rows, calendar or fiscal years, the file's % complete in one look · ADR-0583 · v1.0.327)
 
-> **Next-session card (lead A194's choice; the operator left the order to the lead, 2026-12-22):** LODESTAR **2.10.0** = the three-tier timescale, with calendar or fiscal years and a format
-> for each tier → model **Opus 5.6**, effort **extra high**, **START IN PLAN MODE**, pictures before any code, Ultracode **on** for the build stage, **Fable 5.2** (effort high) as the
-> verifier while its week allows (ask the operator for its %). Then 2.11.0 (moving tasks by hand), then Part E (Marco), then Part F (the .exe).
-> The kickoff is `docs/STATE/lodestar-2.4-build/wip/notes/session25/NEXT-LEAD-PROMPT.md`. Close older lead sessions first.
+> **Next-session card (lead A196's choice; the operator left the order to the lead, 2026-12-22):** LODESTAR **2.11.0** = moving tasks by hand on the One-Pager, then "tidy up" → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE**, pictures before any code, Ultracode **on** for the build stage, **Fable 5.2** (effort high) as the last verifier while its week allows (ask the operator for its %). Then Part E (Marco), then Part F (the .exe).
+> The kickoff is `docs/STATE/lodestar-2.4-build/wip/notes/session27/NEXT-LEAD-PROMPT.md`. Close older lead sessions first.
 
-> Written by lead A194 on `claude/tender-fermi-5b8l4g` (PR #768); lead A193 built it. CI's result and the merge are read off the pull request, never off this file.
+> Written by lead A196 on `claude/amazing-archimedes-78n7r7` (PR #769); lead A195 built all but the last stage. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0582**. Version **1.0.326** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.9.0**
-(`python lodestar/LODESTAR.pyz --version`). `main` was `efa90cea` (#767) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0583**. Version **1.0.327** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.0**
+(`python lodestar/LODESTAR.pyz --version`). `main` was `bee6f306` (#768) when this was written. QC-1 / QC-2 / QC-3 bind every session.
 
-## What 2.9.0 did (ADR-0582 is the record)
+## What 2.10.0 did (ADR-0583 is the record)
 
-1. **Waterfall:** in a swimlane, tasks, milestones and risks run from the earliest finish to the latest, one a row; two a row only on a long list, and only for fewer slides or larger type.
-   A flagged summary stands directly above the first of its own tasks.
-2. **A line** between every two swimlanes: page, print, PowerPoint, PDF, Compare's CHANGE SUMMARY, and POLARIS²'s two One-Pager pages.
-3. **Task splits:** a task whose recorded work stopped is drawn in pieces joined by dots, the finished part shaded on the pieces; on Compare the PRIOR outline is in its own pieces, without dots.
-4. **Record format 8**, written only when a selected task has a split; 2.8.1 refuses it by name. `parents` and `unread` travel without a new number.
+1. **Timeline rows:** **Format ▸ Timescale…** gives up to three rows (years, half years, quarters, months, weeks, days), long or short, calendar years or October to September fiscal years. One Apply; each slide keeps its own.
+2. **% complete:** the file's own number after the name of every bar in progress, tasks and summaries; **Hide % complete** takes number and finished part off (the exported file still holds them).
+3. **One look:** the finished part has one colour in every swimlane, every letter and digit over its end stays whole, and the number is one small tag.
+4. **Record format 9**, written only for a slide with its own rows or a hidden % complete; 2.9.0 and 2.8.1 refuse it by name.
 
 ## How it was checked
 
-- QC-3: four readers and four plan attackers; 12 premises fell before the first edit, more after (ADR-0582 §4). Pictures came before any code.
-- **Lead:** 5,075 files and layouts of 1,015 deck cases identical to `efa90cea` with 2.8.1's rules put back, so nothing else moved.
-- Two blind Opus rounds (four defects, all fixed) and a re-verify; then two Fable 5.2 verifiers on the finished tree, sent to what the others had not checked: no defect in the program. Two guards had holes (the marking on the three new Excel sheets; stops drawn on a Timeline of several
-  schedules); both closed, tests only.
-- The operator: test 1, **PASS, 10 of 10** (2026-12-24), the version line seen in a screenshot. `src/` has changed by the version line alone since.
+- QC-3: six readers and four plan attackers before the first edit; pictures before code (ADR-0583 §4).
+- **Lead:** 1,174 cases of exports, record, layout and slides equal to 2.9.0 with no choice made (numbers off once they existed).
+- Five blind Opus verifiers; every PRODUCT finding of theirs is fixed.
+- The one look: 1,267 cases keep every layout key, record and Excel cell of the build before it.
+- Fable 5.2, last: two agents, both PASS (24,374 dates and 1,849 percents of 26 real .mpp files, 0 wrong). One finding, a digit of a date lost on the end line in the PowerPoint and the PDF, was mended and checked by Fable again.
+- The operator: test 1, every line passed, one wish (the one look); test 2: handed over on 2026-12-26; its result stands on PR #769.
 
 ## Open at this writing — read each off the PR, not here
 
-- CI on the close-out head; the squash-merge of #768 by the lead.
+- CI on the close-out head; the squash-merge of #769 by the lead, then `main`'s own run.
 - **GitHub's macOS runners** still starve at times ("not acquired by Runner", 0 steps ran). `check` needs that job; one re-run is the operator's standing OK.
 - **The operator's MS Project Task Path check** for ADR-0578's item 2: not received.
 
 ## NOT done — and where each is recorded
 
-- **2.10.0 and 2.11.0:** `session23/PART-G-ONEPAGER-REQUESTS.md`, verbatim. **Parts E and F** (Marco, the .exe): `session22/NEXT-LEAD-PROMPT.md`.
+- **2.11.0:** `session23/PART-G-ONEPAGER-REQUESTS.md`, item 4, verbatim. **Parts E and F** (Marco, the .exe): `session22/NEXT-LEAD-PROMPT.md`.
 - **Finish variance:** the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. A numbers build of its own.
-- **Backlog of 2.9.0 (ADR-0582 §9):** V3-1 with ruling R-A193-27, V3-5, V2-7, the drawing time of a very long list, finished pieces faint in the dark views.
-- **Older backlog:** a control character in the slide Title breaks the PowerPoint (as in 2.7); the one-block (24 h) calendar ruler (ADR-0578 §8); with scripting off, a refused choice's sentence
+- **Backlog of 2.10.0 (ADR-0583 §9):** V3-1, the demo's late preview, the Date window box's unsent dates, messages that go after 4.2 s, a lone surrogate to `/api/*`, a format 9 line written twice, three keyboard points.
+- **Older backlog:** V2-7 and the drawing time of a very long list (ADR-0582 §9); a control character in the slide Title breaks the PowerPoint; the one-block (24 h) calendar ruler (ADR-0578 §8); with scripting off, a refused choice's sentence
   lies under its pane (ADR-0581 §7.9).
-- **Old branches:** `claude/tender-fermi-5b8l4g` after the merge.
-- Everything in the archive's top three sections still stands, except what 2.9.0 did.
+- **Old branches:** `claude/amazing-archimedes-78n7r7` after the merge.
+- Everything in the archive's top three sections still stands, except what 2.10.0 did.
 
 ---
 

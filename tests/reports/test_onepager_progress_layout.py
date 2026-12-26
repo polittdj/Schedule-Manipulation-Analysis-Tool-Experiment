@@ -282,6 +282,8 @@ def test_added_2_5_is_the_four_new_fields_of_both_placed_items_after_2_4s() -> N
         names = [f.name for f in fields(cls)]
         # MOVED BY NAME (LODESTAR 2.9, R-A193-6): a split bar's four, and on Compare its ghost's
         # one, stand LAST now. lead note: 2.8's two (2.5's four on the compared row) were last
+        # lead note: 2.10's one (the % complete after a name) stands after them
+        assert names.pop() == op.ADDED_2_10_ITEMS[0] == "percent_label"
         added = [*op.ADDED_2_9_ITEMS, *(op.ADDED_2_9_GHOST if cls is oc.PlacedCompare else ())]
         assert names[-len(added) :] == added, cls
         names = names[: -len(added)]
@@ -1217,7 +1219,10 @@ def test_the_shading_legend_says_the_operators_words() -> None:
     for name, lay in (("timeline", timeline), ("compare", compare)):
         entries = [e.label for e in lay.legend if e.kind == "progress"]
         assert entries == [words], (name, entries)
-        assert not any("% complete" in e.label for e in lay.legend), name
+        # lead note: LODESTAR 2.10 has an entry of its own for the NUMBER after a name (R-A195-20):
+        # the SHADING's still may not say "% complete", and no other entry does
+        said = [(e.kind, e.label) for e in lay.legend if "% complete" in e.label]
+        assert said == [("percent", "The file's own % complete")], name
 
 
 def test_the_comparison_as_plain_data_carries_the_current_done_part() -> None:

@@ -1,0 +1,15 @@
+from tags import *
+from weird import *
+a=[("Orange","Old one",0,400,45,100,None),("Blue","Old two",0,300,45,100,None)]
+b_=a+[("Orange","Brand new work",200,100,45,40,None),("Orange","New short",500,10,50,5,None),("Blue","New at the far right end",660,60,50,30,None),("Gold","New alone",300,30,20,6,None),("Orange","Slipped to the end",600,20,30,6,None)]
+a=a+[("Orange","Slipped to the end",500,20,0,0,None)]
+import itertools
+b_=[x for x in b_]
+# same UIDs by position: keep a's order first
+A=[a[0],a[1],a[2]]; B=[a[0],a[1],b_[-1]]+b_[2:-1]
+st=cmp(A,B)
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    with tb.served(b,st,"compare") as (pg,L): chk("new",pg,L[0]); print([(p["name"],p.get("badge"),p["percent_label"]) for p in L[0]["items"]])
+    run(b,st,"compare","new",("bright",),3200,300)
+Image.open("out/new-bright-0.png").crop((380,200,3200,1650)).resize((1410,725)).save("out/c1.png"); Image.open("out/x/newpptxA-1.png").crop((450,250,4000,2050)).resize((1420,720)).save("out/c2.png")

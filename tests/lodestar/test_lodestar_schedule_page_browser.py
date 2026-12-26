@@ -796,10 +796,11 @@ def test_a_schedule_session_with_scripting_on_is_one_page_load(
 #: MOVED BY NAME again (LODESTAR 2.8, build 3, item 11): the live verbs gained ``colours`` (the
 #: swimlane colours), which stays live here too. And again (item 8): ``manual`` (the items added
 #: by hand), live here too — and (LODESTAR 2.8.1) ``push`` and ``grounds``.
+#: lead note: and (LODESTAR 2.10) ``timescale`` (the rows of a slide's timeline).
 _NO_SCHEDULE_VERBS = (
     "risks: 1, mapping: 1, target: 1, slack: 1, parts: 1, colours: 1, grounds: 1, manual: 1, "
-    "push: 1 };",
-    "risks: 1, parts: 1, colours: 1, grounds: 1, manual: 1, push: 1 };",
+    "push: 1, timescale: 1, percent: 1 };",
+    "risks: 1, parts: 1, colours: 1, grounds: 1, manual: 1, push: 1, timescale: 1, percent: 1 };",
 )
 
 

@@ -1,0 +1,31 @@
+from tags import *
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    st=lk.MAKERS["ten colours, timeline"][0]()
+    cur=lambda pg: pg.evaluate("()=>{const S=LSStudio.state();return S.layout}")
+    with tb.served(b,st,"timeline") as (pg,L):
+        S=lambda:pg.evaluate("()=>({pages:LSStudio.state().pages})")["pages"] or [cur(pg)]
+        def lay():
+            # the slide shown: match by label
+            seen=pg.evaluate("()=>[...document.querySelectorAll('#lsSlide .lss-item')].length"); 
+            t=pg.evaluate("()=>[...document.querySelectorAll('#lsSlide .lss-lane-name')].map(e=>e.textContent).join('|')")
+            for l in S():
+                if "|".join(x for ln in l["lanes"] for x in ln["lines"])==t: return l
+        chk("start",pg,lay())
+        for w in (700,1100,2600,1500): pg.set_viewport_size({"width":w,"height":950}); pg.wait_for_timeout(150); chk(f"viewport {w}",pg,lay())
+        pg.evaluate("document.documentElement.style.zoom='1.7'"); pg.wait_for_timeout(150); chk("css zoom",pg,lay()); pg.evaluate("document.documentElement.style.zoom=''")
+        def press(txt): 
+            pg.locator("summary:has-text('Format')").first.click(); pg.wait_for_timeout(100); pg.get_by_text(txt).locator("visible=true").first.click(); pg.wait_for_timeout(1200)
+        press("Hide % complete"); print("hidden", pg.locator("#lsSlide .lss-number, #lsSlide .lss-done-span, #lsSlide .lss-over").count(), [p.get("percent_label") for p in lay()["items"]][:3]); pg.locator("#lsSlide svg").screenshot(path="out/hidden.png")
+        pg.keyboard.press("Control+z"); pg.wait_for_timeout(1200); chk("undo",pg,lay())
+        press("Hide % complete"); press("Show % complete"); chk("hide+show",pg,lay())
+        pg.keyboard.press("Control+Shift+z"); pg.wait_for_timeout(500); 
+        pg.locator("body").click(position={"x":5,"y":400}); pg.keyboard.press("PageDown"); pg.wait_for_timeout(900); chk("next slide",pg,lay())
+        r=pg.locator("#lsScrubRange"); print("scrub",r.count())
+        if r.count():
+            r.evaluate("e=>{e.value=Math.round(+e.max/3);e.dispatchEvent(new Event('input',{bubbles:true}))}"); pg.wait_for_timeout(700)
+            x=pg.evaluate(JS,"#lsSlide svg"); print("scrubbing",len(x["nums"]),x["bad"])
+            r.evaluate("e=>{e.dispatchEvent(new Event('change',{bubbles:true}))}"); pg.wait_for_timeout(1200); chk("dragged date",pg,lay() or S()[0])
+        for v in ("dark","contrast","console","bright"):
+            pg.evaluate("v=>{const e=[...document.querySelectorAll('[data-ls-view],[data-view],[data-view-choice]')];}",v)
+        print(pg.evaluate("()=>[...document.querySelectorAll('button,select,a')].map(e=>e.outerHTML.slice(0,110)).filter(s=>/view|theme|full/i.test(s))")[:12])

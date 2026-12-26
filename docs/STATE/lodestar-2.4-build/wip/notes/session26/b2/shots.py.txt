@@ -1,0 +1,20 @@
+import sys,subprocess; sys.path[:0]=['tests/lodestar','tests']
+import timescale_kit as kit, test_lodestar_timescale_browser as tb, test_lodestar_timescale_exports as te
+from playwright.sync_api import sync_playwright
+from web.browser_chrome import chrome_kwargs
+O='/tmp/claude-0/s/136670852619/scratchpad/b2shots/'
+W={"operator's 18 tasks":'a',"the long list":'b',"operator's 18, three months by day":'c',"operator's pair":'d'}
+with sync_playwright() as p:
+    b=p.chromium.launch(**chrome_kwargs())
+    for n,k in W.items():
+        with tb._open(b,n) as (pg,L):
+            pg.set_viewport_size({'width':1600,'height':1000})
+            pg.evaluate("""()=>{const h=document.createElement('div');h.id='shot';h.style.cssText='position:fixed;left:0;top:0;width:1500px;height:844px;z-index:99999;background:var(--bg-panel)';document.body.appendChild(h);}""")
+            pg.evaluate("L=>{window.LSSlide.paint(document.getElementById('shot'),L,{})}",L[0]); pg.wait_for_timeout(400)
+            pg.locator('#shot').screenshot(path=O+k+'.png')
+            pg.evaluate("()=>{document.getElementById('shot').style.width='4500px';document.getElementById('shot').style.height='2532px'}"); pg.set_viewport_size({'width':4500,'height':700}); pg.wait_for_timeout(200)
+            pg.screenshot(path=O+k+'-strip.png',clip={'x':0,'y':190,'width':2250,'height':200})
+            pg.screenshot(path=O+k+'-strip2.png',clip={'x':2250,'y':190,'width':2250,'height':200})
+        open(O+k+'.pdf','wb').write(te._file(n,'pdf'))
+        subprocess.run(['pdftoppm','-r','115','-f','1','-l','1','-png','-singlefile',O+k+'.pdf',O+k+'-pdf'],check=True)
+    b.close()

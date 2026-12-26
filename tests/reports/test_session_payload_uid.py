@@ -158,7 +158,9 @@ def test_a_record_is_format_2_only_when_one_of_its_lists_carries_the_column() ->
     assert fmt(Session(), "timeline") == 1 and sp.FORMAT == 2
     # lead note: WAS ``(1, 2, 4, 5, 6, 7)``; since LODESTAR 2.9 a schedule's record whose tasks
     # say where work stopped is format 8 (PIECES_FORMAT), written only when one does
-    assert sp.FORMATS == (1, 2, 4, 5, 6, 7, 8)
+    # lead note: WAS ``(1, 2, 4, 5, 6, 7, 8)``; since LODESTAR 2.10 a slide whose timeline rows were
+    # chosen is format 9 (VIEW_FORMAT), written only when they were
+    assert sp.FORMATS == (1, 2, 4, 5, 6, 7, 8, 9)
 
 
 def test_the_record_of_a_list_with_the_column_holds_its_six_cells_as_read() -> None:
@@ -197,7 +199,8 @@ def test_this_program_reads_formats_1_2_and_4(fmt: int) -> None:
 # record that says 7 with no base is refused by its own sentence, see
 # ``test_lodestar_lane_grounds``), so the next number, 8, is tried here
 # lead note: LODESTAR 2.9 reads format 8 (``test_lodestar_record_pieces``): 9 is the next number
-@pytest.mark.parametrize("bad", [3, 0, "2", None, True, 2.5, 9])
+# lead note: LODESTAR 2.10 reads format 9 (``test_lodestar_timescale``): 10 is the next number
+@pytest.mark.parametrize("bad", [3, 0, "2", None, True, 2.5, 10])
 def test_any_other_format_is_refused_by_name(bad: object) -> None:
     """MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24 and the operator's ruling 9): the
     sentence was "this program reads formats 1 and 2"; it lists the three it reads now, and 3 —
@@ -208,8 +211,9 @@ def test_any_other_format_is_refused_by_name(bad: object) -> None:
     # MOVED BY NAME (LODESTAR 2.8, item 11): WAS ``reads formats 1, 2, 4 and 5``
     # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS ``… 1, 2, 4, 5 and 6``
     # lead note: LODESTAR 2.9 reads format 8: WAS ``… 4, 5, 6 and 7``
+    # lead note: LODESTAR 2.10 reads format 9: WAS ``… 5, 6, 7 and 8``
     with pytest.raises(
-        sp.PayloadError, match=r"this program reads formats 1, 2, 4, 5, 6, 7 and 8"
+        sp.PayloadError, match=r"this program reads formats 1, 2, 4, 5, 6, 7, 8 and 9"
     ) as err:
         sp.parse_payload(sp.payload_bytes(rec))
     assert f"the record is format {bad!r};" in str(err.value)
@@ -350,7 +354,8 @@ def test_an_excel_export_in_a_later_format_is_refused_by_name_and_the_slide_is_k
         # MOVED BY NAME again (LODESTAR 2.8, item 11): WAS "1, 2, 4 and 5." — format 6 is read too
         # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS "1, 2, 4, 5 and 6."
         # lead note: LODESTAR 2.9 reads format 8: WAS "4, 5, 6 and 7."
-        "1, 2, 4, 5, 6, 7 and 8."
+        # lead note: LODESTAR 2.10 reads format 9: WAS "5, 6, 7 and 8."
+        "1, 2, 4, 5, 6, 7, 8 and 9."
     )
     assert st.onepager is mine and len(st.onepager_links) == 2  # nothing was touched
     # formats 1 and 2 restore through the same door

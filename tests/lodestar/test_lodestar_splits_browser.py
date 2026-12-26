@@ -149,10 +149,11 @@ FAULTS: dict[str, tuple[str, str, set[str]]] = {
         "copy(id, [[p.x0, p.x1]], {",
         {"shading"},
     ),
-    "no mark": ("if (p.mark) copy(", "if (false) copy(", {"mark"}),
+    # lead note: the same two faults, in the script's new words (R-A196-7)
+    "no mark": ("if (mark.length) copy(", "if (false) copy(", {"mark"}),
     "a mark at the bar's end": (
-        'copy(id + "-m", [p.mark]',
-        'copy(id + "-m", [[p.x1 - 1, p.x1]]',
+        'copy(id + "-m", mark,',
+        'copy(id + "-m", [[p.x1 - 1, p.x1]],',
         {"mark"},
     ),
     "no legend symbol": ('} else if (e.kind === "split") {', "} else if (false) {", {"legend"}),
@@ -220,7 +221,9 @@ def test_the_hover_gives_every_pieces_own_dates(browser: Any) -> None:
         titles = {i["title"].split(" — ")[0]: i["title"] for i in raw["items"]}
         assert len(titles) == 5 and "worked" not in titles[sp.RULER]
         for uid in uids:
-            assert titles[f"T{uid}"].endswith(want[uid]), titles[f"T{uid}"]
+            # lead note: LODESTAR 2.10 says the file's % complete after them, and nothing more
+            number = f" · {layout._raw(LTF)[uid]['percent']}% complete in the file"
+            assert titles[f"T{uid}"].endswith(want[uid] + number), titles[f"T{uid}"]
         # a window hides two of the three pieces: the hover still says all of them
         split = layout._item("Pumps", layout.LONG)
         deck = op.build_deck(
@@ -252,20 +255,23 @@ def test_the_hover_gives_every_pieces_own_dates(browser: Any) -> None:
 
 
 @pytest.mark.parametrize("view", VIEWS)
-def test_the_dots_are_the_views_muted_ink_and_the_pieces_its_two_tones(
+def test_the_dots_are_the_views_muted_ink_and_the_pieces_its_hue_and_the_one_look(
     browser: Any, view: str
 ) -> None:
+    """lead note: RENAMED, WAS ``..._and_the_pieces_its_two_tones``: until LODESTAR 2.10 the
+    finished part was a tone of the bar's own colour (``--lane-1-done``). It is one colour in every
+    swimlane now (``--done-part``, R-A196-1), and that is what the finished pieces are held to."""
     with _served(browser, view=view) as page:
         _got, raw = _read(page, _json(exports._timeline(LTF, exports._batches(LTF)[1])))
         ink = {
             k: page.evaluate(_INK, f"var(--{k})")
-            for k in ("text-muted", "lane-1", "lane-1-done", "bg-panel", "text-secondary")
+            for k in ("text-muted", "lane-1", "done-part", "bg-panel", "text-secondary")
         }
     parts = [p for i in raw["items"] if i["title"].startswith("T") for p in i["parts"]]
     by = {
         k: {p[f] for p in parts if p["kind"] == k} for k, f in (("bar", "fill"), ("done", "fill"))
     }
-    assert by == {"bar": {ink["lane-1"]}, "done": {ink["lane-1-done"]}}
+    assert by == {"bar": {ink["lane-1"]}, "done": {ink["done-part"]}}
     stops = [p for p in parts if p["kind"] == "stop"]
     assert len(stops) == 7 and {p["stroke"] for p in stops} == {ink["text-muted"]}
     assert {p["dash"] for p in stops} == {"1px, 1.6px"}

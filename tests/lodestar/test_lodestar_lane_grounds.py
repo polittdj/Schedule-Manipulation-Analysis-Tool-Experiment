@@ -813,8 +813,9 @@ def _stripped_with(change: dict[str, Any]) -> bytes:
         # lead note: WAS 8, which LODESTAR 2.9 reads: the next number is 9 (a Title's own 8 is
         # ``test_lodestar_record_pieces``'s)
         (
-            {"format": 9},
-            "the record is format 9; this program reads formats 1, 2, 4, 5, 6, 7 and 8.",
+            # lead note: and WAS 9 until LODESTAR 2.10 read it: the next number is 10
+            {"format": 10},
+            "the record is format 10; this program reads formats 1, 2, 4, 5, 6, 7, 8 and 9.",
         ),
         ({"format": 6}, "the deck's Title names a format its settings are not in."),
         ({"backgrounds": [["Dallas", "Black"]]}, "the record names a swimlane background this"),
@@ -952,26 +953,26 @@ BENT: dict[str, tuple[dict[str, Any], tuple[str, ...], str]] = {
     "backgrounds-under-6": (
         {"format": 6},
         ("push",),
-        "the record is format 6 but carries swimlane backgrounds, which only formats 7 and 8 "
-        "carry",  # lead note: 8 too since LODESTAR 2.9
+        "the record is format 6 but carries swimlane backgrounds, which only formats 7, 8 "
+        "and 9 carry",  # lead note: 8 too since LODESTAR 2.9, 9 since 2.10
     ),
     "push-under-6": (
         {"format": 6},
         ("backgrounds",),
         "the record is format 6 but carries the “Pushed by / Why” switch, which only formats "
-        "7 and 8 carry",  # lead note: 8 too since LODESTAR 2.9
+        "7, 8 and 9 carry",  # lead note: 8 too since LODESTAR 2.9, 9 since 2.10
     ),
     "backgrounds-under-4": (
         {"format": 4},
         ("base", "colours", "push"),
-        "the record is format 4 but carries swimlane backgrounds, which only formats 7 and 8 "
-        "carry",  # lead note: 8 too since LODESTAR 2.9
+        "the record is format 4 but carries swimlane backgrounds, which only formats 7, 8 "
+        "and 9 carry",  # lead note: 8 too since LODESTAR 2.9, 9 since 2.10
     ),
     "push-under-4": (
         {"format": 4},
         ("base", "colours", "backgrounds"),
         "the record is format 4 but carries the “Pushed by / Why” switch, which only formats "
-        "7 and 8 carry",  # lead note: 8 too since LODESTAR 2.9
+        "7, 8 and 9 carry",  # lead note: 8 too since LODESTAR 2.9, 9 since 2.10
     ),
     "not-a-list": (
         {"backgrounds": {"1": "Grey"}},
@@ -1108,7 +1109,8 @@ def test_the_number_is_decided_by_the_keys_whatever_order_they_came_in() -> None
 
 
 def test_the_predicate_reads_a_number_only() -> None:
-    for got in (6, 7, 8):  # lead note: 8 too since LODESTAR 2.9; the next number is 9
+    # lead note: 8 too since LODESTAR 2.9, 9 since 2.10; the next number is 10
+    for got in (6, 7, 8, 9):
         assert sp.is_extended({"format": got})
-    for other in (1, 2, 4, 5, 9, True, None, "7", [7]):
+    for other in (1, 2, 4, 5, 10, True, None, "7", [7]):
         assert not sp.is_extended({"format": other}), other

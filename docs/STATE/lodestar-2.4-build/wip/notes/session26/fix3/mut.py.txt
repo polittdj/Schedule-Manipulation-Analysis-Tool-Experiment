@@ -1,0 +1,53 @@
+import os,re,subprocess,sys
+S='/tmp/claude-0/s/136670852619/scratchpad/f3'; C=S+'/c'; R='src/schedule_forensics/'
+T=R+'reports/onepager_tiers.py'; O=R+'reports/onepager.py'; B=R+'web/lodestar_studio.py'; SP=R+'reports/session_payload.py'; SJ=R+'web/static/lodestar_studio.js'; A=R+'web/lodestar_actions.py'
+TS=['tests/reports/test_onepager_timescale.py','edge or takes or begin_with or every_span or table']; TO=['tests/reports/test_timescale_oracle.py','']; LP=['tests/lodestar/test_lodestar_percent.py','']; BR=['tests/lodestar/test_lodestar_percent_browser.py','format_menu']
+M=[
+('years cut too',T,'_EDGE_UNITS = ("halves", "quarters", "months")','_EDGE_UNITS = ("years", "halves", "quarters", "months")',TS),
+('years yearless (V3)',T,'if unit != "years"]','if True]',TS),
+('years, both (single year at the line written shorter)',T,'if unit != "years"]','if True]',TS,('_EDGE_UNITS = ("halves",','_EDGE_UNITS = ("years", "halves",')),
+('single year at the line: its band alone mended short',T,'        for text in voice.yearless(days[n], unit, form):','        for text in voice.yearless(days[n], unit, form) or [voice.name(days[n], unit, "short")]:',TS),
+('single year cut, mended short',T,'        for text in voice.yearless(days[n], unit, form):','        for text in voice.yearless(days[n], unit, form) or [voice.name(days[n], unit, "short")]:',TS,('_EDGE_UNITS = ("halves",','_EDGE_UNITS = ("years", "halves",')),
+('halves not',T,'_EDGE_UNITS = ("halves", ','_EDGE_UNITS = (',TS),
+('quarters not',T,'"quarters", "months")\n\n','"months")\n\n',TS),
+('months not',T,'"quarters", "months")\n\n','"quarters")\n\n',TS),
+('weeks too',T,'"quarters", "months")\n\n','"quarters", "months", "weeks")\n\n',TS),
+('lower rows too',T,'elif why == "narrow" and voice.top and unit','elif why == "narrow" and unit',TS),
+('no neighbour asked',T,'    for n in sorted(beside):','    for n in sorted(short):',TS),
+('edge not mended',T,'if b.why in ("marker", "edge")]','if b.why in ("marker",)]',TS),
+('line not the reason',T,'            if why == "marker":  #','            if False:  #',TS),
+('line always the reason',T,'            if why == "marker":  #','            if True:  #',TS),
+('edge costs the form',T,'any(b.label for b in bands), not lost)','any(b.label for b in bands), not short)',TS),
+('edge not said',T,'    if edge:\n','    if False:\n',TS),
+('another said as one',T,'{more if line else first}','{first}',TS),
+('one and two swapped',T,'{_AT_THE_EDGE[not one]}','{_AT_THE_EDGE[one]}',TS),
+('under: line only',T,'    taken = [*line, *edge]\n','    taken = line\n',TS),
+('under: it for them',T,'them = "it" if len(taken) == 1 else "them"','them = "it"',TS),
+('under: them for it',T,'them = "it" if len(taken) == 1 else "them"','them = "them"',TS),
+('the first, small letter',T,"{'The' if out else 'the'} first has",'the first has',TS),
+('legend asks the list',O,'map(number_of, shown)','map(number_of, items)',LP),
+('compare notice asks the timeline',B,'hidden = not percent_on(st, model.page)','hidden = not percent_on(st, "timeline")',LP),
+('mixed pair all',SP,'if not shown and any(item and','if not shown and all(item and',LP),
+('percent no live verb',SJ,'timescale: 1, percent: 1 }','timescale: 1 }',BR),
+('toast: file not said',A,' An exported file still holds the numbers, so "\n    "that LODESTAR can show them again.','"\n    "',LP),
+]
+OR='tests/reports/timescale_oracle.py'
+M+=[
+('oracle: any whole one excused',OR,'if at is not None and not (_cut(p, unit) and c - a < w + 2 * AIR - SAME):','if False:',TO),
+('oracle: every cut one excused',OR,'if at is not None and not (_cut(p, unit) and c - a < w + 2 * AIR - SAME):','if at is not None and not _cut(p, unit):',TO),
+('oracle: no neighbour asked',OR,'        if not any(says[max(0, n - 1) : n + 2]):\n','        if False:\n',TO),
+]
+env={**os.environ,'PYTHONPATH':C+'/src','PYTHONDONTWRITEBYTECODE':'1'}
+sel=sys.argv[1:]
+for n,f,a,b,(t,k),*more in M:
+    if sel and not any(x in n for x in sel): continue
+    p=f'{C}/{f}'; s=open(p).read(); new=s
+    for x,y in ((a,b),*more):
+        if new.count(x)<1: print('ANCHOR',n,x[:60],flush=True); break
+        new=new.replace(x,y,1)
+    else:
+        open(p,'w').write(new)
+        try: r=subprocess.run([sys.executable,'-m','pytest',t,'-q','-x','-p','no:cacheprovider','--tb=line',*(['-k',k] if k else [])],cwd=C,env=env,capture_output=True,text=True)
+        finally: open(p,'w').write(s)
+        print('red  ' if r.returncode==1 else 'ALIVE' if r.returncode==0 else f'??{r.returncode}',n,'->',re.findall(r'^FAILED \S+?::(.*)',r.stdout,re.M)[:1],flush=True)
+print('END')

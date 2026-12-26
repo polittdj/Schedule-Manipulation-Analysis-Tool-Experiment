@@ -1,0 +1,15 @@
+#!/bin/bash
+# mkzip.sh COMMIT TESTNO DATE : the test zip of a commit, its version line changed and nothing else; prints the sums
+set -e; S=/tmp/claude-0/s/200256565992/scratchpad; R=/home/user/Schedule-Manipulation-Analysis-Tool-Experiment; T=$R/docs/STATE/lodestar-2.4-build/wip/notes/session27/test-build; mkdir -p $T
+C=$(git -C $R rev-parse --short=7 $1); rm -rf $S/tb/tree $S/tb/new; mkdir -p $S/tb/tree; git -C $R archive $1 src tools lodestar pyproject.toml | tar -x -C $S/tb/tree; cd $S/tb/tree
+sed -i "s/^VERSION = \"[^\"]*\"/VERSION = \"2.10.0 TEST$2 $3 $C\"/" src/schedule_forensics/web/lodestar_shell.py; PYTHONPATH=$PWD/src python tools/lodestar/build_lodestar.py | tail -1; python -I lodestar/LODESTAR.pyz --version
+cp -r $S/tb/old $S/tb/new; cp lodestar/LODESTAR.pyz lodestar/LODESTAR.bat $S/tb/new/; diff -rq $S/tb/new/mpxj $R/tools/mpxj
+OUT=$T/LODESTAR-2.10.0-test$2.zip DAY=$3 python - <<'P'
+import zipfile,os
+s='/tmp/claude-0/s/200256565992/scratchpad/tb/new'; r='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+old=zipfile.ZipFile(r+'/docs/STATE/lodestar-2.4-build/wip/notes/session24/test-build/LODESTAR-2.9.0-test1.zip'); z=zipfile.ZipFile(os.environ['OUT'],'w',zipfile.ZIP_DEFLATED); d=tuple(map(int,os.environ['DAY'].split('-')))+(0,0,0)
+for i in old.infolist():
+    n=zipfile.ZipInfo(i.filename,d); n.compress_type=zipfile.ZIP_DEFLATED; n.external_attr=i.external_attr; z.writestr(n,open(os.path.join(s,i.filename),'rb').read())
+z.close(); a=zipfile.ZipFile(r+'/lodestar/LODESTAR.pyz'); b=zipfile.ZipFile(s+'/LODESTAR.pyz'); print('members',len(a.namelist()),len(b.namelist()),'differ',[n for n in a.namelist() if a.read(n)!=b.read(n)])
+P
+cd $T; sha256sum LODESTAR-2.10.0-test$2.zip > SHA256-test$2.txt; (cd $S/tb/new && sha256sum LODESTAR.pyz) >> SHA256-test$2.txt; cat SHA256-test$2.txt

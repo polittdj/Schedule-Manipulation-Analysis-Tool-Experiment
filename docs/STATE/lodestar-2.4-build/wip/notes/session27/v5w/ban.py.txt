@@ -1,0 +1,14 @@
+from my import *
+from schedule_forensics.web import lodestar_studio as S
+import re,inspect
+P=[("Blue","Work",30,520,45,200,None)]
+st=tl(P); 
+def ms(t): print(t,"|",repr(st.onepager_msg),"|",repr(st.onepager_compare_msg))
+ms("start")
+o=hand.act(st,"percent",percent="off"); ms("off")
+o=hand.act(st,"percent",percent="on"); ms("on"); print(o.toast)
+o=hand.act(st,"percent",percent="off"); ms("off")
+o=hand.act(st,"title",title="New"); ms("title")
+o=hand.act(st,"swimlane-x"); 
+from schedule_forensics.web import lodestar_actions as la
+print(la.undo(st,st.history) if hasattr(la,"undo") else [n for n in dir(la) if "undo" in n.lower()]); ms("undo")

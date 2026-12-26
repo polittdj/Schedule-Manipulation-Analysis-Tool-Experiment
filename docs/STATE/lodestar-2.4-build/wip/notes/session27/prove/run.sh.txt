@@ -1,0 +1,14 @@
+#!/bin/bash
+# run.sh NEWTREE [PROCESSES, 2 when not said] [ALLOW: a regex of page-state cells whose words were meant to change]
+# DIFF=--no-rules before it: the comparison alone (OLD against a second run of OLD).
+# Takes a copy of NEWTREE/src, runs every case on it, compares with the OLD side in out/old and ends in one verdict: EQUAL (exit 0), NOT EQUAL (1), NOT RUN (2). The whole report: out/verdict.txt.
+cd "$(dirname "$(readlink -f "$0")")" || exit 2
+NEW=$(readlink -f "$1"); N=${2:-2}; ALLOW=${3:-}
+[ -d "$NEW/src/schedule_forensics" ] || { echo "VERDICT: NOT RUN: no src/schedule_forensics in $1"; exit 2; }
+[ "$(ls out/old/*.json.gz | wc -l)" = 1267 ] || { echo "VERDICT: NOT RUN: the OLD side is not whole"; exit 2; }
+rm -rf out/new new; mkdir -p out/new new; cp -r "$NEW/src" new/src; find new -name __pycache__ -prune -exec rm -rf {} +
+echo "NEW: $NEW at $(git -C "$NEW" rev-parse --short HEAD 2>/dev/null), src $(cd new && find src -type f | sort | xargs sha256sum | sha256sum | cut -c1-16)" | tee out/verdict.txt
+T=$SECONDS; for k in $(seq 0 $((N - 1))); do python3 leg.py new out/new $k $N > out/new-$k.log 2>&1 & done; wait
+for k in $(seq 0 $((N - 1))); do grep -q "^shard $k/$N of 1267 cases" out/new-$k.log || { tail -5 out/new-$k.log; echo "VERDICT: NOT RUN: shard $k stopped, see out/new-$k.log" | tee -a out/verdict.txt; exit 2; }; done
+python3 diff.py out/old out/new --procs $N $DIFF ${ALLOW:+--allow "$ALLOW"} >> out/verdict.txt 2>&1; R=$?
+echo "($((SECONDS - T)) seconds with $N process(es))" >> out/verdict.txt; sed -n '/^DIFFERS, AND MAY NOT/,$p;/^VERDICT/p' out/verdict.txt | awk '!/^VERDICT/ || !s[$0]++' | cut -c1-400; exit $R

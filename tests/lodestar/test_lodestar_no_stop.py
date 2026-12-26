@@ -35,9 +35,11 @@ IN_PROGRESS = {14: 60.0, 21: 40.0, 22: 30.0}
 #: TP1 drawn under a mapping every task of it answers: the WBS as the swimlane, Active as the flag.
 MAP = sr.FieldMapping(lane="std:WBS", include="std:Active")
 #: The page's words (default words, the operator's to change).
+#: lead note: 2.10 writes the % complete after the name, so "cannot tell how much of the bar is
+#: done" was no longer so; the end of the sentence says what the number is.
 NO_STOP_WORDS = (
     "bars are drawn without shading: each is in progress and the file records no Stop date for "
-    "it, so LODESTAR cannot tell how much of the bar is done."
+    "it, so there is no date to shade to. The number after each name is the file's own % complete."
 )
 
 
@@ -134,9 +136,11 @@ def test_the_timeline_page_names_the_three_bars_and_no_export_says_so() -> None:
 
 EVM1 = REPO / "tests" / "fixtures" / "golden" / "evm" / "EVM1.mspdi.xml"
 #: The page's words for a Stop the file DOES record, on or before the Start (verify F6).
+#: lead note: its end, as above (LODESTAR 2.10).
 STOP_NOT_AFTER_WORDS = (
     "bar is drawn without shading: it is in progress and the Stop date the file records for it "
-    "is not after its Start, so LODESTAR cannot tell how much of the bar is done."
+    "is not after its Start, so there is nothing to shade. The number after its name is the "
+    "file's own % complete."
 )
 
 

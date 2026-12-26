@@ -85,6 +85,14 @@ from schedule_forensics.reports.onepager_compare import (
 )
 from schedule_forensics.reports.onepager_links import LINK_NAMES, LINK_TYPES, MAX_LINKS, Link
 from schedule_forensics.reports.onepager_risks import PROB_NAMES, RiskDoc
+from schedule_forensics.reports.onepager_tiers import (
+    FISCAL_NAMED,
+    USUAL,
+    YEARS_RUN,
+    row_offers,
+    row_word,
+    timescale_notes,
+)
 from schedule_forensics.reports.schedule_push import NOT_HELD, NOT_SCHEDULES
 from schedule_forensics.reports.schedule_read import MAX_EXTRAS, MAX_SCHEDULE_BYTES, FieldMapping
 from schedule_forensics.reports.schedule_slack import (
@@ -157,6 +165,7 @@ from schedule_forensics.web.onepager_common import (
     hand_mark,
     lane_choices,
     page_status_date,
+    percent_on,
     status_words,
     timeline_doc,
     timeline_source,
@@ -239,7 +248,10 @@ SCHEDULE_HELP = (
     "Excel export (never to the slide, the PowerPoint or the PDF); the slide draws those tasks with the start and finish dates the schedule stores — a diamond for a "
     "task the file marks as a milestone, a check beside a task at 100 % complete; the part of "
     "a task's bar done through its Stop date is shaded, to whole days (the whole bar once the "
-    "task is complete; a summary's bar never is). A task is "
+    "task is complete; a summary's bar never is). A bar in progress, a summary's too, has the "
+    "file's own <b>% complete</b> after its name. Both look the same in every swimlane. The two "
+    "can differ: the shading ends at a date, and time in which the work stopped counts in it. “Hide % complete” in the Format menu takes "
+    "both off the slide. A task is "
     "known by its <b>Unique ID</b>, and Compare matches two schedules by it: a schedule has no "
     "header to set up. With a .mpp in both slots of Compare, set a target task to see each "
     "task's <b>driving slack</b>: how far it can slip before it pushes the target task to the "
@@ -431,6 +443,18 @@ STOPS_UNREAD_TITLE = "Work stops that could not be read"
 STOPS_UNREAD = "LODESTAR could not read where work stops on this bar."
 
 
+def _bar_keys(deck: Deck) -> set[str]:
+    """The keys of the items whose OWN shape stands on the slide. A Compare row whose CURRENT bar
+    the date window leaves off stands by its PRIOR outline alone (``x0`` is None): it is no "this
+    bar" (V3-5, LODESTAR 2.10.0)."""
+    return {
+        p.key
+        for lay in deck.pages
+        for p in lay.items
+        if p.kind == "item" and p.key and p.x0 is not None
+    }
+
+
 def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     """The bars the slide DRAWS without shading because LODESTAR could not read their work records
     or tell how much of them is done — PAGE ONLY, while the schedule is held
@@ -446,7 +470,7 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     doc = st.onepager_current if model.page == "compare" else st.onepager
     if doc is None or model.deck is None:
         return []
-    keys = {p.key for lay in model.deck.pages for p in lay.items if p.kind == "item" and p.key}
+    keys = _bar_keys(model.deck)
     if model.page != "compare" and holds_parts(st):
         # a Timeline of several schedules (item 9): each part's own bars, by its own keys, the
         # file's name before each Unique ID
@@ -465,14 +489,25 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         found = tuple(
             (uid, name, why, "", str(uid) in idle) for uid, name, why in unshaded_named(doc, keys)
         )
-    unread = [line[:4] for line in found if line[4]]  # at 0 %: only withheld records name one
-    named = [line[:4] for line in found if not line[4]]
+    # at 0 % only withheld records name a bar; and with the % complete hidden (LODESTAR 2.10) no
+    # bar is shaded, so a bar's missing shading is no news — where its work stops still is
+    hidden = not percent_on(st, model.page)
+    unread = [
+        line[:4]
+        for line in found
+        if line[4] or (hidden and line[2] not in (NO_STOP, STOP_NOT_AFTER))
+    ]
+    named = [] if hidden else [line[:4] for line in found if not line[4]]
     notices = _stops_unread(unread)
     if not named:
         return notices
 
     def bars(n: int) -> tuple[str, str]:
         return (f"{n:,} bar is", "it") if n == 1 else (f"{n:,} bars are", "them")
+
+    def told(n: int) -> str:  # LODESTAR 2.10: the number after the name needs no Stop date
+        whose = "The number after its name is" if n == 1 else "The number after each name is"
+        return f"{whose} the file's own % complete."
 
     no_stop = sum(why == NO_STOP for _uid, _name, why, _file in named)
     not_after = sum(why == STOP_NOT_AFTER for _uid, _name, why, _file in named)
@@ -482,15 +517,15 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         each = "it is" if no_stop == 1 else "each is"
         said.append(
             f"{head} drawn without shading: {each} in progress and the file records no Stop date "
-            "for it, so LODESTAR cannot tell how much of the bar is done."
+            f"for it, so there is no date to shade to. {told(no_stop)}"
         )
     if not_after:  # verify F6: the file records a Stop, on or before the Start
         head, _them = bars(not_after)
         each = "it is" if not_after == 1 else "each is"
         said.append(
             f"{head} drawn without shading: {each} in progress and the Stop date the file "
-            "records for it is not after its Start, so LODESTAR cannot tell how much of the bar "
-            "is done."
+            "records for it is not after its Start, so there is nothing to shade. "
+            f"{told(not_after)}"
         )
     if len(named) > no_stop + not_after:
         head, them = bars(len(named) - no_stop - not_after)
@@ -711,7 +746,7 @@ def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     document note or the slide's layout."""
     if model.deck is None:
         return []
-    keys = {p.key for lay in model.deck.pages for p in lay.items if p.kind == "item" and p.key}
+    keys = _bar_keys(model.deck)
     if model.page != "compare" and holds_parts(st):
         silent = any(
             stops_unrecorded(
@@ -1924,13 +1959,16 @@ _MIXED_RULE_LEAD = (
 #: How to read a pair of schedules (:func:`compare_explainer`'s second text): Polaris²'s says a
 #: check "means the status column marks it complete" and that moves are calendar days "because
 #: the list carries no calendar" — both false of a schedule.
+_SCHEDULE_PERCENT = "a number after a name is the CURRENT schedule's own % complete; "
+_MIXED_PERCENT = "a number after a name is the % complete of a CURRENT schedule; "
 _SCHEDULE_HOW = (
     "An arrow pointing right is a slip and one pointing left a pull-in; how far each moved is "
     "written in the CHANGE SUMMARY beside its swimlane (finish +N cal d) and in the change log, "
     "never beside the item. A ghost with no solid shape is REMOVED; a solid shape tagged NEW is "
     "new; an unchanged item is drawn once, solid, at its one date, with no ghost. A check "
-    "beside a shape means its schedule holds it at 100 % complete; a thin dark arrow between "
-    "two items is a logic link the operator drew. Moves are calendar days: the days between the "
+    "beside a shape means its schedule holds it at 100 % complete; {percent}"
+    "a thin dark arrow between two items is a logic link the "
+    "operator drew. Moves are calendar days: the days between the "
     "dates the two schedules store. A task is matched by its Unique ID, so a renamed or "
     "re-homed task is one item under its current name and the change log says what it was "
     "called. Two tasks are never matched by name."
@@ -1941,8 +1979,7 @@ _MIXED_HOW = (
     "never beside the item. A ghost with no solid shape is REMOVED; a solid shape tagged NEW is "
     "new; an unchanged item is drawn once, solid, at its one date, with no ghost. A check "
     "beside a shape means the list's status column marks it complete, or the schedule holds it "
-    "at 100 %; a thin dark arrow between two items is a logic link the operator drew. Moves are "
-    "calendar days: the days between the two files' dates. Where the list has a Unique ID "
+    "at 100 %; {percent}a thin dark arrow between two items is a logic link the operator drew. Moves are calendar days: the days between the two files' dates. Where the list has a Unique ID "
     "column a task is matched by its id, so a renamed or re-homed task is one item under its "
     "current name and the change log says what it was called; an item of the list with no "
     "usable id is matched by swimlane and name."
@@ -1958,12 +1995,13 @@ def rule_paras(said: Words) -> tuple[str, ...]:
     return (_MIXED_RULE_LEAD, *_RULE_PARAS) if said.mixed else _RULE_PARAS
 
 
-def compare_explainer(said: Words) -> tuple[str, str, str]:
+def compare_explainer(said: Words, percent: bool = True) -> tuple[str, str, str]:
     """LODESTAR's own "How to read this" — ``(what it shows, how to read it, why it matters)``
     — for the pair on the page (CONTRACT G30, G32). Two Excel lists: Polaris²'s three texts,
     the very object. A pair with a schedule in it: a NEW tuple — what it shows is Polaris²'s
     sentence with the pair and the check named as they are (so it follows the dates-at-the-bar
-    switch with it), how to read it is LODESTAR's own, why it matters is Polaris²'s."""
+    switch with it), how to read it is LODESTAR's own, why it matters is Polaris²'s. While the
+    slide hides its % complete (``percent`` false) nothing is said of the number."""
     if not (said.schedule or said.mixed):
         return COMPARE_EXPLAINER
     what, _how, why = COMPARE_EXPLAINER
@@ -1975,7 +2013,10 @@ def compare_explainer(said: Words) -> tuple[str, str, str]:
     )
     what = what.replace("Two One-Pager lists", pair, 1)
     what = what.replace("what the status column marks complete", check, 1)
-    return what, _SCHEDULE_HOW if said.schedule else _MIXED_HOW, why
+    how, told = (
+        (_SCHEDULE_HOW, _SCHEDULE_PERCENT) if said.schedule else (_MIXED_HOW, _MIXED_PERCENT)
+    )
+    return what, how.format(percent=told if percent else ""), why
 
 
 def _pair_words(st: OnePagerSession) -> Words:
@@ -2042,7 +2083,7 @@ def _compare_extras(st: OnePagerSession, model: PageModel) -> str:
         )
 
     body = "".join(row(s) for s in cdoc.lanes) + row(cdoc.totals, True)
-    what, how, why = compare_explainer(cdoc.said)
+    what, how, why = compare_explainer(cdoc.said, percent_on(st, "compare"))
     return (
         "<div class=ls-cmp-extras>"
         '<div class=ls-card style="overflow:auto"><div class="ls-card-head ls-kicker">'
@@ -3444,7 +3485,7 @@ def _slack_section(st: OnePagerSession) -> str:
 # menus, each a ``<details>`` (the compliance drawer's no-script pattern) holding REAL controls:
 # a pane's link, a plain form, a download link — never a form in a form. A control that needs
 # typing or choosing sits in a PANE under the bar, hidden unless it is the ``:target`` (or holds
-# it: the 303 landings ``#lsLinkForm``, ``#lsGrounds``, ``#lsColours``, ``#lsManual``, ``#lsSlack``, ``#lsFields*``),
+# it: the 303 landings ``#lsLinkForm``, ``#lsTimescale``, ``#lsGrounds``, ``#lsColours``, ``#lsManual``, ``#lsSlack``, ``#lsFields*``),
 # which the script shows as a dialog. Every id the rail held lives in ONE place per state.
 
 #: The six menus, in order.
@@ -3570,6 +3611,125 @@ def _window_section(model: PageModel) -> str:
     return _sec("Date window", form)
 
 
+#: What the Timescale box says first, and while nothing is chosen (LODESTAR 2.10): default words,
+#: the operator's to change.
+TIMESCALE_LINE = (
+    "The rows above the swimlanes. The Timeline and the Compare each keep their own. The longest "
+    "unit is always on top. Months, weeks and days follow the calendar. Weeks start on Sunday."
+)
+TIMESCALE_USUAL = (
+    "This is the usual timeline. Its months shorten to one letter by themselves when they have to."
+)
+#: ...and while its lists show choices that are not applied (R-A195-32).
+TIMESCALE_UNSENT = (
+    "These choices are not on the slide yet. Change them as you like, then press Apply."
+)
+#: ...and in its place on a page without scripting, where the browser's Back can put choices into
+#: the lists and nothing can show the line above: always true, so it can always stand.
+TIMESCALE_ON_APPLY = "A choice in these lists is on the slide only after you press Apply."
+
+
+def _timescale_section(st: OnePagerSession, model: PageModel) -> str:
+    """Format ▸ Timescale (LODESTAR 2.10): what each row above THIS page's swimlanes shows and how
+    it is written, how the years run, and the way back, always there. ``""`` with no slide drawn.
+    Two rows stand as Top and Bottom. Under a row the slide could not show as asked, what became
+    of it and what fits (:func:`~.onepager_tiers.timescale_notes`, the page's own notes); above
+    them the box's own refusal, which with scripting off would stand behind the open box.
+
+    A plain form with one Apply, as the Date window's: nothing is sent, sorted or refused before
+    it (R-A195-32). A refusal leaves the lists as they were set. Each list names what the slide
+    HOLDS (``data-ls-held``), so that the script keeps choices not applied over a redraw, says
+    that they are not, and takes away a sentence about a row that its list no longer shows."""
+    if model.deck is None:
+        return ""
+    chosen = st.onepager_compare_timescale if model.page == "compare" else st.onepager_timescale
+    shown = chosen or USUAL
+    rows = (*shown.rows[:1], *(None,) * (3 - len(shown.rows)), *shown.rows[1:])
+    notes = timescale_notes(model.deck.pages[0], chosen)
+    offers = [("", "Not shown"), *row_offers(shown.fiscal)]
+    held = (*(row_word(row) if row else "" for row in rows), shown.years)
+    refused = st.onepager_timescale_refused
+    if refused and (model.page != refused.page or model.banner != (refused.said, True)):
+        refused = None
+    sent = (*refused.rows, refused.years) if refused else (None,) * len(held)
+    picks = [was if pick is None else pick for pick, was in zip(sent, held, strict=True)]
+
+    def attrs(sid: str, was: str, pick: str, note: str) -> str:
+        said = f" aria-describedby={sid}Note" if note and pick == was else ""
+        return f' data-ls-held="{_e(was)}" data-no-i18n{said}'
+
+    def noted(sid: str, was: str, pick: str, note: str) -> str:
+        off = "" if pick == was else " hidden"
+        said = f'<div class="ls-fine ls-row-note" id={sid}Note data-no-i18n{off}>{_e(note)}</div>'
+        return said if note else ""
+
+    selects = ""
+    for n, (label, row) in enumerate(zip(("Top", "Middle", "Bottom"), rows, strict=True), start=1):
+        note = notes.get(row[0], "").removeprefix("Timeline: ") if row else ""
+        at = (f"lsRow{n}", held[n - 1], picks[n - 1], note[:1].upper() + note[1:])
+        selects += select_html(
+            f"row{n}",
+            offers,
+            value=picks[n - 1],
+            label=f"{label} row",
+            sid=f"lsRow{n}",
+            attrs=attrs(*at),
+        ) + noted(*at)
+    run = ("lsYearsRun", shown.years, picks[-1], FISCAL_NAMED if shown.fiscal else "")
+    waiting = tuple(picks) != held
+    form = (
+        f'<form action="{PAGES[model.page][0]}/timescale" method=post class=ls-form id=lsTimescale>'
+        f"<div class=ls-fine>{_e(TIMESCALE_LINE)}</div>"
+        + (
+            f"<div class=ls-warnline id=lsTimescaleRefused>{_e(refused.said)}</div>"
+            if refused
+            else ""
+        )
+        + (
+            ""
+            if chosen
+            else f"<div class=ls-fine id=lsTimescaleUsual{' hidden' if waiting else ''}>"
+            f"{_e(TIMESCALE_USUAL)}</div>"
+        )
+        + selects
+        + select_html(
+            "years",
+            list(YEARS_RUN.items()),
+            value=picks[-1],
+            label="Years run",
+            sid="lsYearsRun",
+            attrs=attrs(*run),
+        )
+        + noted(*run)
+        + '<div class="ls-fine ls-row-note" id=lsTimescaleUnsent role=status'
+        + ("" if waiting else " hidden")
+        + f">{_e(TIMESCALE_UNSENT)}</div>"
+        + (
+            ""
+            if waiting
+            else '<div class="ls-fine ls-row-note" id=lsTimescaleOnApply data-ls-nojs>'
+            f"{_e(TIMESCALE_ON_APPLY)}</div>"
+        )
+        + "<div class=ls-row>"
+        + button(
+            "Apply",
+            variant="secondary",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=apply id=lsTimescaleApply",
+        )
+        + button(
+            "Back to the usual timeline",
+            variant="ghost",
+            size="sm",
+            kind="submit",
+            attrs=" name=action value=default id=lsTimescaleBack",
+        )
+        + "</div></form>"
+    )
+    return _sec("Timescale", form)
+
+
 def _lanes_section(form: str, words: tuple[str, str, str, str]) -> str:
     """Format ▸ Swimlane background colour, or Bar and milestone colour: the form under its title."""
     return _sec(words[0], form) if form else ""
@@ -3619,6 +3779,21 @@ def _push_item(st: OnePagerSession) -> str:
     )
 
 
+def _percent_item(st: OnePagerSession, model: PageModel) -> str:
+    """Format's "Hide % complete" / "Show % complete" (LODESTAR 2.10, R-A195-19), each slide its
+    own: ``""`` with no slide, and where the list whose bars are drawn has no percent — an Excel
+    list; Compare's is the CURRENT one."""
+    doc = st.onepager_current if model.page == "compare" else st.onepager
+    if model.kind != "slide" or doc is None or all(it.percent is None for it in doc.items):
+        return ""
+    on = percent_on(st, model.page)
+    return _item_form(
+        f"{'Hide' if on else 'Show'} % complete",
+        f"{PAGES[model.page][0]}/percent",
+        (("percent", "off" if on else "on"),),
+    )
+
+
 def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     """The MENU BAR's HTML — the third region the script swaps (P9) — and its panes."""
     page = model.page
@@ -3638,6 +3813,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     opened = _open_compare(st) if compare else _open_timeline(st)
     columns = _columns_compare(st) if compare else _columns_timeline(st)
     slack = _slack_section(st) if compare else ""
+    timescale = _timescale_section(st, model)
     grounds = _lanes_section(_grounds_form(st, model), GROUNDS_WORDS) if shaped else ""
     colours = _lanes_section(_colours_form(st, model), COLOURS_WORDS) if shaped else ""
     restore = _restore_section(page).replace(
@@ -3648,6 +3824,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
         _pane("lsPaneRestore", "Restore a slide", restore),
         _pane("lsPaneTitle", "Title", _title_section(model) if shaped else ""),
         _pane("lsPaneWindow", "Date window", _window_section(model) if shaped else ""),
+        _pane("lsPaneTimescale", "Timescale", timescale),
         _pane("lsPaneGrounds", GROUNDS_WORDS[0], grounds),
         _pane("lsPaneColours", COLOURS_WORDS[0], colours),
         _pane(
@@ -3718,6 +3895,8 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     format_items = [
         _item_link("Title…", "#lsPaneTitle", pane="lsPaneTitle") if shaped else "",
         _item_link("Date window…", "#lsPaneWindow", pane="lsPaneWindow") if shaped else "",
+        _item_link("Timescale…", "#lsPaneTimescale", pane="lsPaneTimescale") if timescale else "",
+        _percent_item(st, model),
         _item_link(f"{GROUNDS_WORDS[0]}…", "#lsPaneGrounds", pane="lsPaneGrounds")
         if grounds
         else "",

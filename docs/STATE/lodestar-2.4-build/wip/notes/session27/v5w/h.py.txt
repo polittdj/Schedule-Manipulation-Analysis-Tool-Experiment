@@ -1,0 +1,4 @@
+from judge import *
+st=tl([("Orange","Uniform work of the phase",30,520,45,200,None)]); d=kit.deck_of(st,"timeline")
+for h,u in ((1.0,.85),(.5,.85),(1.0,.35)):
+    pdf_mod.NUMBER_H,pdf_mod.NUMBER_UP=h,u; n,b=judge(*three_pdf(d,"timeline","hh",300)[0]); print(h,u,n,b)

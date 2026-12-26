@@ -101,7 +101,12 @@ SECOND_SENTENCE = (
 HELP_CLAUSE = (
     "a check beside a task at 100 % complete; the part of a task's bar done through its Stop "
     "date is shaded, to whole days (the whole bar once the task is complete; a summary's bar "
-    "never is). A task is known by its Unique ID"
+    "never is). "
+    # lead note: LODESTAR 2.10 says here what the number after a name is, and that the two differ
+    "A bar in progress, a summary's too, has the file's own % complete after its name. Both "
+    "look the same in every swimlane. The two can "
+    "differ: the shading ends at a date, and time in which the work stopped counts in it. “Hide % "
+    "complete” in the Format menu takes both off the slide. A task is known by its Unique ID"
 )
 #: The words a schedule's page may not say of a schedule (the census's own stem, re-typed).
 _STEM = re.compile(
@@ -904,6 +909,11 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         assert after(live, t, coloured, "colours") == line
         grounded = _call(live, "grounds", page=t, lane1="Dallas", ground1="Grey")  # 2.8.1
         assert after(live, t, grounded, "grounds") == line
+        # LODESTAR 2.10: nor does the timeline's rows
+        scaled = _call(live, "timescale", page=t, row3="quarters:short")
+        assert after(live, t, scaled, "timescale") == line
+        # ...nor whether the % complete is shown
+        assert after(live, t, _call(live, "percent", page=t, percent="off"), "percent") == line
         # LODESTAR 2.8 (build 3, item 8): an item added by hand is counted, and said
         handed_in = _call(
             live,
@@ -1426,6 +1436,23 @@ _HELD_AT_THE_COMMITTED_SLIDE = """() => {
   v.timers = [];
   return true;
 }"""
+#: The "window" demo started, its five steps taken off the clock and kept in their own order (by
+#: their own times, handed back) as ``lsSteps``. All in one turn, so none has run yet.
+_DEMO_BY_HAND = """async () => {
+  const real = window.setTimeout, held = new Map();
+  window.setTimeout = (fn, ms, ...more) => {
+    const id = real(fn, ms, ...more);
+    held.set(id, {fn, ms});
+    return id;
+  };
+  LSStudio.runDemo('window');
+  for (let i = 0; i < 20 && LSStudio.view.timers.length < 5; i++) await Promise.resolve();
+  window.setTimeout = real;
+  const ids = LSStudio.view.timers;
+  ids.forEach(clearTimeout);
+  window.lsSteps = ids.map(id => held.get(id)).sort((a, b) => a.ms - b.ms);
+  return window.lsSteps.map(s => s.ms);
+}"""
 #: The demo is still running and its slide box still shows the committed page.
 _STILL_HELD = """() => {
   const v = LSStudio.view, S = LSStudio.state();
@@ -1450,7 +1477,12 @@ def test_a_slide_printed_after_the_demo_restored_it_says_the_states_line(
     preview the demo showed before it. The demo's two previews are answered and seen first, and
     the test holds that the line of the last one that drew a slide DIFFERS from the state's (else
     a sheet saying the preview's line could not be told from one saying the state's). One slide
-    with all dates and under a window, a schedule, and a deck."""
+    with all dates and under a window, a schedule, and a deck.
+
+    lead note: the demo's own clock gave the second preview 2.4 s, and the long list takes about
+    2.2 s of processor time: on a busy machine its answer came after "Show all dates", stood in the
+    slide box, and the moment waited for never came. The test now runs the demo's own steps in
+    their own order, each when the one before it has been shown; every assert is as it was."""
     make, page_name, state_line, slides, _whole = SOURCES[case]
     assert page_name == "timeline"  # the "window" demo runs on the Timeline
     with _serving(make()) as live, _on(browser, live, "/onepager") as page:
@@ -1458,18 +1490,23 @@ def test_a_slide_printed_after_the_demo_restored_it_says_the_states_line(
         k = _slides_of(page)
         assert k >= slides and (k == 1) == (slides == 1), k
         lines: list[str | None] = []
-        for _ in range(2):  # the demo proposes two windows, one after the other
+        assert page.evaluate(_DEMO_BY_HAND) == [100, 1200, 3600, 6000, 7200]
+        page.evaluate("() => lsSteps[0].fn()")
+        for step, said in ((1, "re-scales"), (2, "three months")):  # it proposes two windows
             with page.expect_response(
                 lambda r: (
                     r.url.endswith("/api/preview") and "window" in (r.request.post_data or "")
                 ),
-                timeout=15_000,
+                timeout=60_000,
             ) as answer:
-                if not lines:
-                    page.evaluate("() => { LSStudio.runDemo('window'); }")
+                page.evaluate("(n) => lsSteps[n].fn()", step)
             lines.append(answer.value.json()["source"])
+            page.wait_for_function(
+                "(w) => document.getElementById('lsDemoText').textContent.includes(w)", arg=said
+            )
         drew = [line for line in lines if line is not None]  # a preview with no slide says none
         assert drew and drew[-1] != state_line, lines
+        page.evaluate("() => lsSteps[3].fn()")
         page.wait_for_function(_HELD_AT_THE_COMMITTED_SLIDE, timeout=15_000)
         state = sb._state(page)
         drawn = state.get("pages") or [state["layout"]]

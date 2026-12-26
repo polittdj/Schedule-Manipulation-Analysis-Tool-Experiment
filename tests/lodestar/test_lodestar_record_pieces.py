@@ -802,12 +802,14 @@ BENT: dict[str, tuple[str, Callable[[dict[str, Any]], None], str]] = {
     "under-4": (
         "timeline",
         lambda r: r.update(format=r.pop("base")),
-        "the record is format 4 but carries where work stopped, which only format 8 carries",
+        "the record is format 4 but carries where work stopped, which only formats 8 and 9 "
+        "carry",  # lead note: 9 too since LODESTAR 2.10; WAS "which only format 8 carries"
     ),
     "under-7": (
         "dressed",
         lambda r: r.__setitem__("format", 7),
-        "the record is format 7 but carries where work stopped, which only format 8 carries",
+        "the record is format 7 but carries where work stopped, which only formats 8 and 9 "
+        "carry",  # lead note: 9 too since LODESTAR 2.10; WAS "which only format 8 carries"
     ),
     "8-without-pieces": (
         "timeline",

@@ -412,7 +412,8 @@ def _rec_with(change: str) -> dict[str, object]:
             "colours on 2",
             # MOVED BY NAME (LODESTAR 2.8.1): WAS "which only format 6 carries" — format 7 does too
             # lead note: 8 too since LODESTAR 2.9; WAS "which only formats 6 and 7 carry"
-            "the record is format 2 but carries swimlane colours, which only formats 6, 7 and 8 "
+            # lead note: 9 too since LODESTAR 2.10; WAS "which only formats 6, 7 and 8 carry"
+            "the record is format 2 but carries swimlane colours, which only formats 6, 7, 8 and 9 "
             "carry",
         ),
         ("unknown colour", "the record names a swimlane colour this program does not know"),

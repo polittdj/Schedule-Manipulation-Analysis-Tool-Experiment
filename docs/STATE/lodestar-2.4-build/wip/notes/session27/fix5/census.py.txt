@@ -1,0 +1,10 @@
+import sys,re
+from collections import Counter
+R=sys.argv[1]; T=R+'/tests'; sys.path[:0]=[R+'/src',T,T+'/lodestar']
+import schedule_forensics; print(schedule_forensics.__file__)
+import test_lodestar_look_exports as E
+for page in ('timeline','compare'):
+    for kind in E.KINDS:
+        said,seen=E._sweep(page,kind)
+        c=Counter((s.split(':')[0],re.search(r'7 (\w+)\'',s)[1]) for s in said)
+        print(page,kind,len(seen),'letters at an end;',len(said),'wrong',dict(sorted(c.items())))

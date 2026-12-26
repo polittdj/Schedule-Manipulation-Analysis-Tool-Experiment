@@ -1,0 +1,262 @@
+"""One side of the proof of LODESTAR 2.10.0's last stage (R-A196-4): every case's layouts, record, Excel file, page state, PowerPoint slides, PDF pages and painted slides, one file a case.
+  python leg.py TREE OUTDIR K N [--only REGEX] [--mock [FAULT]]      shard K of N; a case already in OUTDIR is not done again
+The program under test is TREE/src; the population, its helpers and the fixtures are ALWAYS those of S/base/tests, so a change of a test helper cannot change the cases.
+--mock: the prover's own reading of R-A196-1 to 3 is laid over TREE in memory (mock.py); FAULT plants one named fault in it."""
+import collections, dataclasses, datetime as dt, functools, gzip, hashlib, http.client, io, json, re, sys, threading, time, zipfile, zlib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent; BASE = HERE.parent / "base"
+VERSION = "2.10.0"; GEN = f"LODESTAR {VERSION}"; PAGES = {"timeline": "/onepager", "compare": "/onepager-compare"}; MB = 20 << 20
+argv = sys.argv[1:]; MOCK = "--mock" in argv; FAULT = ""
+if MOCK: i = argv.index("--mock"); FAULT = argv[i + 1] if len(argv) > i + 1 else ""; argv = argv[:i]
+ONLY = argv[argv.index("--only") + 1] if "--only" in argv else ""
+TREE, OUT, K, N = str(Path(argv[0]).resolve()), Path(argv[1]), int(argv[2]), int(argv[3]); OUT.mkdir(parents=True, exist_ok=True)
+sys.dont_write_bytecode = True
+sys.path[:0] = [f"{TREE}/src", f"{BASE}/tests", f"{BASE}/tests/lodestar"]
+import schedule_forensics; assert schedule_forensics.__file__.startswith(TREE + "/src/"), schedule_forensics.__file__
+from schedule_forensics.web import lodestar_shell; lodestar_shell.VERSION = VERSION  # one same version line, before any module takes it by name
+from schedule_forensics.reports import onepager as op, onepager_compare as oc, pdf, pptx, schedule_read as sr, session_payload as sp
+mock = None
+if MOCK: sys.path.insert(0, str(HERE)); import mock; mock.exports(op, pptx, pdf, FAULT)
+from reports import deck_population as pop; assert pop.__file__.startswith(str(BASE))
+from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from schedule_forensics.reports.xlsx import render_xlsx
+from schedule_forensics.web import lodestar_actions as la, lodestar_schedule as ls, onepager as pt, onepager_actions as oa, onepager_compare as pc
+import percent_kit as pk, timescale_kit as tk
+from playwright.sync_api import sync_playwright
+
+SPENT = collections.Counter()
+def sha(b): return hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()[:24]
+def raw(v): return json.dumps(v, ensure_ascii=False)
+
+
+class Case:
+    def __init__(self, name): self.d = {"case": name, "tree": TREE, "hash": {}, "text": {}, "layouts": [], "pptx": [], "pdf": [], "svg": {}}
+    def h(self, cell, b): self.d["hash"][cell] = sha(b)
+    def t(self, cell, s): self.d["text"][cell] = s
+
+
+def pdf_objects(b):  # (number, dictionary without its length, the stream unpacked or None); what is not an object is the xref, which only counts bytes
+    out, at = [], 0
+    for m in iter(lambda: re.compile(rb"(\d+) 0 obj\n").search(b, at), None):
+        s = b.find(b"\nstream\n", m.end()); e = b.find(b"\nendobj\n", m.end())
+        if 0 <= s < e:
+            head = b[m.end():s]; n = int(re.search(rb"/Length (\d+) >>$", head)[1]); data = b[s + 8:s + 8 + n]; assert b[s + 8 + n:][:18] == b"\nendstream\nendobj\n"; at = s + 8 + n + 18
+            out.append((int(m[1]), re.sub(rb"/Length \d+ >>$", b">>", head), zlib.decompress(data)))
+        else: out.append((int(m[1]), b[m.end():e], None)); at = e + 8
+    return out
+
+
+def put_pptx(c, b):
+    if isinstance(b, str): c.t("pptx", "said: " + b); return
+    z = zipfile.ZipFile(io.BytesIO(b)); names = z.namelist(); c.h("pptx:members", raw(names)); slides = [n for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)]
+    slides.sort(key=lambda n: int(re.search(r"\d+", n)[0])); c.d["pptx"] = [z.read(n).decode() for n in slides]
+    for n in names:
+        if n not in slides: c.h(f"pptx/{n}", z.read(n))
+
+
+def put_pdf(c, b):
+    if isinstance(b, str): c.t("pdf", "said: " + b); return
+    objs = pdf_objects(b); streams = {int(m[1]) for _n, d, s in objs if s is None for m in [re.search(rb"/Type /Page .*?/Contents (\d+) 0 R", d, re.S)] if m}
+    c.h("pdf:objects", raw([[n, s is not None] for n, _d, s in objs]))
+    for n, d, s in objs:
+        c.h(f"pdf/{n}.dict", d)
+        if n in streams: c.d["pdf"].append(s.decode("utf-8"))
+        elif s is not None: c.h(f"pdf/{n}.stream", s)
+    assert len(streams) == len(c.d["pdf"])
+
+
+def drawn(c, st, page, today, made):
+    try: rec = sp.build_payload(st, page, program=GEN, today=st.onepager_today); c.h("record", sp.payload_bytes(rec))
+    except Exception as e: c.t("record", "said: " + repr(e)[:160])
+    deck = (pt.onepager_deck if page == "timeline" else pc.onepager_compare_deck)(st, today, made); js = op.layout_json if page == "timeline" else oc.compare_layout_json
+    c.d["layouts"] = [js(p) for p in deck.pages] if deck else []; c.d["page"] = page; return deck
+
+
+def book(c, b):
+    if isinstance(b, str): c.t("xlsx", "said: " + b); return
+    c.h("xlsx", b)
+    with zipfile.ZipFile(io.BytesIO(b)) as z:
+        for n in z.namelist(): c.h(f"xlsx/{n}", z.read(n))
+
+
+def exports(c, st, page, today):
+    t0 = time.time(); pre = "onepager" if page == "timeline" else "compare"
+    for kind, put in (("pptx", put_pptx), ("pdf", put_pdf)): got = getattr(oa, f"{pre}_{kind}")(st, today, "CUI", GEN, today); put(c, got if isinstance(got, str) else got.content)
+    b = getattr(oa, f"{pre}_workbook")(st, today, today, GEN); book(c, b if isinstance(b, str) else render_xlsx(b)); deck = drawn(c, st, page, today, today); SPENT["exports"] += time.time() - t0; return deck
+
+
+SRV = LodestarServer(0, LodestarState(), dt.date(2026, 6, 1)); threading.Thread(target=SRV.serve_forever, kwargs={"poll_interval": .02}, daemon=True).start()
+if mock: mock.assets(SRV.assets, FAULT)
+MESSAGES = [f.name for f in dataclasses.fields(LodestarState) if f.name.endswith(("_msg", "_is_error"))]
+
+
+def get(path):
+    con = http.client.HTTPConnection("127.0.0.1", SRV.server_port, timeout=120); con.request("GET", path); r = con.getresponse(); body = r.read(); con.close()
+    assert r.status in (200, 422), (path, r.status, body[:200]); return r.status, body
+def said(path): s = get(path)[1].decode().replace(f"127.0.0.1:{SRV.server_port}", "127.0.0.1:PORT"); return s.replace("Timescale", "Timescales", 1) if FAULT == "state-word" else s
+
+
+def cut(c, name, s, marks):
+    at = list(re.finditer(marks, s)); ends = [m.start() for m in at] + [len(s)]; c.t(name + ".head", s[:ends[0]]); c.t(name + ":order", raw([m[1] for m in at]))
+    for m, end in zip(at, ends[1:]): c.t(f"{name}.{m[1]}", s[m.start():end])
+
+
+# every element of a painted slide: tag, attributes, own text (a mark where a child stands), parent; its computed paint in the four views and in print; and of each text in an item the x of every letter
+PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "opacity", "paint-order", "font-family", "font-size", "font-weight", "font-style",
+         "letter-spacing", "text-anchor", "visibility", "display", "clip-path", "mask-image", "filter", "mix-blend-mode", "text-decoration-line", "transform", "stop-color"]
+DUMP = """([props, first]) => { const all = [...document.querySelectorAll("#prove-host svg")]; const out = [];
+  for (const svg of all) { const els = [svg, ...svg.querySelectorAll("*")], at = new Map(els.map((e, i) => [e, i])), styles = [], seen = new Map(), st = [];
+    for (const e of els) { const cs = getComputedStyle(e), v = props.map(p => cs.getPropertyValue(p)).join("\\u0001"); let n = seen.get(v); if (n === undefined) { n = styles.length; seen.set(v, n); styles.push(v); } st.push(n); }
+    const one = {styles, st};
+    if (first) { one.els = els.map(e => [e.tagName, [...e.attributes].map(a => [a.name, a.value]), [...e.childNodes].map(n => n.nodeType === 3 ? n.data : "\\u0002").join(""), e === svg ? -1 : at.get(e.parentNode)]);
+      one.chars = {}; els.forEach((e, i) => { if (e.tagName !== "text" || !e.closest(".lss-item,.lss-legend")) return; const n = e.getNumberOfChars(), xs = []; for (let k = 0; k < n; k++) { const a = e.getStartPositionOfChar(k), b = e.getEndPositionOfChar(k); xs.push([+a.x.toFixed(3), +b.x.toFixed(3), +a.y.toFixed(3)]); } one.chars[i] = xs; }); }
+    out.push(one); } return out; }"""
+VIEWS = ["bright", "dark", "contrast", "console", "print"]
+
+
+def pages(c, st, today, browser):
+    t0 = time.time(); SRV.state, SRV.today = st, today; one_shot = {m: getattr(st, m) for m in MESSAGES}; slides = {}
+    def again():
+        for m, v in one_shot.items(): setattr(st, m, v)
+    for page, path in PAGES.items():
+        again(); s = json.loads(said(f"/api/state?page={page}")); slides[page] = s; c.t(f"state.{page}:keys", raw([list(s), list(s["regions"])]))
+        for k, v in s.items():
+            if k == "regions": c.t(f"state.{page}.main", v["main"]); c.t(f"state.{page}.rail", v["rail"]); cut(c, f"state.{page}.bar", v["bar"], r"(?:<details class=ls-menu id=|<div class=ls-pane id=)(\w+)")
+            elif k in ("layout", "pages"): c.h(f"state.{page}.{k}", raw(v))
+            else: c.t(f"state.{page}.{k}", raw(v))
+        again(); html = said(path); cut(c, f"html.{page}", html, r"<(?:div class=ls-bar|main class=ls-main|aside class=ls-rail|script type=\"application/json\") id=(\w+)")
+    SPENT["page"] += time.time() - t0; t0 = time.time()
+    for page, s in slides.items():
+        layouts = s["pages"] or ([s["layout"]] if s["layout"] else [])
+        if not layouts: continue
+        tab = browser.new_page(viewport={"width": 1440, "height": 900}); tab.route("**/lodestar_studio.js", lambda r: r.abort()); again(); tab.goto(f"http://127.0.0.1:{SRV.server_port}{PAGES[page]}")
+        tab.evaluate("""async ([layouts, linkable]) => { const s = new CSSStyleSheet(); s.replaceSync("*{transition:none!important;animation:none!important}"); document.adoptedStyleSheets = [s];
+            await Promise.all([...document.fonts].map(f => f.load())); await document.fonts.ready; const top = document.createElement("div"); top.id = "prove-host"; document.body.appendChild(top);
+            for (const L of layouts) { const host = document.createElement("div"); host.style.cssText = "width:960px;height:540px"; top.appendChild(host); LSSlide.paint(host, L, {linkable}); } await document.fonts.ready; await new Promise(r => setTimeout(r, 0)); }""",
+            [layouts, {x["key"]: x["label"] for x in s["linkable"]}])
+        got = None
+        for view in VIEWS:
+            if view == "print": tab.emulate_media(media="print")
+            tab.evaluate("v => { if (v !== 'print') document.documentElement.dataset.theme = v; }", view); one = tab.evaluate(DUMP, [PAINT, got is None])
+            if got is None: got = [{"els": x["els"], "chars": x["chars"], "views": {}} for x in one]; assert len(got) == len(layouts)
+            for g, x in zip(got, one): g["views"][view] = {"styles": x["styles"], "st": x["st"]}
+        tab.close(); c.d["svg"][page] = got; c.d.setdefault("painted", {})[page] = layouts
+    again(); SPENT["paint"] += time.time() - t0
+
+
+def lodestar(st):
+    out = LodestarState()
+    for f in dataclasses.fields(LodestarState):
+        if f.name.startswith("onepager") and f.name != "onepager_cache" and hasattr(st, f.name): setattr(out, f.name, getattr(st, f.name))
+    return out
+
+
+FIX = BASE / "tests/fixtures"; UCP, HANDOFF, HARD, TP = (("ext:188744016", "ext:188743979"), ("ext:188744016", "ext:188743760"), ("std:Critical", "std:Active"), ("std:Outline Level", "std:Active"))
+FILES = {"twin": "ssi_uid152/Large_Test_File", "ltf": "fuse_ltf/Large_Test_File", "ltf2": "fuse_ltf/Large_Test_File2", "leveled": "ssi_uid152_leveled/Large_Test_File_Leveled", "hard": "fuse_hardfile/Hard_File", "hard1": "fuse_hardfile/Hard_File_updated", "hard2": "fuse_hardfile/Hard_File_updated2"}
+TPS = {"tp1": "TP1_Library_Progressed", "tp2": "TP2_Bridge_4x10_Calendar", "tp5": "TP5_LongSpan_Synthetic", **{f"tp4v{i}": f"TP4_DataCenter_v{i}" for i in range(1, 6)}}
+
+
+@functools.cache
+def read(name):
+    b = gzip.decompress((FIX / f"golden/{FILES[name]}.mspdi.xml.gz").read_bytes()) if name in FILES else (FIX / f"test_projects/{TPS[name]}.xml").read_bytes(); return sr.read_mspdi(b, f"{name}.xml"), ls.digest(b)
+
+
+def act(st, verb, page, **p):
+    got = la.perform(st, st.history, verb, {"page": page, **p}, max_bytes=MB); assert got.label or (verb == "mapping" and not got.toast), (verb, p, got.toast)
+
+
+def extra(names, fields, page, window=False, push=False, chosen=False, risks=False, unclassified=False):
+    st = LodestarState(); lane, include = fields
+    for i, name in enumerate(names):
+        slot = {"slot": ("prior", "current")[i]} if page == "compare" else {"add": "1"} if i else {}
+        got = la.perform(st, st.history, "upload", {"page": page, "kind": "list", **slot}, max_bytes=MB, upload=(f"{name}.xml", b""), schedule=read(name)); assert got.label, got.toast
+        if page == "compare" or not i: act(st, "mapping", page, lane=lane, include=include, **{k: v for k, v in slot.items() if k == "slot"})
+    if push: act(st, "push", page, push="on")
+    deck = (pt.onepager_deck if page == "timeline" else pc.onepager_compare_deck)(st, dt.date(2026, 6, 1), dt.date(2026, 6, 1)); lay = deck.pages[0]
+    if risks:
+        when = dt.date.fromisoformat(lay.t0) + (dt.date.fromisoformat(lay.t1) - dt.date.fromisoformat(lay.t0)) / 2; rows = [(lay.lanes[0].name, f"Risk {j}", 20 * j, ("High", "Low")[j % 2], when + dt.timedelta(days=9 * j)) for j in (1, 2, 3)]
+        oa.load_risks(st, "onepager" if page == "timeline" else "compare", "risks.xlsx", pop.pop._risk_workbook(rows), max_bytes=MB); assert st.onepager_risks
+    if window: narrowed(st, page, deck)
+    if chosen: choose(st, page, deck, 0, dt.date(2026, 6, 1))
+    if unclassified: act(st, "marking", page, marking="unclassified")
+    return st
+
+
+def narrowed(st, page, deck):
+    a, b = (dt.date.fromisoformat(str(d)) for d in (deck.pages[0].t0, deck.pages[0].t1)); q = (b - a) / 4; (oa.set_window if page == "timeline" else oa.set_compare_window)(st, (a + q).isoformat(), (b - q).isoformat(), "apply")
+
+
+def choose(st, page, deck, i, today):
+    L = deck.pages[0].lanes; first, last = op.colour_key(L[0].name), op.colour_key(L[-1].name); st.onepager_lane_colours = tuple(sorted({first: 6, last: 4}.items()))
+    st.onepager_lane_grounds = tuple(sorted({first: "White", **({op.colour_key(L[1].name): "White"} if len(L) > 1 else {}), last: "Grey" if i % 2 else "White"}.items()))
+    if page == "timeline": st.onepager_manual = (sp.hand_item("m1", L[0].name, "By hand", "task", today, today + dt.timedelta(days=30)),)
+
+
+EXTRAS = [(("twin",), UCP, "timeline", {}), (("ltf",), HANDOFF, "timeline", {}), (("ltf", "ltf2"), UCP, "compare", {}), (("hard2",), HARD, "timeline", {}), (("twin",), UCP, "timeline", {"window": 1}), (("ltf",), HANDOFF, "timeline", {"window": 1}),
+          (("ltf", "ltf2"), UCP, "compare", {"window": 1}), (("hard2",), HARD, "timeline", {"window": 1}), (("twin",), UCP, "timeline", {"chosen": 1, "unclassified": 1}), (("twin", "ltf2", "leveled"), UCP, "timeline", {}), (("ltf", "ltf2"), UCP, "compare", {"push": 1}),
+          (("hard",), HARD, "timeline", {}), (("twin",), UCP, "timeline", {"risks": 1, "window": 1}), (("twin", "ltf2", "leveled"), UCP, "timeline", {"window": 1}), (("ltf", "ltf2"), UCP, "compare", {"push": 1, "window": 1, "risks": 1}), (("hard1", "hard2"), HARD, "compare", {}),
+          (("tp4v1", "tp4v2", "tp4v3"), TP, "timeline", {}), (("tp1", "tp2", "tp5"), TP, "timeline", {}), (("tp4v3", "tp4v4"), TP, "compare", {"push": 1}), (("hard1", "hard2"), HARD, "compare", {"push": 1, "window": 1}), (("tp1", "tp2", "tp5"), TP, "timeline", {"window": 1, "risks": 1}),
+          (("tp4v3", "tp4v4"), TP, "compare", {"push": 1, "window": 1, "chosen": 1}), (("tp5",), TP, "timeline", {}), (("tp4v1", "tp4v2"), TP, "compare", {"push": 1})]
+
+
+def coloured(st, page, colour):  # every swimlane a colour of its own, from `colour` on, by the program's own setting
+    deck = (pt.onepager_deck if page == "timeline" else pc.onepager_compare_deck)(st, pk.TODAY, pk.TODAY); names = list(dict.fromkeys(op.colour_key(x.name) for p in deck.pages for x in p.lanes)); st.onepager_lane_colours = tuple(sorted({n: (colour + i) % 10 for i, n in enumerate(names)}.items())); return st
+
+
+def kits():  # what the rulings are about: the operator's 18 tasks and pair in every colour, the ten decks of the % complete in other colours, a chosen timeline, the % complete hidden
+    for name, d in pk.DECKS.items(): yield f"kit|{name}", d.page, d.make
+    for c in range(10):
+        for name in ("his 18 tasks", "his 18, three months", "his pair"): yield f"kit|{name}|colour {c}", pk.DECKS[name].page, functools.partial(lambda d, c: coloured(d.make(), d.page, c), pk.DECKS[name], c)
+        name = [n for n in pk.DECKS if n not in ("his 18 tasks", "his 18, three months", "his pair")][c % 8]; yield f"kit|{name}|colours from {c}", pk.DECKS[name].page, functools.partial(lambda d, c: coloured(d.make(), d.page, c), pk.DECKS[name], 3 * c + 1)
+    for name in ("his 18 tasks", "his pair", "the Hard File"):
+        def off(d=pk.DECKS[name]): st = d.make(); act(st, "percent", d.page, percent="off"); return st
+        yield f"kit|{name}|hidden", pk.DECKS[name].page, off
+    # the end of the finished part through a name, its number and its driving-slack run, inside the bar
+    for start, end in (("2025-01-19", "2025-02-28"), ("2025-01-25", "2025-03-06"), ("2025-01-31", "2025-02-20"), ("2025-01-31", "2025-03-02"), ("2025-01-31", "2025-03-22")):
+        for c in (0, 1, 4, 5, 7):
+            def crossed(start=start, end=end, c=c):
+                st = pk.DECKS["his pair, swapped"].make(); act(st, "target", "compare", target="152"); act(st, "slack", "compare", show="on")
+                act(st, "window", "compare", start=start, end=end); return coloured(st, "compare", c)
+            yield f"crossed|{start} to {end}|colour {c}", "compare", crossed
+    for name, (page, make, form, _u) in tk.DECKS.items():
+        def rows(page=page, make=make, form=form): st = make(); act(st, "timescale", page, **form); return st
+        yield f"rows|{name}", page, rows
+
+
+T0 = time.time(); DECK = pop.deck_cases(); assert len(DECK) >= 761 and len({c.ident for c in DECK}) == len(DECK); tally = collections.Counter(); at = -1
+def mine(name):  # the case, when it is this shard's and not done yet
+    global at; at += 1; f = OUT / (hashlib.sha1(name.encode()).hexdigest()[:20] + ".json.gz")
+    if at % N != K or (ONLY and not re.search(ONLY, name)) or f.exists(): return None
+    c = Case(name); c.f = f; return c
+def done(c, kind):
+    for s in c.d["text"].values(): assert f":{SRV.server_port}" not in s
+    tmp = c.f.with_suffix(".tmp"); tmp.write_bytes(gzip.compress(json.dumps(c.d, ensure_ascii=False).encode(), 1)); tmp.rename(c.f); tally[kind] += 1
+    if sum(tally.values()) % 50 == 0: print(f"{round(time.time() - T0)} s: {dict(tally)} { {k: round(v) for k, v in SPENT.items()} }", flush=True)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    for name, page, make in kits():
+        if c := mine(name): st = make(); exports(c, st, page, pk.TODAY); pages(c, st, pk.TODAY, browser); done(c, "kit")
+    for j, (names, fields, page, how) in enumerate(EXTRAS):
+        if c := mine("extra|" + "+".join(names) + "|" + fields[1] + "|" + page + "".join("|" + h for h in how)):
+            st = extra(names, fields, page, **how); day = dt.date(2026, 6, 1); SRV.state, SRV.today = st, day
+            for kind, put in (("pptx", put_pptx), ("pdf", put_pdf), ("xlsx", book)): code, b = get(f"/export/{kind}{PAGES[page]}"); put(c, b if code == 200 else b.decode())
+            drawn(c, st, page, day, day); pages(c, st, day, browser); done(c, "extra")
+    for i, dc in enumerate(DECK):
+        page = "compare" if dc.kind == "compare" else "timeline"; today = pop.today(dc); deck = None
+        if c := mine(dc.ident):
+            st = pop.session(dc); exports(c, st, page, today)
+            if dc.case is None or i % 13 == 0: pages(c, lodestar(st), today, browser)
+            done(c, "deck")
+        for tail, when, paint in (("|chosen", i % 3 == 0, i % 39 == 0), ("|window", (dc.case and dc.case.risks) or i % 9 == 1, dc.case and dc.case.risks and i % 2)):
+            if when and (c := mine(dc.ident + tail)):
+                st = pop.session(dc); deck = (pt.onepager_deck if page == "timeline" else pc.onepager_compare_deck)(st, today, today)
+                if not deck: continue
+                choose(st, page, deck, i, today) if tail == "|chosen" else narrowed(st, page, deck); exports(c, st, page, today)
+                if paint: pages(c, lodestar(st), today, browser)
+                done(c, tail[1:])
+    browser.close()
+if K == 0: (OUT / "static.json").write_text(json.dumps({n: sha(b) for n, (b, _ct) in sorted(SRV.assets.items())}))
+SRV.shutdown(); print(f"shard {K}/{N} of {at + 1} cases: {dict(tally)}, seconds {round(time.time() - T0)} { {k: round(v) for k, v in SPENT.items()} }", flush=True)

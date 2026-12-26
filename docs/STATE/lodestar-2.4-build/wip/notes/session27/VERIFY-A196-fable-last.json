@@ -1,0 +1,39 @@
+{
+ "verdict": "PASS on e477419 for R-A196-10: by pixels no letter or digit inside a bar loses its ink, in the PowerPoint (LibreOffice) or the PDF. Nothing holds the merge.",
+ "commit": "e4774196f07b5c3f6429904f9839d68152d45b78 (clone /tmp/claude-0/s/200256565992/scratchpad/f-c; scripts and logs in /tmp/claude-0/s/200256565992/scratchpad/f-c-w)",
+ "measured": [
+  "My judge (jc.py) edits the file, not the painters. Red on 39642c9: 605 lost glyph parts in one sweep.",
+  "Dates 11/6/25, 1/11/25, 12/31/25, start and finish, Blue and Gold, both pages, the end stepped through every digit, 5 to 14 pt: 585,036 glyph parts, lowest readable share 0.96.",
+  "Names, ten colours, 7 and 14 pt, Compare, split bars, short parts, 113-letter names: 2.9 million parts. 28 under nine tenths, single render pixels (two re-measured at 2400 dpi: 0.03 pt). 18 Arabic tails hang under the bar, older.",
+  "The end line is never drawn under a letter. PDF: left out only where a glyph stands. PowerPoint: also up to 2.1 pt past a name.",
+  "Against 39642c9, 22 decks, 598 slides: layouts, shapes, texts, sizes, places, marking strips equal; 2,634 letters turned white, 7,339 marks gone, none added; hidden-% decks byte-equal. Archive: only three modules differ.",
+  "README's other changed sentences hold."
+ ],
+ "findings": [
+  {
+   "class": "TEXT",
+   "holds_the_merge": false,
+   "what": "README: \"A program that does not draw highlights shows the number without it.\" Over a finished part nothing shows: highlights removed, 23 of 63 numbers inside bars are dark on dark.",
+   "reproduce": "cd /tmp/claude-0/s/200256565992/scratchpad/f-c-w && OUT=out/xh python3 h1.py",
+   "why": "It promises a number that is not there."
+  },
+  {
+   "class": "PRODUCT",
+   "holds_the_merge": false,
+   "what": "A stem letter touching the mark joins it: with the part ending within 0.05 pt before an I, one white block 1.9 pt wide at 7 pt, both files. In the PDF \"Phase II\" shows as \"Phase I\" and a thick line. A date's 1 keeps 1.2 pt of bar colour.",
+   "reproduce": "cd /tmp/claude-0/s/200256565992/scratchpad/f-c-w && OUT=out/xf python3 fuse.py (pictures: fuse3.py, out/f3.png)",
+   "why": "A name's letter can still be lost to the line. Same on 39642c9: not new, rare."
+  }
+ ],
+ "mutants": "18 of my own on the changed lines, against five guard files (446 tests green when clean, the 36 pixel tests too): 18 red by a test's name. Log: f-c-w/out/mut.log.",
+ "not_checked": [
+  "Real PowerPoint: UNVERIFIED, LibreOffice stands in",
+  "Real .mpp files, the page, the whole suite, statics, CI",
+  "Compare's run after the name was set by me after the layout",
+  "Finish 1/11/25 at 5.0 pt stands outside the bar. Nothing came from memory"
+ ],
+ "lead_ruling_needed": [
+  "Finding 1: reword the README's highlight sentence?",
+  "Finding 2: accept, or leave the mark out where a letter's ink is within half a point?"
+ ]
+}

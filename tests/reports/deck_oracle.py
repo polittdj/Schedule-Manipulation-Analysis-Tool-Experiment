@@ -72,7 +72,7 @@ KINDS: tuple[str, ...] = (
     "task_twice",  # d.3  an item drawn on more than one page (or more often than the case has it)
     "task_missing",  # d.4  an expected item drawn on no page
     "task_unknown",  # d.4  a drawn item the case does not have
-    "timescale_differs",  # d.5  t0 / t1 / months / years / data-date x differ between pages
+    "timescale_differs",  # d.5  t0 / t1 / months / years / tiers / data-date x differ by page
     "size_differs",  # d.6  a page's label is not the deck's one size
     "page_mark",  # d.7  "slide k of K" missing, wrong, or present on a one-page deck
     "continued_mark",  # d.8  a later part unmarked, a first part marked, continued/more wrong
@@ -463,7 +463,9 @@ def _same(a: Any, b: Any) -> bool:
 
 
 def _d05_timescale_differs(d: _Deck) -> None:
-    """d.5 — ``t0``, ``t1``, ``months``, ``years``, ``today_x`` identical on every page."""
+    """d.5 — ``t0``, ``t1``, ``months``, ``years``, ``today_x`` identical on every page, and the
+    chosen timeline rows (``tiers``, LODESTAR 2.10; none on any page: nothing chosen) — less how
+    far down each stroke runs, which is each page's own swimlanes'."""
     if not d.pages:
         return
     first = d.pages[0]
@@ -471,6 +473,18 @@ def _d05_timescale_differs(d: _Deck) -> None:
         for name in ("t0", "t1", "months", "years", "today_x"):
             if not _same(_get(page, name), _get(first, name)):
                 d.fault("timescale_differs", _where(k), f"{name} is not page 1's")
+        if not _same(_strip(page), _strip(first)):
+            d.fault("timescale_differs", _where(k), "tiers is not page 1's")
+
+
+def _strip(page: Any) -> list[Any]:
+    """A page's chosen rows as plain values, each stroke cut at the strip's foot."""
+    out = []
+    for t in _list(page, "tiers"):
+        row = dict(_plain(t))
+        row["lines"] = [[x, y0, min(y1, 72.0)] for x, y0, y1 in row["lines"]]
+        out.append(row)
+    return out
 
 
 def _d06_size_differs(d: _Deck) -> None:
@@ -681,6 +695,7 @@ def _d13_legend_not_page(d: _Deck) -> None:
             "progress": any(_get(i, "progress_x") is not None or _get(i, "shaded") for i in items),
             "split": any(bool(_get(i, "dots")) for i in items),  # a dotted line over a stop
             "slack": any(bool(_get(i, "slack")) for i in items),
+            "percent": any(bool(_get(i, "percent_label")) for i in items),  # LODESTAR 2.10
         }
         for kind, needed in needs.items():
             if needed != (kind in kinds):

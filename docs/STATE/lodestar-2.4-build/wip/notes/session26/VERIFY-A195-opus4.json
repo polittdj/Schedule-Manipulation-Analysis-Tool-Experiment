@@ -1,0 +1,31 @@
+{
+ "done": [
+  "Judged 2a3cea7 in my own clone, scratchpad/v4, against R-A195-27, 28, 32 to 35. Scripts and logs are in scratchpad/v4w.",
+  "VERDICT: no PRODUCT and no LAW 1 finding. Nothing holds the merge."
+ ],
+ "measured": [
+  "Edge rule: all 15 row pairs on 3 real lists, whole and in 2,000 random windows, with my own calendar: 30,500 slides. 0 false names, 0 names without a year standing alone, 0 blanks unsaid, 0 wrong reasons (edge4.py). One alarm was my check's own (it used 3 points of clearance, the program 5).",
+  "Toast: about 2,100 choices applied over HTTP on both pages. It always named exactly the rows drawn and the rows left out. Every refusal changed nothing and kept the lists (toast.py).",
+  "Box in Chromium (w1 to w5, pal.py): two tabs, Undo, Redo, refusals, slow answers, double Apply, scrubber, title, Clear, Swap, Restore, Back, reload, palette, scripting off. Nothing was lost beyond what the README says, nothing was applied unasked, and with scripting on nothing was shown as applied when it was not. A window changed while choices wait was run through the suite's own test. Enter in an opened list only picks; it does not apply.",
+  "Verifier 2's scripts: fuzz (3,000 axes), 360 decks (5,761 labels), restores, marking shapes byte-equal, LibreOffice, own PDF and page: true. Alarms left in the fuzz come from checks older than R-A195-27 or stricter than the rule.",
+  "Verifier 3's scripts: numbers against 15 committed files, 0 wrong; Compare, Hide, print, limits, reasons, size: true. 2.9.0 opens the shown exports and refuses all 20 hidden schedule ones by name.",
+  "Mutants: 34 of mine, 28 red. All 12 of verifier 2's old survivors that I re-ran are red. Of the 7 of verifier 3's survivors I re-ran, 5 are red.",
+  "Guards, timescale, percent, marking and record tests: 1,812 passed, 2 skipped. The pyz is current."
+ ],
+ "findings": [
+  "TEETH, does not hold, worth a witness: Compare's toast could ask the Timeline's dates (server.py, `self._dates(page)`) and no test I ran goes red. It could then name the wrong rows, and I expect it would lay the deck out twice. Right today.",
+  "TEETH, does not hold, worth a witness: the palette's 'Back to the usual timeline' while choices wait. With `was.now.join()` replaced by an empty text in `act`, the old choices would stay in the lists. Right today (pal.py).",
+  "TEETH, minor: 'Two more have no name' (the line and both edges at once) and `role=status` on the 'not on the slide yet' line have no witness. The other two living mutants do no harm: Enter's preventDefault made no difference in Chromium, and the 'Years run' condition never differed in 6,000 random slides.",
+  "TEXT, does not hold: the README says the edge leaves a blank only where 'not even H1, Q1 or J has room'. Rarely a short name would fit but is left out, because the red line has already taken the neighbour's year (168 of 3,951 blanks). Example: the 18 tasks, 2024-04-16 to 2025-11-28, data date 2024-05-14, months over weeks: April is blank beside 'May'. The box says so, but gives only the edge as the cause.",
+  "TEXT, does not hold: with scripting off, Hide % complete says nothing on the page about the exported file (R-A195-35); only the README does. Also with scripting off, the browser's Back shows unsent choices without the 'not on the slide yet' line.",
+  "EVIDENCE: verifier 3's cache fuzz (c1.py) proves little. On my seed its windows left no slide or no rows in every step. I repaired it (c1b.py): 160 steps, 366 of 640 layouts with rows, 0 stale."
+ ],
+ "defaults_taken": [
+  "Verifier 2's keys.py and box.py were written for lists that commit themselves. I put an Apply click into box.py; w1 to w5 stand in for keys.py.",
+  "I taught verifier 3's why.py the new 'edge' reason.",
+  "Not re-run: verifier 3's 29 .mpp conversions, his long-list data-date sweep and the suite's 761 decks (no bar code changed).",
+  "For short moments a third process ran.",
+  "UNVERIFIED: real PowerPoint, Edge and Firefox."
+ ],
+ "lead_ruling_needed": []
+}

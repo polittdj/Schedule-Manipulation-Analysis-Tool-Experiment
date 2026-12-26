@@ -435,6 +435,20 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-26 — A picture of two swimlanes hid what ten showed; drive the zip through the operator's own list; "nothing moves" held only for the lists that were run
+
+* **The operator saw at once what the lead's pictures missed.** The finished tone was chosen per swimlane colour: lighter in Orange, Gold and Teal, darker in the other seven, so the number was black in some lanes and white in others. The lead had judged pictures of the % complete and
+  passed it. Test 1: "uniformly shown the same way in all swimlanes in the same color". **Lesson:** a claim about "every colour" is checked on a sheet that shows every colour.
+* **Driving the zip through the operator's checklist, before the hand-over, found what no verifier did.** Each list committed by itself and the longest unit went on top, so the lists changed places between two picks, and one path met a refusal. The build was held back; the box got an Apply button.
+* **A ruling accepted on a premise nobody ran.** A blank band at the data date was accepted because "the row below still says its period". Under half years the quarters went blank too: 2,868 of 4,169 possible data dates on one real list. **Lesson:** a premise inside a ruling is a claim, and gets run like one.
+* **"Nothing moves" was true of the lists it ran.** The research found no slide changed by the number. The builder measured the whole population first and stopped: on the operator's pair in a two-month window the names went from 14 to 11.36 points. The stop was right; the lead ruled on it with the figure in hand.
+* **Attacking the mock settled the design before any code.** Four premises of the one look fell: the name need not move or take one ink (letter by letter reads well), the start date is at risk as much as the name, the tag needs no new shape (a highlighted run), and the byte check needs no constant in the product.
+* **A new test found a fault the builder had not seen.** It found two-digit years refused on a calendar-year slide ending late in 2068, because its fiscal year is 2069, which that slide never says.
+* **"It was so in the last version" is not a reason to keep a flaw.** A letter lost on the white end line was written into the README as a limit, twice. Fable read "11/6/25" as "1/6/25" there. The proof had also marked a "1" on that line, in a three-month window of the operator's 18 tasks. The first two cures weighed inks; the third took the
+  line away where a letter stands, and the rule became shorter. **Lesson:** when a cure needs a third exception, change the ground, not the letter.
+* **Run the last verifier before the operator's test, not after it.** Fable ran beside the packing of test 2. Three things it saw were mended before the operator spent a minute on them.
+* **An alarm of the instrument is a claim too.** The proof said that 267 numbers had no ink. It had read the copy of a name that leaves its number out on purpose. Read the page's own code before believing either side.
+
 ### 2026-12-24 — "It cannot save a slide" had tried one pattern; and a guard that says "every" must be asked of what is new
 
 * **A measurement of one pattern was reported as a law.** The lead told the operator that letting tasks share a row saves no slide on any real file. The operator's remark on a picture ("for long lists I don't

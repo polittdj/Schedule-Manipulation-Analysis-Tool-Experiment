@@ -1,0 +1,62 @@
+import sys,os,subprocess
+C='/tmp/claude-0/s/200256565992/scratchpad/f5/copy'
+R='src/schedule_forensics/reports/'; PX,PD,OM=R+'pptx.py',R+'pdf.py',R+'onepager_metrics.py'
+M=[
+(PX,'or p.progress_x >= p.x1:','or p.progress_x > p.x1:'),
+(PX,'return max(p.x0, p.progress_x - 1), p.progress_x','return p.progress_x - 1, p.progress_x'),
+(PX,'return max(p.x0, p.progress_x - 1), p.progress_x','return max(p.x0, p.progress_x - 2), p.progress_x'),
+(PX,'    if p.pieces is not None:\n        return p.mark\n','    if p.pieces is not None:\n        return None\n'),
+(PX,'return Grounds(finished_runs(p), finished_mark(p), hue)','return Grounds(finished_runs(p), None, hue)'),
+(PX,'return Grounds(finished_runs(p), finished_mark(p), hue)','return Grounds(finished_runs(p)[:1], finished_mark(p), hue)'),
+(PX,'return Grounds(finished_runs(p), finished_mark(p), hue)','return Grounds(finished_runs(p), finished_mark(p), LANE_PALETTE[0])'),
+(PX,'_READABLE = 3.0','_READABLE = 4.5'),
+(PX,'_READABLE = 3.0','_READABLE = 2.5'),
+(PX,'    if not on.done:\n        return list(line)','    if not on.done and False:\n        return list(line)'),
+(PX,'pair = (ink, DONE_PART if ink == DONE_OPPOSITE else DONE_OPPOSITE)','pair = (ink, "000000" if ink == DONE_OPPOSITE else DONE_OPPOSITE)'),
+(PX,'pair = (ink, DONE_PART if ink == DONE_OPPOSITE else DONE_OPPOSITE)','pair = (ink, DONE_OPPOSITE)'),
+(PX,'shares = (done - mark, mark,','shares = (done, mark,'),
+(PX,'place[1] - place[0] - done)','place[1] - place[0])'),
+(PX,'shares = (done - mark, mark, place[1] - place[0] - done)','shares = (done - mark, 0.0, place[1] - place[0] - done)'),
+(PX,'min(readable(which, place) for place in letter)','max(readable(which, place) for place in letter)'),
+(PX,'min(readable(which, place) for place in letter)','readable(which, letter[0])'),
+(PX,'min(readable(which, place) for place in letter)','readable(which, letter[-1])'),
+(PX,'other > own + 1e-9','other >= own'),
+(PX,'other > own + 1e-9','other > own + 0.2'),
+(PX,'color = DONE_OPPOSITE if places is None else','color = ink if places is None else'),
+(PX,'(last.color == color or ch.isspace())','last.color == color'),
+(PX,'left, right_air = om.side_air(ch, om.CALIBRI_BOLD)','left, right_air = 0.07, 0.07'),
+(PX,'left, right_air = om.side_air(ch, om.CALIBRI_BOLD)','right_air, left = om.side_air(ch, om.CALIBRI_BOLD)'),
+(PX,'wide = after[1] - at[1]','wide = after[0] - at[0]'),
+(PX,'size = bit.size or pt\n        run:','size = pt\n        run:'),
+(PX,'starts = [x + w - end if right else x for end in ends]','starts = [x + w - ends[1] if right else x for end in ends]'),
+(PX,'starts = [x + w - end if right else x for end in ends]','starts = [x for end in ends]'),
+(PX,'ends = [end + a * size for end, a in zip(ends, edges[-1], strict=True)]','ends = [a * size for end, a in zip(ends, edges[-1], strict=True)]'),
+(PX,'mark = done_span_points(p.x0, p.x1, y0, lay.bar_h, px, left=last[0])','mark = done_span_points(p.x0, p.x1, y0, lay.bar_h, px, left=last[0] - 1)'),
+(PX,'on = bar_grounds(p, hue)','on = Grounds([], None, hue)'),
+(PX,'over_finished(line, places, bar_grounds(p, hue), ink)','list(line)'),
+(PD,'on = bar_grounds(p, hue)','on = bar_grounds(p, LANE_PALETTE[1])'),
+(PD,'over_finished(line, places, bar_grounds(p, hue), ink)','list(line)'),
+(PD,'om.side_air(ch, om.HELVETICA_BOLD)','om.side_air(ch, om.CALIBRI_BOLD)'),
+(PD,'em = (run.size or size) * tz / 100.0','em = (run.size or size)'),
+(PD,'(u + p * em, v - q * em)','(u, v)'),
+(PD,'last, name = finished_mark(p), f"Done mark: {p.name}"','last, name = (px - 1, px), f"Done mark: {p.name}"'),
+(OM,'kerned += _KERN_CALIBRI.get(keys[i - 1] + key, 0) if i else 0','kerned += min(0, _KERN_CALIBRI.get(keys[i - 1] + key, 0)) if i else 0'),
+(OM,'_UNKNOWN_AIR = (70, 70)','_UNKNOWN_AIR = (0, 0)'),
+(OM,'plain = unicodedata.normalize("NFD", ch.translate(_AS_SPACE))[0]','plain = ch'),
+(OM,'(0, 0), (88, 88), (63, 91)','(0, 0), (88, 88), (91, 63)'),
+]
+env={**os.environ,'PYTHONPATH':C+'/src','PYTHONDONTWRITEBYTECODE':'1'}
+T=['tests/reports/test_onepager_progress_exports.py','tests/lodestar/test_lodestar_look_exports.py']
+picks=[int(a) for a in sys.argv[1:]] or range(len(M))
+for n in picks:
+    f,a,b=M[n]; p=C+'/'+f; s=open(p).read()
+    if s.count(a)<1: print(n,'NOT FOUND',a,flush=True); continue
+    open(p,'w').write(s.replace(a,b))
+    try:
+        out=''
+        for t in T:
+            r=subprocess.run([sys.executable,'-m','pytest','-q','-x','-p','no:cacheprovider','-k','not mutation and not compare and not test_every_number','--deselect','tests/lodestar/test_lodestar_look_exports.py::test_the_kerning_the_oracle_knows_is_all_the_decks_need',t],cwd=C,env=env,capture_output=True,text=True)
+            hit=[l for l in r.stdout.split('\n') if l.startswith(('FAILED','ERROR'))]
+            if hit: out=hit[0].split(' - ')[0].split('::')[-1]; break
+        print(n,'red' if out else 'ALIVE',f.split('/')[-1],repr(b[:60]),out,flush=True)
+    finally: open(p,'w').write(s)

@@ -389,6 +389,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-centered{justify-content:center}
 .ls-help-p{margin:8px 0 0}
 .ls-fine[hidden]{display:none}
+/* LODESTAR 2.10, Format ▸ Timescale: what became of the row above it, in the ink of a value */
+.ls-row-note{color:var(--text-primary)}
 .ls-warnline{font-size:12px;color:var(--status-warn);line-height:1.4}
 .ls-warnline[hidden]{display:none}
 .ls-grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -471,6 +473,12 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-year-label{fill:var(--text-secondary);font-family:var(--font-mono);font-size:7px;letter-spacing:.8px}
 .lss-month-line{stroke:var(--grid-line);stroke-width:.6;stroke-dasharray:1 2}
 .lss-month-label{fill:var(--text-muted);font-family:var(--font-mono)}
+/* LODESTAR 2.10: the chosen timeline rows; their size and tracking are the layout's */
+.lss-tier-line{stroke:var(--axis-line);stroke-width:.5}
+.lss-tier-line.is-dotted{stroke:var(--grid-line);stroke-width:.6;stroke-dasharray:1 2}
+.lss-tier-rule{stroke:var(--border);stroke-width:.5}
+.lss-tier-label{fill:var(--text-muted);font-family:var(--font-mono)}
+.lss-tier-label.is-top{fill:var(--text-primary);font-weight:700}
 .lss-rule{stroke:var(--axis-line);stroke-width:.6}
 .lss-sum-head{fill:var(--text-muted);font-family:var(--font-mono);font-size:5.5px;letter-spacing:.6px}
 /* the operator's report of 2026-12-21: the colour did not carry across the chart (was .07 and .16);
@@ -511,16 +519,29 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-label,.lss-date{fill:var(--text-primary);font-family:var(--font-sans);stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke;pointer-events:none}
 .lss-label.is-in,.lss-date.is-in{fill:var(--bar-ink,var(--accent-contrast));stroke:none}
 .lss-delta{font-family:var(--font-mono);font-weight:600}
-/* LODESTAR 2.5: a bar's finished part — the span in its hue's --lane-N-done tone (the painter's fill)
-   and the done mark in the bar's INSIDE ink, the ink a text set inside that bar takes (--bar-ink with
-   the dates at the bar, else 2.2's) — and a Compare row's driving-slack run in the neutral muted ink,
-   or, inside its bar, in that bar's ink like the label it follows */
+/* a bar's finished part (LODESTAR 2.5) in --done-part (the painter's fill) and its mark in the
+   opposite, one look in every swimlane (2.10). A Compare row's driving-slack run is in the neutral
+   muted ink or, inside its bar, in that bar's ink like the label it follows; so is a delta there */
 .lss-done-span,.lss-done-mark,.lss-legend-done{stroke:none;pointer-events:none}
+/* a finished run so short that the bar's edge (.lss-item .lss-shape) would take what is left of it */
+.lss-item .lss-done-span.is-short{stroke:none}
 /* a split bar's stops (LODESTAR 2.9): dotted, where a link is solid and a hand item's outline dashed */
 .lss-stop{fill:none;stroke:var(--text-muted);stroke-width:1;stroke-dasharray:1 1.6;pointer-events:none}
-.lss-done-mark{fill:var(--bar-ink,var(--accent-contrast))}
+.lss-done-mark{fill:var(--done-opposite)}
 .lss-slack{font-family:var(--font-mono);font-weight:600;fill:var(--text-muted)}
-.lss-label.is-in .lss-slack{fill:var(--bar-ink,var(--accent-contrast))}
+.lss-label.is-in .lss-slack,.lss-label.is-in .lss-delta{fill:var(--bar-ink,var(--accent-contrast))}
+/* the copy of a text inside a bar where it stands over the finished part, cut at its edge (2.10) */
+.lss-over{fill:var(--done-opposite);font-family:var(--font-sans);stroke:none;pointer-events:none}
+.lss-over.is-mark{fill:var(--done-part)}
+.lss-over-run{font-family:var(--font-mono);font-weight:600}
+.lss-over-number{fill:none;font-weight:700}
+/* its digits and its % stay together after a name written right to left */
+.lss-number,.lss-over-number{unicode-bidi:isolate;direction:ltr}
+/* the % complete is a tag, the same everywhere (2.10): the finished part's colour on its opposite.
+   Its halo is that ground too and lies within the box, so the number is readable without the box */
+.lss-number{fill:var(--done-part);font-family:var(--font-sans);font-weight:700;stroke:var(--done-opposite);stroke-width:.2em;stroke-linejoin:round;paint-order:stroke}
+.lss-number-bg{fill:var(--done-opposite);pointer-events:none}
+.lss-stage{position:fixed;left:-300vw;top:0;width:960px;visibility:hidden;pointer-events:none}
 .lss-badge-bg{fill-opacity:.16}
 .lss-badge{font-family:var(--font-mono);font-weight:700;letter-spacing:.4px;stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke}
 .is-st-slipped{fill:var(--status-fail)}
@@ -550,6 +571,7 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-legend-new{fill:var(--status-info);font-family:var(--font-mono);font-size:5px;font-weight:700}
 /* the driving-slack key's "DS": the run's two letters, bold, at the legend's size (the painter's) */
 .lss-legend-ds{fill:var(--text-muted);font-family:var(--font-sans);font-weight:700}
+.lss-legend-ds.lss-number{fill:var(--done-part)}
 .lss-item{cursor:default}
 .lss-item.is-hot{cursor:pointer}
 .lss-hit{fill:transparent}

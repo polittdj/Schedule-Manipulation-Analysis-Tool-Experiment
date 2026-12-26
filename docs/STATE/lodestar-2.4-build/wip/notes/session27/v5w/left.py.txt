@@ -1,0 +1,19 @@
+from judge import *
+import percent_kit as pk, threading, re
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    st=pk.DECKS["his pair"].make()
+    with tb.served(b,st,"compare") as (pg,L):
+        pg.locator("summary:has-text('Format')").first.click(); pg.wait_for_timeout(100); pg.get_by_text("Hide % complete").locator("visible=true").first.click(); pg.wait_for_timeout(900)
+        print("compare toast:",[t for t in pg.evaluate("()=>[...document.querySelectorAll('.aismat-toast')].map(e=>e.innerText)")])
+    st=pk.DECKS["his pair"].make()
+    srv=tb.LodestarServer(0,st,kit.TODAY); threading.Thread(target=srv.serve_forever,daemon=True).start()
+    ctx=b.new_context(java_script_enabled=False,viewport={"width":1500,"height":1000}); pg=ctx.new_page(); pg.goto(f"http://127.0.0.1:{srv.server_port}/onepager-compare")
+    pg.locator("summary:has-text('Format')").first.click(); pg.locator("text=Hide % complete").first.click()
+    print("nojs compare:",[x.inner_text() for x in pg.locator(".ls-banner").all()]); pg.screenshot(path="out/nojs.png")
+    print("on-apply visible nojs:",pg.locator("#lsTimescaleOnApply").count(), pg.locator("#lsTimescaleUnsent").is_visible())
+    st=pk.DECKS["his 18 tasks"].make()
+    with tb.served(b,st,"timeline") as (pg,L):
+        print("on-apply hidden with js:", pg.evaluate("()=>{const e=document.getElementById('lsTimescaleOnApply');return e?[getComputedStyle(e).display]:null}"))
+        ids=pg.evaluate("()=>[...document.querySelectorAll('select')].map(e=>[e.name,e.id,[...e.options].slice(0,4).map(o=>o.value)])"); print([i for i in ids if 'row' in i[0].lower() or 'top' in i[0].lower() or 'scale' in i[1].lower()][:5])

@@ -1,0 +1,19 @@
+from judge import *
+from collections import Counter
+P=[]
+for l in C: P+= [(l,"Uniform work of the phase",30,520,45,200,None),(l,"Done",30,300,100,"full",None),(l,"Short one",400,25,50,12,None)]
+for g in ("None","White","Grey"):
+    st=tl(P,None if g=="None" else g); lay=kit.deck_of(st,"timeline").pages[0]
+    for f in ("bright","dark","contrast","console","pptx-1","pdf-1"):
+        a=np.asarray(Image.open(f"out/u-{g}-{f}.png").convert("RGB")).astype(int); k=a.shape[1]/960
+        res={}
+        for p in lay.items:
+            hue=C[p.lane]; h=lay.bar_h*.30
+            def box(x0,x1,hh=h): return a[int((p.y-hh)*k)+1:int((p.y+hh)*k),int(x0*k)+1:int(x1*k)].reshape(-1,3)
+            if p.name.startswith("Uni"):
+                b=box(p.x0+1,p.progress_x-1.6); c=Counter(map(tuple,b.tolist())); 
+                chroma=(b.max(1)-b.min(1)).max(); m=a[int(p.y*k),int((p.progress_x-.5)*k)]
+                res.setdefault("part",{})[hue]=(c.most_common(1)[0][0],int(chroma),tuple(m.tolist()))
+            elif p.name=="Done":
+                b=box(p.x0+40,p.x1-3); c=Counter(map(tuple,b.tolist())); res.setdefault("done",{})[hue]=tuple(c.keys()) if len(c)<4 else len(c)
+        for q,v in res.items(): s=Counter(v.values()); print(g,f,q,"SAME" if len(s)==1 else "DIFF",dict(s) if len(s)<5 else v)

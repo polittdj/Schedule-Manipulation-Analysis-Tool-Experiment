@@ -1,0 +1,112 @@
+"""python mut.py N K -> runs mutants i%N==K in its own copy; prints red-by-name or ALIVE"""
+import sys,os,shutil,subprocess,re
+S='/tmp/claude-0/s/136670852619/scratchpad'; R='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+N,K=int(sys.argv[1]),int(sys.argv[2]); only=sys.argv[3] if len(sys.argv)>3 else ''
+C=f'{S}/b2mut{K}'
+T='src/schedule_forensics/reports/onepager_tiers.py'; P='src/schedule_forensics/reports/pptx.py'; O='src/schedule_forensics/reports/onepager.py'; OC='src/schedule_forensics/reports/onepager_compare.py'
+WO='src/schedule_forensics/web/onepager.py'; WC='src/schedule_forensics/web/onepager_compare.py'
+L='tests/reports/test_onepager_timescale.py'; E='tests/lodestar/test_lodestar_timescale_exports.py'
+M=[
+('fiscal year named for its start',T,'return d.year + (d.month >= FISCAL_FIRST_MONTH)','return d.year',L),
+('fiscal from September',T,'FISCAL_FIRST_MONTH = 10','FISCAL_FIRST_MONTH = 9',L),
+('months fiscal too',T,'first = FISCAL_FIRST_MONTH if fiscal and unit != "months" else 1\n','first = 1\n',L),
+('weeks from Monday',T,'back = t0.isoweekday() % 7','back = t0.weekday()',L),
+('week cut at the left has a label',T,'if room and own:','if room:',L),
+('year 1 half year is whole',T,'at >= 12 and _month(at) == t0','at < 12 or _month(at) == t0',L),
+('two digits for any year',T,'return all(2000 <= y <= 2068 for y in years)','return True',L),
+('two digits to 2099',T,'2000 <= y <= 2068','2000 <= y <= 2099',L),
+('year 26 as 26',T,"{'FY' if fiscal else ''}{y:04d}\"\n\n    def name","{'FY' if fiscal else ''}{y}\"\n\n    def name",L),
+('fiscal without FY',T,"f\"{'FY' if fiscal else ''}{y:04d}\"",'f"{y:04d}"',L),
+('top row without its year',T,'return f"{word} {self.year(d, short, self.fiscal)}" if self.top else word\n        month','return word\n        month',L),
+('top months without year',T,'return f"{word} {self.year(d, short, False)}" if self.top else word','return word',L),
+('bare day with no months row',T,'str(d.day) if self.months and not self.top else numbers','str(d.day) if not self.top else numbers',L),
+('one letter on top',T,'if unit == "months" and self.top:','if False:',L),
+('bare quarter under no name',T,'b.x0 <= x <= b.x1 and b.label for b','b.x0 <= x <= b.x1 for b',L),
+('no air',T,'AIR = 1.0','AIR = 0.0',L),
+('room not asked',T,'room = x1 - x0 >= width + 2 * AIR','room = True',L),
+('a cut band leaves the row out',T,'if own and after <= axis.t1 and not room:','if not room:',L),
+('own whole band not asked',T,'            written = False\n','            pass\n',L),
+('wordless row drawn',T,'written and any(b.label for b in bands), clear','written, clear',L),
+('day label mid band',T,'                at = x0\n','                at = (x0 + x1) / 2\n',L),
+('day label past the chart',T,'if room and x0 - width / 2 >= axis.x0 - CHART_GAP:','if room:',L),
+('week label mid band',T,'                at = x0 + AIR\n','                at = (x0 + x1 - width) / 2\n',L),
+('marker not asked',T,'mark = axis.today_x if voice.top else None','mark = None',L),
+('marker asked of every row',T,'mark = axis.today_x if voice.top else None','mark = axis.today_x',L),
+('marker takes the name, no shorter form',T,'return next((t for t in shorter if t.written and t.clear), got)','return got',L),
+('marker nearer',T,'MARK_CLEAR = TODAY_MARK_HALF + YEAR_MARK_GAP','MARK_CLEAR = TODAY_MARK_HALF',L),
+('shorter form before smaller size',T,'    for n, f in enumerate(forms):\n        for size in slot.sizes:\n','    for size in slot.sizes:\n        for n, f in enumerate(forms):\n',L),
+('no 5.5',T,'_SMALL_SIZES = (Size(6.0, 0.0, 6.0, False), Size(5.5, 0.0, 5.5, False))','_SMALL_SIZES = (Size(6.0, 0.0, 6.0, False),)',L),
+('no 6 pt for one or two rows',T,'(_YEAR_SIZE, _SMALL_TOP)','(_YEAR_SIZE,)',L),
+('top not bold',T,'_SMALL_TOP = Size(6.0, 0.0, 6.0, True)','_SMALL_TOP = Size(6.0, 0.0, 6.0, False)',L),
+('exports width not asked',T,'return max(page, om.text_width(text, size.export_pt, face))','return page',L),
+('page width not asked',T,'return max(page, om.text_width(text, size.export_pt, face))','return om.text_width(text, size.export_pt, face)',L),
+('regular width for bold',T,'face = om.HELVETICA_BOLD if size.bold else om.HELVETICA','face = om.HELVETICA',L),
+('rows a point low',T,'YEAR_Y0 + 8,','YEAR_Y0 + 9,',L),
+('one row at the top',T,'1: (Slot(YEAR_Y1, MON_Y1','1: (Slot(YEAR_Y0, YEAR_Y1',L),
+('no hairline',T,'None if not out else (axis.x0, axis.x1, slot.y0)','None',L),
+('top line through a label',T,'x0 - 0.5 < x < x1 + 0.5','False',L),
+('middle row down the slide',T,'end = t.y1 if t.style == "header" else foot','end = foot',L),
+('no line at the end',T,'([t.bands[-1].x1] if t is tiers[0] else [])','[]',L),
+('coarsest row dropped first',T,'left.insert(0, failed[-1])\n        rows = tuple(r for r in rows if r[0] != failed[-1])','left.insert(0, failed[0])\n        rows = tuple(r for r in rows if r[0] != failed[0])',L),
+('width asked after the loop',T,'if axis.days // _LONGEST[unit] * 2 * AIR > axis.x1 - axis.x0:','if False:',L),
+('body gaps lost',T,'body = [gap for gap in page.today_gaps if gap[1] > MON_Y1]','body = []',L),
+('header gaps kept',T,'if gap[1] > MON_Y1]',']',L),
+('header not refitted',T,'[*line_gaps(page.today_x, label_boxes(rows)), *body]','body',L),
+('marker stays at 48',T,'                year_y0=rows[0].y0,\n','',L),
+('summary stays',T,'                year_y1=rows[-1].y0,\n','',L),
+('a day of the page moved',T,'                notes=said,\n            )','                notes=said,\n                t1=page.t0,\n            )',L),
+('nothing said',T,'said = [*page.notes, *notes]','said = [*page.notes]',L),
+('said before the page notes',T,'said = [*page.notes, *notes]','said = [*notes, *page.notes]',L),
+('limit too long',T,'months = days // 31\n','months = days // 28\n',L),
+('length rounded down',T,'+ (t1.day > t0.day)','',L),
+('limit without the air',T,'(label_w(voice.name(day, unit, form), size) + 2 * AIR) / (after','(label_w(voice.name(day, unit, form), size)) / (after',L),
+('limit at the largest size',T,'[place].sizes[-1]\n','[place].sizes[0]\n',L),
+('finest that fits is not drawn',T,'and not _rows(axis, trial, choice.fiscal)[1]:','and True:',L),
+('foot without October',T,'if not (fiscal and top) or','if True or',L),
+('headline one day late',T,'ends = (axis.t0, axis.t1 - dt.timedelta(days=1))','ends = (axis.t0, axis.t1)',L),
+('empty tiers in the JSON',O,'        if not as_json[name]:\n            del as_json[name]\n','        pass\n',L),
+('shade does not alternate',T,'at, width, n % 2)','at, width, 0)',L),
+# painters
+('exports draw the page size',P,'                row.export_pt,\n','                row.pt,\n',E),
+('exports not bold',P,'                bold=row.bold,\n','                bold=False,\n',E),
+('exports centre a week',P,'middle = row.anchor == "middle"','middle = True',E),
+('exports lose the last row',P,'    for row in lay.tiers:\n        if row.rule','    for row in lay.tiers[:-1]:\n        if row.rule',E),
+('exports draw the usual rows too',P,'        chosen_rows(p, lay)\n        return\n','        chosen_rows(p, lay)\n',E),
+('exports shade nothing',P,'            _YEAR_SHADE[band.shade],\n            name=f"Timescale','            _YEAR_SHADE[0],\n            name=f"Timescale',E),
+('foot says months and years',P,"rows_said(rows) if rows else 'months and years'","'months and years'",E),
+('compare foot silent',P,'(f"Timeline: {rows_said(rows)} · " if rows else "")','("")',E),
+('exports without hairline',P,'if row.rule is not None:','if False:',E),
+('exports keep a stroke to the foot',P,'p.vline(x, y0, y1, color, width, dash=dash, name=f"Timescale','p.vline(x, y0, lay.lanes_y1, color, width, dash=dash, name=f"Timescale',E),
+('headline by years',WO,'        if lay.tiers\n','        if False\n',E),
+('key: timeline layout',WO,('snap.onepager_timescale',0),'None',E),
+('key: timeline deck',WO,('snap.onepager_timescale',1),'None',E),
+('key: compare layout',WC,('snap.onepager_compare_timescale',0),'None',E),
+('key: compare deck',WC,('snap.onepager_compare_timescale',1),'None',E),
+('seam: timeline layout',WO,'return timescaled((slide,), st.onepager_timescale)[0]','return slide',E),
+('seam: compare layout',WC,'return timescaled((slide,), st.onepager_compare_timescale)[0]','return slide',E),
+('seam: compare reads the timeline',WC,'timescaled(deck.pages, st.onepager_compare_timescale)','timescaled(deck.pages, st.onepager_timescale)',E),
+('compare JSON keeps empty rows',OC,'return plain_slide(plain_lanes(plain_items(asdict(layout))))','return plain_lanes(plain_items(asdict(layout)))',L),
+]
+if __name__=='__main__':
+    shutil.rmtree(C,ignore_errors=True); os.makedirs(C)
+    for d in ('src','tests','tools','lodestar','pyproject.toml','00_REFERENCE_INTAKE'):
+        s=f'{R}/{d}'
+        if d=='00_REFERENCE_INTAKE': os.symlink(s,f'{C}/{d}')
+        elif os.path.isdir(s): shutil.copytree(s,f'{C}/{d}',ignore=shutil.ignore_patterns('__pycache__'))
+        else: shutil.copy(s,C)
+    env={**os.environ,'PYTHONPATH':f'{C}/src','PYTHONDONTWRITEBYTECODE':'1'}
+    alive=0;ran=0
+    for i,(name,f,old,new,t) in enumerate(M):
+        if i%N!=K or i<int(os.environ.get('FROM','0')) or (only and not any(o in name for o in only.split('|'))): continue
+        p=f'{C}/{f}'; src=open(p).read()
+        if isinstance(old,tuple):
+            o,k=old; parts=src.split(o); assert len(parts)>k+2 or len(parts)==3,(name,len(parts)); m=o.join(parts[:k+1])+new+o.join(parts[k+1:])
+        else:
+            assert old in src,('ANCHOR',name); m=src.replace(old,new)
+        open(p,'w').write(m)
+        r=subprocess.run([sys.executable,'-m','pytest',t,'-q','-x','-p','no:cacheprovider','--tb=line'],cwd=C,env=env,capture_output=True,text=True)
+        open(p,'w').write(src); ran+=1
+        red=re.findall(r'^(?:FAILED|ERROR) \S+?::(\S+)',r.stdout,re.M)
+        if not red: alive+=1
+        print(('red   ' if red else 'ALIVE '),name,'->',(red or [r.stdout[-200:]])[0],flush=True)
+    print('ran',ran,'alive',alive)

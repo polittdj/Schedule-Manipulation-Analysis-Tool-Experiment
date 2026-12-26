@@ -1,0 +1,14 @@
+"""What the oracle alone says, from the files with every line taken out: by name, as the test counts."""
+import sys; sys.path[:0]=['tests','tests/lodestar','src']
+import test_lodestar_look_exports as ex
+from reports import percent_look as look
+for name in ex.MARKS:
+    page,deck,_=ex._deck(name)
+    for kind in ex.KINDS:
+        bars=[b for b in ex._bars(ex._file(page,deck,kind),kind) if b.done and b.name!=look.LEGEND and look._short(b)]
+        stays=set()
+        for b in bars:
+            b.mark=[]
+            if look._ends(b,b.name): stays.add(b.name)
+        gone={b.name for b in bars}-stays
+        print(name,kind,(len(stays),len(gone)),'typed',ex.MARKS[name][kind], sorted(gone)[:14] if 'ten colours, t' in name else '')

@@ -1,0 +1,19 @@
+import sys, datetime as dt
+TREE='/tmp/claude-0/s/136670852619/scratchpad/b4/wip'; sys.path[:0]=[f'{TREE}/src',f'{TREE}/tests',f'{TREE}/tests/lodestar']
+import timescale_kit as tk
+from schedule_forensics.reports import onepager as op, onepager_compare as oc
+real=op.percent_text
+def go(name,tag,only=None,on=True,show=False):
+    op.PERCENT_NUMBERS=on
+    make,page=tk.DECKS[name][1],tk.DECKS[name][0]
+    st=make()
+    was=oc.current_number
+    if only is not None: oc.current_number=lambda r,w,s:was(r,w,s) if r.uid not in only else ''
+    d=tk.deck_of(st,page); oc.current_number=was; op.PERCENT_NUMBERS=True; L=d.pages[0]
+    print(f'{name:40} {tag:28} pages {len(d.pages)} pt {L.label_pt:.3f} rows {sum(l.rows for p in d.pages for l in p.lanes)} on own rows {[i.uid for i in L.items if i.lines]}')
+    if show:
+        for i in L.items: print('    ',i.uid,i.row,i.percent_label,i.status,'inside' if i.inside else i.label_anchor,'LINES' if i.lines else '',[round(v,1) if v is not None else None for v in (i.x0,i.x1,i.ghost_x0,i.ghost_x1,i.label_x,i.label_w)])
+    return L
+for n in ("operator's pair, two months by day","operator's pair, three months by week"):
+    go(n,'no number',on=False,show=True); L=go(n,'number',show=True)
+    for u in [i.uid for i in L.items if i.percent_label]: go(n,'number, not on '+u,only={u})

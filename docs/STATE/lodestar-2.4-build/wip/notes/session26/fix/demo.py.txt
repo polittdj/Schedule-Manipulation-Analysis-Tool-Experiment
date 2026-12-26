@@ -1,0 +1,10 @@
+import sys; M='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+sys.path[:0]=[M+'/tests/lodestar',M+'/tests',M+'/src','/tmp/claude-0/s/136670852619/scratchpad/fx/plug']
+import slowpreview, test_lodestar_progress_page as t
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    with t._serving(t._lists(False,'short')) as live, t._on(b,live,'/onepager') as page:
+        page.evaluate("""() => { window.log=[]; const t0=performance.now(); setInterval(()=>{const s=(document.getElementById('lsDemoText').textContent||'(none)').slice(0,40)+' | items '+document.querySelectorAll('#lsSlide [data-key]').length; const l=window.log; if(!l.length||l[l.length-1][1]!==s) l.push([Math.round(performance.now()-t0),s]);},20); LSStudio.runDemo('window'); }""")
+        page.wait_for_timeout(9000); [print(x) for x in page.evaluate("()=>window.log")]
+    b.close()

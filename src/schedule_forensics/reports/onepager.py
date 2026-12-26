@@ -81,7 +81,8 @@ from schedule_forensics.reports.onepager_splits import (
 )
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 
-if TYPE_CHECKING:  # the schedule reader's types, for the checker only: no run-time import of it
+if TYPE_CHECKING:  # for the checker only: no run-time import of either
+    from schedule_forensics.reports.onepager_tiers import Tier
     from schedule_forensics.reports.schedule_read import FieldMapping, Schedule
 
 # ── intake ────────────────────────────────────────────────────────────────────────────────────
@@ -1774,6 +1775,11 @@ MILESTONE_BOTH_DATES = False
 #: label is 2.2's one string, placed by 2.2's own code path: each layout then equals 2.2's key
 #: for key once the :data:`ADDED_2_4` keys are taken off it.
 DATE_RUNS = True
+#: THE % COMPLETE AS A NUMBER (LODESTAR 2.10; R-A195-18, 23). THE SWITCH OF THE BUILD, one constant
+#: as :data:`DATE_RUNS` is: ``True`` — a schedule's bar in progress, a summary's too, has the file's
+#: own % complete after its name (:func:`percent_text`), on both slides. ``False`` — none has, and
+#: each layout equals 2.9's. (The ANALYST's switch, per slide, is the layouts' ``show_percent``.)
+PERCENT_NUMBERS = True
 #: A date run stands this far from the end of its bar. Why 5.0 and not :data:`LABEL_GAP`'s 3:
 #: a logic link's arrowhead is 4.2 pt long with its tip ON the bar's edge
 #: (:data:`~schedule_forensics.reports.onepager_links.HEAD`) — a Finish-to-Start or
@@ -1836,12 +1842,22 @@ ADDED_2_8_1_LANES: tuple[str, ...] = ("ground",)
 #: The field LODESTAR 2.9 adds to a layout itself (both slides'): ``dividers``, the lines between
 #: the swimlanes (:func:`lane_dividers`) — in every slide's JSON, empty where it has none.
 ADDED_2_9_SLIDE: tuple[str, ...] = ("dividers",)
+#: The field LODESTAR 2.10 adds to a layout itself (both slides'): ``tiers``, the chosen timeline
+#: rows — written by :func:`layout_json` and :func:`~.onepager_compare.compare_layout_json` ONLY
+#: where a row is drawn, so a slide with nothing chosen is the JSON it was.
+ADDED_2_10_SLIDE: tuple[str, ...] = ("tiers",)
 #: The fields LODESTAR 2.9 adds to a layout's ITEMS (both slides'), each LAST: a SPLIT bar as it is
 #: drawn (:mod:`~schedule_forensics.reports.onepager_splits`) — and, on Compare, its prior ghost.
 #: Each is ``None`` or empty but on such an item, and then in no JSON (:func:`plain_items`), so
 #: every other item is the JSON it was.
 ADDED_2_9_ITEMS: tuple[str, ...] = ("pieces", "dots", "shaded", "mark", "worked")
 ADDED_2_9_GHOST: tuple[str, ...] = ("ghost_pieces", "ghost_worked")
+
+
+#: The field LODESTAR 2.10 adds to a layout's ITEMS (both slides'), LAST: ``percent_label``, the %
+#: complete written after the bar's name (:func:`percent_text`), which ``label`` or ``lines`` holds
+#: already — for the page's hover. In no JSON where the bar has none (:func:`plain_items`).
+ADDED_2_10_ITEMS: tuple[str, ...] = ("percent_label",)
 
 
 def date_runs_on() -> bool:
@@ -1961,6 +1977,47 @@ def slide_label(name: str, start: dt.date, finish: dt.date, *, runs: bool = Fals
     return f"{name} ({mdy(start)} \u2013 {mdy(finish)})"
 
 
+def percent_text(milestone: bool, percent: float | None, schedule: bool) -> str:
+    """The % complete a bar's name is written with (LODESTAR 2.10, R-A195-18): the FILE's own field,
+    ``58%`` — on a bar of a ``schedule`` that is in progress, a task's and a summary's alike. ``""``
+    for a bar at 0 %, a finished one (its check says so), a milestone, and an Excel list's or a hand
+    item. It is never rounded, so 99.6 is never ``100%``; and it is not where the shading ends."""
+    if not PERCENT_NUMBERS or milestone or not schedule or percent is None:
+        return ""
+    return f"{repr(float(percent)).removesuffix('.0')}%" if 0 < percent < 100 else ""
+
+
+def with_percent(name: str, number: str) -> tuple[str, int]:
+    """``name`` as a label writes it — ``number`` (:func:`percent_text`) after it, one blank between
+    — and where that blank is, at which no line is broken (:func:`place_label`'s ``tied``; ``0``:
+    there is none). With no number, ``name`` as it is."""
+    if not number:
+        return name, 0
+    bare = name.rstrip()
+    return (f"{bare} {number}" if bare else number), len(bare)
+
+
+def number_at(name: str, number: str, lines: Sequence[str]) -> tuple[int, int] | None:
+    """Where a label's ``number`` stands: ``(line, place in it)`` in the ``lines`` a painter draws;
+    ``None``: it has none. Found by the place :func:`with_percent` gave it, right after the
+    ``name``, never by searching for its digits: a name may hold "58%" itself. The letters are
+    counted without their blanks, because a wrapped label loses some of them.
+    ``lodestar_slide.js`` ``numberAt`` is its twin."""
+    left = len("".join(name.split()))
+    for n, line in enumerate(lines if number else ()):
+        for i, ch in enumerate(line):
+            if ch.isspace():
+                continue
+            if not left:
+                return (n, i) if line.startswith(number, i) else None
+            left -= 1
+    return None
+
+
+#: What stands for a tied blank while a label is wrapped: no file can hold it, no split sees it.
+_TIE = "\x00"
+
+
 def text_w(s: str, size: float, char_w: float = CHAR_W) -> float:
     """The width ``s`` takes at ``size`` pt in a face whose EVERY glyph advances ``char_w`` em —
     :data:`MONO_CHAR_W` for text a painter sets in a monospace face. (Proportional faces are
@@ -2058,7 +2115,9 @@ def wrap_lines(
     whole: Callable[[str], bool] | None = None,
 ) -> list[str] | None:
     """Word-wrap ``text`` so that every line measures at most ``width`` — NOTHING is cut and no
-    mark is added: the lines joined by spaces are the text (ADR-0545). A word wider than a line
+    mark is added: the lines joined by spaces are the text (ADR-0545). Two words tied by
+    :data:`_TIE` are one, and where even they are wider than a line, a letter of the first at least
+    stays with the second (LODESTAR 2.10: a % complete never stands alone). A word wider than a line
     is broken where the line ends when ``break_words`` (the pieces join without a space), else
     the answer is ``None`` — the text does not fit that width. ``whole`` names a word that is
     kept unbroken on a line of its own although it measures over ``width`` (a swimlane name's
@@ -2080,6 +2139,8 @@ def wrap_lines(
             if not break_words:
                 return None
             n = _fit_chars(word, width, measure)
+            if _TIE in word:
+                n = max(1, min(n, word.index(_TIE) - 1))
             lines.append(word[:n])
             word = word[n:]
         cur = word
@@ -2650,6 +2711,7 @@ def place_label(
     shaft: tuple[float, float] | None = None,
     under: float | None = None,
     inside: bool = True,
+    tied: int = 0,
 ) -> LabelSpot:
     """Where ``label`` goes for a row occupying ``left..right`` of the chart ``chart`` — the
     FIRST of these that holds the whole of it (ADR-0545, D6):
@@ -2687,7 +2749,10 @@ def place_label(
     goes beside the shape (1, 2, 2b) or on rows of its own (4): the one label of a bar whose
     dates have no place at its ends, with the dates at the bar (:data:`DATE_RUNS`; the
     operator's ruling of 2026-12-02: "put the start and finish next to the title one whichever
-    side works")."""
+    side works").
+
+    ``tied`` is the place in ``label`` of the blank before a % complete, where no line is broken
+    (:func:`with_percent`; ``0``: none)."""
     x0, x1 = chart
     cl, cr = (left, right) if own is None else own
     lw = label_width(label, label_pt) + extra_w
@@ -2747,15 +2812,17 @@ def place_label(
     room = x1 - x0 - 2
 
     def measure(s: str) -> float:
-        return label_width(s, label_pt)
+        return label_width(s.replace(_TIE, " ") if tied else s, label_pt)
 
     if lw <= room:
         lines, width = [label], lw
     else:
-        lines = wrap_lines(label, room, measure) or [label]
+        whole = f"{label[:tied]}{_TIE}{label[tied + 1 :]}" if tied else label
+        lines = wrap_lines(whole, room, measure) or [label]
         if extra_w and measure(lines[-1]) + extra_w > room:  # the run follows the LAST line
             tail = wrap_lines(lines[-1], max(room - extra_w, room * 0.25), measure) or [lines[-1]]
             lines = [*lines[:-1], *tail]
+        lines = [s.replace(_TIE, " ") for s in lines]
         width = max([*(measure(s) for s in lines[:-1]), measure(lines[-1]) + extra_w])
     # under the CURRENT shape, not its ghost
     lx = max(x0 + 1, min(cl if under is None else under, x1 - 1 - width))
@@ -2981,6 +3048,7 @@ def place_runs(
     gap: tuple[float, float] | None = None,
     shaft: tuple[float, float] | None = None,
     split: SplitRow | None = None,
+    tied: int = 0,
 ) -> LabelSpot | None:
     """THE THREE RUNS OF A BAR (:data:`DATE_RUNS`; operator ruling of 2026-12-01) — its start
     date at its left end, its finish date at its right end, and its ``name`` — or ``None``: the
@@ -3026,7 +3094,9 @@ def place_runs(
     A SPLIT bar (``split``, LODESTAR 2.9): beside it nothing changes. A date with no room there
     goes where :meth:`SplitRow.dates` finds one; the name first in a piece where a solid bar would
     take it first (``inside_first``), then beside the bar, then where :meth:`SplitRow.settle` finds
-    it a place, and only then on rows of its own."""
+    it a place, and only then on rows of its own.
+
+    ``tied``: as :func:`place_label`'s."""
     if not DATE_RUNS:
         return None
     x0, x1 = chart
@@ -3108,6 +3178,7 @@ def place_runs(
         gap=gap,
         shaft=shaft,
         under=b0,
+        tied=tied,
     )
     if split is not None:
         spot = split.settle(
@@ -3612,6 +3683,9 @@ class Placed:
     shaded: list[Run] = field(default_factory=list)
     mark: Run | None = None
     worked: list[tuple[str, str]] = field(default_factory=list)
+    #: LODESTAR 2.10 (:data:`ADDED_2_10_ITEMS`) — the file's % complete as ``label`` writes it after
+    #: the name (``58%``), for the page's hover; ``""``: none, and then in no JSON
+    percent_label: str = ""
 
 
 class _Dated(Protocol):
@@ -3811,6 +3885,10 @@ class Layout:
     #: LODESTAR 2.9 (:data:`ADDED_2_9_SLIDE`) — ``(lane position, y)`` of each line between the
     #: swimlanes (:func:`lane_dividers`), drawn from ``lane_col_x0`` to ``x1``
     dividers: list[tuple[int, float]] = field(default_factory=list)
+    #: LODESTAR 2.10 (:data:`ADDED_2_10_SLIDE`) — the CHOSEN timeline rows, which every LODESTAR
+    #: painter draws INSTEAD of ``years`` and ``months``
+    #: (:func:`~.onepager_tiers.timescaled`); empty: nothing chosen, and in no JSON
+    tiers: list[Tier] = field(default_factory=list)
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -3890,6 +3968,10 @@ def item_done(it: OnePagerItem) -> bool | None:
 #: file's Stop (CONTRACT ruling 24) — a task 51 % complete can be 74 % shaded — so the words say
 #: what is drawn. The operator's to change: ONE constant, which no test repeats.
 PROGRESS_LEGEND = "Shaded: work done through the Stop date"
+#: ... for the number after a bar's name (LODESTAR 2.10, R-A195-20) — its key is a bare ``%``: a
+#: sample number would stand on slides that hold no such bar.
+PERCENT_LEGEND = "The file's own % complete"
+PERCENT_KEY = "%"
 #: ... and for the dotted line over a stop of a split bar (LODESTAR 2.9, R-A193-9).
 SPLIT_LEGEND = "Dotted: work stopped"
 
@@ -4663,6 +4745,7 @@ def build_layout(
     lane_colours: Mapping[str, int] | None = None,
     hand_mark: bool = True,
     lane_grounds: Mapping[str, str] | None = None,
+    show_percent: bool = True,
 ) -> Layout:
     """Place every item on the slide. Raises ``ValueError`` with nothing to place.
 
@@ -4677,6 +4760,11 @@ def build_layout(
     ``derived`` is the document's (``OnePagerDoc.derived``): it changes no placement — only the
     WORDS of the sentences the layout writes about what it left off (:func:`words`: a schedule's
     task is named by its Unique ID, never by a row of a sheet — CONTRACT G48).
+
+    ``show_percent`` (LODESTAR 2.10, R-A195-19): the analyst's switch of the % complete. On, a
+    schedule's bar in progress has the file's number after its name (:func:`percent_text`) and the
+    legend says whose it is (:data:`PERCENT_LEGEND`). Off takes away the number, the finished part
+    and both their entries; the check of a complete item stays.
 
     ``risks`` (ADR-0544) are the register's rows the caller scoped to the window: each is packed
     into its swimlane's rows by its date like a milestone — a swimlane the list does not carry gets
@@ -4733,6 +4821,7 @@ def build_layout(
         lane_colours,
         hand_mark,
         lane_grounds,
+        show_percent,
     )
     e = one_slide(e)
     return settle_capacity(e.total, e.scene, e.draw)
@@ -4755,6 +4844,7 @@ def _timeline(
     lane_colours: Mapping[str, int] | None = None,
     hand_mark: bool = True,
     lane_grounds: Mapping[str, str] | None = None,
+    show_percent: bool = True,
 ) -> _Engine[_Scene, Layout]:
     """:func:`build_layout`'s list made ready to lay out — its ``scene`` and ``draw`` (the old
     seam's two, byte for byte on ``scene(k, …)``) and the DECK's units (:func:`build_deck`)."""
@@ -4788,7 +4878,17 @@ def _timeline(
     def part_of(it: OnePagerItem) -> float | None:
         """The share of ``it``'s bar the slide shades (:func:`shade_part`) — a schedule's task
         is the one whose item carries the file's shape."""
+        if not show_percent:
+            return None
         return shade_part(it.milestone, it.percent, it.done_part, bool(it.shape))
+
+    def number_of(it: OnePagerItem) -> str:
+        """The % complete ``it``'s name is written with (:func:`percent_text`), ``""`` for none."""
+        return percent_text(it.milestone, it.percent, bool(it.shape)) if numbered else ""
+
+    # every size tried asks it of every item: a list with none to write is asked once
+    numbered = show_percent
+    numbered = any(map(number_of, items))
 
     def risk_item(r: RiskLike) -> OnePagerItem:
         # a risk packs as a milestone of its lane: a synthetic item at its date, keyed by the
@@ -4951,6 +5051,8 @@ def _timeline(
                 if any(shade_shows(*drawn_dates(i), part_of(i), window, i.pieces) for i in shown)
                 else []
             ),
+            # the % complete after a name: every item shown draws its own bar
+            *([("percent", PERCENT_LEGEND, -1)] if any(map(number_of, shown)) else []),
             # the dotted line over a stop: a stop IN VIEW, as :meth:`draw` decides each bar's
             *(
                 [("split", SPLIT_LEGEND, -1)]
@@ -4990,6 +5092,7 @@ def _timeline(
                 start, finish = drawn_dates(it)
                 xs, xe = x_of(start, x0), x_of(finish, x0)
                 risk = risk_of.get(it.key)
+                named, tied = with_percent(it.name, number_of(it))
                 impact, extra_w = "", 0.0
                 if risk is not None:
                     label, impact = risk_label(risk), impacts.get(it.key, "")
@@ -4997,7 +5100,7 @@ def _timeline(
                     if extra_w > (x1 - x0) / 2:  # an impact no row can end with: part of the label
                         label, impact, extra_w = f"{label} {impact}", "", 0.0
                 else:
-                    label = slide_label(it.name, start, finish)
+                    label = slide_label(named, start, finish)
                 bar: tuple[float, float] | None = None
                 if it.milestone:
                     left, right = xs - ms_half, xs + ms_half
@@ -5018,7 +5121,7 @@ def _timeline(
                 split = split_x(it.pieces, bar, lambda d: x_of(d, x0), window) if bar else None
                 on_split = SplitRow(split, label_pt) if split is not None else None
                 if bar is not None and not opens_on_resumed_work(it.pieces, window):
-                    name = slide_label(it.name, it.start, it.finish, runs=True)
+                    name = slide_label(named, it.start, it.finish, runs=True)
                     spot = place_runs(
                         name,
                         mdy(it.start),
@@ -5029,6 +5132,7 @@ def _timeline(
                         done_r=check_r,
                         inside_first=inside_first,
                         split=on_split,
+                        tied=tied,
                     )
                     if spot is not None:
                         label = name
@@ -5048,6 +5152,7 @@ def _timeline(
                         done_r=check_r,
                         inside_first=inside_first,
                         inside=not (DATE_RUNS and bar is not None),
+                        tied=tied,
                     )
                     if on_split is not None:
                         spot = on_split.settle(
@@ -5216,6 +5321,7 @@ def _timeline(
                             None if part is None else done_day(part, *drawn_dates(it)),
                             done_r=p.done_r,
                         ),
+                        percent_label=number_of(it),
                     )
                 )
             y += h + LANE_GAP
@@ -5353,6 +5459,7 @@ def build_deck(
     lane_colours: Mapping[str, int] | None = None,
     hand_mark: bool = True,
     lane_grounds: Mapping[str, str] | None = None,
+    show_percent: bool = True,
 ) -> Deck:
     """THE PAGES of a One-Pager (LODESTAR 2.5, stage P — PLAN-R 1.2): :func:`build_layout`'s
     parameters exactly. ONE PAGE FIRST — the old slide itself wherever it fits at 5.0 pt or more
@@ -5376,6 +5483,7 @@ def build_deck(
             lane_colours,
             hand_mark,
             lane_grounds,
+            show_percent,
         )
     )
 
@@ -5398,6 +5506,7 @@ def deck_trial(
     lane_colours: Mapping[str, int] | None = None,
     hand_mark: bool = True,
     lane_grounds: Mapping[str, str] | None = None,
+    show_percent: bool = True,
 ) -> Callable[[Sequence[str]], bool]:
     """``deck``'s OWN one-page trial (:func:`pager_trial`) — ``deck`` built by :func:`build_deck`
     from these same parameters."""
@@ -5419,6 +5528,7 @@ def deck_trial(
             lane_colours,
             hand_mark,
             lane_grounds,
+            show_percent,
         ),
         deck,
     )
@@ -5542,19 +5652,32 @@ def layout_json(layout: Layout) -> dict[str, Any]:
     item's :data:`ADDED_2_8_ITEMS` written only where set (a painter reads a missing one as
     ``false``), so a slide without a hand item is the JSON it always was — and a lane's
     :data:`ADDED_2_8_1_LANES` the same way (:func:`plain_lanes`), and a split bar's fields
-    (:func:`plain_items`)."""
+    (:func:`plain_items`), and the chosen timeline rows (:func:`plain_slide`)."""
     out = asdict(layout)
     for item in out["items"]:
         for name in ADDED_2_8_ITEMS:
             if not item.get(name):
                 item.pop(name, None)
-    return plain_lanes(plain_items(out))
+    return plain_slide(plain_lanes(plain_items(out)))
+
+
+def plain_slide(as_json: dict[str, Any]) -> dict[str, Any]:
+    """A layout's plain JSON (either slide's) with its :data:`ADDED_2_10_SLIDE` left out where
+    empty: a slide with no timeline row chosen has no key for one."""
+    for name in ADDED_2_10_SLIDE:
+        if not as_json[name]:
+            del as_json[name]
+    return as_json
 
 
 def plain_items(as_json: dict[str, Any]) -> dict[str, Any]:
     """A layout's plain JSON (either slide's) with each item's :data:`ADDED_2_9_ITEMS` left out
-    where its bar shows no stop, and its :data:`ADDED_2_9_GHOST` where its ghost shows none."""
+    where its bar shows no stop, its :data:`ADDED_2_9_GHOST` where its ghost shows none, and its
+    :data:`ADDED_2_10_ITEMS` where its name has no % complete."""
     for item in as_json["items"]:
+        for name in ADDED_2_10_ITEMS:
+            if not item.get(name):
+                item.pop(name, None)
         for names in (ADDED_2_9_ITEMS, ADDED_2_9_GHOST):
             if item.get(names[0]) is None:
                 for name in names:

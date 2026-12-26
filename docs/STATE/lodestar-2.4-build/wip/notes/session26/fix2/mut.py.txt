@@ -1,0 +1,63 @@
+# mutants of the second fixer's lines, on a copy: each must be red by name
+import subprocess,os,re,sys
+M=sys.argv[1]; B=M+"/src/schedule_forensics/"
+JS="web/static/lodestar_studio.js"; ST="web/lodestar_studio.py"; AC="web/lodestar_actions.py"; SV="lodestar/server.py"
+b="tests/lodestar/test_lodestar_timescale_box_browser.py"; x="tests/lodestar/test_lodestar_timescale_box.py"; t="tests/lodestar/test_lodestar_timescale.py"; pc="tests/lodestar/test_lodestar_percent.py"
+bk="order and 0-1-2 or sorts or upside or redraw_and or while_apply or failed or puts_back or own_page or keyboard or sentence_about or pressed_while or message_names"
+L=[
+("a redraw drops the choices",JS,"function (s, i) { s.value = was.now[i]; }","function (s, i) { }",b),
+("...another page's are put here",JS,"was && was.url === now.url && ","was && ",b),
+("...also what was sent",JS," && was.now.join() !== view.scaleSent)",")",b),
+("sent is never forgotten: answered",JS,"      apply(res.data);\n      view.scaleSent = null;\n","      apply(res.data);\n",b),
+("sent is never forgotten: refused by the server",JS,"if (!res.ok) { view.scaleSent = null; toast","if (!res.ok) { toast",b),
+("sent is never forgotten: no answer",JS,"view.busy = false; view.scaleSent = null; letGo(m);","view.busy = false; letGo(m);",b),
+("sent is what the lists say now",JS,'"row1" in body ? [body.row1, body.row2, body.row3, body.years].join() : was','was',b),
+("nothing said of waiting",JS,').hidden = !waiting;',').hidden = true;',b),
+("the usual line stays",JS,'$("lsTimescaleUsual").hidden = waiting;',';',b),
+("a row's sentence stays",JS,"note.hidden = off;","",b),
+("...to a screen reader",JS,'if (off) s.removeAttribute("aria-describedby"); else s.setAttribute("aria-describedby", note.id);',"",b),
+("...and does not come back",JS,' else s.setAttribute("aria-describedby", note.id);',"",b),
+("a list's change is not seen",JS,"if (isHeld(ev.target)) markScale();","",b),
+("Enter does nothing",JS,'ev.target.form.requestSubmit($("lsTimescaleApply"));',"",b),
+("Enter goes back to usual",JS,'requestSubmit($("lsTimescaleApply"))','requestSubmit($("lsTimescaleBack"))',b),
+("not marked after a swap",JS,"s.value = was.now[i]; });\n    markScale();","s.value = was.now[i]; });",b),
+("not marked after Back",JS,'  window.addEventListener("pageshow", markScale);',"  //",b),
+("Apply has no id",ST," name=action value=apply id=lsTimescaleApply"," name=action value=apply",b),
+("the lists send themselves",ST,"' data-ls-held=\"{_e(was)}\"","' data-ls-auto data-ls-held=\"{_e(was)}\"",x),
+("held is what was picked",ST,"' data-ls-held=\"{_e(was)}\"","' data-ls-held=\"{_e(pick)}\"",x),
+("a refusal keeps nothing",ST,"was if pick is None else pick for","was for",x),
+("a refusal of the other page",ST,"model.page != refused.page or ","",x),
+("a refusal for ever",ST," or model.banner != (refused.said, True)","",x),
+("served as applied",ST,"waiting = tuple(picks) != held","waiting = False",x),
+("a refused list keeps the row's sentence",ST,'off = "" if pick == was else " hidden"','off = ""',x),
+("...to a screen reader",ST,"if note and pick == was else","if note else",x),
+("any word is kept",AC,'word if word == "" or (word and read_row(word)) else None','word',x),
+("\"Not shown\" is not kept",AC,'word if word == "" or (word and read_row(word)) else None','word if word and read_row(word) else None',x),
+("any year is kept",AC,"run if run in YEARS_RUN else None","run",x),
+("the year is not kept",AC,"run if run in YEARS_RUN else None","None",x),
+("a word with spaces is not kept",AC,"None if word is None else word.strip() for word in rows","word for word in rows",x),
+("the message names what was chosen",AC,"units if deck is None else [","units if True else [",t),
+("...says nothing of a row left out",AC,"format(rows=left) if left else","format(rows=left) if False else",t),
+("...the years of a row not drawn",AC,'_SCALE_NONE_TOAST.format(slide=slide, rows=left)','_SCALE_NONE_TOAST.format(slide=slide, rows=left) + _SCALE_RUN_TOAST.format(run=YEARS_RUN[chosen.years].split(" (")[0])',t),
+("...no slide at all is drawn",AC,"    if not drawn:  #","    if False:  #",t),
+("...two joined by a comma",AC,'if unit not in drawn], " and ")','if unit not in drawn], ", ")',t),
+("...is not told the dates",SV,'dates = self._dates(page) if name == "timescale" else None',"dates = None",t),
+("...is told another day",SV,'dates = self._dates(page) if name == "timescale" else None',"dates = (dt.date(2020,1,1),)*2",t),
+("...the other page's slide",AC,'(onepager_compare_deck if page == "compare" else onepager_deck)','(onepager_deck if page == "compare" else onepager_compare_deck)',t),
+("the explanation goes by the Timeline",ST,'compare_explainer(cdoc.said, percent_on(st, "compare"))','compare_explainer(cdoc.said, percent_on(st, "timeline"))',pc),
+("the explanation always names it",ST,'percent=told if percent else ""','percent=told',pc),
+("...or in the other pair's words",ST,"(_MIXED_HOW, _MIXED_PERCENT)","(_MIXED_HOW, _SCHEDULE_PERCENT)",pc),
+]
+env=dict(os.environ,PYTHONPATH=M+"/src")
+K={b:bk,x:"refus or no_choice or once or spaces",t:"message",pc:"explanation"}
+part=int(sys.argv[2]); only=sys.argv[3:]
+for n,(name,f,a,c,test) in enumerate(L):
+    if (only and not any(o in name for o in only)) or (not only and n%2!=part): continue
+    p=B+f; s=open(p,encoding="utf-8").read()
+    if s.count(a)!=1: print("BAD",s.count(a),name,flush=True); continue
+    open(p,"w",encoding="utf-8").write(s.replace(a,c))
+    try:
+        r=subprocess.run([sys.executable,"-m","pytest",test,"-q","-x","-p","no:cacheprovider","-k",K[test]],cwd=M,env=env,capture_output=True,text=True)
+    finally: open(p,"w",encoding="utf-8").write(s)
+    red=re.findall(r"FAILED \S+::(\S+)",r.stdout)
+    print("red  " if red else "ALIVE",name,"|",red[0][:90] if red else r.stdout[-200:],flush=True)

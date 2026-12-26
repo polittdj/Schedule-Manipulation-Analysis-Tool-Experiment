@@ -1,0 +1,582 @@
+[
+ {
+  "facts": [
+   {
+    "claim": "A pane needs three things on the server side: its section built in bar_region, a _pane(id, label, body) and a Format _item_link. An empty body gives no pane and no entry. Panes show by :target or :has(:target), or as a dialog when scripted.",
+    "evidence": "web/lodestar_studio.py:3495 (_pane), 3622 (bar_region); static/lodestar_studio.css:167; lodestar_studio.js:1219 openPane, 1231 closePane, 1255 keepPane"
+   },
+   {
+    "claim": "The setting to copy is `grounds`, end to end.",
+    "evidence": "_grounds_form lodestar_studio.py:2513; action _grounds and ACTIONS in lodestar_actions.py; _FORM_ROUTES and _LANDING in lodestar/server.py:250,289; `var API` lodestar_studio.js:471; palette entries near :889; CONTENT in lodestar_history.py"
+   },
+   {
+    "claim": "There is no CSRF token. The Host, Origin and Sec-Fetch-Site gate covers every POST. Both the form door and /api/<verb> call perform().",
+    "evidence": "server.py:602-616, 1107-1114, _api 911-934"
+   },
+   {
+    "claim": "Live redraw is server-side. The answer carries the full layout and three HTML regions. The script swaps the regions (focus and open pane kept by id) and repaints. /api/preview copies the whole session, so scrubber and demos inherit a session-held timescale.",
+    "evidence": "lodestar_studio.js:193 swap, apply(), paintSlide(); server.py _preview: replace(st, ...)"
+   },
+   {
+    "claim": "A refusal returns Outcome(label=None, status='warn'), sets the page banner and ends 'Nothing changed.' It adds no Undo step.",
+    "evidence": "Probe: “Pink” is not one of the swimlane background colours: White, Grey. Nothing changed."
+   },
+   {
+    "claim": "Auto-commit covers only SELECT with data-ls-auto: a pointer choice at once, a keyboard change on blur or Enter. The code comments rule out checkboxes.",
+    "evidence": "lodestar_studio.js:509-518; lodestar_actions.py comment above _SWITCH_WORDS"
+   },
+   {
+    "claim": "In lodestar_slide.js, moveDataDate uses only t0, t1, x0, x1 and year_y0, so it does not depend on units. Full screen and print repaint the same layout. Hover text uses item dates only. The svg's aria-label is only the title.",
+    "evidence": "lodestar_slide.js:578, paint(); lodestar_studio.js:814, 855"
+   },
+   {
+    "claim": "The painters fix the label offsets and the top row's size. LODESTAR year baseline is year_y0+8.5, POLARIS² +9; the lower row is mon_y1-3.5. Year type is 7px / 8px in CSS; only month_pt is in the layout.",
+    "evidence": "lodestar_slide.js:342-353; onepager.js:104-113; onepager_compare.js:141-152; lodestar_studio.css:468-473; app.css:1229-1233"
+   },
+   {
+    "claim": "The four views share one set of .lss-year/.lss-month rules made of tokens.",
+    "evidence": "lodestar_studio.css:468-473"
+   },
+   {
+    "claim": "Only POLARIS² says 'Timeline by month and year'. No test pins those words.",
+    "evidence": "onepager.js:171, onepager_compare.js:229; grep over tests: no hit"
+   },
+   {
+    "claim": "POLARIS² offers no lane colours or backgrounds and has NO restore route, so 'a restored export' cannot reach it today. Its painters never read `ground`.",
+    "evidence": "create_app() route list: upload, title, window, today, links, clear, swap, exports; restore_export's only caller is lodestar_actions.py:256; grep 'ground' in onepager*.js finds only comments"
+   },
+   {
+    "claim": "POLARIS² already has an MS Project timescale dialog for its Gantts: 3 tiers, October default, year named by its end, Sunday weeks, format lists.",
+    "evidence": "static/timescale.js:57, 95-262"
+   },
+   {
+    "claim": "The operator asked for a choice of format for each unit.",
+    "evidence": "PART-G-ONEPAGER-REQUESTS.md:5-7"
+   }
+  ],
+  "traps": [
+   "Stale slide: four hand-written cache keys must gain the setting (web/onepager.py:265 and 338; web/onepager_compare.py:275 and 345). Miss one and the page, or an export, shows the old tiers.",
+   "The headline breaks: web/onepager.py:819 reads years[0].label to years[-1].label. With months on top it says 'J to D'; with no top tier it raises IndexError. Build it from t0/t1 and the year choice.",
+   "Unit and format are dependent lists. Changing 'months' to 'weeks' posts the old month format with the new unit, because the whole form is sent (lodestar_studio.js:471 submit handler, 514). A strict judge would refuse every unit change; with scripting off the format list also stays the old one.",
+   "Focus is lost if a control vanishes on its own use (fewer tiers, or a reset shown only while chosen): swap() restores by id, else by data-ls-focus-next (lodestar_studio.js:193).",
+   "A choice queued while Undo is in flight is still sent, since only schedule slots are held (lodestar_studio.js:80, 107). It carries the whole old form, so it can put back what Undo removed. grounds sends its whole form too.",
+   "Forgetting `var API` (lodestar_studio.js:471) makes the form navigate. Forgetting _LANDING (server.py:289) closes the pane with scripting off.",
+   "Day or week tiers can hang the page. The drawable span 0002 to 9998 is 3,651,329 days; months already make 119,964 ticks. One tick is about 44 JSON bytes. Even 3 years of days is about 0.76 pt a day. Cap or refuse by name.",
+   "The data-date triangle covers the top 4 pt of the TOP row (lodestar_slide.js:251-258). Only the year labels are moved aside (reports/onepager.py:4033). Any unit on top needs the same rule.",
+   "Timescale labels are not in the painters' squeeze list `fits` (lodestar_slide.js:342-353), so a long label in a substituted font can overlap its neighbour.",
+   "POLARIS² shades `years` down the whole chart (onepager.js:105); LODESTAR shades only the strip (lodestar_slide.js:343). A non-year top tier would stripe POLARIS²'s lanes.",
+   "A generic third row drawn by a new loop with new class names is invisible to the text oracles, whose roles are typed by class (tests/reports/page_space_painters.py LODESTAR_ROLES)."
+  ],
+  "recommendations": [
+   "Put 'Timescale…' in Format directly after 'Date window…', shown when `shaped`, as lsPaneTimescale / lsTimescale. Copy _grounds_form/_grounds: verb `timescale`, routes /onepager/timescale and /onepager-compare/timescale, landing #lsTimescale, one log step, no step for a no-op, palette entries 'Timescale…' and 'Back to the usual timeline'.",
+   "Controls: a tier-count select, then a labelled group per tier (unit, how written, fiscal yes/no as a select), then one first-month select. Stable ids, data-ls-auto, Apply with data-ls-nojs, reset always shown. Stack the fields: the pane is at most 440px wide (lodestar_studio.css:166).",
+   "Judge the whole form before taking any of it. If the unit changed and the sent format does not belong to it, take that unit's default format and say so. If the unit did not change, refuse by name.",
+   "Hold one frozen session value `onepager_timescale`, empty for no choice. Add it to LodestarState, SessionState, OnePagerSession, OnePagerSnapshot (defaulted), CONTENT and the four cache keys.",
+   "Leave new layout keys out of the JSON when no choice is made, as plain_lanes does (reports/onepager.py:5565).",
+   "Keep the offered names in one Python table. Match POLARIS²'s timescale.js words, but do not copy its fiscal labels that carry no FY (y_abbr, h_numyy).",
+   "Pinned lists that name each pane, verb or control (tests/lodestar): test_lodestar_menus.py (ENTRIES, PANES, LANDINGS, palette labels); test_lodestar_menus_browser.py (PANES); test_lodestar_deck_browser.py (H_CENSUS, WITHOUT_GROUNDS); test_lodestar_several_schedules.py (without_grounds: add a named undo); test_lodestar_studio_api.py (OWNED); test_lodestar_hand_items.py and test_lodestar_progress_page.py (each compares its walk with ACTIONS); test_lodestar_studio_browser.py:269 and test_lodestar_schedule_page_browser.py:799 (exact verb string); test_lodestar_studio_browser.py:1493 (contrast sweep: add the pane or it goes unmeasured).",
+   "General guards it must pass: test_lodestar_header_browser.py, test_lodestar_page_hygiene.py and _browser.py, test_lodestar_options_marking.py, test_lodestar_record_pieces.py, test_lodestar_pyz.py, test_lodestar_py310.py; tests/reports/test_onepager_fill_and_fit.py:431 (snapshot equals protocol). Model new tests on test_lodestar_lane_grounds.py and _browser.py.",
+   "Painter pins on exact source or classes: test_lodestar_lane_bands_browser.py:45, test_lodestar_lane_grounds_browser.py:67, test_lodestar_page_space_browser.py:598; tests/web/test_onepager_page_space_browser.py:651 and test_onepager_browser.py:112 (35 month lines); tests/reports/page_space_oracle.py:272-294.",
+   "POLARIS²: offer no control in 2.10.0. Still teach both painters the new layout and derive the caption from the layout's tiers, with today's words when none are chosen.",
+   "Add no keyboard shortcut and no tour step, so KEYS, TOUR and their tests stay as they are."
+  ],
+  "unverified": [
+   "No test or browser was run. The guard lists come from reading and grep; H_CENSUS and other exact counts must be measured in the build.",
+   "How long the browser takes with thousands of day ticks was not measured; the risk is inferred from counts.",
+   "The Undo race is read from the code, not reproduced.",
+   "pptx.py and pdf.py were only located by grep (year loops pptx.py:1859 and 2117, pdf.py:863), not read in full.",
+   "How a third row changes heights and slide counts was not studied. Today's strip is 48-60-72, lanes from 75 (probe)."
+  ],
+  "lead_ruling_needed": [
+   "One timescale for both pages (like colours and the data date) or one per page? Recommended: one. Then restoring a Timeline export also changes Compare, and the restore sentence must say so.",
+   "May draft rule (d) stand while POLARIS²'s own dialog writes fiscal '27 and H1 '27 without FY? The two programs would differ. Recommended: LODESTAR always says FY; leave POLARIS²'s dialog alone.",
+   "When a unit is too fine for the span (days over years): refuse the choice by name, or draw lines without labels? Recommended: refuse with a sentence that names a coarser unit, judged again whenever the window or list changes.",
+   "Does a third tier share today's 24-pt strip or take height from the swimlanes? The second can add slides. The operator should see both in the pictures."
+  ]
+ },
+ {
+  "facts": [
+   {
+    "claim": "In the PowerPoint and PDF exports no year or month line shows inside a swimlane today. Lane bands are opaque and painted after the lines, so lines and shade show only in the header and the 2-pt gaps between lanes.",
+    "evidence": "pptx.py:1882-1913 and lane_fill 261-267 (solid hex, no alpha); pdf.py:886-925. Probe on a 6-lane PDF, months and years removed as baseline: 0 pixels changed inside lane 0, with the released lines and with 1,000 lines. The PPTX result is from code, not a render."
+   },
+   {
+    "claim": "On LODESTAR's page the lines do run through the lanes (band opacity .16). The shade is header-only there.",
+    "evidence": "lodestar_studio.css:472,479; lodestar_slide.js:343 (shade stops at lanes_y0), 344 and 351 (lines run to lanes_y1)"
+   },
+   {
+    "claim": "Restore never reads header shape names. It reads alt-text records found by prefix, on the Title and item shapes, and the header shapes are written without alt text.",
+    "evidence": "pptx_read.py:219-228; pptx.py:1859-1902 passes no descr"
+   },
+   {
+    "claim": "Tests pin: count of 'Month line' = len(lay.months); count of 'Year band' = len(lay.years); the first 'Month line' is sysDot; exactly one shape named 'Year {label}'; PDF order Title, Year band, Month line, Header line, Lane. Export bytes of the one-slide cases are pinned by sha256.",
+    "evidence": "tests/reports/test_onepager.py:468,470,513; test_onepager_painters.py:1019-1037; test_pdf_export.py:696,1037-1039; test_onepager_deck_exports.py:354-377,561"
+   },
+   {
+    "claim": "Unit widths in pt on 832 (Timeline), day / week / month / quarter / half / year. 1 mo: 27.3/191/832. 3 mo: 9.11/63.8/277/832. 6 mo: 4.56/31.9/139/416/832. 1 y: 2.28/15.9/69.3/208/416/832. 2 y: 1.14/7.97/34.7/104/208/416. 3 y: .76/5.32/23.1/69.3/139/277. 5 y: .46/3.19/13.9/41.6/83.2/166. 10 y: .23/1.59/6.93/20.8/41.6/83.2.",
+    "evidence": "stdin probe, width x unit days / span days"
+   },
+   {
+    "claim": "The 210 name column leaves 730 pt on the Timeline (multiply by .877). Compare is 709 pt, and 607 at its narrowest (multiply by .73): 1 y = 1.66/11.6/50.6/152/303/607; 10 y = .17/1.16/5.06/15.2/30.4/60.7.",
+    "evidence": "onepager.py:1673-1679 (gutters, 4-pt gap); onepager_compare.py:1346-1348"
+   },
+   {
+    "claim": "Narrowest band = widest face + 1 pt air each side. Top row (7-pt tracked mono / 8-pt bold): FY2027 32; FY27, 2027 22; '27 17; H1 FY27, Q1 FY27, January, Jan '27 37; September 47; H1 12.2; Q1 12.7; Qtr 1 27; Jan 17; J 7; M 8.7; 1 7; 25 12; Jan 25 32; 1/25 22; 12/25 27; Mon 18.4; Wed 18.9.",
+    "evidence": "stdin probe: year_label_half x 2 against om.text_width(8, HELVETICA_BOLD); the 1-pt air is mine, after YEAR_EDGE (onepager.py:1904)"
+   },
+   {
+    "claim": "Same, lower row at 6.5 pt / 5.5 pt: FY2027, Jan 25 25.4/21.8; FY27, 2027, 1/25 17.6/15.2; '27 13.7/11.9; H1 FY27, Q1 FY27, January, Jan '27 29.3/25.1; September 37.1/31.7; H1 10.3/9.0; Q1 10.7/9.3; Qtr 1, 12/25 21.5/18.5; Jan 13.7/11.9 (May 14.3); J, 1 5.9/5.3; M 7.4/6.6; 25 9.8/8.6; Mon 14.6/12.7; Wed 15.4/13.3.",
+    "evidence": "stdin probe: max of mono .6 em and Helvetica"
+   },
+   {
+    "claim": "Extra bottom-tier lines on one 40-item slide, PPTX bytes / slide XML / build: 0 = 12,639 / 127 KB / 5 ms; 128 = 14,466 / 172 KB / 5 ms; 250 = 16,093 / 214 KB / 9 ms; 1,000 = 24,405 / 478 KB / 9 ms. With labels: 128 = 15,588 / 241 KB; 250 = 18,478 / 351 KB; 1,000 = 34,024 / 1,024 KB / 19 ms.",
+    "evidence": "stdin probe, render_onepager_pptx in memory. XML parse 4-37 ms; PDF 9,022 to 23,123 bytes; poppler raster at 144 dpi 0.11-0.65 s."
+   },
+   {
+    "claim": "Today's month row has no lower limit: 50 years draws 600 lines 1.39 pt apart, years 1 to 9999 draws 119,976.",
+    "evidence": "stdin probe of timescale() (onepager.py:3981)"
+   },
+   {
+    "claim": "A third 12-pt header row costs capacity: 59 one-lane rows keep a 5.0-pt label with lanes at y 75, and drop to 4.6 at y 87.",
+    "evidence": "build_layout probe with LANES_Y0 rebound in memory"
+   }
+  ],
+  "traps": [
+   "Drawing gridlines 'through the swimlanes' as if exports already did: they are painted under opaque lanes (pptx.py:1882-1913, pdf.py:886-925). Moving them above the lanes changes every default export byte.",
+   "A label wider than its band is squeezed in the PDF ('September' in a 20-pt band came out at 62.91 Tz) and overflows in PowerPoint (wrap=none, pptx.py:836).",
+   "YEAR_MIN_BAND = 18 fits a 4-character year only (it needs 20.0 in mono, so it already spills 2 pt). FY2027 needs 32. The test must be per label (onepager.py:1900, 4047).",
+   "header_boxes and year_label_half measure mono only (onepager.py:3511, 4030), and the docstring's claim that the exporters' bold is narrower is false for M, Mon, Wed, May, H1, Q1. The data-date line could touch those labels.",
+   "Without a window, month labels are centred by an average month (onepager.py:4015): February is 2.75 pt off at 1 year. Reused for tiers, this shifts and overruns labels; use true band centres for chosen tiers.",
+   "Words go false: the read-me says 'Timeline: months and years' (pptx.py:1264; the render test expects that prefix, test_onepager_painters_render.py:147), and the page sentence builds its span from lay.years[0].label (web/onepager.py:819), so a quarter top tier would read 'Q1 to Q4'.",
+   "'Year {label}' shape names collide once labels repeat (Q1, H1, J). Tests expect exactly one (test_onepager_painters.py:1019).",
+   "A week label at a window's left edge can name a Monday before the window: '1/19' printed at a slide edge that is 1/20.",
+   "At 1,000 labelled lines a slide's XML is 1.02 MB, so the restore's 64 MiB decompression cap (pptx_read.py:43) is reached near 65 slides; at 128 it is about 278."
+  ],
+  "recommendations": [
+   "FLOOR: do not draw a chosen tier whose narrowest full band is under 6.5 pt. That is today's own letter floor. It caps lines and labels at 128 per tier on 832 pt, 112 on 730, 109 on 709, 93 on 607. Longest spans on 832: days 128 days, weeks 896 days, months 10.7 years. Keep 2.9.0's unlimited month row only when no choice is made.",
+   "Cost at that cap: about +3 KB and +115 KB of XML a slide. File size is not the constraint; legibility is.",
+   "SAY IT: when a unit is too fine, never drop it silently. Add a slide note and a page message naming the tier, unit and reason. Do not swap in another unit unasked.",
+   "DECIDE PER TIER, not per label: one form for the whole tier, sized by its widest member (September, M, Wed, 12/25, 30). Fall back full, shorter, none. A cut edge band may go blank.",
+   "LINES: solid line and alternating shade follow the top drawn tier. Dotted lines follow the bottom drawn tier only. The middle tier gets short ticks inside the header. Weeks do not nest in months, so two full-height dotted families would make an uneven pattern.",
+   "Shade needs wide bands: suggest none when top bands are under about 18 pt.",
+   "GREY WALL: measured mean ground falls from 246.4 to 244.3 at 6.5 pt spacing, 242.2 at 3.3 and 237.9 at 1.7, while the two year shades differ by about 9 levels. So 6.5 pt keeps the shade readable and under about 2 pt drowns it. Judge the look from the lead's pictures.",
+   "LAW 2 FALLBACKS: allow bare '1', 'J', 'Q1', 'H1' only when a tier above, drawn and labelled, gives the parent. A bare number is a day only under a month tier; weeks use m/d; quarters keep Q. No single letter for weekdays (T/T, S/S).",
+   "FISCAL: 'H1' or 'Q1' alone is ambiguous even under a FY label scrolled out by a narrow band. If no FY label is drawn above it, write 'Q1 FY27' or nothing.",
+   "Keep the old shape names and order on the default path; give chosen tiers new names such as 'Timescale 2 line'."
+  ],
+  "unverified": [
+   "PowerPoint's own open and paint time: no PowerPoint here, and LibreOffice needs files on disk, which this session may not write.",
+   "PPTX lane opacity is read from code; only the PDF was rasterised.",
+   "How 6.5-pt dotted spacing looks to a person: only mean grey was measured.",
+   "MS Project's exact narrow-label behaviour was not checked against Microsoft's documentation.",
+   "The '18 pt' minimum for shade is a judgement from today's year threshold, not a measurement."
+  ],
+  "lead_ruling_needed": [
+   "Should a chosen tier's lines show inside the swimlanes in PowerPoint and PDF? They do not today, but they do on LODESTAR's page. Showing them would be a new look, and only when a choice is made.",
+   "Third tier: grow the header by 12 pt (fewer rows, smaller text or more slides), or squeeze three rows into 24 pt, where the exporters' 8-pt labels will not fit?",
+   "Unit too fine: omit the tier and say so (my advice), or refuse the choice on the page?",
+   "When a bare fiscal 'Q1' has no FY label above it: force 'Q1 FY27', or draw nothing?"
+  ]
+ },
+ {
+  "facts": [
+   {
+    "claim": "2.9.0 silently drops an unknown top-level key, with or without a format number.",
+    "evidence": "LODESTAR.pyz (sha256 ecfeb12d…, FORMATS 1,2,4,5,6,7,8), python -B -I, key `tiers` added to format 2, 6 and 7 records. All 12 carriers (pptx, pdf, stripped pptx, xlsx with an extra settings row) were restored; the toast never mentions the key and re-export lacks it. Format 8 plus the key: UNVERIFIED (same reader)."
+   },
+   {
+    "claim": "2.9.0 refuses format 9 on all four carriers, session untouched.",
+    "evidence": "Same run: `Nothing restored from x.pptx: the record is format 9; this program reads formats 1, 2, 4, 5, 6, 7 and 8.` (same for x.pdf, x.xlsx). The stripped deck is refused through its Title's `format` (web/onepager_actions.py:1077-1084)."
+   },
+   {
+    "claim": "SESSION places for a new setting.",
+    "evidence": "lodestar/server.py:401 (state), web/state.py:814 (POLARIS2), web/onepager_common.py:223 (protocol) and :276 (snapshot, defaulted), web/lodestar_history.py:41-60 CONTENT (undo/redo; POLARIS2 has none)."
+   },
+   {
+    "claim": "LAYOUT places.",
+    "evidence": "Cache keys: web/onepager.py:266 and :339, web/onepager_compare.py:276 and :346. Arguments: onepager.py:293, :311, :373; onepager_compare.py:314, :388. Signatures: reports/onepager.py:4665, 4757, 5355, 5400; reports/onepager_compare.py:1782, 1852, 2679, 2719."
+   },
+   {
+    "claim": "ACTION places.",
+    "evidence": "web/lodestar_actions.py:77-98 ACTIONS and :380-387 dispatch, pattern _grounds :1115; lodestar/server.py:275-282 form routes and :293 _LANDING; web/lodestar_studio.py:2519 (form), static/lodestar_studio.js:888 (command)."
+   },
+   {
+    "claim": "RECORD places.",
+    "evidence": "reports/session_payload.py: FORMATS :135-145, keys :376-390, _check_carries :418, _check_pieces :444-451, extend_record :466, reader like grounds_of :622, check_format :739-770, build_payload :1076-1083, payload_tables :1801-1812, payload_from_sheets :2131-2147, restore_payload :2400-2408 and :2478. Deck Title: web/onepager_actions.py:1071-1084 (read), :1124-1130 (write)."
+   },
+   {
+    "claim": "The date window and title are stored per slide; data date, marking, risks, lane colours and backgrounds are shared.",
+    "evidence": "lodestar/server.py:376-403. Clear drops that page's window (onepager_actions.py:547, 640); Swap leaves it (:604-615). Colours and backgrounds survive Clear. A record carries one page only (session_payload.py:988)."
+   },
+   {
+    "claim": "POLARIS2 has no door that restores a LODESTAR export.",
+    "evidence": "restore_export is called only at web/lodestar_actions.py:256. A POLARIS2 list slot only recognises an export and refuses it by name (onepager_actions.py:253-267). The comment at onepager_common.py:218 (\"a restored record may\") has no route behind it."
+   },
+   {
+    "claim": "V3-1 is real.",
+    "evidence": "Probe: PRIOR without splits, CURRENT with splits, live page says nothing, record is format 8. After restore from pptx, pdf and xlsx the page says \"The prior dates … were restored from a file that may not say where work stopped\". Code: web/lodestar_studio.py:666-679 _restored_silent; Compare branch :730-732."
+   },
+   {
+    "claim": "Ruling R-A193-27 as written creates a false silence.",
+    "evidence": "Probe: restore a stop-free format-4 pair, drop a split CURRENT. The page rightly warns about PRIOR and the export becomes format 8. With the ruling patched in memory, restoring that export shows no warning, though PRIOR never recorded stops."
+   },
+   {
+    "claim": "V3-5 is real, and wider than the backlog says.",
+    "evidence": "Probe, March window, CURRENT bars moved to May: rows 5, 10, 11 have x0 None and a ghost, yet the page names all three (\"2 bars are drawn without shading\", \"on this bar\"). The same key set in _restored_notices also says \"a solid bar may hide a stop\" with no solid bar drawn. Code: lodestar_studio.py:452 (_unshaded_notices) and :714 (_restored_notices)."
+   },
+   {
+    "claim": "The V3-5 fix works.",
+    "evidence": "Adding `and p.x0 is not None` to both key sets, patched in memory: March notices gone, notices with no window kept, and the restored case switches to the correct PRIOR sentence."
+   }
+  ],
+  "traps": [
+   "A key with no new number: 2.9.0 redraws the default header and says nothing (proved). Precedent: 7 was created for this reason (session_payload.py:115-122).",
+   "Adding 9 to FORMATS and EXTENDED_FORMATS alone: KeyError 9 in _check_carries (session_payload.py:420), an uncaught crash rather than a refusal; or \"format 9 but carries swimlane backgrounds, which only formats 7 and 8 carry\" (:739). Both proved.",
+   "Number order: a slide with splits AND tiers must be 9, so extend_record (:474) must test tiers before pieces. If 8 wins, 2.9.0 drops the tiers silently.",
+   "Pieces under 9 are refused at session_payload.py:444, and the 8-only checks at :449-452 (including MAX_PIECES) would not run. The rule must read \"8 or 9\"; a 9 without pieces must be legal.",
+   "restore_payload:2405 re-checks only formats 7 and 8, so a stripped deck's 9 would skip the push-pair rule.",
+   "A stripped format-9 deck loses its stops without a word: PIECES_LOST is said only when the Title's format equals 8 (onepager_actions.py:895), and :1083 excuses only 8. The Title needs its own \"had split tasks\" mark.",
+   "Missing one of the four cache keys serves the old header after a tier change (onepager.py:266, :339; onepager_compare.py:276, :346).",
+   "A field missing from CONTENT (lodestar_history.py:41) is not undone, and a change to it alone is not logged as a step (:91, :119).",
+   "The Excel settings sheet is read into a dictionary by label, last one wins (session_payload.py:1969-1980): each tier's unit, format and year basis needs its own label. A list-slot drop also passes through payload_from_sheets, so malformed tier text must not raise there (:2058)."
+  ],
+  "recommendations": [
+   "Use a new number, 9, written only when a slide's tiers differ from the default. Without a choice the record stays 1/2/4/5/6/7/8 byte for byte. The cost is that 2.9.0 cannot open such a file, but it says so by name; the alternative loses the operator's choice unseen.",
+   "Precedence 9 > 8 > 7 > 6 in extend_record; replace each tuple of numbers with one helper per rule (may carry options; may carry pieces). `base` stays the lists' format.",
+   "Store tiers PER SLIDE, like the window: onepager_tiers and onepager_compare_tiers. The right unit follows the visible date range, which is per slide, and a restore then changes only its own page. Keep the fiscal start month inside the same value, so one record is complete. Clear should reset it with the window; Swap should keep it.",
+   "Normalise a choice equal to the default to \"no choice\" in the action, so it is no undo step and raises no format.",
+   "On restore, an absent key means the default header on that page; say so in the toast when that undoes a choice (pattern: _restore_choices, session_payload.py:2539).",
+   "V3-5: add `and p.x0 is not None` to the key sets at lodestar_studio.py:452 and :714.",
+   "V3-1: add a defaulted flag LAST on OnePagerDoc (reports/onepager.py:722), set by restore_payload before merge_parts so Timeline parts keep it, and tested in _restored_silent. The export must mark a list that is itself silent. A list-level key raises no number: this tree's reader accepted an unknown one.",
+   "Tests that list fields and will go red: test_lodestar_studio_api.py:82 OWNED; test_onepager_fill_and_fit.py:431; test_pptx_libreoffice_interop.py:~600 _ELSEWHERE and :1006; test_lodestar_hand_items.py:125 (every action); test_onepager_schedule_model.py:85 NEW_DOC (V3-1 flag); test_onepager_date_runs.py:194-213 (layout fields).",
+   "Tests that pin numbers: test_session_payload_uid.py:161, :212, :348; test_lodestar_surface_uid.py:789; test_lodestar_restore_api.py:305; test_lodestar_lane_s_fail_closed.py:299; test_session_payload_schedule.py:1013; test_lodestar_lane_grounds.py:817, :1112; test_session_payload.py:177 (9 is its unknown number; move to 10).",
+   "Add new guards: records of 2.9.0 pinned by hash from the released archive (pattern: RECORDS_OF_2_8_0, test_lodestar_lane_grounds.py:516), and the refusal sentence quoted above."
+  ],
+  "unverified": [
+   "2.9.0 with an unknown key in a format 8 record: not run; formats 2, 6 and 7 were.",
+   "How 2.8.1 and older treat a format-9 file: not run.",
+   "That the released 2.9.0 ignores an unknown list-level key: tested on this tree's source only, not on the archive.",
+   "V3-1 on a Timeline of several schedules: read in code (lodestar_studio.py:715-722), not probed; the Compare case was.",
+   "The V3-1 fix with an export-side mark was not prototyped; only the ruling as written was.",
+   "The lists of places and tests come from grep and reading, not from a trial build; browser tests may hold more.",
+   "For the xlsx probe the unknown key was one extra settings row, my own choice of shape."
+  ],
+  "lead_ruling_needed": [
+   "R-A193-27 must be amended: \"every schedule list of a format-8 record is told\" is false for a list that was itself restored from an older file and exported again beside a split one. Proposal: the export marks such a list, and the restore treats unmarked lists as told.",
+   "For format-8 files already written by 2.9.0, which carry no such mark: keep the cautious \"may not say\" sentence, or treat them as told and accept the rare mixed file? I recommend keeping the sentence. The record's `program` text could tell the versions apart, but no rule reads it today.",
+   "The mark changes the bytes of mixed-session exports only. Is that an accepted exception to intent (a), \"every byte stays 2.9.0's\"?",
+   "Tiers per slide (recommended) or one setting for both slides? And should the fiscal start month be per slide too, or shared like the data date?",
+   "Does Clear reset the tiers, as it does the window, or keep them, as it does the swimlane colours?"
+  ]
+ },
+ {
+  "facts": [
+   {
+    "claim": "GREEN with no choice made: tests that pin header values. Labels, x, bands and digests must stay as they are.",
+    "evidence": "tests/reports/test_onepager_window.py:57-59, 461-477 (digests over months, years, t0, t1), 645-665; test_onepager_compare.py:550; test_onepager_layout_rules.py:143, 608, 655; test_onepager_legend_caption.py:282-393 (calls year_labels and Band directly, so keep those signatures); test_onepager_painters.py:566, 1019-1040; test_pdf_export.py:684-696, 1037; whole-export digests at test_record_2_2.py:491, 577 and test_onepager_deck_exports.py:354-561"
+   },
+   {
+    "claim": "NEEDS A SECOND WITNESS: the space and deck oracles know only two header rows, so they cannot judge a third tier.",
+    "evidence": "tests/reports/page_space_oracle.py:274, 846-899 reads only years and months, at fixed offsets; deck_oracle.py:471 compares only t0, t1, months, years, today_x between pages; page_space_painters.py:61; deck_oracle.py:604 reads LANES_Y0 as a constant; test_onepager_deck.py:120 likewise"
+   },
+   {
+    "claim": "GOES RED by design when a field or module is added.",
+    "evidence": "New session field: test_onepager_fill_and_fit.py:431 (snapshot = protocol), test_pptx_libreoffice_interop.py:1006-1010 (every LodestarState field must be exercised). New OnePagerItem or OnePagerDoc field: test_onepager_schedule_model.py:223-224. New archive member: tests/lodestar/test_lodestar_pyz.py:518, 621. Version: test_lodestar_launch.py:102, test_lodestar_pyz.py:1262-1265 (README). Record-format sentences: test_lodestar_lane_s_fail_closed.py:296, 332 and test_lodestar_restore_api.py:302"
+   },
+   {
+    "claim": "POLARIS2's timescale tests (test_timescale*.py and others) cover static/timescale.js, a different feature. That file already has three tiers, a per-tier fiscal flag and an October default, and numbers a fiscal year by the year it ends in.",
+    "evidence": "src/schedule_forensics/web/static/timescale.js:10-15, 50-57, 95-124"
+   },
+   {
+    "claim": "The version string alone changes all four exports. Same session, program 2.9.0 against 2.10.0: pptx differs in docProps/core.xml, docProps/app.xml, slide1.xml (2 places) and customXml/item1.xml; xlsx in sheet4.xml; pdf in 2 places (Producer, Creator); record in 'program'. The same string twice gives identical bytes. Zip dates are fixed at 1980.",
+    "evidence": "stdin probe on case timeline-000-template"
+   },
+   {
+    "claim": "lead-byte-check.py passes a fixed 'LODESTAR 2.8.0' to both trees, so its comparison is free of the version. For 2.10.0 no put-back helper should be needed.",
+    "evidence": "session24/lead-byte-check.py.txt, ex(); tests/conftest.py:225 put_back_2_8_1 is what 2.9.0 needed"
+   },
+   {
+    "claim": "The full population is cheap: 20 random cases with all exports took 4.9 s, so 761 is about 190 s in one process (extrapolated). Laying out all 761 was run in full.",
+    "evidence": "stdin timing probe; layout runs 106 s + 97 s + 75 s"
+   },
+   {
+    "claim": "Header over all 761 cases, page 1 of each deck. Month labels: 14,866 abbreviations, 1,506 letters, 4,467 blank. By case: 714 all abbreviations, 40 all letters, 7 all blank. No case mixes sizes.",
+    "evidence": "stdin probe, 249 + 256 + 256 cases"
+   },
+   {
+    "claim": "Year labels, same run: 2,096 centred, 73 moved for the data date (73 cases), 6 dropped for it (6 cases), 256 blank because the band is 18 pt or less.",
+    "evidence": "stdin probe; rule at reports/onepager.py year_labels"
+   },
+   {
+    "claim": "Spans run from 9 to 32,871 days; the median is about 640-700. 19 cases have a window, all in the 33-case d2b family. 191 decks have more than one page.",
+    "evidence": "stdin probe; family counts from pop.deck_cases()"
+   },
+   {
+    "claim": "The population sets no lane colours, backgrounds, hand items or push. The byte check adds colours, backgrounds and one hand item on every 3rd case. Links and risks are present.",
+    "evidence": "non-empty session attributes counted over 249 cases; only 1 case in the other 512 had split pieces on a slide"
+   },
+   {
+    "claim": "No MS Project screenshot with a timescale was found among the pictures I opened (9 of about 30 distinct candidates). They show POLARIS mock-ups, web pages and an SSI dialog. The one MS Project screen used before is not in the repo.",
+    "evidence": "tests/reports/splits_oracle.py:75-83 says so; pictures opened with Read"
+   },
+   {
+    "claim": "BEST ORACLE FOUND: the committed .mpp files store MS Project's own timescale settings, and the vendored MPXJ 16.2.0 reads them: tiers shown, unit, count, format and fiscal flag per tier. Example: view 'Critical Path' has 3 tiers: Years '2002', Half Years 'Half 1, 2002', Months 'J, F'.",
+    "evidence": "in-memory Java probe over the 25 files in 00_REFERENCE_INTAKE/mpp using GanttChartView.getTimescaleTopTier/MiddleTier/BottomTier"
+   },
+   {
+    "claim": "MPXJ also carries MS Project's list of label formats: about 148 names, e.g. 'Qtr 1, 2002', 'Q1 '02', '1Q02', 'January 2002', 'Jan '02', 'January', 'J, F', 'H1 '02', 'January 27, '02', '1/27'.",
+    "evidence": "TimescaleFormat.getInstance(0..150), same probe"
+   },
+   {
+    "claim": "Every reference .mpp has fiscal year start month 1, start-year numbering off, week start Sunday. Yet nearly every tier has 'use fiscal year' ON, so in these files that flag draws calendar years.",
+    "evidence": "same probe; the 13 tracked XML files checked also say FYStartDate 1, FiscalYearStart 0, WeekStartDay 0; src/ reads none of these fields (grep, no hit)"
+   },
+   {
+    "claim": "MS rule for naming a fiscal year: by its first month's year if UseFYStartYear is true, else by its last month's year.",
+    "evidence": "learn.microsoft.com/office/vba/api/project.project.usefystartyear"
+   },
+   {
+    "claim": "The archive list is typed by hand in two places, and only .py members, the static allowlist and two renamed files go in.",
+    "evidence": "tools/lodestar/build_lodestar.py:41 MODULES; tests/lodestar/test_lodestar_pyz.py:518 MEMBERS (count 62 at :621). A web/ module that writes markup must also be in tests/web/test_monolith_split_contract.py:190; one that writes sheet sentences belongs in tests/lodestar/test_lodestar_schedule_words.py:959"
+   }
+  ],
+  "traps": [
+   "The no-window header is NOT the general case. It centres every month label at half a UNIFORM month width, up to 2.35 pt from the month's true centre. The windowed path gives other labels or sizes on 12 of 139 whole-month spans. One new tier engine for both would break draft (a). reports/onepager.py:3981-4030",
+   "Both exports print 'Timeline: months and years ...' at the foot of the slide. With quarters or weeks chosen that sentence is false. reports/pptx.py:1264; the word pin at tests/reports/test_onepager_painters.py:566 would stay green. POLARIS2's axis texts say the same: static/onepager.js:171, static/onepager_compare.js:229",
+   "A third row needs height. YEAR_Y0/YEAR_Y1/MON_Y1/LANES_Y0 are fixed constants (reports/onepager.py:1681-1682). Moving LANES_Y0 moves every bar down and can add slides, and deck_oracle.py:604 and test_onepager_deck.py:120 would judge with the old constant.",
+   "A layout field that is always written breaks layout JSON pins and the byte check's 'json' cell even with no choice made. 2.9.0 left new fields out unless used (reports/onepager.py:1838-1844, 5544-5565).",
+   "An always-written record key, or a new record format number, changes every pptx, pdf and record. Write it only when a choice is made (pattern: reports/session_payload.py:376-377, 476-478).",
+   "The space oracle would call an overflowing or overlapping third tier clean, because it never sees it (tests/reports/page_space_oracle.py:869-899).",
+   "Shape names repeat for fine units: 'Month line {x:.0f}' (reports/pptx.py:1884, 2142; pdf.py:888). Day lines closer than 1 pt share one name, and a week line would be called a month line.",
+   "'A fiscal label always says FY' (draft d) clashes with MS Project's own files: 'use fiscal year' is on in nearly every tier with a January start, and no MPXJ format name I read contains 'FY'. Copying the file's flag would print FY on calendar years.",
+   "A days tier over the longest case is 32,871 marks per page. Nothing today caps that."
+  ],
+  "recommendations": [
+   "Keep timescale() and year_labels() untouched for the no-choice path. Put the tier engine in a new reports/ module that runs only when a choice is made, and register it in MODULES and MEMBERS (62 to 63).",
+   "Byte check: compare a clean bee6f306 tree with the new tree, no helper, all 761 cases. Run it once with one fixed program string (every byte equal) and once with real versions, where only the places listed above may differ. Plant a fault first and see it go red.",
+   "Add to the byte check what the population lacks: windows on list cases, several schedules, push on, lane colours and hand items on more than every 3rd case, split tasks. Check the dark views in the browser, since exports have none.",
+   "Second witness for chosen tiers: a hand-typed table of band edges and labels, plus a separate calendar routine that walks day by day and never imports onepager. Cover October start, leap February, week 53, windows cut mid-unit, and both FY naming rules.",
+   "Prove (c) directly: for each case, every x of bars, pieces, stops, links and the data date is equal with and without tiers chosen.",
+   "Take the label formats offered from the MPXJ list, and use the committed views as real tier examples.",
+   "Extend page_space_oracle and deck_oracle to the new tier fields BEFORE the painters are built, with one red mutant each.",
+   "Run the archive on Python 3.10: tests/lodestar/test_lodestar_py310.py judges std-lib names and one run, but its docstring says the Compare slide and PDF export are not run there. Add a tier run for both."
+  ],
+  "unverified": [
+   "The 190 s for the whole byte check is extrapolated from 20 cases; the 'chosen' variants add more.",
+   "About 20 distinct intake pictures, and the media inside Politte Schedule Tool.pptx and the .xlsx files, were not opened. One might show an MS Project timescale.",
+   "The PDF handbooks were searched by text only, so Gantt charts stored as pictures would be missed. ppc-handbook pages 98-99 do have a Q1-Q4 over FY13-FY16 axis, seen as text only.",
+   "Which tests go red was judged by reading, not by running them against a changed tree.",
+   "MPXJ's reading of the view settings was not checked against MS Project's screen. Its middle and bottom tiers when only two are shown are as MPXJ reports them.",
+   "No Python 3.10 run was made here. I did not check i18n strings or browser screenshot baselines for the header."
+  ],
+  "lead_ruling_needed": [
+   "FY wording: should a fiscal tier say FY when the fiscal year starts in January, which is every reference file? Proposal: offer FY only when a start month other than January is chosen.",
+   "Fiscal start: read it from the file or ask the operator? Every reference file says January, so a default taken from the file would never show an October fiscal year. Naming rule (the year it ends in, or starts in) also needs an answer.",
+   "Third-tier height: do the swimlanes move down, or do three tiers share today's 24-pt header? The first can change the slide count.",
+   "The foot-of-slide sentence 'Timeline: months and years': may it change when tiers are chosen, and to what words?"
+  ]
+ },
+ {
+  "facts": [
+   {
+    "claim": "CONSTANTS. The header rows are module constants, YEAR_Y0/YEAR_Y1/MON_Y1 = 48/60/72 and LANES_Y0 = 75. onepager.py reads them at call time. onepager_compare.py imports copies by value.",
+    "evidence": "onepager.py:1681-1682; onepager_compare.py:95,100,111-112"
+   },
+   {
+    "claim": "They are read in only four places on each slide: the lane area (which drives capacity and type size), the first lane's y, the values copied into the layout, and header_boxes. fit_header reads HEAD_Y1 = 47.5 at call time.",
+    "evidence": "Timeline: onepager.py:4968, 5145, 5281-5284, 3508-3512. Compare: onepager_compare.py:2116, 2420, 2603-2606, 2589. HEAD_Y1: onepager.py:1895, 3460"
+   },
+   {
+    "claim": "Capacity and pagination never name LANES_Y0. They receive `avail` as a value: fit_rows, emergency_gutter, frame_lanes, settle_capacity, _Pager.frame/fits, one_page.",
+    "evidence": "onepager.py:2293, 2376-2395, 2413, 2519, 4311-4346, 4480-4485"
+   },
+   {
+    "claim": "PASSED VALUES. All five painters read layout fields for the rows, but each is written for exactly two rows: a years loop, then a months loop.",
+    "evidence": "pptx.py:1858-1902 and 2116-2165 (two copies); pdf.py:862-906 and 1379-1381; lodestar_slide.js:342-355; onepager.js:104-115; onepager_compare.js:141-152"
+   },
+   {
+    "claim": "The SVG painters add literal baselines: year_y0+8.5 (LODESTAR) or +9 (POLARIS2), and mon_y1-3.5 for months and CHANGE SUMMARY. PPTX and PDF centre text in the row box instead.",
+    "evidence": "lodestar_slide.js:347,352,355; onepager.js:107,113; onepager_compare.js:144,149,152"
+   },
+   {
+    "claim": "CHANGE SUMMARY (5.5 pt) sits in the row year_y1..mon_y1, which is the bottom row today.",
+    "evidence": "pptx.py:2161-2171; pdf.py:1377-1387"
+   },
+   {
+    "claim": "Words that assume years and months: the PPTX/PDF read-me 'Timeline: months and years', the page headline built from lay.years[0].label to years[-1].label, and the POLARIS2 axis captions 'Timeline by month and year'.",
+    "evidence": "pptx.py:1264; web/onepager.py:819; onepager.js:171; onepager_compare.js:229"
+   },
+   {
+    "claim": "COST, REAL FILES (slides / label pt / page-1 row pt). No file gains or loses a slide in any variant.\n| File | 2x12 today | 3x12 | 3x9 | 3x9.5 | 1x12 |\n| LTF Timeline, 185 items | 3/5.0/7.58 | 3/5.0/7.64 | 3/5.0/7.53 | 3/5.0/7.64 | 3/5.0/38.95 |\n| LTF2 Timeline, 186 | 3/5.0/7.06 | 3/5.0/7.10 | 3/5.0/7.01 | 3/5.0/7.11 | 3/5.0/7.03 |\n| LTF to LTF2 Compare | 4/5.5/9.31 | 4/5.0/7.10 | 4/5.5/9.24 | 4/5.5/9.20 | 4/5.5/9.37 |\n| Hard_File, 141 | 2/5.0/10.96 | 2/5.0/10.64 | 2/5.0/10.88 | 2/5.0/10.84 | 2/5.0/11.28 |\n| Hard_File_updated2 | 2/5.0/10.41 | 2/5.0/10.11 | 2/5.0/10.34 | 2/5.0/10.30 | 2/5.0/10.71 |\n| Hard_File_updated3 | 2/5.0/7.06 | 2/5.0/7.10 | 2/5.0/7.01 | 2/5.0/7.11 | 2/5.0/10.99 |\n| Hard updated2 to updated3 Compare | 3/5.5/9.92 | 3/5.5/9.63 | 3/5.5/9.85 | 3/5.5/9.81 | 3/5.5/10.20 |",
+    "evidence": "In-memory probe through onepager_deck / onepager_compare_deck with both modules patched. LTF uses swimlane Event and include Handoff. Hard_File uses fielded() from test_lodestar_several_schedules.py: 3 invented lanes, every task flagged"
+   },
+   {
+    "claim": "COST, POPULATION SAMPLES.\n| Sample | Slides at 2x12 | 3x12 | 1x12 |\n| 76 population+schedule cases | 102 | 103 (1 case +1; label smaller in 38, mean -0.15, worst -0.50) | 101 (1 case -1; larger in 39, smaller in 1) |\n| 36 deck23+d2b cases | 111 | 113 (2 cases +1; smaller in 8) | 109 (2 cases -1) |\n| 50 mixed cases | 71 | 71 (label mean -0.12 Timeline, -0.17 Compare) | 71 (+0.17 / +0.13) |\nOn the 50 mixed cases the compact rows cost no slide: 3x9 mean -0.03 (worst -0.10), 3x9.5 mean -0.04 (worst -0.15). No label fell below 5.0 pt.",
+    "evidence": "deck_population.deck_cases() has 761 cases; random samples. The probe asserted lanes_y0 on every page in the 76 and 36 case runs"
+   },
+   {
+    "claim": "CAPACITY, one lane at 3.6 pt / six lanes at 7 pt: today 115/54, 3x12 112/52, 3x9 114/54, 3x9.5 114/53, 1x12 119/56 rows.",
+    "evidence": "floor((LANES_Y1 - LANES_Y0 - pads) / row), computed in memory"
+   },
+   {
+    "claim": "A third 12-pt row can cost no lane area if it goes ABOVE today's rows (39/51/63/75, header zone ending at 38.5). With a one-line title and subtitle the header ends at 36.5, as on all 7 LTF2 Timeline and LTF-LTF2 Compare pages. Of 213 sampled pages, 168 keep their title and subtitle sizes; 4 title shrinks, 41 subtitle shrinks, 4 pages do not fit.",
+    "evidence": "fit_header (onepager.py:3440-3468) re-run with HEAD_Y1 = 38.5 in memory"
+   },
+   {
+    "claim": "SMALLEST IN USE: header rows are 12 pt high. Labels are 5.5 pt (narrow months, CHANGE SUMMARY), 6.5 pt (wide months), and years 7 pt in LODESTAR, 8 pt bold in PPTX, PDF and POLARIS2.",
+    "evidence": "onepager.py:4000; lodestar_studio.css:471,475; app.css:1231; pptx.py:1875; pdf.py:879"
+   },
+   {
+    "claim": "A 12-pt row holds 7 and 8 pt in every painter by arithmetic. With Plex Mono ink 0.76 em up and 0.212 em down, centred, 8 pt clears 2.7 above and 1.5 below; 7 pt clears 3.1 and 2.1. In a 9-pt row 8 pt has 0.00 below and 7 pt has 0.57. In 9.5 pt, 8 pt has 0.25.",
+    "evidence": "PIL measurement of the vendored woff2 at 1000 px, baseline = centre + 0.35 em (pptx.py:1286). Painters already set 8 pt in the 12-pt year row"
+   },
+   {
+    "claim": "On the operator-like LTF2 list (2017-12 to 2029-05, 137 months) a month is about 6 pt wide, under the 6.5-pt letter limit, so today's month row draws no letters there.",
+    "evidence": "onepager.py:4000-4012; t0/t1 printed by the probe; 832 pt / 137 = 6.07, assuming the default 108-pt column"
+   },
+   {
+    "claim": "POLARIS already has an MS Project style tier dialog (top/middle/bottom, units, labels, fiscal year named for the year it ends in, October default). It is JavaScript only.",
+    "evidence": "web/static/timescale.js:1-19"
+   }
+  ],
+  "traps": [
+   "DRAFT RULE (c) FAILS AS WORDED. Changing lane height can make the ladder choose another name column, which moves x0 and every bar. x0 moved in 6 of 199 Timeline and 2 of 88 Compare population cases at 3x12 (e.g. timeline-138: 180 to 146). Bars stay true to their own axis, but not in the same place. onepager.py:2413-2470, 1678.",
+   "Changing the tier count re-paginates. Items moved between slides in 26 of 199 Timeline and 10 of 88 Compare cases at 3x12. The LTF-LTF2 Compare fell from 5.5 to 5.0 pt and from two items a row to one. onepager.py:4395-4440, 4514-4532.",
+   "Fewer rows is not always better: at 1x12 one case's label fell 0.76 pt with the slide count unchanged. onepager.py:4514-4532.",
+   "Patching or passing geometry in onepager.py alone leaves Compare at the old values. onepager_compare.py:95-112.",
+   "header_boxes reads constants, not the layout. If tiers move, the data-date line breaks at the wrong heights and runs through labels. onepager.py:3508-3512.",
+   "header_boxes sizes every non-year label with month_pt and no tracking. 8-pt or bold tier labels need their own width. onepager.py:3511.",
+   "Only year labels avoid the data-date triangle, which is 4 pt deep at year_y0. Months or quarters in the top tier would sit under it. lodestar_slide.js:258; onepager.py:4033.",
+   "Fixed +8.5 / +9 / -3.5 baselines are wrong for 9-pt rows: +9 puts the baseline on the row's edge. lodestar_slide.js:347; onepager.js:107.",
+   "Reusing `years` for whatever the top tier shows makes the headline read 'Q1 to Q4', and an empty list crashes it. web/onepager.py:819.",
+   "The shipped read-me would still say 'months and years'. pptx.py:1264.",
+   "A fine tier on a long span draws lines with no labels. Days on LTF2 would be about 4,170 vertical lines per slide in every painter. The loops draw a line whether or not it has a label: pptx.py:1882; lodestar_slide.js:350.",
+   "PPTX text does not wrap or shrink, so a long label spills into neighbouring cells, while PDF squeezes it. pptx.py:836; pdf.py:592-594.",
+   "The deck oracle and tests read LANES_Y0 = 75 as a constant and will misjudge a 3-tier deck. deck_oracle.py:604; test_onepager_deck.py:120; test_onepager_layout_rules.py:426; page_space_oracle.py:846-891."
+  ],
+  "recommendations": [
+   "Make one frozen header-geometry value (row edges, lanes_y0, header zone end, label size per tier), chosen once per deck. Pass it to both engines, header_boxes and fit_header. Its default must be exactly 48/60/72/75/47.5.",
+   "Keep years, months and month_pt filled as today, and add a separate tiers list that painters use only when a choice was made. That protects the 2.9.0 bytes and the headline.",
+   "For three tiers, first try rows at 39/51/63/75. Lane area, pagination, x0 and type size are then unchanged by construction. Use it only when every page's header fits above 38.5.",
+   "When it does not fit, fall back to 3 rows of 9.5 pt with labels up to 7 pt (LANES_Y0 79.5; mean cost 0.04 pt in the 50-case sample). Avoid 3x12 pushed downward.",
+   "For one tier, consider keeping LANES_Y0 at 75 so switching tiers never re-paginates. The gain from 63 is about 0.15 pt of label.",
+   "Reword rule (c): every date sits at the position its slide's axis gives it, and a tier choice does not change t0, t1 or the date-to-x formula. Test x0 separately.",
+   "Put CHANGE SUMMARY in the bottom tier's row, or in the only row.",
+   "Centre SVG tier labels at row centre + 0.35 em. Leave today's two rows on their old literals so the page does not change.",
+   "Refuse or thin a tier whose unit is too narrow for a label, and say so in the notes. Cap the number of grid lines."
+  ],
+  "unverified": [
+   "The operator's own mapping (Text4 swimlane, Flag13 include; from memory notes) could not be run: no Flag13 definition appeared in the committed LTF fields I printed. Event / Handoff stood in.",
+   "The full 761-case population was not run, only samples. Compact rows were measured on the real files and 50 cases.",
+   "Row and label fit is arithmetic from Plex Mono ink. No 3-row header was rendered in Chromium, LibreOffice or PowerPoint, and Helvetica and Calibri ink was not measured.",
+   "The 39/51/63/75 layout was tested only through fit_header. Its look, and the clearance between subtitle and top tier (about 2.5 pt), need a picture.",
+   "The LTF one-tier figure of 38.95 pt per row is page 1 only. Probably a whole-swimlane cut left a short first page; I did not trace it."
+  ],
+  "lead_ruling_needed": [
+   "Where does the third row go: upward into the free header band (no cost to the lanes, but a long title or subtitle may shrink or force the fallback), or downward (smaller type, sometimes one more slide)?",
+   "May a tier choice change pagination, type size or the name column? If not, all tier counts must keep LANES_Y0 = 75, and rule (c) can stand as written.",
+   "With one tier, does the freed 12 pt go to the lanes, or stay empty so the slide does not reflow?",
+   "What happens when a chosen unit is too fine for the span (days on an 11-year list): refuse, thin the labels, or draw lines only?"
+  ]
+ },
+ {
+  "facts": [
+   {
+    "claim": "FYStartDate is the fiscal year's first month, a whole number 1-12, default 1 = January, at most once. The element name says date, but it holds a month.",
+    "evidence": "\"The month the fiscal year begins.\" https://learn.microsoft.com/office-project/xml-data-interchange/fystartdate-element?view=project-client-2016. The XSD page enumerates 1..12 and declares no default attribute."
+   },
+   {
+    "claim": "FiscalYearStart is a yes/no flag, not a month. Microsoft's XML page is vague. By inference it is the 'Use starting year for FY numbering' box: 1 = numbered by the year it begins, 0 = by the year it ends.",
+    "evidence": "XML page: \"Specifies whether to use fiscal year numbering.\" (.../fiscalyearstart-element?view=project-client-2016). VBA UseFYStartYear: \"True if a fiscal year is determined by the year of the first month of that fiscal year. False if determined by the last month\" (https://learn.microsoft.com/office/vba/api/project.project.usefystartyear). No page found links the two by name."
+   },
+   {
+    "claim": "WeekStartDay is 0-6, 0 = Sunday, 1 = Monday.",
+    "evidence": ".../weekstartday-element?view=project-client-2016"
+   },
+   {
+    "claim": "The project option sets month and numbering. Each tier has its own 'Use fiscal year' box, and dates never change.",
+    "evidence": "\"select the Use starting year for FY numbering check box\" to label \"by using the calendar year in which that fiscal year begins (rather than the calendar year in which it ends)\"; the setting \"doesn't change the way that task dates and assignment dates appear\". https://support.microsoft.com/en-us/project/set-the-month-a-fiscal-year-starts-with"
+   },
+   {
+    "claim": "The Timescale dialog has Show (up to 3 tiers), Units, Label, Count, Align (Left/Center/Right), Tick Lines, Use fiscal year, Size and Scale separator. With 2 tiers MS Project shows middle and bottom; with 1, only the middle.",
+    "evidence": "https://support.microsoft.com/en-us/project/change-the-timescale-in-a-project-view-in-project-desktop ; TierCount at https://learn.microsoft.com/office/vba/api/project.application.timescaleedit"
+   },
+   {
+    "claim": "MS Project's units are years, half years, quarters, months, thirds of months, weeks, days, hours and minutes. The lead's six are a true subset.",
+    "evidence": "https://learn.microsoft.com/office/vba/api/project.pjtimescaleunit"
+   },
+   {
+    "claim": "Main label formats. Year: 2010, '10, 10. Half: 1st Half; Half 1, 2010; Half 1; H1 '10; H1; 1; 1H10. Quarter: 1st Quarter; Qtr 1, 2011; Qtr 1; Q1 '11; Q1; 1; 1Q11. Month: March 2010; March; Mar '10; Mar; M; 3; 3/10; 3 '10. Week: March 21, 2010; Mar 21, '10; Mar 21; 3/21/10; 3/21; 21; week number 12. Day: Mon Sep 30; Sep 30; 9/30; Mon; M; 30; day of year. Every unit also has 'from project start/end' counts. None of the examples shows FY.",
+    "evidence": "https://learn.microsoft.com/office/vba/api/project.pjdatelabel"
+   },
+   {
+    "claim": "The MPXJ writer passes all three values through: getFiscalYearStart to FiscalYearStart, getFiscalYearStartMonth to FYStartDate, getWeekStartDay minus 1 to WeekStartDay. The .mpp reader takes each as a raw short; a missing property reads as 0, so FYStartDate could be written as 0, which is outside Microsoft's range.",
+    "evidence": "javap -c on tools/mpxj/lib/mpxj-16.2.0.jar: MSPDIWriter offsets 362-379 and 725-731; mpp.ProjectPropertiesReader 342-372; Props.getShort returns iconst_0 on null; DatatypeConverter.printDay"
+   },
+   {
+    "claim": "No tracked XML carries a non-default value. 13 of 35 .xml files and all 11 .xml.gz fixtures carry the elements, every one 1 / 0 / 0.",
+    "evidence": "git ls-files piped to grep and Python gzip: 24 of 24 files FYStartDate=1, FiscalYearStart=0, WeekStartDay=0. The 29 tracked .mpp files were not converted."
+   },
+   {
+    "claim": "LODESTAR reads none of the three. Its reader is reports/schedule_read.py read_mspdi, not importers/mspdi.py.",
+    "evidence": "intake.py:198 calls read_mspdi (schedule_read.py:2617). In-memory probe: FYStartDate set to 10, then 'banana', gave a Schedule equal to the original both times."
+   },
+   {
+    "claim": "The place to read them is beside MinutesPerDay and StatusDate (schedule_read.py:2645-2651), with _lenient_int (:846) and _bool (:857), into new Schedule fields (:376). They must then be copied to OnePagerDoc, as status_date is.",
+    "evidence": "lodestar_schedule.py:198-268 copies status_date; onepager.py:682-685 says a restored document's schedule is None"
+   },
+   {
+    "claim": "LODESTAR takes no .xer. The repo's one .xer has no fiscal column.",
+    "evidence": "lodestar_studio.py:2163, 2244 and 2354 accept .xlsx/.mpp/.xml only; %F PROJECT of commercial_construction.xer lists 5 columns. MPXJ's XER writer knows fy_start_month_num, so P6 has the idea."
+   },
+   {
+    "claim": "timescale.js is right for years, halves and quarters at start months not a multiple of 3. February start: Qtr 1 FY2027 starts 2026-02-01, H2 '27 starts 2026-08-01. November start: Qtr 1 FY2027 starts 2026-11-01. January fiscal prints FY2026, same bands as the calendar.",
+    "evidence": "node - from stdin, running the real tierBands with start months Jan, Feb, May, Oct and Nov"
+   }
+  ],
+  "traps": [
+   "timescale.js:95 fiscalYear() always numbers by the END year. A file with FiscalYearStart=1 would be labelled one year too high in every band. There is no setting for it.",
+   "timescale.js:182-187, 189-198, 199-212: FY is lost. '26/'27, H1 '27, Q1 and 1 print without FY under a fiscal tier, and y_full drops FY when narrowed (\"FY2027\" becomes \"'27\"). Run: a fiscal y_abbr tier gave '26 | '27 | '28 with '27 starting 2026-10-01, which reads as a calendar year.",
+   "timescale.js:175 weekOfYear() counts 7-day blocks from January 1 on the week's Sunday. It matches 'week holding Jan 1 = week 1' in only 156 of 1,097 Sundays from 2019-12-29 through 2040, and never matches both that rule and ISO. Example: Sunday 2026-12-27 prints W52; the Jan-1 rule says week 1, ISO says 53.",
+   "timescale.js:151 fixes the week start at Sunday and ignores WeekStartDay.",
+   "timescale.js tierBands (:350) labels a cut first band by its true start, off the slide: a window opening 2026-12-10 gives a week labelled 'Dec 6'. Count anchors to the window: quarters with Count 3 gave 'Qtr 2 2026' for a nine-month band, and moving the window moves the bands.",
+   "timescale.js:438-466 swaps the unit and label for the operator's when bands are too narrow or wide. On an exported slide, that is not what was chosen.",
+   "timescale.js thirds: 'E' is 8 to 11 days, 'B' and 'M' 10. True to MS Project (1, 11, 21), but not equal thirds. Out of the requested units.",
+   "Bare month 'J' (Jan/Jun/Jul), 'M' and 'A', or bare '1' (month, quarter, half or day), are ambiguous unless the tier above names the year or unit. Under a fiscal tier, month '1' still means January, not the first fiscal month (months have no fiscalGrid, timescale.js:127).",
+   "FYStartDate=1 does not prove a January fiscal year: it is the default and what every readable file here holds. Showing it as 'the file says January' would mislead an October-year agency.",
+   "_int (schedule_read.py:833) refuses the whole file on bad text. Using it here would reject files 2.9.0 opens. Use _lenient_int and treat anything outside 1-12, including MPXJ's possible 0, as 'not stated'.",
+   "Fiscal settings kept only on Schedule vanish on restore (onepager.py:685). merge() (lodestar_schedule.py:706) must also decide when several schedules disagree, and Compare has two files.",
+   "timescale() (onepager.py:3981) snaps only to calendar months and January 1. An unwindowed slide starts on a month, not a quarter, fiscal year or week, so cut edge bands are normal for every new unit and need the 'label only if it fits' rule."
+  ],
+  "recommendations": [
+   "Do not port timescale.js. Reuse its snap idea (timescale.js:106) in Python; rewrite numbering, FY text and weeks.",
+   "FY rule, s = first month 1-12: if s = 1, FY = calendar year. Otherwise end-year numbering is year + (month >= s); begin-year numbering (file flag 1) is one less. Quarter = ((month - s) mod 12) // 3 + 1; half uses // 6. Checked for s = 10: Oct 2026 is FY2027 by end, FY2026 by begin.",
+   "Years: 2027, '27. Fiscal: FY2027, FY27. Drop the bare '27' MS Project allows.",
+   "Half years: 1st Half, H1, H1 '27, Half 1, 2027. Fiscal: H1 FY27, Half 1, FY2027, FY H1.",
+   "Quarters: Q1, Qtr 1, Q1 '27, Qtr 1, 2027, 1st Quarter. Fiscal: Q1 FY27, Qtr 1, FY2027, FY Q1. Leave out bare 1 and 1Q27.",
+   "Months: January, Jan, Jan '27, January 2027, J. Always calendar names and calendar years, even under a fiscal tier. Offer number 1 only if the operator wants it.",
+   "Weeks, dated by first day: Jan 4, Jan 4, '27, 1/4, 1/4/27, 4. Leave week numbers out of 2.10.0, or state the rule on the slide.",
+   "Days: Mon Jan 4, Jan 4, 1/4, Mon, 4. Offer M only over a tier that dates the week.",
+   "FY formats are LODESTAR's own addition: MS Project's documented examples have no FY. Say so, so nobody expects an exact match.",
+   "January fiscal start: still write FY2027 when fiscal was chosen, with the note 'fiscal year starts in January, so it equals the calendar year'. The word stays true and rule (d) has no exception.",
+   "Preset the first month and numbering from the file only when FYStartDate is 2-12 and say 'from the file'. For 1, missing or an Excel list, ask. The operator can override either.",
+   "When a label does not fit, use a shorter form that keeps FY, else leave it blank and say so on the page. Never change the unit silently.",
+   "Read WeekStartDay leniently (0-6, else Sunday). Leave out Count, or fix its anchor to January or the fiscal start, never to the window.",
+   "Test with hand-edited XML of 2, 10 and 11, flag 0 and 1, and week start 1. No repo file exercises any of them."
+  ],
+  "unverified": [
+   "That FiscalYearStart equals 'Use starting year for FY numbering'. Strong inference only. Settle it by saving one MS Project file with the box ticked and reading its XML.",
+   "Microsoft's OptionsCalendar page contradicts itself: with July and UseFYStartYear True it says the year ending June 2012 'would be FY2012', but its own rule gives FY2011. https://learn.microsoft.com/office/vba/api/project.application.optionscalendar",
+   "What MS Project prints when a label does not fit, and whether its fiscal labels ever carry FY. No Microsoft page found; the fiscal-dates troubleshooting page is retired.",
+   "MS Project's rule for week 1 on the timescale. Not documented on the pages read.",
+   "Whether any of the 29 .mpp files holds a non-default fiscal month, and whether MPXJ really emits 0 for one with the property missing (read from bytecode, not run).",
+   "Label widths on a slide were not measured."
+  ],
+  "lead_ruling_needed": [
+   "The operator's fiscal first month when the file says 1 or nothing: ask every time, or preset October? All 24 readable files say 1.",
+   "Numbering when the file's flag is 1: follow the file (begin year), or always end year? Following it is the honest reading but rests on the UNVERIFIED flag meaning.",
+   "Several schedules on one Timeline, or a Compare pair, whose fiscal months differ: whose is used, and what does the page say?",
+   "Week numbers: leave out of 2.10.0 (my advice), or choose one rule and print it?"
+  ]
+ }
+]

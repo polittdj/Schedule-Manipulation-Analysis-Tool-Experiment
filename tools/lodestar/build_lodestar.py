@@ -47,6 +47,8 @@ MODULES: tuple[str, ...] = (
     # ADR-0545: the advance tables both layouts size every string from
     "schedule_forensics/reports/onepager_metrics.py",
     "schedule_forensics/reports/onepager_splits.py",
+    # LODESTAR 2.10: the rows of a slide's timeline, as the analyst chose them (std-lib)
+    "schedule_forensics/reports/onepager_tiers.py",
     "schedule_forensics/reports/onepager_compare.py",
     "schedule_forensics/reports/onepager_risks.py",
     "schedule_forensics/reports/pdf.py",

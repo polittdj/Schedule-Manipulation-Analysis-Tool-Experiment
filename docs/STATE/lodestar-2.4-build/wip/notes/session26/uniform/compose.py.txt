@@ -1,0 +1,30 @@
+import json
+from pathlib import Path
+from PIL import Image
+S=Path('/tmp/claude-0/s/136670852619/scratchpad/uni'); K=4.5
+W=1780; PAD=30; IW=W-2*PAD
+D=json.load(open(S/'shots/a-today.json'))[0]
+def y(uid): return next(i['y'] for i in D['items'] if i['uid']==uid)
+r=D['row_h']/2+.4
+# the same rows in every picture: task in progress + summary in Gold and Orange, one split + summary in Teal on Grey, task + summary in Blue, all of Purple's last three
+R=[(D['lanes'][0]['y0'],D['lanes'][0]['y1']),(y('6528')-3*r+.4-1,D['lanes'][1]['y1']),(y('4078')-r,D['lanes'][2]['y1']),(y('5541')-r,D['lanes'][3]['y1']),(y('3725')-r,D['lanes'][4]['y1']),(y('5540')-r,D['lanes'][5]['y1'])]
+X0,X1=100,944
+P=[('a-today','TODAY','#666','The finished part is darker in some swimlanes and lighter in others, and the number changes colour with the bar.'),
+('a-1','LOOK 1','#0b6b3a','The finished part is the same black everywhere, and the number is always the same white tag right after the name.'),
+('a-2','LOOK 2','#0b6b3a','The same black, and the number is plain dark text right after the finish date, which is hard to read where that date must stand inside the bar, as in Blue and Purple.')]
+h=''
+for f,t,c,say in P:
+    im=Image.open(S/f'shots/{f}-1.png').convert('RGB'); K=im.width/960; parts=''
+    for n,(a,b) in enumerate(R):
+        q=S/f'work/c-{f}-{n}.png'; im.crop([round(v*K) for v in(X0,a,X1,b)]).resize((IW,round((b-a)*IW/(X1-X0))),Image.LANCZOS).save(q); parts+=f'<img src="file://{q}">'
+    h+=f'<div class=t style="background:{c}">{t}</div><p>{say}</p>{parts}'
+h='<h1>% complete: the same in every swimlane</h1><p class=s>Six swimlanes: Gold, Green, Orange, Teal on Grey, Blue, Purple on White. Some rows are left out.</p>'+h+'<p class=m>Pictures only: nothing works yet. In both looks a summary bar shows its number but no black part, as today, because the date the file gives for its finished work does not match its percent. A finished bar has its check mark and no number.</p>'
+css='''<!doctype html><meta charset=utf-8><style>body{margin:0;background:#fff;color:#111;font:33px/1.32 "Liberation Sans",Arial,sans-serif}#p{width:1780px;box-sizing:border-box;padding:26px 30px 30px}
+h1{font-size:46px;margin:0}p{margin:4px 0 12px}.s,.m{color:#555;font-size:29px}.m{margin-top:26px}.t{display:inline-block;color:#fff;font-weight:700;font-size:36px;padding:4px 20px;border-radius:5px;margin:26px 0 6px}img{display:block;width:1720px;margin:0 0 5px}</style>'''
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    pg=p.chromium.launch(executable_path='/opt/pw-browsers/chromium').new_page(viewport={'width':1780,'height':1000})
+    q=S/'work/7.html'; q.write_text(css+f'<div id=p>{h}</div>'); pg.goto(f'file://{q}'); pg.wait_for_timeout(400); pg.locator('#p').screenshot(path=str(S/'7-uniform.png'))
+print(Image.open(S/'7-uniform.png').size)
+a,b=(Image.open(S/f'shots/dark-{n}-1.png').convert('RGB').resize((1780,1001),Image.LANCZOS) for n in(1,2))
+d=Image.new('RGB',(1780,2012),'white'); d.paste(a,(0,0)); d.paste(b,(0,1011)); d.save(S/'dark.png')

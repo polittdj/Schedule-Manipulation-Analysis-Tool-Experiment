@@ -54,6 +54,7 @@ from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports import session_payload as sp
 from schedule_forensics.web import lodestar_schedule as ls
+from schedule_forensics.web.onepager_compare import onepager_compare_deck
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURES = REPO / "tests" / "fixtures"
@@ -962,6 +963,37 @@ def test_a_bar_a_date_window_leaves_off_the_slide_is_neither_named_nor_counted()
         notice = _notice(s.page("timeline").text)
         assert [n.split(" — ")[0] for n in _named(notice)] == ["Unique ID 5"]
         assert "ZQXMAYSTOPQZX" not in notice and "1 bar is drawn" in html.unescape(notice)
+    finally:
+        s.close()
+
+
+def test_a_current_bar_the_window_leaves_off_is_not_named_for_its_prior_outline() -> None:
+    """V3-5 (ADR-0582 §9): on Compare a row stands on the slide by its PRIOR outline alone when the
+    window leaves its CURRENT bar off. Three CURRENT bars of May whose records could not be read, a
+    window of March: no "this bar" is there, and none is named. Red until LODESTAR 2.10.0, which
+    asks the bar's own place."""
+    s = Server.start()
+    try:
+        s.drop("March.xml", plan_xml(QUIET), "prior")
+        s.drop("April.xml", plan_xml(PLAN, frozenset({5, 10, 11})), "current")
+        map_slot(s, "prior")
+        map_slot(s, "current")
+
+        def ids() -> list[list[str]]:
+            return [
+                [n.split(" — ")[0] for n in lines] for _, lines in _both(s.page("compare").text)
+            ]
+
+        every = [["Unique ID 5", "Unique ID 10"], ["Unique ID 11"]]
+        assert ids() == every
+        s.state.onepager_compare_window = (dt.date(2025, 3, 1), dt.date(2025, 3, 31))
+        deck = onepager_compare_deck(s.state, dt.date(2025, 3, 12))
+        assert deck is not None
+        outlines = {p.uid for lay in deck.pages for p in lay.items if p.x0 is None}
+        assert {"5", "10", "11"} <= outlines, "the control: each stands by its outline alone"
+        assert ids() == [[], []]
+        s.state.onepager_compare_window = (dt.date(2025, 5, 1), dt.date(2025, 5, 31))
+        assert ids() == every
     finally:
         s.close()
 

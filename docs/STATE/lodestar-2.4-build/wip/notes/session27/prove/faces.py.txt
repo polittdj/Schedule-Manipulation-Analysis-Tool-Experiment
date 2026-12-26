@@ -1,0 +1,33 @@
+"""The widths of the letters, read from the font files themselves (cmap and hmtx), never from the program's tables: Carlito (Calibri's metric twin) for PowerPoint, Liberation Sans (Helvetica's and Arial's) for the PDF."""
+import struct, functools
+D = "/usr/share/fonts/truetype/"
+FILES = {("calibri", False): D + "crosextra/Carlito-Regular.ttf", ("calibri", True): D + "crosextra/Carlito-Bold.ttf", ("helvetica", False): D + "liberation/LiberationSans-Regular.ttf", ("helvetica", True): D + "liberation/LiberationSans-Bold.ttf"}
+SYMBOL = {"\u2192": .987, "\u2190": .987, "\u2212": .549}  # Adobe's Symbol, which the PDF uses for these three
+
+
+class Face:
+    def __init__(self, path):
+        b = open(path, "rb").read(); n = struct.unpack(">H", b[4:6])[0]; t = {b[12 + 16 * i:16 + 16 * i]: struct.unpack(">II", b[20 + 16 * i:28 + 16 * i]) for i in range(n)}
+        self.em = struct.unpack(">H", b[t[b"head"][0] + 18:][:2])[0]; k = struct.unpack(">H", b[t[b"hhea"][0] + 34:][:2])[0]; h = t[b"hmtx"][0]; self.adv = [struct.unpack(">H", b[h + 4 * i:h + 4 * i + 2])[0] for i in range(k)]
+        c = t[b"cmap"][0]; self.map = {}
+        for i in range(struct.unpack(">H", b[c + 2:c + 4])[0]):
+            p, e, off = struct.unpack(">HHI", b[c + 4 + 8 * i:c + 12 + 8 * i]); s = c + off
+            if (p, e) == (3, 1) and struct.unpack(">H", b[s:s + 2])[0] == 4:
+                sc = struct.unpack(">H", b[s + 6:s + 8])[0] // 2; u = lambda at, f="H": struct.unpack(f">{sc}{f}", b[at:at + 2 * sc]); ends, starts, deltas, ro = u(s + 14), u(s + 16 + 2 * sc), u(s + 16 + 4 * sc), u(s + 16 + 6 * sc)
+                for j in range(sc):
+                    for ch in range(starts[j], min(ends[j], 0xFFFE) + 1):
+                        if ro[j]: at = s + 16 + 6 * sc + 2 * j + ro[j] + 2 * (ch - starts[j]); g = struct.unpack(">H", b[at:at + 2])[0]; g = (g + deltas[j]) & 0xFFFF if g else 0
+                        else: g = (ch + deltas[j]) & 0xFFFF
+                        if g: self.map[ch] = g
+        assert len(self.map) > 500, path
+
+    def w(self, ch): return self.adv[min(self.map.get(ord(ch), 0), len(self.adv) - 1)] / self.em
+
+
+@functools.cache
+def face(family, bold): return Face(FILES[family, bold])
+@functools.cache
+def adv(family, bold, ch):
+    if family == "helvetica" and ch in SYMBOL: return SYMBOL[ch]
+    return face(family, bold).w(ch)
+def width(family, bold, s, pt): return sum(adv(family, bold, c) for c in s) * pt

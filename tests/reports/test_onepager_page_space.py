@@ -171,6 +171,15 @@ def test_the_oracle_shares_no_code_with_the_layout_it_judges() -> None:
         elif isinstance(node, ast.Import):
             product |= {a.name for a in node.names if a.name.startswith("schedule_forensics")}
     assert product == {"schedule_forensics.reports.onepager_metrics"}
+    # LODESTAR 2.10: the one module of rules it imports is held to the same (its own test is
+    # ``test_timescale_oracle.test_the_second_calendar_shares_no_code_with_the_rows_it_judges``)
+    helpers = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "reports"
+        for alias in node.names
+    }
+    assert helpers == {"timescale_oracle"}
 
 
 def test_the_oracle_reads_a_layout_and_its_json_alike() -> None:

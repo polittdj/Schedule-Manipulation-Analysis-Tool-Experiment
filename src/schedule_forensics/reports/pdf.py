@@ -46,6 +46,12 @@ bar (:func:`~schedule_forensics.reports.pptx.inside_ink`, flags G9, G19 and G20:
 label ink, white and black, on a slide whose layout draws the dates at the bar) — the deck's inks
 exactly.
 
+**The % complete (LODESTAR 2.10).** The deck's one look: the finished part, its mark, left out where
+a letter would stand on it or melt into it (:func:`~schedule_forensics.reports.pptx.end_mark`), and
+the inks of a text that runs over it (:func:`~schedule_forensics.reports.pptx.over_finished`), both
+asked with Helvetica-Bold's own widths, and the number as a tag, over a small rounded ground drawn
+here.
+
 **Payload.** With ``payload`` (the LODESTAR session JSON, opaque bytes owned by
 ``reports/session_payload.py``) the PDF carries it as a standard EmbeddedFile named
 :data:`ATTACHMENT_NAME` in the catalog's ``/EmbeddedFiles`` name tree — what ``pdfdetach`` lists
@@ -62,8 +68,10 @@ from __future__ import annotations
 import datetime as dt
 import zlib
 from collections.abc import Mapping, Sequence
+from itertools import accumulate, pairwise
 from typing import Any
 
+from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import Deck, Layout, Placed, wrap_lines
 from schedule_forensics.reports.onepager_compare import CompareLayout, PlacedCompare
 from schedule_forensics.reports.onepager_links import LINK_W, PlacedLink
@@ -73,7 +81,6 @@ from schedule_forensics.reports.pptx import (
     _CUI,
     _DONE,
     _DUP,
-    _GRID,
     _HAND_LINE,
     _INK,
     _LINE,
@@ -88,12 +95,13 @@ from schedule_forensics.reports.pptx import (
     _SYMBOL,
     _TODAY,
     _WHITE,
-    _YEAR_SHADE,
     BAND_TINT,
+    DONE_OPPOSITE,
+    DONE_PART,
     FOOT_PT,
     LANE_DIVIDER,
     LANE_PALETTE,
-    LANE_TONE,
+    LETTER_KEYS,
     MARKING_BOTTOM_UP,
     MARKING_BOX_H,
     MARKING_PT,
@@ -103,23 +111,31 @@ from schedule_forensics.reports.pptx import (
     RISK_COLORS,
     SPLIT_GLYPH_W,
     STOP_W,
+    Bit,
+    Places,
+    Text,
     caption_box,
     compare_read_me,
     cross_slide_notes,
     date_run_blocks,
+    end_mark,
+    finished_runs,
     footer_boxes,
     hand_line,
     header_blocks,
     inside_ink,
+    label_bits,
     label_block,
     lane_fill,
     lane_name_box,
     left_off_text,
     legend_text_box,
+    letter_key,
+    over_finished,
     piece_with,
     timeline_read_me,
+    timeline_rows,
     today_segments,
-    year_label_box,
 )
 
 #: The page: the slide's own 960 x 540 pt frame (16:9 at 72 dpi — the layouts' unit).
@@ -144,6 +160,11 @@ _LINE_PITCH = 1.2
 #: The halo under a label outside its bar and under a link's type tag: a white stroke of this
 #: width BEHIND the glyphs (the deck's 1.5-pt glow, the page's ``paint-order: stroke``).
 _HALO_W = 1.2
+#: The % complete's ground (LODESTAR 2.10): how far it reaches beyond the number on each side, in
+#: em of the text the number stands in (a blank there is 0.278 em, so it never touches a letter);
+#: its height, and how far its top stands above the baseline, in em of the number's own size.
+#: ``lodestar_slide.js`` draws the same box.
+NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.85
 #: DrawingML's ``roundRect`` default corner (16.667 % of the shorter side) is the deck writer's
 #: ``_ROUND_F``, imported above: ONE constant for both painters (LODESTAR 2.5).
 #: The Bézier arc constant for a quarter circle.
@@ -307,6 +328,36 @@ def _text_string(s: str) -> bytes:
     if all(32 <= ord(c) < 127 for c in s):
         return _lit(s.encode("ascii"))
     return b"<" + ("﻿" + s).encode("utf-16-be").hex().upper().encode("ascii") + b">"
+
+
+def _line_starts(
+    runs: Sequence[Bit], x: float, w: float, size: float, align: str
+) -> tuple[list[float], float]:
+    """Where each run of a line begins, then where the line ends, by the AFM widths: ``align`` ``l``
+    / ``ctr`` / ``r`` within ``x..x + w``; and the line's width in per cent, under 100 where it
+    measures wider than ``w`` and is squeezed to it."""
+    ends = [0.0, *accumulate(text_width(r.text, r.size or size, r.bold) for r in runs)]
+    natural = ends[-1]
+    squeeze = w > 0 and natural > w + 1e-6
+    tz, drawn = (w / natural * 100.0, w) if squeeze else (100.0, natural)
+    if align == "ctr":
+        x = x + (w - drawn) / 2
+    elif align == "r":
+        x = x + w - drawn
+    return [x, *(x + end * tz / 100.0 for end in ends[1:])], tz
+
+
+def _letter_places(runs: Sequence[Bit], size: float, x: float, w: float, align: str) -> Places:
+    """Where the ink of each letter of a line stands, for :func:`~.pptx.over_finished`: one place,
+    because the page is set by these widths."""
+    starts, tz = _line_starts(runs, x, w, size, align)
+    out = []
+    for run, a in zip(runs, starts, strict=False):
+        em = (run.size or size) * tz / 100.0
+        edges = pairwise(accumulate((text_width(ch, em, run.bold) for ch in run.text), initial=a))
+        air = [om.side_air(ch, om.HELVETICA_BOLD) for ch in run.text]
+        out.append([[(u + p * em, v - q * em)] for (u, v), (p, q) in zip(edges, air, strict=True)])
+    return out
 
 
 class _Page:
@@ -578,32 +629,25 @@ class _Page:
     # ── text ──────────────────────────────────────────────────────────────────────────────
 
     def _line_ops(
-        self,
-        x: float,
-        baseline: float,
-        runs: Sequence[tuple[str, str, bool]],
-        size: float,
-        w: float,
-        align: str,
-    ) -> tuple[str, bool]:
-        """One line of runs as text operators, placed by the AFM widths: ``align`` ``l`` /
-        ``ctr`` / ``r`` within ``x..x + w``, and SQUEEZED (``Tz``) to ``w`` when the line
-        measures wider — returns the operators and whether it had to squeeze."""
-        natural = sum(text_width(t, size, b) for t, _c, b in runs)
-        squeeze = w > 0 and natural > w + 1e-6
-        tz = (w / natural * 100.0) if squeeze else 100.0
-        drawn = min(natural, w) if squeeze else natural
-        if align == "ctr":
-            x = x + (w - drawn) / 2
-        elif align == "r":
-            x = x + w - drawn
-        ops = [f"BT {_n(tz)} Tz 1 0 0 1 {_n(x)} {_n(self._py(baseline))} Tm"]
-        for text, color, bold in runs:
-            ops.append(f"{_rgb(color)} rg")
-            for face, raw in encode_runs(text, bold):
-                ops.append(f"/{face} {_n(size)} Tf {_lit(raw).decode('ascii')} Tj")
+        self, x: float, baseline: float, runs: Sequence[Bit], size: float, w: float, align: str
+    ) -> tuple[str, bool, list[str]]:
+        """One line of runs as text operators, placed by :func:`_line_starts` — returns the
+        operators, whether the line had to be SQUEEZED (``Tz``), and the grounds of its runs that
+        have one (the % complete's tag, LODESTAR 2.10), each a small rounded box."""
+        starts, tz = _line_starts(runs, x, w, size, align)
+        ops = [f"BT {_n(tz)} Tz 1 0 0 1 {_n(starts[0])} {_n(self._py(baseline))} Tm"]
+        grounds: list[str] = []
+        for run, a, b in zip(runs, starts, starts[1:], strict=False):
+            pt = run.size or size
+            ops.append(f"{_rgb(run.color)} rg")
+            for face, raw in encode_runs(run.text, run.bold):
+                ops.append(f"/{face} {_n(pt)} Tf {_lit(raw).decode('ascii')} Tj")
+            if run.ground:
+                pad, top = NUMBER_PAD * size, baseline - NUMBER_UP * pt
+                box = self._path("roundRect", a - pad, top, b - a + 2 * pad, NUMBER_H * pt)
+                grounds.append(f"q {_rgb(run.ground)} rg {box} f Q")
         ops.append("ET")
-        return " ".join(ops), squeeze
+        return " ".join(ops), tz < 100.0, grounds
 
     def _block(
         self,
@@ -611,7 +655,7 @@ class _Page:
         y: float,
         w: float,
         h: float,
-        lines: Sequence[Sequence[tuple[str, str, bool]]],
+        lines: Sequence[Sequence[Text]],
         size: float,
         align: str,
         anchor: str,
@@ -620,16 +664,19 @@ class _Page:
     ) -> None:
         """Lines of runs in the box ``(x, y, w, h)``: ``anchor`` ``ctr`` centres the block
         vertically (the deck's default), ``t`` hangs it from the top. With ``glow`` every line
-        is first STROKED in the slide's white (a halo behind the glyphs), then filled."""
+        is first STROKED in the slide's white (a halo behind the glyphs), then filled. A run's own
+        ground lies over the halo and under the text."""
         self._mark(name)
         pitch = size * _LINE_PITCH
         top = (y + h / 2 - len(lines) * pitch / 2) if anchor == "ctr" else y
         out: list[str] = []
         for i, runs in enumerate(lines):
             baseline = top + (i + 0.5) * pitch + size * _BASELINE_F
-            ops, squeezed = self._line_ops(x, baseline, runs, size, w, align)
+            bits = [Bit(*run) for run in runs]
+            ops, squeezed, grounds = self._line_ops(x, baseline, bits, size, w, align)
             if glow:
                 out.append(f"q {_rgb(_WHITE)} RG {_n(_HALO_W)} w 1 j 1 Tr {ops} Q")
+            out += grounds
             out.append(f"q {ops} Q" + (" % squeezed" if squeezed else ""))
         self.ops.append("\n".join(out).encode("ascii"))
 
@@ -659,7 +706,7 @@ class _Page:
         y: float,
         w: float,
         h: float,
-        runs: Sequence[tuple[str, str, bool]],
+        runs: Sequence[Text],
         size_pt: float,
         *,
         align: str = "l",
@@ -677,7 +724,7 @@ class _Page:
         y: float,
         w: float,
         h: float,
-        paras: Sequence[Sequence[tuple[str, str, bool]]],
+        paras: Sequence[Sequence[Text]],
         size_pt: float,
         *,
         align: str = "l",
@@ -859,50 +906,7 @@ def _frame(pg: _Page, lay: Layout | CompareLayout, marking: str, right: float) -
             bold=title,
             name=name,
         )
-    top, bot = lay.year_y0, lay.lanes_y1
-    for band in lay.years:
-        pg.shape(
-            band.x0,
-            top,
-            band.x1 - band.x0,
-            bot - top,
-            _YEAR_SHADE[band.shade],
-            name=f"Year band {band.label}",
-        )
-        cell = year_label_box(band)
-        if cell is not None:
-            pg.text(
-                cell[0],
-                top,
-                cell[1],
-                lay.year_y1 - top,
-                [band.label],
-                8,
-                _INK,
-                bold=True,
-                align="ctr",
-                name=f"Year {band.label}",
-            )
-    for tick in lay.months:
-        pg.vline(
-            tick.x, lay.year_y1, bot, _GRID, 0.4, dash="sysDot", name=f"Month line {tick.x:.0f}"
-        )
-        if tick.label:
-            half = tick.label_x - tick.x
-            pg.text(
-                tick.x,
-                lay.year_y1,
-                2 * half,
-                lay.mon_y1 - lay.year_y1,
-                [tick.label],
-                lay.month_pt,
-                _MUTED,
-                align="ctr",
-                name="Month label",
-            )
-    for band in lay.years:
-        pg.vline(band.x0, top, bot, _LINE, 0.6, name="Year line")
-    pg.vline(lay.x1, top, bot, _LINE, 0.6, name="Year line")
+    timeline_rows(pg, lay)
     pg.hline(lay.lane_col_x0, right, lay.mon_y1, _LINE, 0.7, name="Header line")
 
 
@@ -1000,41 +1004,49 @@ def _label(
     hue: str,
 ) -> None:
     """An item's label in the box the deck writer gives it (``label_block``): one run on the
-    item's row, or the layout's lines on rows of their own (ADR-0545) — bold inside its bar, in
-    the deck's inside ink (``inside_ink``: white, or on a slide with the dates at the bar the
-    bar's contrast ink), haloed outside it — with ``runs`` (``(text, colour)`` each: a risk's
-    impact or a delta, then the Compare row's driving-slack run) as bold runs after the LAST
-    line, each after a space (a U+2212 reaches the page as Symbol's minus, ``encode_runs``).
-    Each line is held to the width the layout reserved."""
+    item's row, or the layout's lines on rows of their own (ADR-0545), its % complete a tag
+    (``label_bits``) — bold inside its bar, in the deck's inside ink (``inside_ink``: white, or on a
+    slide with the dates at the bar the bar's contrast ink) and, over the bar's finished part,
+    letter by letter (``over_finished``); haloed outside it — with ``runs`` (``(text, colour)``
+    each: a risk's impact or a delta, then the Compare row's driving-slack run) as bold runs after
+    the LAST line, each after a space (a U+2212 reaches the page as Symbol's minus,
+    ``encode_runs``). Each line is held to the width the layout reserved."""
     lines, align, x, y, w, h = label_block(lay, p)
-    ink = inside_ink(lay, hue) if p.inside else _INK
-    paras: list[list[tuple[str, str, bool]]] = [[(line, ink, bool(p.inside))] for line in lines]
-    for text, color in runs:
-        paras[-1].append((" " + text, color, True))
-    pg.paragraphs(
-        x, y, w, h, paras, lay.label_pt, align=align, glow=not p.inside, name=f"Label: {p.name}"
-    )
+    pt, ink = lay.label_pt, inside_ink(lay, hue) if p.inside else _INK
+    paras = label_bits(p, lines, runs, ink, pt)
+    if p.inside:
+        done = finished_runs(p)
+        paras = [
+            over_finished(line, _letter_places(line, pt, x, w, align), done, ink) for line in paras
+        ]
+    pg.paragraphs(x, y, w, h, paras, pt, align=align, glow=not p.inside, name=f"Label: {p.name}")
 
 
-def _finished_part(
-    pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare, color: int
-) -> None:
+def _done_edge(run: Run, mark: Run | None) -> str | None:
+    """The white edge stroked again round a finished ``run``: a quarter of a point of it lies inside
+    the run. ``None`` where that and the ``mark``, which closes the last run, would leave less than
+    half of it to see (R-A196-7)."""
+    short = mark is not None and mark[0] - run[0] - 0.25 < (run[1] - run[0]) / 2
+    return None if short else _WHITE
+
+
+def _finished_part(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare) -> None:
     """A bar's FINISHED part (LODESTAR 2.5), the deck writer's twin: the SPAN ``Done part:
-    <name>`` — the bar's own rounded outline in the lane's ``LANE_TONE``, its white edge
-    re-stroked, clipped from the bar's drawn left end to the layout's ``progress_x`` — and, where
-    the part stops short of the bar's end, the MARK ``Done mark: <name>``: the last 1 pt of it in
-    the bar's inside ink. Nothing where the layout carries no ``progress_x`` (LAW 2)."""
+    <name>`` — the bar's own rounded outline in ``DONE_PART``, the same in every swimlane, its white
+    edge re-stroked, clipped from the bar's drawn left end to the layout's ``progress_x`` — and,
+    where the part stops short of the bar's end and no letter is in its way, the MARK ``Done mark:
+    <name>`` (``end_mark``) in ``DONE_OPPOSITE``. Nothing where the layout carries no
+    ``progress_x`` (LAW 2)."""
     px = p.progress_x
     if px is None or p.x0 is None or p.x1 is None:
         return
     y0, w = p.y - lay.bar_h / 2, p.x1 - p.x0
-    tone = LANE_TONE[color % len(LANE_TONE)]
-    pg.clipped((p.x0, px), p.x0, y0, w, lay.bar_h, tone, line=_WHITE, name=f"Done part: {p.name}")
-    if px < p.x1:
-        ink = inside_ink(lay, LANE_PALETTE[color % len(LANE_PALETTE)])
-        pg.clipped(
-            (max(p.x0, px - 1), px), p.x0, y0, w, lay.bar_h, ink, name=f"Done mark: {p.name}"
-        )
+    name, last = f"Done part: {p.name}", end_mark(lay, p, _letter_places)
+    edge = _done_edge((p.x0, px), last)
+    pg.clipped((p.x0, px), p.x0, y0, w, lay.bar_h, DONE_PART, line=edge, name=name)
+    name = f"Done mark: {p.name}"
+    if last is not None:
+        pg.clipped(last, p.x0, y0, w, lay.bar_h, DONE_OPPOSITE, name=name)
 
 
 def _split_bar(
@@ -1059,11 +1071,11 @@ def _split_bar(
         a, b = piece_with(pieces, run)
         pg.clipped(run, a, y0, b - a, lay.bar_h, fill, line=line, name=name)
 
+    last = end_mark(lay, p, _letter_places)
     for n, run in enumerate(r for r in p.shaded if r[1] > r[0]):
-        tone = LANE_TONE[color % len(LANE_TONE)]
-        cut(run, tone, _WHITE, "" if n else f"Done part: {p.name}")
-    if p.mark:
-        cut(p.mark, inside_ink(lay, hue), None, f"Done mark: {p.name}")
+        cut(run, DONE_PART, _done_edge(run, last), "" if n else f"Done part: {p.name}")
+    if last:
+        cut(last, DONE_OPPOSITE, None, f"Done mark: {p.name}")
 
 
 def _activity(
@@ -1088,27 +1100,22 @@ def _activity(
         **outline,
         name=f"Activity: {p.name}",
     )
-    _finished_part(pg, lay, p, color)
+    _finished_part(pg, lay, p)
 
 
 def _dates(pg: _Page, lay: Layout | CompareLayout, p: Placed | PlacedCompare, hue: str) -> None:
     """A bar's two date runs in the deck writer's cells (``date_run_blocks``): beside the bar in
     the label ink, haloed like a label outside its bar; inside it in Helvetica-Bold, in the
-    bar's contrast ink (``inside_ink``, flags G9 and G19), like a label inside its bar."""
+    bar's contrast ink (``inside_ink``, flags G9 and G19) and, over its finished part, letter by
+    letter (``over_finished``), like a label inside its bar."""
     for which, text, align, x, y, w, h, inside in date_run_blocks(lay, p):
-        pg.text(
-            x,
-            y,
-            w,
-            h,
-            [text],
-            lay.label_pt,
-            inside_ink(lay, hue) if inside else _INK,
-            bold=inside,
-            align=align,
-            glow=not inside,
-            name=f"{which}: {p.name}",
-        )
+        ink = inside_ink(lay, hue) if inside else _INK
+        line = [Bit(text, ink, inside)]
+        if inside:
+            places = _letter_places(line, lay.label_pt, x, w, align)
+            line = over_finished(line, places, finished_runs(p), ink)
+        name = f"{which}: {p.name}"
+        pg.text_runs(x, y, w, h, line, lay.label_pt, align=align, glow=not inside, name=name)
 
 
 def _today(pg: _Page, lay: Layout | CompareLayout) -> None:
@@ -1129,8 +1136,8 @@ def _legend_glyph(
 ) -> None:
     """The legend glyphs both slides share — and, as the deck does, a lane swatch for any kind
     neither painter names. ``progress`` (LODESTAR 2.5) is the activity box in the first lane hue
-    with its left 6 pt in that hue's tone; ``slack`` the run's own bold ``DS`` at the legend's
-    size ``pt``, in the neutral ink."""
+    with its left 6 pt finished; ``slack`` its own bold letters at the legend's size ``pt``, in the
+    neutral ink, and ``percent`` a small tag (:func:`~.pptx.letter_key`)."""
     if kind == "done":
         pg.shape(x + 2, cy - 3, 6, 6, _DONE, prst="ellipse", name="Legend: complete")
         vx, vy = x + 4.64, cy + 1.26
@@ -1150,25 +1157,15 @@ def _legend_glyph(
         )
     elif kind == "progress":
         pg.shape(x, cy - 2.5, 10, 5, LANE_PALETTE[0], prst="roundRect", name=f"Legend: {label}")
-        pg.clipped((x, x + 6), x, cy - 2.5, 10, 5, LANE_TONE[0], name=f"Legend: {label}")
+        pg.clipped((x, x + 6), x, cy - 2.5, 10, 5, DONE_PART, name=f"Legend: {label}")
     elif kind == "split":  # the ends of two pieces and the dotted line between them
         w = SPLIT_GLYPH_W
         pg.dotted([(x + w, x + 10 - w)], cy, name="Legend: work stopped")
         for at in (x, x + 10 - w):
             pg.shape(at, cy - 2.5, w, 5, _SYMBOL, prst="roundRect", name="Legend: work stopped")
-    elif kind == "slack":
-        pg.text(
-            x,
-            cy - 3.5,
-            10,
-            7,
-            ["DS"],
-            pt,
-            _MUTED,
-            bold=True,
-            align="ctr",
-            name="Legend: driving slack",
-        )
+    elif kind in LETTER_KEYS:
+        key, name = letter_key(kind, pt)
+        pg.text_runs(x, cy - 3.5, 10, 7, [key], pt, align="ctr", name=name)
     elif kind.startswith("risk-"):
         # the page's ``triangle(e.x + 5, cy, 3.6)``: apex up, in the probability colour
         hh = _LEGEND_RISK_H
@@ -1338,7 +1335,7 @@ def _timeline_page(lay: Layout, *, marking: str, source: str) -> _Page:
         else:
             _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color, pt=lp)
         pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
-    _footer(pg, lay, source, lay.x1, timeline_read_me(risks_drawn))
+    _footer(pg, lay, source, lay.x1, timeline_read_me(risks_drawn, lay.tiers))
     return pg
 
 
@@ -1554,7 +1551,9 @@ def _compare_page(lay: CompareLayout, *, marking: str, source: str) -> _Page:
         else:
             _legend_glyph(pg, e.kind, e.label, e.x, cy, e.color, pt=lp)
         pg.text(*legend_text_box(e, lp), [e.label], lp, _INK, name=f"Legend text: {e.label}")
-    _footer(pg, lay, source, lay.summary_x1, compare_read_me(lay.status_label, risks_drawn))
+    _footer(
+        pg, lay, source, lay.summary_x1, compare_read_me(lay.status_label, risks_drawn, lay.tiers)
+    )
     return pg
 
 

@@ -49,7 +49,8 @@ import test_onepager_deck_exports as dx
 import test_onepager_painters_render as pr
 
 from reports import page_space_population as pop
-from reports.test_onepager_progress_exports import INK, _blocks, _rgb_of
+from reports import percent_look as look
+from reports.test_onepager_progress_exports import _blocks, _rgb_of
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.reports import pptx as pptx_writer
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
@@ -314,7 +315,8 @@ def _names_per_page(fmt: str, data: bytes, prefix: str) -> list[list[str]]:
 def test_every_page_of_a_progress_deck_holds_its_done_parts_and_marks(which: str, fmt: str) -> None:
     """E-13-T1: on EVERY slide and page of the deck — the first, and 2..K — the shapes named
     ``Done part: <task>`` are those of the items the layout shades, and ``Done mark: <task>``
-    those whose done point is short of the bar's end, each name once. The totals are typed:
+    those whose done point is short of the bar's end, each name once, less those where a letter
+    would stand on the mark (``percent_look.left_out``). The totals are typed:
     the ``schedule`` deck's 26 parts and 17 marks (``i % 7`` stopped, ``i % 11`` complete, to
     task 120: worked by hand in ``test_onepager_painters_render``), the lanes' 120 and 120."""
     state, pptx, pdf = _progress_deck(which)
@@ -343,9 +345,21 @@ def test_every_page_of_a_progress_deck_holds_its_done_parts_and_marks(which: str
     got_parts = _names_per_page(fmt, data, "Done part: ")
     got_marks = _names_per_page(fmt, data, "Done mark: ")
     assert len(got_parts) == len(got_marks) == len(pages), (fmt, len(got_parts), len(pages))
+    # lead note: WAS every such mark; one that a letter would stand on is left out (R-A196-10)
+    left_out = [[f"Done mark: {name}" for name in page] for page in look.left_out(data, fmt)]
     for n in range(len(pages)):
         assert sorted(got_parts[n]) == sorted(want_parts[n]), (which, fmt, f"page {n + 1}", "parts")
-        assert sorted(got_marks[n]) == sorted(want_marks[n]), (which, fmt, f"page {n + 1}", "marks")
+        marks = sorted([*got_marks[n], *left_out[n]])
+        assert marks == sorted(want_marks[n]), (which, fmt, f"page {n + 1}", "marks")
+    assert sum(map(len, got_marks)) == MARKS_DRAWN[which][fmt], (which, fmt)
+
+
+#: The end marks each deck draws, counted in its files; a letter would stand on the others.
+MARKS_DRAWN = {
+    "schedule": {"pptx": 9, "pdf": 9},
+    "lanes-timeline": {"pptx": 60, "pdf": 60},
+    "lanes-compare": {"pptx": 60, "pdf": 60},
+}
 
 
 def _fills(fmt: str, data: bytes) -> dict[str, str]:
@@ -371,16 +385,17 @@ def _fills(fmt: str, data: bytes) -> dict[str, str]:
 
 @pytest.mark.parametrize("fmt", ["pptx", "pdf"])
 @pytest.mark.parametrize("which", ["lanes-timeline", "lanes-compare"])
-def test_the_finished_part_follows_its_swimlanes_colour_on_every_page(which: str, fmt: str) -> None:
-    """E-15-T1: a done part's tone and a done mark's ink follow the COLOUR of the swimlane the bar
-    is drawn in — the bar's own fill — on every page, never the swimlane's place on that page.
+def test_every_bar_is_its_swimlanes_colour_and_finished_in_one_look_on_every_page(
+    which: str, fmt: str
+) -> None:
+    """E-15-T1: a bar's fill follows the COLOUR of the swimlane it is drawn in on every page, never
+    the swimlane's place on that page; and its finished part and its mark are the same two colours
+    whatever that is (LODESTAR 2.10, R-A196-1).
     From page 2 of this deck a swimlane's place and its colour differ in all 80 shaded bars
     (read off the layout first, so the test cannot pass on a deck that does not tell them
-    apart). Two oracles that never look at how the exporter chose: (1) one bar colour has ONE
-    tone and ONE mark ink over the whole deck — what page 1, where place and colour agree,
-    paints for it; (2) the tone is ``LANE_TONE[i]`` and the ink ``INK[i]`` of the palette's
-    ``i`` that is the bar's fill (both tables are pinned against typed rules in
-    ``test_onepager_progress_exports``)."""
+    apart). lead note: RENAMED, WAS ``test_the_finished_part_follows_its_swimlanes_colour...``,
+    whose witness was the tone and the mark's ink, each its hue's own; the bar's fill is the
+    witness now, judged by the colour the page's own state gives its swimlane."""
     state, pptx, pdf = _progress_deck(which)
     pages = state["pages"]
     assert pages is not None and len(pages) == LANE_DECK[0]
@@ -392,15 +407,20 @@ def test_the_finished_part_follows_its_swimlanes_colour_on_every_page(which: str
     ]
     assert len(late) == 2 * 8 * PER_LANE, len(late)  # every shaded bar of pages 2 and 3
     fills = _fills(fmt, pptx if fmt == "pptx" else pdf)
-    tone_of: dict[str, tuple[str, str]] = {}
+    drawn: set[str] = set()
+    marked = 0
     for n, p in enumerate(pages):
         for it in p["items"]:
             if not _finished(it)[1]:
                 continue
             bar = fills[f"Activity: {it['name']}"]
-            seen = (fills[f"Done part: {it['name']}"], fills[f"Done mark: {it['name']}"])
-            hue = pptx_writer.LANE_PALETTE.index(bar)
+            # lead note: WAS that every one of them has its mark (R-A196-10: not under a letter)
+            seen = (fills[f"Done part: {it['name']}"], fills.get(f"Done mark: {it['name']}"))
+            hue = p["lanes"][it["lane"]]["color"] % 10
             where = (which, fmt, f"page {n + 1}", it["name"], f"bar {bar}")
-            assert seen == (pptx_writer.LANE_TONE[hue], INK[hue]), (*where, seen)
-            assert tone_of.setdefault(bar, seen) == seen, (*where, seen, tone_of[bar])
-    assert len(tone_of) == 10  # every colour of the palette is drawn and held to its one tone
+            assert bar == pptx_writer.LANE_PALETTE[hue], where
+            assert seen in {("1A1A1A", "FFFFFF"), ("1A1A1A", None)}, (*where, seen)
+            drawn.add(bar)
+            marked += seen[1] is not None
+    assert len(drawn) == 10  # every colour of the palette is drawn
+    assert marked == MARKS_DRAWN[which][fmt]

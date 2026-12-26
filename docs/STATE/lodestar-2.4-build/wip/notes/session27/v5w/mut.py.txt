@@ -1,0 +1,85 @@
+import subprocess,sys,os,time
+M="/tmp/claude-0/s/200256565992/scratchpad/v5m/"; S="src/schedule_forensics/"
+PX=S+"reports/pptx.py";PD=S+"reports/pdf.py";OP=S+"reports/onepager.py";MT=S+"reports/onepager_metrics.py";JS=S+"web/static/lodestar_slide.js";CSS=S+"web/static/lodestar_studio.css";TK=S+"web/static/lodestar_tokens.css";AC=S+"web/lodestar_actions.py";TI=S+"reports/onepager_tiers.py";SD=S+"web/lodestar_studio.py"
+m=[
+# number_at
+(OP,"                return (n, i) if line.startswith(number, i) else None","                return (n, i)"),
+(OP,"    left = len(\"\".join(name.split()))\n    for n, line","    left = len(name.replace(' ', ''))\n    for n, line"),
+# pptx
+(PX,"over = any(a < v and b > u for u, v in done)","over = any(a < v and b > u for u, v in done[:1])"),
+(PX,"over = any(a < v and b > u for u, v in done)","over = any(b <= v and a >= u for u, v in done)"),
+(PX,"over = any(a < v and b > u for u, v in done)","over = any((a + b) / 2 < v and (a + b) / 2 > u for u, v in done)"),
+(PX,"(last.color == color or ch.isspace())","last.color == color"),
+(PX,"last = out[-1] if out and i else None","last = out[-1] if out else None"),
+(PX,"else (-math.inf, math.inf)","else (math.inf, math.inf)"),
+(PX,"_NEAR = 0.25","_NEAR = 0.0"),
+(PX,"_NEAR = 0.25","_NEAR = 2.5"),
+(PX,"size = bit.size or pt\n        lefts","size = pt\n        lefts"),
+(PX,"lefts = [[(x + w - high + b, x + w - low + a)","lefts = [[(x + w - low + b, x + w - high + a)"),
+(PX,"over_finished(line, _calibri_places(line, pt, x, w, align == \"r\"), done, ink)","over_finished(line, None, done, ink)"),
+(PX,"places = _calibri_places(line, lay.label_pt, x, w, align == \"r\")","places = _calibri_places(line, lay.label_pt, x, w, False)"),
+(PX,"    if p.pieces is not None:\n        return p.shaded\n","    if p.pieces is not None:\n        return p.shaded[:1]\n"),
+(PX,"_run(t, pt or size_pt, c, b, glow and not ground, ground)","_run(t, pt or size_pt, c, b, glow, ground)"),
+(PX,"_run(t, pt or size_pt, c, b, glow and not ground, ground)","_run(t, size_pt, c, b, glow and not ground, ground)"),
+(PX,"NUMBER_F, NUMBER_MIN = 0.85, 5.0","NUMBER_F, NUMBER_MIN = 0.85, 4.0"),
+(PX,"return number_bit(text, pt) if kind == \"percent\"","return number_bit(text, pt + 3) if kind == \"percent\""),
+(PX,"        fill=DONE_PART,\n        closed=True,\n        name=f\"Legend: {label}\"","        fill=LANE_PALETTE[1],\n        closed=True,\n        name=f\"Legend: {label}\""),
+(PX,"s.polygons([mark], DONE_OPPOSITE, name","s.polygons([mark], inside_ink(lay, hue), name"),
+# metrics
+(MT,"low, high = low + min(kern, 0), high + max(kern, 0)","low, high = low + kern, high + kern"),
+(MT,"not all(map(unicodedata.combining, split[1:]))","False"),
+# pdf
+(PD,"cut(p.mark, DONE_OPPOSITE, None","cut(p.mark, inside_ink(lay, hue), None"),
+(PD,"NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.85","NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 0.5, 0.85"),
+(PD,"NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.85","NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.35"),
+(PD,"            out += grounds\n            out.append(f\"q {ops} Q\" + (\" % squeezed\" if squeezed else \"\"))","            out.append(f\"q {ops} Q\" + (\" % squeezed\" if squeezed else \"\"))\n            out += grounds"),
+(PD,"wide = [text_width(ch, run.size or size, run.bold) * tz / 100.0 for ch in run.text]","wide = [text_width(ch, run.size or size, run.bold) for ch in run.text]"),
+(PD,"places = _letter_places(line, x, w, lay.label_pt, align)","places = _letter_places(line, x, w, lay.label_pt, 'l')"),
+(PD,"pg.clipped((x, x + 6), x, cy - 2.5, 10, 5, DONE_PART","pg.clipped((x, x + 6), x, cy - 2.5, 10, 5, LANE_PALETTE[1]"),
+# js
+(JS,"h = numberPt(pt);\n    tags.push","h = pt * 0.4;\n    tags.push"),
+(JS,"rest = done.concat([[1e4, 1e4]])","rest = dark.concat([[1e4, 1e4]])"),
+(JS,"if (stage) { home.appendChild(svg); D.body.removeChild(stage); }","if (stage) { home.appendChild(svg); }"),
+(JS,"refit(svg, function () { settle(svg, fits, copies, tags); });","refit(svg, function () { fitAll(fits); });"),
+(JS,"if (c[0].hasAttribute(k)) c[1].setAttribute(k, c[0].getAttribute(k)); else c[1].removeAttribute(k);",""),
+(JS,"if (p.pieces) return p.mark ? [p.mark] : [];","if (p.pieces) return [];"),
+(JS,"if (p.pieces) return p.shaded || [];","if (p.pieces) return (p.shaded || []).slice(0, 1);"),
+(JS,"if (p.inside) over(t, [p.label_x, p.label_x + (p.label_w || 0)], \"n\" + j);","if (p.inside && !own) over(t, [p.label_x, p.label_x + (p.label_w || 0)], \"n\" + j);"),
+(JS,"if (after < line.length) t.appendChild(D.createTextNode(line.slice(after)));",""),
+(JS,"var x0 = Math.min(a.x, b.x) - tag[2], x1 = Math.max(a.x + a.width, b.x + b.width) + tag[2];","var x0 = a.x - tag[2], x1 = b.x + b.width + tag[2];"),
+(JS,"numberGround(g, tags, key, cy + 0.35 * L.legend_pt, L.legend_pt);",""),
+# css
+(CSS,".lss-number,.lss-over-number{unicode-bidi:isolate;direction:ltr}",""),
+(CSS,".lss-label.is-in .lss-slack,.lss-label.is-in .lss-delta{",".lss-label.is-in .lss-slack{"),
+(CSS,".lss-over-run{font-family:var(--font-mono);font-weight:600}",""),
+(CSS,".lss-stage{position:fixed;left:-300vw;top:0;width:960px;visibility:hidden;pointer-events:none}",".lss-stage{position:fixed;left:0;top:0;width:960px}"),
+(CSS,"stroke:var(--done-opposite);stroke-width:.2em","stroke:var(--done-opposite);stroke-width:.9em"),
+(CSS,".lss-legend-ds.lss-number{fill:var(--done-part)}",""),
+(TK,"  --done-part: #FFFFFF;\n  --done-opposite: #000000;","  --done-part: #FFFFFF;\n  --done-opposite: #707070;"),
+# text/actions
+(AC,"    if out.label and want == \"off\" and page == \"compare\":","    if want == \"off\" and page == \"compare\":"),
+(SD,"id=lsTimescaleOnApply data-ls-nojs>","id=lsTimescaleOnApply>"),
+(TI,"bands[n] = replace(b, why=\"alone\")","pass"),
+(TI,"for n in (n for n in short if n not in beside and bands[n].why == \"edge\"):","for n in (n for n in short if bands[n].why == \"edge\"):"),
+]
+T1={"py":["tests/lodestar/test_lodestar_look_exports.py"],"js":["tests/lodestar/test_lodestar_look_browser.py"]}
+T2py=["tests/lodestar/test_lodestar_percent_exports.py","tests/reports/test_onepager_progress_exports.py","tests/reports/test_onepager_split_exports.py","tests/reports/test_onepager_painters.py","tests/web/test_onepager_bar_ink.py"]
+T2js=["tests/lodestar/test_lodestar_percent_browser.py","tests/lodestar/test_lodestar_progress_browser.py","tests/lodestar/test_lodestar_splits_browser.py","tests/lodestar/test_lodestar_lane_tokens.py","tests/lodestar/test_lodestar_deck_page.py"]
+TT={AC:["tests/lodestar/test_lodestar_percent.py"],SD:["tests/lodestar/test_lodestar_timescale_box.py","tests/lodestar/test_lodestar_timescale_box_browser.py"],TI:["tests/reports/test_onepager_timescale.py","tests/lodestar/test_lodestar_timescale.py"],TK:["tests/lodestar/test_lodestar_lane_tokens.py"]}
+env={**os.environ,"PYTHONPATH":M+"src"}
+def t(fs):
+    r=subprocess.run([sys.executable,"-m","pytest","-q","-x","-p","no:cacheprovider",*fs],cwd=M,env=env,capture_output=True,text=True)
+    f=[l for l in r.stdout.splitlines() if l.startswith(("FAILED","ERROR"))]
+    return r.returncode,(f[0][:170] if f else r.stdout.strip().splitlines()[-1][:120])
+a,b=int(sys.argv[1]),int(sys.argv[2])
+for i,(f,o,n) in enumerate(m):
+    if not a<=i<b: continue
+    s=open(M+f).read(); c=s.count(o)
+    if c<1: print(i,"ANCHOR?",o[:60],flush=True); continue
+    open(M+f,"w").write(s.replace(o,n,1)); 
+    try:
+        k="js" if f in(JS,CSS) else "py"; first=TT.get(f) or T1[k]; rc,w=t(first)
+        if rc==0 and f not in TT: rc,w=t(T2js if k=="js" else T2py)
+    finally: open(M+f,"w").write(s)
+    print(i,"dead" if rc else "ALIVE",f.split("/")[-1],"|",o[:70].replace("\n","/"),"->",n[:60].replace("\n","/"),"|",w,flush=True)
+print("END",len(m))

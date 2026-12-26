@@ -117,6 +117,14 @@ WITHOUT_PUSH = """() => {
   const forms = [...document.querySelectorAll('#lsBar form[action="/onepager-compare/push"]')];
   forms.forEach(f => f.remove());
   return [forms.length, before - all()]; }"""
+#: ...and LODESTAR 2.10's one new pane, Format ▸ Timescale, and its entry, the same way.
+WITHOUT_TIMESCALE = """() => {
+  const all = () => document.querySelectorAll('body *').length;
+  const pane = document.getElementById('lsPaneTimescale');
+  const ids = [pane, ...pane.querySelectorAll('[id]')].map(e => e.id);
+  const gone = [pane, document.querySelector('#lsMenuFormat a[data-ls-pane=lsPaneTimescale]')]
+    .map(e => { const before = all(); e.remove(); return before - all(); });
+  return [ids, gone]; }"""
 PAINTED = (
     "(sel) => [...document.querySelectorAll(sel + ' [data-key]')]"
     ".map(g => g.getAttribute('data-key'))"
@@ -181,6 +189,20 @@ def test_one_slide_has_no_pager_and_the_old_dom(browser: Any, path: str) -> None
     with sb._studio(browser) as s:
         sb._load_example(s.page, s.base, path)
         s.page.wait_for_timeout(300)
+        rows = s.page.evaluate(WITHOUT_TIMESCALE)
+        # lead note: R-A195-32: one line more, on choices not applied, so 87 for 86; it and the
+        # usual line have ids (the script shows one or the other), and Apply has one as the way
+        # back has: the keyboard stays on it when the box is drawn again
+        ids = ["lsPaneTimescale", "lsTimescale", "lsTimescaleUsual"]
+        ids += ["lsRow1", "lsRow2", "lsRow3", "lsYearsRun"]
+        # lead note: one line more again (a7541ec), so 88 for 87: with scripting off the box says
+        # that a choice is on the slide only after Apply. The script hides that line and keeps it in
+        # the page, so it is counted, by its id
+        ids += ["lsTimescaleUnsent", "lsTimescaleOnApply", "lsTimescaleApply", "lsTimescaleBack"]
+        # the pane (1), its close link (3), its title (2), the form and its four lines (5), three
+        # rows of a field (7) with 14 entries each (63), the years' field with its two (9) and the
+        # two buttons' row (5)
+        assert rows == [ids, [88, 1]], rows
         named = s.page.evaluate(WITHOUT_GROUNDS)
         # MOVED BY NAME (R-A192-14: a pane of its own). Was [["lsGround1", "lsGround2",
         # "lsGround3"], 33]: the lists beside the colours

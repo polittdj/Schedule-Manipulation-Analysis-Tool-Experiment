@@ -1,0 +1,6 @@
+P='src/schedule_forensics/'
+O,PX,OC,PD=P+'reports/onepager.py',P+'reports/pptx.py',P+'reports/onepager_compare.py',P+'reports/pdf.py'
+L=['tests/reports/test_onepager_percent.py','--deselect=tests/reports/test_onepager_percent.py::test_only_the_deck_cases_that_hold_a_bar_in_progress_change_and_none_gains_a_slide']; E=['tests/lodestar/test_lodestar_percent_exports.py']
+M=[('asks the first item alone',O,'any(map(number_of, items))','any(map(number_of, list(items)[:1]))',L),
+('letter keys gone',PX,'    "percent": (PERCENT_KEY, "Legend: % complete"),\n','',E),
+('compare part shown though off',OC,'return show_percent and current_shade(r, window, schedule) is not None','return current_shade(r, window, schedule) is not None',L)]

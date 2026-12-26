@@ -1,0 +1,13 @@
+import sys; sys.argv=['q','his 18 tasks','z']
+src=open('p.py').read().split("d=pk.deck_of(deck,st)")[0]; exec(src)
+import dataclasses
+from schedule_forensics.lodestar.server import LodestarState
+# the operator's 18 tasks in the ten colours: repaint one layout with every lane colour, name crossing the end of the done part
+d=pk.deck_of(deck,st); L=d.pages[0]; L=getattr(L,'layout',L)
+import copy
+for n,c in enumerate([1,4,5,3]):
+    M=copy.deepcopy(L)
+    for l in M.lanes: object.__setattr__(l,"color",c)
+    for p in M.items:
+        if p.progress_x is not None and p.inside and p.progress_x<p.x1: object.__setattr__(p,"progress_x",p.label_x+p.label_w*(.35+.13*n))
+    b=pptx.render_onepager_pptx(M,marking='CUI TEST',source='x'); open(f'z{c}.pptx','wb').write(b)

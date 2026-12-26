@@ -16,18 +16,20 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable, Sequence
-from dataclasses import MISSING, astuple, dataclass, fields
+from dataclasses import MISSING, astuple, dataclass, fields, replace
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager as _layout
-from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem
+from schedule_forensics.reports.onepager import Deck, OnePagerDoc, OnePagerItem
 from schedule_forensics.reports.onepager_links import Link
+from schedule_forensics.reports.onepager_tiers import timescaled
 from schedule_forensics.reports.session_payload import status_slot
 from schedule_forensics.reports.session_payload import status_unrecorded as status_unrecorded
 
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_compare import CompareDoc
     from schedule_forensics.reports.onepager_risks import RiskDoc
+    from schedule_forensics.reports.onepager_tiers import RefusedChoice, Timescale
 
 #: The Compare page's title (the rail entry, the kicker and the explainer key).
 COMPARE_TITLE = "One-Pager Compare"
@@ -231,6 +233,19 @@ class OnePagerSession(Protocol):
     #: whether a hand item is drawn with its mark, a dashed outline and one legend entry
     #: (LODESTAR 2.8, item 8; ``True`` by default). The record marks hand items whatever it says.
     onepager_manual_mark: bool
+    #: each slide's chosen timeline rows (LODESTAR 2.10), as its date window is each slide's own:
+    #: ``None`` is no choice, the usual years over months. Polaris² never sets them.
+    onepager_timescale: Timescale | None
+    onepager_compare_timescale: Timescale | None
+    #: whether each slide shows its schedule's % complete: the number after a name and the shading
+    #: (LODESTAR 2.10; ``True`` by default). Polaris² never sets them.
+    onepager_percent: bool
+    onepager_compare_percent: bool
+    #: the last refusal of the Timescale box and what its lists were set to: the box says the one
+    #: and shows the other while it is its page's banner (with scripting off the open box stands
+    #: over the banner). Never cleared: a banner is said once, and only the box's own refusal is
+    #: equal to it. Polaris² never sets it.
+    onepager_timescale_refused: RefusedChoice | None
 
 
 @dataclass
@@ -275,6 +290,13 @@ class OnePagerSnapshot:
     #: LODESTAR 2.8.1 — defaulted for the same reason: no background chosen, "Pushed by / Why" off
     onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
     onepager_compare_push: bool = False
+    #: LODESTAR 2.10 — defaulted for the same reason: the usual timeline and the
+    #: % complete on both slides
+    onepager_timescale: Timescale | None = None
+    onepager_compare_timescale: Timescale | None = None
+    onepager_percent: bool = True
+    onepager_compare_percent: bool = True
+    onepager_timescale_refused: RefusedChoice | None = None
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:
@@ -314,6 +336,13 @@ def hand_mark(st: Any) -> bool:
     return bool(getattr(st, "onepager_manual_mark", True))
 
 
+def percent_on(st: Any, page: str) -> bool:
+    """Whether ``page``'s slide shows its schedule's % complete (:attr:`OnePagerSession.
+    onepager_percent`, LODESTAR 2.10) — ``True`` where the session says nothing."""
+    attr = "onepager_compare_percent" if page == "compare" else "onepager_percent"
+    return bool(getattr(st, attr, True))
+
+
 def link_key(links: Sequence[Link]) -> tuple[tuple[Any, ...], ...]:
     """The links as a cache key: EVERY field of each one. :class:`Link` itself compares on its
     identity alone (``pred``, ``succ``, ``kind``), and the layout's absent-end notes read the
@@ -341,6 +370,26 @@ def cached_layout(st: OnePagerSession, page: str, key: object, compute: Callable
     lay = compute()
     cache[page] = (key, lay)
     return lay
+
+
+def with_rows(st: OnePagerSession, page: str, usual: T, choice: Timescale | None) -> T:
+    """``usual`` — the slide or the deck laid out with the usual timeline, or ``None`` — with
+    ``choice``'s rows in its strip (:func:`~.reports.onepager_tiers.timescaled`), kept in a slot
+    of its own under the very pages it was made from (R-A195-30). A choice is a pass over finished
+    pages and in none of their keys: laying a long list out again takes half a minute, the pass
+    less than a tenth of a second. No choice: ``usual`` itself, and the slot is let go."""
+    if usual is None or choice is None:
+        (getattr(st, "onepager_cache", None) or {}).pop(f"{page}-rows", None)
+        return usual
+
+    def rows() -> Any:
+        if isinstance(usual, Deck):
+            return replace(usual, pages=timescaled(usual.pages, choice))
+        slide: Any = usual  # the Timeline's or the Compare's, which this module does not import
+        return timescaled((slide,), choice)[0]
+
+    laid: T = cached_layout(st, f"{page}-rows", (usual, choice), rows)
+    return laid
 
 
 # ── DD (R-84 (3), R-88): the data date starts at the schedule's status date — on Compare the

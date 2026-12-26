@@ -338,10 +338,11 @@ def test_no_painted_slide_of_the_population_has_a_fault_or_needs_the_squeeze(
 SCHEDULES = [c.ident for c in pop.schedule_cases()]
 
 #: Per item group, in the layout's order: how many finished-part spans and done marks it paints,
-#: and each span's tone — the ``fill`` it names and the colour the page resolves it to.
+#: and the bar's fill, then each span's — the ``fill`` it names and the colour the page resolves it
+#: to. (lead note: the bar's joined with LODESTAR 2.10; the span's no longer names a swimlane.)
 _DONE_PARTS = r"""() => [...document.querySelectorAll('#lsSlide svg g.lss-item')].map(g =>
   [g.querySelectorAll('.lss-done-span').length, g.querySelectorAll('.lss-done-mark').length,
-   [...g.querySelectorAll('.lss-done-span')].map(r =>
+   [...g.querySelectorAll('.lss-shape')].map(r =>
      [r.getAttribute('fill'), getComputedStyle(r).fill])])"""
 
 #: A token's colour as the page resolves it: a probe rect painted in ``var(...)`` in the slide.
@@ -350,18 +351,19 @@ _TOKEN = r"""(v) => { const svg = document.querySelector('#lsSlide svg');
   r.setAttribute('fill', v); svg.appendChild(r); const c = getComputedStyle(r).fill; r.remove();
   return c; }"""
 
-#: A swimlane of colour ``c`` is ``--lane-{c % 10 + 1}``, its finished tone
-#: ``--lane-{c % 10 + 1}-done`` — its COLOUR, never its place on the slide (F-2; D2p-v2-r1's
-#: surviving mutant R2 took the place). LODESTAR 2.8 (item 11) made it the exporters' own
-#: LANE_PALETTE index. WAS (to 2.7): ``--viz-_PAL[c % 6]`` with ``_PAL = (3, 1, 2, 5, 4, 6)``, and
-#: this comment called that six-hue order "the exporters' LANE_PALETTE's" — wrong: only colour 0
-#: was of the same family as the export's.
+#: A bar of a swimlane of colour ``c`` is ``--lane-{c % 10 + 1}`` — its COLOUR, never its place
+#: on the slide (F-2; D2p-v2-r1's surviving mutant R2 took the place). LODESTAR 2.8 (item 11) made
+#: it the exporters' own LANE_PALETTE index. WAS (to 2.7): ``--viz-_PAL[c % 6]`` with
+#: ``_PAL = (3, 1, 2, 5, 4, 6)``, and this comment called that six-hue order "the exporters'
+#: LANE_PALETTE's" — wrong: only colour 0 was of the same family as the export's.
 _LANES = 10
 
 
-def _tone(layout: dict[str, Any], p: dict[str, Any]) -> str:
-    """The ``fill`` a shaded item's span must name: its swimlane COLOUR's ``-done`` tone."""
-    return f"var(--lane-{layout['lanes'][p['lane']]['color'] % _LANES + 1}-done)"
+def _fills(layout: dict[str, Any], p: dict[str, Any]) -> list[str]:
+    """The ``fill`` a shaded item's bar and its span must name: its swimlane COLOUR's hue, then the
+    one finished colour of every swimlane (lead note: WAS the span alone, in that hue's ``-done``
+    tone; LODESTAR 2.10, R-A196-1)."""
+    return [f"var(--lane-{layout['lanes'][p['lane']]['color'] % _LANES + 1})", "var(--done-part)"]
 
 
 def _place_is_not_colour(layout: dict[str, Any], p: dict[str, Any]) -> bool:
@@ -392,8 +394,9 @@ def test_every_schedule_case_as_painted_keeps_the_page(schedule_page: Any, ident
     """LODESTAR 2.5 as painted: each schedule slide's strings, baselines and sizes are the
     model's — a Compare row's driving-slack run inside its label's own ``<text>``, its key's "DS"
     legend furniture — the measured slide has no fault and needs no squeeze, and each item paints
-    exactly the finished-part spans and done marks the oracle's scene gives it, each span in its
-    swimlane COLOUR's finished tone (named and resolved), never its swimlane's place's."""
+    exactly the finished-part spans and done marks the oracle's scene gives it, each shaded bar in
+    its swimlane COLOUR's hue (named and resolved), never its swimlane's place's, and its span in
+    the one finished colour."""
     layout, expect = _schedule_slide(ident)
     schedule_page.evaluate(_PAINT, layout)
     painted = _measure(schedule_page, layout)
@@ -417,15 +420,16 @@ def test_every_schedule_case_as_painted_keeps_the_page(schedule_page: Any, ident
     got = schedule_page.evaluate(_DONE_PARTS)
     assert [[spans, marks] for spans, marks, _tones in got] == want
     toned = []
-    for i, (p, (_spans, _marks, tones)) in enumerate(zip(layout["items"], got, strict=True)):
-        if tones:
-            tone = _tone(layout, p)
+    for i, (p, (spans, _marks, fills)) in enumerate(zip(layout["items"], got, strict=True)):
+        if spans:
+            want_fills = _fills(layout, p)
+            assert len(fills) == 2, (i, fills)
             toned += [
                 f"item {i} {p['name']!r} (place {p['lane']}, colour "
-                f"{layout['lanes'][p['lane']]['color']}): span {named!r} = {ink}, want {tone!r} "
-                f"= {schedule_page.evaluate(_TOKEN, tone)}"
-                for named, ink in tones
-                if named != tone or ink != schedule_page.evaluate(_TOKEN, tone)
+                f"{layout['lanes'][p['lane']]['color']}): {named!r} = {ink}, want {token!r} "
+                f"= {schedule_page.evaluate(_TOKEN, token)}"
+                for (named, ink), token in zip(fills, want_fills, strict=True)
+                if named != token or ink != schedule_page.evaluate(_TOKEN, token)
             ]
     assert toned == []
 
@@ -444,7 +448,7 @@ def test_the_schedule_population_paints_spans_marks_and_runs() -> None:
     done point — S0's oracle table), so the real population now holds NO shaded bar whose place and
     colour differ: ``apart`` was ``>= 4`` and is pinned ``== 0``, so a change that shades them again
     is seen here. Mutant R2 (the tone taken from the lane's place) stays killed by the synthetic
-    ``test_lodestar_progress_browser.py::test_a_finished_span_takes_its_swimlanes_colour_never_its_place``
+    ``test_lodestar_progress_browser.py::test_a_shaded_bar_takes_its_swimlanes_colour_never_its_...``
     (measured red on R2 by the carry-in reviewer, 2 failed)."""
     spans = marks = runs = apart = 0
     for ident in SCHEDULES:
