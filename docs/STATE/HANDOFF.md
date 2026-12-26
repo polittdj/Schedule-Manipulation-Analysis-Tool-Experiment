@@ -23,7 +23,7 @@ STATUS (current) — Highest ADR on disk **ADR-0583**. Version **1.0.327** (pypr
 - Five blind Opus verifiers; every PRODUCT finding of theirs is fixed.
 - The one look: 1,267 cases keep every layout key, record and Excel cell of the build before it.
 - Fable 5.2, last: two agents, both PASS (24,374 dates and 1,849 percents of 26 real .mpp files, 0 wrong). One finding, a digit of a date lost on the end line in the PowerPoint and the PDF, was mended and checked by Fable again.
-- The operator: test 1, every line passed, one wish (the one look); test 2: handed over on 2026-12-26; its result stands on PR #769.
+- The operator: test 1, every line passed, one wish (the one look); test 2, **PASS, 5 of 5** (2026-12-26), the PowerPoint in their own program included.
 
 ## Open at this writing — read each off the PR, not here
 

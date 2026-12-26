@@ -891,7 +891,8 @@ def _source(owner: Any, name: str, old: str, new: str) -> Callable[[pytest.Monke
     def go(m: pytest.MonkeyPatch) -> None:
         text = inspect.getsource(real)
         assert text.count(old) == 1, (name, old)
-        exec(compile(text.replace(old, new), name, "exec"), vars(owner), held)
+        # "<...>" is no file: under a bare name the coverage report of CI looked for one and failed
+        exec(compile(text.replace(old, new), f"<{name}>", "exec"), vars(owner), held)
         for module in (pp, pdf_mod):
             if getattr(module, name, None) is real:
                 m.setattr(module, name, held[name])

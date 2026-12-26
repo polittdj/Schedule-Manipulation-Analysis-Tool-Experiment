@@ -1,6 +1,6 @@
 # ADR-0583 — LODESTAR 2.10.0: up to three timeline rows, calendar or fiscal years, and the file's % complete in one look
 
-**Status:** Accepted · **Date:** 2026-12-26 · **Session:** leads A195 (`…yx3ZH4fURJ56FX32HX`, the build) and A196 (`…yuraB8YB2MRpH5WLXy`, the one look and
+**Status:** Accepted: the operator passed test 2 (2026-12-26) · **Date:** 2026-12-26 · **Session:** leads A195 (`…yx3ZH4fURJ56FX32HX`, the build) and A196 (`…yuraB8YB2MRpH5WLXy`, the one look and
 the close-out) · **Branch:** `claude/amazing-archimedes-78n7r7`, PR #769 (base `main` bee6f306) · **Ships:** LODESTAR **2.10.0** (`web/lodestar_shell.py` `VERSION`), package **1.0.327** · **Extends:** ADR-0582
 (2.9.0; its limits §7.6 and §7.11 end here), ADR-0564 (§2 records deviations) · **Operator:** David Politte
 
@@ -107,7 +107,7 @@ R-A196-11 (a line of format 9 written twice: the last wins; backlog), R-A196-12 
 - **Verifier 5** (blind, Opus): nothing holds the merge; by pixels one colour and one line in 36 of 36 places; 572 marking strips byte-equal; two small PRODUCT findings, both mended (R-A196-7, 8); 52 mutants, 4 alive that mattered, closed.
 - **Fable 5.2, last, two agents on 39642c9:** both PASS. Numbers and doors, on Python 3.10 through the archive: 26 real .mpp files, 24,374 dates and 1,849 percents, 0 wrong against MPXJ and its own calendar; 444 of 444 restores; 1,964 hostile files, no false date or number restored (251 with a doubled line kept the last value, R-A196-11); 44 of 45 mutants red. What people see and read: 36 PowerPoint parts valid against
   the ISO/IEC 29500-4 schema, the marking on every slide, page, sheet and printed sheet, 29 of 29 mutants red. Its LAW 2 finding became R-A196-10. **Fable again on e477419:** PASS; about 600,000 parts of date digits and 2.9 million of names by pixels, none lost; 18 of 18 mutants red.
-- **CI:** on 39642c9 every job green, macOS too, but the installer lockstep test, red by design until the wheel and the installers are rebuilt. The result on the close-out head is read off the pull request.
+- **CI:** on 39642c9 every job green, macOS too, but the installer lockstep test, red by design until the wheel and the installers were rebuilt. On the first close-out head (ef49b96) every shard and the browser job were green, and the coverage report failed: a test compiled its mutant under a name that is no file. Mended in the test. The result on the last head is read off the pull request.
 
 ## 7. DISCLOSED LIMITS
 1. 2.9.0 and older cannot open a slide with its own rows or a hidden % complete. From a stripped deck, 2.5.0 to 2.8.0 drop the setting without a word.
@@ -122,11 +122,12 @@ R-A196-11 (a line of format 9 written twice: the last wins; backlog), R-A196-12 
 10. In the PowerPoint a name with letters whose width LODESTAR does not know (Arabic, Chinese, an emoji) is white as a whole when it stands inside a bar with a finished part.
 
 ## 8. UNVERIFIED
-Real PowerPoint's drawing of the tag (test 2 asks for it, §9); Edge, Firefox, Safari; printing on paper; the dark views on the operator's computer; the numbers against MS Project's own screen beyond the operator's line 6; what MS Project draws on a summary with a "Summary Progress" bar style; 3,000 tasks in one year (the first layout did not finish in verifier 2's time limit). ADR-0582 §8 still stands.
+The tag in a PowerPoint other than the operator's (theirs draws it: test 2, line 4); Edge, Firefox, Safari; printing on paper; the dark views on the operator's computer; the numbers against MS Project's own screen beyond the operator's line 6; what MS Project draws on a summary with a "Summary Progress" bar style; 3,000 tasks in one year (the first layout did not finish in verifier 2's time limit). ADR-0582 §8 still stands.
 
 ## 9. Operator's tests and backlog
 - **Test 1:** `LODESTAR-2.10.0-test1.zip` (sha256 `211b9a47…`; pyz `090d944d…`), the tree of 2a3cea7 with its version line changed. Version line seen in screenshots; every line passed, one wish (§1). The file the lead asked about was a test file, the operator says.
-- **Test 2:** `LODESTAR-2.10.0-test2.zip` (`S27/test-build/`), the tree of a437b5f with its version line changed, five lines: handed over on 2026-12-26 from a437b5f; its result stands on pull request #769 before the merge.
+- **Test 2:** `LODESTAR-2.10.0-test2.zip` (`S27/test-build/`, sha256 `8b33b4e3…`), the tree of a437b5f with its version line changed. The operator, 2026-12-26: "steps 1 through 5 all PASS", with the PowerPoint they exported (129 items of their test file, 15 swimlanes, 3 slides).
+  No screenshot of the version line came; the file shows the build: restored in the finished 2.10.0 and exported again, all 23 parts are equal byte for byte but for the day it was prepared (**lead**).
 - **Backlog:**
   - V3-1: after a restore the page can doubt a stop the file does record (ADR-0582 §7.5).
   - A demo can paint a late preview for about a second on a slow machine (R-31).

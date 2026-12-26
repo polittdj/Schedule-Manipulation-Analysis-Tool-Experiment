@@ -20,4 +20,4 @@ Python 3.10.20, a clean folder, real .mpp files through the zip's own converter.
 The five lines were driven in Chromium, Bright view, and looked at. The project's copy of the file has no Text4 and no Flag13, so those 18 tasks came from the file's XML with the two fields added, in eight swimlanes. In that PowerPoint one name crosses the end of the black, and in the whole real .mpp (2,125 tasks, 36 slides) five more do: each was looked at large, every letter can be read, and the white line is left out there. Not tried: real PowerPoint (LibreOffice was used), Windows, Edge, the dark views, print.
 
 ## Result (the operator)
-Open.
+2026-12-26: "steps 1 through 5 all PASS", with the PowerPoint they exported (not kept here). Restored in the finished 2.10.0 and exported again it is equal, part for part, but for the day.

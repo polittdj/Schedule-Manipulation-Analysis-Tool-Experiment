@@ -447,6 +447,8 @@ those fixed defects in earlier "closed" fixes:
 * **"It was so in the last version" is not a reason to keep a flaw.** A letter lost on the white end line was written into the README as a limit, twice. Fable read "11/6/25" as "1/6/25" there. The proof had also marked a "1" on that line, in a three-month window of the operator's 18 tasks. The first two cures weighed inks; the third took the
   line away where a letter stands, and the rule became shorter. **Lesson:** when a cure needs a third exception, change the ground, not the letter.
 * **Run the last verifier before the operator's test, not after it.** Fable ran beside the packing of test 2. Three things it saw were mended before the operator spent a minute on them.
+* **A check that is red on purpose hides the ones behind it.** The installer test was red by design for two days, so CI's coverage report never ran. It failed on the first green head: a test compiled its mutant under a bare name, and the report looked for that file. **Lesson:** a mutant compiled in memory is named `<like this>`; and the steps behind a
+  known red are run by hand before the close-out.
 * **An alarm of the instrument is a claim too.** The proof said that 267 numbers had no ink. It had read the copy of a name that leaves its number out on purpose. Read the page's own code before believing either side.
 
 ### 2026-12-24 — "It cannot save a slide" had tried one pattern; and a guard that says "every" must be asked of what is new

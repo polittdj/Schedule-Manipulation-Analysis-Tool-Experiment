@@ -52,3 +52,9 @@
 - **Fable: PASS**, 585,036 parts of date digits and 2.9 million of names by pixels: none lost; 598 slides equal but for single letters' inks and the marks; 18 of 18 mutants red. Two small findings:
 - **R-A196-13** A white letter less than half a point from the white line melts into it: "Phase II" showed as "Phase I" and a thick line (rare, as in 2.9.0). The line is left out there too. Not a blocker by its verdict; a common name, so it is cured.
 - The README's sentence on programs without text highlight promised a number that is not there: corrected.
+
+## The close (2026-12-26, 09:40Z to the merge)
+- R-A196-13 built (1bbe1f9): Fable's own script says 48 of 48. The proof on a437b5f: layouts, records and Excel equal; what differs is the ruled colours, end lines and tags. No further run of Fable after it.
+- Two fact checkers: about 340 statements true, 21 faults, all mended. The one a user feels: the Excel export keeps the percents in an open sheet, not a hidden record.
+- Test 2 (a437b5f): packed again, 171 of 171 and 25 of 25. The operator: "steps 1 through 5 all PASS". The PowerPoint they sent is equal to what the finished 2.10.0 writes, all 23 parts but the day.
+- ef49b96: every shard, the browser job and the three 3.10 jobs green; the coverage report red on a mutant compiled under a bare name. Seen red here, mended in the test. `src/` and the installers did not change after it.
