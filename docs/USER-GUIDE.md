@@ -445,7 +445,9 @@ chose. A name of the top row that has no room with its year, because of the red 
 cuts its half year, quarter or month short, is written without its year, beside names that have theirs; where not even that has
 room, the box says which of the two it is. "Back to the usual
 timeline" gives years over months again. It also writes the schedule file's own % complete after the name of every bar in
-progress, tasks and summaries (`58%`). The number can differ from the shading, which ends at the task's Stop date and counts the
+progress, tasks and summaries (`58%`). It looks the same in every swimlane: the number is a small tag, dark on white, and the
+finished part of a bar is almost black with a thin white line where it ends, whatever colour the bar has (in the three dark views
+the other way round: almost white, with a dark line and a dark tag). A name that runs over it changes colour there. The number can differ from the shading, which ends at the task's Stop date and counts the
 time the work stood still; a summary has the number and no shading. **Format ▸ Hide % complete** takes the number and the
 shading off the slide and off what its exports show; each slide has its own switch, and a finished bar keeps its check. **The
 exported file still holds every % complete**: the PowerPoint, the PDF and the Excel file in their hidden record, the PowerPoint also in the alt text

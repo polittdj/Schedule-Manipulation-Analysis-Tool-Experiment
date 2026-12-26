@@ -352,22 +352,29 @@ where the layout says the dates are at the bar (`date_runs`): a slide laid out w
 bar's two dates are text boxes of their own, named "Start date: …" and "Finish date: …", painted
 with their item.
 
-**The finished part of a bar is a shade of the bar's own colour (LODESTAR 2.5, #738; the operator's
-ruling 22).** A schedule's bar is shaded through its Stop date, to whole days, with a thin line
-where the done part ends; the shade is a TOKEN per hue and view — `--lane-N-done` in
-`sf-themes.css`, `--viz-N-done` in `lodestar_tokens.css` — the
-hue mixed 35 % per channel toward white when its contrast ink (`--lane-N-ink` / `--viz-N-contrast`)
-is darker than the bar, else toward black, rounded half-up in integers
-(`(13 * hue + 7 * pole + 10) // 20`), so the inside ink keeps 4.5:1 on the shade too;
-`tests/web/test_onepager_bar_ink.py` recomputes every one per hue and view. On a split bar (below)
-it is shaded on the pieces only.
+**The % complete has ONE look in every swimlane (LODESTAR 2.10, R-A196-1 to 5; the operator, 2026-12-25: "uniformly shown the
+same way in all swimlanes in the same color").** A schedule's bar is shaded through its Stop date, to whole days (on a split
+bar, below, on the pieces only). The finished part is `--done-part`, one neutral a view, and what stands against it is
+`--done-opposite`: the 1-pt mark at its end, every letter over it, and the ground of the number, which is written in
+`--done-part`. In Bright and print they are the exports' `DONE_PART` and `DONE_OPPOSITE` (`reports/pptx.py`), `#1A1A1A` and
+white; each dark view has a light neutral and a dark ground. The part is at least 2.5:1 from all ten bar colours, the opposite
+3:1 from them and 4.5:1 from the part (`tests/lodestar/test_lodestar_lane_tokens.py`).
+**Every letter takes the ink of the ground it stands on:** a text inside a bar is in the bar's contrast ink beyond the finished
+part and in the opposite over it. The page cuts the text exactly at the part's edge (a clipped copy, `aria-hidden`, with classes
+of its own; over the mark, which is the opposite, it is in the part's colour). A PowerPoint and a PDF give each letter one ink:
+the opposite where it touches the part or may touch it (`over_finished`; white is 3.25:1 at least on every bar).
+**The number is a tag**, bold, 85 % of the text it stands in (never under 5 pt where that is as large), inside a bar and beside
+one alike: a highlighted run in the PowerPoint, a drawn rounded box in the PDF and on the page. It is found by the place the
+layout tied it to (`onepager.number_at`), never by its digits. What is painted is judged by `tests/reports/percent_look.py`.
+This replaces ruling 22's shade of the bar's own colour (2.5 to 2.9), which was lighter than its bar in three swimlane colours
+and darker in seven.
 
 **The % complete is a number after the name (LODESTAR 2.10; the operator, 2026-12-24).** Every schedule's bar in progress, a
 task's and a summary's, carries the FILE's own percent as part of its name's text (`Review 58%`): it is measured, wrapped and packed
 with the name, never alone on a line and never cut from it, and it may cost a crowded slide type size, never a slide. None at 0 %, at
 100 % (the check says it), on a milestone, an Excel list's or a hand item; on Compare the current bar's alone. It is not where the
 shading ends: that is a date, the Stop, and a summary's bar is never shaded. One place decides it (`reports.onepager.percent_text`);
-painters write the layout's label and nothing more. The legend's key is a bare `%`, never a sample number: "The file's own % complete".
+painters write the layout's label and nothing more. The legend's key is a bare `%`, a tag like the number, never a sample number: "The file's own % complete".
 **Format ▸ Hide % complete** (each slide its own) takes away the number, the shading, the end mark and both entries together, and keeps the
 check and a stop's dotted line. The entry is there only where the bars drawn have a percent. It hides, it does not remove: the exports keep
 every percent in their hidden record, and the PowerPoint in each bar's alt text, and the README and the USER-GUIDE say so.

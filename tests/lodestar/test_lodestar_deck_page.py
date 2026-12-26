@@ -49,7 +49,7 @@ import test_onepager_deck_exports as dx
 import test_onepager_painters_render as pr
 
 from reports import page_space_population as pop
-from reports.test_onepager_progress_exports import INK, _blocks, _rgb_of
+from reports.test_onepager_progress_exports import _blocks, _rgb_of
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.reports import pptx as pptx_writer
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
@@ -371,16 +371,17 @@ def _fills(fmt: str, data: bytes) -> dict[str, str]:
 
 @pytest.mark.parametrize("fmt", ["pptx", "pdf"])
 @pytest.mark.parametrize("which", ["lanes-timeline", "lanes-compare"])
-def test_the_finished_part_follows_its_swimlanes_colour_on_every_page(which: str, fmt: str) -> None:
-    """E-15-T1: a done part's tone and a done mark's ink follow the COLOUR of the swimlane the bar
-    is drawn in — the bar's own fill — on every page, never the swimlane's place on that page.
+def test_every_bar_is_its_swimlanes_colour_and_finished_in_one_look_on_every_page(
+    which: str, fmt: str
+) -> None:
+    """E-15-T1: a bar's fill follows the COLOUR of the swimlane it is drawn in on every page, never
+    the swimlane's place on that page; and its finished part and its mark are the same two colours
+    whatever that is (LODESTAR 2.10, R-A196-1).
     From page 2 of this deck a swimlane's place and its colour differ in all 80 shaded bars
     (read off the layout first, so the test cannot pass on a deck that does not tell them
-    apart). Two oracles that never look at how the exporter chose: (1) one bar colour has ONE
-    tone and ONE mark ink over the whole deck — what page 1, where place and colour agree,
-    paints for it; (2) the tone is ``LANE_TONE[i]`` and the ink ``INK[i]`` of the palette's
-    ``i`` that is the bar's fill (both tables are pinned against typed rules in
-    ``test_onepager_progress_exports``)."""
+    apart). lead note: RENAMED, WAS ``test_the_finished_part_follows_its_swimlanes_colour...``,
+    whose witness was the tone and the mark's ink, each its hue's own; the bar's fill is the
+    witness now, judged by the colour the page's own state gives its swimlane."""
     state, pptx, pdf = _progress_deck(which)
     pages = state["pages"]
     assert pages is not None and len(pages) == LANE_DECK[0]
@@ -392,15 +393,16 @@ def test_the_finished_part_follows_its_swimlanes_colour_on_every_page(which: str
     ]
     assert len(late) == 2 * 8 * PER_LANE, len(late)  # every shaded bar of pages 2 and 3
     fills = _fills(fmt, pptx if fmt == "pptx" else pdf)
-    tone_of: dict[str, tuple[str, str]] = {}
+    drawn: set[str] = set()
     for n, p in enumerate(pages):
         for it in p["items"]:
             if not _finished(it)[1]:
                 continue
             bar = fills[f"Activity: {it['name']}"]
             seen = (fills[f"Done part: {it['name']}"], fills[f"Done mark: {it['name']}"])
-            hue = pptx_writer.LANE_PALETTE.index(bar)
+            hue = p["lanes"][it["lane"]]["color"] % 10
             where = (which, fmt, f"page {n + 1}", it["name"], f"bar {bar}")
-            assert seen == (pptx_writer.LANE_TONE[hue], INK[hue]), (*where, seen)
-            assert tone_of.setdefault(bar, seen) == seen, (*where, seen, tone_of[bar])
-    assert len(tone_of) == 10  # every colour of the palette is drawn and held to its one tone
+            assert bar == pptx_writer.LANE_PALETTE[hue], where
+            assert seen == ("1A1A1A", "FFFFFF"), (*where, seen)
+            drawn.add(bar)
+    assert len(drawn) == 10  # every colour of the palette is drawn

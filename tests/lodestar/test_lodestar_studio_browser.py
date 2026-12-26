@@ -1398,6 +1398,11 @@ _TEXT_SWEEP = r"""() => {
 #: sweep read only ``<text>`` fills and only the item's FIRST shape, so a run in the ground's ink
 #: and a span in the inside ink both passed it (measured: ``[]`` on both plants,
 #: ``test_mutation_a_run_or_a_span_the_old_sweep_could_not_see_is_named``).
+#: lead note (LODESTAR 2.10, R-A196-2 and 3): a text inside a bar is judged against its finished
+#: part only where it is painted there, and its COPY over that part (``.lss-over``, aria-hidden) is
+#: judged too, against the part, or against the mark; the % complete against its own ground. WAS:
+#: the one text against the bar and the part both, when one ink served the two. ``percent_look``
+#: judges the same letter by letter.
 _SVG_SWEEP = r"""() => {
  const parse = c => { const m = (c||'').match(/[\d.]+/g); if (!m) return null;
    return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1]; };
@@ -1413,13 +1418,23 @@ _SVG_SWEEP = r"""() => {
  let n = 0;
  svg.querySelectorAll('text, tspan').forEach(t => {
    if (!t.textContent.trim() || !t.getClientRects().length) return;
-   if (t.closest('.lss-rings,.lss-drag,[aria-hidden=true]')) return;
+   const copy = t.closest('.lss-over');
+   if (!copy && t.closest('.lss-rings,.lss-drag,[aria-hidden=true]')) return;
    const cs = getComputedStyle(t), fg0 = parse(cs.fill); if (!fg0) return; n++;
    const sw = parseFloat(cs.strokeWidth) || 0, text = t.closest('text');
-   const item = text.classList.contains('is-in') ? text.parentNode : null;
+   const item = text.classList.contains('is-in') || copy ? text.parentNode : null;
    const bar = item && item.querySelector('.lss-glyph:not(.lss-done-span):not(.lss-done-mark)');
-   const grounds = bar ? [bar, ...item.querySelectorAll('.lss-done-span')].map(fill)
-     .filter(Boolean) : [];
+   const wide = e => { const u = e.getAttribute('clip-path'), b = e.getBBox();
+     return u ? [...svg.querySelector(u.slice(4, -1)).children].map(r => r.getBBox()) : [b]; };
+   const under = e => wide(e).some(b => { const a = text.getBBox();
+     return Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > .3; });
+   const parts = q => [...item.querySelectorAll(q)].map(fill).filter(Boolean);
+   let grounds = [];
+   if (t.classList.contains('lss-number')) grounds = [...text.parentNode
+     .querySelectorAll('.lss-number-bg')].map(fill);
+   else if (copy) grounds = parts(copy.matches('.is-mark') ? '.lss-done-mark' : '.lss-done-span');
+   else if (bar) grounds = [bar, ...(text.hasAttribute('clip-path') ? []
+     : [...item.querySelectorAll('.lss-done-span')].filter(under))].map(fill).filter(Boolean);
    const halo = sw > 0 && cs.stroke !== 'none' ? parse(cs.stroke) : null;
    if (!grounds.length) grounds.push(halo || bg);
    const r = Math.min(...grounds.map(g => ratio(fg0, g)));

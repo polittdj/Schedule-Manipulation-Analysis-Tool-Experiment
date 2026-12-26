@@ -260,6 +260,13 @@ What the operator asked for on 2026-12-22 and 24. In plain words:
 8. **A bar in progress says its % complete.** The number stands after the name (`Review the design 58%`), on
    tasks and on summaries, on the page, in the PowerPoint, the PDF and in print. It is the schedule file's own
    % complete. LODESTAR works nothing out.
+   * **It looks the same in every swimlane.** The number is a small tag: bold, dark on white, the same inside a bar and
+     beside one. The finished part of a bar is one colour in every swimlane, almost black, with a thin white line where
+     it ends. So a finished task's bar is almost black as a whole. Until 2.9.0 the finished part was a shade of each
+     bar's own colour: darker in seven of the ten colours, lighter in Orange, Gold and Teal.
+   * In the Dark, High contrast and Console views it is the other way round: the finished part is almost white, the line
+     and the tag dark. Print always looks like Bright.
+   * A name or a date that runs over the finished part changes colour there, so that you can read every letter.
    * A bar at 0 % and a finished bar have no number. A finished bar has its check. A milestone has none either.
    * On Compare the number is the CURRENT schedule's. A REMOVED task has none.
    * An Excel list has no % complete, and nor has a bar you added by hand, so they show no number.
@@ -603,7 +610,8 @@ and you may add up to 6 more fields to show beside each task. The slide draws th
 start and finish dates the schedule stores — a diamond for a task the file marks as a milestone, a
 check beside a task at 100 % complete — and shades the part of a task's bar done through its Stop
 date, to whole days (the whole bar once the task is complete; a summary's bar never). A bar in progress, a
-summary's too, has the file's own % complete after its name ("What changed in 2.10.0", items 8 to 10). A task whose work
+summary's too, has the file's own % complete after its name. Both look the same in every swimlane ("What changed in
+2.10.0", items 8 to 10). A task whose work
 stopped is drawn in pieces ("What changed in 2.9.0", item 5). A task is known
 by its **Unique ID**, and Compare matches two schedules by it: a schedule has no header to set up.
 
@@ -691,6 +699,10 @@ New in 2.10:
 * **The % complete can make a crowded slide's type smaller.** The number is part of the name and takes room. On the
   operator's own pair in a two-month window the names go from 14 to about 11 points. Hide % complete gives the larger
   type back. No list tried so far needs more slides for it.
+* **In the PowerPoint and the PDF a letter has one colour.** The letter that stands where the finished part ends is white,
+  also over the bar's own colour. A thin one, such as an "l", that falls exactly on the white line there is hard to see.
+  On the page each letter changes colour exactly at the line. In the PowerPoint a name with letters whose width LODESTAR
+  does not know (Arabic, Chinese, an emoji) is white as a whole when it stands inside a bar with a finished part.
 * **A PowerPoint of several schedules that has lost its hidden record comes back as a plain list**, as before, and a
   plain list has no % complete.
 * **Not offered:** thirds of a month, hours, week numbers, a fiscal year that starts in another month.
@@ -740,8 +752,8 @@ Known since 2.8:
   say so.
 * **On a busy Compare slide the CHANGE SUMMARY's type is small** (down to 3.2 points, as before), and with
   "Pushed by / Why" on more swimlanes reach it. The change log has every line.
-* **On Grey, the finished part of a Gold, Orange or Teal bar and a Gold PRIOR outline are paler against the
-  swimlane** than on its own tint. White is better than either.
+* **On Grey, a Gold PRIOR outline is paler against the swimlane** than on its own tint. White is better than either.
+  (Until 2.9.0 so was the finished part of a Gold, Orange or Teal bar.)
 * **In the Dark, High contrast and Console views Grey is faint**: a stronger one would hide bars.
 * **A slide of hand items alone names them as its source** ("Source: Added by hand"), even with the
   mark switched off: it has no file to name.

@@ -254,20 +254,20 @@ def test_the_hover_gives_every_pieces_own_dates(browser: Any) -> None:
 
 
 @pytest.mark.parametrize("view", VIEWS)
-def test_the_dots_are_the_views_muted_ink_and_the_pieces_its_two_tones(
+def test_the_dots_are_the_views_muted_ink_and_the_pieces_its_hue_and_the_one_look(
     browser: Any, view: str
 ) -> None:
     with _served(browser, view=view) as page:
         _got, raw = _read(page, _json(exports._timeline(LTF, exports._batches(LTF)[1])))
         ink = {
             k: page.evaluate(_INK, f"var(--{k})")
-            for k in ("text-muted", "lane-1", "lane-1-done", "bg-panel", "text-secondary")
+            for k in ("text-muted", "lane-1", "done-part", "bg-panel", "text-secondary")
         }
     parts = [p for i in raw["items"] if i["title"].startswith("T") for p in i["parts"]]
     by = {
         k: {p[f] for p in parts if p["kind"] == k} for k, f in (("bar", "fill"), ("done", "fill"))
     }
-    assert by == {"bar": {ink["lane-1"]}, "done": {ink["lane-1-done"]}}
+    assert by == {"bar": {ink["lane-1"]}, "done": {ink["done-part"]}}
     stops = [p for p in parts if p["kind"] == "stop"]
     assert len(stops) == 7 and {p["stroke"] for p in stops} == {ink["text-muted"]}
     assert {p["dash"] for p in stops} == {"1px, 1.6px"}

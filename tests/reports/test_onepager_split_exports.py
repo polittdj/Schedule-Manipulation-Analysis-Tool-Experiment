@@ -385,7 +385,8 @@ TASK = ("Activity: T", "Done part: T", "Done mark: T")
 
 
 @pytest.mark.parametrize("fmt", FMTS)
-def test_the_pieces_and_what_is_finished_take_the_swimlanes_two_tones(fmt: str) -> None:
+def test_the_pieces_are_the_swimlanes_colour_and_what_is_finished_the_one_look(fmt: str) -> None:
+    """lead note: RENAMED, WAS ``..._take_the_swimlanes_two_tones`` (LODESTAR 2.10, R-A196-1)."""
     deck = _timeline(LTF, _batches(LTF)[1])
     inks: dict[str, set[str]] = {}
     data = _export(fmt, deck)
@@ -398,7 +399,7 @@ def test_the_pieces_and_what_is_finished_take_the_swimlanes_two_tones(fmt: str) 
         for name, ops in (block for page in sp.pages(data) for block in page):
             if name.startswith(TASK):
                 inks.setdefault(name.split(":")[0], set()).add(_rgb_of(ops))
-    assert inks == {"Activity": {"2E5C9A"}, "Done part": {"1E3C64"}, "Done mark": {"FFFFFF"}}
+    assert inks == {"Activity": {"2E5C9A"}, "Done part": {"1A1A1A"}, "Done mark": {"FFFFFF"}}
 
 
 # ── the pixels ────────────────────────────────────────────────────────────────────────────────
@@ -409,7 +410,7 @@ def test_the_rendered_slide_is_filled_on_every_piece_and_bare_over_every_stop(
     fmt: str, tmp_path: Path
 ) -> None:
     """The four bars MS Project's screen shows, rendered (the PowerPoint by LibreOffice, the PDF by
-    poppler): a third along each piece the hue or its finished tone, at the middle of each stop,
+    poppler): a third along each piece the hue or the finished part's, at the middle of each stop,
     a quarter of a bar above the dots, the swimlane's ground."""
     pdftoppm = painters.tool("pdftoppm")
     uids = [str(u) for u in layout.so.SCREEN]
@@ -441,7 +442,7 @@ def test_the_rendered_slide_is_filled_on_every_piece_and_bare_over_every_stop(
         high = heights[name] - deck.pages[0].bar_h * 0.42  # over the text and the dots
         for a, b in bar.pieces:
             pieces += 1
-            assert near(pixel((2 * a + b) / 3, high), ("2E5C9A", "1E3C64")), (name, a, b)
+            assert near(pixel((2 * a + b) / 3, high), ("2E5C9A", "1A1A1A")), (name, a, b)
         for (_a, b), (c, _d) in zip(bar.pieces, bar.pieces[1:], strict=False):
             stops += 1
             assert near(pixel((b + c) / 2, high), (ground,)), (name, b, c)

@@ -5,10 +5,8 @@ the legend's ``progress`` / ``slack`` entries), never recomputed from a percent.
 
 What is pinned, by name:
 
-* ``LANE_TONE`` — the finished part's print tone per lane hue: THE TONE RULE (each channel 35 %
-  of the way from the hue to a pole, integer half up, the pole white where the hue's contrast ink
-  is darker than the hue, black where it is lighter), recomputed HERE from the hue with this
-  file's own luminance and ink choice, and equal to POLARIS² daylight's ``--lane-K-done``.
+* the finished part's ONE colour and its opposite (LODESTAR 2.10; ten tones of the ten hues until
+  then), typed here, and their contrast with each hue by this file's own luminance.
 * ``done_span_points`` — the bar's rounded-rectangle outline clipped to ``left .. px``: every
   point inside the bar's rounded shape and inside the clip, and ON its edge off the clip (the
   radius 0.16667 x the shorter side, 8 segments per quarter arc — both typed here); the PDF span
@@ -443,7 +441,7 @@ def _decode(font: str, raw: bytes) -> str:
     return raw.decode("cp1252")
 
 
-# ── LANE_TONE ────────────────────────────────────────────────────────────────────────────────
+# ── the finished part's one colour ───────────────────────────────────────────────────────────
 
 
 def _lum(hex6: str) -> float:
@@ -468,37 +466,27 @@ def _best_ink(hue: str) -> str:
     return best
 
 
-def _rule_tone(hue: str) -> str:
-    pole = 255 if _lum(_best_ink(hue)) < _lum(hue) else 0
-    return "".join(f"{(13 * int(hue[i : i + 2], 16) + 7 * pole + 10) // 20:02X}" for i in (0, 2, 4))
+#: The one look, TYPED from R-A196-1 (the operator's test 1 of 2.10: "uniformly shown the same way
+#: in all swimlanes in the same color"): the finished part, its mark and what stands over it.
+DONE, OPPOSITE = "1A1A1A", "FFFFFF"
 
 
-def test_lane_tone_is_the_rule_over_each_print_hue_and_its_ink() -> None:
-    """THE TONE RULE, typed here over the print palette, gives ``pptx.LANE_TONE`` — and POLARIS²
-    daylight's ``--lane-K-done`` (D2t) holds the same ten. Seen red: ``AttributeError``."""
-    css = (ROOT / "src/schedule_forensics/web/static/sf-themes.css").read_text(encoding="utf-8")
-    day = css[css.index("html[data-theme=daylight]{") :]
-    day = day[: day.index("}")]
-    daylight = {
-        int(n): v.upper().lstrip("#")
-        for n, v in re.findall(r"--lane-(\d+)-done:\s*(#[0-9A-Fa-f]{6})", day)
-    }
-    ours = tuple(_rule_tone(h) for h in pp.LANE_PALETTE)
-    print("LANE_TONE", " ".join(ours))
-    assert ours == pp.LANE_TONE
-    assert [daylight[k] for k in range(1, 11)] == list(pp.LANE_TONE)
-    assert pdf_mod.LANE_TONE is pp.LANE_TONE  # the PDF paints the deck's one table
+def test_the_finished_part_is_one_colour_for_both_writers() -> None:
+    """lead note: WAS ``test_lane_tone_is_the_rule_over_each_print_hue_and_its_ink``: THE TONE RULE
+    of LODESTAR 2.5 gave ten tones, one a swimlane colour, and POLARIS² daylight the same ten. Ten
+    became one, and the PDF paints the deck's own two constants."""
+    assert (pp.DONE_PART, pp.DONE_OPPOSITE) == (DONE, OPPOSITE)
+    assert pdf_mod.DONE_PART is pp.DONE_PART and pdf_mod.DONE_OPPOSITE is pp.DONE_OPPOSITE
 
 
-def test_every_print_hue_keeps_its_ink_at_4_5_on_its_tone_and_its_mark_at_3() -> None:
-    """A label set inside the bar keeps 4.5:1 on the finished part too (its ink is the bar's
-    contrast ink), and the 1-pt mark — drawn in that ink — keeps 3:1 against both the hue and the
-    tone it separates. Seen red: ``AttributeError``."""
-    ink_tone = [_ratio(_best_ink(h), t) for h, t in zip(pp.LANE_PALETTE, pp.LANE_TONE, strict=True)]
-    mark_hue = [_ratio(_best_ink(h), h) for h in pp.LANE_PALETTE]
-    print("min ink:tone", round(min(ink_tone), 2), "min mark:hue", round(min(mark_hue), 2))
-    assert min(ink_tone) >= 4.5
-    assert min(mark_hue) >= 3.0 and min(ink_tone) >= 3.0
+def test_every_print_hue_is_told_apart_from_the_finished_part_and_its_mark() -> None:
+    """A letter over the finished part keeps 4.5:1 (it is the opposite now, WAS the bar's own ink on
+    a tone made for it); the 1-pt mark, in that opposite, 3:1 against the part and against all ten
+    hues, so a letter the exports set white in doubt has that too; and the part itself 2.5:1 from
+    every hue. lead note: RENAMED, WAS ``..._its_ink_at_4_5_on_its_tone_and_its_mark_at_3``."""
+    assert _ratio(OPPOSITE, DONE) >= 4.5
+    assert min(_ratio(OPPOSITE, h) for h in pp.LANE_PALETTE) >= 3.0
+    assert min(_ratio(DONE, h) for h in pp.LANE_PALETTE) >= 2.5
     assert [pp.contrast_ink(h) for h in pp.LANE_PALETTE] == [_best_ink(h) for h in pp.LANE_PALETTE]
 
 
@@ -702,7 +690,7 @@ def _begins(p: Any) -> float:
 def test_each_exporter_paints_one_done_span_per_shaded_item(fmt: str, case: str) -> None:
     """One SPAN (``Done part: <name>``, a clipped / custom shape) per item whose layout carries
     ``progress_x`` — exactly — from the bar's drawn left end to ``progress_x`` within 0.01 pt,
-    inside the bar's height, in ``LANE_TONE[colour]``, painted RIGHT AFTER its ``Activity:`` bar
+    inside the bar's height, in the one finished colour, painted RIGHT AFTER its ``Activity:`` bar
     (so before its check, its label and its dates). HEAD's CHECK keeps its name ``Done: <name>``
     and stays a disc (never clipped): TL 3 / 6, CMP 6 / 7 — 6, the complete SUMMARY, has a check
     and NO span (L-1). Seen red: no span painted."""
@@ -743,7 +731,7 @@ def test_each_exporter_paints_one_done_span_per_shaded_item(fmt: str, case: str)
         end = p.progress_x if p.progress_x is not None else p.shaded[-1][1]
         assert x0 == pytest.approx(_begins(p), abs=0.01) and x1 == pytest.approx(end, abs=0.01)
         assert top - 0.01 <= y0 and y1 <= bot + 0.01
-        assert s["fill"] == pp.LANE_TONE[lay.lanes[p.lane].color % 10]
+        assert s["fill"] == DONE  # lead note: WAS its hue's own tone
         assert order[s["i"] - 1] == f"Activity: {p.name}"
         after = order[s["i"] + 1 :]
         assert f"Label: {p.name}" in after
@@ -762,8 +750,8 @@ def test_each_exporter_paints_one_done_mark_per_bar_done_short_of_its_end(
 ) -> None:
     """The thin line where "done" ends (ruling 22): ``Done mark: <name>`` exactly where
     ``progress_x < x1`` (never on a whole bar: TL 3 / 5, CMP 7, SSI 7195), 1 pt wide —
-    ``max(x0, px - 1) .. px`` within 0.01 pt — inside the bar's height, in the bar's inside ink
-    (typed: TL 1 white on the blue, TL 2 black on the orange), right after its span. LONG's mark
+    ``max(x0, px - 1) .. px`` within 0.01 pt — inside the bar's height, in the one opposite
+    colour (white on the blue TL 1 and on the orange TL 2), right after its span. LONG's mark
     stands within half a point of its bar's end: the comparison is ``<`` itself, not ``< x1 - d``.
     Seen red: none painted; the mark at ``px < x1 - 0.5`` (mutants N3 / N3p) on LONG."""
     lay = FIXTURES[case]()
@@ -788,12 +776,12 @@ def test_each_exporter_paints_one_done_mark_per_bar_done_short_of_its_end(
         assert x0 == pytest.approx(max(p.x0, end - 1), abs=0.01)
         assert x1 == pytest.approx(end, abs=0.01)
         assert top - 0.01 <= y0 and y1 <= bot + 0.01
-        assert s["fill"] == INK[lay.lanes[p.lane].color % 10]
+        assert s["fill"] == OPPOSITE  # lead note: WAS its hue's inside ink, black on three
         assert order[s["i"] - 1] == f"Done part: {p.name}"
     if case == "TL":
         assert {s["name"]: s["fill"] for s in painted} == {
             "Done mark: Activity 1": "FFFFFF",
-            "Done mark: Activity 2": "000000",
+            "Done mark: Activity 2": "FFFFFF",
         }
 
 
@@ -975,7 +963,7 @@ def test_a_label_with_a_delta_and_a_slack_run_paints_the_delta_first(
 @pytest.mark.parametrize("fmt", FMTS)
 def test_the_legend_paints_progress_and_slack_with_their_own_glyphs(fmt: str, case: str) -> None:
     """``Legend: <PROGRESS_LEGEND>``: the activity box 10 x 5 in the first lane hue ``2E5C9A`` and
-    its left 6 pt in that hue's tone ``1E3C64``; ``Legend: driving slack`` (SLK only — the only
+    its left 6 pt finished, ``1A1A1A``; ``Legend: driving slack`` (SLK only — the only
     legend listing ``slack``) a bold ``DS`` in ``5B6675``. No legend entry but a lane's is a lane
     chip (``LANE_PALETTE[colour]``). The box is a ROUNDED rectangle in both exporters and the tone
     part is never stroked. Seen red: both were ``8C6D46`` chips at HEAD; the box as a ``rect``
@@ -992,7 +980,7 @@ def test_the_legend_paints_progress_and_slack_with_their_own_glyphs(fmt: str, ca
     box, part = glyphs
     assert box["fill"] == "2E5C9A" and not box["clip"]
     assert box["ext"] == pytest.approx((prog.x, cy - 2.5, prog.x + 10, cy + 2.5), abs=0.01)
-    assert part["fill"] == "1E3C64" and part["clip"]
+    assert part["fill"] == DONE and part["clip"]
     assert part["ext"][0] == pytest.approx(prog.x, abs=0.01)
     assert part["ext"][2] == pytest.approx(prog.x + 6, abs=0.01)
     assert cy - 2.5 - 0.01 <= part["ext"][1] and part["ext"][3] <= cy + 2.5 + 0.01
@@ -1191,8 +1179,11 @@ def test_a_named_item_is_painted_whole_and_escaped_and_its_extras_are_not(
                 if n.endswith((".xml", ".rels")):
                     ET.fromstring(z.read(n))
     lines = _label_lines(fmt, data, NAME)
-    painted = [ln[0][0] for ln in lines]
-    assert painted == (list(p.lines) if p.lines else [p.label])
+    # lead note: the line WHOLE, less the slack run after it; WAS its first run, which held the name
+    # and its number until the number became a run of its own (LODESTAR 2.10)
+    whole = ["".join(run[0] for run in ln) for ln in lines]
+    whole[-1] = whole[-1].removesuffix(f" {p.slack}" if p.slack else "")
+    assert whole == (list(p.lines) if p.lines else [p.label]) and p.percent_label == "60%"
     if slide == "compare":
         assert "Legend: driving slack" in names
         assert p.slack and NAME not in p.slack and "Area" not in p.slack

@@ -92,14 +92,16 @@ def spans_problems(
 #: Every ``<text>`` of the slide's SVG (the argument is the SVG's selector), in document order.
 #: ``x0`` / ``x1`` are the text's advance extent in its own user space; ``box`` its bounding
 #: rectangle mapped back into the slide's coordinates (what a rotated caption needs); ``nat``
-#: the length the face gives it with the painter's squeeze lifted.
+#: the length the face gives it with the painter's squeeze lifted. lead note: but for the copies of
+#: LODESTAR 2.10 (``lss-over``, aria-hidden): the same words at the same place, cut to the finished
+#: part of their bar; ``percent_look`` judges them.
 SVG_TEXTS = r"""(sel) => {
   const svg = document.querySelector(sel);
   const inv = svg.getScreenCTM().inverse();
   const at = (x, y) => {
     const p = svg.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(inv);
   };
-  return [...svg.querySelectorAll('text')].map(t => {
+  return [...svg.querySelectorAll('text:not(.lss-over)')].map(t => {
     const k = t.getNumberOfChars(), tl = t.getAttribute('textLength');
     const a = k ? t.getStartPositionOfChar(0).x : 0, b = k ? t.getEndPositionOfChar(k - 1).x : 0;
     t.removeAttribute('textLength');
@@ -745,12 +747,18 @@ def _lined(words: Sequence[Word], face: Face) -> list[Word]:
     """``words`` line by line, each line left to right. A line is the words whose baselines
     agree to an eighth of an em — clustered, not rounded: a word that carries a glyph of
     another face (a real minus from the PDF's Symbol) is boxed a few hundredths of a point
-    off its neighbours, and a rounded baseline would file it under another line."""
+    off its neighbours, and a rounded baseline would file it under another line. lead note: a word
+    on the VERY baseline of the one before it stays with it whatever its size (LODESTAR 2.10: a %
+    complete is set smaller than its name; with a CHANGE SUMMARY line 0.64 pt higher, its own
+    eighth of an em cut the line in two)."""
     out: list[Word] = []
     row: list[Word] = []
     for w in sorted(words, key=lambda w: w.baseline(face)):
-        if row and w.baseline(face) - row[0].baseline(face) > 0.12 * min(
-            w.size(face), row[0].size(face)
+        near = 0.12 * min(w.size(face), row[0].size(face)) if row else 0.0
+        if (
+            row
+            and w.baseline(face) - row[0].baseline(face) > near
+            and w.baseline(face) - row[-1].baseline(face) > 0.05
         ):
             out += sorted(row, key=lambda w: w.x0)
             row = []

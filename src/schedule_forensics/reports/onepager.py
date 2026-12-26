@@ -1997,6 +1997,23 @@ def with_percent(name: str, number: str) -> tuple[str, int]:
     return (f"{bare} {number}" if bare else number), len(bare)
 
 
+def number_at(name: str, number: str, lines: Sequence[str]) -> tuple[int, int] | None:
+    """Where a label's ``number`` stands: ``(line, place in it)`` in the ``lines`` a painter draws;
+    ``None``: it has none. Found by the place :func:`with_percent` gave it, right after the
+    ``name``, never by searching for its digits: a name may hold "58%" itself. The letters are
+    counted without their blanks, because a wrapped label loses some of them.
+    ``lodestar_slide.js`` ``numberAt`` is its twin."""
+    left = len("".join(name.split()))
+    for n, line in enumerate(lines if number else ()):
+        for i, ch in enumerate(line):
+            if ch.isspace():
+                continue
+            if not left:
+                return (n, i) if line.startswith(number, i) else None
+            left -= 1
+    return None
+
+
 #: What stands for a tied blank while a label is wrapped: no file can hold it, no split sees it.
 _TIE = "\x00"
 

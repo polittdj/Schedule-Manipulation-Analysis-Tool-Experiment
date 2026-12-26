@@ -1552,18 +1552,23 @@ def test_mutation_an_inside_run_set_as_an_outside_one_is_named(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """MUTATION: a run inside its bar set regular and haloed, as a run beside it is — the face
-    the layout did not reserve for it, and a white halo over the bar's own colour."""
+    the layout did not reserve for it, and a white halo over the bar's own colour. lead note: a
+    date is painted by ``text_runs`` since LODESTAR 2.10 (WAS ``text``): over a finished part its
+    letters have an ink of their own."""
 
     def outside(real: Any) -> Any:
-        def text(self: Any, *args: Any, **kw: Any) -> None:
+        def text_runs(
+            self: Any, x: float, y: float, w: float, h: float, runs: Any, pt: float, **kw: Any
+        ) -> None:
             if str(kw.get("name", "")).startswith(("Start date: ", "Finish date: ")):
-                kw.update(bold=False, glow=True)
-            real(self, *args, **kw)
+                kw.update(glow=True)
+                runs = [run._replace(bold=False) for run in runs]
+            real(self, x, y, w, h, runs, pt, **kw)
 
-        return text
+        return text_runs
 
-    monkeypatch.setattr(pp._Slide, "text", outside(pp._Slide.text))
-    monkeypatch.setattr(pdf_mod._Page, "text", outside(pdf_mod._Page.text))
+    monkeypatch.setattr(pp._Slide, "text_runs", outside(pp._Slide.text_runs))
+    monkeypatch.setattr(pdf_mod._Page, "text_runs", outside(pdf_mod._Page.text_runs))
     lay = _subject("compare", "long-lanes")
     inside = [(p.name, w) for p, w, _t, _x, _a, _w, i in _runs_of(lay) if i]
     assert len(inside) == 3

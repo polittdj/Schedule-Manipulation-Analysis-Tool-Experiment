@@ -164,6 +164,10 @@ class Slide:
 
 
 _BAR = ("Activity: ", "Milestone: ")
+#: The driving-slack run a Compare row's label ends with. lead note: a line is read WHOLE and this
+#: is taken off it (WAS: its first run alone), because since R-A196-2 and 3 a label is several runs:
+#: its number is one of its own, and a letter over the finished part has another ink.
+_SLACK = re.compile(r" DS \S+( \(.*\))?$")
 
 
 def _gather(shapes: Iterable[tuple[str, tuple[str, ...], tuple[float, float]]]) -> Slide:
@@ -176,7 +180,7 @@ def _gather(shapes: Iterable[tuple[str, tuple[str, ...], tuple[float, float]]]) 
         if name.startswith(_BAR):
             bar = extent
         elif name.startswith("Label: "):
-            out.append(Reading(lines, bar=bar))
+            out.append(Reading((*lines[:-1], _SLACK.sub("", lines[-1])), bar=bar))
             bar = None
         elif name.startswith("Start date: "):
             out[-1] = replace(out[-1], start=lines[0])
@@ -193,16 +197,14 @@ def from_pptx(slide: ET.Element) -> Slide:
         name = next(sp.iter(f"{P}cNvPr")).get("name", "")
         off, ext = next(sp.iter(f"{A}off")), next(sp.iter(f"{A}ext"))
         x = int(off.get("x", "0")) / EMU
-        lines = tuple(
-            next((t.text or "" for t in p.iter(f"{A}t")), "")  # the line's first run is the label
-            for p in sp.iter(f"{A}p")
-        )
+        lines = tuple("".join(t.text or "" for t in p.iter(f"{A}t")) for p in sp.iter(f"{A}p"))
         shapes.append((name, lines, (x, x + int(ext.get("cx", "0")) / EMU)))
     return _gather(shapes)
 
 
 _N = r"(-?[\d.]+)"
-_SHOWN = re.compile(rf"BT [\d.]+ Tz 1 0 0 1 {_N} {_N} Tm [^(]*\(((?:\\.|[^\\)])*)\) Tj ET")
+_SHOWN = re.compile(rf"BT [\d.]+ Tz 1 0 0 1 {_N} {_N} Tm (.*?) ET Q")
+_WORD = re.compile(r"\(((?:\\.|[^\\)])*)\) Tj")
 
 
 def _unescaped(text: str) -> str:
@@ -214,12 +216,12 @@ def _unescaped(text: str) -> str:
 
 def from_pdf(page: Sequence[tuple[str, str]]) -> Slide:
     """One page's named blocks (``split_paint.pages``). A glow is the same text painted twice; the
-    first text on a baseline is the label's line."""
+    text on a baseline, whole, is the label's line."""
     shapes = []
     for name, ops in page:
         by_line: dict[str, str] = {}
         for m in _SHOWN.finditer(ops):
-            by_line.setdefault(m[2], _unescaped(m[3]))
+            by_line.setdefault(m[2], _unescaped("".join(_WORD.findall(m[3]))))
         xs = [
             float(v)
             for m in re.finditer(r"((?:-?[\d.]+ )+)[mlc]\b", ops)
@@ -233,10 +235,12 @@ def from_pdf(page: Sequence[tuple[str, str]]) -> Slide:
 PAGE = r"""(sel) => {
   const svg = document.querySelector(sel), one = (g, q) => { const e = g.querySelector(q);
     return e ? e.textContent : ''; };
+  const own = t => [...t.childNodes].filter(n => n.nodeType === 3 || n.matches('.lss-number'))
+    .map(n => n.textContent).join('');  // never the delta or the slack run after them
   return {legend: [...svg.querySelectorAll('.lss-legend text')].map(t => t.textContent),
     items: [...svg.querySelectorAll('.lss-item:not(.is-risk)')].map(g => {
       const s = g.querySelector('.lss-shape:not(.lss-done-span)'), b = s && s.getBBox();
-      return {lines: [...g.querySelectorAll('.lss-label')].map(t => t.firstChild.data),
+      return {lines: [...g.querySelectorAll('.lss-label')].map(own),
         start: one(g, '.lss-start-date'), finish: one(g, '.lss-finish-date'),
         bar: b ? [b.x, b.x + b.width] : null, hover: one(g, 'title')};
     })};

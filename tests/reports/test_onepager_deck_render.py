@@ -556,10 +556,10 @@ def test_f2_each_swimlanes_edge_and_chip_share_a_hue_on_every_exported_slide(fmt
 
 # ── E-15-T1: the finished part's colour is the swimlane's, on every exported slide ───────────
 
-#: The inside ink a "Done mark" is filled with, by lane hue index — TYPED, as
-#: ``test_onepager_progress_exports.INK`` types it: black on the orange, the amber and the teal
-#: (indices 1, 4, 5), white on the other seven.
-MARK_INK = {i: ("000000" if i in (1, 4, 5) else "FFFFFF") for i in range(10)}
+#: What a finished part and its mark are filled with in EVERY swimlane, TYPED (LODESTAR 2.10,
+#: R-A196-1). lead note: WAS a tone and an ink by swimlane colour (``LANE_TONE``, ``MARK_INK``). The
+#: colour that can still come from the wrong place is the BAR's own, so the bars are read here now.
+ONE_LOOK = {"Done part: ": "1A1A1A", "Done mark: ": "FFFFFF"}
 
 
 def _hex(fill: str) -> str:
@@ -569,11 +569,11 @@ def _hex(fill: str) -> str:
 
 @pytest.mark.parametrize("fmt", ["pptx", "pdf"])
 @pytest.mark.parametrize("page", ["timeline", "compare"])
-def test_the_finished_part_takes_its_swimlanes_colour_never_its_place_on_the_slide(
+def test_a_bar_takes_its_swimlanes_colour_never_its_place_and_is_finished_in_one_look(
     fmt: str, page: str
 ) -> None:
-    """E-15-T1: every ``Done part: <task>`` on every exported slide / page is filled with the TONE
-    of its swimlane's colour — and every ``Done mark`` is in that colour's inside ink — where the
+    """E-15-T1: every shaded ``Activity: <task>`` on every exported slide / page is filled with its
+    swimlane's colour, its ``Done part`` and its ``Done mark`` with the one look — where the
     swimlane's colour is its place in the DOCUMENT's list of swimlanes (``Lane A`` .. ``Lane E``
     = 0 .. 4, typed: each task's name starts with its lane's letter), NOT its place on the slide:
     slide 2 starts mid-list (``Lane B (continued)`` is its first swimlane, colour 1, place 0).
@@ -595,22 +595,17 @@ def test_the_finished_part_takes_its_swimlanes_colour_never_its_place_on_the_sli
     else:
         painted = [[(n, _hex(f) if f else "") for n, f in pg] for pg in _pdf_fills(data)]
     assert len(painted) == len(deck.pages)
-    spans = marks = 0
+    bars = spans = marks = 0
     for at, shapes in enumerate(painted):
         for name, fill in shapes:
-            for prefix, want in (("Done part: ", pp.LANE_TONE), ("Done mark: ", MARK_INK)):
-                if not name.startswith(prefix):
-                    continue
-                task = name[len(prefix) :]
-                lane = dx.FIVE_LANES.index(task[0])
-                assert fill == want[lane], (
-                    fmt,
-                    page,
-                    f"slide {at + 1}",
-                    name,
-                    fill,
-                    want[lane],
-                )
-                spans += prefix == "Done part: "
-                marks += prefix == "Done mark: "
+            prefix, _colon, task = name.partition(": ")
+            if prefix not in ("Activity", "Done part", "Done mark"):
+                continue
+            lane = dx.FIVE_LANES.index(task[0])
+            want = ONE_LOOK.get(f"{prefix}: ", pp.LANE_PALETTE[lane])
+            assert fill == want, (fmt, page, f"slide {at + 1}", name, fill, want)
+            bars += prefix == "Activity"
+            spans += prefix == "Done part"
+            marks += prefix == "Done mark"
     assert (spans, marks) == (len(dx.SHADED), len(dx.SHADED))  # one span and one mark each
+    assert bars >= len(dx.SHADED)

@@ -85,9 +85,10 @@ def test_the_legends_key_is_a_bare_percent_sign_in_both_exports() -> None:
 
 
 #: A fault planted in the PowerPoint's own XML: what is replaced, by what, and the rule it breaks.
+#: lead note: the number is a run of its own since R-A196-3 (WAS: the end of the name's).
 PLANTED = {
-    "a point off": (r">([^<]*) 58%<", r">\1 57%<", "wrong"),
-    "a number gone": (r">([^<]*) 58%<", r">\1<", "missing"),
+    "a point off": (r">58%<", r">57%<", "wrong"),
+    "a number gone": (r">58%<", r"><", "missing"),
     "no legend": (r">The file's own % complete<", r">Percent<", "legend"),
 }
 
