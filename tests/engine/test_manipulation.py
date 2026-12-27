@@ -664,6 +664,8 @@ def test_a_child_that_grew_carries_the_growth_and_one_cut_short_carries_nothing_
         ((3.3, 3.3, 3.3), Severity.LOW),  # as they are typed
         ((3.0, 3.0, 3.0), Severity.HIGH),
         ((9.9,), Severity.HIGH),
+        ((0.2,) * 40, Severity.HIGH),  # two days of ten gone, in forty small parts
+        ((0.24,) * 40, Severity.LOW),
     ],
 )
 def test_a_breakdown_that_only_rounds_takes_no_time_out(
