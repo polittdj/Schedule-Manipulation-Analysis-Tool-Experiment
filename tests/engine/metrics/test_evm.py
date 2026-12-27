@@ -365,6 +365,22 @@ def test_finished_work_that_was_never_baselined_does_not_raise_spi_t() -> None:
     assert (variance.es_days, variance.at_days, variance.svt_days) == (5.0, 20.0, -15.0)
 
 
+def test_the_curve_begins_at_the_project_start_and_so_does_what_it_earns() -> None:
+    """Finished work whose baseline lies before the project start has no place on the curve and
+    earns none. A start milestone baselined at the very start has one."""
+    base = _due_and_extras(1, 1)
+
+    def moved(baseline: dt.datetime) -> Schedule:
+        extra = base.tasks[-1].model_copy(update={"baseline_finish": baseline})
+        return base.model_copy(update={"tasks": (*base.tasks[:-1], extra)})
+
+    before, at_start = moved(dt.datetime(2024, 12, 20, 17, 0)), moved(base.project_start)
+    early = compute_evm_indices(before)["spi_t"]
+    assert (early.value, early.count, early.population) == (0.25, 1, 4)
+    opening = compute_evm_indices(at_start)["spi_t"]
+    assert (opening.value, opening.count, opening.population) == (0.25, 2, 5)
+
+
 def test_spi_t_still_passes_on_baselined_work_and_is_undefined_without_any() -> None:
     done = compute_evm_indices(_due_and_extras(4, 3))["spi_t"]
     assert (done.value, done.status) == (1.0, CheckStatus.PASS)
