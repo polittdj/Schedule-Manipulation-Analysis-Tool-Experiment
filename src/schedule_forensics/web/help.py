@@ -1500,7 +1500,8 @@ _USE_CASES: dict[str, str] = {
         "logic."
     ),
     "elapsed_since_last_finish": (
-        "Working days since the most recent actual finish flags a stalled schedule — a long gap "
+        "The share of the elapsed calendar days since the most recent actual finish flags a "
+        "stalled schedule — a long gap "
         "means no work has completed lately, prompting a check that status is current."
     ),
 }

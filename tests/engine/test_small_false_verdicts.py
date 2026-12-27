@@ -17,8 +17,9 @@ from schedule_forensics.engine.metrics.completion_performance import compute_com
 from schedule_forensics.engine.metrics.logic_integrity import compute_logic_integrity
 from schedule_forensics.engine.metrics.performance_summary import work_to_go_census
 from schedule_forensics.engine.metrics.schedule_quality import compute_schedule_quality
-from schedule_forensics.engine.recommendations import Finding
+from schedule_forensics.engine.recommendations import Finding, Severity
 from schedule_forensics.model.assignment import Assignment
+from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.resource import Resource
 from schedule_forensics.model.schedule import Schedule
@@ -82,19 +83,66 @@ def test_a_harmless_constraint_is_not_blamed_for_one_further_up_the_chain() -> N
     assert finding is not None and [c.unique_id for c in finding.citations] == [1]
 
 
+@pytest.mark.parametrize(
+    ("kind", "date", "told"),
+    [
+        # critical, ten days from day 5: it starts on day 5 and ends on day 14
+        (ConstraintType.SNLT, _day(5), True),
+        (ConstraintType.SNLT, _day(6), False),  # a day of room on the start
+        (ConstraintType.SNLT, _day(13), False),
+    ],
+)
+def test_a_limit_on_the_start_is_measured_at_the_start(
+    kind: ConstraintType, date: dt.datetime, told: bool
+) -> None:
+    link = (Relationship(predecessor_id=1, successor_id=2),)
+    prior = _schedule(_task(1, 5), _task(2, 10), links=link)
+    held = _task(2, 10, constraint_type=kind, constraint_date=date)
+    current = _schedule(_task(1, 5), held, links=link)
+    assert (_finding(prior, current, "MANIP_CONSTRAINT_ADDED") is not None) is told
+
+
+@pytest.mark.parametrize(("hour", "told"), [(4, False), (0, False)])
+def test_a_crew_on_longer_hours_has_room_on_those_hours(hour: int, told: bool) -> None:
+    """Done on Tuesday at 08:00 round the clock, held to Wednesday 00:00 or 04:00: the same moment
+    on the project's day shift, and most of a day for this crew."""
+    clock = {"calendars": (_ROUND_THE_CLOCK,)}
+    base = _task(1, 3, calendar_uid=9)  # 24 hours from Monday 08:00
+    held = {"constraint_type": ConstraintType.FNLT}
+    prior = _schedule(base, **clock)
+    current = _schedule(
+        base.model_copy(update=held | {"constraint_date": dt.datetime(2025, 1, 8, hour, 0)}),
+        **clock,
+    )
+    assert (_finding(prior, current, "MANIP_CONSTRAINT_ADDED") is not None) is told
+    exact = base.model_copy(update=held | {"constraint_date": dt.datetime(2025, 1, 7, 8, 0)})
+    assert _finding(prior, _schedule(exact, **clock), "MANIP_CONSTRAINT_ADDED") is not None
+
+
 # ── a start that the link's lead allows is in sequence ────────────────────────────────────
 
+_ROUND_THE_CLOCK = Calendar(
+    uid=9,
+    name="24 h",
+    working_minutes_per_day=1440,
+    work_weekdays=(0, 1, 2, 3, 4, 5, 6),
+    day_segments=((0, 1440),),
+)
 
-def _lead(days: int, starts: int, *, finished: bool = True) -> tuple[str, ...]:
+
+def _lead(
+    days: int, starts: int, *, finished: bool = True, status: int | None = None, **succ: Any
+) -> tuple[str, ...]:
     """T1 runs ten days (to Friday the 17th); T2 follows it FS with ``days`` of lead."""
     ran: dict[str, Any] = {"actual_start": MON, "finish": _day(9, 17)}
     if finished:
         ran |= {"actual_finish": _day(9, 17), "percent_complete": 100.0}
     schedule = _schedule(
         _task(1, 10, **ran),
-        _task(2, 10, actual_start=_day(starts), percent_complete=10.0),
+        _task(2, 10, actual_start=_day(starts), percent_complete=10.0, **succ),
         links=(Relationship(predecessor_id=1, successor_id=2, lag_minutes=-days * DAY),),
-        status_date=_day(12),
+        status_date=_day((12 if finished else 8) if status is None else status),
+        calendars=(_ROUND_THE_CLOCK,),
     )
     checks = {c.key: c for c in compute_logic_integrity(schedule).checks}
     return checks["out_of_sequence"].offenders
@@ -106,6 +154,44 @@ def test_a_lead_is_part_of_the_logic(finished: bool) -> None:
     assert _lead(5, 7, finished=finished) == ()
     assert _lead(5, 4, finished=finished) == ("1→2",)  # a day more than the lead allows
     assert _lead(0, 5, finished=finished) == ("1→2",)  # no lead, no early start
+    assert _lead(-5, 5, finished=finished) == ("1→2",)  # a lag allows none either
+
+
+def test_a_forecast_left_behind_the_data_date_allows_nothing() -> None:
+    """The predecessor is still running on day 30 and forecast for day 9: it finishes on day 30 at
+    the earliest, and the lead of five days did not allow a start on day 5."""
+    assert _lead(5, 5, finished=False, status=8) == ()
+    assert _lead(5, 5, finished=False, status=30) == ("1→2",)
+    assert _lead(5, 26, finished=False, status=30) == ()
+
+
+def test_a_lead_is_counted_on_the_hours_of_the_crew_that_uses_it() -> None:
+    """Round the clock, five days of eight hours are 40 hours and not a week."""
+    around = {"calendar_uid": 9}
+    assert _lead(5, 9, **around) == ()  # nine hours early
+    assert _lead(5, 7, **around) == ("1→2",)  # 57 hours early
+    assert _lead(5, 7) == ()
+
+
+def test_where_nobody_works_the_clock_measures_the_lead() -> None:
+    """Both on a Saturday that the project calendar does not work: no working time between them,
+    and nine hours."""
+    saturday = dt.datetime(2025, 1, 18, 8, 0)
+    for lead, told in ((60, ("1→2",)), (600, ())):
+        schedule = _schedule(
+            _task(
+                1,
+                10,
+                actual_start=MON,
+                actual_finish=saturday.replace(hour=17),
+                percent_complete=100.0,
+            ),
+            _task(2, 10, actual_start=saturday, percent_complete=10.0),
+            links=(Relationship(predecessor_id=1, successor_id=2, lag_minutes=-lead),),
+        )
+        assert {c.key: c for c in compute_logic_integrity(schedule).checks}[
+            "out_of_sequence"
+        ].offenders == told
 
 
 # ── inactive work is not work to go ───────────────────────────────────────────────────────
@@ -172,7 +258,17 @@ def _booked(resource_id: int, hours: int, *names: tuple[int, str]) -> Schedule:
 @pytest.mark.parametrize(
     ("prior", "current", "told"),
     [
-        (_booked(1, 40, (1, "Crew")), _booked(1, 40, (1, "Crew A")), None),
+        (
+            _booked(1, 40, (1, "Crew")),
+            _booked(1, 40, (1, "Crew A")),
+            "No booking was edited: resource 1 'Crew' is called 'Crew A' now, on 1 activity",
+        ),
+        (_booked(1, 40, (1, "Crew")), _booked(1, 40, (1, "crew ")), None),
+        # nobody is booked on the one that was renamed
+        (_booked(1, 40, (1, "A"), (2, "B")), _booked(1, 40, (1, "A"), (2, "C")), None),
+        # a file without its resource sheet
+        (_booked(1, 40), _booked(1, 40, (1, "A")), None),
+        (_booked(1, 40, (1, "A")), _booked(1, 40), None),
         (_booked(1, 40, (1, "Crew")), _booked(1, 20, (1, "Crew A")), "1 re-booked effort"),
         # another resource on the work, and ids dealt out anew: the name is what ties the two
         (
@@ -189,3 +285,38 @@ def test_a_renamed_resource_is_not_a_booking_edit(
 ) -> None:
     finding = _finding(prior, current, "MANIP_RESOURCE_CHANGE")
     assert (finding is None) if told is None else (finding is not None and told in finding.detail)
+    if finding is not None:
+        assert (finding.severity is Severity.LOW) is ("No booking was edited" in finding.detail)
+        assert [c.unique_id for c in finding.citations] == [1]
+
+
+def _crews(names: dict[int, str], *bookings: int) -> Schedule:
+    return _schedule(
+        *(
+            _task(n, 5, resource_assignments=(Assignment(resource_id=uid, work_minutes=2400),))
+            for n, uid in enumerate(bookings, start=1)
+        ),
+        resources=tuple(Resource(unique_id=uid, name=name) for uid, name in names.items()),
+    )
+
+
+def test_names_handed_on_from_crew_to_crew_edit_no_booking() -> None:
+    """1 was A and is B, 2 was B and is C; and one of two crews called "Crew" gets a name of its
+    own. By name each read as bookings taken off and put on."""
+    handed_on = _finding(
+        _crews({1: "A", 2: "B"}, 1, 2), _crews({1: "B", 2: "C"}, 1, 2), "MANIP_RESOURCE_CHANGE"
+    )
+    assert handed_on is not None and handed_on.severity is Severity.LOW
+    assert "resource 1 'A' is called 'B' now" in handed_on.detail
+    apart = _finding(
+        _crews({1: "Crew", 2: "Crew"}, 1, 2),
+        _crews({1: "Crew", 2: "Night crew"}, 1, 2),
+        "MANIP_RESOURCE_CHANGE",
+    )
+    assert apart is not None and apart.severity is Severity.LOW
+    assert [c.unique_id for c in apart.citations] == [2]
+    # and a crew that really is moved from one activity to another still is
+    moved = _finding(
+        _crews({1: "A", 2: "B"}, 1, 2), _crews({1: "A", 2: "B"}, 2, 2), "MANIP_RESOURCE_CHANGE"
+    )
+    assert moved is not None and "1 added, 1 removed" in moved.detail

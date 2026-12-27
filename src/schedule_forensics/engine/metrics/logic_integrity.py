@@ -33,8 +33,8 @@ import datetime as dt
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from schedule_forensics.engine.cpm import datetime_to_offset, working_minutes_between
-from schedule_forensics.engine.metrics._common import non_summary
+from schedule_forensics.engine.cpm import datetime_to_offset
+from schedule_forensics.engine.metrics._common import minutes_worked_between, non_summary
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
@@ -115,12 +115,12 @@ def _within_lead(
     not work at all, the clock decides."""
     finish = pred.actual_finish
     if finish is None:
-        finish = max((d for d in (pred.finish, schedule.status_date) if d is not None), default=None)
-        if finish is None or pred.finish is None:
+        if pred.finish is None:
             return False
+        finish = max(pred.finish, schedule.status_date or pred.finish)
     if started >= finish:
         return True
-    ahead = working_minutes_between(own or schedule.calendar, started, finish)
+    ahead = minutes_worked_between(schedule, own or schedule.calendar, started, finish)
     return (ahead or (finish - started).total_seconds() / 60) <= -lag
 
 
@@ -142,7 +142,8 @@ def _out_of_sequence(schedule: Schedule, ns_ids: set[int]) -> LogicCheck:
         # only progressed work can be out of sequence: the successor must have actually started
         if succ.actual_start is None:
             continue
-        if r.lag_minutes < 0 and _within_lead(schedule, r.lag_minutes, pred, succ.actual_start, own):
+        lead = r.lag_minutes < 0
+        if lead and _within_lead(schedule, r.lag_minutes, pred, succ.actual_start, own):
             continue
         # violated if the predecessor has no recorded finish, or finished after the successor began
         if pred.actual_finish is None or succ.actual_start < pred.actual_finish:

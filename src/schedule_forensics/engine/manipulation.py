@@ -8,7 +8,7 @@ two snapshots — each as a cited :class:`~schedule_forensics.engine.recommendat
 * **deleted tasks** that were on the prior critical/driving path (work removed to keep the
   finish from slipping);
 * **activities turned into summaries** — not a deletion, the row is still there; HIGH where the
-  children of one that was on the prior critical path cover less time than it did (ADR-0591);
+  children of one that was on the prior critical path hold less time than it did (ADR-0591);
 * **deleted logic** (relationships removed — breaking ties that would otherwise push dates);
 * **shortened durations** on still-incomplete activities (compressing to hold a date);
 * **date limits loosened** — a deadline or a hard constraint removed from, or moved later on, an
@@ -36,20 +36,30 @@ dashboard charts.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 
-from schedule_forensics.engine.cpm import CPMResult, TaskTiming, compute_cpm, offset_to_datetime
+from schedule_forensics.engine.cpm import (
+    CPMResult,
+    TaskTiming,
+    compute_cpm,
+    datetime_to_offset,
+    offset_to_datetime,
+    offset_to_start_datetime,
+)
 from schedule_forensics.engine.dcma_audit import Citation
 from schedule_forensics.engine.diff import LinkKey, VersionDiff, diff_versions
-from schedule_forensics.engine.metrics._common import effective_critical_incomplete, to_offset
+from schedule_forensics.engine.metrics._common import (
+    effective_critical_incomplete,
+    minutes_worked_between,
+    to_offset,
+)
 from schedule_forensics.engine.recommendations import (
     SEVERITY_ORDER,
     Category,
     Finding,
     Severity,
 )
-from schedule_forensics.engine.summary_logic import summary_leaf_descendants
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import ConstraintType, Task
@@ -100,8 +110,10 @@ def detect_manipulation(
             per_day=per_day,
         )
     )
-    findings.extend(_loosened_date_limits(diff, prior_by_id, current, cpm_current))
-    findings.extend(_progress_rolled_back(diff, prior_by_id, cur_by_id, current.source_file))
+    findings.extend(_loosened_date_limits(diff, prior, current, cpm_current))
+    findings.extend(
+        _progress_rolled_back(diff, prior_by_id, cur_by_id, current.source_file, per_day=per_day)
+    )
     findings.extend(
         _constraint_tightening(diff, prior_by_id, current, cpm_current, current.source_file)
     )
@@ -150,6 +162,43 @@ def _deleted_tasks(
     ]
 
 
+def _leaves_below(schedule: Schedule, uids: tuple[int, ...]) -> dict[int, list[Task]]:
+    """The activities under each of the summary rows ``uids``. MS Project's outline number says who
+    is under whom; the WBS column may be empty or hold a code of the project's own, so it is asked
+    only where a file has no outline numbers (Primavera)."""
+    by_id = schedule.tasks_by_id
+
+    def path(task: Task, *, outline: bool) -> tuple[str, ...]:
+        code = task.outline_number if outline else task.wbs
+        return tuple(code.split(".")) if code else ()
+
+    out: dict[int, list[Task]] = {}
+    for uid in uids:
+        outline = by_id[uid].outline_number is not None
+        top = path(by_id[uid], outline=outline)
+        out[uid] = [
+            t
+            for t in schedule.tasks
+            if top
+            and not t.is_summary
+            and len(below := path(t, outline=outline)) > len(top)
+            and below[: len(top)] == top
+        ]
+    return out
+
+
+def _time_covered(spans: list[tuple[int, int]]) -> int:
+    """Working minutes covered by at least one of the ``spans``: neither the gaps nor what two of
+    them share is counted."""
+    covered, reached = 0, None
+    for start, finish in sorted(spans):
+        if reached is None or start > reached:
+            reached = start
+        covered += max(finish - reached, 0)
+        reached = max(reached, finish)
+    return covered
+
+
 def _broken_down_tasks(
     diff: VersionDiff,
     prior_by_id: dict[int, Task],
@@ -164,54 +213,98 @@ def _broken_down_tasks(
 
     Breaking work down is ordinary planning, so by itself it is a LOW review item. It is also a way
     to shorten an activity without a duration change to show for it, because a summary's duration is
-    a roll-up. So the working time its children span is set beside the duration it had: where that
-    is less, the item is MEDIUM, and HIGH when the activity was on the prior critical path.
+    a roll-up. So the durations of its children are set beside the duration it had. Together less:
+    time was taken out, MEDIUM, and HIGH when the activity was on the prior critical path. Together
+    enough but side by side, so that they cover less time: MEDIUM, the critical path can shrink by
+    it. An activity that was finished, or whose children all are, holds no time to take out; and
+    where one child is finished its duration is what it took, so the item stays at MEDIUM.
     """
     from schedule_forensics.engine.change_effects import _wd_text  # deferred: import cycle
 
     if not diff.became_summary:
         return []
-    children = summary_leaf_descendants(current)
+
+    def held(task: Task, cpm: CPMResult) -> int:
+        """Its duration; for an elapsed one the working time it occupies, to compare like units."""
+        timing = cpm.timings.get(task.unique_id)
+        if task.duration_is_elapsed and timing is not None:
+            return timing.early_finish - timing.early_start
+        return task.duration_minutes
+
+    children = _leaves_below(current, diff.became_summary)
     timings = current_cpm.timings
     told: list[str] = []
     shorter: list[int] = []
+    overlapped: list[int] = []
+    severe: list[int] = []
     for uid in diff.became_summary:
         task = prior_by_id[uid]
-        below = [timings[c] for c in children.get(uid, ()) if c in timings]
-        # both as spans on the project's own axis, so that an elapsed or crew-driven activity is
-        # compared by the time it took and not by the number its duration field held
-        was = prior_cpm.timings.get(uid, None)
-        before = was.early_finish - was.early_start if was is not None else task.duration_minutes
-        now = max(t.early_finish for t in below) - min(t.early_start for t in below) if below else 0
-        if now < before:
-            shorter.append(uid)
+        below = children[uid]
+        before = held(task, prior_cpm)
+        line = f"UID {uid} '{task.name}' took {_wd_text(before, per_day)} wd"
+        if not below:
+            told.append(f"{line} → the file does not tell which activities are under it now")
+            continue
+        active = [t for t in below if t.is_active]
+        together = sum(held(t, current_cpm) for t in active)
+        idle = len(below) - len(active)
         told.append(
-            f"UID {uid} '{task.name}' took {_wd_text(before, per_day)} wd → its {len(below)} child "
-            f"activit{'y takes' if len(below) == 1 else 'ies take'} {_wd_text(now, per_day)} wd"
+            f"{line} → its {len(below)} child activit{'y holds' if len(below) == 1 else 'ies hold'}"
+            f" {_wd_text(together, per_day)} wd" + (f" ({idle} inactive)" if idle else "")
         )
-    on_path = [u for u in shorter if u in prior_critical]
+        done = task.is_complete or (active and all(t.is_complete for t in active))
+        if done or not task.is_active:
+            continue
+        spans = [
+            (timings[t.unique_id].early_start, timings[t.unique_id].early_finish)
+            for t in active
+            if t.unique_id in timings
+        ]
+        # a child on hours of its own has no true length on the project's axis: then only the sum
+        same_clock = len(spans) == len(active) and all(
+            finish - start == held(t, current_cpm)
+            for t, (start, finish) in zip(active, spans, strict=True)
+        )
+        if together < before:
+            shorter.append(uid)
+            if uid in prior_critical and not any(t.is_complete for t in active):
+                severe.append(uid)
+        elif same_clock and (covered := _time_covered(spans)) < before:
+            overlapped.append(uid)
+            told[-1] += f", side by side in {_wd_text(covered, per_day)} wd"
     count = len(diff.became_summary)
+    rows = "activity" if count == 1 else "activities"
     detail = (
-        f"{count} activities of the prior version are summary rows now: their work lies in child "
-        "activities. " + "; ".join(told[:6])
+        f"{count} {rows} of the prior version {'is a summary row' if count == 1 else 'are summary'}"
+        f"{'' if count == 1 else ' rows'} now: the work lies in child activities. "
+        + "; ".join(told[:6])
     )
     if len(told) > 6:
         detail += f"; +{len(told) - 6} more, all cited"
     detail += "."
     if shorter:
+        on_path = [u for u in shorter if u in prior_critical]
         detail += (
-            f" {len(shorter)} of them take less working time than before, and no shortened "
-            "duration shows for it, because a summary's duration is a roll-up"
+            f" Under {len(shorter)} of them less working time is planned than before (UIDs "
+            f"{shorter[:12]}), and no shortened duration shows for it, because a summary's "
+            "duration is a roll-up"
         )
         if on_path:
-            detail += f"; {len(on_path)} were on the prior critical path (UIDs {on_path})"
+            detail += f"; {len(on_path)} on the prior critical path (UIDs {on_path[:12]})"
         detail += "."
     return [
         Finding(
             category=Category.CONCERN,
-            severity=(Severity.HIGH if on_path else Severity.MEDIUM if shorter else Severity.LOW),
+            severity=(
+                Severity.HIGH
+                if severe
+                else Severity.MEDIUM
+                if shorter or overlapped
+                else Severity.LOW
+            ),
             metric_id="MANIP_BROKEN_DOWN",
-            title=f"{count} activities turned into summaries since the prior version",
+            title=f"{count} {rows} turned into {'a summary' if count == 1 else 'summaries'} since "
+            "the prior version",
             detail=detail,
             course_of_action="Confirm that the child activities carry the whole scope of the "
             "activity they replace, and that any time taken out of it has a basis.",
@@ -333,6 +426,10 @@ def _shortened_durations(
     # import is a genuine cycle, proven before this landed)
     from schedule_forensics.engine.change_effects import _wd_text
 
+    def days(minutes: int, elapsed: bool) -> str:
+        text = _wd_text(minutes, 1440 if elapsed else per_day)
+        return f"{text} {'elapsed day' + 's' * (text != '1') if elapsed else 'wd'}"
+
     offenders: list[Citation] = []
     cuts: list[str] = []  # per-activity magnitude (operator 2026-08-08): was → now + wd removed
     for td in diff.changed_tasks:
@@ -341,23 +438,22 @@ def _shortened_durations(
         cur = cur_by_id[td.unique_id]
         prior = prior_by_id[td.unique_id]
         was, now = prior.duration_minutes, cur.duration_minutes
-        axis, unit = (1440, "elapsed days") if cur.duration_is_elapsed else (per_day, "wd")
-        before_txt = f"{_wd_text(was, axis)} {unit}"
-        now_txt = f"{_wd_text(now, axis)} {unit}"
+        before_txt, now_txt = (
+            days(was, prior.duration_is_elapsed),
+            days(now, cur.duration_is_elapsed),
+        )
+        elapsed = prior.duration_is_elapsed
         if prior.duration_is_elapsed != cur.duration_is_elapsed:
             spans = [cpm.timings.get(td.unique_id) for cpm in (prior_cpm, current_cpm)]
             if spans[0] is None or spans[1] is None:
                 continue
             was, now = (s.early_finish - s.early_start for s in spans if s is not None)
-            axis, unit = per_day, "wd"
-            own = 1440 if prior.duration_is_elapsed else per_day
-            own_unit = "elapsed days" if prior.duration_is_elapsed else "wd"
-            before_txt = f"{_wd_text(prior.duration_minutes, own)} {own_unit}"
+            elapsed = False  # both are working time on the project's axis now
         if now < was and cur.percent_complete < 100.0:
             offenders.append(_cite(current_file, cur))
             cuts.append(
                 f"UID {td.unique_id} '{cur.name}' was {before_txt} → now {now_txt} "
-                f"({_wd_text(was - now, axis)} {unit} removed; {cur.percent_complete:g}% complete)"
+                f"({days(was - now, elapsed)} removed; {cur.percent_complete:g}% complete)"
             )
     if not offenders:
         return []
@@ -382,60 +478,126 @@ def _shortened_durations(
     ]
 
 
+@dataclass(frozen=True)
+class _DateLimit:
+    """A date an activity may not pass: its deadline, or its hard constraint."""
+
+    label: str
+    date: dt.datetime
+    on_start: bool = False
+
+
+def _date_limits(task: Task) -> list[_DateLimit]:
+    out = [] if task.deadline is None else [_DateLimit("deadline", task.deadline)]
+    if task.has_hard_constraint and task.constraint_date is not None and not task.is_summary:
+        kind = task.constraint_type
+        out.append(
+            _DateLimit(
+                f"{kind.value} constraint",
+                task.constraint_date,
+                kind in (ConstraintType.SNLT, ConstraintType.MSO),
+            )
+        )
+    return out
+
+
 def _loosened_date_limits(
     diff: VersionDiff,
-    prior_by_id: dict[int, Task],
+    prior: Schedule,
     current: Schedule,
     current_cpm: CPMResult,
 ) -> list[Finding]:
-    """Incomplete activities whose deadline or hard constraint was removed or moved later.
+    """Incomplete work whose deadline or hard constraint was removed or moved later.
 
     Float is measured to such a date, so with the date the negative float goes, and with it the
     sign that the activity is late (ADR-0593). HIGH where the activity would now miss the date it
-    had: that is a slip taken out of sight. Else MEDIUM, a change to confirm. A constraint swapped
-    for another hard one with the same or an earlier date loosens nothing."""
+    had: that is a slip taken out of sight. Else MEDIUM, a change to confirm.
+
+    The question is whether the activity is still held to the date by ANY limit it carries: a hard
+    constraint traded for a deadline on the same day (the usual advice) loosens nothing, nor does
+    "start by the 13th" traded for "finish by the 17th" on five days' work. A limit on the start is
+    spent once the activity has started in time. Dates are compared as days. Deadlines on summary
+    rows count, and where an activity became one, the deadlines of its children do."""
+    # a Primavera file has no deadlines for this tool to read: their absence there says nothing
+    unread = (current.source_file or "").lower().endswith(".xer")
+    prior_by_id, cur_by_id = prior.tasks_by_id, current.tasks_by_id
+    below = _leaves_below(
+        current, tuple(u for u in prior_by_id if u in cur_by_id and cur_by_id[u].is_summary)
+    )
+
+    def work_ends(limit: _DateLimit, length: int) -> int:
+        """Where ``length`` of work ends if it keeps the limit, on the project's axis: a start by
+        a day may be any time of it, so may a finish."""
+        time = dt.time(0, 0) if limit.on_start else dt.time(23, 59)
+        when = dt.datetime.combine(limit.date.date(), time)
+        at = datetime_to_offset(current.project_start, when, current.calendar)
+        return at + length if limit.on_start else at
+
     told: list[str] = []
     missed: list[int] = []
     citations: list[Citation] = []
-    for td in diff.changed_tasks:
-        prior, cur = prior_by_id[td.unique_id], current.tasks_by_id[td.unique_id]
-        timing = current_cpm.timings.get(td.unique_id)
-        if cur.is_complete or timing is None:
+    for uid, was in prior_by_id.items():
+        cur = cur_by_id.get(uid)
+        if cur is None or cur.is_complete or not cur.is_active or _date_limits(was) == []:
             continue
-        starts, ends = (
-            # a Must-Finish-On date can put a start before the project's, which has no offset
-            offset_to_datetime(current.project_start, max(offset, 0), current.calendar)
-            for offset in (timing.early_start, timing.early_finish)
-        )
+        rows = below.get(uid, []) if cur.is_summary else [cur]
+        spans = [
+            current_cpm.timings[t.unique_id] for t in rows if t.unique_id in current_cpm.timings
+        ]
+        starts = min((t.early_start for t in spans), default=None)
+        ends = max((t.early_finish for t in spans), default=None)
+        length = ends - starts if starts is not None and ends is not None else 0
+        kept = _date_limits(cur)
+        held = kept + [x for t in rows if cur.is_summary for x in _date_limits(t)]
         late = False
         moves: list[str] = []
-        for label, old, new, reached in (
-            ("deadline", prior.deadline, cur.deadline, ends),
-            (
-                f"{prior.constraint_type.value} constraint",
-                prior.constraint_date if prior.has_hard_constraint else None,
-                cur.constraint_date if cur.has_hard_constraint else None,
-                starts
-                if prior.constraint_type in (ConstraintType.SNLT, ConstraintType.MSO)
-                else ends,
-            ),
-        ):
-            if old is None or (new is not None and new <= old):
+        for old in _date_limits(was):
+            if old.label == "deadline" and unread:
                 continue
-            late = late or reached > old
+            begun = cur.actual_start
+            if old.on_start and begun is not None and begun.date() <= old.date.date():
+                continue
+            if any(
+                new.date.date() <= old.date.date()
+                if new.on_start == old.on_start
+                # one limits the start, the other the finish: compared where the work would end
+                else work_ends(new, length) <= work_ends(old, length)
+                for new in held
+            ):
+                continue
+            reached: dt.date | None = None
+            if starts is not None and ends is not None:
+                # a Must-Finish-On date can put a start before the project's, which has no offset
+                resolve = offset_to_start_datetime if old.on_start else offset_to_datetime
+                reached = resolve(
+                    current.project_start,
+                    max(starts if old.on_start else ends, 0),
+                    current.calendar,
+                ).date()
+            passed = reached is not None and reached > old.date.date()
+            late = late or passed
+            deadline = old.label == "deadline"
+            now = next((x for x in kept if (x.label == "deadline") is deadline), None)
             moves.append(
-                f"{label} {old.date().isoformat()} "
-                + ("removed" if new is None else f"moved to {new.date().isoformat()}")
-                + (f", now reached {reached.date().isoformat()}" if reached > old else "")
+                f"{old.label} {old.date.date().isoformat()} "
+                + (
+                    "removed"
+                    if now is None
+                    else f"moved to {now.date.date().isoformat()}"
+                    if now.label == old.label
+                    else f"replaced by {now.label} {now.date.date().isoformat()}"
+                )
+                + (f", now reached {reached.isoformat()}" if passed and reached else "")
             )
         if not moves:
             continue
         citations.append(_cite(current.source_file, cur))
-        told.append(f"UID {td.unique_id} '{cur.name}' {' and '.join(moves)}")
+        told.append(f"UID {uid} '{cur.name}' {' and '.join(moves)}")
         if late:
-            missed.append(td.unique_id)
+            missed.append(uid)
     if not told:
         return []
+    rows_txt = "activity" if len(told) == 1 else "activities"
     detail = (
         "Float is measured to these dates: without them an activity that is late no longer shows "
         f"it. {'; '.join(told[:6])}"
@@ -445,12 +607,19 @@ def _loosened_date_limits(
     detail += "."
     if missed:
         detail += f" {len(missed)} would now miss the date they had (UIDs {missed[:12]})."
+    before, after = (sum(t.deadline is not None for t in s.tasks) for s in (prior, current))
+    emptied = before > 1 and after == 0
+    if emptied:
+        detail += (
+            f" All {before} deadlines of the prior version are gone: an export that leaves the "
+            "column out looks the same, so look at the file first."
+        )
     return [
         Finding(
             category=Category.CONCERN,
-            severity=Severity.HIGH if missed else Severity.MEDIUM,
+            severity=Severity.HIGH if missed and not emptied else Severity.MEDIUM,
             metric_id="MANIP_DATE_LIMIT_LOOSENED",
-            title=f"{len(told)} incomplete activities had a deadline or hard constraint loosened",
+            title=f"{len(told)} incomplete {rows_txt} had a deadline or hard constraint loosened",
             detail=detail,
             course_of_action="Confirm that the date was released by whoever set it (a contract "
             "change, a customer agreement), not taken out to clear negative float.",
@@ -464,24 +633,40 @@ def _progress_rolled_back(
     prior_by_id: dict[int, Task],
     cur_by_id: dict[int, Task],
     current_file: str | None,
+    *,
+    per_day: int,
 ) -> list[Finding]:
-    """Activities on which less work is performed than the prior version reported (ADR-0593).
+    """Activities whose percent complete fell, with less work performed than before (ADR-0593).
 
-    A lower percent complete alone is ordinary: an activity re-estimated from 80 to 81 days at the
-    same progress reads 93 % for 94 %. What cannot shrink is the performed part itself, percent
-    complete x duration. A percentage is a whole number, so a fall of less than one point of the
-    duration is rounding and not a finding. Durations on two clocks are compared by percent."""
+    A lower percentage alone is ordinary: an activity re-estimated from 80 to 81 days at the same
+    progress reads 93 % for 94 %. What cannot shrink is the performed part itself, percent complete
+    x duration. A percentage is a whole number, so a fall of less than one point of the duration is
+    rounding and not a finding. Between two clocks days are compared with days. A milestone has no
+    duration to perform: turned into real work, it is judged only where nothing of it is done."""
     told: list[str] = []
     citations: list[Citation] = []
     for td in diff.changed_tasks:
         prior, cur = prior_by_id[td.unique_id], cur_by_id[td.unique_id]
         if cur.percent_complete >= prior.percent_complete:
             continue
-        was, now = prior.duration_minutes, cur.duration_minutes
-        if prior.duration_is_elapsed != cur.duration_is_elapsed or not was:
-            was = now = 1
+        was, now = float(prior.duration_minutes), float(cur.duration_minutes)
+        rounding = max(was, now)
+        if prior.duration_is_elapsed != cur.duration_is_elapsed:
+            # an elapsed day holds a working day at most and five sevenths of one over whole weeks:
+            # each side is read in the way that says less, and less than a day is not told
+            was, now = (
+                t.duration_minutes / 1440 * share
+                if t.duration_is_elapsed
+                else t.duration_minutes / per_day
+                for t, share in ((prior, 5 / 7), (cur, 1.0))
+            )
+            rounding = 100.0
+        if not was:
+            if now and cur.percent_complete > 0:
+                continue
+            was = now = rounding = 1.0
         performed = (prior.percent_complete * was, cur.percent_complete * now)
-        if performed[0] - performed[1] <= max(was, now):
+        if performed[0] - performed[1] <= rounding:
             continue
         citations.append(_cite(current_file, cur))
         told.append(
@@ -491,12 +676,13 @@ def _progress_rolled_back(
     if not told:
         return []
     more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    rows_txt = "activity reports" if len(told) == 1 else "activities report"
     return [
         Finding(
             category=Category.CONCERN,
             severity=Severity.HIGH,
             metric_id="MANIP_PROGRESS_ROLLED_BACK",
-            title=f"{len(told)} activities report less work performed than before",
+            title=f"{len(told)} {rows_txt} less work performed than before",
             detail="Performed work (percent complete of the duration) went down since the prior "
             "version, by more than a new estimate of the duration explains — progress once "
             f"reported should only grow. {'; '.join(told[:6])}{more}.",
@@ -513,10 +699,21 @@ def _has_room(schedule: Schedule, task: Task, timing: TaskTiming) -> bool:
     it freezes the activity where it is, so that a later slip will not show in its dates."""
     if task.has_mandatory_constraint:
         return False
-    limit = to_offset(schedule, task.constraint_date)
+    limit = task.constraint_date
+    if limit is None:
+        return False
     starts = task.constraint_type is ConstraintType.SNLT
-    reached = timing.early_start if starts else timing.early_finish
-    return limit is not None and limit > reached
+    # an activity on hours of its own has room on those hours: a round-the-clock crew done on
+    # Tuesday at 17:00 is eleven hours early for Wednesday at 04:00, and on the project's day shift
+    # the two are the same moment
+    reached = timing.early_start_wall if starts else timing.early_finish_wall
+    if reached is not None:
+        calendar = None if task.duration_is_elapsed else _own_calendar(schedule, task)[0]
+        if calendar is None:
+            return limit > reached
+        return minutes_worked_between(schedule, calendar, reached, limit) > 0
+    at = to_offset(schedule, limit)
+    return at is not None and at > (timing.early_start if starts else timing.early_finish)
 
 
 def _constraint_tightening(
@@ -590,6 +787,16 @@ def _calendar_minutes(cal: Calendar, first: dt.date, last: dt.date) -> int:
     return days * cal.working_minutes_per_day
 
 
+def _whole_weeks(first: dt.date, last: dt.date) -> tuple[dt.date, dt.date]:
+    """From the Monday of the first week to the Sunday of the last. A part of a week weighs a
+    calendar by the days it happens to hold: Monday to Thursday are 40 hours of a four-day week of
+    ten and 32 of a five-day week of eight, which are the same week."""
+    return (
+        first - dt.timedelta(days=first.weekday()),
+        last + dt.timedelta(days=6 - last.weekday()),
+    )
+
+
 def _calendar_loosening(
     prior: Schedule,
     current: Schedule,
@@ -607,20 +814,36 @@ def _calendar_loosening(
     The question is whether the calendar holds MORE working time, not whether one of its settings
     went up (ADR-0592): a five-day week of 8 hours turned into four days of 10 is the same 40
     hours, 5 x 10 turned into 6 x 8 is fewer, and a holiday moved by a day is still one holiday.
-    So both calendars are measured over the same dates, from the earlier project start to the later
-    finish of the two versions, and over a plain week: the second is what a schedule too short to
-    contain the added weekday is judged by.
+    So both calendars are measured over the same whole weeks, from the data date (else the earlier
+    project start) to the later finish of the two versions. Time before the data date is spent: a
+    past holiday cleared out at an update absorbs nothing. Time gained for a month or more and
+    given back later counts too, since a milestone in between is met with it.
     """
     pc, cc = prior.calendar, current.calendar
-    start = min(prior.project_start, current.project_start).date()
     finish = max(
-        offset_to_datetime(s.project_start, c.project_finish, s.calendar).date()
+        # a Must-Finish-On date can put the finish before the project start, which has no offset
+        offset_to_datetime(s.project_start, max(c.project_finish, 0), s.calendar).date()
         for s, c in ((prior, prior_cpm), (current, current_cpm))
     )
-    gained = _calendar_minutes(cc, start, finish) - _calendar_minutes(pc, start, finish)
-    week = cc.working_minutes_per_day * len(cc.work_weekdays)
-    if gained <= 0 and week <= pc.working_minutes_per_day * len(pc.work_weekdays):
-        return []
+    start = min(prior.project_start, current.project_start).date()
+    if current.status_date is not None:
+        start = max(start, current.status_date.date())
+    start, finish = _whole_weeks(start, max(start, finish))
+    # the balance at the end of each week: more time in the end, or for a month or longer on the
+    # way there (a holiday moved behind the milestone it stood before is still one holiday)
+    balance: list[int] = []
+    for n in range(0, (finish - start).days, 7):
+        week = start + dt.timedelta(days=n), start + dt.timedelta(days=n + 6)
+        more = _calendar_minutes(cc, *week) - _calendar_minutes(pc, *week)
+        balance.append((balance[-1] if balance else 0) + more)
+    gained, until = balance[-1], len(balance)
+    if gained <= 0:
+        ahead = [n for n, held in enumerate(balance) if held > 0]
+        runs = [ahead[i : i + 4] for i in range(len(ahead) - 3) if ahead[i + 3] - ahead[i] == 3]
+        if not runs:
+            return []
+        until = runs[-1][-1] + 1
+        gained = max(min(balance[n] for n in run) for run in runs)
     signals: list[str] = []
     if cc.working_minutes_per_day > pc.working_minutes_per_day:
         signals.append(
@@ -661,12 +884,9 @@ def _calendar_loosening(
             title="Project calendar gained working time since the prior version",
             detail="Available working time was increased ("
             + "; ".join(signals)
-            + (
-                f"; {gained / 60:,.1f} more working hours between {start.isoformat()} and "
-                f"{finish.isoformat()}"
-                if gained > 0
-                else ""
-            )
+            + f"; {gained / 60:,.1f} more working hours in the weeks from {start.isoformat()} to "
+            + (start + dt.timedelta(days=7 * until - 1)).isoformat()
+            + (", taken back later" if until < len(balance) else "")
             + ") — adding working time can absorb a slip so the finish holds without any "
             "activity appearing late.",
             course_of_action="Confirm the calendar change reflects an authorized resourcing "
@@ -676,11 +896,14 @@ def _calendar_loosening(
     ]
 
 
-def _own_calendar(schedule: Schedule, task: Task) -> Calendar:
-    """The calendar the activity itself carries, else the project's."""
-    by_uid = {c.uid: c for c in schedule.calendars}
-    own = by_uid.get(task.calendar_uid) if task.calendar_uid is not None else None
-    return own if own is not None else schedule.calendar
+def _own_calendar(schedule: Schedule, task: Task) -> tuple[Calendar | None, bool]:
+    """The calendar the activity is scheduled on, and whether that is the project's: most files
+    name the project calendar on every activity. ``None`` where the activity names a calendar that
+    the file does not hold: then nothing can be said about its hours."""
+    uid = task.calendar_uid
+    if uid is None or uid == schedule.calendar.uid:
+        return schedule.calendar, True
+    return next((c for c in schedule.calendars if c.uid == uid), None), False
 
 
 def _task_calendars_loosened(
@@ -689,50 +912,81 @@ def _task_calendars_loosened(
     """Incomplete activities whose OWN calendar holds more working time than before (ADR-0595).
 
     The twin of the project-calendar finding for one activity: on a round-the-clock calendar ten
-    working days' work is done in a third of the days, and neither its duration nor its logic has
-    changed. It counts whether the activity was given another calendar or its calendar was given
-    more hours. Activities that follow the project calendar in both versions are that finding's."""
-    start = min(prior.project_start, current.project_start).date()
-    finish = max(
-        offset_to_datetime(s.project_start, c.project_finish, s.calendar).date()
-        for s, c in ((prior, prior_cpm), (current, current_cpm))
-    )
-    gains: dict[tuple[int | None, int | None], int] = {}
+    working days' work is done in a third of the days. It counts whether the activity was given
+    another calendar or its calendar was given more hours. Activities on the project calendar in
+    both versions are that finding's. The hours are counted over the weeks in which the activity is
+    scheduled, from the data date on: a holiday taken out in another year does nothing for it. An
+    elapsed duration and a milestone use no working time at all."""
+    prior_by_id = prior.tasks_by_id
+    gains: dict[tuple[int, bool, int, bool, dt.date, dt.date], int] = {}
     told: list[str] = []
     citations: list[Citation] = []
-    prior_by_id = prior.tasks_by_id
+
+    def scheduled(schedule: Schedule, cpm: CPMResult, uid: int) -> tuple[dt.date, dt.date] | None:
+        timing = cpm.timings.get(uid)
+        if timing is None:
+            return None
+        start, finish = (
+            offset_to_datetime(schedule.project_start, max(offset, 0), schedule.calendar).date()
+            for offset in (timing.early_start, timing.early_finish)
+        )
+        return start, finish
+
     for cur in current.tasks:
         was = prior_by_id.get(cur.unique_id)
-        if was is None or cur.is_summary or cur.is_complete:
+        if was is None or cur.is_complete:
             continue
-        pair = (was.calendar_uid, cur.calendar_uid)
-        if pair == (None, None):
+        if any(
+            t.is_summary or not t.is_active or t.duration_is_elapsed or not t.duration_minutes
+            for t in (was, cur)
+        ):
             continue
-        before, after = _own_calendar(prior, was), _own_calendar(current, cur)
-        if pair not in gains:
-            gains[pair] = _calendar_minutes(after, start, finish) - _calendar_minutes(
-                before, start, finish
+        (before, was_project), (after, is_project) = (
+            _own_calendar(prior, was),
+            _own_calendar(current, cur),
+        )
+        if before is None or after is None or (was_project and is_project):
+            continue
+        spans = [
+            scheduled(prior, prior_cpm, cur.unique_id),
+            scheduled(current, current_cpm, cur.unique_id),
+        ]
+        dates = [span for span in spans if span is not None]
+        if not dates:
+            continue
+        first, last = min(d[0] for d in dates), max(d[1] for d in dates)
+        if current.status_date is not None:
+            first = max(first, current.status_date.date())
+        first, last = _whole_weeks(first, max(first, last))
+        key = (before.uid, was_project, after.uid, is_project, first, last)
+        if key not in gains:
+            gains[key] = _calendar_minutes(after, first, last) - _calendar_minutes(
+                before, first, last
             )
-        if gains[pair] <= 0:
+        if gains[key] <= 0:
             continue
         citations.append(_cite(current.source_file, cur))
+        hours = [
+            f"'{c.name}' ({c.working_minutes_per_day / 60:g} h x {len(c.work_weekdays)} days)"
+            for c in (before, after)
+        ]
         told.append(
-            f"UID {cur.unique_id} '{cur.name}' from '{before.name}' "
-            f"({before.working_minutes_per_day / 60:g} h x {len(before.work_weekdays)} days) to "
-            f"'{after.name}' ({after.working_minutes_per_day / 60:g} h x "
-            f"{len(after.work_weekdays)} days)"
+            f"UID {cur.unique_id} '{cur.name}' "
+            + (f"from {hours[0]} to {hours[1]}" if hours[0] != hours[1] else f"on {hours[1]}")
+            + f", {gains[key] / 60:,.1f} more working hours in the weeks it is scheduled in"
         )
     if not told:
         return []
     more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    rows_txt = "activity has" if len(told) == 1 else "activities have"
     return [
         Finding(
             category=Category.CONCERN,
             severity=Severity.MEDIUM,
             metric_id="MANIP_TASK_CALENDAR_LOOSENED",
-            title=f"{len(told)} incomplete activities were given a calendar with more working time",
-            detail="The same duration then takes fewer days, and neither the duration nor the "
-            f"logic shows a change. {'; '.join(told[:6])}{more}.",
+            title=f"{len(told)} incomplete {rows_txt} more working time on their own calendar",
+            detail="On longer hours the same duration takes fewer days, and the duration does not "
+            f"show it. {'; '.join(told[:6])}{more}.",
             course_of_action="Confirm that the crews really work the longer hours (approved "
             "overtime, a second shift), and that the calendar was not changed to hold a date.",
             citations=tuple(citations),
@@ -743,9 +997,11 @@ def _task_calendars_loosened(
 def _leveling_reduced(prior: Schedule, current: Schedule, *, per_day: int) -> list[Finding]:
     """Incomplete activities with less leveling delay than before (ADR-0595).
 
-    A leveling delay moves an activity without a link, a constraint or a duration to show for it,
-    and taking it out moves it back. Leveling is run again at most updates (it changed on all 11
-    consecutive pairs of the operator's own files), so this is a LOW review item."""
+    A leveling delay moves an activity without a link, a constraint or a duration to show for it.
+    With less of it the activity starts earlier than it would have, which need not be earlier than
+    before: of 62 on the operator's own files 31 start later, moved by something else. Leveling
+    is run again at most updates (it changed on all 11 consecutive pairs of those files), so this
+    is a LOW review item."""
     from schedule_forensics.engine.change_effects import _wd_text  # deferred: import cycle
 
     prior_by_id = prior.tasks_by_id
@@ -753,7 +1009,10 @@ def _leveling_reduced(prior: Schedule, current: Schedule, *, per_day: int) -> li
     citations: list[Citation] = []
     for cur in current.tasks:
         was = prior_by_id.get(cur.unique_id)
-        if was is None or was.is_summary or cur.is_summary or cur.is_complete:
+        if was is None or was.is_summary or cur.is_summary:
+            continue
+        # once it has started, a delay holds nothing back any more
+        if cur.is_complete or cur.actual_start is not None or not (was.is_active and cur.is_active):
             continue
         # the task's own delay is elapsed time, a booking's is its crew's working time
         parts = []
@@ -762,12 +1021,11 @@ def _leveling_reduced(prior: Schedule, current: Schedule, *, per_day: int) -> li
                 f"{_wd_text(was.leveling_delay_minutes, 1440)} → "
                 f"{_wd_text(cur.leveling_delay_minutes, 1440)} elapsed days"
             )
-        now_booked = {a.resource_id: a.leveling_delay_minutes for a in cur.resource_assignments}
-        cut = sum(
-            a.leveling_delay_minutes - now_booked[a.resource_id]
-            for a in was.resource_assignments
-            if a.leveling_delay_minutes > now_booked.get(a.resource_id, a.leveling_delay_minutes)
-        )
+        booked: tuple[dict[int, int], dict[int, int]] = ({}, {})
+        for held, task in zip(booked, (was, cur), strict=True):
+            for a in task.resource_assignments:  # a crew can be booked twice on one activity
+                held[a.resource_id] = held.get(a.resource_id, 0) + a.leveling_delay_minutes
+        cut = sum(max(delay - booked[1].get(rid, delay), 0) for rid, delay in booked[0].items())
         if cut:
             parts.append(f"{_wd_text(cut, per_day)} wd less on its bookings")
         if parts:
@@ -776,14 +1034,16 @@ def _leveling_reduced(prior: Schedule, current: Schedule, *, per_day: int) -> li
     if not told:
         return []
     more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    rows_txt = "activity had" if len(told) == 1 else "activities had"
     return [
         Finding(
             category=Category.CONCERN,
             severity=Severity.LOW,
             metric_id="MANIP_LEVELING_REDUCED",
-            title=f"{len(told)} incomplete activities had their leveling delay reduced",
-            detail="A leveling delay holds an activity back without logic; taking it out moves the "
-            f"activity earlier. {'; '.join(told[:6])}{more}.",
+            title=f"{len(told)} incomplete {rows_txt} their leveling delay reduced",
+            detail="A leveling delay holds an activity back without logic, so with less of it the "
+            "activity can start earlier than its links, dates and duration explain. "
+            f"{'; '.join(told[:6])}{more}.",
             course_of_action="Confirm that the schedule was leveled again and that the crews are "
             "free on the earlier dates, not that the delay was cleared to hold a finish.",
             citations=tuple(citations),
@@ -807,7 +1067,7 @@ def _budget_changes(
     for td in diff.changed_tasks:
         was = prior_by_id[td.unique_id].budgeted_cost
         now = cur_by_id[td.unique_id].budgeted_cost
-        if was == now or not was or not now:
+        if not was or not now or round(was, 2) == round(now, 2):  # as printed, to the cent
             continue
         totals = [totals[0] + was, totals[1] + now]
         citations.append(_cite(current_file, cur_by_id[td.unique_id]))
@@ -815,12 +1075,13 @@ def _budget_changes(
     if not told:
         return []
     more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    rows_txt = "activity had" if len(told) == 1 else "activities had"
     return [
         Finding(
             category=Category.CONCERN,
             severity=Severity.MEDIUM,
             metric_id="MANIP_BUDGET_CHANGE",
-            title=f"{len(told)} activities had their budget (baseline cost) changed",
+            title=f"{len(told)} {rows_txt} their budget (baseline cost) changed",
             detail=f"Together {totals[0]:,.2f} → {totals[1]:,.2f}. Earned value is measured "
             f"against the budget, so SPI, CPI and TCPI move with it. {'; '.join(told[:6])}{more}.",
             course_of_action="Confirm that each change follows an authorized re-baseline or budget "
@@ -1136,18 +1397,20 @@ class AssignmentChange:
     total_work_changed: bool = False
 
 
+def _resource_names(schedule: Schedule) -> dict[int, str]:
+    return {r.unique_id: r.name.strip() for r in schedule.resources}
+
+
 def _assignment_map(
-    schedule: Schedule, renamed: dict[int, str] | None = None
+    schedule: Schedule, who: Mapping[int, str]
 ) -> dict[tuple[int, str], tuple[int, int | None]]:
-    """(task_uid, resource display name) → (total work, remaining work), leaf tasks only.
-    ``renamed`` gives the name a resource goes by now, for the ones that had another."""
-    name_by_id = {r.unique_id: r.name.strip() for r in schedule.resources} | (renamed or {})
+    """(task_uid, who is booked) → (total work, remaining work), leaf tasks only."""
     out: dict[tuple[int, str], tuple[int, int | None]] = {}
     for t in schedule.tasks:
         if t.is_summary:  # rollups (incl. the project summary) — Fuse excludes them too
             continue
         for a in t.resource_assignments:
-            key = (t.unique_id, name_by_id.get(a.resource_id, f"UID {a.resource_id}"))
+            key = (t.unique_id, who.get(a.resource_id, f"UID {a.resource_id}"))
             prev_work, prev_rem = out.get(key, (0, None))
             rem = a.remaining_work_minutes
             merged_rem = prev_rem if rem is None else (rem if prev_rem is None else prev_rem + rem)
@@ -1155,28 +1418,10 @@ def _assignment_map(
     return out
 
 
-def assignment_change_rows(prior: Schedule, current: Schedule) -> tuple[AssignmentChange, ...]:
-    """Per-(task, resource) booking changes prior → current — the Fuse-parity tracker.
-
-    A row exists when the assignment appeared/disappeared or its REMAINING work changed —
-    verified row-exact vs the Fuse Forensic Analysis 'Resources' sheets on the operator's
-    Hard_File_updated series (32 and 17 rows), which follow exactly this rule (Fuse likewise
-    excludes the project summary's budget-resource rows). ``total_work_changed`` separates
-    plan edits (re-booked effort / membership) from pure statusing (remaining work burned
-    down by progress)."""
-    # A resource is its UniqueID: under another name it is the same crew on the same bookings, not
-    # one crew taken off and another put on (ADR-0596). A name that BOTH files know keeps to its
-    # own resource: there the ids were dealt out anew, and the name is what ties the two.
-    now, then = ({r.unique_id: r.name.strip() for r in s.resources} for s in (current, prior))
-    renamed = {
-        uid: now[uid]
-        for uid, name in then.items()
-        if uid in now
-        and now[uid] != name
-        and name not in now.values()
-        and now[uid] not in then.values()
-    }
-    pa, ca = _assignment_map(prior, renamed), _assignment_map(current)
+def _booking_rows(
+    prior: Schedule, current: Schedule, was: Mapping[int, str], now: Mapping[int, str]
+) -> list[AssignmentChange]:
+    pa, ca = _assignment_map(prior, was), _assignment_map(current, now)
     rows: list[AssignmentChange] = []
     for key in sorted(set(pa) | set(ca), key=lambda k: (k[0], k[1])):
         before = pa.get(key)
@@ -1203,7 +1448,65 @@ def assignment_change_rows(prior: Schedule, current: Schedule) -> tuple[Assignme
                     total_work_changed=before[0] != after[0],
                 )
             )
-    return tuple(rows)
+    return rows
+
+
+def _bookings_compared(
+    prior: Schedule, current: Schedule
+) -> tuple[tuple[AssignmentChange, ...], dict[int, tuple[str, str]]]:
+    """The booking changes, and the resources that only changed their name: id → (was, is).
+
+    What says that a booking is still the same crew's, the name or the resource's UniqueID?
+    Fuse matches by name, and a file whose ids were dealt out anew can be matched no other way. But
+    a crew that is renamed keeps its id, and by name it reads as one crew taken off and another put
+    on. So both readings are made, and the one that leaves fewer bookings changed is taken, the
+    name's where they agree (ADR-0596)."""
+    was, now = _resource_names(prior), _resource_names(current)
+    by_name = _booking_rows(prior, current, was, now)
+    label = {uid: f"{(was | now)[uid]}\0{uid}" for uid in was | now}
+    by_id = _booking_rows(prior, current, label, label)
+    if len(by_id) >= len(by_name):
+        return tuple(by_name), {}
+    booked = {a.resource_id for t in current.tasks for a in t.resource_assignments}
+    renamed = {
+        uid: (was[uid], now[uid])
+        for uid in sorted(set(was) & set(now) & booked)
+        if was[uid].casefold() != now[uid].casefold()
+    }
+    return tuple(replace(r, resource=r.resource.split("\0")[0]) for r in by_id), renamed
+
+
+def assignment_change_rows(prior: Schedule, current: Schedule) -> tuple[AssignmentChange, ...]:
+    """Per-(task, resource) booking changes prior → current — the Fuse-parity tracker.
+
+    A row exists when the assignment appeared/disappeared or its REMAINING work changed —
+    verified row-exact vs the Fuse Forensic Analysis 'Resources' sheets on the operator's
+    Hard_File_updated series (32 and 17 rows), which follow exactly this rule (Fuse likewise
+    excludes the project summary's budget-resource rows). ``total_work_changed`` separates
+    plan edits (re-booked effort / membership) from pure statusing (remaining work burned
+    down by progress). A resource that was only renamed changed no booking (ADR-0596)."""
+    return _bookings_compared(prior, current)[0]
+
+
+def _renamed_resources(
+    current: Schedule, renamed: dict[int, tuple[str, str]]
+) -> tuple[str, tuple[Citation, ...]]:
+    """The renames in words, and the activities the renamed resources are booked on."""
+    told: list[str] = []
+    seen: dict[int, Citation] = {}
+    for uid, (was, now) in renamed.items():
+        on = [
+            t
+            for t in current.tasks
+            if not t.is_summary and any(a.resource_id == uid for a in t.resource_assignments)
+        ]
+        told.append(
+            f"resource {uid} '{was}' is called '{now}' now, on {len(on)} "
+            f"activit{'y' if len(on) == 1 else 'ies'}"
+        )
+        seen.update({t.unique_id: _cite(current.source_file, t) for t in on})
+    more = f"; +{len(told) - 6} more" if len(told) > 6 else ""
+    return "; ".join(told[:6]) + more, tuple(seen.values())
 
 
 def _resource_assignment_edits(
@@ -1214,10 +1517,24 @@ def _resource_assignment_edits(
     Fires on membership changes (a resource added to / removed from a task) and on bookings
     whose TOTAL work moved — the plan edits. Rows whose remaining work simply burned down
     with progress are statusing, disclosed in the detail but never flagged as manipulation."""
-    rows = assignment_change_rows(prior, current)
-    if not rows:
-        return []
+    rows, renamed = _bookings_compared(prior, current)
     plan_rows = [r for r in rows if r.kind in ("added", "removed") or r.total_work_changed]
+    names, on_them = _renamed_resources(current, renamed)
+    if not plan_rows and on_them:
+        # a name typed over is also how one crew is put in another's place: said, not accused
+        count = len(renamed)
+        return [
+            Finding(
+                category=Category.CONCERN,
+                severity=Severity.LOW,
+                metric_id="MANIP_RESOURCE_CHANGE",
+                title=f"{count} resource{'s' if count != 1 else ''} renamed, bookings unchanged",
+                detail=f"No booking was edited: {names}.",
+                course_of_action="Confirm that it is the same crew under another name, and not "
+                "another crew typed over it.",
+                citations=on_them,
+            )
+        ]
     if not plan_rows:
         return []
     # MAN-03 (ADR-0467): a remaining-work row with NO figure on one side is a column that
@@ -1267,6 +1584,8 @@ def _resource_assignment_edits(
             f" ({figure_moved} booking(s) gained or lost a remaining-work figure between the two "
             "exports — a column change, not a work change.)"
         )
+    if names:
+        detail += f" (Renamed, which is no edit of a booking: {names}.)"
     return [
         Finding(
             category=Category.CONCERN,
