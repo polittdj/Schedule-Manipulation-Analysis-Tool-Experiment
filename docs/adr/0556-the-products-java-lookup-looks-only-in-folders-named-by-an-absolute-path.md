@@ -168,7 +168,8 @@ cannot pass while blind (on `676ee840` it exits 1, REGRESSION on all 20 POSIX ne
 - **Mutation, by name, on Windows:** the answer rule removed - P0 and PH REGRESSION, and
   `test_on_windows_an_answer_from_the_working_folder_is_never_used` red; the gate on `/` removed - D1 REGRESSION, and
   `test_on_windows_the_posix_scans_start_nowhere` red (it found the driveless `\Users\…\bin\java`).
-- **The operator's own machine:** not run yet - the census's safe mode (empty files in temp folders, every start intercepted) and this module, by PowerShell; to be recorded here.
+- **The operator's own machine:** not run. On 2026-12-27 the operator ruled that the `windows-latest` results above are
+  enough to land this (asked whether to run it on their own PC first: "yes. go ahead and merge 750").
 
 ## UNVERIFIED
 

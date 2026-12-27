@@ -4,8 +4,8 @@
 # on POSIX; on Windows three of its claims were read in the standard library's source and never
 # run: the PATH lookup looks in the working folder first (and the product refuses an answer that
 # is not absolute), "/" is the root of the working folder's drive, and the seven install folders
-# are absolute there. The operator ran the census on their own Windows machine once; this job keeps
-# the answer from going stale. It is path-filtered (operator's ruling, 2026-12-04): it runs when the
+# are absolute there. This job runs them on GitHub's Windows machines and keeps the answer from
+# going stale (it was not run on the operator's own PC; their ruling of 2026-12-27, ADR-0556). It is path-filtered (operator's ruling, 2026-12-04): it runs when the
 # lookup, its tests, the census or this file change.
 #
 # The census (tools/java_lookup_census.py) proves its own teeth on every run: each case runs once
