@@ -252,8 +252,9 @@ def _broken_down_tasks(
             finish - start == held(t, current_cpm)
             for t, (start, finish) in zip(active, spans, strict=True)
         )
-        # durations are typed to a tenth of a day or shown to a hundredth: 3 x 3.33 are 10
-        rounding = len(active) * per_day // 20
+        # durations are typed to a tenth of a day or shown to a hundredth: 3 x 3.33 are 10. Half a
+        # day is no rounding any more, however many the children are
+        rounding = min(len(active) * per_day // 20, per_day // 2)
         if together - brought < before - rounding:
             shorter.append(uid)
             if uid in prior_critical and not any(
