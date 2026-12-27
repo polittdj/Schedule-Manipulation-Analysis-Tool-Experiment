@@ -89,7 +89,7 @@ def detect_manipulation(
     findings.extend(_deleted_tasks(diff, prior_by_id, prior_critical, prior.source_file))
     findings.extend(
         _broken_down_tasks(
-            diff, prior_by_id, current, cpm_prior, cpm_current, prior_critical, per_day=per_day
+            diff, prior, current, cpm_prior, cpm_current, prior_critical, per_day=per_day
         )
     )
     findings.extend(_deactivated_tasks(diff, cur_by_id, prior_critical, current.source_file))
@@ -194,7 +194,7 @@ def _time_covered(spans: list[tuple[int, int]]) -> int:
 
 def _broken_down_tasks(
     diff: VersionDiff,
-    prior_by_id: dict[int, Task],
+    prior: Schedule,
     current: Schedule,
     prior_cpm: CPMResult,
     current_cpm: CPMResult,
@@ -217,6 +217,8 @@ def _broken_down_tasks(
     if not diff.became_summary:
         return []
 
+    prior_by_id = prior.tasks_by_id
+
     def held(task: Task, cpm: CPMResult) -> int:
         """Its duration; for an elapsed one the working time it occupies, to compare like units."""
         timing = cpm.timings.get(task.unique_id)
@@ -227,6 +229,7 @@ def _broken_down_tasks(
         return timing.early_finish - timing.early_start
 
     children = _leaves_below(current, diff.became_summary)
+    linked = {uid for r in prior.relationships for uid in (r.predecessor_id, r.successor_id)}
     timings = current_cpm.timings
     told: list[str] = []
     shorter: list[int] = []
@@ -256,7 +259,10 @@ def _broken_down_tasks(
             + (f" ({idle} inactive)" if idle else "")
         )
         done = task.is_complete or (active and all(t.is_complete for t in active))
-        if done or not task.is_active:
+        # a row without a link, a crew or a place on the critical path was a heading typed before
+        # its tasks: the day that MS Project gives such a row was never work
+        heading = not (uid in linked or task.resource_assignments or uid in prior_critical)
+        if done or heading or not task.is_active:
             continue
         spans = [
             (timings[t.unique_id].early_start, timings[t.unique_id].early_finish)

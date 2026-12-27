@@ -13,6 +13,7 @@ from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.engine.diff import diff_versions
 from schedule_forensics.engine.manipulation import detect_manipulation, trend_across_versions
 from schedule_forensics.engine.recommendations import Finding, Severity
+from schedule_forensics.model.assignment import Assignment
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.schedule import Schedule
@@ -619,6 +620,33 @@ def test_work_that_a_child_brought_along_is_not_the_parents() -> None:
     # the twin: Roof grew by the ten days of Pour
     grown = _with(current, u3={"wbs": "2.1", "duration_minutes": 40 * DAY})
     assert _broken_down(prior, grown).severity is Severity.LOW
+
+
+def test_a_heading_typed_before_its_tasks_was_no_work() -> None:
+    """A one-day row "Phase 1" without a link or a crew; then the activities are put under it."""
+    base = _dig_pour_roof()
+    heading = Task(unique_id=9, name="Phase 1", duration_minutes=DAY, wbs="9")
+    prior = base.model_copy(update={"tasks": (heading, *base.tasks)})
+    under = {f"u{n}": {"wbs": f"9.{n}"} for n in (1, 2, 3)}
+    current = _with(prior, u9={"is_summary": True}, **under)
+    finding = _broken_down(prior, current)
+    assert finding.severity is Severity.LOW and "less working time" not in finding.detail
+    # the same row with a crew on it was work
+    crew = {"resource_assignments": (Assignment(resource_id=1, work_minutes=DAY),)}
+    booked = _broken_down(_with(prior, u9=crew), current)
+    assert booked.severity is Severity.MEDIUM
+
+
+def test_a_child_that_grew_carries_the_growth_and_one_cut_short_carries_nothing_more() -> None:
+    """Roof had 5 days. Under Pour it has 2: it brought two of its own and none of Pour's ten."""
+    prior = _dig_pour_roof()
+    current = _with(prior, u2={"is_summary": True}, u3={"wbs": "2.1", "duration_minutes": 2 * DAY})
+    finding = _broken_down(prior, current)
+    assert "holds 2 wd, 2 of them their own before" in finding.detail
+    # one that was inactive before held nothing of its own
+    idle = _with(prior, u3={"is_active": False, "duration_minutes": 10 * DAY})
+    woken = _with(idle, u2={"is_summary": True}, u3={"wbs": "2.1", "is_active": True})
+    assert _broken_down(idle, woken).severity is Severity.LOW
 
 
 @pytest.mark.parametrize(
