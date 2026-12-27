@@ -87,6 +87,8 @@ class VersionDiff:
     #: activities in prior that are SUMMARY rows in current: broken down into child activities,
     #: not deleted — the UniqueID is still in the file (ADR-0591)
     became_summary: tuple[int, ...] = ()
+    #: the way back: SUMMARY rows of prior that are activities in current
+    became_activity: tuple[int, ...] = ()
 
     def task_diff(self, unique_id: int) -> TaskDiff | None:
         return next((t for t in self.changed_tasks if t.unique_id == unique_id), None)
@@ -129,6 +131,7 @@ def diff_versions(prior: Schedule, current: Schedule) -> VersionDiff:
     added = tuple(sorted(set(cur_by_id) - prior_rows))
     deleted = tuple(sorted(set(prior_by_id) - cur_rows))
     became_summary = tuple(sorted((set(prior_by_id) & cur_rows) - set(cur_by_id)))
+    became_activity = tuple(sorted((set(cur_by_id) & prior_rows) - set(prior_by_id)))
 
     changed: list[TaskDiff] = []
     for uid in sorted(set(prior_by_id) & set(cur_by_id)):
@@ -146,4 +149,5 @@ def diff_versions(prior: Schedule, current: Schedule) -> VersionDiff:
         added_links=tuple(sorted(cur_links - {_key(r) for r in prior.relationships})),
         removed_links=tuple(sorted(prior_links - {_key(r) for r in current.relationships})),
         became_summary=became_summary,
+        became_activity=became_activity,
     )
