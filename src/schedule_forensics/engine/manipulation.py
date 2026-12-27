@@ -138,7 +138,10 @@ def _leaves_below(schedule: Schedule, uids: tuple[int, ...]) -> dict[int, list[T
 
     def path(task: Task, *, outline: bool) -> tuple[str, ...]:
         code = task.outline_number if outline else task.wbs
-        return tuple(code.split(".")) if code else ()
+        if not code:
+            return ()
+        # MS Project's own row for the whole project is outline 0, above "1", "2" and all others
+        return ("0",) if outline and code == "0" else ("0", *code.split("."))
 
     out: dict[int, list[Task]] = {}
     for uid in uids:
