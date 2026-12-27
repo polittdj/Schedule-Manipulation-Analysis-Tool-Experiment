@@ -81,27 +81,34 @@ AUDIT: tuple[Row, ...] = (
     ),
     Row(
         "DCMA02",
-        "",
-        "",
-        NOT_IN_BIBLE,
-        "DCMA standard (count of negative-lag relationships). The Bible's 'Number of Leads' "
-        "is display-only; 'Total # Predecessor Leads' = sum(numberofleads) is predecessor-only.",
+        "2. Leads",
+        "SUM(NumberOfLeads)",
+        MATCH,
+        "Acumen parity mode (ADR-0585; this row said NOT_IN_BIBLE until then). The library's "
+        "'Number of Leads' counts activities and is display-only. Pure logic counts activities.",
     ),
     Row(
         "DCMA03",
-        "",
-        "",
-        NOT_IN_BIBLE,
-        "DCMA standard (positive-lag relationships). Bible 'Number of Lags' is display-only.",
+        "3. Lags",
+        "SUM(NumberOfLags)",
+        MATCH,
+        "Acumen parity mode, over SUM(NumberOfPredecessors) of the same activities (ADR-0585; "
+        "this row said NOT_IN_BIBLE until then). Pure logic counts activities over all links.",
     ),
     Row("DCMA04_FS", "", "", NOT_IN_BIBLE, "DCMA standard (FS relationship share)."),
-    Row("DCMA04_SSFF", "", "", NOT_IN_BIBLE, "DCMA standard (SS/FF into incomplete)."),
+    Row(
+        "DCMA04_SSFF",
+        "4. SS/FF Relations",
+        "SUM(NumberofPredecessors-NumberofFSPredecessors-NumberofSFPredecessors)",
+        MATCH,
+        "Acumen parity mode, over SUM(NumberOfPredecessors) of the same activities (ADR-0585).",
+    ),
     Row(
         "DCMA04_SF",
-        "",
-        "",
-        NOT_IN_BIBLE,
-        "DCMA standard (SF relationships). Bible 'SF Relations' = SUM(NumberofSFPredecessors).",
+        "4. SF Relations",
+        "SUM(NumberofSFPredecessors)",
+        MATCH,
+        "Acumen parity mode, over SUM(NumberOfPredecessors) of the same activities (ADR-0585).",
     ),
     Row(
         "DCMA05",
@@ -180,7 +187,8 @@ AUDIT: tuple[Row, ...] = (
         "13. CPLI",
         "(ProjectRemainingDuration + ProjectMinimumTotalFloat) / ProjectRemainingDuration",
         MATCH,
-        "ProjectMinimumTotalFloat is the project total float; identical to the tool's CPLI.",
+        "ProjectMinimumTotalFloat is Fuse's Total Float field, in days of each activity's own "
+        "calendar, over the tile's filter (ADR-0585: raw minutes read -1.66 for Fuse's 0.11).",
     ),
     Row(
         "DCMA14",
