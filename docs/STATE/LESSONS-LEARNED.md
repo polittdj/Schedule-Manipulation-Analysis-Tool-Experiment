@@ -435,6 +435,10 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-27 (d) — A threshold on a ratio needs a word about the sign of its divisor
+
+* "At most 1.0" was true of −1.21. **Lesson:** for every index, ask what its verdict reads once the denominator crosses zero, not only when it is zero.
+
 ### 2026-12-27 (c) — "Put it back" means what the solver reads, not what the field is called
 
 * **A counterfactual that writes a field the solver does not read answers 0, and 0 looks like a finding.** The same mistake stood in DCMA-12 (ADR-0585), the per-change effects and the path what-if. **Lesson:** before a what-if is trusted, make it undo a pair in which nothing else changed: it has to land on the prior version exactly. That one test would have caught all three.

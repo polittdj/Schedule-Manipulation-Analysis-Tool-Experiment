@@ -1,6 +1,6 @@
-> **Next-session card (ADR-0564), written 2026-12-27 with stress item S1 (ADR-0586):** the rest of the stress test, S2 to S11, one pull request each (`docs/STATE/stress-2026-12-27/README.md`) → model
-> **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix. Then POLARIS as separate modules and the One-Pager swap, both in **plan mode first**. LODESTAR 2.11.0 stays queued:
-> `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md (ADR-0586) wins over this file.
+> **Next-session card (ADR-0564), written 2026-12-27 with stress item S2 (ADR-0587):** the rest of the stress test (S3, S4, S5, S6, S7, S8, S9, S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model
+> **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. LODESTAR 2.11.0 stays queued:
+> `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md (ADR-0587) wins over this file.
 
 # Kickoff prompt — next session (handed over 2026-09-30, after AUDIT-2026-09-23 session 8 — WP-CPM round 4: the scheduling options a file declares are never read; 5 classes confirmed, WP-CPM CLOSED on the evidence, the next lane is MET, ADR-0542)
 
@@ -866,5 +866,5 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Context (ADR-0564 decision 6): in a CLOUD session read `get_session` at the start and after long waits — used tokens against the smaller of `max_tokens` and the autocompact threshold; the token guardian's
-`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0586. Version
-1.0.330. Schema 2.17.0.
+`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0587. Version
+1.0.331. Schema 2.17.0.
