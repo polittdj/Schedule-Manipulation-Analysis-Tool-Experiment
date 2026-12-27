@@ -102,8 +102,8 @@ def test_a_limit_on_the_start_is_measured_at_the_start(
     assert (_finding(prior, current, "MANIP_CONSTRAINT_ADDED") is not None) is told
 
 
-@pytest.mark.parametrize(("hour", "told"), [(4, False), (0, False)])
-def test_a_crew_on_longer_hours_has_room_on_those_hours(hour: int, told: bool) -> None:
+@pytest.mark.parametrize("hour", [0, 4])
+def test_a_crew_on_longer_hours_has_room_on_those_hours(hour: int) -> None:
     """Done on Tuesday at 08:00 round the clock, held to Wednesday 00:00 or 04:00: the same moment
     on the project's day shift, and most of a day for this crew."""
     clock = {"calendars": (_ROUND_THE_CLOCK,)}
@@ -114,7 +114,7 @@ def test_a_crew_on_longer_hours_has_room_on_those_hours(hour: int, told: bool) -
         base.model_copy(update=held | {"constraint_date": dt.datetime(2025, 1, 8, hour, 0)}),
         **clock,
     )
-    assert (_finding(prior, current, "MANIP_CONSTRAINT_ADDED") is not None) is told
+    assert _finding(prior, current, "MANIP_CONSTRAINT_ADDED") is None
     exact = base.model_copy(update=held | {"constraint_date": dt.datetime(2025, 1, 7, 8, 0)})
     assert _finding(prior, _schedule(exact, **clock), "MANIP_CONSTRAINT_ADDED") is not None
 
