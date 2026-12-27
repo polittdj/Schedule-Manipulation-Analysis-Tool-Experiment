@@ -435,6 +435,17 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-27 — A sentence about a file is a claim about the file: open the file; and a program that is only named python
+
+* **The page said "left off the PowerPoint and the Excel export"; nobody had opened one.** The sentence was written for the slide and pinned word for word by nine tests, each of which compared it with itself. **Lesson:** a sentence about a file is tested against the file. The new tests unpack every format and look for the names.
+* **Correcting one word of a sentence means testing every word of it.** The kickoff named the marking in the Restore box. Run through its own doors, the data date in the same sentence was untrue too.
+* **A list of formats in a sentence goes stale by itself.** The first draft said "PowerPoint, PDF or Excel". Polaris² has no PDF and writes Word. "An exported file" is true of all, and of the next one.
+* **The obvious probe would have broken a working computer.** `python -c …` in a batch file never comes back when `python` is itself a `.bat` (pyenv). It was found by listing the kinds of computer first, eight of them, and running the file on each.
+* **An imitation of Windows must be asked what it does differently before it is believed.** The container's Wine runs `b` in `a && b` whatever `a` said, and loses the end code of `call`. It passed good files and failed bad ones for its own reasons. CI's Windows machine turned out to carry the real Store stand-in: that is the witness.
+* **When words were meant to change, do not allow the cell: put the old words back and compare everything.** An allowed cell hides whatever else moved in it.
+* **Every file that was red first is run again after the fix, from the same list.** Three modules were edited or touched by the change and two were not run again; the lead had said that the touched tests were green. CI found 11 reds: two pins that were wrong in themselves, and the fingerprint of the controls' text in two modules. **Lesson:** keep the list of
+  modules that the red run used and run that list; and search the tests for fingerprints of a page before its words change. The fingerprints were not typed anew: the new words are taken back by name, so the old ones still prove that nothing else moved.
+
 ### 2026-12-26 — A picture of two swimlanes hid what ten showed; drive the zip through the operator's own list; "nothing moves" held only for the lists that were run
 
 * **The operator saw at once what the lead's pictures missed.** The finished tone was chosen per swimlane colour: lighter in Orange, Gold and Teal, darker in the other seven, so the number was black in some lanes and white in others. The lead had judged pictures of the % complete and

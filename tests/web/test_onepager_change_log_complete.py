@@ -220,9 +220,11 @@ def test_under_a_date_window_the_page_lists_every_change(client: TestClient) -> 
 
 #: How the Date window notice ends on Compare, on both programs: it used to end "▦ DATA and the
 #: Excel list:" — and LODESTAR's DATA drawer and the workbook now hold the whole change log.
+#: RE-PINNED (lead note R-A197-1, LAW 1; LODESTAR 2.10.1, ADR-0584): it said that they are left off
+#: "the PowerPoint" and "the Excel list" too, and every exported file holds them.
 WINDOW_KEEPS = (
-    "3 wholly outside it are left off the slide, the PowerPoint, the compared rows of ▦ DATA "
-    "and the Excel list — the change log keeps every one that changed:"
+    "3 wholly outside it are left off the slide and the compared rows of ▦ DATA — the change log "
+    "keeps every one that changed. An exported file still holds them, with their names and dates:"
 )
 
 
@@ -254,8 +256,9 @@ def test_a_window_that_holds_no_item_still_shows_the_whole_change_log(client: Te
     _the_sheet_log_is_whole(_sheets(client))  # and the button it carries exports the same
 
 
-def test_the_timeline_window_notice_is_the_sentence_it_was(client: TestClient) -> None:
-    """CONTROL (green before and after): a Timeline has no change log to keep anything."""
+def test_the_timeline_window_notice_names_no_change_log(client: TestClient) -> None:
+    """A Timeline has no change log to keep anything. RE-PINNED with :data:`WINDOW_KEEPS` (was
+    ``test_the_timeline_window_notice_is_the_sentence_it_was``)."""
     r = client.post(
         "/onepager/upload",
         files={"file": ("l.xlsx", twin_xlsx(CURRENT, omit_blank=True), "application/octet-stream")},
@@ -269,7 +272,7 @@ def test_the_timeline_window_notice_is_the_sentence_it_was(client: TestClient) -
     )
     assert r.status_code == 303
     said = _text(client.get("/onepager").text)
-    assert "left off the slide, the PowerPoint, ▦ DATA and the Excel list:" in said
+    assert "left off the slide and ▦ DATA. An exported file still holds them, with their" in said
     assert "change log keeps" not in said
 
 

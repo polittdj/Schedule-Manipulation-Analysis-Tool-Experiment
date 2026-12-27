@@ -2173,6 +2173,20 @@ def test_the_helper_gives_each_kind_of_document_its_own_words() -> None:
 
 # --- the studio's own sentences about a schedule (sub-stage P1; B11's verifier V1 (iii), V3) ----
 
+#: The date window's note, from what the tasks are left off to its end. RE-PINNED (lead note
+#: R-A197-1, LAW 1; LODESTAR 2.10.1, ADR-0584): "the PowerPoint" and "the Excel export" / "the Excel
+#: list" stood among what they are left off, and every exported file holds them. What is a list's
+#: word in it now is "rows"; a schedule's is "tasks", on Compare. The Timeline's says neither, so it
+#: is the same of both: here it is held for a list, and ``test_lodestar_true_sentences.py`` holds it
+#: for a list and for a schedule.
+_WINDOW_TIMELINE = (
+    "left off the slide and ▦ DATA. An exported file still holds them, with their names and dates:"
+)
+_WINDOW_COMPARE = (
+    "left off the slide and the compared {} of ▦ DATA — the change log keeps every one that "
+    "changed. An exported file still holds them, with their names and dates:"
+)
+
 #: A schedule is not "a list" and holds no "rows" (the lead's ruling on B11's V3). ``id -> (what a
 #: SCHEDULE session must say, what it must not, what the same sentence says of EXCEL lists — kept
 #: byte for byte)``. Each a sentence of the studio itself; the shared reports' are not here.
@@ -2212,30 +2226,20 @@ STUDIO_SENTENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, .
         ),
     ),
     "window-notice": (
+        (_WINDOW_COMPARE.format("tasks"),),
+        ("the compared rows of ▦ DATA",),
         (
-            "left off the slide, the PowerPoint, ▦ DATA and the Excel export:",
-            "left off the slide, the PowerPoint, the compared tasks of ▦ DATA and the Excel "
-            "export — the change log keeps every one that changed:",
-        ),
-        ("▦ DATA and the Excel list", "the compared rows of ▦ DATA"),
-        (
-            "left off the slide, the PowerPoint, ▦ DATA and the Excel list:",
-            "left off the slide, the PowerPoint, the compared rows of ▦ DATA and the Excel list "
-            "— the change log keeps every one that changed:",
+            _WINDOW_TIMELINE,
+            _WINDOW_COMPARE.format("rows"),
         ),
     ),
     # a window that holds no task: both pages say it on a path of their own (P1V-2)
     "window-empty": (
+        (_WINDOW_COMPARE.format("tasks"),),
+        ("the compared rows of ▦ DATA",),
         (
-            "left off the slide, the PowerPoint, ▦ DATA and the Excel export:",
-            "left off the slide, the PowerPoint, the compared tasks of ▦ DATA and the Excel "
-            "export — the change log keeps every one that changed:",
-        ),
-        ("▦ DATA and the Excel list", "the compared rows of ▦ DATA"),
-        (
-            "left off the slide, the PowerPoint, ▦ DATA and the Excel list:",
-            "left off the slide, the PowerPoint, the compared rows of ▦ DATA and the Excel list "
-            "— the change log keeps every one that changed:",
+            _WINDOW_TIMELINE,
+            _WINDOW_COMPARE.format("rows"),
         ),
     ),
     "panel-labels": (
@@ -2445,18 +2449,12 @@ MIXED_SENTENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
     ),
     "window-notice": (
-        (
-            "left off the slide, the PowerPoint, the compared rows of ▦ DATA and the Excel list "
-            "— the change log keeps every one that changed:",
-        ),
-        ("the compared tasks of ▦ DATA and the Excel export",),
+        (_WINDOW_COMPARE.format("rows"),),
+        ("the compared tasks of ▦ DATA",),
     ),
     "window-empty": (
-        (
-            "left off the slide, the PowerPoint, the compared rows of ▦ DATA and the Excel list "
-            "— the change log keeps every one that changed:",
-        ),
-        ("the compared tasks of ▦ DATA and the Excel export",),
+        (_WINDOW_COMPARE.format("rows"),),
+        ("the compared tasks of ▦ DATA",),
     ),
 }
 
@@ -2610,7 +2608,7 @@ LIST_WORDS: dict[str, str] = {
     r"\bthe list does not fit one page\b": "left_off_note, LEFT_OFF_REASON",
     r"\brows left off\b": "left_off_subtitle; SUMMARY_COUNTS_ALL",
     r"\bmore rows? would be left off\b": "legend_chips_note",
-    r"▦ DATA and the Excel list\b": "the date window's notice (P1)",
+    r"\bthe compared rows of ▦ DATA\b": "the date window's notice (P1; R-A197-1's words)",
     r"\bList cleared\b": "the clear action (A)",
     r"\bBoth lists cleared\b": "the clear action (A)",
     r"\bCompared rows\b": "the DATA drawer's Compare caption (P2: Compared tasks)",
@@ -2860,6 +2858,9 @@ def test_an_excel_session_keeps_every_one_of_these_sentences() -> None:
     for session in ("excel crowded", "excel crowded pair"):
         old = lists.layouts[session]
         texts += [*old.notes, old.subtitle, old.legend_note, left_off_block(old)[0]]
+    # ... and the date window's word of a list, which only Compare's note says since LODESTAR 2.10.1
+    # (R-A197-1): no window of the sessions above leaves a compared row off
+    texts.append(_excel_pages("window-notice"))
     assert [p for p in LIST_WORDS if not any(re.search(p, t) for t in texts)] == []
 
 

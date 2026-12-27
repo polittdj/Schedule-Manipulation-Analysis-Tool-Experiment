@@ -143,6 +143,7 @@ from schedule_forensics.web.onepager import (
     EMPTY_SENTENCES,
     LAYOUT_OPTIONS,
     WINDOW_LEAVES_OFF,
+    WINDOW_STILL_HELD,
     linkable_items,
     linkable_lanes,
     linkable_places,
@@ -336,15 +337,12 @@ def _consume(
     return banner, links
 
 
-#: What a window leaves off besides the slide and the PowerPoint, said of SCHEDULES (a schedule
-#: is no list: what the window leaves off is its tasks, in the Excel EXPORT) — beside Polaris²'s
-#: ``onepager.WINDOW_LEAVES_OFF``, which an Excel list and a mixed pair keep byte for byte.
+#: What a window leaves off besides the slide, said of SCHEDULES (a schedule is no list: what the
+#: window leaves off is its tasks) — beside Polaris²'s ``onepager.WINDOW_LEAVES_OFF``, which an
+#: Excel list and a mixed pair keep byte for byte.
 _SCHEDULE_LEAVES_OFF = {
-    False: "▦ DATA and the Excel export:",
-    True: (
-        "the compared tasks of ▦ DATA and the Excel export — the change log keeps every one "
-        "that changed:"
-    ),
+    False: WINDOW_LEAVES_OFF[False],
+    True: "the compared tasks of ▦ DATA — the change log keeps every one that changed.",
 }
 
 
@@ -356,17 +354,19 @@ def window_head(
     log: bool = False,
     said: Words = EXCEL_WORDS,
 ) -> str:
-    """The date window, stated — how many items it shows, and that the ones left off are named.
+    """The date window, stated — how many items it shows, that the ones left off are named, and that
+    an exported file still holds them (LAW 1: ``onepager.WINDOW_STILL_HELD``).
     ``log`` (Compare): the DATA drawer's change log is not narrowed by the window, so the
     sentence does not say the items are left off ▦ DATA (``onepager.WINDOW_LEAVES_OFF``).
     ``said``: the words of the document(s) on the page — a schedule's (or a pair of them) speak
-    of tasks and the Excel export."""
+    of tasks."""
     leaves = _SCHEDULE_LEAVES_OFF if said.schedule else WINDOW_LEAVES_OFF
     return (
         f"Date window {window[0].isoformat()} to {window[1].isoformat()}: showing {shown} of "
         f"{total} item(s)"
         + (
-            f"; {omitted} wholly outside it are left off the slide, the PowerPoint, {leaves[log]}"
+            f"; {omitted} wholly outside it are left off the slide and {leaves[log]} "
+            f"{WINDOW_STILL_HELD}"
             if omitted
             else " — none lies wholly outside it."
         )
@@ -2864,7 +2864,8 @@ LIBREOFFICE_MEASURED = (
 
 def _restore_section(page: str) -> str:
     """Restore a slide — a drop zone for any file LODESTAR exported (ADR-0544): the slide,
-    its dates, its logic links and its risks come back, on the page the export came from."""
+    its dates, its logic links and its risks come back, on the page the export came from. What a
+    restore does to the marking and the data date is said as it is."""
     base = PAGES[page][0]
     form = (
         f'<form class=ls-drop id=lsDropRestore data-ls-drop=restore action="{base}/restore/upload" '
@@ -2876,8 +2877,12 @@ def _restore_section(page: str) -> str:
         f"{icon('upload', 14)}<span>Choose a file</span></label>"
         + button("Restore", variant="primary", size="sm", kind="submit", attrs=" data-ls-nojs")
         + "</div></form>"
+        # what comes back, and no more (LODESTAR 2.10.1, ADR-0584): a file may raise the marking,
+        # never lower it (R-105); an export made with no data date set holds none to bring back
         "<div class=ls-fine>The slide comes back as it was exported — its lists, title, dates, "
-        "data date, marking, logic links and risks — and lands on the page it came from. An "
+        "the data date you set, logic links and risks — and lands on the page it came from. A file "
+        "marked CUI marks both pages CUI; a file marked Unclassified leaves a page marked CUI as "
+        "it is. An "
         f"export re-saved by PowerPoint restores ({POWERPOINT_VERIFIED}). A PowerPoint re-saved by "
         "another program restores only if that program kept the record or the alt text on its "
         f"shapes ({LIBREOFFICE_MEASURED}). A PDF saved from "

@@ -8,11 +8,16 @@ hand from the twin's dates, not by the code under test.
 
 Red-first (2026-09-24): on the pristine tree the window routes were 404/405 and neither page
 carried a date input — every test here failed.
+
+2026-12-27 (LODESTAR 2.10.1, ADR-0584): the note under the slide said that the items outside the
+window are left off "the PowerPoint" and "the Excel list" too. Every file the page exports holds
+them. The last test was red on that sentence alone; what the files hold did not change.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import html
 import io
 import json
 import re
@@ -278,3 +283,67 @@ def test_an_empty_compare_window_keeps_its_controls(
     client.post("/onepager-compare/window", data=WINDOW)
     client.post("/onepager-compare/clear")
     assert state.onepager_compare_window is None
+
+
+# ── what the note says of a FILE is what the file does (LAW 1; ADR-0584) ──────────────────────
+
+#: Items outside the window on both pages, each with its date as its cell of ``TWIN_ROWS`` has it
+#: (46840 is a real Excel date, 3/28/2028).
+FAR = {
+    "Boots 2": "46840",
+    "Crewed Lander Campaign": "03/15/2028 - 07/10/2028",
+    "ECT Test": "11/4/2026 - 12/12/26",
+}
+#: ``route -> the date window's note, whole``.
+TOLD = {
+    "/onepager": "Date window 2027-01-01 to 2027-06-30: showing 9 of 16 item(s); 7 wholly outside "
+    "it are left off the slide and ▦ DATA. An exported file still holds them, with their names and "
+    "dates:",
+    "/onepager-compare": "Date window 2027-01-01 to 2027-06-30: showing 10 of 16 item(s); 6 wholly "
+    "outside it are left off the slide and the compared rows of ▦ DATA — the change log keeps "
+    "every one that changed. An exported file still holds them, with their names and dates:",
+}
+
+
+def _held(data: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        parts = [zf.read(n).decode("utf-8", "replace") for n in zf.namelist()]
+    return "\n".join(html.unescape(html.unescape(p)) for p in parts)
+
+
+@pytest.fixture
+def windowed(client: TestClient) -> TestClient:
+    _load(client)
+    _both(client)
+    for route in TOLD:
+        _window(client, f"{route}/window", **WINDOW)
+    return client
+
+
+@pytest.mark.parametrize("route", list(TOLD))
+def test_every_file_the_page_exports_holds_the_items_outside_the_window(
+    windowed: TestClient, route: str
+) -> None:
+    """The fact the note is about: CONTROL (green before and after) — the PowerPoint, the
+    workbook and the Word document, every format the page's export routes write."""
+    for fmt in ("pptx", "xlsx", "docx"):
+        got = windowed.get(f"/export/{fmt}{route}")
+        assert got.status_code == 200, (fmt, got.text[:200])
+        held = _held(got.content)
+        for name, date in FAR.items():
+            assert re.search(rf"\b{name}\b", held) and date in held, (fmt, name, date)
+    assert windowed.get(f"/export/pdf{route}").status_code == 404  # LODESTAR's alone
+
+
+@pytest.mark.parametrize("route", list(TOLD))
+def test_the_window_note_says_that_an_exported_file_still_holds_them(
+    windowed: TestClient, route: str
+) -> None:
+    said = re.findall(r"<b>(Date window \d{4}[^<]*)</b>", windowed.get(route).text)
+    assert [html.unescape(s) for s in said] == [TOLD[route]]
+    # ... and so it does when no item is left to draw
+    page = _window(windowed, f"{route}/window", start="2031-01-01", end="2031-02-01")
+    said = re.findall(r"<b>(Date window \d{4}[^<]*)</b>", page)
+    assert len(said) == 1
+    assert "showing 0 of 16 item(s); 16 wholly outside" in said[0]
+    assert html.unescape(said[0]).endswith(TOLD[route].partition("wholly outside it")[2])

@@ -1,0 +1,24 @@
+"""The manual's advice: a task with its include flag cleared (or its row deleted) is in no exported file. And real version strings: OLD's exports against NEW's."""
+import sys, io, re, zipfile, zlib, html, json
+T=sys.argv[1]; sys.path[:0]=[f"{T}/src",f"{T}/tests",f"{T}/tests/lodestar"]; sys.dont_write_bytecode=True
+from schedule_page import Server; import test_lodestar_menus as m; import copy
+def text(b):
+    if b[:2]==b"PK":
+        z=zipfile.ZipFile(io.BytesIO(b)); return "\n".join(html.unescape(html.unescape(z.read(n).decode("utf-8","replace"))) for n in z.namelist())
+    o=[]
+    for x in re.finditer(rb"stream\n",b):
+        try:o.append(zlib.decompressobj().decompress(b[x.end():]).decode("utf-8","replace"))
+        except zlib.error:pass
+    return "\n".join(o)
+cc=m.cc; F=cc.FLAG; print("flag",F)
+for clear in (False,True):
+    px,cx=cc.PRIOR_XML,cc.CURRENT_XML
+    if clear:
+        def off(x):
+            x=x if isinstance(x,str) else x.decode(); a=x.index("<Name>Design</Name>"); s=x.rfind("<Task>",0,a); e=x.index("</Task>",a); t=x[s:e]
+            i=[k.start() for k in re.finditer(r"<Value>1</Value>",t)]; assert i,t; t=t.replace("<Value>1</Value>","<Value>0</Value>"); return (x[:s]+t+x[e:]).encode()
+        px,cx=off(px),off(cx)
+    s=Server.start(); st=s.state
+    m.upload(st,"March.xml",px); m.act(st,"mapping",lane=cc.LANE,include=F)
+    for slot,x,n in (("prior",px,"March.xml"),("current",cx,"April.xml")): m.upload(st,n,x,"compare",slot=slot); m.act(st,"mapping","compare",slot=slot,lane=cc.LANE,include=F)
+    print("cleared" if clear else "flagged",{(p,f):bool(re.search(r"\bDesign\b",text(s.export(f,p)))) for p in ("timeline","compare") for f in ("pptx","pdf","xlsx")}); s.close()

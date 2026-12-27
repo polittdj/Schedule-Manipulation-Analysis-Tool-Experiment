@@ -828,6 +828,59 @@ def test_launchers_and_readme_credit_the_author_and_keep_their_line_ends() -> No
     assert "A swimlane, B name, C start, D finish, E complete" in " ".join(readme.split())
 
 
+#: What ``LODESTAR.bat`` says where no Python runs: what is wrong, and each step of what to do.
+BAT_SAYS = (
+    "LODESTAR needs Python 3.10 or newer, and found none that works on this computer.",
+    "https://www.python.org/downloads/windows/",
+    '"Windows installer (64-bit)"',
+    "Double-click LODESTAR again.",
+    "Microsoft Store",
+)
+#: A program that is only NAMED python ends with a code of its own (the Store's stand-in), or 0.
+_BAT_ASKS = 'cmd /d /c {} -E -c "raise SystemExit(10)"'
+
+
+def _unasked_starts(bat: str) -> list[str]:
+    """Every way ``bat`` reaches a line that starts the archive without that same Python having
+    just ended with the code it was asked for."""
+    lines = [ln.strip() for ln in bat.splitlines() if ln.strip() and not ln.startswith("rem ")]
+    bad = []
+    for n, line in enumerate(lines):
+        if '"%~dp0LODESTAR.pyz"' not in line:
+            continue
+        python, label = line.split(' "%~dp0', 1)[0], lines[n - 1]
+        if not label.startswith(":") or not lines[n - 2].startswith("goto :"):
+            bad.append(f"{line}: reached by falling into it")
+        jumps = [i for i, ln in enumerate(lines) if ln.endswith(f"goto {label}")]
+        if not jumps:
+            bad.append(f"{line}: never reached")
+        for i in jumps:
+            asked = lines[i - 1].removesuffix(" >nul 2>&1") == _BAT_ASKS.format(python)
+            if lines[i] != f"if %errorlevel%==10 goto {label}" or not asked:
+                bad.append(f"{line}: reached by {lines[i]}")
+    return bad
+
+
+def test_the_windows_starter_asks_a_python_to_run_before_it_starts_lodestar() -> None:
+    """Until 2.10.0 a file NAMED python was enough: Windows ships one that starts no Python and only
+    names the Microsoft Store (LODESTAR 2.10.1, ADR-0584). ``test_lodestar_py310.py`` runs the file
+    under the real ``cmd.exe`` on CI."""
+    bat = (SHIPPED / "LODESTAR.bat").read_text(encoding="ascii")
+    assert bat.count('"%~dp0LODESTAR.pyz"') == 2
+    assert _unasked_starts(bat) == []
+    said = " ".join(ln.removeprefix("echo").strip() for ln in bat.splitlines() if "echo" in ln)
+    assert [w for w in BAT_SAYS if w not in said] == []
+    assert max(len(ln) for ln in bat.splitlines() if ln.startswith("echo")) <= 100
+    # the check has teeth: asked nothing, asked another, or not judged by the answer
+    for old, new in (
+        ("if %errorlevel%==10 goto :withpython", "goto :withpython"),
+        ("cmd /d /c python -E -c", "cmd /d /c py -E -c"),
+        ("cmd /d /c python -E -c", "cmd /d /c python -c"),
+        ("if %errorlevel%==10 goto :withpy\n", "if not errorlevel 1 goto :withpy\n"),
+    ):
+        assert old in bat and _unasked_starts(bat.replace(old, new)) != [], new
+
+
 #: What each POSIX launcher tells a recipient with no Python, and how it is started again
 #: (DOC-LS-08: Linux runs ``sh lodestar.sh`` — README — and is never told to double-click).
 _NO_PYTHON = {

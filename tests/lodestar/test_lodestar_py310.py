@@ -46,6 +46,10 @@ record or a string that never ends — a restore from a PowerPoint's record and 
 PDF attachment, a studio call (R-110 D1 / D2, ATTACK-R A-1: before, 3.10 answered "not JSON" or
 HTTP 500 where 3.13 restored).
 
+Since LODESTAR 2.10.1 (ADR-0584) ``LODESTAR.bat`` is run too, by the real ``cmd.exe`` of CI's
+windows-latest job, with a real Python and with programs that are only named python: it took the
+Microsoft Store's stand-in for a Python, and never said what to do.
+
 Out of a Linux 3.10's reach — UNVERIFIED: names only Windows or macOS has (``winreg``,
 ``subprocess.CREATE_NO_WINDOW``, absent on every Linux Python, so neither side of the comparison
 can judge them); and behaviour on the paths none of these runs takes, which are judged here by
@@ -292,6 +296,111 @@ def test_a_second_bind_on_a_running_lodestars_port_is_refused(py310: str, tmp_pa
             proc.wait(timeout=30)
         finally:
             pyz._stop(proc)
+
+
+#: A program that is named ``python.exe`` or ``py.exe`` and is none. What it plays is in a variable,
+#: ``LS_FAKE_PYTHON`` / ``LS_FAKE_PY``: ``store`` (the stand-in Windows ships: its sentence, and an
+#: end code that is not 0), ``none`` (the launcher ``py`` where no Python is left), or the path of a
+#: real Python, which then runs. Compiled on the spot: no program is kept in the repository.
+_FAKE = r"""using System; using System.Diagnostics; using System.IO; using System.Text;
+public static class Fake {
+  public static int Main(string[] a) {
+    string me = Path.GetFileNameWithoutExtension(Environment.GetCommandLineArgs()[0]);
+    string role = Environment.GetEnvironmentVariable("LS_FAKE_" + me.ToUpperInvariant());
+    if (role == "store") {
+      Console.Error.WriteLine("Python was not found; run without arguments to install from the "
+        + "Microsoft Store (" + String.Join(" ", a) + ")");
+      return 9009;
+    }
+    if (role == "none") { Console.Error.WriteLine("No suitable Python runtime found"); return 103; }
+    StringBuilder line = new StringBuilder();
+    foreach (string x in a) if (x != "-3") line.Append("\"" + x + "\" ");
+    ProcessStartInfo go = new ProcessStartInfo(role, line.ToString());
+    go.UseShellExecute = false;
+    using (Process p = Process.Start(go)) { p.WaitForExit(); return p.ExitCode; }
+  }
+}
+"""
+
+
+def _fakes(tmp_path: Path, system: Path) -> tuple[Path, Path]:
+    """``(the folder of a python.exe, of a py.exe)`` that are :data:`_FAKE`."""
+    source = tmp_path / "fake.cs"
+    source.write_text(_FAKE, encoding="utf-8")
+    python, py = tmp_path / "python" / "python.exe", tmp_path / "py" / "py.exe"
+    for exe in (python, py):
+        exe.parent.mkdir()
+    # Windows PowerShell's own modules, not those a PowerShell 7 parent names
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    got = subprocess.run(
+        [str(system / "WindowsPowerShell" / "v1.0" / "powershell.exe"), "-NoProfile",
+         "-NonInteractive", "-Command",
+         f"Add-Type -TypeDefinition (Get-Content -Raw '{source}') -OutputAssembly '{python}' "
+         "-OutputType ConsoleApplication"],
+        env=env, capture_output=True, text=True, timeout=120, check=False,
+    )  # fmt: skip
+    assert python.is_file(), (got.stdout, got.stderr)
+    shutil.copy(python, py)
+    return python.parent, py.parent
+
+
+def test_lodestar_bat_starts_only_a_python_that_runs(py310: str, tmp_path: Path) -> None:
+    """The shipped ``LODESTAR.bat`` under the real ``cmd.exe``, on every kind of computer: it starts
+    LODESTAR wherever a Python runs, and says what to do where none does — never "start" the
+    Microsoft Store's stand-in. No skip: elsewhere the file is only read, by
+    ``test_lodestar_pyz.py`` (the platform is a branch, as above)."""
+    from schedule_forensics.web.lodestar_shell import VERSION
+
+    if os.name != "nt":
+        return
+    system = Path(os.environ["SYSTEMROOT"]) / "System32"
+    python, py = _fakes(tmp_path, system)
+    real = Path(py310).parent
+    shim = tmp_path / "shim"  # pyenv's python is a .bat file
+    shim.mkdir()
+    (shim / "python.bat").write_bytes(f'@echo off\r\n"{py310}" %*\r\n'.encode())
+    home = tmp_path / "a folder with spaces"
+    home.mkdir()
+    for name in ("LODESTAR.bat", "LODESTAR.pyz"):
+        shutil.copy(pyz.SHIPPED / name, home / name)
+    starts = {
+        "a good python": ([real], "", ""),
+        "a good py": ([py], "", py310),
+        "the stand-in first, and a good py": ([python, py], "store", py310),
+        "a py without a Python, and a good python": ([py, real], "", "none"),
+        "a python that is a .bat file": ([shim], "", ""),
+        "a good python, and PYTHONINSPECT set": ([real], "", ""),
+    }
+    refused = {
+        "nothing at all": ([], "", ""),
+        "the stand-in": ([python], "store", ""),
+        "a py without a Python, and the stand-in": ([py, python], "store", "none"),
+    }
+    own = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps"
+    if os.path.lexists(own / "python.exe"):  # this computer's real stand-in, where it has one
+        refused["Windows's own stand-in"] = ([own], "", "")
+    wrong = {}
+    for case, (folders, as_python, as_py) in {**starts, **refused}.items():
+        env = {
+            **os.environ,
+            "PATH": os.pathsep.join(map(str, [*folders, system])),
+            "LS_FAKE_PYTHON": as_python,
+            "LS_FAKE_PY": as_py,
+        }
+        if "PYTHONINSPECT" in case:  # a Python so set does not end when it is told to
+            env["PYTHONINSPECT"] = "1"
+        got = subprocess.run(
+            [str(system / "cmd.exe"), "/d", "/c", str(home / "LODESTAR.bat"), "--version"],
+            env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
+            check=False,
+        )  # fmt: skip
+        said = got.stdout + got.stderr
+        started = f"LODESTAR {VERSION}" in said
+        told = all(w in said for w in pyz.BAT_SAYS)
+        handed_over = "run without arguments" in said  # the stand-in was given LODESTAR to run
+        if (started, told, handed_over) != (case in starts, case in refused, False):
+            wrong[case] = (got.returncode, said)
+    assert wrong == {}
 
 
 # ── twins: each check, broken one way, red by name ────────────────────────────────────────────

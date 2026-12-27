@@ -1374,6 +1374,23 @@ def without_percent_words(text: str) -> str:
     return text
 
 
+#: What 2.10.1 says in the Restore box, taken back by name (new, old; lead note R-A197-2, ADR-0584):
+#: the box promised a data date and a marking that do not always come back.
+RESTORE_WORDS = (
+    "the data date you set, logic links and risks — and lands on the page it came from. A file "
+    "marked CUI marks both pages CUI; a file marked Unclassified leaves a page marked CUI as it "
+    "is. An export",
+    "data date, marking, logic links and risks — and lands on the page it came from. An export",
+)
+
+
+def without_restore_words(bar: str) -> str:
+    """The menu bar with :data:`RESTORE_WORDS` taken back: they stand in it once."""
+    new, old = RESTORE_WORDS
+    assert bar.count(new) == 1 and old not in bar
+    return bar.replace(new, old)
+
+
 def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     """The studio state split by item 12's move (class PAGE RE-HOMED): its REST — every key, and
     the MAIN region with item 12's one word taken back by name — and its CONTROLS, the side panel
@@ -1382,7 +1399,8 @@ def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]
     section taken off by name, ``_without_add_control``: those three now live in the bar.) The
     bar is read with LODESTAR 2.8.1's named moves undone (:func:`without_push`,
     :func:`without_grounds`), and 2.10's (:func:`without_timescale`, :func:`without_percent`), whose
-    words of the % complete are taken back too (lead note: :func:`without_percent_words`)."""
+    words of the % complete are taken back too (lead note: :func:`without_percent_words`), and
+    2.10.1's of the Restore box (:func:`without_restore_words`)."""
     out = dict(state)
     regions = out.pop("regions")
     new, old = ITEM12_MAIN
@@ -1394,7 +1412,7 @@ def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]
     ]
     rest = {**out, "regions": {"main": main.replace(new, old)}}
     bar = without_timescale(without_push(str(regions["bar"]), str(state["page"])))
-    bar = without_percent(bar)
+    bar = without_restore_words(without_percent(bar))
     return rest, {"rail": str(regions["rail"]), "bar": without_grounds(bar)}
 
 

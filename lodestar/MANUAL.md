@@ -1,4 +1,4 @@
-# LODESTAR 2.10.0: User Manual
+# LODESTAR 2.10.1: User Manual
 
 ## 1. What LODESTAR is
 
@@ -133,7 +133,7 @@ Once you have set a date, a button appears at the right of the slider: **File's 
 
 **Format ▸ Date window…** shows only a part of the time: fill in **From** and **To** and press **Apply dates**. A task that lies wholly outside the window is not drawn, and it is left out of the DATA table and of the list in the Excel export. The page names each one, and so does the Excel sheet *Notes*. On Compare the change log keeps every task that changed. A bar that crosses the edge is cut there, but keeps its true dates. **Show all dates**, in the same box, ends it. The Timeline and the Compare each keep their own window.
 
-> **Left off is not removed.** The exported files still hold the tasks outside the window, with their names and dates: the Excel file on the open sheets whose names end in "(restore)", the PowerPoint and the PDF in a record inside the file. The note on the page says that these tasks are left off the PowerPoint and the Excel export. It means the slide and the list, not the file. To keep a task from the person you send the file to, delete its row or clear its include flag, load the file again, and export.
+> **Left off is not removed.** The exported files still hold the tasks outside the window, with their names and dates: the Excel file on the open sheets whose names end in "(restore)", the PowerPoint and the PDF in a record inside the file. The note on the page says so too. To keep a task from the person you send the file to, delete its row or clear its include flag, load the file again, and export.
 
 ## 8. The timeline rows and fiscal years
 
@@ -280,7 +280,7 @@ The PowerPoint and the PDF are named after the slide's title. All of them look l
 
 **Printing** marks every page in Microsoft Edge and Google Chrome. Another browser prints one page that says it cannot. Do not use "Selection only" in the print box. To send a slide to somebody, use **Export PDF** instead of printing to a PDF: only an export can be restored.
 
-**What travels in a file.** Every export also carries what the slide was made from, so that it can be restored: the items, their Unique IDs, the dates, the percents, the links and the risks. It holds only the tasks that you selected, not the rest of the schedule. You do not see it on the slide, but anyone can open it: in the Excel file it is on open sheets whose names end in "(restore)", in the PowerPoint in the alt text of the shapes and in a hidden part of the file, in the PDF in an attached file. That goes too for what you have hidden and for tasks outside the date window. Think of this before you send a file outside.
+**What travels in a file.** Every export also carries what the slide was made from, so that it can be restored: the items, their Unique IDs, the dates, the percents, the links and the risks. It holds only the tasks that you selected, not the rest of the schedule. You do not see it on the slide, but anyone can open it: in the Excel file it is on open sheets whose names end in "(restore)", in the PowerPoint in the alt text of the shapes and in a hidden part of the file, in the PDF in an attached file. That goes too for what you have hidden and for tasks outside the date window: the page tells you when you hide the % complete, and as long as a window leaves tasks off. Think of this before you send a file outside.
 
 ## 19. Restore a slide
 
@@ -292,6 +292,7 @@ LODESTAR keeps nothing when it stops. To go on later, keep an export.
 The slide comes back on the page it came from, with its title, dates, links, risks, colours and rows. Before you restore, export what is on the page: the restored slide takes its place.
 
 - **Check the marking.** A slide saved as CUI marks both pages CUI. A slide saved as Unclassified does not change a page that is marked CUI: press **Mark Unclassified** yourself if that is right.
+- **Check the data date.** Only a date that you had set comes back. Without one, the red line stands at the schedule's status date or, for a list or a schedule without one, at today's date.
 - A PowerPoint that you opened and saved in PowerPoint restores too. What you changed there by hand does not come back: LODESTAR draws the slide from its own record.
 - To choose other fields, or to see "Pushed by / Why" again, load the schedule files again. An export does not carry the whole schedule.
 - A PDF made in the browser's print box cannot be restored.
@@ -379,3 +380,4 @@ Questions or issues: David Politte, [david.j.politte@nasa.gov](mailto:david.j.po
 - **The finished part looks the same in every swimlane**: almost black in the Bright view and in the exports, almost white in the three dark views.
 - **You can hide both** with **Format ▸ Hide % complete**.
 - Exports of older versions can be restored. An older LODESTAR refuses a slide with its own timeline rows or with the % complete hidden.
+- **Version 2.10.1** corrects what LODESTAR says: that an exported file still holds the tasks outside the date window (chapter 7), and what a restore brings back (chapter 19). On Windows, `LODESTAR.bat` says what to do when Python is missing. No slide changes.
