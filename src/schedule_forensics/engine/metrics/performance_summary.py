@@ -311,7 +311,7 @@ def activity_flow(schedule: Schedule) -> ActivityFlow:
         return baseline is not None and status is not None and baseline <= status
 
     def _recorded(actual: dt.datetime | None) -> bool:
-        return actual is not None and status is not None and actual.date() <= status.date()
+        return actual is not None and status is not None and actual <= status
 
     for t in non_summary(schedule):
         i_bls, i_blf = _at(t.baseline_start), _at(t.baseline_finish)
