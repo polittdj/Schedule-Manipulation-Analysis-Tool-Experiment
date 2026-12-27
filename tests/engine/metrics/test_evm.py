@@ -457,6 +457,29 @@ def test_tcpi_never_passes_once_the_budget_is_overspent(
     assert not str(tcpi.value).startswith("-0")
 
 
+@pytest.mark.parametrize(
+    ("actual", "status"),
+    [
+        (100.0033, CheckStatus.NOT_APPLICABLE),  # a third of a cent: rounding of a rate
+        (99.9967, CheckStatus.NOT_APPLICABLE),
+        (100.01, CheckStatus.FAIL),
+        (99.99, CheckStatus.FAIL),  # a cent for half of the work
+    ],
+)
+def test_tcpi_counts_money_in_cents(actual: float, status: CheckStatus) -> None:
+    """20 minutes at 100 an hour are priced at 33.3333 against a budget of 33.33: on budget, and it
+    read "already more than the whole budget"."""
+    job = Task(
+        unique_id=1,
+        name="job",
+        duration_minutes=DAY,
+        percent_complete=50.0,
+        budgeted_cost=100.0,
+        actual_cost=actual,
+    )
+    assert compute_evm_indices(_sched([job]))["tcpi"].status is status
+
+
 def test_tcpi_reads_a_budget_spent_in_decimals_as_spent_not_as_overspent() -> None:
     """0.1 + 0.2 is a hair above 0.3 in binary; the job is on its budget, not over it."""
     jobs = [

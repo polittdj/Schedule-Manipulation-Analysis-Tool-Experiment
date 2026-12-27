@@ -333,9 +333,10 @@ def compute_evm_indices(
             disclosed=actuals_missing,
             population=len(started_budgeted),
         )
-        # What is left of the budget, to a hundredth of a cent, so that a sum of decimals which
-        # lands on the budget reads as the budget and not as a hair above or below it.
-        budget_left = round(total_budget - acwp, 4)
+        # What is left of the budget, to the cent, as money is recorded: work priced at 33.3333 on
+        # a budget of 33.33 is on its budget, and a sum of decimals which lands on the budget is
+        # neither a hair above nor below it.
+        budget_left = round(total_budget - acwp, 2)
         # TCPI is the efficiency the REMAINING work must achieve, so the pass bar runs the
         # other way from SPI/CPI: <= 1.0 means the programme has room, > 1.0 means it must
         # outperform its own plan to land on budget. Published that way in help.py; scored
