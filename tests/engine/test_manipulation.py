@@ -546,7 +546,7 @@ def test_everything_is_under_the_row_of_the_whole_project() -> None:
     from schedule_forensics.engine.manipulation import _leaves_below
 
     current = _outlined(_dig_pour_roof(4, 6), None)
-    whole = Task(unique_id=0, name="Project", is_summary=True, outline_number="0")
+    whole = Task(unique_id=0, name="All", duration_minutes=0, is_summary=True, outline_number="0")
     current = current.model_copy(update={"tasks": (whole, *current.tasks)})
     below = _leaves_below(current, (0, 2))
     assert [t.unique_id for t in below[0]] == [1, 3, 20, 21]
