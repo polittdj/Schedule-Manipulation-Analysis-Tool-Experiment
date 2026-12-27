@@ -15,7 +15,7 @@ The version diff works on activities and leaves summary rows out. An activity br
    What a child already held as an activity of its own was never the parent's and does not count for it. A twentieth of a day per child, half a day at the most, is rounding (3 × 3.33 days are 10).
 3. **Children are found by MS Project's outline number,** and by the WBS only where a file has none.
 4. **Finished or inactive work holds no time to take out,** and where one child is finished its duration is what it took, so the item stays at MEDIUM.
-5. **A row without a link, a crew or a place on the critical path was a heading** typed before its tasks. The day that MS Project gives such a row was never work.
+5. **An untouched row of one day at most, without a link, a crew, a budget or a place on the critical path, was a heading** typed before its tasks. The day that MS Project gives such a row was never work.
 6. **The compare page tells rows that changed kind.** It said "the two versions are identical" about them.
 
 ## What was attacked, and what fell
@@ -26,12 +26,13 @@ The version diff works on activities and leaves summary rows out. An activity br
 | Compare the time from the first child's start to the last one's finish | FELL: a gap hides a cut, and a night crew's day is no time at all on the project's axis |
 | The compare page needs no change | FELL: it called two different versions identical |
 | All that is under the summary replaces its work | FELL: an existing activity moved under it hid that twenty critical days were gone |
+| A row that nothing is linked to was a heading, whatever its duration | FELL at the landing: twenty days, 40 % done, with a budget of 50,000, cut to two days under one child read LOW without a word of the time taken out |
 
-All three were found by the independent tester.
+The first four were found by the independent tester, the last by the session that landed this. In 33 files (the operator's and the test projects) one unfinished activity has no link, no crew and no place on the critical path, and it holds one day.
 
 ## How it is held
 
-`tests/engine/test_manipulation.py` and `tests/web/test_compare_picker.py`: outline without WBS, WBS of the project's own, unknown children, finished before and in between, inactive, gap, side by side, elapsed, night crew, work brought along, rounding.
+`tests/engine/test_manipulation.py` and `tests/web/test_compare_picker.py`: outline without WBS, WBS of the project's own, unknown children, finished before and in between, inactive, gap, side by side, elapsed, night crew, work brought along, rounding, a heading and five rows that only look like one.
 
 ## Deliberately NOT done
 

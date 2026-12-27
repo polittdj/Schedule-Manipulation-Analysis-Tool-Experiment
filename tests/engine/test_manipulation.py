@@ -636,6 +636,39 @@ def test_a_heading_typed_before_its_tasks_was_no_work() -> None:
     assert booked.severity is Severity.MEDIUM
 
 
+@pytest.mark.parametrize(
+    "work",
+    [
+        {"duration_minutes": 5 * DAY},
+        {"duration_minutes": DAY + 1},
+        {"actual_start": MON},
+        {"percent_complete": 40.0},
+        {"budgeted_cost": 50_000.0},
+    ],
+    ids=["five days", "more than a day", "started", "progress", "budget"],
+)
+def test_a_row_that_holds_work_is_no_heading_though_nothing_is_linked_to_it(
+    work: dict[str, Any],
+) -> None:
+    """Only the untouched day of a row that was just typed is no work. Five days without a link
+    or a crew, cut to half a day under children, read LOW and "less working time" was not said."""
+    base = _dig_pour_roof()
+
+    def typed(**fields: Any) -> Schedule:
+        row = Task(
+            **{"unique_id": 9, "name": "Survey", "duration_minutes": DAY, "wbs": "9"} | fields
+        )
+        return base.model_copy(update={"tasks": (row, *base.tasks)})
+
+    child = Task(unique_id=10, name="Survey north", duration_minutes=DAY // 4, wbs="9.1")
+    now = _with(typed(), u9={"is_summary": True})
+    now = now.model_copy(update={"tasks": (*now.tasks, child)})
+    finding = _broken_down(typed(**work), now)
+    assert finding.severity is Severity.MEDIUM and "less working time" in finding.detail
+    # its twin: the row as it was typed
+    assert _broken_down(typed(), now).severity is Severity.LOW
+
+
 def test_a_child_that_grew_carries_the_growth_and_one_cut_short_carries_nothing_more() -> None:
     """Roof had 5 days. Under Pour it has 2: it brought two of its own and none of Pour's ten."""
     prior = _dig_pour_roof()
