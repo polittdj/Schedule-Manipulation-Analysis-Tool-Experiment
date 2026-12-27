@@ -14,7 +14,8 @@ gate-locked DCMA audit so they can never disturb either, exactly like ``health_e
   already guarantees at least what the link asks for, whatever the durations turn out to be, so the
   direct link constrains nothing the network did not already imply. A path that merely EXISTS is
   not enough (ADR-0594): beside ``A → B → C`` a direct FS + 20 days can be what drives C, and a
-  path of start-to-start links says nothing about A's finish. Redundant
+  path of start-to-start links says nothing about A's finish. Nor does a path through an activity
+  that stands on a date of its own, or that started without waiting, hold anything back. Redundant
   links clutter the logic, mask the true driving path, and are a common padding artifact. Only
   well-defined on an acyclic network, so it is reported as *not evaluated* on a cyclic graph (CPM
   would already refuse such a schedule) or on a network too large to close transitively in bounded
@@ -26,11 +27,14 @@ assessment Deck-1 slides 58-72 (Acumen metric-library names / definitions).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
+from schedule_forensics.engine.cpm import datetime_to_offset
 from schedule_forensics.engine.metrics._common import non_summary
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.task import Task
 
 #: cap the offender list carried to the UI (the activity / relationship grid is the full record)
 _OFFENDER_CAP = 50
@@ -141,20 +145,28 @@ _NO_BOUND = float("-inf")
 _NOTHING = (_NO_BOUND, _NO_BOUND)
 
 
+def _bits(mask: int) -> Iterator[int]:
+    """The positions set in ``mask``, lowest first."""
+    while mask:
+        low = mask & -mask
+        yield low.bit_length() - 1
+        mask ^= low
+
+
 def _implied_without(
     source: int,
-    order: list[int],
+    between: list[int],
     preds: dict[int, list[Relationship]],
     *,
     from_finish: bool,
 ) -> dict[int, tuple[float, float]]:
-    """For every activity C downstream of ``source``: how long after ``source``'s start (or its
-    finish) C must start and finish, in lag minutes, by the logic WITHOUT the direct links
+    """For the activities ``between``, in topological order: how long after ``source``'s start (or
+    its finish) each must start and finish, in lag minutes, by the logic WITHOUT the direct links
     ``source → C``. Durations count as 0, the least they can be, so what is implied here is implied
     for every duration; a lead (a negative lag) takes away from it."""
     reach: dict[int, tuple[float, float]] = {source: (_NO_BOUND if from_finish else 0.0, 0.0)}
     bound: dict[int, tuple[float, float]] = {}
-    for node in order[order.index(source) + 1 :]:
+    for node in between:
         # [through the direct links, through every other]: start and finish
         starts, finishes = [_NO_BOUND, _NO_BOUND], [_NO_BOUND, _NO_BOUND]
         for r in preds.get(node, ()):
@@ -184,15 +196,51 @@ def _is_implied(
     return (start if enters_start else finish) >= link.lag_minutes
 
 
-def _redundant_logic(ns_ids: set[int], links: list[Relationship]) -> LogicCheck:
+def _under_way(task: Task) -> bool:
+    return bool(task.actual_start or task.actual_finish or task.percent_complete > 0)
+
+
+def _held_nothing_back(schedule: Schedule, links: list[Relationship]) -> frozenset[int]:
+    """The positions in ``links`` of the links that do not place their successor: it is scheduled
+    by hand or must start or finish on a date, or it is under way and the record shows that it did
+    not wait for this predecessor. One that did wait is where the link says, in fact."""
+    by_id, start, calendar = schedule.tasks_by_id, schedule.project_start, schedule.calendar
+
+    def idle(link: Relationship) -> bool:
+        pred, succ = by_id[link.predecessor_id], by_id[link.successor_id]
+        if not _under_way(succ):
+            return succ.is_manual or succ.has_mandatory_constraint
+        leaves_start = link.type in (RelationshipType.SS, RelationshipType.SF)
+        enters_start = link.type in (RelationshipType.FS, RelationshipType.SS)
+        came = pred.actual_start if leaves_start else pred.actual_finish
+        went = succ.actual_start if enters_start else succ.actual_finish
+        if came is None:
+            return True
+        if went is None:  # it has not finished yet, and the predecessor has
+            return enters_start or link.lag_minutes > 0
+        if link.lag_minutes == 0:
+            return went < came
+        gap = datetime_to_offset(start, went, calendar) - datetime_to_offset(start, came, calendar)
+        return gap < link.lag_minutes
+
+    return frozenset(n for n, link in enumerate(links) if idle(link))
+
+
+def _redundant_logic(
+    ns_ids: set[int], links: list[Relationship], idle: frozenset[int], moved: set[int]
+) -> LogicCheck:
     """Direct links ``A→C`` made superfluous by a longer path ``A→…→C`` (length ≥ 2) that already
     guarantees at least as much. Two activities tied by several direct links count once, and only
-    when every one of those links is superfluous."""
+    when every one of those links is superfluous. A link that places nothing (``idle``) is no part
+    of such a path, but for a successor whose dates no link moves any more (not in ``moved``) the
+    logic is read as drawn."""
     edges = [(r.predecessor_id, r.successor_id) for r in links]
     desc_text = (
         "Direct links made superfluous because a longer path between the same two activities "
         "already guarantees at least the same dates, by its link types and lags and whatever the "
-        "durations are, so the link constrains nothing the network did not already imply. "
+        "durations are, so the link constrains nothing the network did not already imply. A path "
+        "through an activity that stands on a date of its own (a must date, scheduled by hand, or "
+        "started without waiting for its predecessor) guarantees nothing and does not count. "
         "Redundant logic clutters the model and masks the true driving path (Handbook Fig. 6-9)."
     )
 
@@ -220,36 +268,50 @@ def _redundant_logic(ns_ids: set[int], links: list[Relationship]) -> LogicCheck:
     if has_cycle:
         return _skipped("the network contains a logic cycle; resolve it first")
 
-    # descendants reachable in >= 1 hop, built iteratively in reverse topological order (no
-    # recursion, so a long chain can't overflow the stack); a successor's set is done before its
-    descendants: dict[int, set[int]] = {}
-    for node in reversed(order):
-        acc: set[int] = set()
+    # who comes after and who comes before each activity, as bit masks over the topological order
+    # (no recursion, so a long chain can't overflow the stack)
+    at = {node: n for n, node in enumerate(order)}
+    after, before = [0] * len(order), [0] * len(order)
+    for n in reversed(range(len(order))):
+        for nxt in adj.get(order[n], ()):
+            after[n] |= after[at[nxt]] | 1 << at[nxt]
+    for n, node in enumerate(order):
         for nxt in adj.get(node, ()):
-            acc.add(nxt)
-            acc |= descendants.get(nxt, set())
-        descendants[node] = acc
+            before[at[nxt]] |= before[n] | 1 << n
 
-    preds: dict[int, list[Relationship]] = {}
+    drawn: dict[int, list[Relationship]] = {}
+    holding: dict[int, list[Relationship]] = {}
     direct: dict[tuple[int, int], list[Relationship]] = {}
-    for r in links:
-        preds.setdefault(r.successor_id, []).append(r)
+    for n, r in enumerate(links):
+        drawn.setdefault(r.successor_id, []).append(r)
+        if n not in idle:
+            holding.setdefault(r.successor_id, []).append(r)
         direct.setdefault((r.predecessor_id, r.successor_id), []).append(r)
 
     offenders: list[tuple[int, int]] = []
-    for a in adj:
-        succs = adj[a]
+    for a, succs in adj.items():
         # only where some OTHER direct successor b of a can still reach c (path a→b→…→c ≥ 2) is
-        # there anything to weigh; that is cheap to know, so the bounds are worked out for these
-        beside = [c for c in succs if any(c in descendants[b] for b in succs if b != c)]
-        if not beside:
-            continue
-        by_start = _implied_without(a, order, preds, from_finish=False)
-        by_finish = _implied_without(a, order, preds, from_finish=True)
-        for c in beside:
-            starts, finishes = by_start.get(c, _NOTHING), by_finish.get(c, _NOTHING)
-            if all(_is_implied(r, starts, finishes) for r in direct[(a, c)]):
-                offenders.append((a, c))
+        # there anything to weigh, and only by the activities that lie on such paths
+        direct_mask = sum(1 << at[c] for c in succs)
+        beside = [c for c in succs if before[at[c]] & direct_mask]
+        for preds, weighed in (
+            (holding, [c for c in beside if c in moved]),
+            (drawn, [c for c in beside if c not in moved]),
+        ):
+            if not weighed:
+                continue
+            ends = 0
+            for c in weighed:
+                ends |= before[at[c]] | 1 << at[c]
+            between = [order[n] for n in _bits(after[at[a]] & ends)]
+            by_start, by_finish = (
+                _implied_without(a, between, preds, from_finish=from_finish)
+                for from_finish in (False, True)
+            )
+            for c in weighed:
+                starts, finishes = by_start.get(c, _NOTHING), by_finish.get(c, _NOTHING)
+                if all(_is_implied(r, starts, finishes) for r in direct[(a, c)]):
+                    offenders.append((a, c))
     offenders.sort()
     return LogicCheck(
         key="redundant_logic",
@@ -343,17 +405,28 @@ def _dangling(schedule: Schedule, ns_ids: set[int]) -> tuple[LogicCheck, LogicCh
     )
 
 
+def out_of_sequence_check(schedule: Schedule) -> LogicCheck:
+    """The out-of-sequence check alone, for a caller that shows only that."""
+    return _out_of_sequence(schedule, {t.unique_id for t in non_summary(schedule)})
+
+
 def compute_logic_integrity(schedule: Schedule) -> LogicIntegrity:
     """Compute the logic-integrity checks for ``schedule`` (relationships + actuals; no CPM)."""
     ns_ids = {t.unique_id for t in non_summary(schedule)}
     links = [
         r for r in schedule.relationships if r.predecessor_id in ns_ids and r.successor_id in ns_ids
     ]
+    moved = {
+        t.unique_id
+        for t in schedule.tasks
+        # the rest of one under way still waits for its predecessors
+        if not (t.is_complete or t.actual_finish or t.is_manual or t.has_mandatory_constraint)
+    }
     open_start, open_finish = _dangling(schedule, ns_ids)
     return LogicIntegrity(
         checks=(
             _out_of_sequence(schedule, ns_ids),
-            _redundant_logic(ns_ids, links),
+            _redundant_logic(ns_ids, links, _held_nothing_back(schedule, links), moved),
             open_start,
             open_finish,
         )
