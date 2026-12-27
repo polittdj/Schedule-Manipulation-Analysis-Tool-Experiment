@@ -278,7 +278,9 @@ def _bucket_late(days: int) -> int | None:
 def activity_flow(schedule: Schedule) -> ActivityFlow:
     """G2 + G3 — monthly starts/finishes (baselined / scheduled / actual), late buckets, and
     the BEI / HMI execution curves. Index curves stop at the data-date month (no index is
-    fabricated for future months, matching the reference workbook)."""
+    fabricated for future months, matching the reference workbook), and in that month they
+    measure the work that was due BY the data date (ADR-0590): work baselined for the rest of the
+    month has not been missed yet. The monthly bars and the cumulative counts keep whole months."""
     axis = month_axis(schedule)
     idx = {_month_key(m): i for i, m in enumerate(axis)}
     n = len(axis)
@@ -294,8 +296,13 @@ def activity_flow(schedule: Schedule) -> ActivityFlow:
     hmi_s_hit, hmi_s_due = list(z), list(z)
     hmi_f_hit, hmi_f_due = list(z), list(z)
 
+    status = schedule.status_date
+
     def _at(d: dt.datetime | None) -> int | None:
         return None if d is None else idx.get(_month_key(_month(d)))
+
+    def _due(baseline: dt.datetime | None) -> bool:
+        return baseline is not None and status is not None and baseline <= status
 
     for t in non_summary(schedule):
         i_bls, i_blf = _at(t.baseline_start), _at(t.baseline_finish)
@@ -324,16 +331,15 @@ def activity_flow(schedule: Schedule) -> ActivityFlow:
                 late_f[b][i_af] += 1
                 late_f_uids[b][i_af].append(t.unique_id)
         # HMI hit = the actual landed no later than the END of its baselined month
-        if i_bls is not None:
+        if i_bls is not None and _due(t.baseline_start):
             hmi_s_due[i_bls] += 1
             if t.actual_start is not None and _month(t.actual_start) <= axis[i_bls]:
                 hmi_s_hit[i_bls] += 1
-        if i_blf is not None:
+        if i_blf is not None and _due(t.baseline_finish):
             hmi_f_due[i_blf] += 1
             if t.actual_finish is not None and _month(t.actual_finish) <= axis[i_blf]:
                 hmi_f_hit[i_blf] += 1
 
-    status = schedule.status_date
     status_i = None if status is None else idx.get(_month_key(_month(status)))
 
     def _roll3(vals: list[float | None], i: int) -> float | None:
@@ -342,14 +348,16 @@ def activity_flow(schedule: Schedule) -> ActivityFlow:
 
     months: list[FlowMonth] = []
     cbs = css = cas = cbf = csf = caf = 0
+    due_s = due_f = 0  # baselined by the data date, cumulative: the indices' denominators
     hmi_s_vals: list[float | None] = []
     hmi_f_vals: list[float | None] = []
     for i, m in enumerate(axis):
         cbs, css, cas = cbs + bl_s[i], css + sc_s[i], cas + ac_s[i]
         cbf, csf, caf = cbf + bl_f[i], csf + sc_f[i], caf + ac_f[i]
+        due_s, due_f = due_s + hmi_s_due[i], due_f + hmi_f_due[i]
         in_past = status_i is not None and i <= status_i
-        bei_s = round(cas / cbs, 2) if in_past and cbs else None
-        bei_f = round(caf / cbf, 2) if in_past and cbf else None
+        bei_s = round(cas / due_s, 2) if in_past and due_s else None
+        bei_f = round(caf / due_f, 2) if in_past and due_f else None
         hmi_s = round(hmi_s_hit[i] / hmi_s_due[i], 2) if in_past and hmi_s_due[i] else None
         hmi_f = round(hmi_f_hit[i] / hmi_f_due[i], 2) if in_past and hmi_f_due[i] else None
         hmi_s_vals.append(hmi_s)
@@ -414,7 +422,7 @@ class BurdenMonth:
     s_early: int  # started this month, baseline was in a LATER month
     s_workoff: int  # started this month, baseline was in an EARLIER month (backlog burned)
     s_past_due: int  # NOT started, baseline past-due (≤ data date), now forecast this month
-    s_delayed: int  # NOT started, future baseline, forecast later than baselined (slipping)
+    s_delayed: int  # NOT started, future baseline, forecast in a LATER month (slipping)
     s_backlog: int  # NEGATIVE — not-started work at the month its baseline start promised
     # finishes
     f_bl_plan: int
@@ -505,7 +513,7 @@ def workoff_burden(schedule: Schedule) -> WorkoffBurden:
         if i_sc is None or scheduled is None:
             return
         bm, sm = _month(baseline), _month(scheduled)
-        if dd_month is not None and bm <= dd_month:
+        if status is not None and baseline <= status:  # the date, not its month (ADR-0590)
             acc[f"{prefix}_past_due"][i_sc] += 1
             acc_uids[f"{prefix}_past_due"][i_sc].append(uid)
         elif sm > bm:
