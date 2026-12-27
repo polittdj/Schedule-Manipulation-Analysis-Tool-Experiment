@@ -21847,3 +21847,19 @@ commit, not a rebase. The resolution:
 - **The tester, round one:** six defects, 39 of 62 mutants alive. Fixed red first. Its objection to a booking's leveling delay going back was put to MS Project's stored dates: 23 of 23 version pairs of UID 398 agree in direction with the delay, none without it. The row now says so.
 - **Round two:** the correction for pauses had turned one sign, and three more corners. Now every pause keeps its place by the work before it. 59 of 60 deliberate breaks are caught; the last changes nothing.
 - **Suites before round two's last corrections:** 2,185 (engine, AI, model, half of the web tests that read these modules) and 341 (the other half, two audit modules) green.
+
+## 2026-12-27 (d) — POLARIS: TCPI fails once more than the budget is spent (stress item S2, ADR-0587) · v1.0.331
+
+- **S2 re-proved:** five tests red on the tree before. One verdict moves on the operator's files.
+- **The tester:** the library text and the arithmetic hold; a "-0.0", a failing 0.6 without a sentence and five unnoticed breaks fixed.
+
+## 2026-12-27 (S3) — POLARIS: only baselined work earns its place on the SPI(t) curve (stress item S3, ADR-0588) · v1.0.332
+
+- **S3 re-proved** red; SVt, the forecast and the WBS breakdown share the function and follow.
+- **The tester** recounted 358 of 358 groups with its own code.
+- **On the way there:** #773 went red once, because five new `round()` calls were not in the rounding ledger (`tests/guards/round_site_ledger.tsv`). The local runs before that push had left `tests/guards` out.
+
+## 2026-12-27 (S4) — POLARIS: margin that has been used is not margin (stress item S4, ADR-0589) · v1.0.333
+
+- **S4 re-proved:** eleven of the first 22 cases red.
+- **The first fix fell to the tester:** it let what follows a used margin pass a predecessor that was still running, and "protected" 8.5 days with 6 left. The rule now lives in the solver's override.
