@@ -16,10 +16,12 @@ pass/fail (≫5%) is unaffected. Tracked for M9.
 
 from __future__ import annotations
 
+import datetime as dt
 from collections import Counter
 
 from schedule_forensics.engine.cpm import (
     CPMResult,
+    _offset_to_wall,
     compute_cpm,
     execution_calendar_of,
 )
@@ -162,65 +164,78 @@ def compute_dcma14(
         "DCMA01", "Logic", len(logic_off), n_ap_inc, "%", 5.0, Direction.LE, logic_off
     )
 
-    # DCMA-02 Leads — incomplete ACTIVITIES with a negative-lag predecessor link (count,
-    # must be 0). Fuse counts activities, not links ("0 activities (0%) have 2. Leads" in
-    # the golden Fuse briefing): two leads into one task is ONE offender. The scope is the
-    # Bible's DCMA ribbon tile '2. Leads' / '3. Lags' (IncludePlanned + IncludeInProgress, not
-    # Complete) — NOT the Metric History row 'Total # Predecessor Lags', which is planned-only
-    # and reads 2 where the tile reads 5 on the operator's Large Test File (ADR-0473: the two
-    # are different metrics; the operator's TP3 ribbon counted a started successor's lag).
-    leads = tuple(
-        dict.fromkeys(
-            r.successor_id
-            for r in links
-            if r.lag_minutes < 0 and pct_by.get(r.successor_id, 0.0) < 100.0
-        )
-    )
+    # DCMA-02 Leads / DCMA-03 Lags / DCMA-04 relationship types.
+    #
+    # Parity (ADR-0585) is the library's own arithmetic: ``SUM(NumberOfLeads)``,
+    # ``SUM(NumberOfLags)`` and ``SUM(NumberofPredecessors - FS - SF)``, each over
+    # ``SUM(NumberOfPredecessors)`` of the FILTERED activities (planned + in-progress, Baseline
+    # Duration > 0). So a tile counts LINKS — Fuse prints 8 lags for the Large Test File over the
+    # 5 activities its grid lists — and its denominator is the links INTO that population (1,463
+    # there: 93 SS/FF is 0.06), not every link of the file (2,702: 0.03). ``offender_uids`` stays
+    # the activities, as in DCMA-09. An un-baselined file has no such link, and Fuse prints N/A.
+    #
+    # Two clauses come from the library's text alone, because no committed file links a summary
+    # (UNVERIFIED against Fuse): the Leads and Lags filters carry ``IncludeSummary = true``, and a
+    # summary counts as a predecessor.
+    #
+    # Pure logic keeps the DCMA handbook's reading: distinct incomplete successors over all links.
+    if acumen_parity:
+        active = {t.unique_id: t for t in schedule.tasks if t.is_active}
+        into = [r for r in schedule.relationships if r.predecessor_id in active]
+        lag_uids = ap_inc_uids | {
+            uid for uid, t in active.items() if t.is_summary and is_incomplete(t) and _baselined(t)
+        }
+        lag_links = [r for r in into if r.successor_id in lag_uids]
+        type_links = [r for r in into if r.successor_id in ap_inc_uids]
+        n_lag_links = len(lag_links)
+        lead_marks = [r.successor_id for r in lag_links if r.lag_minutes < 0]
+        lag_marks = [r.successor_id for r in lag_links if r.lag_minutes > 0]
+        n_leads, n_lags = len(lead_marks), len(lag_marks)
+        ssff_links = type_links
+    else:
+        type_links = links
+        n_lag_links = n_links
+        open_links = [r for r in links if pct_by.get(r.successor_id, 0.0) < 100.0]
+        lead_marks = [r.successor_id for r in open_links if r.lag_minutes < 0]
+        lag_marks = [r.successor_id for r in open_links if r.lag_minutes > 0]
+        n_leads, n_lags = len(set(lead_marks)), len(set(lag_marks))
+        ssff_links = open_links
+    n_type_links = len(type_links)
+    leads = tuple(dict.fromkeys(lead_marks))
+    lags = tuple(dict.fromkeys(lag_marks))
     out["DCMA02"] = MetricResult(
         "DCMA02",
         "Leads",
-        len(leads),
-        n_links,
-        float(len(leads)),
+        n_leads,
+        n_lag_links,
+        float(n_leads),
         "count",
         CheckStatus.NOT_APPLICABLE
-        if n_links == 0
-        else evaluate(float(len(leads)), 0.0, Direction.EQ),
+        if n_lag_links == 0
+        else evaluate(float(n_leads), 0.0, Direction.EQ),
         0.0,
         Direction.EQ,
         leads,
     )
+    out["DCMA03"] = _r("DCMA03", "Lags", n_lags, n_lag_links, "%", 5.0, Direction.LE, lags)
 
-    # DCMA-03 Lags — incomplete ACTIVITIES with a positive-lag predecessor link
-    # (activity-counted like DCMA-02; the golden P5 value 1 is one such activity).
-    lags = tuple(
-        dict.fromkeys(
-            r.successor_id
-            for r in links
-            if r.lag_minutes > 0 and pct_by.get(r.successor_id, 0.0) < 100.0
-        )
-    )
-    out["DCMA03"] = _r("DCMA03", "Lags", len(lags), n_links, "%", 5.0, Direction.LE, lags)
-
-    # DCMA-04 Relationship types — FS share (≥90%); SS/FF and SF reported separately.
-    fs = sum(1 for r in links if r.type is RelationshipType.FS)
+    # The FS share has no tile of its own in the library ("4. SS/FF Relations" says "Should be
+    # lower than 10%" of the same links); it is taken over the SAME links as the other two, so
+    # that the three shares are shares of one population and add up.
+    fs = sum(1 for r in type_links if r.type is RelationshipType.FS)
     ssff = tuple(
-        r.successor_id
-        for r in links
-        if r.type in (RelationshipType.SS, RelationshipType.FF)
-        and pct_by.get(r.successor_id, 0.0) < 100.0
-        and (not acumen_parity or r.successor_id in ap_inc_uids)
+        r.successor_id for r in ssff_links if r.type in (RelationshipType.SS, RelationshipType.FF)
     )
-    sf = tuple(
-        r.successor_id
-        for r in links
-        if r.type is RelationshipType.SF and pct_by.get(r.successor_id, 0.0) < 100.0
+    sf = tuple(r.successor_id for r in ssff_links if r.type is RelationshipType.SF)
+    out["DCMA04_FS"] = _r(
+        "DCMA04_FS", "FS Relationships", fs, n_type_links, "%", 90.0, Direction.GE, ()
     )
-    out["DCMA04_FS"] = _r("DCMA04_FS", "FS Relationships", fs, n_links, "%", 90.0, Direction.GE, ())
     out["DCMA04_SSFF"] = _r(
-        "DCMA04_SSFF", "SS/FF Relationships", len(ssff), n_links, "%", None, None, ssff
+        "DCMA04_SSFF", "SS/FF Relationships", len(ssff), n_type_links, "%", None, None, ssff
     )
-    out["DCMA04_SF"] = _r("DCMA04_SF", "SF Relationships", len(sf), n_links, "%", None, None, sf)
+    out["DCMA04_SF"] = _r(
+        "DCMA04_SF", "SF Relationships", len(sf), n_type_links, "%", None, None, sf
+    )
 
     # DCMA-05 Hard constraints. Default scores over all non-summary activities; parity scopes to
     # baselined incomplete activities (Acumen's Hard filter is Baseline Duration > 0, Complete = 0).
@@ -442,8 +457,17 @@ def compute_dcma14(
 
     # DCMA-13 CPLI: (crit-path length + project total float) / crit-path length. Under parity
     # the STORED progress-aware float + STORED remaining duration (ADR-0279, folded into the
-    # single parity mode by ADR-0280).
-    out["DCMA13"] = _cpli(result, status_off, schedule, acumen_parity)
+    # single parity mode by ADR-0280), the float being Fuse's Total Float FIELD — days of each
+    # activity's own day — over the tile's own filter (ADR-0585).
+    float_field = (
+        {
+            t.unique_id: _fuse_field(t, effective_total_float(t, tf.get(t.unique_id, 0)))
+            for t in ap_inc
+        }
+        if acumen_parity
+        else None
+    )
+    out["DCMA13"] = _cpli(result, status_off, schedule, float_field)
 
     # DCMA-14 BEI — see compute_bei (ADR-0089). Factored out so the grouping/breakdown UI can
     # score BEI per group without a CPM re-solve (pure counts), one source of truth. Parity uses
@@ -472,19 +496,23 @@ def compute_bei(schedule: Schedule, *, acumen_parity: bool = False) -> MetricRes
     grouping UI can score it per group cheaply.
 
     ``acumen_parity`` (ADR-0280) instead evaluates the NASA-library ``14. BEI`` formula over
-    the Normal+Milestone population: numerator = complete activities with baseline duration ≥ 1 day;
-    denominator = (baseline-finish ≤ data-date AND baseline duration ≥ 1 day) PLUS activities that
-    carry a duration but are MISSING a baseline (no baseline start or finish). Verified UID-exact on
+    the Normal+Milestone population: numerator = complete activities with ``BaselineDuration > 0``;
+    denominator = (baseline-finish ≤ data-date AND ``BaselineDuration > 0``) PLUS activities that
+    carry a duration but are MISSING a baseline (no baseline start or finish). ``BaselineDuration``
+    is Fuse's FIELD — whole days, half-even, of the activity's own calendar day (R-76, ADR-0518) —
+    as in every other parity population: a full PROJECT day of minutes admitted the 24-hour
+    Hard_File's 480-minute baselines and read 0.83 for Fuse's 0.85 (ADR-0585). Verified UID-exact on
     the operator's Large Test File (0.52) / File2 (0.53). The default form above stays validated
     against Project2/5 and the Hard_File series.
     """
     status_dt = schedule.status_date
     if acumen_parity:
-        mpd = schedule.calendar.working_minutes_per_day
+        by_uid = {c.uid: c for c in schedule.calendars}
         pop = list(non_summary(schedule))  # Normal + Milestone (Acumen IncludeMilestone=1)
 
         def _bd_day(t: Task) -> bool:
-            return (t.baseline_duration_minutes or 0) >= mpd
+            day = activity_calendar_day_minutes(schedule, t, by_uid)
+            return acumen_duration_field(t.baseline_duration_minutes or 0, day) > 0
 
         bei_complete = sum(1 for t in pop if _bd_day(t) and t.percent_complete >= 100.0)
         den_due = sum(
@@ -588,7 +616,17 @@ def _r(
 
 def _critical_path_test(schedule: Schedule, result: CPMResult) -> MetricResult:
     """Inject a delay on the lowest-UID critical activity; the project finish must move
-    by exactly that delay (a continuous, controlling critical path). 0 == pass."""
+    by exactly as much as that activity's own finish does (a continuous, controlling critical
+    path). 0 == pass.
+
+    The delay goes in through the solver's own ``duration_overrides`` hook (ADR-0585), never by
+    rewriting the stored duration: a resource-driven activity's legs are sized as work ÷ units ÷
+    STORED duration, so a longer stored duration shrank the ratio and the legs kept their length;
+    and a started activity's finish is placed by its REMAINING duration. Either way nothing moved,
+    and "the project moved as far as the activity did" was answered 0 = 0, a PASS, on ten of the
+    thirty schedules the operator ran through Fuse. So a PASS also requires that the activity moved:
+    one that a finish pin holds still has absorbed the delay, which is the failure this check
+    exists to find."""
     by_id = {t.unique_id: t for t in schedule.tasks}
     targets = [
         tid
@@ -616,80 +654,42 @@ def _critical_path_test(schedule: Schedule, result: CPMResult) -> MetricResult:
             Direction.EQ,
         )
     target = by_id[min(targets)]
-    delay_min = _CRITICAL_PATH_TEST_DELAY_DAYS * schedule.calendar.working_minutes_per_day
-    exec_cal = execution_calendar_of(schedule, target)
-    if exec_cal is not None:
-        # An off-calendar activity's duration_minutes are ITS OWN calendar's minutes (wall-clock
-        # for an elapsed task): injecting project working minutes re-interprets the delay on the
-        # wrong axis and the finish moves by the wrong amount, so a structurally perfect schedule
-        # failed the test (QC audit D3; generalized from elapsed to any execution calendar).
-        # Inject 100 days on the task's own axis and compute the EXPECTED working-offset movement
-        # of its finish exactly, from its true wall finish instant.
-        from schedule_forensics.engine.cpm import (
-            _advance_wall,
-            _offset_to_wall,
-            _wall_to_offset,
-            injected_finish_wall,
-        )
-
-        delay_inj = _CRITICAL_PATH_TEST_DELAY_DAYS * exec_cal.working_minutes_per_day
-        cal = schedule.calendar
-        tod0 = schedule.project_start.hour * 60 + schedule.project_start.minute
-        old_finish = result.timings[target.unique_id].early_finish_wall
-        if old_finish is None:  # defensive: an exec-calendar task always carries its wall;
-            # a sane finish-role reconstruction beats a garbage expected-delta (silent FAIL)
-            old_finish = _offset_to_wall(
-                schedule.project_start,
-                result.timings[target.unique_id].early_finish,
-                schedule.calendar,
-                role="finish",
-            )
-        # the finish the task's EXECUTION PLAN reaches with the longer duration (ADR-0474: a
-        # resource-driven task's legs scale with its duration, so advancing the primary leg
-        # alone would mis-state the movement of a multi-resource task); the single-calendar
-        # advance is the plan-less fallback and is identical for a one-leg plan
-        new_finish = injected_finish_wall(
-            schedule, target, result.timings[target.unique_id], delay_inj
-        ) or _advance_wall(old_finish, delay_inj, exec_cal, tod0)
-        expected = _wall_to_offset(schedule.project_start, new_finish, cal) - _wall_to_offset(
-            schedule.project_start, old_finish, cal
-        )
-    else:
-        delay_inj = delay_min
-        expected = delay_min
-    delayed = target.model_copy(update={"duration_minutes": target.duration_minutes + delay_inj})
-    perturbed = schedule.model_copy(
-        update={
-            "tasks": tuple(
-                delayed if t.unique_id == target.unique_id else t for t in schedule.tasks
-            )
-        }
-    )
+    uid = target.unique_id
+    # 100 days on the activity's OWN axis: an off-calendar activity's duration minutes are its own
+    # calendar's (wall-clock for an elapsed one), so project minutes would re-interpret the delay
+    # (QC audit D3).
+    axis = execution_calendar_of(schedule, target) or schedule.calendar
+    delay = _CRITICAL_PATH_TEST_DELAY_DAYS * axis.working_minutes_per_day
+    # The override of a started activity whose file records where its work resumes IS a remaining
+    # duration (``cpm._resume_bounds``); every other activity runs its whole duration.
+    remaining = target.remaining_duration_minutes
+    resumes = target.actual_start is not None and (target.resume or target.stop) is not None
+    current = remaining if resumes and remaining else target.duration_minutes
     # `result` already proved the network schedulable; only a duration grew, so this
     # recompute cannot newly cycle/refuse — any CPMError propagates (fail loud).
-    new_result = compute_cpm(perturbed)
-    moved = new_result.project_finish - result.project_finish == expected
-    if not moved and result.project_finish_wall and new_result.project_finish_wall:
-        # Multi-calendar networks re-quantize the axis delta at every calendar boundary,
-        # so a structurally PERFECT chain can miss the axis equality (review-confirmed:
-        # two chained elapsed tasks — the downstream task's weekend collapse shifts by a
-        # day). Continuity's wall-axis signature is exact instead: the PROJECT finish
-        # instant must shift by the same wall time as the TESTED activity's own finish.
-        from schedule_forensics.engine.cpm import _offset_to_wall
+    slipped = compute_cpm(schedule, duration_overrides={uid: current + delay})
 
-        t_old = result.timings[target.unique_id].early_finish_wall or _offset_to_wall(
-            schedule.project_start,
-            result.timings[target.unique_id].early_finish,
-            schedule.calendar,
-            role="finish",
+    def _wall(offset: int, wall: dt.datetime | None) -> dt.datetime:
+        return wall or _offset_to_wall(
+            schedule.project_start, offset, schedule.calendar, role="finish"
         )
-        t_new = new_result.timings[target.unique_id].early_finish_wall or _offset_to_wall(
-            schedule.project_start,
-            new_result.timings[target.unique_id].early_finish,
-            schedule.calendar,
-            role="finish",
-        )
-        moved = new_result.project_finish_wall - result.project_finish_wall == t_new - t_old
+
+    old, new = result.timings[uid], slipped.timings[uid]
+    own = new.early_finish - old.early_finish
+    own_wall = _wall(new.early_finish, new.early_finish_wall) - _wall(
+        old.early_finish, old.early_finish_wall
+    )
+    # An activity that did not move has swallowed the delay (a finish pin holds it): never a PASS.
+    # Otherwise either axis may carry the equality. The working-minute one is exact on a single
+    # calendar; a multi-calendar network re-quantizes it at every calendar boundary, and there the
+    # instants are exact instead (two chained elapsed tasks: the downstream weekend collapse shifts
+    # a day).
+    moved = (own > 0 or own_wall > dt.timedelta(0)) and (
+        slipped.project_finish - result.project_finish == own
+        or _wall(slipped.project_finish, slipped.project_finish_wall)
+        - _wall(result.project_finish, result.project_finish_wall)
+        == own_wall
+    )
     measured = 0.0 if moved else 1.0
     return MetricResult(
         "DCMA12",
@@ -703,7 +703,7 @@ def _critical_path_test(schedule: Schedule, result: CPMResult) -> MetricResult:
         Direction.EQ,
         # on FAIL, cite the tested activity: its injected delay did not flow to the finish —
         # the verifiable starting point for repairing the broken controlling logic (§6).
-        offender_uids=() if moved else (target.unique_id,),
+        offender_uids=() if moved else (uid,),
     )
 
 
@@ -711,7 +711,7 @@ def _cpli(
     result: CPMResult,
     status_offset: int | None,
     schedule: Schedule,
-    stored_float: bool = False,
+    float_field: dict[int, float] | None = None,
 ) -> MetricResult:
     """Critical Path Length Index = (remaining critical-path length + project total float) ÷
     remaining critical-path length. The denominator is the **remaining** length — from the
@@ -720,45 +720,45 @@ def _cpli(
     controlling path's float is 0, so CPLI = 1; a negative project float (behind an imposed
     finish) drives it < 1, and the remaining denominator makes that deviation correctly sharp.
 
-    ``stored_float`` (default off) selects the **Acumen-parity** inputs (ADR-0279): the source
-    tool's STORED, progress-aware Total Slack (via :func:`effective_total_float`) for the project
-    float AND the STORED project finish (the latest stored activity finish) for the remaining
-    length. On a heavily progressed schedule the recomputed pure-logic CPM drives min float to ~0
-    (CPLI 1.0) and can collapse the remaining length, so it disagrees with Acumen; the stored view
-    reproduces Acumen EXACTLY on the operator's files (File 1 0.97, File 2 0.59). Default keeps the
-    recomputed behaviour (P2/P5 golden untouched)."""
-    if stored_float:
-        tasks = non_summary(schedule)
-        status = max(status_offset or 0, 0)
+    ``float_field`` (default ``None``) selects the **Acumen-parity** inputs (ADR-0279, corrected
+    by ADR-0585): UniqueID → Fuse's *Total Float* field, in whole days of the ACTIVITY's own day,
+    of every activity the tile's filter admits (planned + in-progress, Baseline Duration > 0),
+    against the STORED project finish (the latest stored activity finish) in project days. The
+    first parity form took the minimum of raw MINUTES over every activity: ten days of slack on a
+    24-hour calendar is 14,400 minutes, which it read as thirty project days, so
+    Hard_File_updated3 showed -1.66 where Fuse shows 0.11. With nothing admitted there is no
+    project float, and Fuse prints N/A. Default keeps the recomputed behaviour (P2/P5 golden
+    untouched)."""
+    start = max(status_offset or 0, 0)
+    floats: dict[int, float]
+    if float_field is not None:
         finishes = [
             off
-            for t in tasks
+            for t in non_summary(schedule)
             if t.finish is not None
             for off in (to_offset(schedule, t.finish),)
             if off is not None
         ]
-        length = (max(finishes) - status) if finishes else (result.project_finish - status)
-        tf = {uid: t.total_float for uid, t in result.timings.items()}
-        eff = {t.unique_id: effective_total_float(t, tf.get(t.unique_id, 0)) for t in tasks}
-        project_float = min(eff.values(), default=0)
-        crit_uids = eff
+        end = max(finishes) if finishes else result.project_finish
+        length = (end - start) / schedule.calendar.working_minutes_per_day
+        floats = float_field
     else:
         # remaining critical-path length: data date -> project finish (working minutes); falls back
         # to the full network length when the schedule carries no status date.
-        length = result.project_finish - max(status_offset or 0, 0)
-        project_float = min((t.total_float for t in result.timings.values()), default=0)
-        crit_uids = {uid: t.total_float for uid, t in result.timings.items()}
-    if length <= 0:
+        length = float(result.project_finish - start)
+        floats = {uid: float(t.total_float) for uid, t in result.timings.items()}
+    if length <= 0 or (float_field is not None and not floats):
         return MetricResult(
             "DCMA13", "CPLI", 0, 0, 0.0, "ratio", CheckStatus.NOT_APPLICABLE, 0.95, Direction.GE
         )
+    project_float = min(floats.values(), default=0.0)
     cpli = (length + project_float) / length
     status_flag = evaluate(cpli, 0.95, Direction.GE)
     # on FAIL, cite the most-negative-float activities — the chain that is consuming the
     # project's float and dragging CPLI under threshold (verifiable, §6).
     offenders: tuple[int, ...] = ()
     if status_flag is CheckStatus.FAIL:
-        offenders = tuple(sorted(uid for uid, v in crit_uids.items() if v == project_float))
+        offenders = tuple(sorted(uid for uid, v in floats.items() if v == project_float))
     return MetricResult(
         "DCMA13",
         "CPLI",

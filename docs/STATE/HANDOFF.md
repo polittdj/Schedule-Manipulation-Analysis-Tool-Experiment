@@ -1,41 +1,34 @@
-# Handoff — 2026-12-27 (LODESTAR 2.10.1 on PR #771: the page says what an exported file still holds, the Restore box promises only what comes back, LODESTAR.bat starts only a real Python · ADR-0584 · v1.0.328)
+# Handoff — 2026-12-27 (b) (POLARIS: the DCMA link checks, CPLI and BEI count as Acumen does; the critical path test cannot pass when nothing moved · ADR-0585 · v1.0.329)
 
-> **Next-session card (the operator left the order to the lead, 2026-12-22):** LODESTAR **2.11.0** = moving tasks by hand on the One-Pager, then "tidy up" → model **Opus 5.6**, effort **extra high**,
-> **START IN PLAN MODE**, pictures before any code, Ultracode **on** for the build stage, **Fable 5.2** (effort high) as the last verifier while its week allows (ask the operator for its %). Then Part E (Marco), then Part F (the .exe).
-> The kickoff is `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. Close older lead sessions first.
+> **Next-session card (the operator's asks of 2026-12-27, in the order this session recommends):** the other POLARIS metrics against the test files, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
 
-> Written by lead A197 on `claude/upbeat-cori-q5zp6f` (PR #771). CI's result and the merge are read off the pull request, never off this file.
+> Written on `claude/pensive-curie-rec7ub`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0584**. Version **1.0.328** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**
-(`python lodestar/LODESTAR.pyz --version`). `main` was `d5f9e4a9` (#770) when this was written; its own run was green, 25 of 25. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0585**. Version **1.0.329** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `58cb2a6e` (#771, merged 2026-12-27 04:54Z, tree equal to its green head) when this was written;
+its own CI run 52059387696 was still in progress, with no job failed. QC-1 / QC-2 / QC-3 bind every session.
 
-## What 2.10.1 did (ADR-0584 is the record)
+## What this session did (ADR-0585 is the record)
 
-1. **The date window's note** (both programs, both pages): the tasks outside it are left off the slide and ▦ DATA, and **an exported file still holds them**, names and dates. It used to say that they are left off the PowerPoint and the Excel export.
-2. **The Restore box** promises only what comes back: the data date you set, and a marking that a file can raise and never lower.
-3. **`LODESTAR.bat`** starts only a Python that runs, and says what to do where none does. It used to hand itself to the Microsoft Store's stand-in.
-4. The install guide, the manual (chapters 7, 18, 19 and 25), README and USER-GUIDE say the same. The release kit: `python tools/lodestar/build_kit.py --out DIR`.
+1. Compared all 14 DCMA checks with every whole-schedule Fuse ribbon among the operator's exports: 30 schedules. Checks 1 and 5 to 11 were right.
+2. **Fixed, in Acumen parity mode:** Leads, Lags, SS/FF and SF count links over the links into baselined, incomplete work; CPLI reads float in each activity's own day; BEI reads the baseline-duration field; no baseline reads N/A.
+3. **Fixed, in both modes:** DCMA-12 delays the activity through the solver's own override, and a test in which nothing moved is never a PASS.
+4. The formula audit no longer says that the library lacks these tiles.
 
-## How it was checked
+## The operator's other asks of 2026-12-27 — none started
 
-- 22 tests red first on 2.10.0, the old starter on CI's real Windows with its real Store stand-in among them.
-- **No slide, date or number changed:** 1,267 cases against `main`, equal in every cell once the two reworded sentences are put back; 43 of 43 exported files equal byte for byte through the real doors.
-- The last verifier: Opus 5.6, effort high, blind, because Fable's week was spent (back 2026-12-31 05:00 UTC): `session28/VERIFY-A197-opus.json`. The operator's four-line test: `session28/test-build/TEST-BUILD.md`.
-
-## Open at this writing — read each off the PR, not here
-
-- CI on the close-out head; the operator's test; the squash-merge of #771 by the lead, then `main`'s own run.
-- **GitHub's macOS runners** still starve at times ("not acquired by Runner", 0 steps ran). `check` needs that job; one re-run is the operator's standing OK.
-- **The operator's MS Project Task Path check** for ADR-0578's item 2: not received.
+- **"Double check all metrics for accuracy … Against test files as well."** Only DCMA-14 is done. The audit's metrics lane (WP-MET) never ran, and its 106 open defect classes (71 repair units) were not re-run here.
+- **"I want you to do separate modules."** One codebase, clean modules, separate front ends, as LODESTAR has. A pull request of its own.
+- **"Replace the one pager portion of Polaris with the Lodestar", with LODESTAR still a program of its own.** One source that POLARIS pulls in. Read, not built: both programs already run the same `reports/onepager*` and `web/onepager*` modules, and `LODESTAR.pyz` is built from `src/`;
+  what POLARIS lacks is LODESTAR's studio (`web/lodestar_*.py`), whose routes live in `lodestar/server.py`. The two sessions each hold a CUI marking of their own: they must share one (LAW 1).
+- **The dry-run report** (the operator's PDF, 2026-12-27: 200 made-up pairs, 93 of 99 hidden slips caught, 74 of 101 honest updates flagged). Confirmed in the code: `engine/manipulation.py` never reads remaining duration or a task's notes, and rates every baseline change HIGH. Its four proposals are not built. It says itself that its rates may not be quoted.
 
 ## NOT done — and where each is recorded
 
-- **2.11.0:** `session23/PART-G-ONEPAGER-REQUESTS.md`, item 4, verbatim. **Parts E and F** (Marco, the .exe): `session22/NEXT-LEAD-PROMPT.md`.
-- **Finish variance:** the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. A numbers build of its own.
-- **Backlog:** ADR-0583 §9, all of it; ADR-0584 (the note of risks outside the window does not say that a file holds them, R-A197-4; Apple's own `python3` stand-in, not looked at); ADR-0582 §9 (V2-7, a very long list); a control character in the slide Title breaks the PowerPoint; the one-block (24 h) calendar
-  ruler (ADR-0578 §8); with scripting off, a refused choice's sentence lies under its pane (ADR-0581 §7.9).
-- **Old branches:** `claude/upbeat-cori-q5zp6f` after the merge.
-- Everything in the archive's top four sections still stands, except what 2.10.0 and 2.10.1 did.
+- ADR-0585's last section: four files on which DCMA-12 differs from Fuse; "2. Leads" and links that touch a summary, UNVERIFIED.
+- Five POLARIS pull requests open since 2026-12-04/05: #748, #750, #751, #752, #753. Each has to merge `main` first.
+- **LODESTAR:** 2.11.0 `session23/PART-G-ONEPAGER-REQUESTS.md`, item 4; Marco and the .exe `session22/NEXT-LEAD-PROMPT.md`; finish variance (ruling 16); the backlog in ADR-0584, ADR-0583 §9 and ADR-0582 §9.
+- Everything in the archive's top five sections still stands, except what 2.10.0, 2.10.1 and this session did.
 
 ---
 

@@ -680,3 +680,132 @@ def test_acumen_parity_duration_fields_divide_by_the_activitys_own_calendar_day(
     assert set(pure["DCMA08"].offender_uids) == {1, 2, 4, 5}
     assert pure["DCMA08"].population == 8
     assert set(pure["DCMA05"].offender_uids) == {6, 8}
+
+
+# ── ADR-0585: the link checks, CPLI and BEI as Fuse reads them; DCMA-12 cannot pass unmoved ──
+
+
+def _based(uid: int, days: int = 2, **kw: object) -> Task:
+    """An activity with a whole-day baseline (in the parity population) unless told otherwise."""
+    fields: dict[str, object] = {
+        "unique_id": uid,
+        "name": f"T{uid}",
+        "duration_minutes": days * DAY,
+        "baseline_duration_minutes": days * DAY,
+    }
+    return Task(**{**fields, **kw})
+
+
+def _link(
+    p: int, s: int, kind: RelationshipType = RelationshipType.FS, lag: int = 0
+) -> Relationship:
+    return Relationship(predecessor_id=p, successor_id=s, type=kind, lag_minutes=lag)
+
+
+def test_acumen_parity_counts_links_over_the_links_into_the_population() -> None:
+    """Two lags and a lead into one activity are two lags and a lead; a link into finished or
+    un-baselined work is in neither the count nor the denominator."""
+    tasks = [
+        _based(1),
+        _based(2),
+        _based(3),
+        _based(4, percent_complete=100.0, actual_start=MON, actual_finish=MON),
+        _based(5, baseline_duration_minutes=0),
+    ]
+    rels = [
+        _link(1, 3, lag=DAY),
+        _link(2, 3, RelationshipType.SS, lag=DAY),
+        _link(1, 2, RelationshipType.FF, lag=-DAY),
+        _link(1, 4, RelationshipType.SF, lag=DAY),  # into finished work
+        _link(1, 5, RelationshipType.SS, lag=DAY),  # into un-baselined work
+    ]
+    d = compute_dcma14(_sched(tasks, rels, status_date=MON), acumen_parity=True)
+    assert (d["DCMA03"].count, d["DCMA03"].population) == (2, 3)
+    assert d["DCMA03"].offender_uids == (3,)
+    assert (d["DCMA02"].count, d["DCMA02"].population) == (1, 3)
+    assert (d["DCMA04_SSFF"].count, d["DCMA04_SSFF"].population) == (2, 3)
+    assert (d["DCMA04_SF"].count, d["DCMA04_SF"].population) == (0, 3)
+    # the three relationship shares are shares of ONE population, so they add up
+    assert (d["DCMA04_FS"].count, d["DCMA04_FS"].population) == (1, 3)
+
+
+def test_acumen_parity_lags_follow_the_library_and_count_a_links_summary_ends() -> None:
+    """``2. Leads`` / ``3. Lags`` are the two DCMA filters with ``IncludeSummary = true``, and
+    ``NumberOfPredecessors`` counts a summary predecessor. From the library's text alone: no
+    committed file links a summary, so Fuse has not confirmed it (ADR-0585, UNVERIFIED)."""
+    tasks = [_based(1), _based(2), _based(9, is_summary=True)]
+    rels = [_link(1, 2), _link(1, 9, lag=DAY), _link(9, 2)]
+    d = compute_dcma14(_sched(tasks, rels, status_date=MON), acumen_parity=True)
+    assert (d["DCMA03"].count, d["DCMA03"].population) == (1, 3)
+    assert d["DCMA04_SSFF"].population == 2  # "4. SS/FF" excludes a summary SUCCESSOR
+
+
+def test_acumen_parity_without_a_baseline_says_na_not_a_figure() -> None:
+    """Fuse prints N/A for the link tiles and CPLI of an un-baselined file (Jacked Up Schedule 1
+    and 2); the tool printed PASS, and a CPLI of 0.83 as a FAIL."""
+    tasks = [
+        Task(unique_id=1, name="A", duration_minutes=DAY, stored_total_float_minutes=-DAY),
+        Task(unique_id=2, name="B", duration_minutes=DAY),
+    ]
+    d = compute_dcma14(_sched(tasks, [_link(1, 2, lag=DAY)], status_date=MON), acumen_parity=True)
+    for key in ("DCMA02", "DCMA03", "DCMA04_FS", "DCMA04_SSFF", "DCMA04_SF", "DCMA13"):
+        assert d[key].status is CheckStatus.NOT_APPLICABLE, key
+        assert d[key].population == 0, key
+
+
+def test_acumen_parity_cpli_reads_float_in_the_activitys_own_day() -> None:
+    """Ten days behind on a 24-hour calendar is 14,400 minutes: 10 days, not 30 project-days."""
+    round_the_clock = Calendar(
+        uid=7, name="24 Hours", working_minutes_per_day=1440, work_weekdays=(0, 1, 2, 3, 4, 5, 6)
+    )
+    finish = MON + dt.timedelta(days=140, hours=9)  # 100 working days and one more
+    tasks = [_based(1, calendar_uid=7, finish=finish, stored_total_float_minutes=-14_400)]
+    d = compute_dcma14(
+        _sched(tasks, status_date=MON, calendars=(round_the_clock,)), acumen_parity=True
+    )
+    assert d["DCMA13"].value == round(1 - 10 / 101, 2)
+
+
+def test_acumen_parity_cpli_ignores_the_float_of_finished_and_unbaselined_work() -> None:
+    finish = MON + dt.timedelta(days=28)
+    tasks = [
+        _based(1, finish=finish, stored_total_float_minutes=0),
+        _based(2, percent_complete=100.0, stored_total_float_minutes=-9 * DAY),
+        _based(3, baseline_duration_minutes=0, stored_total_float_minutes=-9 * DAY),
+    ]
+    d = compute_dcma14(_sched(tasks, status_date=MON), acumen_parity=True)
+    assert d["DCMA13"].value == 1.0 and d["DCMA13"].status is CheckStatus.PASS
+
+
+def test_critical_path_test_lengthens_what_is_left_of_a_started_activity() -> None:
+    """The engine places a started activity by its REMAINING duration, so a delay added to its
+    duration alone moved nothing and a perfect chain FAILED (EVM1; TP4 FX01-FX03)."""
+    tasks = [
+        Task(
+            unique_id=1,
+            name="under way",
+            duration_minutes=4 * DAY,
+            remaining_duration_minutes=2 * DAY,
+            percent_complete=50.0,
+            actual_start=MON,
+            stop=MON + dt.timedelta(days=1, hours=9),
+            resume=MON + dt.timedelta(days=2),
+        ),
+        Task(unique_id=2, name="next", duration_minutes=DAY),
+    ]
+    d = compute_dcma14(_sched(tasks, [_link(1, 2)], status_date=MON + dt.timedelta(days=2)))
+    assert d["DCMA12"].status is CheckStatus.PASS
+
+
+def test_critical_path_test_fails_when_a_finish_pin_swallows_the_delay() -> None:
+    """A Must-Finish-On holds the activity's finish, so neither it nor the project moves. That is
+    0 = 0, and it must read FAIL: the pin absorbs the slip the check is looking for."""
+    pinned = Task(
+        unique_id=1,
+        name="pinned finish",
+        duration_minutes=2 * DAY,
+        constraint_type=ConstraintType.MFO,
+        constraint_date=MON + dt.timedelta(days=1, hours=9),
+    )
+    d = compute_dcma14(_sched([pinned]))
+    assert (d["DCMA12"].status, d["DCMA12"].offender_uids) == (CheckStatus.FAIL, (1,))
