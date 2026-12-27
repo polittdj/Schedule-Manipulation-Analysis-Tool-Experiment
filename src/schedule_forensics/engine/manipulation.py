@@ -94,7 +94,7 @@ def detect_manipulation(
     findings.extend(_deleted_tasks(diff, prior_by_id, prior_critical, prior.source_file))
     findings.extend(
         _broken_down_tasks(
-            diff, prior_by_id, current, cpm_prior, cpm_current, prior_critical, per_day=per_day
+            diff, prior, current, cpm_prior, cpm_current, prior_critical, per_day=per_day
         )
     )
     findings.extend(_deactivated_tasks(diff, cur_by_id, prior_critical, current.source_file))
@@ -204,7 +204,7 @@ def _time_covered(spans: list[tuple[int, int]]) -> int:
 
 def _broken_down_tasks(
     diff: VersionDiff,
-    prior_by_id: dict[int, Task],
+    prior: Schedule,
     current: Schedule,
     prior_cpm: CPMResult,
     current_cpm: CPMResult,
@@ -227,6 +227,8 @@ def _broken_down_tasks(
     if not diff.became_summary:
         return []
 
+    prior_by_id = prior.tasks_by_id
+
     def held(task: Task, cpm: CPMResult) -> int:
         """Its duration; for an elapsed one the working time it occupies, to compare like units."""
         timing = cpm.timings.get(task.unique_id)
@@ -237,6 +239,7 @@ def _broken_down_tasks(
         return timing.early_finish - timing.early_start
 
     children = _leaves_below(current, diff.became_summary)
+    linked = {uid for r in prior.relationships for uid in (r.predecessor_id, r.successor_id)}
     timings = current_cpm.timings
     told: list[str] = []
     shorter: list[int] = []
@@ -266,7 +269,10 @@ def _broken_down_tasks(
             + (f" ({idle} inactive)" if idle else "")
         )
         done = task.is_complete or (active and all(t.is_complete for t in active))
-        if done or not task.is_active:
+        # a row without a link, a crew or a place on the critical path was a heading typed before
+        # its tasks: the day that MS Project gives such a row was never work
+        heading = not (uid in linked or task.resource_assignments or uid in prior_critical)
+        if done or heading or not task.is_active:
             continue
         spans = [
             (timings[t.unique_id].early_start, timings[t.unique_id].early_finish)
@@ -278,8 +284,9 @@ def _broken_down_tasks(
             finish - start == held(t, current_cpm)
             for t, (start, finish) in zip(active, spans, strict=True)
         )
-        # durations are typed to a tenth of a day or shown to a hundredth: 3 x 3.33 are 10
-        rounding = len(active) * per_day // 20
+        # durations are typed to a tenth of a day or shown to a hundredth: 3 x 3.33 are 10. Half a
+        # day is no rounding any more, however many the children are
+        rounding = min(len(active) * per_day // 20, per_day // 2)
         if together - brought < before - rounding:
             shorter.append(uid)
             if uid in prior_critical and not any(
@@ -520,7 +527,8 @@ def _date_limits(task: Task) -> list[_DateLimit]:
 
 def _dates_of(schedule: Schedule, timing: TaskTiming) -> tuple[dt.date, dt.date]:
     """The days on which an activity starts and finishes. One on hours of its own can do either on
-    a day that the project's calendar does not work."""
+    a day that the project's calendar does not work; one without a duration does both at once, on
+    the evening of the work before it and not on the next morning."""
     # a Must-Finish-On date can put a start before the project's, which has no offset
     start, calendar = schedule.project_start, schedule.calendar
     begins = timing.early_start_wall or offset_to_start_datetime(
@@ -529,6 +537,8 @@ def _dates_of(schedule: Schedule, timing: TaskTiming) -> tuple[dt.date, dt.date]
     ends = timing.early_finish_wall or offset_to_datetime(
         start, max(timing.early_finish, 0), calendar
     )
+    if timing.early_start == timing.early_finish and timing.early_start_wall is None:
+        begins = ends
     return begins.date(), ends.date()
 
 
@@ -561,7 +571,7 @@ def _loosened_date_limits(
     def work_ends(limit: _DateLimit, length: int) -> int:
         """Where ``length`` of work ends if it keeps the limit, on the project's axis: a start by
         a day may be any time of it, so may a finish."""
-        time = dt.time(0, 0) if limit.on_start else dt.time(23, 59)
+        time = dt.time(0, 0) if limit.on_start and length else dt.time(23, 59)
         when = dt.datetime.combine(limit.date.date(), time)
         at = datetime_to_offset(current.project_start, when, current.calendar)
         return at + length if limit.on_start else at
@@ -882,9 +892,9 @@ def _calendar_loosening(
     begin = current.project_start.date()
     if current.status_date is not None:
         begin = max(begin, current.status_date.date())
-    ends = max(prior_cpm.project_finish, current_cpm.project_finish)
-    if finish < begin or ends <= 0:  # nothing is still to be done, so there is no slip to absorb
-        return []
+    if all(t.is_complete or t.is_summary or not t.is_active for t in current.tasks):
+        return []  # nothing is still to be done, so there is no slip to absorb
+    finish = max(begin, finish)  # work left behind the data date is still to come
     start, end = _whole_weeks(begin, finish)
     # the balance at the end of each week: more time in the end, or for a month or longer on the
     # way there (a holiday moved behind the milestone it stood before is still one holiday)
@@ -1001,24 +1011,28 @@ def _task_calendars_loosened(
         first, last = _dates_of(current, timing)
         if current.status_date is not None:
             first = max(first, current.status_date.date())
-        if first > last:  # placed before the data date: no hour of it is still to come
-            continue
+        behind = first > last  # unfinished, and left before the data date: when is not known
         key = (before.uid, was_project, after.uid, is_project, first, last)
         if key not in gains:
-            gains[key] = _calendar_minutes(after, first, last) - _calendar_minutes(
-                before, first, last
-            )
+            hours = [
+                len(c.work_weekdays) * c.working_minutes_per_day  # then a plain week has to do
+                if behind
+                else _calendar_minutes(c, first, last)
+                for c in (before, after)
+            ]
+            gains[key] = hours[1] - hours[0]
         if gains[key] <= 0:
             continue
         citations.append(_cite(current.source_file, cur))
-        hours = [
+        names = [
             f"'{c.name}' ({c.working_minutes_per_day / 60:g} h x {len(c.work_weekdays)} days)"
             for c in (before, after)
         ]
         told.append(
             f"UID {cur.unique_id} '{cur.name}' "
-            + (f"from {hours[0]} to {hours[1]}" if hours[0] != hours[1] else f"on {hours[1]}")
-            + f", {gains[key] / 60:,.1f} more working hours in the weeks it is scheduled in"
+            + (f"from {names[0]} to {names[1]}" if names[0] != names[1] else f"on {names[1]}")
+            + f", {gains[key] / 60:,.1f} more working hours "
+            + ("a week" if behind else "in the weeks it is scheduled in")
         )
     if not told:
         return []

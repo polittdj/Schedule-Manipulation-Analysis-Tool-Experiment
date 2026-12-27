@@ -630,6 +630,33 @@ def test_work_that_a_child_brought_along_is_not_the_parents() -> None:
     assert _broken_down(prior, grown).severity is Severity.LOW
 
 
+def test_a_heading_typed_before_its_tasks_was_no_work() -> None:
+    """A one-day row "Phase 1" without a link or a crew; then the activities are put under it."""
+    base = _dig_pour_roof()
+    heading = Task(unique_id=9, name="Phase 1", duration_minutes=DAY, wbs="9")
+    prior = base.model_copy(update={"tasks": (heading, *base.tasks)})
+    under = {f"u{n}": {"wbs": f"9.{n}"} for n in (1, 2, 3)}
+    current = _with(prior, u9={"is_summary": True}, **under)
+    finding = _broken_down(prior, current)
+    assert finding.severity is Severity.LOW and "less working time" not in finding.detail
+    # the same row with a crew on it was work
+    crew = {"resource_assignments": (Assignment(resource_id=1, work_minutes=DAY),)}
+    booked = _broken_down(_with(prior, u9=crew), current)
+    assert booked.severity is Severity.MEDIUM
+
+
+def test_a_child_that_grew_carries_the_growth_and_one_cut_short_carries_nothing_more() -> None:
+    """Roof had 5 days. Under Pour it has 2: it brought two of its own and none of Pour's ten."""
+    prior = _dig_pour_roof()
+    current = _with(prior, u2={"is_summary": True}, u3={"wbs": "2.1", "duration_minutes": 2 * DAY})
+    finding = _broken_down(prior, current)
+    assert "holds 2 wd, 2 of them their own before" in finding.detail
+    # one that was inactive before held nothing of its own
+    idle = _with(prior, u3={"is_active": False, "duration_minutes": 10 * DAY})
+    woken = _with(idle, u2={"is_summary": True}, u3={"wbs": "2.1", "is_active": True})
+    assert _broken_down(idle, woken).severity is Severity.LOW
+
+
 @pytest.mark.parametrize(
     ("parts", "severity"),
     [
@@ -637,6 +664,8 @@ def test_work_that_a_child_brought_along_is_not_the_parents() -> None:
         ((3.3, 3.3, 3.3), Severity.LOW),  # as they are typed
         ((3.0, 3.0, 3.0), Severity.HIGH),
         ((9.9,), Severity.HIGH),
+        ((0.2,) * 40, Severity.HIGH),  # two days of ten gone, in forty small parts
+        ((0.24,) * 40, Severity.LOW),
     ],
 )
 def test_a_breakdown_that_only_rounds_takes_no_time_out(
@@ -824,6 +853,61 @@ def test_a_lost_column_explains_no_lost_constraint() -> None:
         "MANIP_DATE_LIMIT_LOOSENED",
     )
     assert soft is not None and soft.severity is Severity.MEDIUM
+
+
+@pytest.mark.parametrize("kind", [_MSO, _SNLT, _MFO, _FNLT])
+@pytest.mark.parametrize("due", [9, 10, 13])  # the day before, that day, the next working day
+def test_a_milestone_is_reached_on_the_evening_of_the_work_before_it(
+    kind: ConstraintType, due: int
+) -> None:
+    """Five days end on Friday the 10th at 17:00, and the milestone behind them falls then. With
+    its must date traded for a deadline on the same day it read HIGH, "now reached 2025-01-13"."""
+    before = Task(unique_id=9, name="Before", duration_minutes=5 * DAY)
+    link = Relationship(predecessor_id=9, successor_id=1)
+
+    def version(**fields: Any) -> Schedule:
+        gate = Task(unique_id=1, name="Gate", duration_minutes=0, is_milestone=True, **fields)
+        return _s([before, gate], [link])
+
+    held, traded = version(**_hard(kind, due)), version(deadline=dt.datetime(2025, 1, due, 17, 0))
+    assert _found(held, traded, "MANIP_DATE_LIMIT_LOOSENED") is None
+    assert _found(traded, held, "MANIP_DATE_LIMIT_LOOSENED") is None
+    gone = _found(held, version(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert gone is not None
+    assert gone.severity is (Severity.HIGH if due == 9 else Severity.MEDIUM)
+    assert ("now reached 2025-01-10" in gone.detail) is (due == 9)
+
+
+def test_only_a_missed_constraint_outweighs_a_lost_column() -> None:
+    """Two deadlines gone, one of them missed, and a constraint gone that was kept with room."""
+    prior = _with(_dig_pour_roof(), u1=_ON_THE_31ST, u2=_ON_THE_15TH, u3=_hard(_FNLT, 31))
+    prior = _with(prior, u3={"constraint_date": dt.datetime(2025, 3, 31, 17, 0)})
+    finding = _found(prior, _dig_pour_roof(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.MEDIUM
+    # a constraint alone, in a file whose deadlines were gone or kept before: no word of a column
+    only = _found(_one(**_hard(_FNLT, 15)), _one(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert only is not None and "No deadline is left" not in only.detail
+
+
+def test_a_lateness_that_shrank_with_the_date_is_not_still_showing() -> None:
+    """Pour is late by seven days against the 15th; with the milestone's date on the 22nd it is
+    late by two. Its float is negative still, and five days of it went out of sight."""
+    gate = Task(unique_id=4, name="Poured", duration_minutes=0, is_milestone=True, wbs="4")
+    base = _dig_pour_roof()
+    base = base.model_copy(
+        update={
+            "tasks": (*base.tasks, gate),
+            "relationships": (
+                *base.relationships,
+                Relationship(predecessor_id=2, successor_id=4),
+            ),
+        }
+    )
+    prior = _with(base, u2=_ON_THE_15TH)
+    softer = _with(base, u4={"deadline": dt.datetime(2025, 1, 22, 17, 0)})
+    assert compute_cpm(softer).timings[2].total_float < 0
+    finding = _found(prior, softer, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
 
 
 def test_a_date_that_moved_down_the_path_still_shows_the_activity_late() -> None:
@@ -1086,10 +1170,28 @@ def test_a_finish_before_the_project_start_does_not_end_the_page() -> None:
     was = _s([must])
     now = was.model_copy(update={"calendar": Calendar(**_SATURDAYS)})
     assert detect_manipulation(was, was) == ()
-    assert detect_manipulation(now, was) == ()  # it raised; and there is no time left to gain
-    behind = {"status_date": dt.datetime(2025, 6, 2, 8, 0)}  # the same for work long finished
-    done = _s([Task(unique_id=1, name="A", duration_minutes=480)]).model_copy(update=behind)
-    assert detect_manipulation(done.model_copy(update={"calendar": now.calendar}), done) == ()
+    assert "MANIP_CALENDAR_LOOSENED" in {f.metric_id for f in detect_manipulation(now, was)}
+
+
+def test_work_left_behind_the_data_date_is_still_to_come_and_finished_work_is_not() -> None:
+    """Five days of January, statused in June and not done: a longer week helps them. Done, it
+    helps nobody."""
+    june = dt.datetime(2025, 6, 2, 8, 0)
+    longer = Calendar(**_SATURDAYS)
+    found = _calendar_finding(Calendar(), longer, 5, june)
+    assert (
+        found is not None and "8.0 more working hours in the weeks from 2025-06-02" in found.detail
+    )
+    done = Task(unique_id=1, name="A", duration_minutes=480, percent_complete=100.0)
+    was = _s([done]).model_copy(update={"status_date": june})
+    assert detect_manipulation(was.model_copy(update={"calendar": longer}), was) == ()
+
+
+def test_an_extra_worked_date_counts_only_in_the_time_still_to_come() -> None:
+    status = dt.datetime(2025, 1, 22, 8, 0)  # a Wednesday; thirty days of work end in February
+    for day, told in ((dt.date(2025, 1, 18), False), (dt.date(2025, 1, 25), True)):
+        found = _calendar_finding(Calendar(), Calendar(working_days=(day,)), status=status)
+        assert (found is not None) is told
 
 
 @pytest.mark.parametrize(
@@ -1153,6 +1255,15 @@ def test_hours_taken_back_later_are_those_that_stand_on_the_day_named() -> None:
     told = found.detail.split("; ")[-1]
     # January 13 to February 9 is four weeks with 40 hours more
     assert "40.0 more working hours in the weeks from 2025-01-06 to 2025-02-09" in told
+
+
+def test_a_balance_that_grew_is_told_as_it_stands_and_not_at_its_lowest() -> None:
+    """One holiday gone in the first week and one in the fifth, both put back in the sixth."""
+    gone = (dt.date(2025, 1, 8), dt.date(2025, 2, 5))
+    back = (dt.date(2025, 2, 11), dt.date(2025, 2, 12))
+    found = _calendar_finding(Calendar(holidays=gone), Calendar(holidays=back), 60)
+    assert found is not None
+    assert "16.0 more working hours in the weeks from 2025-01-06 to 2025-02-09" in found.detail
 
 
 # ── ADR-0595 (S9): a calendar, a leveling delay, a budget, a link on a summary ───────────
@@ -1259,7 +1370,12 @@ def test_the_hours_are_those_of_the_weeks_it_is_scheduled_in_now() -> None:
     held = five.model_copy(update={"holidays": (dt.date(2025, 1, 8),)})
     assert _found(version(held, 6), version(five, 6), "MANIP_TASK_CALENDAR_LOOSENED") is None
     late = version(six, 5, dt.datetime(2025, 3, 3, 8, 0))
-    assert _found(version(five, 5), late, "MANIP_TASK_CALENDAR_LOOSENED") is None
+    behind = _found(version(five, 5), late, "MANIP_TASK_CALENDAR_LOOSENED")
+    assert behind is not None and ", 8.0 more working hours a week" in behind.detail
+    # there a holiday says nothing, wherever it was
+    odd = five.model_copy(update={"holidays": (dt.date(2025, 3, 3), dt.date(2025, 1, 14))})
+    late = version(five, 5, dt.datetime(2025, 3, 3, 8, 0))
+    assert _found(version(odd, 5), late, "MANIP_TASK_CALENDAR_LOOSENED") is None
 
 
 def test_a_delay_that_moved_or_was_renumbered_is_not_reduced() -> None:

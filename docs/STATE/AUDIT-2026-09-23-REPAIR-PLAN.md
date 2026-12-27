@@ -13291,7 +13291,7 @@ F-LEADS-005 (ARTIFACT-GATED) are not queue entries (the Session 6 note).
 | Q43 | T2 | **U33** | unit | A0923-CPM-011 | session 6: CONFIRMED-DEFERRED (P1; the lead's teeth); live on committed pairs; 1 pin by accommodation (the `path_evolution.js` md5); T1 only on an ADR-0062 revert-scope ruling |
 | Q44 | T2 | **U34** | unit | A0923-CPM-012, 013 | session 6: CONFIRMED-DEFERRED ×2 (P1; the lead's teeth); CPM-012 live on committed pairs, CPM-013 latent (a target line on one committed pair); 0 pins; after U33 (a measured conflict) and U22 |
 | Q45 | T2 | **U35** | unit | A0923-CPM-014 | session 6: CONFIRMED-DEFERRED (P1; the lead's teeth); latent; 0 pins; after U34 and U22 |
-| Q46 | T2 | **U36** | unit | A0923-CPM-015 | session 6: CONFIRMED-DEFERRED (P3; the lead's teeth); latent; 0 pins; after U35 |
+| Q46 | T2 | **U36** | unit | A0923-CPM-015 | FIXED (ADR-0593, 2026-12-27); session 6: CONFIRMED-DEFERRED (P3; the lead's teeth); latent; 0 pins; after U35 |
 | Q47 | T2 | **U41** | unit | A0923-CPM-023 | session 6: CONFIRMED-DEFERRED (P4; the lead's teeth); in the committed corpus (47 counted at '0 days' for 41); blast radius NOT measured (UNVERIFIED); U42 next (a measured conflict) |
 | Q48 | T2 | **U42** | unit | A0923-CPM-024 | session 6: CONFIRMED-DEFERRED (P4; the lead's teeth); in the committed corpus (Project2 + Project5 summary targets); 0 pins (bounded); after U41; takes the `/api/evolution?tier=` sibling |
 | Q49 | T2 | **F2-H3** | campaign HELD | task-level LevelingDelay truncated where the booking's is rounded (HELD-BY ADR-0502:64-66) | not an R-row; first measurement mixed (8 of 11 nearer, 2 farther); WP-CPM |

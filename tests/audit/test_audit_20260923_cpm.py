@@ -2668,17 +2668,6 @@ def _a0923_cpm_015_labels(
     return parsed
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "A0923-CPM-015: when an elapsed-duration activity (10 ed -> 2 ed) leaves the critical "
-        "path, the counterfactual's reverted-change label divides its wall-clock minutes by the "
-        "project's 480-minute working day and reads 'duration cut 6wd → restored 30wd' on "
-        "/evolution (whose duration_days column beside it reads 2.0) and in the Ask-the-AI fact, "
-        "instead of 2 ed -> 10 ed"
-    ),
-)
 def test_a0923_cpm_015_an_elapsed_duration_cut_is_labelled_in_elapsed_days() -> None:
     """A0923-CPM-015 (finder id F-PCF-006) · CPM · T2 (latent).
 
