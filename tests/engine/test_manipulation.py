@@ -547,10 +547,28 @@ def test_a_finish_before_the_project_start_does_not_end_the_page() -> None:
     was = _s([must])
     now = was.model_copy(update={"calendar": Calendar(**_SATURDAYS)})
     assert detect_manipulation(was, was) == ()
-    assert detect_manipulation(now, was) == ()  # it raised; and there is no time left to gain
-    behind = {"status_date": dt.datetime(2025, 6, 2, 8, 0)}  # the same for work long finished
-    done = _s([Task(unique_id=1, name="A", duration_minutes=480)]).model_copy(update=behind)
-    assert detect_manipulation(done.model_copy(update={"calendar": now.calendar}), done) == ()
+    assert "MANIP_CALENDAR_LOOSENED" in {f.metric_id for f in detect_manipulation(now, was)}
+
+
+def test_work_left_behind_the_data_date_is_still_to_come_and_finished_work_is_not() -> None:
+    """Five days of January, statused in June and not done: a longer week helps them. Done, it
+    helps nobody."""
+    june = dt.datetime(2025, 6, 2, 8, 0)
+    longer = Calendar(**_SATURDAYS)
+    found = _calendar_finding(Calendar(), longer, 5, june)
+    assert (
+        found is not None and "8.0 more working hours in the weeks from 2025-06-02" in found.detail
+    )
+    done = Task(unique_id=1, name="A", duration_minutes=480, percent_complete=100.0)
+    was = _s([done]).model_copy(update={"status_date": june})
+    assert detect_manipulation(was.model_copy(update={"calendar": longer}), was) == ()
+
+
+def test_an_extra_worked_date_counts_only_in_the_time_still_to_come() -> None:
+    status = dt.datetime(2025, 1, 22, 8, 0)  # a Wednesday; thirty days of work end in February
+    for day, told in ((dt.date(2025, 1, 18), False), (dt.date(2025, 1, 25), True)):
+        found = _calendar_finding(Calendar(), Calendar(working_days=(day,)), status=status)
+        assert (found is not None) is told
 
 
 @pytest.mark.parametrize(
@@ -614,3 +632,12 @@ def test_hours_taken_back_later_are_those_that_stand_on_the_day_named() -> None:
     told = found.detail.split("; ")[-1]
     # January 13 to February 9 is four weeks with 40 hours more
     assert "40.0 more working hours in the weeks from 2025-01-06 to 2025-02-09" in told
+
+
+def test_a_balance_that_grew_is_told_as_it_stands_and_not_at_its_lowest() -> None:
+    """One holiday gone in the first week and one in the fifth, both put back in the sixth."""
+    gone = (dt.date(2025, 1, 8), dt.date(2025, 2, 5))
+    back = (dt.date(2025, 2, 11), dt.date(2025, 2, 12))
+    found = _calendar_finding(Calendar(holidays=gone), Calendar(holidays=back), 60)
+    assert found is not None
+    assert "16.0 more working hours in the weeks from 2025-01-06 to 2025-02-09" in found.detail
