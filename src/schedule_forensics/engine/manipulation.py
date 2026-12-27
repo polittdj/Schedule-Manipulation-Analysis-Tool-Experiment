@@ -849,7 +849,8 @@ def _calendar_loosening(
     begin = current.project_start.date()
     if current.status_date is not None:
         begin = max(begin, current.status_date.date())
-    if finish < begin:  # nothing is still to be done, so there is no slip to absorb
+    ends = max(prior_cpm.project_finish, current_cpm.project_finish)
+    if finish < begin or ends <= 0:  # nothing is still to be done, so there is no slip to absorb
         return []
     start, end = _whole_weeks(begin, finish)
     # the balance at the end of each week: more time in the end, or for a month or longer on the
