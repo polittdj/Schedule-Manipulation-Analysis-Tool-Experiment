@@ -1,6 +1,6 @@
 # Handoff — 2026-12-27 (b) (POLARIS: the DCMA link checks, CPLI and BEI count as Acumen does; the critical path test cannot pass when nothing moved · ADR-0585 · v1.0.329)
 
-> **Next-session card (the operator's asks of 2026-12-27, in the order this session recommends):** the other POLARIS metrics against the test files, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **Next-session card (the operator's asks of 2026-12-27, in the order this session recommends):** the defects of `docs/STATE/stress-2026-12-27/README.md`, S1 first, one pull request each; then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
 > **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
 
 > Written on `claude/pensive-curie-rec7ub`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
@@ -15,9 +15,9 @@ its own CI run 52059387696 was still in progress, with no job failed. QC-1 / QC-
 3. **Fixed, in both modes:** DCMA-12 delays the activity through the solver's own override; a test in which nothing moved is never a PASS, nor is an open end left by cut logic.
 4. The formula audit no longer says that the library lacks these tiles.
 
-## The operator's other asks of 2026-12-27 — none started
+## The operator's other asks of 2026-12-27
 
-- **"Double check all metrics for accuracy … Against test files as well."** Only DCMA-14 is done. The audit's metrics lane (WP-MET) never ran, and its 106 open defect classes (71 repair units) were not re-run here.
+- **"Double check all metrics … try to break every one of the metrics."** Attacked on 2026-12-27 by two independent testers: DCMA-14 is fixed; **eleven open items are in `docs/STATE/stress-2026-12-27/README.md`** (S1 to S8 and S10 reproduced by the lead, S9 and S11 by a tester alone). The audit's metrics lane (WP-MET) never ran, and its 106 open defect classes (71 repair units) were not re-run here.
 - **"I want you to do separate modules."** One codebase, clean modules, separate front ends, as LODESTAR has. A pull request of its own.
   Measured on this tree: `engine/` and `model/` import nothing of `web/`; the tangle is `web/app.py`, 9,487 lines holding 160 routes (43 exports, 35 `/api`, 17 SRA, 15 One-Pager). Cut the ROUTES out by family, one pull request each; the page bodies already moved (ADR-0390).
   Two to read first: `web/__init__.py` imports the whole app (so importing any `web` module loads all of it), and `engine/msp_filters.py` and `engine/msp_field_resolver.py` import `importers`.
