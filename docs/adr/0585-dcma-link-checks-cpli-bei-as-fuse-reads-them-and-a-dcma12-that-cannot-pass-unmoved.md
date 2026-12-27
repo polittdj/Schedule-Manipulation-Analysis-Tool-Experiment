@@ -28,6 +28,7 @@ The library had the formulas all along. `tests/engine/test_aft_formula_audit.py`
 5. **DCMA-12, both modes.** The delay goes in through the solver's `duration_overrides`. Rewriting the stored duration lengthened neither a resource-driven activity (its legs are work ÷ units ÷ stored duration, so the ratio shrank)
    nor a started one (its finish is placed by its remaining duration). A PASS now also requires that the tested activity moved; one that a finish pin holds still reads FAIL.
 6. **Pure-logic mode** keeps the handbook's activity counts. Over 34 files, DCMA-12 is the only cell of it that changed (5 files).
+7. **The Analysis page's panel** says that parity is the default (it named pure logic in three places, though ADR-0287 had changed that) and how Leads and Lags count.
 
 ## What was attacked, and what fell
 
