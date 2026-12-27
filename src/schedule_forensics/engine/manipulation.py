@@ -321,14 +321,20 @@ def _constraint_tightening(
 
 
 def _calendar_minutes(cal: Calendar, first: dt.date, last: dt.date) -> int:
-    """Working minutes ``cal`` holds from ``first`` through ``last``, whole days. Counted here and
-    not with the solver's ruler, which leaves the extra worked dates (``Calendar.working_days``)
-    out: an added Saturday shift is working time gained, whoever schedules on it."""
+    """Working minutes ``cal`` holds in the weeks that ``first`` to ``last`` touch: its week in
+    whole weeks (:func:`_whole_weeks`), its holidays and extra worked dates only from ``first``
+    through ``last`` themselves. Counted here and not with the solver's ruler, which leaves the
+    extra worked dates (``Calendar.working_days``) out: an added Saturday shift is working time
+    gained, whoever schedules on it."""
     holidays, worked = set(cal.holidays), set(cal.working_days)
+    monday, sunday = _whole_weeks(first, last)
     days = 0
-    for n in range((last - first).days + 1):
-        day = first + dt.timedelta(days=n)
-        days += day in worked or (day.weekday() in cal.work_weekdays and day not in holidays)
+    for n in range((sunday - monday).days + 1):
+        day = monday + dt.timedelta(days=n)
+        dated = first <= day <= last
+        days += (dated and day in worked) or (
+            day.weekday() in cal.work_weekdays and not (dated and day in holidays)
+        )
     return days * cal.working_minutes_per_day
 
 
@@ -359,9 +365,9 @@ def _calendar_loosening(
     The question is whether the calendar holds MORE working time, not whether one of its settings
     went up (ADR-0592): a five-day week of 8 hours turned into four days of 10 is the same 40
     hours, 5 x 10 turned into 6 x 8 is fewer, and a holiday moved by a day is still one holiday.
-    So both calendars are measured over the same whole weeks, from the data date (else the earlier
-    project start) to the later finish of the two versions. Time before the data date is spent: a
-    past holiday cleared out at an update absorbs nothing. Time gained for a month or more and
+    So both calendars are measured over the same whole weeks, from the data date (else the project
+    start) to the later finish of the two versions. Time before the data date is spent: a past
+    holiday cleared out at an update absorbs nothing, nor does one behind the finish. Time gained for a month or more and
     given back later counts too, since a milestone in between is met with it.
     """
     pc, cc = prior.calendar, current.calendar
@@ -370,15 +376,17 @@ def _calendar_loosening(
         offset_to_datetime(s.project_start, max(c.project_finish, 0), s.calendar).date()
         for s, c in ((prior, prior_cpm), (current, current_cpm))
     )
-    start = min(prior.project_start, current.project_start).date()
+    begin = current.project_start.date()
     if current.status_date is not None:
-        start = max(start, current.status_date.date())
-    start, finish = _whole_weeks(start, max(start, finish))
+        begin = max(begin, current.status_date.date())
+    finish = max(begin, finish)
+    start, end = _whole_weeks(begin, finish)
     # the balance at the end of each week: more time in the end, or for a month or longer on the
     # way there (a holiday moved behind the milestone it stood before is still one holiday)
     balance: list[int] = []
-    for n in range(0, (finish - start).days, 7):
-        week = start + dt.timedelta(days=n), start + dt.timedelta(days=n + 6)
+    for n in range(0, (end - start).days, 7):
+        monday = start + dt.timedelta(days=n)
+        week = max(monday, begin), min(monday + dt.timedelta(days=6), finish)
         more = _calendar_minutes(cc, *week) - _calendar_minutes(pc, *week)
         balance.append((balance[-1] if balance else 0) + more)
     gained, until = balance[-1], len(balance)
@@ -387,8 +395,8 @@ def _calendar_loosening(
         runs = [ahead[i : i + 4] for i in range(len(ahead) - 3) if ahead[i + 3] - ahead[i] == 3]
         if not runs:
             return []
-        until = runs[-1][-1] + 1
-        gained = max(min(balance[n] for n in run) for run in runs)
+        run = max(runs, key=lambda weeks: (min(balance[n] for n in weeks), weeks[-1]))
+        gained, until = balance[run[-1]], run[-1] + 1
     signals: list[str] = []
     if cc.working_minutes_per_day > pc.working_minutes_per_day:
         signals.append(
