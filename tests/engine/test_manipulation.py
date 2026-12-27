@@ -543,6 +543,17 @@ def test_the_outline_says_who_is_under_a_summary_not_the_wbs_column(wbs: str | N
     assert less.severity is Severity.HIGH and "its 2 child activities hold 5 wd" in less.detail
 
 
+def test_everything_is_under_the_row_of_the_whole_project() -> None:
+    from schedule_forensics.engine.manipulation import _leaves_below
+
+    current = _outlined(_dig_pour_roof(4, 6), None)
+    whole = Task(unique_id=0, name="All", duration_minutes=0, is_summary=True, outline_number="0")
+    current = current.model_copy(update={"tasks": (whole, *current.tasks)})
+    below = _leaves_below(current, (0, 2))
+    assert [t.unique_id for t in below[0]] == [1, 3, 20, 21]
+    assert [t.unique_id for t in below[2]] == [20, 21]
+
+
 def test_children_the_file_does_not_tell_are_not_called_zero_days() -> None:
     current = _with(_dig_pour_roof(4, 1), u2={"wbs": None})
     finding = _broken_down(_dig_pour_roof(), current)
