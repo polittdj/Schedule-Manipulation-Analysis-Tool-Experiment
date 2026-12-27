@@ -604,6 +604,44 @@ def test_children_side_by_side_are_told_as_that_and_not_as_less_work() -> None:
     assert in_a_row.severity is Severity.LOW and "side by side" not in in_a_row.detail
 
 
+def test_work_that_a_child_brought_along_is_not_the_parents() -> None:
+    """Roof (5 days) is moved under Pour (10 days), whose own ten days are gone with it. "Its 1
+    child activity holds 5 wd" hid that, and would have called 10 days of Roof enough."""
+    for days, own in ((5, 5), (30, 30)):
+        prior = _with(_dig_pour_roof(), u3={"duration_minutes": days * DAY})
+        current = _with(prior, u2={"is_summary": True}, u3={"wbs": "2.1"})
+        finding = _broken_down(prior, current)
+        assert finding.severity is Severity.HIGH
+        assert f"holds {days} wd, {own} of them their own before" in finding.detail
+        assert "less working time" in finding.detail
+    # the twin: Roof grew by the ten days of Pour
+    grown = _with(current, u3={"wbs": "2.1", "duration_minutes": 40 * DAY})
+    assert _broken_down(prior, grown).severity is Severity.LOW
+
+
+@pytest.mark.parametrize(
+    ("parts", "severity"),
+    [
+        ((3.33, 3.33, 3.33), Severity.LOW),  # ten days in thirds, as MS Project shows them
+        ((3.3, 3.3, 3.3), Severity.LOW),  # as they are typed
+        ((3.0, 3.0, 3.0), Severity.HIGH),
+        ((9.9,), Severity.HIGH),
+    ],
+)
+def test_a_breakdown_that_only_rounds_takes_no_time_out(
+    parts: tuple[float, ...], severity: Severity
+) -> None:
+    current = _dig_pour_roof(*(1 for _ in parts))
+    children = {f"u{20 + n}": {"duration_minutes": round(d * DAY)} for n, d in enumerate(parts)}
+    assert _broken_down(_dig_pour_roof(), _with(current, **children)).severity is severity
+
+
+def test_a_finished_milestone_among_the_children_excuses_nothing() -> None:
+    done = _DONE | {"duration_minutes": 0}
+    current = _with(_dig_pour_roof(1, 4), u20=done)
+    assert _broken_down(_dig_pour_roof(), current).severity is Severity.HIGH
+
+
 def test_an_inactive_child_holds_no_time_and_is_named() -> None:
     finding = _broken_down(_dig_pour_roof(), _with(_dig_pour_roof(4, 6), u21={"is_active": False}))
     assert finding.severity is Severity.HIGH
@@ -755,10 +793,84 @@ def test_deadlines_that_all_went_at_once_may_be_a_column_left_out() -> None:
     prior = _with(_dig_pour_roof(), u1=_ON_THE_15TH, u2=_ON_THE_15TH)
     finding = _found(prior, _dig_pour_roof(), "MANIP_DATE_LIMIT_LOOSENED")
     assert finding is not None and finding.severity is Severity.MEDIUM
-    assert "All 2 deadlines of the prior version are gone" in finding.detail
+    assert "No deadline is left in the file, where the prior version had 2" in finding.detail
     one_kept = _found(prior, _with(prior, u2={"deadline": None}), "MANIP_DATE_LIMIT_LOOSENED")
     assert one_kept is not None and one_kept.severity is Severity.HIGH
-    assert "are gone" not in one_kept.detail
+    assert "No deadline is left" not in one_kept.detail
+    # the only deadline of a file can be a column too: said, and as grave as it is
+    only = _found(_one(**_ON_THE_15TH), _one(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert only is not None and only.severity is Severity.HIGH
+    assert "No deadline is left in the file: an export" in only.detail
+
+
+def test_a_lost_column_explains_no_lost_constraint() -> None:
+    held = _with(_dig_pour_roof(), u1=_ON_THE_31ST, u3=_ON_THE_31ST, u2=_hard(_FNLT, 15))
+    finding = _found(held, _dig_pour_roof(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+    soft = _found(
+        _with(held, u2={"constraint_type": ConstraintType.ASAP, "constraint_date": None}),
+        _dig_pour_roof(),
+        "MANIP_DATE_LIMIT_LOOSENED",
+    )
+    assert soft is not None and soft.severity is Severity.MEDIUM
+
+
+def test_a_date_that_moved_down_the_path_still_shows_the_activity_late() -> None:
+    """Pour ends on the 24th against a deadline of the 15th; the deadline goes to the milestone
+    behind it. Pour's float is as negative as it was: nothing went out of sight."""
+    done = Task(unique_id=4, name="Poured", duration_minutes=0, is_milestone=True, wbs="4")
+    base = _dig_pour_roof()
+    base = base.model_copy(
+        update={
+            "tasks": (*base.tasks, done),
+            "relationships": (
+                *base.relationships,
+                Relationship(predecessor_id=2, successor_id=4),
+            ),
+        }
+    )
+    prior, moved = _with(base, u2=_ON_THE_15TH), _with(base, u4=_ON_THE_15TH)
+    before, after = (compute_cpm(s).timings[2].total_float for s in (prior, moved))
+    assert before == after < 0
+    assert _found(prior, moved, "MANIP_DATE_LIMIT_LOOSENED") is None
+    # the twin: on the milestone, and two weeks later
+    later = _with(base, u4=_ON_THE_31ST)
+    finding = _found(prior, later, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+
+
+def test_a_summarys_date_is_kept_only_by_the_child_that_ends_it() -> None:
+    due, early = _ON_THE_15TH, {"deadline": dt.datetime(2025, 1, 10, 17, 0)}
+    prior = _with(_dig_pour_roof(4, 6), u2=due, u20=early)
+    current = _with(prior, u2={"deadline": None})
+    finding = _found(prior, current, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+    assert "UID 2 'Pour' deadline 2025-01-15 removed, now reached 2025-01-24" in finding.detail
+    assert _found(prior, _with(current, u21=due), "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+@pytest.mark.parametrize("how", ["calendar", "elapsed"])
+def test_a_finish_on_a_sunday_is_after_the_friday(how: str) -> None:
+    """Fourteen days without a weekend end on Sunday the 19th. On the project's calendar that is
+    Friday at 17:00, and the deadline of that Friday read as kept."""
+    daily = Calendar(uid=5, name="7 days", work_weekdays=(0, 1, 2, 3, 4, 5, 6))
+    minutes, own = (
+        (14 * DAY, {"calendar_uid": 5})
+        if how == "calendar"
+        else (
+            13 * 1440 + 540,
+            {"duration_is_elapsed": True},
+        )
+    )
+
+    def version(**fields: Any) -> Schedule:
+        task = Task(unique_id=1, name="A", duration_minutes=minutes, **own, **fields)
+        return _s([task], calendars=(daily,))
+
+    friday = {"deadline": dt.datetime(2025, 1, 17, 17, 0)}
+    finding = _found(version(**friday), version(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+    assert "now reached 2025-01-19" in finding.detail
 
 
 def test_a_primavera_file_has_no_deadlines_to_lose() -> None:
