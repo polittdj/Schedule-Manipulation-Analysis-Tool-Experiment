@@ -435,6 +435,11 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-27 (S4) — A shortcut that ends an activity also cuts what it was waiting for
+
+* Marking the used margin as finished gave the right figure on every tidy network and a wrong one as soon as work ran out of order. **Lesson:** to take a duration away, tell the solver that nothing is left; do not rewrite the record.
+* The same question was answered in four places (panel, dashboard, bounds, curve). The tester found the one that had not followed.
+
 ### 2026-12-27 (S3) — The two counts of a ratio have to come from the same people
 
 * The numerator counted everyone who was finished, the curve only those with a baseline. **Lesson:** write the population once and take both terms from it.

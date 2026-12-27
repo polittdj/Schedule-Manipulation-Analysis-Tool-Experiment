@@ -1027,7 +1027,10 @@ def deterministic_margin_bounds(
     ml = {t.unique_id: _ml_minutes(t) for t in tasks}
     d = _finish_of(compute_cpm(schedule, duration_overrides=ml), target_uid)
     zeroed = dict(ml)
-    zeroed.update({uid: 0 for uid in margin_uids if uid in ml})
+    # 0 takes out what is left; a finished margin is a record and has nothing left (ADR-0589)
+    zeroed.update(
+        {t.unique_id: 0 for t in tasks if t.unique_id in margin_uids and not t.is_complete}
+    )
     e = _finish_of(compute_cpm(schedule, duration_overrides=zeroed), target_uid)
     return d, e
 

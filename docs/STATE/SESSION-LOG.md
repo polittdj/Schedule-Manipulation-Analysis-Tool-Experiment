@@ -21858,3 +21858,8 @@ commit, not a rebase. The resolution:
 - **S3 re-proved** red; SVt, the forecast and the WBS breakdown share the function and follow.
 - **The tester** recounted 358 of 358 groups with its own code.
 - **On the way there:** #773 went red once, because five new `round()` calls were not in the rounding ledger (`tests/guards/round_site_ledger.tsv`). The local runs before that push had left `tests/guards` out.
+
+## 2026-12-27 (S4) — POLARIS: margin that has been used is not margin (stress item S4, ADR-0589) · v1.0.333
+
+- **S4 re-proved:** eleven of the first 22 cases red.
+- **The first fix fell to the tester:** it let what follows a used margin pass a predecessor that was still running, and "protected" 8.5 days with 6 left. The rule now lives in the solver's override.
