@@ -343,7 +343,8 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
         "A delay on a critical activity must flow to the project finish. The tool adds 100 working"
         " days to the lowest-UID critical activity, or to what REMAINS of it once it has started,"
         " and re-solves the network. An activity the delay does not move has absorbed it and FAILS;"
-        " nothing moving is never a PASS (ADR-0585). Acumen's own flag is not reproduced: its"
+        " nothing moving is never a PASS, nor is an open end that finishes last because its links"
+        " were cut (ADR-0585). Acumen's own flag is not reproduced: its"
         " reports disagree with one another on the same file.",
         "inject delay on critical task -> its finish moves, and the project finish moves as far",
         _DCMA,

@@ -814,7 +814,7 @@ def test_critical_path_test_fails_when_a_finish_pin_swallows_the_delay() -> None
 def test_critical_path_test_fails_an_open_end_that_is_the_finish_only_because_logic_was_cut() -> (
     None
 ):
-    """Project5 FX05: the links out of the last work activity were deleted, so that activity became
+    """Project5 FX05: the links out of the last work activity were deleted, so it became
     the last to finish and "the finish moved" whenever IT moved, while the completion chain it used
     to drive fell back to the project start. Nothing flowed anywhere, and it read PASS (Fuse: x)."""
     tasks = [
@@ -829,7 +829,7 @@ def test_critical_path_test_fails_an_open_end_that_is_the_finish_only_because_lo
 
 
 def test_critical_path_test_passes_the_one_activity_a_project_ends_on() -> None:
-    """The control: with no other unfinished open end, an activity without a successor IS the end."""
+    """The control: with no other unfinished open end, one without a successor IS the end."""
     done = Task(
         unique_id=1,
         name="done",

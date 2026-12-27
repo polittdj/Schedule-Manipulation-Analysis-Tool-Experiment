@@ -27,7 +27,8 @@ The library had the formulas all along. `tests/engine/test_aft_formula_audit.py`
 4. **BEI** tests the Baseline Duration FIELD (ADR-0518), as every other parity population does.
 5. **DCMA-12, both modes.** The delay goes in through the solver's `duration_overrides`. Rewriting the stored duration lengthened neither a resource-driven activity (its legs are work ÷ units ÷ stored duration, so the ratio shrank)
    nor a started one (its finish is placed by its remaining duration). A PASS now also requires that the tested activity moved; one that a finish pin holds still reads FAIL.
-6. **Pure-logic mode** keeps the handbook's activity counts. Over 34 files, DCMA-12 is the only cell of it that changed (5 files).
+   **An open end is not the finish because it ends last:** an activity with no successor passes only when no other unfinished open end exists. With its links deleted, Project5 FX05's UID 131 WAS the project finish, so "the finish" followed it while the completion chain sat at day 10.
+6. **Pure-logic mode** keeps the handbook's activity counts. Over 34 files, DCMA-12 is the only cell of it that changed (6 files).
 7. **The Analysis page's panel** says that parity is the default (it named pure logic in three places, though ADR-0287 had changed that) and how Leads and Lags count.
 
 ## What was attacked, and what fell
@@ -43,12 +44,16 @@ The library had the formulas all along. `tests/engine/test_aft_formula_audit.py`
 ## Consequences
 
 - Checks 2, 3, 4 (SS/FF, SF), 13 and 14 agree with every whole-schedule Fuse tile of the 30 schedules.
-- DCMA-12 agrees with Fuse on 20 of the 24 schedules on which Fuse agrees with itself (16 before). EVM1 and TP4 FX01, FX02 and FX03 turn from FAIL to PASS. The Large Test File turns from PASS to FAIL: 100 days on critical UID 5263 leaves the project finish where it is.
-- Tests: 33 red on `main` first. Eight mutants of the fix, each red by name; the one that survived at first led to decision 5's last sentence.
+- DCMA-12 agrees with Fuse on 21 of the 24 schedules on which Fuse agrees with itself (16 before). EVM1 and TP4 FX01, FX02 and FX03 turn from FAIL to PASS; Project5 FX05 from PASS to FAIL. The Large Test File turns from PASS to FAIL: 100 days on critical UID 5263 leaves the project finish where it is.
+- Tests: 33 red on `main` first; FX05's shape red on the first version of this fix. Each repaired check has a file that must PASS and the same file, one thing spoiled, that must FAIL. Eight mutants of the fix, each red by name; the one that survived at first led to decision 5's last sentence.
 
 ## Deliberately NOT done, and UNVERIFIED
 
-- **DCMA-12 differs from Fuse on four files:** Jacked Up Schedule 1 and 2 (tool FAIL, Fuse ✓: 100 days on the critical activity move the finish 82 and 87) and Project5 FX05 and FX06 (tool PASS, Fuse x). Not diagnosed.
+- **DCMA-12 still differs from Fuse on three files, on purpose:**
+  - **Project5 FX06** (tool PASS, Fuse x). Its network equals FX04's in every field and link that the engine schedules from: 0 of its activities and 0 of its links differ, only baselines do. Fuse prints ✓ for FX04 and x for FX06 in one report, so its mark is not a function of the logic.
+  - **Jacked Up Schedule 1** (tool FAIL, Fuse ✓). The tested UID 1 is named "Dangling Finish": its only link leaves its START, so it can run 10 days longer and move nothing; 100 days move the finish 82.
+  - **Jacked Up Schedule 2** (tool FAIL, Fuse ✓). UID 29 is critical only against a Must-Finish-On milestone; 10 days move nothing, 100 move the finish 87.
+  - The library's own remark names a slip of 600 days and a finish delayed "in proportion". 600 days move these two by 582 and 587, which a loose reading of "in proportion" would pass. That Fuse reads it so is an INFERENCE; its algorithm is not published in the intake.
 - **"2. Leads":** no held export contains a lead. It follows the library's formula and its twin, "3. Lags". What settles it: a Fuse DCMA ribbon of a file with two leads into one activity.
 - **Links that touch a summary:** the Leads and Lags filters include summaries and a summary counts as a predecessor, by the library's text. No committed file has such a link.
 - `cpm.injected_finish_wall` has no caller in the product now. It is kept with its tests.

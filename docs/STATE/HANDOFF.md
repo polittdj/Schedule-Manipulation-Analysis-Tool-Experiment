@@ -12,7 +12,7 @@ its own CI run 52059387696 was still in progress, with no job failed. QC-1 / QC-
 
 1. Compared all 14 DCMA checks with every whole-schedule Fuse ribbon among the operator's exports: 30 schedules. Checks 1 and 5 to 11 were right.
 2. **Fixed, in Acumen parity mode:** Leads, Lags, SS/FF and SF count links over the links into baselined, incomplete work; CPLI reads float in each activity's own day; BEI reads the baseline-duration field; no baseline reads N/A.
-3. **Fixed, in both modes:** DCMA-12 delays the activity through the solver's own override, and a test in which nothing moved is never a PASS.
+3. **Fixed, in both modes:** DCMA-12 delays the activity through the solver's own override; a test in which nothing moved is never a PASS, nor is an open end left by cut logic.
 4. The formula audit no longer says that the library lacks these tiles.
 
 ## The operator's other asks of 2026-12-27 — none started
@@ -24,10 +24,12 @@ its own CI run 52059387696 was still in progress, with no job failed. QC-1 / QC-
 - **"Replace the one pager portion of Polaris with the Lodestar", with LODESTAR still a program of its own.** One source that POLARIS pulls in. Read, not built: both programs already run the same `reports/onepager*` and `web/onepager*` modules, and `LODESTAR.pyz` is built from `src/`;
   what POLARIS lacks is LODESTAR's studio (`web/lodestar_*.py`), whose routes live in `lodestar/server.py`. The two sessions each hold a CUI marking of their own: they must share one (LAW 1).
 - **The dry-run report** (the operator's PDF, 2026-12-27: 200 made-up pairs, 93 of 99 hidden slips caught, 74 of 101 honest updates flagged). Confirmed in the code: `engine/manipulation.py` never reads remaining duration or a task's notes, and rates every baseline change HIGH. Its four proposals are not built. It says itself that its rates may not be quoted.
+  Checked here with cases of our own: every claim that can be run without its 200 files held, and its totals and intervals add up. Its first proposal (flag only where there was a slip to hide) lets a two-step move through: a 10-day cut in a month on track, then a 10-day slip the month after; neither month is flagged. Use it to rank, not to filter.
+- **NEW, first in line (T1):** `engine/change_effects.py` restores a changed duration by rewriting the field, the mistake DCMA-12 had. On a crew-driven activity the revert moves nothing, so /integrity calls the cut "no effect": 36 of 36 unstarted crew-driven activities of Hard_File and Hard_File_updated, cut by half, up to 5 working days. The started half of it is A0923-CPM-010 (U32); the crew half was in no record. `engine/path_counterfactual.py` was not tried.
 
 ## NOT done — and where each is recorded
 
-- ADR-0585's last section: four files on which DCMA-12 differs from Fuse; "2. Leads" and links that touch a summary, UNVERIFIED.
+- ADR-0585's last section: three files on which DCMA-12 differs from Fuse, each explained; "2. Leads" and links that touch a summary, UNVERIFIED.
 - Five POLARIS pull requests open since 2026-12-04/05: #748, #750, #751, #752, #753. Each has to merge `main` first.
 - **LODESTAR:** 2.11.0 `session23/PART-G-ONEPAGER-REQUESTS.md`, item 4; Marco and the .exe `session22/NEXT-LEAD-PROMPT.md`; finish variance (ruling 16); the backlog in ADR-0584, ADR-0583 §9 and ADR-0582 §9.
 - Everything in the archive's top five sections still stands, except what 2.10.0, 2.10.1 and this session did.

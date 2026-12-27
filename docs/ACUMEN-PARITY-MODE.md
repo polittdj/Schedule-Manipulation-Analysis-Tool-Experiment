@@ -90,7 +90,7 @@ to ~2× the activity count; the tool reports **one row per activity**, matching 
   cite the same underlying activities.
 - **Critical Path Test (check 12)** is the same in both views, and it is the tool's own test. Acumen's
   flag cannot be reproduced: on 6 of 30 schedules its own reports print both ✓ and x for one file. Where they
-  agree with each other the tool agrees on 20 of 24 (ADR-0585 names the other four).
+  agree with each other the tool agrees on 21 of 24 (ADR-0585 explains the other three).
 - The toggle applies **end-to-end** (ADR-0285): the findings on *Risks & Opportunities*, the AI
   narrative, the risk matrix and the Executive Briefing (including its verdict) are all derived from
   whichever view is active, so the ribbon and the prose always cite the same numbers. Baseline

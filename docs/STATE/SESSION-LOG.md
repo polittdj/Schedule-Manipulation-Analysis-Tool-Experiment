@@ -21833,6 +21833,7 @@ commit, not a rebase. The resolution:
 - **Measured:** 30 schedules with a whole-schedule Fuse ribbon among the operator's exports, every tile, activity by activity where a grid was exported. Wrong on `main`: Lags, SS/FF %, CPLI, BEI, the N/A of an un-baselined file, and DCMA-12.
 - **DCMA-12** reported PASS on ten files in which its 100-day delay had moved nothing, and FAIL on four in which it never reached a started activity.
 - **Red first:** 33 tests. **Mutants:** eight, all red by name in the end; the survivor (the "nothing moved" guard) showed that N/A was the wrong answer for a pinned finish.
-- **Pure-logic mode:** over 34 files only DCMA-12 changed, on five.
+- **Then "figure out why Acumen disagrees with Polaris on those four files":** FX05 was a hole of ours (fixed); FX06 is Fuse's (the same network as FX04, two marks in one report); the two Jacked Up files are FAILs on purpose.
+- **Pure-logic mode:** over 34 files only DCMA-12 changed, on six.
 - **Previous merge:** #771 as `58cb2a6e`, tree equal to the green head `79e86797`; `main`'s run 52059387696 was still in progress at this writing.
 - **Not run here:** the whole test suite; CI runs it.
