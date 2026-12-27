@@ -516,7 +516,8 @@ def _date_limits(task: Task) -> list[_DateLimit]:
 
 def _dates_of(schedule: Schedule, timing: TaskTiming) -> tuple[dt.date, dt.date]:
     """The days on which an activity starts and finishes. One on hours of its own can do either on
-    a day that the project's calendar does not work."""
+    a day that the project's calendar does not work; one without a duration does both at once, on
+    the evening of the work before it and not on the next morning."""
     # a Must-Finish-On date can put a start before the project's, which has no offset
     start, calendar = schedule.project_start, schedule.calendar
     begins = timing.early_start_wall or offset_to_start_datetime(
@@ -525,6 +526,8 @@ def _dates_of(schedule: Schedule, timing: TaskTiming) -> tuple[dt.date, dt.date]
     ends = timing.early_finish_wall or offset_to_datetime(
         start, max(timing.early_finish, 0), calendar
     )
+    if timing.early_start == timing.early_finish and timing.early_start_wall is None:
+        begins = ends
     return begins.date(), ends.date()
 
 
@@ -557,7 +560,7 @@ def _loosened_date_limits(
     def work_ends(limit: _DateLimit, length: int) -> int:
         """Where ``length`` of work ends if it keeps the limit, on the project's axis: a start by
         a day may be any time of it, so may a finish."""
-        time = dt.time(0, 0) if limit.on_start else dt.time(23, 59)
+        time = dt.time(0, 0) if limit.on_start and length else dt.time(23, 59)
         when = dt.datetime.combine(limit.date.date(), time)
         at = datetime_to_offset(current.project_start, when, current.calendar)
         return at + length if limit.on_start else at
