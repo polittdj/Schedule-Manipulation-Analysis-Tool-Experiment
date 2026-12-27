@@ -210,8 +210,9 @@ def test_with_nothing_left_the_activity_ends_at_its_recorded_stop() -> None:
         ends_at_stop = 8 * DAY  # Monday 5 to Wednesday 14 January is eight working days
         now = compute_cpm(current).timings[1].early_finish
         assert now == 19 * DAY if not crew else now > ends_at_stop
-        row = _effects(_schedule(_a(5, crew=crew, started=False), 2), current, target=1)
-        assert row.per_change[0].target_finish_delta_minutes == ends_at_stop - now
+        for planned in (5, 8):  # less than the 8 days that were worked, and exactly them
+            prior = _schedule(_a(planned, crew=crew, started=False), 2)
+            assert _undone(prior, current, target=1) == ends_at_stop - now
 
 
 @pytest.mark.parametrize("out_of_sequence", [False, True])
@@ -584,23 +585,124 @@ def test_a_pause_that_is_still_ahead_is_kept() -> None:
     assert _undone(prior, current, target=1) == _hidden_minutes(prior, current, target=1) > 0
 
 
+def _paused(
+    days: int, crew_id: int, pieces: tuple[WorkPiece, ...], *, left: int, restart: dt.datetime
+) -> Schedule:
+    task = _a(days, crew=True, started=False, crew_id=crew_id)
+    booking = task.resource_assignments[0].model_copy(update={"work_pieces": pieces})
+    progress = {
+        "resource_assignments": (booking,),
+        "actual_start": MON,
+        "stop": restart,
+        "resume": restart,
+        "remaining_duration_minutes": left * DAY,
+        "percent_complete": min(99.0, 100.0 * (days - left) / days),
+    }
+    return _schedule(task.model_copy(update=progress), 1)
+
+
+def _run(first: dt.datetime, days: int) -> WorkPiece:
+    return WorkPiece(
+        start=first,
+        finish=(first + dt.timedelta(days=days - 1)).replace(hour=17),
+        work_minutes=days * DAY,
+    )
+
+
+@pytest.mark.parametrize("prior_crew", [1, 2])
+def test_a_pause_stays_where_the_work_before_it_ends(prior_crew: int) -> None:
+    """Two days' work, a week's pause, then the rest. The solver tells a pause that is over from
+    one ahead by the work done, and so does the restored activity: it is neither waited out twice
+    nor lost."""
+    second = dt.datetime(2026, 1, 14, 8, 0)  # a Wednesday; the crew works Monday to Saturday
+    # over: two days done, and the work resumes with the second piece. 4 days were 12
+    over = (_run(MON, 2), _run(second, 2))
+    prior = _schedule(_a(12, crew=True, started=False, crew_id=prior_crew), 1)
+    current = _paused(4, 1, over, left=2, restart=second)
+    assert compute_cpm(current).timings[1].early_finish == 9 * DAY  # Thursday the 15th
+    assert _undone(prior, current, target=1) == 6 * DAY  # Friday the 23rd
+    # ahead: one day done of 8, the pause still to come. Undone to 6 days, 4 follow the pause
+    ahead = (_run(MON, 2), _run(second, 6))
+    prior = _schedule(_a(6, crew=True, started=False, crew_id=prior_crew), 1)
+    current = _paused(8, 1, ahead, left=7, restart=dt.datetime(2026, 1, 6, 8, 0))
+    now = compute_cpm(current).timings[1].early_finish
+    assert now > 10 * DAY  # the pause is in it
+    assert _undone(prior, current, target=1) == -2 * DAY
+    # undone to the two days before it, the pause is gone with the work behind it
+    prior = _schedule(_a(2, crew=True, started=False, crew_id=prior_crew), 1)
+    assert _undone(prior, current, target=1) == 2 * DAY - now
+
+
+@pytest.mark.parametrize("prior_crew", [1, 2])
+def test_a_pause_in_an_activity_with_nothing_left_is_counted_in_both_versions(
+    prior_crew: int,
+) -> None:
+    second = dt.datetime(2026, 1, 14, 8, 0)
+    current = _paused(4, 1, (_run(MON, 2), _run(second, 2)), left=0, restart=THU)
+    prior = _schedule(_a(6, crew=True, started=False, crew_id=prior_crew), 1)
+    assert compute_cpm(current).timings[1].early_finish == 10 * DAY  # Friday the 16th
+    # two more days of the crew, Saturday and Monday: one on the project's five-day axis
+    assert _undone(prior, current, target=1) == DAY
+
+
+@pytest.mark.parametrize("started", [False, True])
 @pytest.mark.parametrize("was_elapsed", [False, True])
-def test_a_new_crew_works_through_a_duration_that_was_on_another_clock(was_elapsed: bool) -> None:
+def test_a_new_crew_works_through_a_duration_that_was_on_another_clock(
+    was_elapsed: bool, started: bool
+) -> None:
     def version(days: int, elapsed: bool, crew_id: int) -> Schedule:
         minutes = days * (ELAPSED_DAY if elapsed else DAY)
-        booking = Assignment(resource_id=crew_id, work_minutes=minutes)
+        progress: dict[str, object] = {}
+        if started:  # a quarter of it is done
+            progress = {
+                "actual_start": MON,
+                "stop": THU,
+                "resume": FRI,
+                "remaining_duration_minutes": minutes * 3 // 4,
+                "percent_complete": 25.0,
+            }
         task = Task(
             unique_id=1,
             name="A",
             duration_minutes=minutes,
             duration_is_elapsed=elapsed,
-            resource_assignments=(booking,),
+            resource_assignments=(Assignment(resource_id=crew_id, work_minutes=minutes),),
+            **progress,
         )
         return _schedule(task, 2)
 
-    current = version(3, not was_elapsed, 2)
-    want = _hidden_minutes(version(20, was_elapsed, 2), current)
-    assert _undone(version(20, was_elapsed, 1), current) == want > 0
+    current = version(4, not was_elapsed, 2)
+    for days in (20, 2):  # a cut and a raise
+        want = _hidden_minutes(version(days, was_elapsed, 2), current)
+        assert _undone(version(days, was_elapsed, 1), current) == want
+        assert want > 0 or days == 2  # a short raise can end under the rival activity
+
+
+def test_elapsed_work_that_is_kept_is_counted_in_elapsed_days() -> None:
+    worked = Task(
+        unique_id=1,
+        name="A",
+        duration_minutes=4 * ELAPSED_DAY,
+        duration_is_elapsed=True,
+        actual_start=MON,
+        stop=MON + dt.timedelta(days=2),
+        resume=MON + dt.timedelta(days=2),
+        remaining_duration_minutes=2 * ELAPSED_DAY,
+        percent_complete=50.0,
+    )
+    planned = Task(unique_id=1, name="A", duration_minutes=ELAPSED_DAY, duration_is_elapsed=True)
+    row = _effects(_schedule(planned, 1), _schedule(worked, 1), target=1).per_change[0]
+    assert row.target_finish_delta_minutes == -2 * DAY
+    assert row.label.endswith("; 2 elapsed days already worked are kept)")
+
+
+def test_work_in_place_of_a_milestone_on_another_clock_has_no_share_to_keep() -> None:
+    """The prior version had a zero-day elapsed row there: nothing is a share of nothing."""
+    planned = Task(unique_id=1, name="A", duration_minutes=0, duration_is_elapsed=True)
+    done = _a(4, crew=True, started=False).model_copy(
+        update={"actual_start": MON, "stop": THU, "resume": THU, "percent_complete": 99.0}
+    )
+    assert _undone(_schedule(planned, 1), _schedule(done, 1), target=1) == -4 * DAY
 
 
 def test_a_new_crew_with_nothing_left_keeps_its_share_of_the_restored_days() -> None:

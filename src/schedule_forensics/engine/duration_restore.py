@@ -18,7 +18,6 @@ The one rule, used by both surfaces, is :func:`restored_duration`.
 
 from __future__ import annotations
 
-import datetime as dt
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -101,19 +100,31 @@ def _spanning(bookings: tuple[Assignment, ...], minutes: int) -> tuple[Assignmen
     )
 
 
-def _splits_behind_closed(
-    bookings: tuple[Assignment, ...], restart: dt.datetime
+def _pauses_in_place(
+    bookings: tuple[Assignment, ...], now: int, was: int
 ) -> tuple[Assignment, ...]:
-    """The bookings with every split that lies BEFORE the restart closed. The solver tells a split
-    behind the restart from one still ahead by its share of the activity, and the restored duration
-    moves the shares: a pause that is over would be waited out a second time."""
+    """The bookings of a STARTED activity with every leveling pause after the same amount of work
+    as at present. The solver places a pause by its share of the activity, and tells one that is
+    over from one still ahead by whether its share lies in the work done; the restored duration
+    would move the shares, so a pause could be waited out twice or lost. A pause that only comes
+    after the restored work has ended is gone with the work behind it."""
+    if not now:
+        return bookings
     out: list[Assignment] = []
     for a in bookings:
-        behind = [p for p in a.work_pieces if p.start < restart]
-        if len(behind) > 1:
-            work = sum(p.work_minutes for p in behind)
-            worked = WorkPiece(start=behind[0].start, finish=behind[-1].finish, work_minutes=work)
-            a = a.model_copy(update={"work_pieces": (worked, *a.work_pieces[len(behind) :])})
+        total = sum(p.work_minutes for p in a.work_pieces)
+        if total > 0:
+            pieces: list[WorkPiece] = []
+            before = worked = 0
+            for piece in a.work_pieces:
+                worked += piece.work_minutes
+                last = piece is a.work_pieces[-1] or round(worked / total * now) >= was
+                upto = was if last else round(worked / total * now)
+                pieces.append(piece.model_copy(update={"work_minutes": upto - before}))
+                before = upto
+                if last:
+                    break
+            a = a.model_copy(update={"work_pieces": tuple(pieces)})
         out.append(a)
     return tuple(out)
 
@@ -169,33 +180,20 @@ def restored_duration(
     elif crew and was and (unit or now == 0):
         crew = whole["resource_assignments"] = _spanning(crew, was)
     if restart is not None and was > 0:
-        crew = _splits_behind_closed(crew, restart)
-        if left:
-            # Resume + remaining places the finish. Without the prior sizes the stored duration
-            # stays: each booking's present share of the activity is read from it.
-            fields = whole if sized is not None or unit else {}
-            return _made(
-                {
-                    **fields,
-                    "resource_assignments": crew,
-                    "remaining_duration_minutes": was - done,
-                }
-            )
-        # The file records nothing as left, so the solver runs the whole duration from the actual
-        # start, or the percentage's remainder where the logic start is later. An override would be
-        # read as remaining work, so a new crew's shares are kept through its units.
-        # The percentage is what was done of the restored duration; where the file leaves the
-        # remaining out, the solver reads the present percentage as the share that was done.
-        share = 100.0 if current.remaining_duration_minutes == 0 else current.percent_complete
-        if sized is None and not unit:
+        # The solver reads an override of a started activity as remaining work, so the restored
+        # duration goes in through the fields, and a new crew's shares are kept by its units.
+        if sized is None and not unit and now:
             crew = tuple(a.model_copy(update={"units": a.units * now / was}) for a in crew)
+        whole["resource_assignments"] = _pauses_in_place(crew, now, was)
+        if left:  # Resume + remaining places the finish
+            return _made({**whole, "remaining_duration_minutes": was - done})
+        # The file records nothing as left: the solver runs the whole duration from the actual
+        # start, or the percentage's remainder where the logic start is later. The percentage is
+        # what was done of the restored duration; where the file leaves the remaining out, the
+        # solver reads the present percentage as the share that was done.
+        share = 100.0 if current.remaining_duration_minutes == 0 else current.percent_complete
         return _made(
-            {
-                **whole,
-                "resource_assignments": crew,
-                "remaining_duration_minutes": None,
-                "percent_complete": share * done / was,
-            }
+            {**whole, "remaining_duration_minutes": None, "percent_complete": share * done / was}
         )
     if sized is None and crew and not unit and now:
         return _made(None, {current.unique_id: was})
