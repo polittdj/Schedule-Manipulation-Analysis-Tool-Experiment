@@ -216,9 +216,11 @@ def _broken_down_tasks(
     def held(task: Task, cpm: CPMResult) -> int:
         """Its duration; for an elapsed one the working time it occupies, to compare like units."""
         timing = cpm.timings.get(task.unique_id)
-        if task.duration_is_elapsed and timing is not None:
-            return timing.early_finish - timing.early_start
-        return task.duration_minutes
+        if not task.duration_is_elapsed:
+            return task.duration_minutes
+        if timing is None:  # not scheduled (inactive): five working days to the elapsed week
+            return round(task.duration_minutes / 1440 * 5 / 7 * per_day)
+        return timing.early_finish - timing.early_start
 
     children = _leaves_below(current, diff.became_summary)
     timings = current_cpm.timings
@@ -236,10 +238,18 @@ def _broken_down_tasks(
             continue
         active = [t for t in below if t.is_active]
         together = sum(held(t, current_cpm) for t in active)
+        # what a child already held as an activity of its own was never this one's
+        brought = sum(
+            min(held(prior_by_id[t.unique_id], prior_cpm), held(t, current_cpm))
+            for t in active
+            if t.unique_id in prior_by_id and prior_by_id[t.unique_id].is_active
+        )
         idle = len(below) - len(active)
         told.append(
             f"{line} → its {len(below)} child activit{'y holds' if len(below) == 1 else 'ies hold'}"
-            f" {_wd_text(together, per_day)} wd" + (f" ({idle} inactive)" if idle else "")
+            f" {_wd_text(together, per_day)} wd"
+            + (f", {_wd_text(brought, per_day)} of them their own before" if brought else "")
+            + (f" ({idle} inactive)" if idle else "")
         )
         done = task.is_complete or (active and all(t.is_complete for t in active))
         if done or not task.is_active:
@@ -254,11 +264,15 @@ def _broken_down_tasks(
             finish - start == held(t, current_cpm)
             for t, (start, finish) in zip(active, spans, strict=True)
         )
-        if together < before:
+        # durations are typed to a tenth of a day or shown to a hundredth: 3 x 3.33 are 10
+        rounding = len(active) * per_day // 20
+        if together - brought < before - rounding:
             shorter.append(uid)
-            if uid in prior_critical and not any(t.is_complete for t in active):
+            if uid in prior_critical and not any(
+                t.is_complete and t.duration_minutes for t in active
+            ):
                 severe.append(uid)
-        elif same_clock and (covered := _time_covered(spans)) < before:
+        elif same_clock and (covered := _time_covered(spans)) < before - rounding:
             overlapped.append(uid)
             told[-1] += f", side by side in {_wd_text(covered, per_day)} wd"
     count = len(diff.became_summary)
