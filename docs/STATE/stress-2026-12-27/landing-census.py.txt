@@ -1,0 +1,14 @@
+"""census.py ADR — bring the audit report's round() census to the tree's figures, each with the date and the ADR."""
+import sys,re; sys.path.insert(0,"tests/guards")
+import test_audit_report_wp8 as w
+adr=sys.argv[1]; said,real=w._census_from_report(),w._census_from_tree()
+s=w.REPORT.read_text(encoding="utf-8").split("\n"); n=0
+for key in real:
+    if said.get(key)==real[key]: continue
+    i=next(i for i,l in enumerate(s) if l.startswith(f"| `{key}` | {said[key]} |"))
+    s[i]=s[i].replace(f"| `{key}` | {said[key]} |",f"| `{key}` | {real[key]} |",1); assert s[i].rstrip().endswith("|")
+    s[i]=s[i].rstrip()[:-1].rstrip()+f"; {said[key]} → {real[key]} on 2026-12-27 (ADR-{adr}) |"; n+=1; print(key,said[key],"→",real[key])
+k=next((i for i,l in enumerate(s) if l.startswith("| `round_sites_ledgered` |")),None)
+out,ins=real["round_calls_outside_engine_metrics"],real.get("round_calls_inside_engine_metrics",w._round_calls(True))
+s[k],c=re.subn(r"\(the two rows above, \d+ \+ \d+\)",f"(the two rows above, {out} + {ins})",s[k]); assert c==1
+w.REPORT.write_text("\n".join(s),encoding="utf-8"); print("rows",n)
