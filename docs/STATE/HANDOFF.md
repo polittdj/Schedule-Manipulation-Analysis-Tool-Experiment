@@ -20,7 +20,7 @@ STATUS (current) — Highest ADR on disk **ADR-0584**. Version **1.0.328** (pypr
 
 - 22 tests red first on 2.10.0, the old starter on CI's real Windows with its real Store stand-in among them.
 - **No slide, date or number changed:** 1,267 cases against `main`, equal in every cell once the two reworded sentences are put back; 43 of 43 exported files equal byte for byte through the real doors.
-- Fable 5.2, effort high, last: `session28/VERIFY-A197-fable.json`. The operator's four-line test: `session28/test-build/TEST-BUILD.md`.
+- The last verifier: Opus 5.6, effort high, blind, because Fable's week was spent (back 2026-12-31 05:00 UTC): `session28/VERIFY-A197-opus.json`. The operator's four-line test: `session28/test-build/TEST-BUILD.md`.
 
 ## Open at this writing — read each off the PR, not here
 

@@ -19,7 +19,7 @@ LODESTAR itself needs no internet, no administrator rights and no installer. On 
 ### Check the computer
 
 1. Open the Start menu, type `cmd` and press Enter. **You see** a black window with a line that ends in `>`.
-2. Type `py -3 --version` and press Enter. **You see** `Python 3.10` or a higher number, for example `Python 3.13.1`. If `py` is not known, type `python --version`. If that shows 3.10 or higher, go on, and type `python` wherever this guide says `py -3`. If it says that Python was not found and names the Microsoft Store, that is not Python but a stand-in that comes with Windows. If neither shows a number of 3.10 or higher, follow *A computer without Python* below.
+2. Type `py -3 --version` and press Enter. **You see** `Python 3.10` or a higher number, for example `Python 3.13.1`. If `py` is not known, type `python --version`. If that shows 3.10 or higher, go on, and type `python` wherever this guide says `py -3`. If neither does, or Windows names the Microsoft Store (that is a stand-in, not Python), follow *A computer without Python* below.
 3. Only if you will open `.mpp` files: type `java -version` and press Enter. **You see** a version of 17 or higher in the first line. If you see an error or a lower number (Java 8 calls itself `1.8`), follow *A computer without Java* below.
 
 ### Unpack LODESTAR
@@ -74,8 +74,7 @@ Press **Quit**, then delete three things: the folder you unpacked, the **LODESTA
 
 | What you see | What to do |
 |---|---|
-| *LODESTAR needs Python 3.10 or newer, and found none that works on this computer.* | Do the steps that the small window shows, or follow *A computer without Python*. Then double-click `LODESTAR.bat` again. |
-| Windows says that Python was not found and names the Microsoft Store | That is a stand-in that comes with Windows, not Python. Follow *A computer without Python*. |
+| *LODESTAR needs Python 3.10 or newer, and found none that works …*, or Windows says that Python was not found and names the Microsoft Store | Follow *A computer without Python*, then double-click `LODESTAR.bat` again. |
 | *LODESTAR needs Python 3.10 or newer (this is 3.…).* | That Python is too old. Install a newer one. |
 | The small window opens, but no browser | Open the address the small window shows, for example `http://127.0.0.1:47810/onepager`. |
 | *LODESTAR is not answering — is its window still open?* | The small window was closed. Start LODESTAR again and load your file again. |

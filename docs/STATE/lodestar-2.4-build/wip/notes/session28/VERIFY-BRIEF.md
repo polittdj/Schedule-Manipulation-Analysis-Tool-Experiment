@@ -1,4 +1,5 @@
-# The last check of LODESTAR 2.10.1 (Fable 5.2, effort high): one agent, short
+# The last check of LODESTAR 2.10.1: one agent, short
+Meant for Fable 5.2; its weekly limit was spent (HTTP 429 a few minutes in, back 2026-12-31 05:00 UTC), so Opus 5.6 at effort high did it (CLAUDE.md, ADR-0564: "While Fable's weekly limit is spent, Opus takes its place").
 R = your own clone, `/tmp/claude-0/s/043786701126/scratchpad/fv` (branch claude/upbeat-cori-q5zp6f, frozen; note its commit). OLD = `/tmp/claude-0/s/043786701126/scratchpad/old`, `main` d5f9e4a9, LODESTAR 2.10.0. Write only under `/tmp/claude-0/s/043786701126/scratchpad/fv-w/`. Never touch the main checkout, never push, never commit.
 Read `git diff d5f9e4a9 -- src lodestar/*.md lodestar/LODESTAR.bat docs/USER-GUIDE.md` whole, and docs/adr/0584-*.md. A document, a test's name and the lead's figures are testimony: run your own checks, do not repeat the lead's scripts.
 

@@ -36,7 +36,7 @@ The manual's fact checkers (2026-12-26) found one untrue sentence in the program
 - **Red first.** 22 tests red on 2.10.0's tree (`c6f62874`), each on the old words; the tests of what a file holds and of what a restore does green before and after. CI's Windows job ran the OLD `LODESTAR.bat` under the real `cmd.exe`: it handed itself to the stand-in, the machine's own Microsoft Store one included, and said nothing of what to do.
 - **No slide, date or number changed.** The session27 instrument, `main`'s program against this one, with nothing allowed: 1,267 cases, 1,714 PowerPoint slides, 1,738 PDF pages, 177,693 painted elements, 113,365 layout keys. All that differs is the two reworded sentences; with 2.10.0's words put back every one of 69,450 cells and 31,558 page texts is EQUAL (`session28/prove/undo.py.txt`; four planted faults, four named).
   Through the real doors with the real version numbers: 43 of 43 exported files equal byte for byte.
-- **Fable 5.2**, effort high, last: `session28/VERIFY-A197-fable.json`.
+- **The last verifier**, blind, on a frozen clone: Opus 5.6, effort high, in place of Fable 5.2, which the operator had asked for: Fable's weekly limit was spent within minutes of its start (ADR-0564's own rule for that case). Its report: `session28/VERIFY-A197-opus.json`.
 
 ## 5. UNVERIFIED
 
