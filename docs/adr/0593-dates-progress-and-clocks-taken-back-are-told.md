@@ -40,3 +40,4 @@ All were found by the independent tester.
 
 - Performed work that falls while the percentage does not (10 days at 50 % turned into 5 days at 50 %): the shortened-duration finding tells it.
 - Whether a released date had been agreed cannot be known from the files. The finding asks.
+- On the project's axis Friday 17:00 and Monday 08:00 are the same minute. A milestone that a start-no-earlier-than date holds to Monday morning is read as Friday evening, so a Friday deadline taken off it is told as MEDIUM and not as missed. Its float against that deadline was 0 before, so no negative float went out of sight. Found at the landing.
