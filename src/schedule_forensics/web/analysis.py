@@ -1290,11 +1290,12 @@ criteria, why it matters, and what it indicates; full formulas + citations are i
 <details class=panel style="margin:0 0 10px"><summary><b>What is Acumen parity mode?</b> — the two DCMA views, with examples &amp; when to use each</summary>
 <p class=muted>The 14 DCMA checks can be scored two ways. They agree on a clean, fully-baselined schedule; they diverge on real progressed schedules with milestones, un-baselined tasks, and imposed deadlines. Neither is "more correct" — they answer different questions.</p>
 <table>
-<tr><th scope=col>Dimension</th><th scope=col>Pure-logic / forensic (default, OFF)</th><th scope=col>Acumen&nbsp;Fuse&nbsp;parity (ON)</th></tr>
+<tr><th scope=col>Dimension</th><th scope=col>Pure-logic / forensic (OFF)</th><th scope=col>Acumen&nbsp;Fuse&nbsp;parity (ON, the default)</th></tr>
 <tr><td><b>Total Float</b></td><td>The engine's freshly re-computed CPM float (independent of the file's stored dates).</td><td>The file's <b>stored, progress-aware</b> Total Slack, compared in whole days — exactly what Acumen reads.</td></tr>
 <tr><td><b>Population</b></td><td>Every incomplete activity, whether or not it was baselined.</td><td>Only activities with a <b>baseline duration ≥ 1 day</b> (Acumen's <i>Baseline Duration&nbsp;&gt;&nbsp;0</i>). Milestones are kept when they carry a real baseline.</td></tr>
+<tr><td><b>Leads, Lags (2, 3)</b></td><td>Counts <b>activities</b> with a lead or a lag, over every link in the file.</td><td>Counts <b>links</b>, over the links into baselined, incomplete activities. SS/FF and SF (4) use the same links.</td></tr>
 <tr><td><b>Resources (10)</b></td><td>Incomplete, real-duration activities with <b>no named resource</b>.</td><td>Activities with <b>no baseline cost AND no baseline work</b> (a task can lack a named resource yet still carry work).</td></tr>
-<tr><td><b>CPLI (13)</b></td><td>Recomputed critical-path float — ~0 with no imposed deadline, so CPLI reads 1.0.</td><td>Stored float + stored remaining duration — reflects a behind-schedule finish (e.g. 0.97 / 0.59).</td></tr>
+<tr><td><b>CPLI (13)</b></td><td>Recomputed critical-path float — ~0 with no imposed deadline, so CPLI reads 1.0.</td><td>Stored float, in days of each activity's own calendar, + stored remaining duration — reflects a behind-schedule finish (e.g. 0.97 / 0.59).</td></tr>
 </table>
 <p class=muted style="margin-top:6px"><b>Real-world examples:</b></p>
 <ul class=muted>
@@ -1305,10 +1306,10 @@ criteria, why it matters, and what it indicates; full formulas + citations are i
 </ul>
 <p class=muted><b>When to use which:</b></p>
 <ul class=muted>
-<li><b>Use pure-logic (default)</b> for independent forensic analysis — delay/path analysis, an un-baselined or draft schedule, or when you want the tool's own recomputation rather than the file's stored dates. It flags <i>every</i> issue the logic exposes, baseline or not.</li>
-<li><b>Use Acumen parity</b> when you need to <b>reconcile with or defend against an Acumen&nbsp;Fuse report</b> (e.g. a customer's DCMA scorecard), when the <b>baseline is authoritative</b>, or in a <b>testimony</b> context where Acumen is the reference tool. Its counts match Acumen's ribbon activity-for-activity.</li>
+<li><b>Use pure-logic</b> for independent forensic analysis — delay/path analysis, an un-baselined or draft schedule, or when you want the tool's own recomputation rather than the file's stored dates. It flags <i>every</i> issue the logic exposes, baseline or not.</li>
+<li><b>Use Acumen parity (the default)</b> when you need to <b>reconcile with or defend against an Acumen&nbsp;Fuse report</b> (e.g. a customer's DCMA scorecard), when the <b>baseline is authoritative</b>, or in a <b>testimony</b> context where Acumen is the reference tool. Its counts match Acumen's ribbon activity-for-activity.</li>
 </ul>
-<p class=muted style="font-size:0.9em">Formulas are taken verbatim from the NASA Acumen metric library and verified UID-exact against Acumen on the reference schedules (ADR-0280). The default is unchanged and the golden parity gate is unaffected.</p>
+<p class=muted style="font-size:0.9em">Formulas are taken verbatim from the NASA Acumen metric library and verified UID-exact against Acumen on the reference schedules (ADR-0280, ADR-0585). The critical path test (12) is the tool's own in both views.</p>
 </details>
 {_stoplight_board(audit.checks)}
 <table><tr><th scope=col>Check</th><th scope=col>Status</th><th scope=col>Count</th><th scope=col>% of tasks</th>
