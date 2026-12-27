@@ -332,6 +332,16 @@ def _calendar_minutes(cal: Calendar, first: dt.date, last: dt.date) -> int:
     return days * cal.working_minutes_per_day
 
 
+def _whole_weeks(first: dt.date, last: dt.date) -> tuple[dt.date, dt.date]:
+    """From the Monday of the first week to the Sunday of the last. A part of a week weighs a
+    calendar by the days it happens to hold: Monday to Thursday are 40 hours of a four-day week of
+    ten and 32 of a five-day week of eight, which are the same week."""
+    return (
+        first - dt.timedelta(days=first.weekday()),
+        last + dt.timedelta(days=6 - last.weekday()),
+    )
+
+
 def _calendar_loosening(
     prior: Schedule,
     current: Schedule,
@@ -349,20 +359,36 @@ def _calendar_loosening(
     The question is whether the calendar holds MORE working time, not whether one of its settings
     went up (ADR-0592): a five-day week of 8 hours turned into four days of 10 is the same 40
     hours, 5 x 10 turned into 6 x 8 is fewer, and a holiday moved by a day is still one holiday.
-    So both calendars are measured over the same dates, from the earlier project start to the later
-    finish of the two versions, and over a plain week: the second is what a schedule too short to
-    contain the added weekday is judged by.
+    So both calendars are measured over the same whole weeks, from the data date (else the earlier
+    project start) to the later finish of the two versions. Time before the data date is spent: a
+    past holiday cleared out at an update absorbs nothing. Time gained for a month or more and
+    given back later counts too, since a milestone in between is met with it.
     """
     pc, cc = prior.calendar, current.calendar
-    start = min(prior.project_start, current.project_start).date()
     finish = max(
-        offset_to_datetime(s.project_start, c.project_finish, s.calendar).date()
+        # a Must-Finish-On date can put the finish before the project start, which has no offset
+        offset_to_datetime(s.project_start, max(c.project_finish, 0), s.calendar).date()
         for s, c in ((prior, prior_cpm), (current, current_cpm))
     )
-    gained = _calendar_minutes(cc, start, finish) - _calendar_minutes(pc, start, finish)
-    week = cc.working_minutes_per_day * len(cc.work_weekdays)
-    if gained <= 0 and week <= pc.working_minutes_per_day * len(pc.work_weekdays):
-        return []
+    start = min(prior.project_start, current.project_start).date()
+    if current.status_date is not None:
+        start = max(start, current.status_date.date())
+    start, finish = _whole_weeks(start, max(start, finish))
+    # the balance at the end of each week: more time in the end, or for a month or longer on the
+    # way there (a holiday moved behind the milestone it stood before is still one holiday)
+    balance: list[int] = []
+    for n in range(0, (finish - start).days, 7):
+        week = start + dt.timedelta(days=n), start + dt.timedelta(days=n + 6)
+        more = _calendar_minutes(cc, *week) - _calendar_minutes(pc, *week)
+        balance.append((balance[-1] if balance else 0) + more)
+    gained, until = balance[-1], len(balance)
+    if gained <= 0:
+        ahead = [n for n, held in enumerate(balance) if held > 0]
+        runs = [ahead[i : i + 4] for i in range(len(ahead) - 3) if ahead[i + 3] - ahead[i] == 3]
+        if not runs:
+            return []
+        until = runs[-1][-1] + 1
+        gained = max(min(balance[n] for n in run) for run in runs)
     signals: list[str] = []
     if cc.working_minutes_per_day > pc.working_minutes_per_day:
         signals.append(
@@ -403,12 +429,9 @@ def _calendar_loosening(
             title="Project calendar gained working time since the prior version",
             detail="Available working time was increased ("
             + "; ".join(signals)
-            + (
-                f"; {gained / 60:,.1f} more working hours between {start.isoformat()} and "
-                f"{finish.isoformat()}"
-                if gained > 0
-                else ""
-            )
+            + f"; {gained / 60:,.1f} more working hours in the weeks from {start.isoformat()} to "
+            + (start + dt.timedelta(days=7 * until - 1)).isoformat()
+            + (", taken back later" if until < len(balance) else "")
             + ") — adding working time can absorb a slip so the finish holds without any "
             "activity appearing late.",
             course_of_action="Confirm the calendar change reflects an authorized resourcing "
