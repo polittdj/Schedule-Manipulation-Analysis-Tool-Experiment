@@ -1368,7 +1368,12 @@ def test_the_hours_are_those_of_the_weeks_it_is_scheduled_in_now() -> None:
     held = five.model_copy(update={"holidays": (dt.date(2025, 1, 8),)})
     assert _found(version(held, 6), version(five, 6), "MANIP_TASK_CALENDAR_LOOSENED") is None
     late = version(six, 5, dt.datetime(2025, 3, 3, 8, 0))
-    assert _found(version(five, 5), late, "MANIP_TASK_CALENDAR_LOOSENED") is None
+    behind = _found(version(five, 5), late, "MANIP_TASK_CALENDAR_LOOSENED")
+    assert behind is not None and ", 8.0 more working hours a week" in behind.detail
+    # there a holiday says nothing, wherever it was
+    odd = five.model_copy(update={"holidays": (dt.date(2025, 3, 3), dt.date(2025, 1, 14))})
+    late = version(five, 5, dt.datetime(2025, 3, 3, 8, 0))
+    assert _found(version(odd, 5), late, "MANIP_TASK_CALENDAR_LOOSENED") is None
 
 
 def test_a_delay_that_moved_or_was_renumbered_is_not_reduced() -> None:

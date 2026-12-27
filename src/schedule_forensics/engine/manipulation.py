@@ -977,24 +977,28 @@ def _task_calendars_loosened(
         first, last = _dates_of(current, timing)
         if current.status_date is not None:
             first = max(first, current.status_date.date())
-        if first > last:  # placed before the data date: no hour of it is still to come
-            continue
+        behind = first > last  # unfinished, and left before the data date: when is not known
         key = (before.uid, was_project, after.uid, is_project, first, last)
         if key not in gains:
-            gains[key] = _calendar_minutes(after, first, last) - _calendar_minutes(
-                before, first, last
-            )
+            hours = [
+                len(c.work_weekdays) * c.working_minutes_per_day  # then a plain week has to do
+                if behind
+                else _calendar_minutes(c, first, last)
+                for c in (before, after)
+            ]
+            gains[key] = hours[1] - hours[0]
         if gains[key] <= 0:
             continue
         citations.append(_cite(current.source_file, cur))
-        hours = [
+        names = [
             f"'{c.name}' ({c.working_minutes_per_day / 60:g} h x {len(c.work_weekdays)} days)"
             for c in (before, after)
         ]
         told.append(
             f"UID {cur.unique_id} '{cur.name}' "
-            + (f"from {hours[0]} to {hours[1]}" if hours[0] != hours[1] else f"on {hours[1]}")
-            + f", {gains[key] / 60:,.1f} more working hours in the weeks it is scheduled in"
+            + (f"from {names[0]} to {names[1]}" if names[0] != names[1] else f"on {names[1]}")
+            + f", {gains[key] / 60:,.1f} more working hours "
+            + ("a week" if behind else "in the weeks it is scheduled in")
         )
     if not told:
         return []
