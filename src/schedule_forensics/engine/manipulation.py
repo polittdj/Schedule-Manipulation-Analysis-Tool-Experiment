@@ -11,6 +11,9 @@ two snapshots — each as a cited :class:`~schedule_forensics.engine.recommendat
   children of one that was on the prior critical path cover less time than it did (ADR-0591);
 * **deleted logic** (relationships removed — breaking ties that would otherwise push dates);
 * **shortened durations** on still-incomplete activities (compressing to hold a date);
+* **date limits loosened** — a deadline or a hard constraint removed from, or moved later on, an
+  incomplete activity (ADR-0593): negative float disappears with the date it was measured to;
+* **progress rolled back** — less work performed than the prior version reported (ADR-0593);
 * **constraint tightening** — a hard date constraint (MSO/MFO/SNLT/FNLT) added to an
   incomplete activity since the prior version (ADR-0130; a hard date can clamp negative
   float so a slip never surfaces as a late finish);
@@ -48,7 +51,7 @@ from schedule_forensics.engine.recommendations import (
 )
 from schedule_forensics.engine.summary_logic import summary_leaf_descendants
 from schedule_forensics.model.schedule import Schedule
-from schedule_forensics.model.task import Task
+from schedule_forensics.model.task import ConstraintType, Task
 
 
 def _cite(file: str | None, task: Task) -> Citation:
@@ -86,8 +89,18 @@ def detect_manipulation(
     findings.extend(_deactivated_tasks(diff, cur_by_id, prior_critical, current.source_file))
     findings.extend(_deleted_logic(diff, prior_by_id, prior.source_file, per_day=per_day))
     findings.extend(
-        _shortened_durations(diff, prior_by_id, cur_by_id, current.source_file, per_day=per_day)
+        _shortened_durations(
+            diff,
+            prior_by_id,
+            cur_by_id,
+            current.source_file,
+            cpm_prior,
+            cpm_current,
+            per_day=per_day,
+        )
     )
+    findings.extend(_loosened_date_limits(diff, prior_by_id, current, cpm_current))
+    findings.extend(_progress_rolled_back(diff, prior_by_id, cur_by_id, current.source_file))
     findings.extend(
         _constraint_tightening(diff, prior_by_id, cur_by_id, cpm_current, current.source_file)
     )
@@ -298,9 +311,17 @@ def _shortened_durations(
     prior_by_id: dict[int, Task],
     cur_by_id: dict[int, Task],
     current_file: str | None,
+    prior_cpm: CPMResult,
+    current_cpm: CPMResult,
     *,
     per_day: int = 480,
 ) -> list[Finding]:
+    """Incomplete activities that take less time than they did.
+
+    Minutes are compared with minutes only on one clock. An activity that changed between working
+    and elapsed time is compared by the working time it occupies in each version's own network
+    (ADR-0593): 3 working days turned into 1 elapsed day are the same 1,440 minutes and two days
+    less, and 5 elapsed days turned into 5 working days are a third of the minutes and no less."""
     # sub-day-safe working-day rendering — ONE definition (the ADR-0366 helper); deferred
     # import because change_effects → path_evolution → THIS module at import time (a top-level
     # import is a genuine cycle, proven before this landed)
@@ -309,17 +330,28 @@ def _shortened_durations(
     offenders: list[Citation] = []
     cuts: list[str] = []  # per-activity magnitude (operator 2026-08-08): was → now + wd removed
     for td in diff.changed_tasks:
-        if td.changed("duration_minutes") is None:
+        if td.changed("duration_minutes") is None and td.changed("duration_is_elapsed") is None:
             continue
         cur = cur_by_id[td.unique_id]
         prior = prior_by_id[td.unique_id]
-        if cur.duration_minutes < prior.duration_minutes and cur.percent_complete < 100.0:
+        was, now = prior.duration_minutes, cur.duration_minutes
+        axis, unit = (1440, "elapsed days") if cur.duration_is_elapsed else (per_day, "wd")
+        before_txt = f"{_wd_text(was, axis)} {unit}"
+        now_txt = f"{_wd_text(now, axis)} {unit}"
+        if prior.duration_is_elapsed != cur.duration_is_elapsed:
+            spans = [cpm.timings.get(td.unique_id) for cpm in (prior_cpm, current_cpm)]
+            if spans[0] is None or spans[1] is None:
+                continue
+            was, now = (s.early_finish - s.early_start for s in spans if s is not None)
+            axis, unit = per_day, "wd"
+            own = 1440 if prior.duration_is_elapsed else per_day
+            own_unit = "elapsed days" if prior.duration_is_elapsed else "wd"
+            before_txt = f"{_wd_text(prior.duration_minutes, own)} {own_unit}"
+        if now < was and cur.percent_complete < 100.0:
             offenders.append(_cite(current_file, cur))
-            removed = prior.duration_minutes - cur.duration_minutes
             cuts.append(
-                f"UID {td.unique_id} '{cur.name}' was {_wd_text(prior.duration_minutes, per_day)}"
-                f" wd → now {_wd_text(cur.duration_minutes, per_day)} wd "
-                f"({_wd_text(removed, per_day)} wd removed; {cur.percent_complete:g}% complete)"
+                f"UID {td.unique_id} '{cur.name}' was {before_txt} → now {now_txt} "
+                f"({_wd_text(was - now, axis)} {unit} removed; {cur.percent_complete:g}% complete)"
             )
     if not offenders:
         return []
@@ -340,6 +372,131 @@ def _shortened_durations(
             course_of_action="Confirm the shorter durations reflect a real plan change with "
             "basis, not compression to mask a slip.",
             citations=tuple(offenders),
+        )
+    ]
+
+
+def _loosened_date_limits(
+    diff: VersionDiff,
+    prior_by_id: dict[int, Task],
+    current: Schedule,
+    current_cpm: CPMResult,
+) -> list[Finding]:
+    """Incomplete activities whose deadline or hard constraint was removed or moved later.
+
+    Float is measured to such a date, so with the date the negative float goes, and with it the
+    sign that the activity is late (ADR-0593). HIGH where the activity would now miss the date it
+    had: that is a slip taken out of sight. Else MEDIUM, a change to confirm. A constraint swapped
+    for another hard one with the same or an earlier date loosens nothing."""
+    told: list[str] = []
+    missed: list[int] = []
+    citations: list[Citation] = []
+    for td in diff.changed_tasks:
+        prior, cur = prior_by_id[td.unique_id], current.tasks_by_id[td.unique_id]
+        timing = current_cpm.timings.get(td.unique_id)
+        if cur.is_complete or timing is None:
+            continue
+        starts, ends = (
+            # a Must-Finish-On date can put a start before the project's, which has no offset
+            offset_to_datetime(current.project_start, max(offset, 0), current.calendar)
+            for offset in (timing.early_start, timing.early_finish)
+        )
+        late = False
+        moves: list[str] = []
+        for label, old, new, reached in (
+            ("deadline", prior.deadline, cur.deadline, ends),
+            (
+                f"{prior.constraint_type.value} constraint",
+                prior.constraint_date if prior.has_hard_constraint else None,
+                cur.constraint_date if cur.has_hard_constraint else None,
+                starts
+                if prior.constraint_type in (ConstraintType.SNLT, ConstraintType.MSO)
+                else ends,
+            ),
+        ):
+            if old is None or (new is not None and new <= old):
+                continue
+            late = late or reached > old
+            moves.append(
+                f"{label} {old.date().isoformat()} "
+                + ("removed" if new is None else f"moved to {new.date().isoformat()}")
+                + (f", now reached {reached.date().isoformat()}" if reached > old else "")
+            )
+        if not moves:
+            continue
+        citations.append(_cite(current.source_file, cur))
+        told.append(f"UID {td.unique_id} '{cur.name}' {' and '.join(moves)}")
+        if late:
+            missed.append(td.unique_id)
+    if not told:
+        return []
+    detail = (
+        "Float is measured to these dates: without them an activity that is late no longer shows "
+        f"it. {'; '.join(told[:6])}"
+    )
+    if len(told) > 6:
+        detail += f"; +{len(told) - 6} more, all cited"
+    detail += "."
+    if missed:
+        detail += f" {len(missed)} would now miss the date they had (UIDs {missed[:12]})."
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=Severity.HIGH if missed else Severity.MEDIUM,
+            metric_id="MANIP_DATE_LIMIT_LOOSENED",
+            title=f"{len(told)} incomplete activities had a deadline or hard constraint loosened",
+            detail=detail,
+            course_of_action="Confirm that the date was released by whoever set it (a contract "
+            "change, a customer agreement), not taken out to clear negative float.",
+            citations=tuple(citations),
+        )
+    ]
+
+
+def _progress_rolled_back(
+    diff: VersionDiff,
+    prior_by_id: dict[int, Task],
+    cur_by_id: dict[int, Task],
+    current_file: str | None,
+) -> list[Finding]:
+    """Activities on which less work is performed than the prior version reported (ADR-0593).
+
+    A lower percent complete alone is ordinary: an activity re-estimated from 80 to 81 days at the
+    same progress reads 93 % for 94 %. What cannot shrink is the performed part itself, percent
+    complete x duration. A percentage is a whole number, so a fall of less than one point of the
+    duration is rounding and not a finding. Durations on two clocks are compared by percent."""
+    told: list[str] = []
+    citations: list[Citation] = []
+    for td in diff.changed_tasks:
+        prior, cur = prior_by_id[td.unique_id], cur_by_id[td.unique_id]
+        if cur.percent_complete >= prior.percent_complete:
+            continue
+        was, now = prior.duration_minutes, cur.duration_minutes
+        if prior.duration_is_elapsed != cur.duration_is_elapsed or not was:
+            was = now = 1
+        performed = (prior.percent_complete * was, cur.percent_complete * now)
+        if performed[0] - performed[1] <= max(was, now):
+            continue
+        citations.append(_cite(current_file, cur))
+        told.append(
+            f"UID {td.unique_id} '{cur.name}' was {prior.percent_complete:g}% → now "
+            f"{cur.percent_complete:g}%"
+        )
+    if not told:
+        return []
+    more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=Severity.HIGH,
+            metric_id="MANIP_PROGRESS_ROLLED_BACK",
+            title=f"{len(told)} activities report less work performed than before",
+            detail="Performed work (percent complete of the duration) went down since the prior "
+            "version, by more than a new estimate of the duration explains — progress once "
+            f"reported should only grow. {'; '.join(told[:6])}{more}.",
+            course_of_action="Investigate each: a documented correction of a wrong status, or "
+            "progress that was overstated and is being taken back.",
+            citations=tuple(citations),
         )
     ]
 

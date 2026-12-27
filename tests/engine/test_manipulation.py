@@ -5,12 +5,13 @@ from __future__ import annotations
 import datetime as dt
 import itertools
 from itertools import pairwise
+from typing import Any
 
 import pytest
 
 from schedule_forensics.engine.diff import diff_versions
 from schedule_forensics.engine.manipulation import detect_manipulation, trend_across_versions
-from schedule_forensics.engine.recommendations import Severity
+from schedule_forensics.engine.recommendations import Finding, Severity
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.schedule import Schedule
@@ -495,3 +496,111 @@ def test_a_summary_turned_back_into_an_activity_added_nothing_but_lost_its_child
     assert diff.added_tasks == () and diff.added_links == () and diff.became_summary == ()
     assert diff.deleted_tasks == (20, 21)
     assert diff_versions(_dig_pour_roof(), _dig_pour_roof(4, 6)).became_summary == (2,)
+
+
+# ── ADR-0593 (S8): dates taken off, progress taken back, days hidden in another clock ─────
+
+
+def _found(prior: Schedule, current: Schedule, metric_id: str) -> Finding | None:
+    return next((f for f in detect_manipulation(current, prior) if f.metric_id == metric_id), None)
+
+
+def _one(days: int = 10, *, elapsed: bool = False, **fields: Any) -> Schedule:
+    """One activity of ``days`` from Monday 6 January 2025: ten days end on Friday the 17th."""
+    minutes = days * (1440 if elapsed else DAY)
+    task = Task(
+        unique_id=1, name="A", duration_minutes=minutes, duration_is_elapsed=elapsed, **fields
+    )
+    return _s([task])
+
+
+def _hard(kind: ConstraintType, day: int) -> dict[str, Any]:
+    return {"constraint_type": kind, "constraint_date": dt.datetime(2025, 1, day, 17, 0)}
+
+
+_FNLT, _MFO, _SNET = ConstraintType.FNLT, ConstraintType.MFO, ConstraintType.SNET
+_ON_THE_15TH, _ON_THE_31ST = ({"deadline": dt.datetime(2025, 1, d, 17, 0)} for d in (15, 31))
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "severity", "says"),
+    [
+        # the ten days end on the 17th: a limit on the 15th is missed, one on the 31st is not
+        (_ON_THE_15TH, {}, Severity.HIGH, "deadline 2025-01-15 removed, now reached 2025-01-17"),
+        (_ON_THE_15TH, _ON_THE_31ST, Severity.HIGH, "deadline 2025-01-15 moved to 2025-01-31"),
+        (_ON_THE_31ST, {}, Severity.MEDIUM, "deadline 2025-01-31 removed"),
+        (_hard(_FNLT, 15), {}, Severity.HIGH, "FNLT constraint 2025-01-15 removed, now reached"),
+        (_hard(_FNLT, 15), _hard(_FNLT, 31), Severity.HIGH, "FNLT constraint 2025-01-15 moved to"),
+        (_hard(_FNLT, 31), _hard(_SNET, 6), Severity.MEDIUM, "FNLT constraint 2025-01-31 removed"),
+    ],
+)
+def test_a_date_limit_taken_off_or_moved_later_is_told(
+    was: dict[str, Any], now: dict[str, Any], severity: Severity, says: str
+) -> None:
+    finding = _found(_one(**was), _one(**now), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is severity
+    assert says in finding.detail
+    assert ("would now miss" in finding.detail) is (severity is Severity.HIGH)
+
+
+@pytest.mark.parametrize(
+    ("was", "now"),
+    [
+        (_ON_THE_15TH, _ON_THE_15TH),
+        (_ON_THE_31ST, _ON_THE_15TH),  # tightened
+        ({}, _ON_THE_15TH),  # set for the first time
+        (_hard(_FNLT, 15), _hard(_MFO, 15)),  # as hard, on the same day
+        (_hard(_SNET, 6), {}),  # not a limit on the finish
+        (_ON_THE_15TH, {"percent_complete": 100.0}),  # finished: nothing left to be late
+    ],
+)
+def test_a_date_limit_kept_tightened_or_no_longer_needed_is_not_told(
+    was: dict[str, Any], now: dict[str, Any]
+) -> None:
+    assert _found(_one(**was), _one(**now), "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "told"),
+    [
+        ((10, 90.0), (10, 10.0), True),
+        ((10, 100.0), (10, 0.0), True),
+        ((10, 50.0), (6, 40.0), True),  # 5 days performed, then 2.4
+        ((80, 94.0), (81, 93.0), False),  # a new estimate: 75.2 days performed, then 75.3
+        ((10, 50.0), (20, 25.0), False),  # twice the work, the same five days done
+        ((10, 50.0), (10, 49.5), False),  # rounding
+        ((10, 10.0), (10, 90.0), False),
+    ],
+)
+def test_performed_work_that_shrinks_is_told_and_a_new_estimate_is_not(
+    was: tuple[int, float], now: tuple[int, float], told: bool
+) -> None:
+    (d0, p0), (d1, p1) = was, now
+    finding = _found(
+        _one(d0, percent_complete=p0), _one(d1, percent_complete=p1), "MANIP_PROGRESS_ROLLED_BACK"
+    )
+    assert (finding is not None) is told
+    if finding is not None:
+        assert finding.severity is Severity.HIGH
+        assert f"was {p0:g}% → now {p1:g}%" in finding.detail
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "says"),
+    [
+        # the same 1,440 minutes, two working days less
+        ((3, False), (1, True), "was 3 wd → now 1 elapsed days (2 wd removed"),
+        ((5, True), (3, True), "was 5 elapsed days → now 3 elapsed days (2 elapsed days removed"),
+        ((10, False), (5, False), "was 10 wd → now 5 wd (5 wd removed"),
+        ((5, True), (5, False), None),  # a third of the minutes, the same five days
+        ((1, True), (3, False), None),  # longer
+        ((3, True), (5, True), None),
+    ],
+)
+def test_a_shorter_duration_is_told_on_either_clock(
+    was: tuple[int, bool], now: tuple[int, bool], says: str | None
+) -> None:
+    finding = _found(
+        _one(was[0], elapsed=was[1]), _one(now[0], elapsed=now[1]), "MANIP_SHORTENED_DURATION"
+    )
+    assert (finding.detail if finding else None) is None if says is None else says in str(finding)

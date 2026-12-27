@@ -60,6 +60,8 @@ _SIGNAL_LABELS: dict[str, str] = {
     "MANIP_ADDED_LOGIC": "logic link added",
     "MANIP_SHORTENED_DURATION": "duration shortened",
     "MANIP_CONSTRAINT_ADDED": "hard constraint added",
+    "MANIP_DATE_LIMIT_LOOSENED": "deadline or hard constraint loosened",
+    "MANIP_PROGRESS_ROLLED_BACK": "reported progress rolled back",
     "MANIP_CALENDAR_LOOSENED": "calendar loosened",
     "MANIP_BASELINE_CHANGE": "baseline date changed",
     "MANIP_ACTUAL_CHANGE": "actual date edited",
