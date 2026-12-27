@@ -1,0 +1,43 @@
+import datetime as dt, math
+from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.task import Task
+from schedule_forensics.model.relationship import Relationship, RelationshipType as R
+from schedule_forensics.engine.cpm import compute_cpm
+from schedule_forensics.engine.manipulation import detect_manipulation
+from schedule_forensics.engine.change_effects import compute_change_effects
+D=480; S0=dt.datetime(2027,1,4,8); wd=lambda n:S0+dt.timedelta(days=(n//5)*7+n%5)   # start of working day n (Mon 4 Jan = 0)
+end=lambda n:wd(n-1).replace(hour=17)
+def sch(T,L,status): return Schedule(name='s',project_start=S0,status_date=end(status),tasks=tuple(T),relationships=tuple(L))
+FS=lambda a,b:Relationship(predecessor_id=a,successor_id=b,type=R.FS)
+L=[FS(1,2),FS(2,3),FS(3,4),FS(4,5),FS(5,6),FS(1,20),FS(20,6)]   # 5 = target, 6 = closeout, 20 = side work with float
+def build(status,**ch):
+    dur={1:10,2:20,3:10,4:15,5:10,6:5,20:5}; dur.update(ch.get('dur',{})); T=[]
+    for u,d in dur.items():
+        if u in ch.get('drop',()): continue
+        k=dict(unique_id=u,name=f'T{u}',duration_minutes=d*D,remaining_duration_minutes=d*D,baseline_duration_minutes=d*D); b={1:(0,10),2:(10,30),3:(30,40),4:(40,55),5:(55,65),6:(65,70),20:(10,15)}[u]
+        sh=ch.get('bl',{}).get(u,0); k.update(baseline_start=wd(b[0]),baseline_finish=end(b[1]+sh))
+        if u==1: k.update(percent_complete=100.0,remaining_duration_minutes=0,actual_start=S0,actual_finish=end(10))
+        if u==2:
+            done=status-10; rem=ch.get('rem',d-done); k.update(duration_minutes=(done+rem)*D,remaining_duration_minutes=rem*D,percent_complete=round(100*done/(done+rem),2),actual_start=wd(10),stop=end(status),resume=wd(status))
+        if u in ch.get('note',{}): k['notes']=ch['note'][u]
+        T.append(Task(**k))
+    return sch(T,[l for l in L if l.predecessor_id not in ch.get('drop',()) and l.successor_id not in ch.get('drop',())],status)
+def judge(p,c,lab):
+    f=detect_manipulation(c,p); e=compute_change_effects(p,c,target_uid=5); fp,fc=compute_cpm(p),compute_cpm(c)
+    ef=[(x.kind,x.citation_uids,x.target_finish_delta_days) for x in (e.per_change if e else ())]; high=[x.metric_id for x in f if x.severity.name=='HIGH']
+    moved=(fc.timings[5].early_finish-fp.timings[5].early_finish)/D; agg=e.aggregate_target_finish_delta_days if e else 0
+    alarm=bool(high) or any(x[2]>=1 for x in ef); fix1=(moved+agg>=1 and agg>=1) or (moved>=1 and 'MANIP_BASELINE_CHANGE' in [x.metric_id for x in f])
+    print(f'{lab:68} target moved {moved:+.0f}d | findings {[(x.metric_id[6:],x.severity.name) for x in f]} | effects {ef} | ALARM={alarm} fix1={fix1}')
+P=build(20)
+print('A. remaining work on a started, late task (honest remaining 15 after 5 more days of work, total grows)')
+judge(P,build(25,rem=15),'  honest: 10 days late, says so'); judge(P,build(25,rem=5),'  HIDDEN: remaining cut 15 -> 5, slip vanishes')
+judge(P,build(25,rem=1),'  HIDDEN: remaining cut to 1 (total now shrinks 20 -> 16)')
+print('B. baseline'); judge(P,build(20,bl={20:1}),'  1-day correction on side work'); judge(P,build(20,bl={u:30 for u in(2,3,4,5,6,20)}),'  whole baseline reset by 30 days')
+print('C. notes'); judge(P,build(20,dur={4:10}),'  5-day cut on the driving path, no note'); judge(P,build(20,dur={4:10},note={4:'CR-14 approved: 5 days removed, vendor confirmed'}),'  the same cut with an approval note')
+print('D. closeout'); judge(P,build(20,drop=(6,)),'  closeout task AFTER the target deleted')
+print('E. fix 1 attacked: the cut is made a month BEFORE the slip it will hide')
+M1=build(20,dur={4:5}); judge(P,M1,'  month 1: on track, 10 days cut from future work'); judge(M1,build(25,rem=15,dur={4:5}),'  month 2: a 10-day slip lands; no edit this month')
+print('     over both months the target moved',(compute_cpm(build(25,rem=15,dur={4:5})).timings[5].early_finish-compute_cpm(P).timings[5].early_finish)/D,'days')
+print('F. the arithmetic of the report')
+def w(k,n,z=1.959964): p=k/n; c=(p+z*z/2/n)/(1+z*z/n); h=z*math.sqrt(p*(1-p)/n+z*z/4/n/n)/(1+z*z/n); return round(100*(c-h)),round(100*(c+h))
+print('  93/99',w(93,99),'74/101',w(74,101),'sums',27+33+33,21+17+25+11,24+23+8+19,'| right calls 123 =',101-74,'quiet honest +',123-27,'alarms on 99 hidden')
