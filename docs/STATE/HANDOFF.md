@@ -29,7 +29,7 @@ its own CI run 52059387696 was still in progress, with no job failed. QC-1 / QC-
 
 ## NOT done — and where each is recorded
 
-- ADR-0585's last section: three files on which DCMA-12 differs from Fuse, each explained; "2. Leads" and links that touch a summary, UNVERIFIED.
+- ADR-0585's last section: a Primavera file reads N/A or 0.00 in parity mode, the default, and the page does not say why; three files on which DCMA-12 differs from Fuse, each explained; "2. Leads" and links that touch a summary, UNVERIFIED.
 - Five POLARIS pull requests open since 2026-12-04/05: #748, #750, #751, #752, #753. Each has to merge `main` first.
 - **LODESTAR:** 2.11.0 `session23/PART-G-ONEPAGER-REQUESTS.md`, item 4; Marco and the .exe `session22/NEXT-LEAD-PROMPT.md`; finish variance (ruling 16); the backlog in ADR-0584, ADR-0583 §9 and ADR-0582 §9.
 - Everything in the archive's top five sections still stands, except what 2.10.0, 2.10.1 and this session did.

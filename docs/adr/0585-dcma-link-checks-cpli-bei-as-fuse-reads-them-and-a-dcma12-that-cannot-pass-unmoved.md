@@ -47,7 +47,26 @@ The library had the formulas all along. `tests/engine/test_aft_formula_audit.py`
 - DCMA-12 agrees with Fuse on 21 of the 24 schedules on which Fuse agrees with itself (16 before). EVM1 and TP4 FX01, FX02 and FX03 turn from FAIL to PASS; Project5 FX05 from PASS to FAIL. The Large Test File turns from PASS to FAIL: 100 days on critical UID 5263 leaves the project finish where it is.
 - Tests: 33 red on `main` first; FX05's shape red on the first version of this fix. Each repaired check has a file that must PASS and the same file, one thing spoiled, that must FAIL. Eight mutants of the fix, each red by name; the one that survived at first led to decision 5's last sentence.
 
+## The stress test (the operator: "try to break every one of the metrics")
+
+A tester that had not seen `dcma14.py` rebuilt checks 1 to 11, 13 and 14 from the library's text alone, then compared: 406 of 406 counts and populations of 29 committed schedules were equal, and 14 of 14 mutants were caught. On more than 23,000 random schedules it found these, each reproduced red here before it was fixed:
+
+| Broken | Now |
+|---|---|
+| BEI's missing-baseline term read raw minutes where its other terms read whole days: a half-day activity without a baseline made 1.00 read 0.50 | the duration field in every term |
+| DCMA-12 false FAIL on sound chains with calendars of their own (137 of 3,000): the same slip lands on other weekends | on mixed calendars the instants are compared, and less than a week of a 100-day slip is that re-landing; 0 of 4,500 fail |
+| DCMA-12 false FAIL where the activity's link goes into a summary (this ADR's own first version) | the solver's links, carried to the children |
+| DCMA-12 false PASS where the only successor is already finished | only unfinished work counts as driven |
+| level-of-effort work and "1. Logic"'s summary ends were not read as the library's filters say | they are; no committed file has either, so UNVERIFIED against Fuse |
+
+No tile of the 34 schedules moved by these. The same attack on 6,000 new seeds then left check 9's completion boundary (ADR-0520) and the first line below.
+
 ## Deliberately NOT done, and UNVERIFIED
+
+- **A file that stores no dates** (JSON only): "11. Missed" passes an overdue activity that has no stored finish, and check 9 counts one field for two.
+- **Logic cut further down the chain than the tested activity** still passes DCMA-12: Project5 itself has five open ends, so one file cannot tell a cut from its normal shape. Comparing two versions does (the deleted-logic finding).
+- **A Primavera XER** carries no baseline duration, so in parity mode checks 1 to 11 and 13 read N/A and BEI reads 0.00, by the library's formula. Pure-logic mode is the one to use there. Nothing on the page says so.
+- **"10. Resources"**: the tool passes at 5 %; the library colours any exception.
 
 - **DCMA-12 still differs from Fuse on three files, on purpose:**
   - **Project5 FX06** (tool PASS, Fuse x). Its network equals FX04's in every field and link that the engine schedules from: 0 of its activities and 0 of its links differ, only baselines do. Fuse prints ✓ for FX04 and x for FX06 in one report, so its mark is not a function of the logic.

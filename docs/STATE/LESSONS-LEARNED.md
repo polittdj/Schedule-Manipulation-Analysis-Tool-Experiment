@@ -445,6 +445,7 @@ those fixed defects in earlier "closed" fixes:
 * **The surviving mutant was right.** N/A for an activity that does not move looked careful; it would have hidden a finish pin, the failure the check exists to find.
 * **`python -m pytest` puts the current folder on the path; CI's plain `pytest` does not.** Two new modules imported `tests.parity…`, passed here and could not be collected there. The repo's own form is `from parity…`. **Lesson:** run a new test module once with the command CI uses.
 * **The reference tool was right about the one file nobody had asked about.** "Acumen disagrees on four files" was four different answers: one was our hole (an open end left by cut logic), one was Fuse's (two marks for one network), two were deliberate. **Lesson:** a disagreement is diagnosed file by file, never as a class.
+* **The author's own tests did not find the author's own hole.** A rule added at 05:50 was broken by an independent tester by 06:05 (a link into a summary). It worked from the authority's text and had not read the code. **Lesson:** a fix to a verdict gets a blind attacker before it is called done.
 * **A root cause is searched for in every caller of the same door.** The duration rewrite that blinded DCMA-12 also blinds the per-change effects of /integrity.
 
 ### 2026-12-27 — A sentence about a file is a claim about the file: open the file; and a program that is only named python

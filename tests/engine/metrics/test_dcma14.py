@@ -893,3 +893,81 @@ def test_cpli_and_bei_turn_at_their_thresholds() -> None:
         ]
         r = compute_dcma14(_sched(tasks, status_date=MON), acumen_parity=True)["DCMA14"]
         assert (r.count, r.population, r.status) == (done, 20, want)
+
+
+# ── found by the independent stress test of 2026-12-27 (ADR-0585, "The stress test") ──
+
+
+def test_acumen_parity_bei_reads_whole_days_in_its_missing_baseline_term_too() -> None:
+    """``(OriginalDuration<>0)+(BaselineDuration<>0)`` reads Fuse's whole-day fields: a half-day
+    activity without a baseline shows 0 there and is not owed one. A whole day is."""
+    done = _based(
+        1, percent_complete=100.0, actual_start=MON, baseline_start=MON, baseline_finish=MON
+    )
+    for minutes, want in ((DAY // 2, (1, 1)), (DAY, (1, 2))):
+        extra = Task(unique_id=2, name="no baseline", duration_minutes=minutes)
+        r = compute_dcma14(_sched([done, extra], status_date=MON), acumen_parity=True)["DCMA14"]
+        assert (r.count, r.population) == want, minutes
+
+
+def test_critical_path_test_passes_a_sound_chain_on_another_calendar() -> None:
+    """Two activities on a six-day calendar in a five-day project: the finish slips a day MORE than
+    the activity (the weekends fall differently). Nothing was absorbed, and it read FAIL."""
+    six = Calendar(
+        uid=6, name="six days", working_minutes_per_day=DAY, work_weekdays=(0, 1, 2, 3, 4, 5)
+    )
+    tasks = [
+        Task(unique_id=1, name="A", duration_minutes=DAY, calendar_uid=6),
+        Task(unique_id=2, name="B", duration_minutes=2 * DAY, calendar_uid=6),
+    ]
+    d = compute_dcma14(_sched(tasks, [_link(1, 2)], calendars=(six,)))
+    assert d["DCMA12"].status is CheckStatus.PASS
+
+
+def test_critical_path_test_follows_a_link_into_a_summary() -> None:
+    """The solver carries a link into a summary to its children, so the activity drives them."""
+    tasks = [
+        Task(unique_id=1, name="A", duration_minutes=5 * DAY, wbs="1", outline_level=1),
+        Task(unique_id=2, name="phase", duration_minutes=0, is_summary=True, wbs="2"),
+        Task(unique_id=3, name="child", duration_minutes=5 * DAY, wbs="2.1", outline_level=2),
+    ]
+    d = compute_dcma14(_sched(tasks, [_link(1, 2)]))
+    assert d["DCMA12"].status is CheckStatus.PASS
+
+
+def test_critical_path_test_is_not_fooled_by_a_finished_successor() -> None:
+    """A successor that is already finished takes no delay: beside another unfinished open end the
+    activity drives nothing, exactly as if the link had been cut."""
+    tasks = [
+        Task(unique_id=1, name="A", duration_minutes=20 * DAY),
+        Task(
+            unique_id=2,
+            name="finished",
+            duration_minutes=DAY,
+            percent_complete=100.0,
+            actual_start=MON,
+            actual_finish=MON + dt.timedelta(hours=9),
+        ),
+        Task(unique_id=3, name="other end", duration_minutes=DAY),
+    ]
+    d = compute_dcma14(_sched(tasks, [_link(1, 2)]))
+    assert (d["DCMA12"].status, d["DCMA12"].offender_uids) == (CheckStatus.FAIL, (1,))
+
+
+def test_acumen_parity_leaves_level_of_effort_work_out_of_every_tile() -> None:
+    """Every tile's filter says ``IncludeHammock = false``. No committed file marks one with a
+    baseline, so this is the library's text, not a Fuse figure (ADR-0585, UNVERIFIED)."""
+    fields = {"baseline_start": MON, "baseline_finish": MON, "stored_total_float_minutes": -DAY}
+    loe = _based(1, is_level_of_effort=True, finish=MON + dt.timedelta(days=3), **fields)
+    d = compute_dcma14(_sched([loe], status_date=MON), acumen_parity=True)
+    for key in ("DCMA01", "DCMA05", "DCMA06", "DCMA07", "DCMA08", "DCMA10", "DCMA11", "DCMA14"):
+        assert d[key].population == 0, key
+
+
+def test_acumen_parity_logic_counts_a_summary_at_the_other_end() -> None:
+    """``NumberOfPredecessors`` is one field: a summary predecessor counts in "1. Logic" as it does
+    in the link tiles (library text; UNVERIFIED against Fuse). Pure logic is unchanged."""
+    tasks = [_based(1), _based(2), _based(9, is_summary=True)]
+    sch = _sched(tasks, [_link(9, 1), _link(1, 2), _link(2, 9)], status_date=MON)
+    assert compute_dcma14(sch, acumen_parity=True)["DCMA01"].count == 0
+    assert compute_dcma14(sch)["DCMA01"].count == 2

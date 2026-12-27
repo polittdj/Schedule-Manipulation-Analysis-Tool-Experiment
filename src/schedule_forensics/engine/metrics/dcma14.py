@@ -21,6 +21,7 @@ from collections import Counter
 
 from schedule_forensics.engine.cpm import (
     CPMResult,
+    _network,
     _offset_to_wall,
     compute_cpm,
     execution_calendar_of,
@@ -113,7 +114,10 @@ def compute_dcma14(
     # where the unfiltered Quick-Add metric lists 267 / 302 / 385.
     def _baselined(t: Task) -> bool:
         day = activity_calendar_day_minutes(schedule, t, by_uid)
-        return acumen_duration_field(t.baseline_duration_minutes or 0, day) > 0
+        # every tile's filter also says IncludeHammock = false: level-of-effort work is out
+        return (t.is_summary or not t.is_level_of_effort) and acumen_duration_field(
+            t.baseline_duration_minutes or 0, day
+        ) > 0
 
     ap_tasks = [t for t in tasks if _baselined(t)] if acumen_parity else tasks
     ap_inc = [t for t in incomplete if _baselined(t)] if acumen_parity else incomplete
@@ -134,6 +138,14 @@ def compute_dcma14(
         has_succ.add(r.predecessor_id)
         has_pred.add(r.successor_id)
         npred[r.successor_id] += 1
+
+    if acumen_parity:  # the library's NumberOf… fields count a summary at the other end (02-04)
+        on = {t.unique_id for t in schedule.tasks if t.is_active}
+        both = [
+            r for r in schedule.relationships if r.predecessor_id in on and r.successor_id in on
+        ]
+        has_succ = {r.predecessor_id for r in both}
+        has_pred = {r.successor_id for r in both}
 
     result = cpm_result if cpm_result is not None else compute_cpm(schedule)
     tf = {uid: t.total_float for uid, t in result.timings.items()}
@@ -508,11 +520,16 @@ def compute_bei(schedule: Schedule, *, acumen_parity: bool = False) -> MetricRes
     status_dt = schedule.status_date
     if acumen_parity:
         by_uid = {c.uid: c for c in schedule.calendars}
-        pop = list(non_summary(schedule))  # Normal + Milestone (Acumen IncludeMilestone=1)
+        # Normal + Milestone, IncludeHammock = false (level-of-effort work is out)
+        pop = [t for t in non_summary(schedule) if not t.is_level_of_effort]
+
+        def _days(t: Task, minutes: int | None) -> int:
+            """Fuse's *Original* / *Baseline Duration* field: whole days of the own calendar."""
+            day = activity_calendar_day_minutes(schedule, t, by_uid)
+            return acumen_duration_field(minutes or 0, day)
 
         def _bd_day(t: Task) -> bool:
-            day = activity_calendar_day_minutes(schedule, t, by_uid)
-            return acumen_duration_field(t.baseline_duration_minutes or 0, day) > 0
+            return _days(t, t.baseline_duration_minutes) > 0
 
         bei_complete = sum(1 for t in pop if _bd_day(t) and t.percent_complete >= 100.0)
         den_due = sum(
@@ -526,7 +543,7 @@ def compute_bei(schedule: Schedule, *, acumen_parity: bool = False) -> MetricRes
         den_nobaseline = sum(
             1
             for t in pop
-            if (t.duration_minutes != 0 or (t.baseline_duration_minutes or 0) != 0)
+            if (_days(t, t.duration_minutes) or _days(t, t.baseline_duration_minutes))
             and (t.baseline_start is None or t.baseline_finish is None)
         )
         bei_den = den_due + den_nobaseline
@@ -679,30 +696,31 @@ def _critical_path_test(schedule: Schedule, result: CPMResult) -> MetricResult:
     own_wall = _wall(new.early_finish, new.early_finish_wall) - _wall(
         old.early_finish, old.early_finish_wall
     )
-    # An activity that did not move has swallowed the delay (a finish pin holds it): never a PASS.
-    # Otherwise either axis may carry the equality. The working-minute one is exact on a single
-    # calendar; a multi-calendar network re-quantizes it at every calendar boundary, and there the
-    # instants are exact instead (two chained elapsed tasks: the downstream weekend collapse shifts
-    # a day).
-    # An activity with no successor drives nothing: the "project finish" follows it only because it
-    # is itself the last to finish. That is the project's end when it is the ONLY unfinished open
-    # end, and cut logic when there is another (Project5 FX05: the links into the completion chain
-    # were deleted, and the check read PASS where Fuse reads x).
-    network = {t.unique_id for t in non_summary(schedule)}
-    drivers = {r.predecessor_id for r in schedule.relationships if r.successor_id in network}
-    cut_loose = uid not in drivers and any(
-        t.unique_id != uid and t.unique_id not in drivers and is_incomplete(t)
-        for t in non_summary(schedule)
+    # An activity with nothing unfinished behind it drives nothing: the "project finish" follows it
+    # only because it is itself the last to finish. That is the project's end when it is the ONLY
+    # unfinished open end, and cut logic when there is another (Project5 FX05: the links into the
+    # completion chain were deleted, and the check read PASS where Fuse reads x). The links are the
+    # solver's own, so one into a summary counts for the children it is carried to.
+    unfinished = {t.unique_id for t in non_summary(schedule) if is_incomplete(t)}
+    succs = _network(schedule).succs
+    drivers = {u for u in unfinished if any(link[0] in unfinished for link in succs.get(u, ()))}
+    cut_loose = uid not in drivers and bool(unfinished - drivers - {uid})
+
+    # The finish has to follow as far as the activity went: an activity that did not move has
+    # swallowed the delay (a finish pin holds it), and a finish that fell short had room to absorb
+    # it. On one calendar that is exact in working minutes. Where activities run on calendars of
+    # their own the same slip lands on other weekends and holidays down the chain, so there the
+    # INSTANTS are compared and less than a week of a 100-day slip is that re-landing, not room
+    # (the library asks for a finish delayed "in proportion").
+    finish_moved = slipped.project_finish - result.project_finish
+    finish_moved_wall = _wall(slipped.project_finish, slipped.project_finish_wall) - _wall(
+        result.project_finish, result.project_finish_wall
     )
+    mixed = any(t.early_finish_wall is not None for t in slipped.timings.values())
     moved = (
         (own > 0 or own_wall > dt.timedelta(0))
         and not cut_loose
-        and (
-            slipped.project_finish - result.project_finish == own
-            or _wall(slipped.project_finish, slipped.project_finish_wall)
-            - _wall(result.project_finish, result.project_finish_wall)
-            == own_wall
-        )
+        and (finish_moved >= own or (mixed and own_wall - finish_moved_wall < dt.timedelta(days=7)))
     )
     measured = 0.0 if moved else 1.0
     return MetricResult(
