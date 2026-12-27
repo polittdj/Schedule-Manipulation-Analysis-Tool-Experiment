@@ -1507,9 +1507,19 @@ def _bookings_compared(
     Fuse matches by name, and a file whose ids were dealt out anew can be matched no other way. But
     a crew that is renamed keeps its id, and by name it reads as one crew taken off and another put
     on. So both readings are made, and the one that leaves fewer bookings changed is taken, the
-    name's where they agree (ADR-0596)."""
+    name's where they agree (ADR-0596). Only where the ids can be trusted, though: once a name that
+    both files know sits under another id, or an id has gone from a crew to a material, the ids were
+    dealt out anew, and "nothing was edited" would cover two crews that changed places."""
     was, now = _resource_names(prior), _resource_names(current)
     by_name = _booking_rows(prior, current, was, now)
+    holders: tuple[dict[str, set[int]], dict[str, set[int]]] = ({}, {})
+    for ids, names in zip(holders, (was, now), strict=True):
+        for uid, name in names.items():
+            ids.setdefault(name.casefold(), set()).add(uid)
+    moved = any(holders[0][n].isdisjoint(holders[1][n]) for n in set(holders[0]) & set(holders[1]))
+    kinds = [{r.unique_id: r.type for r in s.resources} for s in (prior, current)]
+    if moved or any(kinds[0][uid] is not kinds[1][uid] for uid in set(kinds[0]) & set(kinds[1])):
+        return tuple(by_name), {}
     label = {uid: f"{(was | now)[uid]}\0{uid}" for uid in was | now}
     by_id = _booking_rows(prior, current, label, label)
     if len(by_id) >= len(by_name):

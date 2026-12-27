@@ -21,7 +21,7 @@ from schedule_forensics.engine.recommendations import Finding, Severity
 from schedule_forensics.model.assignment import Assignment
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
-from schedule_forensics.model.resource import Resource
+from schedule_forensics.model.resource import Resource, ResourceType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import ConstraintType, Task
 
@@ -104,10 +104,10 @@ def test_a_limit_on_the_start_is_measured_at_the_start(
 
 @pytest.mark.parametrize("hour", [0, 4])
 def test_a_crew_on_longer_hours_has_room_on_those_hours(hour: int) -> None:
-    """Done on Tuesday at 08:00 round the clock, held to Wednesday 00:00 or 04:00: the same moment
-    on the project's day shift, and most of a day for this crew."""
+    """Done on Tuesday at 17:00 round the clock, held to Wednesday 00:00 or 04:00: the same moment
+    on the project's day shift, and hours of room for this crew."""
     clock = {"calendars": (_ROUND_THE_CLOCK,)}
-    base = _task(1, 3, calendar_uid=9)  # 24 hours from Monday 08:00
+    base = _task(1, 0, calendar_uid=9).model_copy(update={"duration_minutes": 33 * 60})
     held = {"constraint_type": ConstraintType.FNLT}
     prior = _schedule(base, **clock)
     current = _schedule(
@@ -115,7 +115,7 @@ def test_a_crew_on_longer_hours_has_room_on_those_hours(hour: int) -> None:
         **clock,
     )
     assert _finding(prior, current, "MANIP_CONSTRAINT_ADDED") is None
-    exact = base.model_copy(update=held | {"constraint_date": dt.datetime(2025, 1, 7, 8, 0)})
+    exact = base.model_copy(update=held | {"constraint_date": dt.datetime(2025, 1, 7, 17, 0)})
     assert _finding(prior, _schedule(exact, **clock), "MANIP_CONSTRAINT_ADDED") is not None
 
 
@@ -300,14 +300,38 @@ def _crews(names: dict[int, str], *bookings: int) -> Schedule:
     )
 
 
-def test_names_handed_on_from_crew_to_crew_edit_no_booking() -> None:
-    """1 was A and is B, 2 was B and is C; and one of two crews called "Crew" gets a name of its
-    own. By name each read as bookings taken off and put on."""
+def test_two_crews_that_changed_places_are_not_two_renamed_crews() -> None:
+    """A on the first activity and B on the second become B and A, in a file rebuilt so that the
+    ids follow the first use: by id nothing was edited, and it said so. A name that both files know
+    under another id says that the ids were dealt out anew."""
+    swapped = _finding(
+        _crews({1: "A", 2: "B"}, 1, 2), _crews({1: "B", 2: "A"}, 1, 2), "MANIP_RESOURCE_CHANGE"
+    )
+    assert swapped is not None and swapped.severity is Severity.MEDIUM
+    assert "2 added, 2 removed" in swapped.detail
+    replaced = _finding(
+        _crews({1: "A", 2: "B"}, 1, 1), _crews({1: "B"}, 1, 1), "MANIP_RESOURCE_CHANGE"
+    )
+    assert replaced is not None and "2 added, 2 removed" in replaced.detail
+    # names handed on from crew to crew cannot be told from that, and are told as edits too
     handed_on = _finding(
         _crews({1: "A", 2: "B"}, 1, 2), _crews({1: "B", 2: "C"}, 1, 2), "MANIP_RESOURCE_CHANGE"
     )
-    assert handed_on is not None and handed_on.severity is Severity.LOW
-    assert "resource 1 'A' is called 'B' now" in handed_on.detail
+    assert handed_on is not None and handed_on.severity is Severity.MEDIUM
+
+
+def test_a_crew_that_became_a_material_is_not_a_renamed_crew() -> None:
+    prior, current = _crews({1: "Welders"}, 1), _crews({1: "Paint"}, 1)
+    renamed = _finding(prior, current, "MANIP_RESOURCE_CHANGE")
+    assert renamed is not None and renamed.severity is Severity.LOW
+    paint = Resource(unique_id=1, name="Paint", type=ResourceType.MATERIAL)
+    current = current.model_copy(update={"resources": (paint,)})
+    finding = _finding(prior, current, "MANIP_RESOURCE_CHANGE")
+    assert finding is not None and "1 added, 1 removed" in finding.detail
+
+
+def test_a_rename_beside_a_real_edit_is_said_in_the_same_finding() -> None:
+    """One of two crews called "Crew" gets a name of its own; and a renamed crew's hours are cut."""
     apart = _finding(
         _crews({1: "Crew", 2: "Crew"}, 1, 2),
         _crews({1: "Crew", 2: "Night crew"}, 1, 2),
@@ -315,8 +339,29 @@ def test_names_handed_on_from_crew_to_crew_edit_no_booking() -> None:
     )
     assert apart is not None and apart.severity is Severity.LOW
     assert [c.unique_id for c in apart.citations] == [2]
+    cut = _finding(_booked(1, 40, (1, "Crew")), _booked(1, 20, (1, "A")), "MANIP_RESOURCE_CHANGE")
+    assert cut is not None and cut.severity is Severity.MEDIUM
+    assert (
+        "(Renamed, which is no edit of a booking: resource 1 'Crew' is called 'A' now" in cut.detail
+    )
     # and a crew that really is moved from one activity to another still is
     moved = _finding(
         _crews({1: "A", 2: "B"}, 1, 2), _crews({1: "A", 2: "B"}, 2, 2), "MANIP_RESOURCE_CHANGE"
     )
     assert moved is not None and "1 added, 1 removed" in moved.detail
+
+
+def test_the_scorecard_does_not_pass_a_network_without_links() -> None:
+    from schedule_forensics.engine.cpm import compute_cpm
+    from schedule_forensics.engine.dcma_audit import audit_schedule
+    from schedule_forensics.engine.scorecards import compute_nasa_stat
+
+    def verdict(*links: Relationship) -> tuple[Any, str]:
+        schedule = _schedule(_task(1, 5), _task(2, 5), links=links)
+        cpm = compute_cpm(schedule)
+        card = compute_nasa_stat(schedule, cpm, audit_schedule(schedule, cpm))
+        row = next(c for c in card.checks if c.key == "out_of_sequence")
+        return row.status, row.detail
+
+    nobody, somebody = verdict(), verdict(Relationship(predecessor_id=1, successor_id=2))
+    assert nobody[0] is CheckStatus.NOT_APPLICABLE and somebody[0] is CheckStatus.PASS

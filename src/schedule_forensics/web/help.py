@@ -1333,7 +1333,7 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
         "elapsed_since_last_finish",
         "% Schedule Elapsed Since Latest Actual Finish",
         "Share of the elapsed schedule that has passed since anything actually finished.",
-        "(status - max(actual_finish)) / (status - project_start)",
+        "(status - max(actual_finish)) / (status - project_start), at most 100 %",
         _PBIX,
     ),
     "forecast_cpm": _doc(
