@@ -1221,6 +1221,50 @@ def test_a_holiday_outside_the_weeks_of_the_activity_gives_it_nothing() -> None:
     assert _found(version(_JAN_20), past, "MANIP_TASK_CALENDAR_LOOSENED") is None
 
 
+def test_the_hours_are_those_of_the_weeks_it_is_scheduled_in_now() -> None:
+    """Five days from Tuesday 14 January, after six days of other work. The week before is not its
+    own, nor is the way there from where it once stood; the hours read 16 and 176."""
+    six = _SHORT_WEEK.model_copy(update={"work_weekdays": (0, 1, 2, 3, 4, 5)})
+    five = _SHORT_WEEK.model_copy(update={"work_weekdays": (0, 1, 2, 3, 4)})
+
+    def version(own: Calendar, before: int, status: dt.datetime | None = None) -> Schedule:
+        return _s(
+            [
+                Task(unique_id=9, name="Before", duration_minutes=before * DAY),
+                Task(unique_id=1, name="A", duration_minutes=5 * DAY, calendar_uid=8),
+            ],
+            [Relationship(predecessor_id=9, successor_id=1)],
+            calendars=(own,),
+            status_date=status,
+        )
+
+    for was, now in ((6, 6), (6, 106), (106, 6)):
+        finding = _found(version(five, was), version(six, now), "MANIP_TASK_CALENDAR_LOOSENED")
+        assert finding is not None and ", 8.0 more working hours" in finding.detail
+    # a holiday in the week before, taken out; and an activity that lies behind the data date
+    held = five.model_copy(update={"holidays": (dt.date(2025, 1, 8),)})
+    assert _found(version(held, 6), version(five, 6), "MANIP_TASK_CALENDAR_LOOSENED") is None
+    late = version(six, 5, dt.datetime(2025, 3, 3, 8, 0))
+    assert _found(version(five, 5), late, "MANIP_TASK_CALENDAR_LOOSENED") is None
+
+
+def test_a_delay_that_moved_or_was_renumbered_is_not_reduced() -> None:
+    def version(task_days: int, *booked: tuple[int, int]) -> Schedule:
+        return _one(
+            leveling_delay_minutes=task_days * 1440,
+            resource_assignments=tuple(
+                Assignment(resource_id=uid, work_minutes=DAY, leveling_delay_minutes=days * DAY)
+                for uid, days in booked
+            ),
+        )
+
+    # the ids were dealt out anew; the delay went from the booking to the task, and back
+    assert _found(version(0, (1, 5)), version(0, (7, 5)), "MANIP_LEVELING_REDUCED") is None
+    assert _found(version(0, (1, 5)), version(9, (1, 0)), "MANIP_LEVELING_REDUCED") is None
+    assert _found(version(9, (1, 0)), version(0, (1, 9)), "MANIP_LEVELING_REDUCED") is None
+    assert _found(version(0, (1, 5)), version(0, (7, 2)), "MANIP_LEVELING_REDUCED") is not None
+
+
 def test_a_leveling_delay_counts_until_the_activity_starts_and_per_crew() -> None:
     def version(*delays: int, **fields: Any) -> Schedule:
         booked = tuple(

@@ -935,22 +935,12 @@ def _task_calendars_loosened(
     working days' work is done in a third of the days. It counts whether the activity was given
     another calendar or its calendar was given more hours. Activities on the project calendar in
     both versions are that finding's. The hours are counted over the weeks in which the activity is
-    scheduled, from the data date on: a holiday taken out in another year does nothing for it. An
-    elapsed duration and a milestone use no working time at all."""
+    scheduled now, from the data date on: a holiday taken out in another year does nothing for it.
+    An elapsed duration and a milestone use no working time at all."""
     prior_by_id = prior.tasks_by_id
     gains: dict[tuple[int, bool, int, bool, dt.date, dt.date], int] = {}
     told: list[str] = []
     citations: list[Citation] = []
-
-    def scheduled(schedule: Schedule, cpm: CPMResult, uid: int) -> tuple[dt.date, dt.date] | None:
-        timing = cpm.timings.get(uid)
-        if timing is None:
-            return None
-        start, finish = (
-            offset_to_datetime(schedule.project_start, max(offset, 0), schedule.calendar).date()
-            for offset in (timing.early_start, timing.early_finish)
-        )
-        return start, finish
 
     for cur in current.tasks:
         was = prior_by_id.get(cur.unique_id)
@@ -967,17 +957,14 @@ def _task_calendars_loosened(
         )
         if before is None or after is None or (was_project and is_project):
             continue
-        spans = [
-            scheduled(prior, prior_cpm, cur.unique_id),
-            scheduled(current, current_cpm, cur.unique_id),
-        ]
-        dates = [span for span in spans if span is not None]
-        if not dates:
+        timing = current_cpm.timings.get(cur.unique_id)
+        if timing is None:
             continue
-        first, last = min(d[0] for d in dates), max(d[1] for d in dates)
+        first, last = _dates_of(current, timing)
         if current.status_date is not None:
             first = max(first, current.status_date.date())
-        first, last = _whole_weeks(first, max(first, last))
+        if first > last:  # placed before the data date: no hour of it is still to come
+            continue
         key = (before.uid, was_project, after.uid, is_project, first, last)
         if key not in gains:
             gains[key] = _calendar_minutes(after, first, last) - _calendar_minutes(
@@ -1005,8 +992,8 @@ def _task_calendars_loosened(
             severity=Severity.MEDIUM,
             metric_id="MANIP_TASK_CALENDAR_LOOSENED",
             title=f"{len(told)} incomplete {rows_txt} more working time on their own calendar",
-            detail="On longer hours the same duration takes fewer days, and the duration does not "
-            f"show it. {'; '.join(told[:6])}{more}.",
+            detail="On longer hours the same duration takes fewer days. "
+            f"{'; '.join(told[:6])}{more}.",
             course_of_action="Confirm that the crews really work the longer hours (approved "
             "overtime, a second shift), and that the calendar was not changed to hold a date.",
             citations=tuple(citations),
@@ -1034,19 +1021,21 @@ def _leveling_reduced(prior: Schedule, current: Schedule, *, per_day: int) -> li
         # once it has started, a delay holds nothing back any more
         if cur.is_complete or cur.actual_start is not None or not (was.is_active and cur.is_active):
             continue
-        # the task's own delay is elapsed time, a booking's is its crew's working time
+        # the task's own delay is elapsed time, a booking's is its crew's working time. A crew can
+        # be booked twice on one activity and ids are dealt out anew, so the bookings are compared
+        # as a whole, and only where there are as many as before
+        own = was.leveling_delay_minutes - cur.leveling_delay_minutes
+        booked = [sum(a.leveling_delay_minutes for a in t.resource_assignments) for t in (was, cur)]
+        if len(was.resource_assignments) != len(cur.resource_assignments):
+            booked = [0, 0]
+        cut = booked[0] - booked[1]
         parts = []
-        if cur.leveling_delay_minutes < was.leveling_delay_minutes:
+        if own > 0 and cut >= 0:  # not where it only moved from the one to the other
             parts.append(
                 f"{_wd_text(was.leveling_delay_minutes, 1440)} → "
                 f"{_wd_text(cur.leveling_delay_minutes, 1440)} elapsed days"
             )
-        booked: tuple[dict[int, int], dict[int, int]] = ({}, {})
-        for held, task in zip(booked, (was, cur), strict=True):
-            for a in task.resource_assignments:  # a crew can be booked twice on one activity
-                held[a.resource_id] = held.get(a.resource_id, 0) + a.leveling_delay_minutes
-        cut = sum(max(delay - booked[1].get(rid, delay), 0) for rid, delay in booked[0].items())
-        if cut:
+        if cut > 0 and own >= 0:
             parts.append(f"{_wd_text(cut, per_day)} wd less on its bookings")
         if parts:
             citations.append(_cite(current.source_file, cur))
