@@ -44,6 +44,7 @@ from schedule_forensics.engine.recommendations import (
     Finding,
     Severity,
 )
+from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
 
@@ -83,7 +84,9 @@ def detect_manipulation(
     findings.extend(
         _constraint_tightening(diff, prior_by_id, cur_by_id, cpm_current, current.source_file)
     )
-    findings.extend(_calendar_loosening(prior, current, current.source_file))
+    findings.extend(
+        _calendar_loosening(prior, current, cpm_prior, cpm_current, current.source_file)
+    )
     findings.extend(_baseline_date_changes(diff, cur_by_id, current.source_file))
     findings.extend(_actual_date_changes(diff, cur_by_id, current.source_file))
     findings.extend(_added_logic(diff, cur_by_id, current.source_file, per_day=per_day))
@@ -317,8 +320,24 @@ def _constraint_tightening(
     ]
 
 
+def _calendar_minutes(cal: Calendar, first: dt.date, last: dt.date) -> int:
+    """Working minutes ``cal`` holds from ``first`` through ``last``, whole days. Counted here and
+    not with the solver's ruler, which leaves the extra worked dates (``Calendar.working_days``)
+    out: an added Saturday shift is working time gained, whoever schedules on it."""
+    holidays, worked = set(cal.holidays), set(cal.working_days)
+    days = 0
+    for n in range((last - first).days + 1):
+        day = first + dt.timedelta(days=n)
+        days += day in worked or (day.weekday() in cal.work_weekdays and day not in holidays)
+    return days * cal.working_minutes_per_day
+
+
 def _calendar_loosening(
-    prior: Schedule, current: Schedule, current_file: str | None
+    prior: Schedule,
+    current: Schedule,
+    prior_cpm: CPMResult,
+    current_cpm: CPMResult,
+    current_file: str | None,
 ) -> list[Finding]:
     """The project calendar gained working time between snapshots.
 
@@ -326,8 +345,24 @@ def _calendar_loosening(
     added worked-day exceptions) can absorb a slip so the finish holds without any activity
     reading late — calendar gaming (audit F-05). Project-level signal, cited to the project
     calendar (UID 0). Compares the project default calendar only (the schedule-wide axis).
+
+    The question is whether the calendar holds MORE working time, not whether one of its settings
+    went up (ADR-0592): a five-day week of 8 hours turned into four days of 10 is the same 40
+    hours, 5 x 10 turned into 6 x 8 is fewer, and a holiday moved by a day is still one holiday.
+    So both calendars are measured over the same dates, from the earlier project start to the later
+    finish of the two versions, and over a plain week: the second is what a schedule too short to
+    contain the added weekday is judged by.
     """
     pc, cc = prior.calendar, current.calendar
+    start = min(prior.project_start, current.project_start).date()
+    finish = max(
+        offset_to_datetime(s.project_start, c.project_finish, s.calendar).date()
+        for s, c in ((prior, prior_cpm), (current, current_cpm))
+    )
+    gained = _calendar_minutes(cc, start, finish) - _calendar_minutes(pc, start, finish)
+    week = cc.working_minutes_per_day * len(cc.work_weekdays)
+    if gained <= 0 and week <= pc.working_minutes_per_day * len(pc.work_weekdays):
+        return []
     signals: list[str] = []
     if cc.working_minutes_per_day > pc.working_minutes_per_day:
         signals.append(
@@ -345,6 +380,18 @@ def _calendar_loosening(
         signals.append(f"{len(added_exceptions)} extra worked-day exception(s) added")
     if not signals:
         return []
+    # what went the other way is said too: the reader is shown the trade, not half of it
+    against: list[str] = []
+    if cc.working_minutes_per_day < pc.working_minutes_per_day:
+        against.append(
+            f"work day shortened {pc.working_minutes_per_day}→{cc.working_minutes_per_day} min"
+        )
+    if len(cc.work_weekdays) < len(pc.work_weekdays):
+        against.append(f"working week cut {len(pc.work_weekdays)}→{len(cc.work_weekdays)} day(s)")
+    if added_holidays := set(cc.holidays) - set(pc.holidays):
+        against.append(f"{len(added_holidays)} holiday(s) added")
+    if against:
+        signals.append("more than offsetting: " + ", ".join(against))
     cite = Citation(
         source_file=current_file, unique_id=0, task_name=f"project calendar '{cc.name}'"
     )
@@ -356,6 +403,12 @@ def _calendar_loosening(
             title="Project calendar gained working time since the prior version",
             detail="Available working time was increased ("
             + "; ".join(signals)
+            + (
+                f"; {gained / 60:,.1f} more working hours between {start.isoformat()} and "
+                f"{finish.isoformat()}"
+                if gained > 0
+                else ""
+            )
             + ") — adding working time can absorb a slip so the finish holds without any "
             "activity appearing late.",
             course_of_action="Confirm the calendar change reflects an authorized resourcing "

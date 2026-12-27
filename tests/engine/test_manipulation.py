@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import datetime as dt
 import itertools
+from typing import Any
+
+import pytest
 
 from schedule_forensics.engine.manipulation import detect_manipulation, trend_across_versions
-from schedule_forensics.engine.recommendations import Severity
+from schedule_forensics.engine.recommendations import Finding, Severity
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.schedule import Schedule
@@ -416,3 +419,84 @@ def test_baseline_change_detail_states_magnitude_and_handles_set_and_erased() ->
     assert "UID 1 baseline finish 2025-02-01 → 2025-03-03 (+30 calendar days)" in f.detail
     assert "UID 2 baseline finish set to 2025-05-01 (was unset)" in f.detail
     assert "UID 3 baseline start erased (was 2025-01-06)" in f.detail
+
+
+# ── ADR-0592 (S7): the calendar finding measures working time, not settings ───────────────
+
+_SATURDAYS: dict[str, Any] = {"work_weekdays": (0, 1, 2, 3, 4, 5)}
+_FOUR_TENS: dict[str, Any] = {"working_minutes_per_day": 600, "work_weekdays": (0, 1, 2, 3)}
+_JAN_20, _JAN_21 = dt.date(2025, 1, 20), dt.date(2025, 1, 21)  # a Monday and a Tuesday
+
+
+def _calendar_finding(was: Calendar, now: Calendar) -> Finding | None:
+    def version(calendar: Calendar) -> Schedule:
+        return Schedule(
+            name="v",
+            project_start=dt.datetime(2025, 1, 6, 8, 0),
+            calendar=calendar,
+            tasks=(Task(unique_id=1, name="A", duration_minutes=30 * 480),),
+        )
+
+    found = detect_manipulation(version(now), version(was))
+    return next((f for f in found if f.metric_id == "MANIP_CALENDAR_LOOSENED"), None)
+
+
+@pytest.mark.parametrize(
+    ("was", "now"),
+    [
+        pytest.param(
+            {}, {"working_minutes_per_day": 600, "work_weekdays": (0, 1, 2, 3)}, id="4x10"
+        ),
+        pytest.param(
+            {"working_minutes_per_day": 600},
+            {"work_weekdays": (0, 1, 2, 3, 4, 5)},
+            id="5x10-to-6x8",
+        ),
+        pytest.param({"holidays": (_JAN_20,)}, {"holidays": (_JAN_21,)}, id="holiday-moved"),
+        pytest.param({"holidays": (dt.date(2025, 1, 25),)}, {}, id="saturday-holiday-dropped"),
+        pytest.param(_SATURDAYS, {}, id="tightened"),
+    ],
+)
+def test_a_calendar_with_no_more_working_time_did_not_gain_any(
+    was: dict[str, Any], now: dict[str, Any]
+) -> None:
+    assert _calendar_finding(Calendar(**was), Calendar(**now)) is None
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "says"),
+    [
+        pytest.param({}, _SATURDAYS, "week grew 5→6", id="saturdays"),
+        pytest.param({}, {"working_minutes_per_day": 600}, "lengthened 480→600", id="5x10"),
+        pytest.param({"holidays": (_JAN_20,)}, {}, "1 holiday(s) removed", id="holiday-dropped"),
+        pytest.param({}, {"working_days": (dt.date(2025, 1, 11),)}, "1 extra worked-day", id="one"),
+        pytest.param(
+            {},
+            {"working_minutes_per_day": 660, "work_weekdays": (0, 1, 2, 3)},
+            "cut 5→4",
+            id="4x11",
+        ),
+        # moved past the finish of the work it stood in the way of: gone, as far as it goes
+        pytest.param(
+            {"holidays": (_JAN_20,)}, {"holidays": (dt.date(2025, 12, 1),)}, "removed", id="out"
+        ),
+    ],
+)
+def test_a_calendar_with_more_working_time_is_flagged_with_the_hours(
+    was: dict[str, Any], now: dict[str, Any], says: str
+) -> None:
+    finding = _calendar_finding(Calendar(**was), Calendar(**now))
+    assert finding is not None
+    assert says in finding.detail and "more working hours between 2025-01-06 and" in finding.detail
+
+
+def test_a_project_shorter_than_the_added_weekday_is_still_told() -> None:
+    """Four working days contain no Saturday; the week did grow."""
+    base = Schedule(
+        name="v",
+        project_start=dt.datetime(2025, 1, 6, 8, 0),
+        tasks=(Task(unique_id=1, name="A", duration_minutes=4 * 480),),
+    )
+    six = base.model_copy(update={"calendar": Calendar(**_SATURDAYS)})
+    found = detect_manipulation(six, base)
+    assert "MANIP_CALENDAR_LOOSENED" in {f.metric_id for f in found}
