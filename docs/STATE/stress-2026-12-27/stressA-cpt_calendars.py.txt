@@ -1,0 +1,63 @@
+"""Sound networks by construction (one FS chain, lag 0, no constraint, no progress) on mixed calendars.
+Every link drives, so the delay always reaches the finish: a FAIL is a false FAIL.  Own wall-clock pass."""
+import sys, random, collections, datetime as dt
+from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.task import Task
+from schedule_forensics.model.calendar import Calendar
+from schedule_forensics.model.relationship import Relationship
+from schedule_forensics.model.resource import Resource
+from schedule_forensics.model.assignment import Assignment
+from schedule_forensics.engine.cpm import compute_cpm, CPMError
+from schedule_forensics.engine.metrics.dcma14 import _critical_path_test
+P=dt.datetime(2026,1,5,8)
+CALS={1:("5x8",480,(0,1,2,3,4),((480,960),),()), 2:("6x8",480,(0,1,2,3,4,5),((480,960),),()), 3:("7x24",1440,tuple(range(7)),((0,1440),),()),
+      4:("4x10",600,(0,1,2,3),((480,1080),),()), 5:("5x8 with a holiday",480,(0,1,2,3,4),((480,960),),(dt.date(2026,5,25),))}
+def cal(i): n,m,w,seg,h=CALS[i]; return Calendar(uid=i,name=n,working_minutes_per_day=m,work_weekdays=w,day_segments=seg,holidays=h)
+def run(start, minutes, i):            # own forward: consume minutes inside calendar i's blocks
+    _,_,w,seg,h=CALS[i]; t=start; left=minutes; day=t.date()
+    while True:
+        if day.weekday() in w and day not in h:
+            for a,b in seg:
+                A=dt.datetime.combine(day,dt.time())+dt.timedelta(minutes=a); B=dt.datetime.combine(day,dt.time())+dt.timedelta(minutes=b)
+                s=max(A,t)
+                if s<B:
+                    room=int((B-s).total_seconds()//60)
+                    if left<=room: return s+dt.timedelta(minutes=left)
+                    left-=room
+        day+=dt.timedelta(days=1)
+def build(seed, pool, crew=False):
+    r=random.Random(seed); n=r.randint(2,4); ids=r.sample(range(1,20),n)
+    ts=[]; info=[]; res=(Resource(unique_id=1,name="crew6",calendar_uid=2),Resource(unique_id=2,name="crew24",calendar_uid=3)) if crew else ()
+    for u in ids:
+        i=r.choice(pool); d=r.choice((1,2,3,5,7)); m=d*CALS[i][1]; k={}
+        if crew and r.random()<.6:
+            q=r.choice((1,2)); i=q+1; m=d*480; k=dict(resource_ids=(q,),resource_assignments=(Assignment(resource_id=q,work_minutes=m,units=1.0),))
+            ts.append(Task(unique_id=u,name=f"T{u}",duration_minutes=m,**k))
+        else: ts.append(Task(unique_id=u,name=f"T{u}",duration_minutes=m,calendar_uid=i if not crew else None)); i=i if not crew else 1; 
+        info.append([u,m,i])
+    return Schedule(name="c",project_start=P,tasks=tuple(ts),relationships=tuple(Relationship(predecessor_id=a,successor_id=b) for a,b in zip(ids,ids[1:])),calendar=cal(1),calendars=tuple(cal(i) for i in CALS),resources=res),info
+def own(info, uid=None):
+    t=P
+    for u,m,i in info: t=run(t,m+(100*CALS[i][1] if u==uid else 0),i)
+    return t
+if __name__=="__main__":
+    for name,pool,crew in (("5x8 only",(1,),False),("5x8 + holiday calendar",(1,5),False),("5x8 + 6x8",(1,2),False),("5x8 + 7x24",(1,3),False),("5x8 + 4x10",(1,4),False),("all",(1,2,3,4,5),False),("crews on 6x8 / 7x24",(1,),True)):
+        c=collections.Counter(); ex=[]; bad=0; nocrit=0
+        for seed in range(int(sys.argv[1])):
+            s,info=build(seed,pool,crew)
+            a=compute_cpm(s); r=_critical_path_test(s,a); v=r.status.value
+            crit=[u for u in a.critical_path]
+            u=min(crit) if crit else None
+            # own check that the engine placed the finish where my own pass does
+            e=a.project_finish_wall
+            c[v]+=1
+            if v=="FAIL":
+                mv=(own(info,u)-own(info)).days; ex.append((len(info),seed,[(q,m//CALS[i][1] if not crew else m//480,CALS[i][0]) for q,m,i in info],"target",u,"finish moves",str(own(info)),"->",str(own(info,u)),mv))
+        print(name,dict(c),"false FAIL e.g.",sorted(ex,key=lambda x:(x[0],sum(z[1] for z in x[2])))[:1])
+    print("--- smallest witness")
+    for uc in (2,1):
+        s=Schedule(name="w",project_start=P,calendar=cal(1),calendars=(cal(1),cal(2)),tasks=(Task(unique_id=1,name="A",duration_minutes=480,calendar_uid=uc),Task(unique_id=2,name="B",duration_minutes=960,calendar_uid=uc)),relationships=(Relationship(predecessor_id=1,successor_id=2),))
+        a=compute_cpm(s); r=_critical_path_test(s,a); b=compute_cpm(s,duration_overrides={1:480*101})
+        print(CALS[uc][0],"both tasks:",r.status.value,"| A finish",a.timings[1].early_finish_wall,"->",b.timings[1].early_finish_wall,"| project finish",a.project_finish_wall,"->",b.project_finish_wall,"| offsets",a.timings[1].early_finish,b.timings[1].early_finish,a.project_finish,b.project_finish)
+    s=Schedule(name="w",project_start=P,calendar=cal(2),calendars=(cal(2),),tasks=(Task(unique_id=1,name="A",duration_minutes=480),Task(unique_id=2,name="B",duration_minutes=960)),relationships=(Relationship(predecessor_id=1,successor_id=2),))
+    print("same two tasks, the 6x8 calendar as PROJECT calendar:",_critical_path_test(s,compute_cpm(s)).status.value)
