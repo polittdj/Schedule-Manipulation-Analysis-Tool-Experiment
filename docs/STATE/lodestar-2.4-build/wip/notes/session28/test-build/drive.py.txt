@@ -1,0 +1,28 @@
+"""The operator's four lines, on the unpacked zip, Python 3.10, a real browser."""
+import subprocess, sys, re, zipfile, io, os, time, signal
+S="S"; K=S+"/pk/u/LODESTAR-2.10.1"; PY=subprocess.run(["uv","python","find","3.10"],capture_output=True,text=True).stdout.strip()
+from playwright.sync_api import sync_playwright
+p=subprocess.Popen([PY,K+"/LODESTAR.pyz","--no-browser","--no-shortcut"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,cwd=K); url=None
+for line in p.stdout:
+    m=re.search(r"http://127\.0\.0\.1:\d+",line)
+    if m: url=m[0]; break
+ok=[]
+with sync_playwright() as w:
+    b=w.chromium.launch(executable_path="/opt/pw-browsers/chromium"); c=b.new_context(accept_downloads=True,viewport={"width":1400,"height":900}); t=c.new_page(); bad=[]; t.on("pageerror",lambda e:bad.append(str(e)))
+    t.goto(url+"/onepager"); t.get_by_role("button",name="Load the example list").first.click(); t.wait_for_timeout(1200); t.keyboard.press("Escape"); t.wait_for_timeout(300)
+    ok.append(("1 version",  "LODESTAR 2.10.1" in t.locator("body").inner_text()))
+    def menu(m,e):
+        i=t.get_by_text(e,exact=True).first
+        if not i.is_visible(): t.locator("summary",has_text=re.compile(f"^{m}$")).first.click()
+        i.click(); t.wait_for_timeout(400)
+    menu("Format","Date window…"); pane=t.locator("#lsPaneWindow"); f=pane.locator("input[type=date]"); f.nth(0).fill("2027-01-01"); f.nth(1).fill("2027-12-31"); pane.get_by_role("button",name="Apply dates").click(); t.wait_for_timeout(1500)
+    n=t.locator("[data-notice=window]").first.inner_text(); print(n.replace("\n"," | ")); ok.append(("2 window", "An exported file still holds them, with their names and dates:" in n and "PowerPoint" not in n))
+    names=[re.sub(r"^.*? · | \(.*$","",x) for x in t.locator("[data-notice=window] li").all_inner_texts()]; print(names)
+    menu("File","Restore a slide…"); r=t.locator("#lsPaneRestore").inner_text(); ok.append(("3 restore","A file marked CUI marks both pages CUI; a file marked Unclassified leaves a page marked CUI as it is." in r)); t.keyboard.press("Escape")
+    with t.expect_download() as d: menu("File","Export PowerPoint")
+    d.value.save_as(S+"/pk/out.pptx"); z=zipfile.ZipFile(S+"/pk/out.pptx"); sl=z.read("ppt/slides/slide1.xml").decode(); rec="".join(z.read(x).decode("utf8","replace") for x in z.namelist() if x.startswith("customXml"))
+    ok.append(("4 the slide leaves them off, the file holds them", names and all(x not in sl and x in rec for x in names)))
+    ok.append(("no script error", not bad)); t.get_by_role("button",name="Quit").first.click(); t.wait_for_timeout(1000); b.close()
+time.sleep(1); print("ended",p.poll()); 
+if p.poll() is None: p.send_signal(signal.SIGINT)
+for k,v in ok: print("PASS" if v else "FAIL",k)

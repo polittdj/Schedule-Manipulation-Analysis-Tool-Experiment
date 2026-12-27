@@ -1,0 +1,21 @@
+from tags import *
+from weird import *
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    st=tl(plans(("Orange","Blue")))
+    with tb.served(b,st,"timeline") as (pg,L):
+        for v in ("dark","contrast","console","bright"):
+            pg.locator("select[data-ls-view]").select_option(v); pg.wait_for_timeout(250); chk("view "+v,pg,L[0])
+            n,bad=judge(*shots(pg)); print("  px",n,bad[:4])
+            pg.locator("[aria-label='Full-screen slide']").first.click(); pg.wait_for_timeout(300); chk("full "+v,pg,L[0],"#lsFullBox svg")
+            t=shots(pg,"#lsFullBox svg"); n,bad=judge(*t); print("  px full",n,bad[:4]); Image.fromarray(t[0].astype("uint8")).save(f"out/full-{v}.png")
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+        for v in ("dark","bright"):
+            pg.locator("select[data-ls-view]").select_option(v); pg.wait_for_timeout(200)
+            out=[]
+            for css in ("",CB,CC):
+                h=pg.add_style_tag(content=css or "x{}"); d=pg.pdf(landscape=True,print_background=True,prefer_css_page_size=True); h.evaluate("e=>e.remove()")
+                out.append(png_pdf(d,f"print{v}{len(out)}",250))
+            print("print",v,[len(o) for o in out],out[0][0].shape)
+            for i,t in enumerate(zip(*out)): n,bad=judge(*t); print("  px print",i,n,bad[:5])
+    ctx=b.new_context(viewport={"width":1500,"height":950})

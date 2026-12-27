@@ -624,7 +624,9 @@ AXIS_CALL_SITES = [
     # backstop, the data-date line split at the layout's gaps). The caption's bytes are intact —
     # the digest below was re-derived from disk and MATCHED, not retyped; the painter stage
     # refreshed test_dd_line_ledger.py's copy of this line and missed this one.
-    ("onepager.js", 162, "38799617d2a0e663141cc4e75b7f986a"),
+    # line refreshed 162 -> 166 on 2026-12-23 (LODESTAR 2.9): the lines between the swimlanes are
+    # drawn above the call site; digest re-derived from disk and matched.
+    ("onepager.js", 166, "38799617d2a0e663141cc4e75b7f986a"),
     # ADR-0465: the One-Pager COMPARE painter joins the caption convention — 29 -> 30, a DELIBERATE
     # re-baseline (one new call site; no existing caption moved; onepager.js's bytes untouched).
     # Line refreshed 131 -> 152 by ADR-0524 (column D's check + the one-date tooltip grew above the
@@ -632,7 +634,8 @@ AXIS_CALL_SITES = [
     # ADR-0540: the same caption move as onepager.js; digest re-derived, line unmoved
     # line refreshed 152 -> 220 on 2026-12-01 (ADR-0545), for the same reason as onepager.js
     # above; digest re-derived from disk and matched.
-    ("onepager_compare.js", 220, "3a6754c53369a65e8a4ced8f7ab4dbb0"),
+    # line refreshed 220 -> 224 on 2026-12-23 (LODESTAR 2.9), for the same reason; matched.
+    ("onepager_compare.js", 224, "3a6754c53369a65e8a4ced8f7ab4dbb0"),
     ("performance.js", 472, "db8ae0464072322438172fe30f85fb71"),
     ("resources.js", 243, "251b7d09fffcc7a9f8adaf5f88ab94eb"),
     # line refreshed by ADR-0317 (sfControls grew above the call site); caption bytes intact

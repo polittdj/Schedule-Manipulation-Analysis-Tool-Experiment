@@ -19,8 +19,11 @@ OUT of ``<sheetData>`` (18 of the 51 Excel-authored workbooks under ``00_REFEREN
 row numbers), so a row's position in the list is not the row the operator sees; the number comes
 from ``<row r=>``. ECMA-376 makes ``r=`` optional on rows and cells alike — a missing one is the
 previous row or column plus one — and a present one that cannot be read, or rows that run
-backwards, are refused by name rather than guessed. ``read_xlsx`` is unchanged (the SRA importers
-read through it); both readers share one decompression budget and one hardened XML parser.
+backwards, are refused by name rather than guessed; so is a row past Excel's last row, whether its
+``r=`` names it or it is counted on from the row before (R-185 F1). ``read_xlsx`` is unchanged (the
+SRA importers read through it); both readers share one decompression budget and one hardened XML
+parser. A refusal's words are fixed: no text of the file is in them, only a row number the reader
+counted or read as a number (R-185 N3).
 """
 
 from __future__ import annotations
@@ -56,11 +59,18 @@ _MAX_XLSX_DECOMPRESSED_BYTES = 500 * 1024 * 1024
 #: and every row is padded out to its widest cell — so a 773-byte sheet whose one cell sat in
 #: column ``ZZZZZZZ`` asked this reader for a billions-wide row: a MemoryError from an upload the
 #: decompression budget never saw, because the XML is tiny (ADR-0539's red team, measured).
-_MAX_COLUMNS = 16_384
-_MAX_ROWS = 1_048_576
+#: (Also the width bound of a LODESTAR record's list rows — ``session_payload._check_rows``,
+#: ATTACK-R A-3, lead ruling R-177 Q15: one source.)
+LAST_COLUMN = 16_384
+_MAX_COLUMNS = LAST_COLUMN
+#: Excel's last row: no sheet has a row past it (also the record's row-number bound, R-110 H1).
+LAST_ROW = 1_048_576
+_MAX_ROWS = LAST_ROW
 #: ...and the padded grid as a whole: 30,000 Excel-valid rows each reaching column XFD is a 148 KB
-#: upload and ~490 million cells. Twenty million padded cells is far past any real workbook.
-_MAX_PADDED_CELLS = 20_000_000
+#: upload and ~490 million cells. Twenty million padded cells is far past any real workbook. A
+#: record's restore sheet is held to the same budget, counted as the export pads it (A-3, Q15).
+MAX_PADDED_CELLS = 20_000_000
+_MAX_PADDED_CELLS = MAX_PADDED_CELLS
 
 
 def _refuse_doctype(*_args: object) -> NoReturn:
@@ -93,8 +103,15 @@ def _parse_xml(data: bytes) -> ET.Element:
         parser.Parse(data, True)
     except XlsxError:
         raise  # the document type's refusal — never relabelled "malformed" by the clause below
-    except (expat.ExpatError, LookupError, ValueError) as exc:
+    except expat.ExpatError as exc:
+        # expat's own words ("<its error string>: line N, column M") carry no byte of the part
         raise XlsxError(f"malformed xlsx XML part: {exc}") from exc
+    except (LookupError, ValueError) as exc:
+        # ...but a codec's words name the encoding the PART declared ("unknown encoding: <it>"),
+        # so they are not shown (R-185 N3; default words, the operator's to change)
+        raise XlsxError(
+            "malformed xlsx XML part: it declares an encoding this reader cannot use"
+        ) from exc
     return _clark_names(builder.close())
 
 
@@ -115,6 +132,14 @@ def _clark_names(root: ET.Element) -> ET.Element:
     return root
 
 
+# The reader's refusals from here on name what is wrong — and, where they can, the row (a number
+# the reader counted, or read as a number; never a row 0, which no sheet has; every number with
+# thousands separators, as 1,048,576 is written) — never the file's own text, which the restore
+# toast and the list and risks slots show (R-185 N3, R12-RV2 X1). Default words, the operator's
+# to change.
+_PAST_LAST_COLUMN = "a cell reference is past Excel's last column (XFD)"
+
+
 def _col_index(ref: str) -> int:
     """0-based column index from an A1-style cell ref (``A`` -> 0, ``AA`` -> 26)."""
     m = _CELL_RE.match(ref)
@@ -122,12 +147,12 @@ def _col_index(ref: str) -> int:
         return 0
     letters = m.group(1)
     if len(letters) > 3:
-        raise XlsxError(f"cell reference {ref!r} is past Excel's last column (XFD)")
+        raise XlsxError(_PAST_LAST_COLUMN)
     idx = 0
     for ch in letters:
         idx = idx * 26 + (ord(ch) - ord("A") + 1)
     if idx > _MAX_COLUMNS:
-        raise XlsxError(f"cell reference {ref!r} is past Excel's last column (XFD)")
+        raise XlsxError(_PAST_LAST_COLUMN)
     return idx - 1
 
 
@@ -185,7 +210,8 @@ def read_xlsx_numbered(
     its stored ``1`` / ``0`` (the One-Pager's completion column: a typed TRUE is "done").
 
     Raises :class:`XlsxError` as :func:`read_xlsx` does, and also for a row or cell reference that
-    cannot be read or rows that are not in ascending order.
+    cannot be read or rows that are not in ascending order, and for a row past Excel's last row
+    (named by ``r=`` or counted on without it, R-185 F1).
     """
 
     def read(root: ET.Element, shared: list[str]) -> list[tuple[int, list[str]]]:
@@ -311,20 +337,34 @@ def _read_sheet_numbered(
     return rows
 
 
+def _which_row(previous: int) -> str:
+    """The row a refusal is about, by where it sits: a sheet has no row 0, so the row before the
+    first is never named (R12-RV2 X1). Every row number in the reader's words is written as
+    Excel's last row is, with thousands separators — one number format (``,`` is locale-free)."""
+    return "the sheet's first row" if previous == 0 else f"the row after row {previous:,}"
+
+
 def _row_number(ref: str | None, previous: int) -> int:
     if not ref:
-        return previous + 1
-    if not ref.isdigit() or int(ref) < 1:
-        raise XlsxError(f"unreadable row number r={ref!r} after row {previous}")
-    number = int(ref)
+        number = previous + 1
+    else:
+        if not ref.isdigit():
+            raise XlsxError(f"{_which_row(previous)} has a row number that cannot be read")
+        number = int(ref)
+        if number < 1:
+            # read, and 0: a number, not an unreadable one (R12-RV2 X1)
+            raise XlsxError(f"{_which_row(previous)} is numbered 0, and Excel's rows start at 1")
+    # R-185 F1: one bound for every row — a row with no ``r=`` is the previous row plus one, and
+    # that count is held to Excel's last row exactly as a given ``r=`` is (empty rows add no
+    # padded cells, so before this a workbook of empty rows numbered its last row past it)
     if number > _MAX_ROWS:
-        raise XlsxError(f"row number r={ref!r} is past Excel's last row (1,048,576)")
+        raise XlsxError(f"{_which_row(previous)} is past Excel's last row (1,048,576)")
     if number <= previous:
-        raise XlsxError(f"rows out of order: row {number} follows row {previous}")
+        raise XlsxError(f"rows out of order: row {number:,} follows row {previous:,}")
     return number
 
 
 def _ref_column(ref: str, row: int) -> int:
     if not _CELL_RE.match(ref):
-        raise XlsxError(f"unreadable cell reference {ref!r} on row {row}")
+        raise XlsxError(f"a cell reference that cannot be read is on row {row:,}")
     return _col_index(ref)

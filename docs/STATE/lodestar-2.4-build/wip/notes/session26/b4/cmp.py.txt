@@ -1,0 +1,9 @@
+import json
+h,f,n=(json.load(open(f'h-{m}.json')) for m in ('head','off','on'))
+print(len(h),len([k for k in h if '|' not in k]),'off==head:',all((h[k] or {}).get('sha')==(f[k] or {}).get('sha') for k in h), h.keys()==f.keys()==n.keys())
+ch=[k for k in h if h[k] and h[k]['sha']!=n[k]['sha']]; print('changed',len(ch)); print('changed but no number:',[k for k in ch if not n[k]['nums']], 'number but unchanged:',[k for k in n if n[k] and n[k]['nums'] and k not in ch])
+base=[k for k in ch if '|' not in k]; print('deck cases changed',len(base),base)
+print('kit/extra changed',[k for k in ch if k.startswith(('kit','extra'))])
+for k in ch:
+    a,b=h[k],n[k]
+    if a['pages']!=b['pages'] or a['pt']!=b['pt'] or a['leg']!=b['leg'] or a['rows']!=b['rows'] or a['legrows']!=b['legrows']: print('!!' if b['pt']<a['pt'] or b['pages']>a['pages'] or b['leg']<a['leg'] else '  ',k,{x:(a[x],b[x]) for x in('pages','pt','leg','legrows','rows') if a[x]!=b[x]},'numbers',b['nums'])

@@ -302,15 +302,25 @@ dashboard. Stop it with `Ctrl-C`.
     date. **Nothing runs off the slide and nothing overlaps**: a label that fits neither beside
     nor inside its bar goes on a line of its own under it (a label that still carries both dates
     goes beside its bar or under it, never inside it), a long title or subtitle steps down and
-    wraps, and the red data-date line is broken where it would cross a label or a date. A list too long for
-    one slide at the smallest size leaves its **last rows off the slide, by name** — counted in
-    the subtitle, listed in a notice and in the PowerPoint's speaker notes (and, in LODESTAR, on a
-    page after the slide in its PDF export) — and every row stays in ▦ DATA and the Excel export.
+    wraps, and the red data-date line is broken where it would cross a label or a date. **A swimlane
+    reads as a waterfall** (LODESTAR 2.9, shared by these pages): items run from top to bottom by
+    finish date, then start date, one on a row — two on a row only when that gives fewer slides
+    or, where the type would be under 7 points, larger type — and a
+    thin line rules off every two swimlanes (under the last only when it is White).
+    **A list too
+    long for one slide becomes a deck** (#738, LODESTAR 2.5): where one slide could hold it only
+    with text under 5 points (two items may share a row first), it is drawn on the fewest slides that keep the text at 5 points or
+    more — every row once, nothing left off — each subtitle ends "slide k of n", a swimlane that
+    runs on to the next slide is named again with "(continued)", the page draws one slide at a time,
+    and ⤓ POWERPOINT holds every slide. A link whose two items stand on different slides is not
+    drawn, and the page says which slide each is on. A **date window** leaves the items wholly
+    outside it off the slide, ▦ DATA and the Excel export's own list, and names each one; an exported
+    file still holds them, with their names and dates (ADR-0584).
     **Compare matches by Unique ID** (ADR-0545): when both lists carry the column a task is matched
     by its id — whatever row it sits on, whatever it is called, whatever swimlane it is under now
     — drawn once under its **current** name, and the rename or the swimlane change is written in
     the **Change log** (the table under the slide, and a sheet of the Excel export) beside how far
-    its finish and start moved, in calendar days, with both dates. The slide itself writes no
+    its start and finish moved (start first, since LODESTAR 2.6), in calendar days, with both dates. The slide itself writes no
     variance beside an item: its **CHANGE SUMMARY** column lists each swimlane's changes and says
     how many more are in the change log. A row with no usable Unique ID, and every row of a list
     without the column, is matched by swimlane and name (a rename then reads as one REMOVED and
@@ -321,8 +331,8 @@ dashboard. Stop it with `Ctrl-C`.
     you need (up to 200); only the links you add are drawn, on the page and in the PowerPoint, and a link whose
     item is not on the slide is listed as not drawn, with the reason. A link that would close a logic
     loop is refused. **Compare** draws the links between the items' current positions.
-    **The slide fills the page** (ADR-0540): fewer items, larger bars and text; more items, smaller.
-    Never a second slide. **Every link you ask for is drawn** (ADR-0543): the shortest
+    **The slide fills the page** (ADR-0540): fewer items, larger bars and text; more items, smaller
+    (past one slide's room, a deck — above). **Every link you ask for is drawn** (ADR-0543): the shortest
     square-cornered route from the predecessor's end to the successor's — out of the item's edge,
     one vertical where the rows differ (placed to pass behind the fewest bars and names), round the
     successor's row when it must run backward — drawn **behind** the bars, diamonds, names and dates it
@@ -332,7 +342,11 @@ dashboard. Stop it with `Ctrl-C`.
     its legend entry are drawn at the computer's date unless you set one with the **Data date**
     control above the slide — one setting for both One-Pager pages and every PowerPoint they export
     (the Excel exports carry no date). The subtitle says "Prepared" on the day the slide is made and
-    names the data date beside it when the two differ.
+    names the data date beside it when the two differ. A slide draws dates from 0002-01-01 to
+    9998-12-31 only (#738): a list row dated outside is skipped, by name (in LODESTAR a risk row
+    too), and a data date or date window outside is not applied. A year typed 0002 to 0099 in a
+    list is a known issue: "3/28/0026" is read as 2026 with no word, and "0026-03-28" is read as
+    the year 26 but labelled "3/28/26" on the slide — write every year in full.
     The same two pages ship on their own as **LODESTAR** (`lodestar/` in the repository) — see below.
 13. **Wipe Session** — clears all loaded schedules and derivatives from memory (including the
     Target UID).
@@ -341,18 +355,32 @@ dashboard. Stop it with `Ctrl-C`.
 
 **LODESTAR — One-Pager Studio** (ADR-0539; created by David Politte, david.j.politte@nasa.gov) is
 the One-Pager Timeline and the One-Pager Compare as a single file, `lodestar/LODESTAR.pyz`, that
-needs nothing but **Python 3.10 or newer** — no install, no internet, no AI. Share the whole
-`lodestar/` folder; recipients double-click `LODESTAR.bat` (Windows), `LODESTAR.command` (macOS) or
+needs nothing but **Python 3.10 or newer** for an Excel list or an MS Project XML file — no install,
+no internet, no AI; a native `.mpp` also needs **Java 17 or newer** and the converter folder
+`tools/mpxj` kept beside the archive as `mpxj` (LODESTAR 2.5). Share the whole `lodestar/` folder
+(with `mpxj`, for a `.mpp`); recipients double-click `LODESTAR.bat` (Windows), `LODESTAR.command` (macOS) or
 run `sh lodestar.sh` (Linux) and read `lodestar/README.md`. It is built from the very modules
 Polaris² runs, so both programs draw the same slide from the same list; after changing any of
 them, rebuild it with `python tools/lodestar/build_lodestar.py` (a test fails until you do).
 Since **LODESTAR 2.0** (ADR-0543) it is a studio of its own rather than a copy of the Polaris²
-pages: a side panel with the list, the shape, the links and the exports; the slide redrawn in place
-on every change (no reload); **Undo / Redo** of the last 60 changes with a session log naming each;
+pages: since **LODESTAR 2.8** a menu bar under the header — **File** (open, add another schedule,
+the example, restore a slide, clear, the PowerPoint / Excel / PDF exports, print, quit), **Edit**
+(undo, redo, add a task or milestone by hand and remove those, logic links), **View** (the four
+views, full screen, the DATA table, the change history and the session log), **Format** (the title,
+the date window, the timescale, the swimlane background colour, the bar and milestone colour, the "added by hand" mark; on Compare "Pushed by / Why"), **Data** (Excel columns, risks;
+on Compare the swap and driving slack) and **Help** (the tour, the Show me demonstrations, the
+keyboard shortcuts, the handling & export-control drawer) — whose entries that need input open a
+pane under the bar (Esc closes it); a side panel that holds only what is still required — the file
+(PRIOR and CURRENT on Compare) and the example while nothing is drawn, a schedule's swimlane field
+and include flag while they are not chosen — and is gone once they are, so the slide takes the
+full width (before 2.8 the side panel held the list, the shape, the links and the exports); the
+slide redrawn in place on every change (no reload); **Undo / Redo** of the last 60 changes with a session log naming each;
 a **Ctrl+K** command palette; a seven-step **Tour** and **Show me** demonstrations that run on a
 copy and change nothing; a data-date **slider** whose red line moves as you drag; drag one item
-onto another to link them; a DATA drawer, full-screen and **Print** (the slide alone, with its
-marking — *Save as PDF* for a PDF); and four views — Dark, Bright, High contrast, Console. Its fonts
+onto another to link them; a DATA drawer, full-screen and **Print** (since LODESTAR 2.5 each slide
+on a sheet of its own between its two marking strips in Edge or Chrome, else ONE marked sheet that
+says why — `lodestar/README.md` has the detail); and four views — Bright (the default since LODESTAR 2.6), Dark,
+High contrast, Console. Its fonts
 and icons are carried inside the archive. With scripting off it still works as plain forms.
 It opens on its own **launch page** — the ✦ mark, a three-story hero, **Take a star fix** (six
 stages ending on a welcome panel that opens either page), **Skip to the studio** and the "go
@@ -370,6 +398,64 @@ beside it — with the name on its own, and sets every text inside a bar in whic
 contrasts best with that bar's colour. A 2.4 export carries the same record as a 2.2 export: LODESTAR 2.2 and
 2.4 each restore the other's PowerPoint, Excel and PDF, each drawing the slide its own way, and
 LODESTAR 2.1 does with a 2.4 export what it does with a 2.2 one (the README has the detail).
+**LODESTAR 2.5** (#738) reads a schedule — a native `.mpp` (converted only with the converter it was
+built with, checked file by file before each conversion) or its MS Project XML (UTF-8 only) — on
+either page: you choose its swimlane Text field, the Flag that marks the tasks to draw and up to six
+more fields; on Compare, two `.mpp` files and a target task give each task's driving slack to two
+decimals. The red line starts at the schedule's **status date** (Compare: the later of the two, since
+LODESTAR 2.6; the CURRENT's in 2.5), a typed
+data date wins, and the computer's date is used when there is none. A list too long for one slide
+becomes a deck, every row drawn once; every printed sheet carries the marking, or the print is ONE
+marked sheet that says why; what it reads and restores is bounded (sizes, nesting, rows, and dates
+from 0002-01-01 to 9998-12-31), each refusal by name; and its Desktop icon is a compass. A 2.5
+export of an Excel list restores in 2.2 and 2.4; a 2.5 export of a schedule is refused by name
+there (its record is format 4).
+**LODESTAR 2.6** (ADR-0577; build 1 of three) is the quick fixes: a swimlane's CHANGE SUMMARY names each
+task once, start before finish; the CUI marking on every PowerPoint slide and PDF page is 9 pt (it was 6);
+the studio opens in the Bright view; Compare's red line starts at the later of the two status dates
+(an export now records each slot's own, so a restore draws the same date and the reversed-roles warning
+shows again); a data date typed into the box is set once, on Enter or leaving it; a swimlane keeps one colour
+when the date range starts earlier than the data; and every task table in the DATA drawer and the Excel export
+ends with the file each task came from (**Schedule**; **Prior schedule** / **Current schedule** on Compare).
+The same shared writers move POLARIS²'s One-Pager PowerPoint and PDF exports with them (9-pt marking, start-first
+change text).
+**LODESTAR 2.7** (ADR-0578; build 2) names, on Compare, the Unique IDs that pushed each slipped task and why (in the
+DATA drawer, the Excel export and the change log, not on the slide), draws one Timeline from up to six schedules, and
+puts the fields you add in the Excel export only.
+**LODESTAR 2.8** (ADR-0580; build 3) adds tasks and milestones by hand on the Timeline (dashed outline, which Format
+can hide on the slide, PowerPoint and PDF), a colour of your choice per swimlane, the same swimlane colours on the
+screen as in the PowerPoint, a stronger band of that colour across the chart, and the menu bar. An export with hand items or chosen colours is record format 6, which
+2.7 refuses by name.
+**LODESTAR 2.8.1** (ADR-0581) adds a White or Grey background per swimlane, an option on Compare to say on the slide, the
+PowerPoint and the PDF which Unique IDs pushed each slipped task or why it slipped (off until you switch it on), and keeps the
+marking switch in view in a narrow window. A slide that uses either option is record format 7, which 2.8.0 refuses by name.
+**LODESTAR 2.9** (ADR-0582) draws each swimlane as a waterfall (above), puts a flagged summary directly above the first of its own
+tasks, rules a line between every two swimlanes, and draws a schedule's task whose work stopped for at least one whole
+working day as pieces joined by a dotted line, with "Dotted: work stopped" in the legend and the finished part shaded on
+the pieces. Excel lists, and POLARIS²'s own two One-Pager pages (which read Excel lists), have no pieces. An export of
+a selection with a split task is record format 8, which 2.8.1 refuses by name. An older export restores in the new
+order and cannot show stops: load the schedule file.
+**LODESTAR 2.10** (ADR-0583) lets you choose the rows above the swimlanes. **Format ▸ Timescale…** gives a top, a middle and a
+bottom row. Each shows years, half years, quarters, months, weeks or days, written long or short, or nothing. Years run from
+January to December, or from October to September as fiscal years (FY2027 ends September 30, 2027). Set the lists in any
+order, then press **Apply** (or Enter in a list): nothing is drawn before that, and one Apply is one step for Undo. If a choice is
+refused, the box says why and the lists keep what you chose. The Timeline and the
+Compare each keep their own rows, and the PowerPoint, the PDF and Print carry them. Nothing in the swimlanes moves. A row whose
+names have no room is written shorter or left out, and the box says so, says why, and says what fits with the rows you
+chose. A name of the top row that has no room with its year, because of the red data-date line or because the slide's edge
+cuts its half year, quarter or month short, is written without its year, beside names that have theirs; where not even that has
+room, or the red line has also taken the year from the name beside it, there is no name, and the box says why. "Back to the usual
+timeline" gives years over months again. It also writes the schedule file's own % complete after the name of every bar in
+progress, tasks and summaries (`58%`). It looks the same in every swimlane: the number is a small tag, dark on white, and the
+finished part of a bar is almost black with a thin white line where it ends, whatever colour the bar has (in the three dark views
+the other way round: almost white, with a dark line and a dark tag). A name that runs over it changes colour there;
+in the PowerPoint and the PDF the line is left out where a name or a date crosses or touches it. The number can differ from the shading, which ends at the task's Stop date and counts the
+time the work stood still; a summary has the number and no shading. **Format ▸ Hide % complete** takes the number and the
+shading off the slide, the PowerPoint and the PDF; each slide has its own switch, and a finished bar keeps its check. **The
+exported file still holds every % complete**: the PowerPoint and the PDF in their hidden record, the Excel file in its open "(restore)" sheet, the
+PowerPoint also in the alt text of each bar. Restore needs them, and anyone who has the file can read them. A slide with rows of
+its own, or with the % complete hidden, is record format 9, which 2.9.0 refuses by name.
+`lodestar/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)
 
@@ -393,5 +479,8 @@ after you Trace), Trend, Bow Wave/CEI (the CEI table plus every snapshot's month
 data), Finish &amp; Slippage (the per-version monthly start/finish counts), the WBS
 breakdown (both pivots), Critical-Path Evolution (the per-version evolution summary),
 Forecast, and Compare (the manipulation signals). Files are generated locally and
-download straight from your browser — nothing leaves the machine.
+download straight from your browser — nothing leaves the machine. The Word files carry the CUI
+header and footer in every session; the Excel files' printed header and footer follow the
+session's marking — CUI in the default CLASSIFIED session, the page's own Unclassified line once
+the session is marked UNCLASSIFIED in AI Settings (#738).
 

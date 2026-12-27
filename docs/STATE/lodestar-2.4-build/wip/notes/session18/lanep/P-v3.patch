@@ -1,0 +1,380 @@
+diff --git a/lodestar/README.md b/lodestar/README.md
+index ac3bd08..8723844 100644
+--- a/lodestar/README.md
++++ b/lodestar/README.md
+@@ -103,8 +103,14 @@ Every change redraws the slide at once — no page reload.
+   and the **change log** — **Excel** downloads it (the change log is a sheet of its own), and the
+   full-screen button shows the slide on its own.
+ * **PowerPoint**, **Excel** and **PDF** export the slide — each file carries the slide's record, so
+-  it can be dropped back on **Restore a slide**. **Print** prints the slide alone, with its marking,
+-  for paper.
++  it can be dropped back on **Restore a slide**. **Print** prints each slide on a sheet of its own,
++  between its two marking strips, on any paper and at any scale in Microsoft Edge or Google Chrome;
++  another browser — or a browser with scripting switched off — prints ONE sheet with the marking and
++  a note that it cannot mark every page. Printing clears any text you have selected on the page, so
++  the print box does not offer "Selection only" (that option printed a sheet without the marking).
++  Measured in Chromium only, with Save as PDF: a printer's own margins, and Firefox and Safari, were
++  not tried; on the smallest paper at the largest scale (A6 at 200 %) a very long Compare source line
++  can cut the bottom strip.
+ * The view menu at the top switches between four views — **Dark**, **Bright**, **High contrast**
+   and **Console**; the browser remembers your choice.
+ 
+diff --git a/src/schedule_forensics/lodestar/server.py b/src/schedule_forensics/lodestar/server.py
+index a7dfb35..41f3940 100644
+--- a/src/schedule_forensics/lodestar/server.py
++++ b/src/schedule_forensics/lodestar/server.py
+@@ -201,12 +201,14 @@ _SLOT_MOVED = (
+ #: The documents a slot generation counts: the Timeline's list and Compare's PRIOR and CURRENT.
+ SLOTS: tuple[str, ...] = ("onepager", "prior", "current")
+ 
+-#: The ONLY static files LODESTAR serves (ADR-0543, LODESTAR 2.0 — none of Polaris²'s): the view
++#: The ONLY static files LODESTAR serves (ADR-0543, LODESTAR 2.0 — none of Polaris²'s but ONE:
++#: ``printguard.js``, ADR-0566's print guard, shared so both programs keep one rule): the view
+ #: switch (pre-paint), the A1 design tokens and the studio's styles, the slide's painter, the
+ #: studio's controller, the launch page's script and styles, the vendored fonts and their licence,
+ #: and the icon. Loaded once, at start, from the package (inside the .pyz or on disk alike); a name
+ #: is looked up EXACTLY — never joined onto a path — and anything else under /static/ is a 404.
+ STATIC_ASSETS: dict[str, str] = {
++    "printguard.js": "text/javascript; charset=utf-8",
+     "lodestar_view.js": "text/javascript; charset=utf-8",
+     "lodestar_slide.js": "text/javascript; charset=utf-8",
+     "lodestar_studio.js": "text/javascript; charset=utf-8",
+diff --git a/src/schedule_forensics/web/lodestar_launch.py b/src/schedule_forensics/web/lodestar_launch.py
+index 8220d05..befa161 100644
+--- a/src/schedule_forensics/web/lodestar_launch.py
++++ b/src/schedule_forensics/web/lodestar_launch.py
+@@ -32,6 +32,7 @@ from schedule_forensics.web.lodestar_shell import (
+     credit_html,
+     json_block,
+     mark_bar,
++    print_guard,
+ )
+ from schedule_forensics.web.lodestar_studio import list_to_slide
+ from schedule_forensics.web.onepager_common import OnePagerSession
+@@ -158,6 +159,7 @@ def lodestar_launch_html(
+ <meta name="google" content="notranslate"><meta name=viewport content="width=device-width,initial-scale=1">
+ <title>Launch — {NAME}</title>
+ <link rel=icon href="/static/lodestar.ico">
++<script src="/static/printguard.js"></script>
+ <script src="/static/lodestar_view.js"></script>
+ {boot}
+ <script src="/static/lodestar_launch.js"></script>
+@@ -216,4 +218,5 @@ def lodestar_launch_html(
+ </div>
+ {mark_bar(unclassified, "bottom")}
+ </div>
++{print_guard(unclassified)}
+ </body></html>"""
+diff --git a/src/schedule_forensics/web/lodestar_shell.py b/src/schedule_forensics/web/lodestar_shell.py
+index 055e4ee..439e36e 100644
+--- a/src/schedule_forensics/web/lodestar_shell.py
++++ b/src/schedule_forensics/web/lodestar_shell.py
+@@ -60,6 +60,7 @@ NO_TRANSLATE = '<meta name="google" content="notranslate">'
+ 
+ _HEAD = (
+     '<link rel=icon href="/static/lodestar.ico">'
++    '<script src="/static/printguard.js"></script>'
+     '<script src="/static/lodestar_view.js"></script>'
+     '<link rel=stylesheet href="/static/lodestar_tokens.css">'
+     '<link rel=stylesheet href="/static/lodestar_studio.css">'
+@@ -101,6 +102,32 @@ def mark_bar(unclassified: bool, where: str) -> str:
+     )
+ 
+ 
++#: The print guard's notice — ``chrome._PRINT_GUARD_NOTICE`` word for word (a test holds the two
++#: equal), and the sentence the guard's sheet says where there is nothing to print.
++PRINT_GUARD_NOTICE = (
++    "This browser cannot mark every printed sheet. Print this page from Microsoft Edge or "
++    "Google Chrome."
++)
++PRINT_NOTHING = "Nothing on this page prints. Load a list or a schedule, then print its slides."
++
++
++def print_guard(unclassified: bool) -> str:
++    """The print guard (R-77 answer 1): a BODY child shown only in print — the session's marking,
++    the notice (or the "nothing prints" sentence), the marking. ``data-ls-mark`` so the in-page
++    switch repaints its bars as it repaints the frame's."""
++    cls, text = marking(unclassified)
++    ground, ink = _MARKING_COLOURS[cls]
++    bar = (
++        f'<div class="ls-mark-bar ls-guard-mark" data-ls-mark '
++        f'style="background:{ground};color:{ink}">{_e(text)}</div>'
++    )
++    return (
++        f"<div class=ls-print-guard data-no-i18n>{bar}"
++        f"<p class=ls-guard-notice>{_e(PRINT_GUARD_NOTICE)}</p>"
++        f"<p class=ls-guard-empty>{_e(PRINT_NOTHING)}</p>{bar}</div>"
++    )
++
++
+ #: The drawer's locality sentence — LODESTAR has no AI and no network code, so it is always the
+ #: local-only one — and where its marking is set (the switch in its own header).
+ _LOCALITY = (
+@@ -296,7 +323,7 @@ def frame(
+         f"<div class=ls-work>{work}</div>"
+         f"{status_bar()}"
+         f"{mark_bar(unclassified, 'bottom')}"
+-        f"{overlays()}</div>{data}{tail}</body></html>"
++        f"{overlays()}</div>{print_guard(unclassified)}{data}{tail}</body></html>"
+     )
+ 
+ 
+diff --git a/src/schedule_forensics/web/lodestar_studio.py b/src/schedule_forensics/web/lodestar_studio.py
+index 5de2b60..fcf2592 100644
+--- a/src/schedule_forensics/web/lodestar_studio.py
++++ b/src/schedule_forensics/web/lodestar_studio.py
+@@ -2059,7 +2059,9 @@ def _export_section(model: PageModel) -> str:
+         )
+         + "<div class=ls-fine>Every export carries every slide — their lists, dates, logic links "
+         "and risks — so dropping it on “Restore a slide” brings the slides back. Print makes a "
+-        "page for each slide; a PDF saved from the Print dialog cannot be restored.</div>"
++        "page for each slide in Microsoft Edge or Google Chrome (another browser prints one "
++        "page that says it cannot mark every page); a PDF saved from the Print dialog cannot "
++        "be restored.</div>"
+     )
+     return _sec("4 · Take it with you", body, tour="export")
+ 
+diff --git a/src/schedule_forensics/web/static/lodestar_studio.css b/src/schedule_forensics/web/static/lodestar_studio.css
+index cfcda4d..e4401e2 100644
+--- a/src/schedule_forensics/web/static/lodestar_studio.css
++++ b/src/schedule_forensics/web/static/lodestar_studio.css
+@@ -516,13 +516,42 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
+   .ls-print-zone .lss-rings,.ls-print-zone .lss-drag,.ls-print-zone .ls-demo-note{display:none!important}
+   .ls-noscript-slide{display:none!important}
+   /* a deck: the studio leaves the print; each slide prints on a sheet of its own, between its
+-     two marking strips (one landscape sheet on Letter and on A4: 7.3in fits both) */
++     two marking strips: the sheet is the page area's height after the dialog's paper, margins
++     and scale (100vh in print), so one slide is one sheet on any paper (E-04-F1) */
+   body.ls-app.ls-paged .ls-root{display:none!important}
+   body.ls-app #lsPrintPages,body.ls-app #lsPrintPages *{visibility:visible}
+   #lsPrintPages{position:static;width:auto}
+-  .ls-print-page{height:7.3in;display:grid;grid-template-rows:auto minmax(0,1fr) auto;break-after:page;break-inside:avoid;background:var(--bg-panel)}
++  .ls-print-page{height:100vh;box-sizing:border-box;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;break-after:page;break-inside:avoid;background:var(--bg-panel)}
+   .ls-print-page:last-child{break-after:auto}
+   .ls-print-page .ls-print-mark{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+   .ls-print-host{min-height:0}
+   .ls-print-host svg{display:block;width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ }
++
++/* the print guard (lane P, R-77 answer 1; ADR-0566's rule, served from POLARIS's printguard.js) */
++.ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}
++@media print{
++  .ls-print-guard .ls-mark-bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}
++  .ls-print-guard .ls-guard-notice,.ls-print-guard .ls-guard-empty{margin:10mm 0;padding:4mm;
++    font:700 12pt/1.4 var(--font-sans);text-align:center;color:var(--text-primary);
++    background:var(--bg-panel);-webkit-print-color-adjust:exact;print-color-adjust:exact}
++  html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}
++  html:not(.sf-print-marks) body>.ls-print-guard{display:block!important;visibility:visible!important;
++    position:static!important}
++  html:not(.sf-print-marks) body>.ls-print-guard *{visibility:visible!important}
++  html:not(.sf-print-marks):not(#ls-print-guard) body>*:not(.ls-print-guard){display:none!important}
++  html:not(.sf-print-marks):not(#ls-print-guard) body>.ls-print-guard{display:block!important}
++  @layer ls-print-guard{
++    html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}
++    html:not(.sf-print-marks) body>.ls-print-guard{display:block!important}
++  }
++  /* lifted, and nothing to print (the launch page, an empty studio): the guard's sheet with
++     the "nothing prints" sentence in place of the notice */
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone)) .ls-root{display:none!important}
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard{
++    display:block!important;visibility:visible!important}
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard *{
++    visibility:visible!important}
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard .ls-guard-notice{display:none}
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard .ls-guard-empty{display:block}
++}
+diff --git a/src/schedule_forensics/web/static/lodestar_studio.js b/src/schedule_forensics/web/static/lodestar_studio.js
+index dcd0f0f..ca3bfd5 100644
+--- a/src/schedule_forensics/web/static/lodestar_studio.js
++++ b/src/schedule_forensics/web/static/lodestar_studio.js
+@@ -795,7 +795,7 @@
+       { label: "Export PDF", hint: "⤓ .pdf", run: function () { exportLink("lsPdf"); } },
+       { label: S.loaded.risks ? "Replace the risk register" : "Load a risk register", hint: "risks", run: function () { var i = $("lsFileRisks"); if (i) i.click(); } },
+       { label: "Restore a slide from an export", hint: "restore", run: function () { var i = $("lsFileRestore"); if (i) i.click(); } },
+-      { label: "Print every slide as PDF", hint: "print", run: printSlide },
++      { label: "Print every slide (Edge or Chrome)", hint: "print", run: printSlide },
+       { label: "Show all dates", hint: "window", run: function () { act("window", { action: "clear" }); } },
+       { label: "Use the computer's date", hint: "data date", run: function () { act("today", { action: "clear" }); } },
+       { label: "Remove all logic links", hint: "links", run: function () { act("links", { action: "clear" }); } },
+diff --git a/tests/lodestar/test_lodestar_deck_browser.py b/tests/lodestar/test_lodestar_deck_browser.py
+index 409673c..6b1761d 100644
+--- a/tests/lodestar/test_lodestar_deck_browser.py
++++ b/tests/lodestar/test_lodestar_deck_browser.py
+@@ -38,8 +38,10 @@ from web.browser_chrome import chrome_kwargs
+ #: H's one-slide census (P10, d20f393d): elements outside the slide and the toasts, ids, the
+ #: sorted ids' sha256 (16 hex) and the slide svg's elements — the example list / pair loaded.
+ H_CENSUS = {
+-    "/onepager": (594, 92, "769628da7e5ba64a", 143),
+-    "/onepager-compare": (878, 99, "ccbc287568f5ab48", 194),
++    # 594 -> 599 and 878 -> 883 (lane P, R-100 Q7): the print guard's five elements (a body
++    # child: its two bars, the notice, the "nothing prints" sentence); no id, so ids and sha stay
++    "/onepager": (599, 92, "769628da7e5ba64a", 143),
++    "/onepager-compare": (883, 99, "ccbc287568f5ab48", 194),
+ }
+ CENSUS = """() => {
+   const all = [...document.querySelectorAll('body *')]
+diff --git a/tests/lodestar/test_lodestar_deck_studio.py b/tests/lodestar/test_lodestar_deck_studio.py
+index 598048e..845bcb3 100644
+--- a/tests/lodestar/test_lodestar_deck_studio.py
++++ b/tests/lodestar/test_lodestar_deck_studio.py
+@@ -190,9 +190,10 @@ H_FINE = (
+ )
+ NEW_FINE = (
+     "Every export carries every slide — their lists, dates, logic links and risks — so dropping it "
+-    "on “Restore a slide” brings the slides back. Print makes a page for each slide; a PDF saved "
+-    "from the Print dialog cannot be restored."
+-)
++    "on “Restore a slide” brings the slides back. Print makes a page for each slide in Microsoft "
++    "Edge or Google Chrome (another browser prints one page that says it cannot mark every page); "
++    "a PDF saved from the Print dialog cannot be restored."
++)  # lane P (R-100 Q6, ADR-05xx): the guard makes "a page for each slide" true only where it lifts
+ #: The driving-slack section's last sentence (a pair of schedules' rail): H's, which said the
+ #: slide draws no driving slack, and stage D2e's (ruling 15; the operator may reword).
+ H_SLACK = (
+diff --git a/tests/lodestar/test_lodestar_launch.py b/tests/lodestar/test_lodestar_launch.py
+index 59ecf73..15f5f3e 100644
+--- a/tests/lodestar/test_lodestar_launch.py
++++ b/tests/lodestar/test_lodestar_launch.py
+@@ -64,6 +64,7 @@ def _tiles(page: str) -> list[str]:
+ #: What LODESTAR 2.0's launch page loads (ADR-0543) — and the Polaris² files v1 borrowed, which
+ #: it must not.
+ _LAUNCH_ASSETS = {
++    "/static/printguard.js",  # lane P (R-100 Q3): POLARIS's print guard, the ONE shared file
+     "/static/lodestar.ico",
+     "/static/lodestar_view.js",
+     "/static/lodestar_launch.js",
+@@ -138,7 +139,9 @@ def test_the_compliance_chrome_and_the_drawer_are_the_frames_own(
+ ) -> None:
+     port = live[0].server_port
+     page = request(port, "GET", "/launch").text
+-    assert page.count(CUI_MARKING) == 2 and UNCLASSIFIED_MARKING not in page
++    # 2 -> 4 (lane P, R-100 Q7): the print guard's own two bars carry the marking text in the
++    # HTML (a print with scripting off is marked); the frame's two are still exactly two (below)
++    assert page.count(CUI_MARKING) == 4 and UNCLASSIFIED_MARKING not in page
+     # the frame's own bars (lodestar_shell.mark_bar), in their fixed colours (ADR-0543)
+     bars = re.findall(r'<div class="ls-mark-bar cui-banner (\w+) (\w+)"[^>]*style="([^"]*)"', page)
+     assert bars == [
+@@ -151,7 +154,7 @@ def test_the_compliance_chrome_and_the_drawer_are_the_frames_own(
+     # the marking switch reaches this page too
+     assert form(port, "/marking", {"marking": "unclassified", "next": "/onepager"}).status == 303
+     page = request(port, "GET", "/launch").text
+-    assert page.count(UNCLASSIFIED_MARKING) == 2 and CUI_MARKING not in page
++    assert page.count(UNCLASSIFIED_MARKING) == 4 and CUI_MARKING not in page  # 2 -> 4: as above
+     assert re.findall(r'<div class="ls-mark-bar cui-banner (\w+) (\w+)"', page) == [
+         ("unclassified", "top"),
+         ("unclassified", "bottom"),
+diff --git a/tests/lodestar/test_lodestar_page_hygiene.py b/tests/lodestar/test_lodestar_page_hygiene.py
+index 6db0d21..e509c8d 100644
+--- a/tests/lodestar/test_lodestar_page_hygiene.py
++++ b/tests/lodestar/test_lodestar_page_hygiene.py
+@@ -200,8 +200,10 @@ def served(live: cc.Live, which: str) -> str:
+ def test_every_page_opts_out_of_the_browsers_translation(live: cc.Live, which: str) -> None:
+     """R-L1 (5): a browser's translation sends what a page shows to a service of its own. Every
+     page LODESTAR serves asks it not to — ``translate="no"`` on ``<html>`` (the web's standard
+-    opt-out) and Google's ``notranslate`` meta in ``<head>`` (Chrome's and Edge's own). Seen red
+-    on the tree before P1: no page carried either."""
++    opt-out) and Google's ``notranslate`` meta in ``<head>`` (Chrome's and Edge's own: the one
++    Chromium 158 honours for its offer — ``translate="no"`` alone did NOT stop it, measured in a
++    headed Chromium by lane P's attack, ATTACK-P P8). Seen red on the tree before P1: no page
++    carried either."""
+     page = served(live, which)
+     read = tags(page)
+     (root,) = [a for tag, a in read.tags if tag == "html"]
+diff --git a/tests/lodestar/test_lodestar_progress_page.py b/tests/lodestar/test_lodestar_progress_page.py
+index be8c7cd..162b76a 100644
+--- a/tests/lodestar/test_lodestar_progress_page.py
++++ b/tests/lodestar/test_lodestar_progress_page.py
+@@ -1657,9 +1657,9 @@ def test_a_source_line_longer_than_one_line_of_type_is_whole_on_every_sheet(
+     half of type high), and where it does not, in one; nothing of it is clipped (its text is no
+     wider and no taller than the box that shows it); the box lies inside the sheet, under the
+     slide and over the second strip; and every character shows ink where it stands. The real
+-    ``page.pdf()`` holds one page a slide on Letter, on A4 and on Legal — and on the narrow
+-    sheet for ONE slide (a deck's sheet is 7.3 in high whatever the paper — stage Pb's — so on a
+-    sheet that short it runs over pages: there only the layout is held).
++    ``page.pdf()`` holds one page a slide on Letter, on A4, on Legal and on the narrow sheet,
++    for ONE slide and for a deck alike (a deck's sheet is the page area's height after the
++    paper, the margins and the scale — lane P, E-04-F1 — so a deck prints K sheets on A6 too).
+ 
+     The paper is a STAND-IN here — print media in a viewport of the paper's printable box,
+     worked by hand from the stylesheet's ``@page`` rule (which is asserted): CI's workflow
+@@ -1693,8 +1693,8 @@ def test_a_source_line_longer_than_one_line_of_type_is_whole_on_every_sheet(
+                 assert (whole["rows"] >= 2, tall) == (needs, needs), (paper, n, whole)
+             page.evaluate(_AFTER_PRINT)
+             assert page.evaluate(_LINES_LEFT) == 0
+-            if k == 1 or paper != "A6":
+-                assert _pdf_pages(page, paper) == k, paper
++            # tightened (lane P, E-04-F1): a deck too prints one sheet a slide on every paper
++            assert _pdf_pages(page, paper) == k, paper
+ 
+ 
+ #: The print rule's ink AND its wrapping, and the sheets' grid rows (the slide box's and a deck
+@@ -1729,7 +1729,8 @@ CUTS = {
+     # kept on one line and NOT clipped: the box itself runs off the sheet's edge
+     "one-line": (PRINT_WRAP, PRINT_INK + ";white-space:nowrap", "A4", f"not {sb._PLACED}"),
+     # whole, under its slide and over its strip — and both pushed past the sheet's foot by a
+-    # slide that takes 7.3 in of a sheet 7.7 in (the slide box) or 7.3 in (a deck's sheet) high
++    # slide that takes 7.3 in of a sheet 7.7 in high (the slide box and, since lane P, a deck's
++    # sheet: both are the page area on Letter at the .4in margins)
+     "under-the-foot": (
+         SHEET_ROWS,
+         "grid-template-rows:auto 7.3in auto",
+diff --git a/tests/lodestar/test_lodestar_pyz.py b/tests/lodestar/test_lodestar_pyz.py
+index f69ddee..a0d0280 100644
+--- a/tests/lodestar/test_lodestar_pyz.py
++++ b/tests/lodestar/test_lodestar_pyz.py
+@@ -571,6 +571,7 @@ MEMBERS = (
+     "schedule_forensics/web/static/lodestar_studio.js",
+     "schedule_forensics/web/static/lodestar_tokens.css",
+     "schedule_forensics/web/static/lodestar_view.js",
++    "schedule_forensics/web/static/printguard.js",
+ )
+ #: The members git treats as BINARY (a NUL in the first 8000 bytes): the icon and the eleven
+ #: WOFF2 fonts (ADR-0543). Every other member — the font licence ``.txt`` included — is text, and
+@@ -587,7 +588,7 @@ def _member_list_problem(names: list[str]) -> str | None:
+     return f"archive members: extra {extra}, missing {missing}, a Word writer {docx}"
+ 
+ 
+-def test_the_archive_holds_exactly_59_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5(
++def test_the_archive_holds_exactly_60_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5(
+     tool: ModuleType,
+ ) -> None:
+     # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
+@@ -595,10 +596,14 @@ def test_the_archive_holds_exactly_59_members_adr_0539_0541_0543_0544_0545_and_l
+     # ``schedule_slack`` and ``lodestar/mpp_bridge`` joined — three TEXT members, so
+     # ``BINARY_MEMBERS`` stands at twelve; 57 -> 58 (LODESTAR 2.5, 2026-12-04):
+     # ``web/lodestar_schedule`` joined — a TEXT member, ``BINARY_MEMBERS`` unchanged;
+-    # 58 -> 59 (LODESTAR 2.5, 2026-12-04): ``lodestar/intake`` joined — a TEXT member too
+-    assert len(MEMBERS) == 59
++    # 58 -> 59 (LODESTAR 2.5, 2026-12-04): ``lodestar/intake`` joined — a TEXT member too;
++    # 59 -> 60 (LODESTAR 2.5, lane P, R-100 Q3 / Q7): ``web/static/printguard.js`` joined — a
++    # TEXT member, ``BINARY_MEMBERS`` unchanged — POLARIS's print guard, served as it is
++    assert len(MEMBERS) == 60
+     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
+-    assert all("/lodestar" in m or "/fonts/" in m for m in static), static  # LODESTAR's own
++    shared = [m for m in static if not ("/lodestar" in m or "/fonts/" in m)]
++    # LODESTAR's own — but for exactly ONE file of POLARIS's, by name (ADR-0543 amended, lane P)
++    assert shared == ["schedule_forensics/web/static/printguard.js"], static
+     with zipfile.ZipFile(PYZ) as zf:
+         problem = _member_list_problem(zf.namelist())
+     assert problem is None, problem
+diff --git a/tests/lodestar/test_lodestar_server.py b/tests/lodestar/test_lodestar_server.py
+index 1d14cba..5a00381 100644
+--- a/tests/lodestar/test_lodestar_server.py
++++ b/tests/lodestar/test_lodestar_server.py
+@@ -475,6 +475,7 @@ def test_every_asset_the_pages_load_is_served_and_there_is_no_ai(
+ #: What a studio page loads, in order — the view switch in the head (pre-paint), the painter and
+ #: the controller at the end of the body — and its icon and two style sheets (typed here).
+ _STUDIO_SCRIPTS = [
++    "/static/printguard.js",  # lane P (R-100 Q3): the print guard, FIRST in the head
+     "/static/lodestar_view.js",
+     "/static/lodestar_slide.js",
+     "/static/lodestar_studio.js",
+@@ -1437,6 +1438,8 @@ _STATIC_PROBES = {
+     "/static/fonts/LICENSE-fonts.txt": 200,
+     "/favicon.ico": 200,
+     "/static/lodestar.ico": 200,
++    # POLARIS's print guard — the ONE file of Polaris²'s LODESTAR serves (lane P, R-100 Q3)
++    "/static/printguard.js": 200,
+     # none of Polaris²'s, though they sit in the same directory (v1 served these four)
+     "/static/onepager.js": 404,
+     "/static/launch.js": 404,

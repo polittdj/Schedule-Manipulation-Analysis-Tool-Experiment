@@ -110,10 +110,13 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
     "DCMA02": _doc(
         "DCMA02",
         "Leads",
-        "Relationships with a negative lag (a lead). Counted as DISTINCT incomplete-successor"
-        " activities (the Fuse-validated activity scope), not raw relationships: a task with two"
-        " lead predecessors is ONE offender (QC audit D22).",
-        "count(distinct incomplete successors of lag < 0 links) == 0",
+        "Relationships with a negative lag (a lead) into incomplete work. In Acumen parity mode"
+        " (the default) every such RELATIONSHIP into a baselined, incomplete activity counts, "
+        "as the reference library's '2. Leads' does: a task with two lead predecessors is two "
+        "leads, and the activities listed can be fewer than the count (ADR-0585). The pure-"
+        "logic mode counts DISTINCT incomplete-successor activities (QC audit D22).",
+        "parity: sum(lag < 0 links into baselined incomplete) == 0; pure logic: count(distinct "
+        "incomplete successors of lag < 0 links) == 0",
         _DCMA,
         importance="Leads (negative lag) let a successor start before its predecessor finishes, "
         "compressing the plan in a way that hides true logic and can mask a slip.",
@@ -127,12 +130,15 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
     "DCMA03": _doc(
         "DCMA03",
         "Lags",
-        "Relationships with a positive lag into an incomplete successor. Counted as DISTINCT"
-        " incomplete-successor activities over a total-links denominator (the Fuse-validated"
-        " scope — the reference library's DCMA tile '3. Lags', planned and in-progress successors;"
-        " its Metric History row 'Total # Predecessor Lags' is planned-only and a different"
-        " metric, ADR-0473): a task with two lagged predecessors is ONE offender (QC audit D22).",
-        "count(distinct incomplete successors of lag > 0 links) / links <= 5%",
+        "Relationships with a positive lag into an incomplete successor. In Acumen parity mode (the"
+        " default) this is the reference library's DCMA tile '3. Lags': every lagged RELATIONSHIP"
+        " into a baselined, incomplete activity, over all relationships into those activities — 8"
+        " on the Large Test File, carried by the 5 activities listed (ADR-0585). Its Metric History"
+        " row 'Total # Predecessor Lags' is planned-only and a different metric (ADR-0473). The"
+        " pure-logic mode counts DISTINCT incomplete-successor activities over every relationship"
+        " (QC audit D22).",
+        "parity: sum(lag > 0 links into baselined incomplete) / links into baselined incomplete "
+        "<= 5%; pure logic: count(distinct incomplete successors of lag > 0 links) / links <= 5%",
         _DCMA,
         importance="Lags bury real work (cure, delivery, review) inside a relationship where it "
         "cannot be progressed, resourced, or seen — over-use distorts the critical path.",
@@ -146,8 +152,11 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
     "DCMA04_FS": _doc(
         "DCMA04_FS",
         "FS Relationships",
-        "Share of relationships that are Finish-to-Start.",
-        "count(FS) / links >= 90%",
+        "Share of relationships that are Finish-to-Start. In Acumen parity mode (the default) the"
+        " share is taken over the relationships into baselined, incomplete activities — the ones"
+        " the SS/FF and SF shares use — so the three add up to 100%. The reference library has no"
+        " tile of its own for it (ADR-0585).",
+        "count(FS) / links >= 90% (parity: links into baselined incomplete activities)",
         _DCMA,
         importance="Finish-to-Start is the clearest, most defensible logic. A schedule built "
         "mostly from FS links is easier to analyse and behaves predictably under change.",
@@ -161,8 +170,11 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
     "DCMA04_SSFF": _doc(
         "DCMA04_SSFF",
         "SS/FF Relationships",
-        "Start-Start / Finish-Finish links into incomplete work.",
-        "count(SS|FF into incomplete)",
+        "Start-Start / Finish-Finish links into incomplete work. In Acumen parity mode (the"
+        " default) the percentage is the reference library's '4. SS/FF Relations': over the"
+        " relationships into baselined, incomplete activities, not over every relationship in the"
+        " file (ADR-0585).",
+        "count(SS|FF into incomplete) / links (parity: both into baselined incomplete)",
         _DCMA,
         importance="SS/FF links model genuine overlap, but each one should reflect real "
         "concurrency rather than a workaround for missing detail.",
@@ -177,8 +189,9 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
     "DCMA04_SF": _doc(
         "DCMA04_SF",
         "SF Relationships",
-        "Start-to-Finish relationships (discouraged).",
-        "count(SF into incomplete)",
+        "Start-to-Finish relationships (discouraged), as a share of the same relationships as the"
+        " SS/FF share.",
+        "count(SF into incomplete) / links (parity: both into baselined incomplete)",
         _DCMA,
         importance="Start-to-Finish logic is rarely correct and is almost never needed; it "
         "inverts the normal flow of work and confuses analysis.",
@@ -327,8 +340,13 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
     "DCMA12": _doc(
         "DCMA12",
         "Critical Path Test",
-        "A delay on a critical activity must flow to the project finish.",
-        "inject delay on critical task -> finish moves by the delay",
+        "A delay on a critical activity must flow to the project finish. The tool adds 100 working"
+        " days to the lowest-UID critical activity, or to what REMAINS of it once it has started,"
+        " and re-solves the network. An activity the delay does not move has absorbed it and FAILS;"
+        " nothing moving is never a PASS, nor is an open end that finishes last because its links"
+        " were cut (ADR-0585). Acumen's own flag is not reproduced: its"
+        " reports disagree with one another on the same file.",
+        "inject delay on critical task -> its finish moves, and the project finish moves as far",
         _DCMA,
         importance="A schedule must have a continuous, controlling critical path; if a delay on "
         "a critical task does not move the finish, the network logic is broken.",
@@ -343,7 +361,10 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
     "DCMA13": _doc(
         "DCMA13",
         "CPLI",
-        "Critical Path Length Index.",
+        "Critical Path Length Index. In Acumen parity mode (the default) the project total float is"
+        " the smallest stored Total Float among baselined, incomplete activities, each in days of"
+        " its OWN calendar: ten days on a 24-hour calendar is 10, not 30 (ADR-0585). With no"
+        " baseline there is no such activity and the check reads N/A.",
         "(remaining crit-path length + project total float) / remaining crit-path length >= 0.95",
         _DCMA,
         importance="CPLI measures how realistic the finish is: 1.0 means the critical path just "
@@ -671,11 +692,14 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
         "To-Complete Performance Index (N/A unless cost-loaded — a data limitation, not a "
         "missing threshold). ACWP as for CPI; the started, budgeted activities with no actual "
         "cost are counted and named beside the figure (ADR-0473).",
-        "(BAC - BCWP) / (BAC - ACWP)  (pass <= 1.0 when cost-loaded); BCWP and ACWP as for SPI "
+        "(BAC - BCWP) / (BAC - ACWP)  (pass <= 1.0 when cost-loaded, and never once ACWP is over "
+        "BAC, where the index turns negative); BCWP and ACWP as for SPI "
         "and CPI (ADR-0511); disclosed: started budgeted activities with no actual cost",
         _EVM,
         threshold="TCPI <= 1.0 means the remaining work can complete within budget at the "
-        "current efficiency; > 1.0 requires better-than-planned performance. N/A without cost.",
+        "current efficiency; > 1.0 requires better-than-planned performance. A negative value "
+        "means the budget is already overspent: FAIL. N/A without cost, or with exactly the budget "
+        "spent (nothing to divide by).",
     ),
     "cei_finish": _doc(
         "cei_finish",

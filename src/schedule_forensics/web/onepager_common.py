@@ -5,21 +5,31 @@ and action code is typed against — Polaris²'s :class:`~schedule_forensics.web
 and LODESTAR's own small state both satisfy it structurally, so the page modules never import the
 engine-laden session — and the Compare page's three-part explainer, which ``chrome._EXPLAINERS``
 reads for the nav and the page reads for its "How to read this" block (one text, never two).
+
+It is also the ONE home of the slides' SOURCE LINE (LODESTAR 2.5, stage Ps):
+:func:`timeline_source` and :func:`compare_source` write the sentence every exported slide and PDF
+page carries (the Excel and Word exports carry no such line), so a page or a printed sheet that
+must carry it too (LAW 1) says the slides' own words, not a copy.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable, Sequence
-from dataclasses import astuple, dataclass, fields
+from dataclasses import MISSING, astuple, dataclass, fields, replace
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from schedule_forensics.reports import onepager as _layout
-from schedule_forensics.reports.onepager import OnePagerDoc
+from schedule_forensics.reports.onepager import Deck, OnePagerDoc, OnePagerItem
 from schedule_forensics.reports.onepager_links import Link
+from schedule_forensics.reports.onepager_tiers import timescaled
+from schedule_forensics.reports.session_payload import status_slot
+from schedule_forensics.reports.session_payload import status_unrecorded as status_unrecorded
 
 if TYPE_CHECKING:
+    from schedule_forensics.reports.onepager_compare import CompareDoc
     from schedule_forensics.reports.onepager_risks import RiskDoc
+    from schedule_forensics.reports.onepager_tiers import RefusedChoice, Timescale
 
 #: The Compare page's title (the rail entry, the kicker and the explainer key).
 COMPARE_TITLE = "One-Pager Compare"
@@ -69,6 +79,81 @@ COMPARE_EXPLAINER: tuple[str, str, str] = (
 )
 
 
+#: The program Polaris²'s two One-Pager PAGES (``web/onepager.py``, ``web/onepager_compare.py``)
+#: are served by: the ``generator`` its export routes hand the actions (``web/app.py``), so the
+#: source line a page carries is the one its exports carry — ``tests/web/test_onepager_source.py``
+#: holds the page's word to the string the route hands the renderer. LODESTAR serves neither
+#: page: its EXPORT routes hand the actions its own name (``web/lodestar_shell.py``'s ``NAME``).
+#: Its studio's source word is no part of stage Ps — stage D2e builds it (ruling R-43).
+PAGE_GENERATOR = "POLARIS²"
+
+
+#: How many characters of each file's name the source line of a Timeline drawn from SEVERAL
+#: schedules carries, between them (LODESTAR 2.7, item 9): it NAMES every file, and must keep to
+#: the footer's two lines however long the names (the footer's own rule, ADR-0545) — so the
+#: names share this many characters, a name past its share cut with "…". The whole name of
+#: each is in the tables and the Excel export, beside every task.
+SOURCE_NAMES_CHARS = 240
+
+
+def _source_names(files: Sequence[str]) -> str:
+    """The files of a Timeline of several schedules as its source line names them."""
+    share = max(40, SOURCE_NAMES_CHARS // len(files))
+    return " + ".join(f if len(f) <= share else f[: share - 1] + "…" for f in files)
+
+
+def timeline_source(doc: OnePagerDoc, made: dt.date, generator: str, *, mark: bool = True) -> str:
+    """The Timeline's SOURCE LINE: the file's name, how many items the slide's document holds,
+    the day the slide was made and the program that made it. Every exported slide and PDF page
+    carries it, and (LAW 1) so does Polaris²'s page, as the ``data-source`` of the slide's host
+    (``#opHost``; the Compare's line on ``#opcHost``). LODESTAR's studio's word and the printed
+    sheets of both programs are no part of stage Ps: stage G5 builds them from this line
+    (rulings R-43 and R-44).
+
+    ``doc`` is the document the slides are drawn from — the session's list scoped to its date
+    window (:func:`~schedule_forensics.web.onepager.onepager_view`), so the count is that
+    DOCUMENT's: the items the window keeps, not the whole list's, and not one slide's — every
+    slide of a deck says the same count. ``made`` is the date the line says, by the export
+    actions' rule: ``prepared`` whenever it is given — every route of both programs gives it,
+    and gives the computer's date, so a line made through a route says when the file was
+    written (the data date is drawn on the slide) — and, with no ``prepared``, the date the
+    caller was given as ``today`` (the data date, if that is what it was given). ``generator``
+    is the program's name. FILE NAMES and counts only — nothing of a task; the caller escapes
+    it for its own sink.
+
+    A Timeline drawn from SEVERAL schedules (LODESTAR 2.7, item 9) names every file —
+    ``Sources: a.mpp + b.mpp`` — each name within its share of :data:`SOURCE_NAMES_CHARS`.
+
+    Items ADDED BY HAND (LODESTAR 2.8, item 8) are counted, and said: ``7 items (1 added by
+    hand)``; a Timeline of hand items alone names its source ``Added by hand``. A slide with none
+    says what it always said. ``mark`` is the session's added-by-hand switch
+    (:func:`hand_mark`): while it is OFF the line counts them among the items and says no more
+    (lead ruling R-A190-2 — the switch governs what the export SHOWS; the record, the DATA
+    drawer and Excel still mark them)."""
+    hand = sum(1 for it in doc.items if it.manual) if mark else 0
+    count = f"{len(doc.items)} items" + (f" ({hand} added by hand)" if hand else "")
+    if len(doc.files) >= 2:
+        return (
+            f"Sources: {_source_names(doc.files)} · {count} · generated "
+            f"{made.isoformat()} by {generator}"
+        )
+    return (
+        f"Source: {doc.source or _layout.HAND_FILE} · {count} · generated {made.isoformat()} "
+        f"by {generator}"
+    )
+
+
+def compare_source(doc: CompareDoc, made: dt.date, generator: str) -> str:
+    """The Compare's SOURCE LINE, as :func:`timeline_source`: both files' names, how many
+    compared rows the slide's comparison holds (the comparison scoped to its date window,
+    :func:`~schedule_forensics.web.onepager_compare.onepager_compare_view`), the unit of every
+    move, the day the slide was made and the program that made it."""
+    return (
+        f"Prior: {doc.prior_source} · Current: {doc.current_source} · {len(doc.rows)} rows · "
+        f"moves in calendar days · generated {made.isoformat()} by {generator}"
+    )
+
+
 def ids_read(doc: OnePagerDoc | None) -> bool:
     """Whether at least ONE Unique ID was read from the list — the matcher's own rule for "the
     list carries Unique IDs" (ADR-0545). A list whose header declares the column while every
@@ -99,8 +184,10 @@ class OnePagerSession(Protocol):
     onepager_title: str
     onepager_msg: str | None
     onepager_is_error: bool
-    #: the operator's DATA DATE — the red line both slides draw (ADR-0541); ``None`` is the
-    #: computer's date
+    #: the operator's DATA DATE — the red line both slides draw (ADR-0541); ``None`` is nothing
+    #: typed: each page starts at the status date of the schedule it draws (Compare: the later
+    #: of the two, LODESTAR 2.6; DD, R-84 (3)), else at the computer's date (an Excel list, a
+    #: schedule without one, and every POLARIS² page, whose lists never carry one)
     onepager_today: dt.date | None
     onepager_window: tuple[dt.date, dt.date] | None
     onepager_prior: OnePagerDoc | None
@@ -125,6 +212,40 @@ class OnePagerSession(Protocol):
     #: the operator's risk register (ADR-0544) — ONE for both pages, drawn on whichever slide is
     #: shown; ``None`` is no register loaded (risks are an option, never a requirement)
     onepager_risks: RiskDoc | None
+    #: the analyst's swimlane colours (LODESTAR 2.8, item 11) — ONE setting for both pages:
+    #: ``(lane key, colour index)`` pairs sorted by key, each key the lane name's
+    #: :func:`~.reports.onepager.colour_key`; ``()`` is no choice (every lane its first-seen
+    #: position's colour).
+    #: Polaris² never sets it; a restored record may (:mod:`~.reports.session_payload`).
+    onepager_lane_colours: tuple[tuple[str, int], ...]
+    #: the analyst's swimlane BACKGROUNDS (LODESTAR 2.8.1) — ONE setting for both pages:
+    #: ``(lane key, "White" | "Grey")`` pairs sorted by key (:data:`~.reports.onepager.
+    #: LANE_GROUND_NAMES`), keyed as the colours are; ``()`` is no choice (every lane the tint of
+    #: its own colour). Polaris² never sets it.
+    onepager_lane_grounds: tuple[tuple[str, str], ...]
+    #: whether Compare's CHANGE SUMMARY says what pushed each slipped task ("Pushed by / Why",
+    #: LODESTAR 2.8.1; ``False`` by default). Compare only; Polaris² never sets it.
+    onepager_compare_push: bool
+    #: the items ADDED BY HAND on the Timeline (LODESTAR 2.8, item 8): kept APART from the
+    #: derived document ``onepager`` — which no derivation then loses them from — and drawn after
+    #: its items (:func:`timeline_doc`); ``()`` is none. Polaris² never sets it.
+    onepager_manual: tuple[OnePagerItem, ...]
+    #: whether a hand item is drawn with its mark, a dashed outline and one legend entry
+    #: (LODESTAR 2.8, item 8; ``True`` by default). The record marks hand items whatever it says.
+    onepager_manual_mark: bool
+    #: each slide's chosen timeline rows (LODESTAR 2.10), as its date window is each slide's own:
+    #: ``None`` is no choice, the usual years over months. Polaris² never sets them.
+    onepager_timescale: Timescale | None
+    onepager_compare_timescale: Timescale | None
+    #: whether each slide shows its schedule's % complete: the number after a name and the shading
+    #: (LODESTAR 2.10; ``True`` by default). Polaris² never sets them.
+    onepager_percent: bool
+    onepager_compare_percent: bool
+    #: the last refusal of the Timescale box and what its lists were set to: the box says the one
+    #: and shows the other while it is its page's banner (with scripting off the open box stands
+    #: over the banner). Never cleared: a banner is said once, and only the box's own refusal is
+    #: equal to it. Polaris² never sets it.
+    onepager_timescale_refused: RefusedChoice | None
 
 
 @dataclass
@@ -160,11 +281,66 @@ class OnePagerSnapshot:
     onepager_compare_links_is_error: bool
     onepager_cache: dict[str, tuple[Any, Any]]
     onepager_risks: RiskDoc | None
+    #: LODESTAR 2.8 (item 11) — the one field with a default: a session object written before it
+    #: (a test's minimal session, F-7) reads as "no colour chosen"
+    onepager_lane_colours: tuple[tuple[str, int], ...] = ()
+    #: LODESTAR 2.8 (item 8) — defaulted for the same reason: no hand item, the mark on
+    onepager_manual: tuple[OnePagerItem, ...] = ()
+    onepager_manual_mark: bool = True
+    #: LODESTAR 2.8.1 — defaulted for the same reason: no background chosen, "Pushed by / Why" off
+    onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
+    onepager_compare_push: bool = False
+    #: LODESTAR 2.10 — defaulted for the same reason: the usual timeline and the
+    #: % complete on both slides
+    onepager_timescale: Timescale | None = None
+    onepager_compare_timescale: Timescale | None = None
+    onepager_percent: bool = True
+    onepager_compare_percent: bool = True
+    onepager_timescale_refused: RefusedChoice | None = None
 
 
 def snapshot(st: OnePagerSession) -> OnePagerSnapshot:
-    """``st``'s One-Pager attributes at this instant (:class:`OnePagerSnapshot`)."""
-    return OnePagerSnapshot(**{f.name: getattr(st, f.name) for f in fields(OnePagerSnapshot)})
+    """``st``'s One-Pager attributes at this instant (:class:`OnePagerSnapshot`) — a field with a
+    default (``onepager_lane_colours``) taken as that default where ``st`` has none."""
+    return OnePagerSnapshot(
+        **{
+            f.name: getattr(st, f.name) if f.default is MISSING else getattr(st, f.name, f.default)
+            for f in fields(OnePagerSnapshot)
+        }
+    )
+
+
+def lane_choices(st: Any) -> dict[str, int]:
+    """The session's swimlane colour choices (:attr:`OnePagerSession.onepager_lane_colours`) as
+    the layout reads them, ``{lane key: colour index}`` — ``{}`` when none is chosen."""
+    return dict(getattr(st, "onepager_lane_colours", ()) or ())
+
+
+def ground_choices(st: Any) -> dict[str, str]:
+    """The session's swimlane backgrounds (:attr:`OnePagerSession.onepager_lane_grounds`) as the
+    layout reads them, ``{lane key: "White" | "Grey"}`` — ``{}`` when none is chosen."""
+    return dict(getattr(st, "onepager_lane_grounds", ()) or ())
+
+
+def timeline_doc(st: Any) -> OnePagerDoc | None:
+    """The Timeline as it is DRAWN (LODESTAR 2.8, item 8): the derived document ``st.onepager``
+    with the items added by hand after its own (:func:`~.reports.onepager.with_hand`) — what the
+    slide, the tables, the logic links and every export read. A derivation reads
+    ``st.onepager`` itself: it never sees a hand item."""
+    return _layout.with_hand(st.onepager, tuple(getattr(st, "onepager_manual", ()) or ()))
+
+
+def hand_mark(st: Any) -> bool:
+    """Whether the session draws its hand items with their mark (:attr:`OnePagerSession.
+    onepager_manual_mark`) — ``True`` where it says nothing."""
+    return bool(getattr(st, "onepager_manual_mark", True))
+
+
+def percent_on(st: Any, page: str) -> bool:
+    """Whether ``page``'s slide shows its schedule's % complete (:attr:`OnePagerSession.
+    onepager_percent`, LODESTAR 2.10) — ``True`` where the session says nothing."""
+    attr = "onepager_compare_percent" if page == "compare" else "onepager_percent"
+    return bool(getattr(st, attr, True))
 
 
 def link_key(links: Sequence[Link]) -> tuple[tuple[Any, ...], ...]:
@@ -180,13 +356,208 @@ T = TypeVar("T")
 def cached_layout(st: OnePagerSession, page: str, key: object, compute: Callable[[], T]) -> T:
     """``page``'s last laid-out slide when ``key`` — EVERYTHING the layout is computed from —
     is unchanged, else ``compute()``, kept under that key (ADR-0540). One entry per page; a
-    session object without the cache attribute is simply computed for every time."""
+    session object without the cache attribute is simply computed for every time. On a hit the
+    entry takes THIS key — an equal one, so the same slide — and lets go of the first, which
+    would otherwise keep the first state's objects alive behind every later equal one: in
+    LODESTAR a document and the schedule it holds (CONTRACT G36, M2's S11)."""
     cache = getattr(st, "onepager_cache", None)
     if cache is None:
         return compute()
     hit = cache.get(page)
     if hit is not None and hit[0] == key:
+        cache[page] = (key, hit[1])
         return hit[1]  # type: ignore[no-any-return]
     lay = compute()
     cache[page] = (key, lay)
     return lay
+
+
+def with_rows(st: OnePagerSession, page: str, usual: T, choice: Timescale | None) -> T:
+    """``usual`` — the slide or the deck laid out with the usual timeline, or ``None`` — with
+    ``choice``'s rows in its strip (:func:`~.reports.onepager_tiers.timescaled`), kept in a slot
+    of its own under the very pages it was made from (R-A195-30). A choice is a pass over finished
+    pages and in none of their keys: laying a long list out again takes half a minute, the pass
+    less than a tenth of a second. No choice: ``usual`` itself, and the slot is let go."""
+    if usual is None or choice is None:
+        (getattr(st, "onepager_cache", None) or {}).pop(f"{page}-rows", None)
+        return usual
+
+    def rows() -> Any:
+        if isinstance(usual, Deck):
+            return replace(usual, pages=timescaled(usual.pages, choice))
+        slide: Any = usual  # the Timeline's or the Compare's, which this module does not import
+        return timescaled((slide,), choice)[0]
+
+    laid: T = cached_layout(st, f"{page}-rows", (usual, choice), rows)
+    return laid
+
+
+# ── DD (R-84 (3), R-88): the data date starts at the schedule's status date — on Compare the
+#    LATER of the two schedules' (LODESTAR 2.6, the operator's request of 2026-12-18, item 5) ──
+#: How a page's data date was decided: typed by the analyst; the page's schedule's own status date;
+#: the computer's date; or the computer's date because the RESTORED file the page draws does not
+#: record its schedule's status date (R-88 L1's cost, said where it bites).
+DATA_DATE_CHOSEN, DATA_DATE_STATUS, DATA_DATE_CLOCK, DATA_DATE_UNRECORDED = (
+    "chosen",
+    "status",
+    "clock",
+    "unrecorded",
+)
+#: ...and on a Timeline drawn from SEVERAL schedules (LODESTAR 2.7, item 9) the computer's date
+#: because one of them — or more — records no status date: the latest of the others may be
+#: earlier than the date that one lacks, so none of theirs is taken.
+DATA_DATE_UNSTATED = "unstated"
+
+
+def unstated_files(st: Any) -> tuple[str, ...]:
+    """The shown names of the schedules a Timeline of SEVERAL draws from whose files record no
+    status date (a restored one: whose export recorded none) — ``()`` for any other Timeline.
+    Read off the session alone: the merged document's ``files`` beside its parts."""
+    doc = getattr(st, "onepager", None)
+    parts = getattr(st, "onepager_parts", ())
+    files = getattr(doc, "files", ()) if doc is not None else ()
+    if len(files) < 2 or not isinstance(parts, tuple) or len(parts) != len(files):
+        return ()
+    return tuple(
+        name
+        for name, part in zip(files, parts, strict=True)
+        if getattr(part.doc, "status_date", None) is None
+    )
+
+
+def unstated_restored(st: Any) -> tuple[str, ...]:
+    """The shown names, of those :func:`unstated_files` names, of the schedules RESTORED from an
+    export whose record holds no status date (:func:`status_unrecorded`: no schedule, no digest)
+    — the record lacks the date, not the file (verify F9: the one-file page says "the restored
+    file does not record ..."). The rest are LIVE files that record none (re-verify N6: a
+    restored record with a live file added names each group in its own words)."""
+    doc = getattr(st, "onepager", None)
+    parts = getattr(st, "onepager_parts", ())
+    files = getattr(doc, "files", ()) if doc is not None else ()
+    if not unstated_files(st) or not isinstance(parts, tuple) or len(parts) != len(files):
+        return ()
+    return tuple(
+        name
+        for name, part in zip(files, parts, strict=True)
+        if getattr(part.doc, "status_date", None) is None and status_unrecorded(part.doc)
+    )
+
+
+def unstated_words(st: Any) -> str:
+    """Why a Timeline of several schedules draws the computer's date (:func:`unstated_files`),
+    naming the RESTORED parts (their record lacks the date) and the LIVE ones (their file records
+    none) apart — ``""`` when every part has a status date."""
+    unstated = unstated_files(st)
+    if not unstated:
+        return ""
+    doc = getattr(st, "onepager", None)
+    parts = getattr(st, "onepager_parts", ())
+    restored = unstated_restored(st)
+    live = tuple(
+        name
+        for name, part in zip(getattr(doc, "files", ()), parts, strict=True)
+        if getattr(part.doc, "status_date", None) is None and not status_unrecorded(part.doc)
+    )
+    said = []
+    if restored:
+        said.append(
+            "the restored file does not record the status "
+            f"date{'' if len(restored) == 1 else 's'} of {_series(restored)}"
+        )
+    if live:
+        said.append("no status date is recorded for " + _series(live))
+    return "the computer's date: " + ", and ".join(said)
+
+
+def _series(names: Sequence[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _is_compare(page: str) -> bool:
+    """``page`` read as ``lodestar_actions.page_of`` reads it."""
+    return (page or "").strip().lower() in ("compare", "onepager-compare", "/onepager-compare")
+
+
+def page_doc(st: Any, page: str) -> Any:
+    """The document ``page`` draws as ITS schedule: Compare's CURRENT, else the Timeline's list
+    (``page`` read as ``lodestar_actions.page_of`` reads it)."""
+    return getattr(st, "onepager_current" if _is_compare(page) else "onepager", None)
+
+
+def page_status_doc(st: Any, page: str) -> Any:
+    """The document whose status date is ``page``'s default data date: the Timeline's list; on
+    Compare the PRIOR or the CURRENT, whichever carries the LATER status date
+    (:func:`~schedule_forensics.reports.session_payload.status_slot`)."""
+    if not _is_compare(page):
+        return getattr(st, "onepager", None)
+    prior, current = getattr(st, "onepager_prior", None), getattr(st, "onepager_current", None)
+    return prior if status_slot(prior, current) == "prior" else current
+
+
+def page_status_date(st: Any, page: str) -> dt.date | None:
+    """The status date ``page`` starts at (:func:`page_status_doc`'s), or None."""
+    doc = page_status_doc(st, page)
+    return getattr(doc, "status_date", None) if doc is not None else None
+
+
+def status_words(st: Any, page: str) -> str:
+    """Whose status date ``page`` starts at, in the page's words: "the file's" (the Timeline),
+    "the CURRENT schedule's", or — when the PRIOR's is the later one (LODESTAR 2.6) — "the PRIOR
+    schedule's …, the later of the two" / "…, the only one of the two" (the CURRENT has none)."""
+    if not _is_compare(page):
+        doc = getattr(st, "onepager", None)
+        files = getattr(doc, "files", ()) if doc is not None else ()
+        if len(files) >= 2:  # a Timeline of several schedules (LODESTAR 2.7, item 9)
+            unstated = unstated_words(st)  # verify F9, re-verify N6: restored and live apart
+            if unstated:
+                return unstated
+            return f"the latest status date of its {len(files)} schedules"
+        return "the file's status date"
+    prior = getattr(st, "onepager_prior", None)
+    if page_status_doc(st, page) is not prior or prior is None:
+        return "the CURRENT schedule's status date"
+    current = getattr(st, "onepager_current", None)
+    other = getattr(current, "status_date", None) if current is not None else None
+    return "the PRIOR schedule's status date, the " + (
+        "later of the two" if other is not None else "only one of the two"
+    )
+
+
+def data_date(st: Any, page: str, clock: dt.date) -> dt.date:
+    """The analyst's typed date, else the page's status date, else the clock."""
+    typed: dt.date | None = st.onepager_today
+    if typed is not None:
+        return typed
+    return page_status_date(st, page) or clock
+
+
+def data_date_basis(st: Any, page: str, today: dt.date) -> str:
+    """``chosen`` / ``status`` (only when ``today`` IS the page's status date) / ``unstated``
+    (the computer's date on a Timeline of several schedules, one of which records no status
+    date: :func:`unstated_files`) / ``unrecorded`` (the computer's date over a restored list
+    with no recorded status date) / ``clock``."""
+    if st.onepager_today is not None:
+        return DATA_DATE_CHOSEN
+    if page_status_date(st, page) == today:
+        return DATA_DATE_STATUS
+    if not _is_compare(page) and unstated_files(st):
+        return DATA_DATE_UNSTATED
+    return DATA_DATE_UNRECORDED if status_unrecorded(page_doc(st, page)) else DATA_DATE_CLOCK
+
+
+def basis_words(basis: str, compare: bool, status: str = "") -> str:
+    """The takeaway's bracket for a data date that was not typed ("" keeps today's words);
+    ``status`` names whose status date it is (:func:`status_words`) — by default the CURRENT
+    schedule's on Compare, the file's on the Timeline."""
+    whose = "the CURRENT schedule's" if compare else "the file's"
+    if basis == DATA_DATE_STATUS:
+        return status or f"{whose} status date"
+    if basis == DATA_DATE_UNSTATED:  # a Timeline of several schedules: whose has none
+        return status or "the computer's date: a schedule records no status date"
+    if basis == DATA_DATE_UNRECORDED:
+        return (
+            "the computer's date: the restored file does not record "
+            + ("the CURRENT schedule's" if compare else "this schedule's")
+            + " status date"
+        )
+    return ""

@@ -1,0 +1,486 @@
+[
+ {
+  "verdicts": [
+   {
+    "rule": "6 pieces as dates, clamped, outer ends = Start/Finish",
+    "premise": "The clamp and the forced outer ends never hide or invent work on a split task.",
+    "result": "HELD",
+    "evidence": "Real files L (ssi_uid152), L2, H0-H3, S4. Clamped pieces 0 and outer ends off 0 in all seven. No raw Type 1/2 work block lies on any whole day strictly inside a gap (0 of 59 on L, 0 of 142 on L2). Piece dates equal MPXJ_W for all 27 L and all 100 L2 tasks. SCREEN's 4 tasks match L on every day. One mismatch: H3 (fuse_hardfile Hard_File_updated3) UID 403 has 11-02..11-05 against the .mpp table's 10-28..10-30. Our gap there still holds no raw work, so I read it as a different save (not proven)."
+   },
+   {
+    "rule": "7a a zero-day stop is drawn one day wide by moving the RESUME",
+    "premise": "The outer dates stay put and the stop shows.",
+    "result": "HELD",
+    "evidence": "Real: H1/H2/H3/S4 UID 187 and H2 UID 269 get a one-day gap; outer ends moved 0. For 269 the last piece becomes 0 days wide, so the width rule must then widen it LEFT, into that same one-day gap (1.5 pt taken from 6.8). By reasoning only, no real file: if the resume, the end and the task's finish are one date, no room exists and the stop cannot be drawn."
+   },
+   {
+    "rule": "7b minimum width: 'widened inside the gap beside it, never closing a gap'",
+    "premise": "The one sentence settles every short piece, and 3 pt (the bar's floor) is a fair minimum.",
+    "result": "FELL",
+    "evidence": "Real L2, 100 split bars, 0.255 pt/day. (1) The readers' version, 'min(3 pt, half the gap)' from both sides, CLOSES a stop: UID 5284 true (0,1.79)(3.83,5.36) becomes (0,2.81)(2.81,5.36). (2) A bare 'never closing' (3 pt, any gap over 0) leaves 12 gaps under 1 pt, against 3 with no widening. (3) Widening a middle piece only to the RIGHT leaves UIDs 4616 and 4617's one-day piece (2025-01-03) 0.02 pt wide, because its right gap is 1.02 pt while its left gap is 26.8 pt. (4) 3 pt draws 266-293 solid days the file does not hold; 1.5 pt draws 82-92.\nReplacement tested: minimum 1.5 pt, taken from the WIDER of the piece's gaps, each gap keeping max(1 pt, half its true width). Result over L, L2, LV, H1, H2, S4: 0 pieces under 1 pt, 0 gaps closed, 0 outer ends moved. Gaps under 1 pt: only 3, all UID 7113's 2-day gaps on the L2 100-bar deck (0.51 pt, their true width)."
+   },
+   {
+    "rule": "7c what stays invisible",
+    "premise": "Every stop shows on the slide.",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "Operator's 18 tasks: L at 2.101 pt/day and L2 at 0.569 pt/day have 0 gaps under 2 pt. L all 27 (0.516): 7 gaps under 2 pt. L2 all 100 (0.255): 15 under 2 pt, 3 of them under 1. Under about 2 pt a sysDot line shows at most one dot, so the reader sees a notch, not a dotted line. That figure is from the dash arithmetic, not a rendering."
+   },
+   {
+    "rule": "7d 'drawn as the bar is (each date at its day's start)'",
+    "premise": "The dotted line covers only days without work.",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "The dotted line starts at the START of the day work ended, and that day held work in 59 of 59 L gaps and 142 of 142 L2 gaps. So the dots run one day longer than the stop: 5543's stop of 01-11..01-13 is drawn 01-10..01-14. This is the same convention as every bar's end, so do not change it. The README and hover should give the true dates."
+   },
+   {
+    "rule": "8 dotted line in the muted ink, not the swimlane's hue",
+    "premise": "Muted reads on every ground.",
+    "result": "HELD",
+    "evidence": "Contrast computed with pptx.contrast_ratio. Muted 5B6675: White 5.83, Grey E2E2E2 4.50, ten band tints 4.51-4.95. The swimlane's own hue falls to 3.25 on White, 2.51 on Grey and 2.76 on its own tint (Gold), so the hue loses. The prior ghost is an unfilled outline, so it does not change the ground. The page's four themes were not measured."
+   },
+   {
+    "rule": "8 mistaken for a logic link or the hand item's outline",
+    "premise": "No other mark looks like it.",
+    "result": "HELD",
+    "evidence": "Read from code, not rendered. Link shafts are solid 384658 with a head. The dotted month lines are vertical, 0.4 pt, _GRID. The hand outline is a dashed ink RING round a bar (0.75 pt), and a hand item has no pieces. The dashed ghost exists only on Compare, where the risk is rule 12, not rule 8. After rule 2 no link runs along an item's own row (the O reader's 9 -> 0; I did not re-run it)."
+   },
+   {
+    "rule": "8 slip arrow exposed in a gap (a reader's warning)",
+    "premise": "arrow_fit lowers the arrow onto the bar, so a gap would expose it.",
+    "result": "FELL",
+    "evidence": "L -> L2 real Compare with one item per row: arrows at bar height 0 of 7 (operator's tasks) and 0 of 100. arrow_fit at 7 sizes: the head's lower edge is 0.2 pt above the bar top, and -0.08 pt at worst (row 7.0, label 5.0). No rule is needed."
+   },
+   {
+    "rule": "9 shaded on the pieces only, up to the Stop",
+    "premise": "Shading never claims work the file still holds as remaining.",
+    "result": "HELD",
+    "evidence": "Checked against raw Type 2 / Type 1 blocks, whole days, on L, L2, LV, H1, H2, S4: shaded days holding only remaining work = 0. In-progress split tasks shaded whole = 0. Complete split tasks (L 4, L2 4, LV 4, H2 1, S4 2) shade every piece with no false day. Understatement only: the done day itself (today's convention), and L2 UID 4593 (1 %), whose finished one-day first piece stays light because its share rounds to 0 days."
+   },
+   {
+    "rule": "9 the 1-pt done mark only strictly inside a piece",
+    "premise": "'Strictly inside' is enough to keep the mark off the gap.",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "In-progress split tasks. L: 11 inside a piece, 6 at a piece's end, 4 in a gap. L2: 2 / 85 / 4. The mark is the LAST 1 pt before the done point. L UID 6890's done point is 0.52 pt after its piece begins (27-bar slide), so an unclipped mark would hang 0.48 pt over the dotted line. It must be clipped to its piece."
+   },
+   {
+    "rule": "10 text only in ONE piece, else beside: slides with no date window",
+    "premise": "A bar always has a place for its dates and name.",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "Real decks through build_deck, one item per row, rule 10 patched in memory. Operator's 18 on L: 2 names crossed a gap, now 0; 1 name moves beside; label stays 13.88 pt; 1 page. Operator's tasks on L2: 6997 (1 of 7 split bars) goes to a row of its own and the slide's label falls 13.88 -> 13.15 pt. L 27 bars and L2 100 bars: only UID 4136 loses its dates at the ends (one label beside the bar). Page counts unchanged."
+   },
+   {
+    "rule": "10 with a date window",
+    "premise": "Same rule, windowed slides.",
+    "result": "FELL",
+    "evidence": "Every calendar window over the operator's 4 split bars (chart 230..948, 11 pt, real placers; not a full deck). When the window's edge falls in a gap there is no end piece, so the whole label drops to rows of its own. L month 11 of 32, quarter 3 of 11, year 0 of 8. L2 month 47 of 66, quarter 16 of 25 (2 of them the name only), year 3 of 10. Today: 0 in every case.\nReplacement tested, 'a text stands inside ONE piece or inside ONE gap, never across an edge': own rows become L 0 / 1 / 0 and L2 0 / 1 / 1. For all 27 L bars by month: 118 of 323 -> 10. For all 100 L2 bars by month: 345 of 1,699 -> 9."
+   },
+   {
+    "rule": "12 the prior ghost stays one outline",
+    "premise": "It shows dates, not stops, and misleads nobody.",
+    "result": "FELL",
+    "evidence": "L -> L2 real Compare. Operator's tasks: 7 of 7 split current bars show the ghost's outline through a gap, 11 gaps. In 6 of those 11 the PRIOR had also stopped, in 4 for the whole gap. All 100 bars: 92 bars, 117 gaps; 37 where the prior had stopped too, 28 for the whole gap. There the unbroken outline beside a broken bar reads as 'last time work ran through, now it stops', which the file contradicts. The legend says only 'Prior (ghost)'."
+   },
+   {
+    "rule": "13 the reader's rule is untouched",
+    "premise": "Pauses under a working day are no split.",
+    "result": "HELD",
+    "evidence": "I re-derived the same tasks as MPXJ_W on all seven files (missing: none; withheld 210 on H2, H3, S4). I also looked for stops the rule cannot see. Three unsplit complete tasks on L hold no recorded work for 20 to 66 days before Finish (5770, 5259, 614), but the file's Stop and ActualFinish equal Finish and the Duration runs to it, so one bar to Finish is what the file states."
+   }
+  ],
+  "new_failures": [
+   "Rule 10 on a date window: a window edge inside a gap leaves no end piece, so the label drops to rows of its own (47 of 66 month windows on the operator's 4 bars in L2; 0 today). With one item per row this also eats rows and shrinks the slide's type.",
+   "The ghost drawn unbroken through a stop that the PRIOR also had: 6 of 11 gaps on the operator's tasks, L -> L2. It suggests a new stop that is not new.",
+   "A minimum-width rule that takes 'half the gap' from both sides closes a stop outright (L2 UID 5284). One that only widens to the right leaves a worked day at 0.02 pt (4616, 4617).",
+   "The done mark hangs over the dotted line when the done point is under 1 pt after its piece begins (L UID 6890, 0.52 pt), unless it is clipped to its piece.",
+   "A window wholly inside a gap (operator's 4 bars by month: 1 of 32 on L, 33 of 66 on L2) shows a dotted line and no bar at all. The 'Activity:' shape then has no geometry to carry its alt text or its click. Rule 8's 'one shape per task' does not say what is drawn there.",
+   "In PowerPoint each shape has a 0.5-pt white outline centred on its edge, so a 1.5-pt piece shows about 1 pt of colour. This is arithmetic from pptx.py's default line_pt, not rendered.",
+   "Rule 10's name inside a piece must be tested on the piece's TRUE width. A piece widened for visibility must not be what makes a text fit."
+  ],
+  "plan_changes": [
+   "Rule 7, replace the last sentence with: 'A piece narrower than 1.5 pt is widened to 1.5 pt into the WIDER of the gaps beside it (first piece: to the right; last piece: to the left). Every gap keeps at least 1 pt or half its true width, whichever is more, or its true width when that is under 1 pt. The task's own start and finish never move. The whole bar's 3-pt minimum stays.'",
+   "Rule 7, add: 'Measured: on the operator's tasks no stop is under 2 pt. On a 100-bar slide 15 of 142 stops are under 2 pt and read as a notch; 3 are under 1 pt. The hover states every piece's true dates.'",
+   "Rule 9, replace the mark sentence with: 'The 1-pt done mark is drawn only where the done point is strictly inside a piece, and is clipped to that piece. At a piece's end and inside a gap there is none.'",
+   "Rule 9, add: 'A piece whose end date is on or before the done date is shaded whole, its widening included.'",
+   "Rule 10, replace with: 'A name or a date may stand inside a split bar only where it fits wholly in ONE piece (in the bar's inside ink) or wholly in ONE gap (in the outside label ink, the dotted line broken under it), never across an edge. The start date takes the first piece or gap in view, the finish date the last. Else beside the bar; else rows of its own. Widths are the true ones, not the widened ones.'",
+   "Rule 8, add: 'A window wholly inside a gap draws the dotted line across it with the name and both dates. The Activity shape keeps its record there.' The lead picks the shape's form.",
+   "Rule 12, replace 'the prior ghost stays one outline' with: 'the prior ghost is drawn in the prior's own pieces, as outlines with no dotted line.' The data already travels under rule 14. Fallback if the lead keeps one outline: the legend says 'Prior dates (stops not shown)' and the hover names the prior's stops.",
+   "Rule 12 on text: on Compare a text may use a gap only where no ghost edge crosses it.",
+   "Drop any work item for 'the slip arrow exposed by a gap': 0 cases measured."
+  ],
+  "unverified": [
+   "Nothing was rendered. The looks of 1.5-pt pieces, notches, dotted line, ghost in a gap and text over a gap need the pictures.",
+   "The windowed label counts use one fixed chart (230..948) and 11-pt type with the real placers, not a full build_deck run. The own-row change under 'one piece or one gap' was not run through the pager.",
+   "The prior ghost in pieces was not laid out. I only counted where one outline misleads.",
+   "The dotted line's contrast in the page's four themes (--text-muted) was not computed.",
+   "Hard_File_updated3 UID 403: that the fixture and the .mpp behind MPXJ_W are different saves is inferred from the dates, not proven.",
+   "SCREEN covers four tasks of a later revision of L. What MS Project draws for the merged tasks (621, 732, 5259, 5766, 5767, 7376, 7378) is still open.",
+   "Rule 7's case where resume, piece end and task finish are one date: no real file holds it and I did not build one."
+  ],
+  "lead_ruling_needed": [
+   "Rule 12: draw the prior ghost in its own pieces (my recommendation), or keep one outline and say 'stops not shown' in the legend? One outline misleads in 6 of 11 gaps on the operator's tasks, L -> L2.",
+   "Rule 7: accept 1.5 pt as the smallest piece (about 92 falsely solid days over 100 bars at 0.255 pt/day, worst 4.9 days on one piece) instead of the bar's 3 pt (293 days, worst 10.8)?",
+   "Rule 10: may a text stand in a gap, in the outside ink with the dotted line broken under it? Without it, 47 of 66 month windows on the operator's bars in L2 push the label to rows of its own.",
+   "What shape carries the task's record and click when a window lies wholly inside a stop?"
+  ]
+ },
+ {
+  "verdicts": [
+   {
+    "rule": "14 (format 8 when any selected task of any list has pieces, else byte for byte 2.8.1)",
+    "premise": "Whenever 2.9.0 changes a done part that 2.8.1 withheld (its STOPPED branch), the task also has pieces, so the record is 8 and 2.8.1 never sees it",
+    "result": "HELD",
+    "evidence": "Real files, all 11 golden .gz: every STOPPED task clamps to 2 or more pieces ('badstop []' in all 11). Milestone or summary tasks with segments: 0. Split tasks per file 1 to 100; most pieces on one task 8; most in one file 242."
+   },
+   {
+    "rule": "14 (2.8.1 refuses 8 by name)",
+    "premise": "Every door of the released archive refuses it and leaves the session untouched",
+    "result": "HELD",
+    "evidence": "LODESTAR.pyz run on exports of the in-memory 2.9.0 prototype: Timeline; two schedules + hand item + colour + background + window + typed date; Compare + push + background. pptx, pdf, xlsx and a pptx with customXml stripped, 12 of 12: 'the record is format 8; this program reads formats 1, 2, 4, 5, 6 and 7', session empty. xlsx on the list slot: recognised as an export, not read as a list."
+   },
+   {
+    "rule": "14/15, round trip and mixes",
+    "premise": "Pieces survive every door, Swap, undo, a let-go schedule, and use together with hand items, colours, backgrounds and push",
+    "result": "HELD",
+    "evidence": "Prototype, real Large_Test_File and File2. '4+' and Compare: re-export record byte-equal through all 3 doors. The big mix restored through all 3 doors with its colour, background and hand item; its record text was not equal. I put that down to the marking, which stays CUI by design (R-105), but did not diff it. Swap then export then restore: PRIOR (16 items, 7 with pieces), CURRENT (16, 4). Undo of Clear: 4 pieces back. MAX_HELD forced to 1: schedule let go, digest kept, 4 pieces, still format 8."
+   },
+   {
+    "rule": "Restore of formats 1 to 7 written by the released archive",
+    "premise": "2.9.0 reads them unchanged",
+    "result": "HELD",
+    "evidence": "Exports made by LODESTAR.pyz in formats 1, 2, 4, 5, 6, 7 (Timeline) and 7 (Compare with push), 3 doors each: 21 of 21 restored. Re-export record byte-equal in 19; the 2 xlsx of plain Excel lists (formats 1 and 2) differ. I did not run HEAD on those two, so whether that is old behaviour is unverified."
+   },
+   {
+    "rule": "14/15 and the deck that lost its hidden record",
+    "premise": "2.9.0 can open its own export",
+    "result": "FELL",
+    "evidence": "Run, not only read. A 2.9.0 deck with customXml stripped, given back to the 2.9.0 prototype: 'Nothing restored from x: the deck's Title names a format its settings are not in.' Same for Compare and for two schedules. Cause: onepager_actions.py:1069; a rebuilt record can never be 8. The plan never mentions this deck. FIX TESTED: accept a Title that says 8 there. All three then restore, as formats 4, 7, 7 with 0 done parts."
+   },
+   {
+    "rule": "Silent loss after that fix",
+    "premise": "The restore says what was lost",
+    "result": "FELL",
+    "evidence": "With the fix above, neither message mentions work stopped: 'Any extra fields and each task's finished part ... were in the record this deck has lost'. The two-schedule deck comes back with derived='' (as an Excel list), so no page rule about schedules can ever speak for it. The words must be in the restore message."
+   },
+   {
+    "rule": "15 (Excel sheet; positional reader refuses bad pieces)",
+    "premise": "A damaged sheet is refused by name",
+    "result": "FELL",
+    "evidence": "Real file, prototype. Deleting UID 6997's piece rows from the sheet: RESTORED with pieces on 3 of 4 tasks, no word, and 6997 keeps done part 0.736842. That is a solid bar shaded across a stop (LAW 2), and re-exported with no other split it would be a format 4 that 2.8.1 also shades. A mistyped list name does the same. Refused correctly: sheet deleted, one piece deleted, sheet sorted. FIX TESTED: a settings row '{slot} split tasks' = N. Intact file restores 4; the deletion is refused: 'does not carry the pieces of every split task'; the sheet-deleted case is still refused."
+   },
+   {
+    "rule": "The sentence on a restored slide without pieces (reader 3's default: only when NO document of the page carries pieces)",
+    "premise": "If any document carries pieces, the page's stops are known",
+    "result": "FELL",
+    "evidence": "Prototype. (a) Two schedules, one from 2.9.0 and one from an old export: rule silent, while list 2 really has 7 split tasks drawn solid. (b) Compare, PRIOR live with pieces and CURRENT from an old export: format 8, CURRENT has no pieces, 7 split bars solid, rule silent. FIX TESTED, per list drawn: speaks in both; also speaks for a 2.8.1 restore and a one-schedule deck that lost its record; silent when live, let go, restored with pieces, or Compare with a live CURRENT and an old PRIOR."
+   },
+   {
+    "rule": "Today's RESTORED_SHADING trigger (a done part is present)",
+    "premise": "Rewording that notice is enough",
+    "result": "FELL",
+    "evidence": "A deck that lost its record comes back with 0 done parts, so today's trigger is False exactly where split bars come back solid. The trigger must be 'restored schedule list with a bar and no pieces', not 'has a done part'."
+   },
+   {
+    "rule": "13 ('A withheld task stays whole, unshaded and named')",
+    "premise": "Every withheld task is named",
+    "result": "FELL",
+    "evidence": "unshaded_why returns '' before it looks at segments_withheld when the task is at 0 %. Real UID 210 of Hard_File_updated2 at 100 %: 'a block of its recorded work ends before it starts'; the same task set to 0 % (invented): ''. From 2.9.0 a solid bar means 'no stop', so this is now a silent claim. By reading, not run: the record carries no withheld mark, so after a format 8 restore UID 210 is solid and unnamed too."
+   },
+   {
+    "rule": "12 (Compare: CURRENT in pieces, PRIOR one outline, a changed split is not a listed change)",
+    "premise": "The case is real and nothing false is said",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "Real pairs. Large_Test_File to File2: UID 7262 has the same dates, 4 pieces to none. Large_Test_File to Leveled: UID 7206 goes from 2 to 3 pieces, and 3849 keeps 5 pieces but moves them, both with the same dates. Such rows will read as unchanged. True of the dates, but the slide never says a stop appeared or vanished. Needs a disclosure line."
+   },
+   {
+    "rule": "16 (LAW 1)",
+    "premise": "Only selected tasks' piece dates and done parts travel; no name",
+    "result": "HELD",
+    "evidence": "Real file: the pieces key names UIDs 6997, 5541, 5540, 5543, against 27 split tasks in the file. No task or swimlane name inside it. The Title gains only the number 8. Dates outside the window, PRIOR's included, travel as the row dates already do."
+   },
+   {
+    "rule": "Layout caches",
+    "premise": "The key covers everything pieces depend on",
+    "result": "HELD",
+    "evidence": "web/onepager.py and onepager_compare.py key on the whole documents. If pieces is an ordinary compared field, a document equal except for its pieces compares unequal, the deck is laid out again, and history.changed is True. server.py:945 previews on a copy with an empty cache. state.py only stores the dict. Must not be declared compare=False."
+   },
+   {
+    "rule": "Hostile record",
+    "premise": "The existing 8 MB limit is enough",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "Invented records. 1 task x 290,000 pieces (8.1 MB), passing reader 3's day cap because the task spans centuries: accepted, restore 0.9 s, workbook 1.7 s, peak memory 519 MB. 290 tasks x 1,000 pieces: 0.7 s, 1.9 s, 558 MB. Reading is cheap. The unbounded part is drawing 290,000 pieces in SVG, PowerPoint and PDF, which no painter exists to time. The plan states no cap."
+   }
+  ],
+  "new_failures": [
+   "2.9.0 refuses its own PowerPoint once another program has dropped the hidden record (run: 3 of 3 decks refused).",
+   "An Excel export with one task's piece rows deleted, or its list name mistyped, restores silently: solid bar, shaded across the stop.",
+   "A page that mixes a 2.9.0 list with a list from an older export draws the older list's split bars solid and says nothing. The same record re-exported as format 8 keeps the silence.",
+   "A two-schedule deck that lost its record comes back as an Excel list, so only the one-shot restore message can say that stops were lost.",
+   "A withheld task at 0 % is drawn solid and named nowhere, live or restored.",
+   "A LIVE file with no work records at all (EVM1, EVM2 and the TP1 to TP5 fixtures have 0 TimephasedData blocks) draws every bar solid, and by the reader's code nothing is withheld or said. From 2.9.0 that reads as 'no stops'.",
+   "If a builder gives pieces compare=False (as the schedule field has), the cache would serve a stale slide and undo would miss the change.",
+   "If the export number is set after the early return for several schedules in _record (onepager_actions.py:1116), a stripped two-schedule deck names no 8 and 2.8.1 restores it without a word."
+  ],
+  "plan_changes": [
+   "Rule 14, add: 'The deck's Title names format 8 too, written before the early return for a Timeline of several schedules. A deck that lost its record and whose Title says 8 is REBUILT, not refused: bars solid, no done part.'",
+   "Rule 14, add: 'The restore message of such a deck adds: \"Where work stopped was in the record this deck has lost, so a split task comes back as one solid bar.\" For one schedule, for Compare, and for a deck of several schedules (which returns as an Excel list).'",
+   "Rule 15, replace the last sentence with: 'The positional reader refuses, by name, pieces out of order or outside their row, fewer than two, on a milestone, a first piece that does not start at Start or a last one that does not end at Finish, and pieces in any format but 8. Two pieces may touch on one date. In Excel the settings sheet also carries \"{slot} split tasks\" = N; a different count, or a list name that is not a list of the record, is refused.'",
+   "Rule 15, add: 'A cap on pieces, one constant, in the reader AND in export_refusal: 5,000 per record (real files: 8 per task, 242 per whole file).' The number is a proposal; time the painters at the cap before fixing it.",
+   "New rule 17: 'The page says once, for each restored schedule list whose bars the slide draws (Timeline: any of its schedules; Compare: CURRENT only) that holds no schedule and no digest, has at least one bar, and has no pieces: \"This slide was restored from an export that may not say where work stopped (LODESTAR 2.8.1 and earlier never recorded it), so a solid bar or its shading may run across a stop. Load the schedule file to check.\" It replaces RESTORED_SHADING. Never for an Excel list, a live or let-go schedule, or a list with pieces.'",
+   "Rule 17, note: 'It also shows for a 2.9.0 export that truly has no split, because that record is byte for byte 2.8.1's. The words say \"may\", so they stay true.'",
+   "Rule 13, change to: 'A withheld task stays whole, unshaded and named, at 0 % too (unshaded_why asks segments_withheld before it asks for a done point).' The sentence for a 0 % task must not say 'without shading'; use: 'LODESTAR could not read where work stops on this bar.'",
+   "Rule 12, add: 'README and ADR say it: Compare compares dates; a task whose stops changed while its dates did not reads as unchanged (real: UID 7262, Large_Test_File to File2).'",
+   "Rule 6, add: 'pieces is an ordinary compared field, last on OnePagerItem, so the layout cache and undo see it.'",
+   "Tests to add: stripped deck through 2.9.0 (Timeline, Compare, two schedules); one task's piece rows deleted in Excel; mixed old and new lists on both pages; Swap then export then restore; a hand-written literal of 2.8.1's refusal sentence."
+  ],
+  "unverified": [
+   "Painters, legend, hover, alt text and print with pieces: not built, so not attacked. Rule 8's 'hover names the pieces' was only reasoned about.",
+   "Drawing cost of a record at the cap, in the browser, PowerPoint and PDF.",
+   "The HTTP doors: I called restore_export and the export functions directly.",
+   "Whether PowerPoint or LibreOffice really drops the record on a re-save: simulated by removing customXml.",
+   "Re-map with pieces: not run; document() derives them again from the held schedule.",
+   "I did not re-run the 761-case byte-neutrality count; that is reader 3's figure (759 identical, 2 moved).",
+   "The xlsx re-export differences for format 1 and 2 lists were not compared with HEAD.",
+   "I found no released version that wrote a done part across a recorded stop. The sentence still covers it because R-160 names files converted without work records."
+  ],
+  "lead_ruling_needed": [
+   "Withheld tasks after a restore: a format 8 list suppresses the sentence, so a withheld bar such as UID 210 is solid and unnamed. DEFAULT: disclose it as a limit in the README. The stricter choice is an entry [row, Unique ID, []] meaning 'could not be read', which would also force format 8 for a slide whose only case is a withheld task.",
+   "Live files with no work records at all: say so once on the page, or only in the README? DEFAULT: README only, because an unassigned schedule would otherwise always show it. The stricter choice protects the meaning 'solid = no stop'.",
+   "The cap on pieces: 5,000 per record, or reader 3's per-task day count alone? DEFAULT: the fixed cap. The day count let 290,000 pieces through on a task spanning centuries.",
+   "Noise: the sentence will show on every restored schedule slide without a split, 2.9.0's own included. DEFAULT: accept it. The alternative, a mark meaning 'stops were read', would break the byte-for-byte promise of rule 14."
+  ]
+ },
+ {
+  "verdicts": [
+   {
+    "rule": "O1 finish order: the reading of the operator's words",
+    "premise": "Sorting by finish, then start, then row reads as a waterfall on the operator's own 18 tasks.",
+    "result": "HELD",
+    "evidence": "REAL file (ssi_uid152 Large_Test_File, the 18 UIDs from session15 PROBE.md, Flag13/Text4 values set in memory). One slide. Label 13.88 pt before and after; row pitch 24.5 -> 23.1 pt. Resulting order (UID, start to finish): 6530 10/8/24-11/1/24; 5542, 5541, 5540, 5543 all 7/22/24-3/3/25; 6998 11/18/24-3/3/25; 6997 11/1/24-3/14/25; 6528 SUMMARY 10/8/24-3/31/25; 6531 12/27/24-3/31/25; 5571 3/17-4/14/25; 6446 SUMMARY 3/3-4/15/25; 6533, 6532, 6534, 6535 3/3-4/15/25; 5738 4/15-4/21/25; 5739 4/22/25; 5570 SUMMARY 11/18/24-7/30/25. The right edges never step back: x 370, 627 (five), 650, 686 (two), 715, 717 (five), 730, 735, 940. It reads as a waterfall on the RIGHT edges. The left edges are ragged: the first row is a short bar starting at x 320, above four bars starting at x 156. That is what 'earliest finish to latest finish' asks for, but the picture must show it."
+   },
+   {
+    "rule": "O1 tie rule (finish, start, row)",
+    "premise": "Equal finishes are ordered the way a scheduler would expect.",
+    "result": "HELD",
+    "evidence": "Against MS Project's flat Sort by Finish then ID, with the file's finish TIME: Plng Pkg 0 of 46 rows differ, Honeycutt 2 of 75, 90Day 2 of 39, Handoff 8 of 185 (HEAD: 31, 51, 16 and 133). On the 18 tasks the tied groups come out in the file's row order. Web search, page text not opened: MS Project's sort takes up to 3 keys and 'Keep outline structure' is ON by default. I found no source for how it breaks ties, nor a OnePager page describing finish-then-start."
+   },
+   {
+    "rule": "O1 summary bars",
+    "premise": "Finish order puts a summary in a sensible place.",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "On the 18 tasks, summary 6528 is row 7, with its flagged children at rows 0 (6530) and 8 (6531). Summary 5570 is the last row, under its children 6998, 5571, 5738 and 5739. Summary 6446 is directly above its four children, by the tie rule. Honeycutt: 3 summaries stand above all their flagged children, 2 below at least one. No date is wrong, but nothing on the slide marks a summary, and MS Project's own view on his PC hides these three (session15 CHECK.md). A long bar under its own children will look like an ordering fault unless he is shown it first."
+   },
+   {
+    "rule": "O1 Compare order",
+    "premise": "Ordering by the current finish makes Compare read as a waterfall.",
+    "result": "HELD",
+    "evidence": "REAL Hard_File pairs by WBS level 1, 110 rows each. Current right edges stepping back by more than 3 pt: 14, 23 and 10 at HEAD; 0, 0 and 0 with the plan. Prior ghosts ending right of the current bar: 6 of 23, 10 of 100 and 8 of 77. So the current bars descend and a few ghosts stick out."
+   },
+   {
+    "rule": "O2/O3 one item per row, continued swimlanes, with d.9 judged by (finish, start)",
+    "premise": "No layout or deck rule breaks.",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "deck_cases()[1::8], 95 cases: 0 faults, and 0 shared rows (HEAD 1,350). The old d.9 rule gives 11 split_order on the same decks. deck_cases()[5::8], 95 cases: 0 faults. The change: ALL FIVE AT_THE_FLOOR lists (timeline-228, compare-030, -066, -084, -282) now need 2 slides, 5 one_page_not_tried. Reader 'order' reported only compare-084. d.12(b) loses every witness."
+   },
+   {
+    "rule": "O4 price: 'no compact fallback' and the measured cost",
+    "premise": "The cost is acceptable and nothing small softens it.",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "REAL files, HEAD -> plan. Plng Pkg (46): 1 slide, 6.02 -> 5.00 pt. Honeycutt (75): 1 slide 5.00 pt -> 2 slides 6.00 pt. 90Day (39): 1 slide, 5.98 unchanged. Handoff (185): 2 -> 4 slides at 5.00. Hard_File Compare by WBS 1: 2/2/3 -> 3/3/3 slides; by WBS 2: 3/3/3 unchanged, types unchanged. Slice [1::8]: 112 -> 132 slides, one-slide decks 80 -> 71, mean label 10.07 -> 9.60. SOFTENER FOUND: LABEL_F 0.6 -> 0.66 (label size as a share of the row). See plan_changes."
+   },
+   {
+    "rule": "O softener: LABEL_F 0.66 with one item per row",
+    "premise": "With one item per row, a larger label no longer costs rows by colliding along the row.",
+    "result": "HELD",
+    "evidence": "Same slide counts as the plan at 0.6: 132 on [1::8], 146 on [5::8] plus the five floor lists. No oracle fault beyond the plan's own five one_page_not_tried. Old-slide advisories unchanged (35, all in compare-A19-years-38). Mean label 8.69 -> 9.12 on the second set. Real files: Plng Pkg 5.00 -> 5.47, Honeycutt 6.00 -> 7.00, 90Day 5.98 -> 6.57, Handoff 5.00 -> 5.50, Compare WBS 1 6.0/5.5/5.5 -> 6.5/6.0/5.5. 0.68 adds 10 old-slide advisories in all, some of them label_far_under_shape in compare-069. Staying under BAR_F 0.68 keeps names able to sit inside their bars."
+   },
+   {
+    "rule": "O4 alternative: a second slide instead of 5.0 pt",
+    "premise": "One page first is still right when the type falls to the floor.",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "Pager's own fill, capped at 2 slides, plan order: Plng Pkg 5.00 pt on one slide or 10.0 pt on two; 90Day 5.98 or 12.0. Ruling 28 (one page first) makes the first choice automatically. That is a policy, so show both pictures."
+   },
+   {
+    "rule": "O links: about 5 % fewer drawn",
+    "premise": "The lost links are lost to page breaks, not to the router.",
+    "result": "HELD",
+    "evidence": "route() has no refusal path. route_links drops a link only for an absent end or an end off the slide (onepager_links.py:425-479). Every undrawn link in my run carried 'is on slide m'. Real file links, HEAD -> plan: Honeycutt 12 of 12 -> 8 of 12; Handoff 26 of 46 -> 22 of 46; Hard_File_updated3 60 of 60 -> 58 of 60 (first 60). 16 seeded FS links: Honeycutt 16 -> 8, Handoff 9 -> 8. So '5 %' is a population average: a list pushed from one slide to two can lose a third to a half."
+   },
+   {
+    "rule": "L5 position between swimlanes",
+    "premise": "The middle of the 2-pt gap is always free.",
+    "result": "HELD",
+    "evidence": "[5::8], 95 cases, plan order: 926 divider positions. Gaps not exactly 2.0 pt: 0. Lines through a Compare summary box: 0. Nearest shape edge 4.03 pt, nearest horizontal link leg 3.5 pt. 11 continued swimlanes met no fault. 24 pages with one swimlane draw 0 lines. A merged swimlane changes only its name, and no merged case fell in this slice. 3 of 11 link-type tags overlap a line; the tag is painted above it with a halo on the pages, and I did not check a halo in the exports."
+   },
+   {
+    "rule": "L5 the closing line under a White last swimlane",
+    "premise": "2.8.1's position (y1 + 1) still works with the darker colour.",
+    "result": "FELL",
+    "evidence": "The line covers y1+0.70 to y1+1.30. The 'Data date' caption's ink starts at y1+1.08 (baseline 5.5, 6-pt slash 0.737 em; the source comment says 1.09). Overlap 0.22 pt on all 146 pages measured. At C9D1DC (1.54:1) it was invisible; at 5B6675 (5.83:1) the line runs through the top of the caption. y1 + 0.5 covers 0.2 to 0.8 and leaves 0.28 pt (arithmetic, not rendered)."
+   },
+   {
+    "rule": "L5 colour 5B6675 at 0.6 pt",
+    "premise": "It shows on every ground and is not confused with another line.",
+    "result": "HELD",
+    "evidence": "Contrast: white 5.83, Grey 4.50, year shades 5.43 and 5.00. Against the header, year and legend rules (C9D1DC) 3.79, so it is not mistaken for them; it becomes the strongest rule on the slide, darker than the 0.7-pt header rule. Against a link shaft (384658, 0.8 pt) only 1.65, but the line runs the full width through the name column, has no arrowhead and stays 3.5 pt or more from any horizontal leg. A lighter candidate that still passes: 6B7280, 4.83 on white and 3.73 on Grey."
+   },
+   {
+    "rule": "L5 print",
+    "premise": "The page must draw it in print.",
+    "result": "HELD",
+    "evidence": "Read, not rendered: the print block has no rule hiding swimlane lines and forces exact colours. But --lane-divider is a fixed #C9D1DC at lodestar_tokens.css:366 and :911 and var(--border) at :230, :476 and :587, so all five must change or some views and print keep the old colour."
+   },
+   {
+    "rule": "L5 'POLARIS2's own page is not touched'",
+    "premise": "The POLARIS page may differ from its exports.",
+    "result": "FELL",
+    "evidence": "static/onepager.js draws bands, year lines and the header rule, and no divider. The shared PowerPoint and PDF writer would gain the line. Two shipped sentences become false: web/onepager.py:725 'What you see is the slide:' and docs/USER-GUIDE.md:357 'both programs draw the same slide from the same list'. POLARIS offers no White choice, so today there is no mismatch; this plan creates it."
+   }
+  ],
+  "new_failures": [
+   "The five AT_THE_FLOOR lists all go to 2 slides, so oracle rule d.12(b) and every test naming them turn red together. If the tuple is just emptied, that rule is a green check that can never fail. It needs new witnesses found on the new packing.",
+   "POLARIS exports gain a line its own page does not show, while that page says 'What you see is the slide:'.",
+   "The darker closing line under a White last swimlane runs 0.22 pt into the 'Data date' caption.",
+   "The operator reads a summary bar under its own children as a sorting fault. On his file 5570 lands last, below four of its children, and nothing marks it as a summary.",
+   "A user whose list goes from one slide to two loses many links, not 5 %: Honeycutt drew 12 of 12 file links and now draws 8.",
+   "lodestar_slide.js recomputes the divider rule itself (lines about 318-322). If only lane_dividers changes, the page and the exports disagree; the plan calls lane_dividers 'the one rule' but does not say how the page reads it.",
+   "Real one-slide lists of about 45 rows land exactly on the 5.0-pt floor (Plng Pkg), so one more row turns the slide into two and doubles the type. The look jumps between two uploads of the same schedule.",
+   "If LABEL_F moves, DECK_LADDER moves with it, and test_onepager_deck_layout.py:640-642 pins 0.6 by hand. That pin must be re-derived, not loosened."
+  ],
+  "plan_changes": [
+   "Rule 1, add: 'It is the RIGHT edges that descend. A summary the analyst flagged is ordered like any other item, so it may stand under its children; on equal finishes the earlier start puts it above the child that sets its finish.'",
+   "Rule 2, add: 'Because a row holds one item, a label may take 0.66 of its row instead of 0.60 (LABEL_F; DECK_LADDER follows). It must stay under BAR_F 0.68. It moves no slide count in the 195 cases measured.'",
+   "Rule 4, replace with: 'No switch and no compact fallback. Price on real files with LABEL_F 0.66: 46 tasks stay on 1 slide, 6.0 to 5.5 pt; 75 tasks go from 1 slide at 5.0 pt to 2 at 7.0 pt; 185 tasks go from 2 slides to 4. One page is still tried first. A link whose ends fall on two slides is not drawn and is named in the notes, as today.'",
+   "Rule 5, replace the last two sentences with: 'lane_dividers stays the one rule and its positions travel in the layout JSON; lodestar_slide.js draws those and stops computing its own. --lane-divider becomes var(--text-muted) at all five places in lodestar_tokens.css, print included. POLARIS2's two pages draw the same lines in --muted (onepager.js, onepager_compare.js), so page and export stay the same slide.'",
+   "Rule 5, add: 'The closing line under a White last swimlane stands 0.5 pt under it, not 1.0, so it clears the data-date caption.'",
+   "Tests, add: 'd.9 judged by (finish, start). AT_THE_FLOOR re-derived by search on the new packing: none of the five old lists qualifies. If no list qualifies, retire d.12(b) by name in the ADR.'",
+   "Pictures, add: the operator's 18 tasks with the three summary bars pointed out; Plng Pkg on one slide and on two; Honeycutt before and after; one Hard_File Compare; a White last swimlane beside the data-date caption."
+  ],
+  "unverified": [
+   "Every look claim. Nothing was rendered: the readings are coordinates, sizes and contrast figures. The 0.5-pt closing line is arithmetic.",
+   "How MS Project breaks equal finishes in its Sort. I compared against (finish time, ID) as an assumption; the support page was not reachable from this container.",
+   "What one-page tools do for ties: the search found OnePager's 'sort like Project (ID)' default and nothing on finish then start.",
+   "The operator's own .mpp. I used the committed twin of the file and set the flag and swimlane values from the session15 notes.",
+   "LABEL_F 0.66 against the test suite, a browser, PowerPoint and the PDF. Only the two oracles judged it, on 190 population cases plus the five floor lists.",
+   "Deck cases outside [1::8], [5::8] and the five floor lists were not judged by me; reader 'order' covered [::8] and [3::8].",
+   "Whether an opaque link-type tag or a halo covers the divider in the exports.",
+   "Merged swimlanes with a divider: reasoned (only the name changes), no case in my slice."
+  ],
+  "lead_ruling_needed": [
+   "Flagged summary bars: order them like any item (default), or keep a summary above its children? The operator's file has three. Default: like any item, shown to him in the first picture with one yes/no question.",
+   "LABEL_F 0.60 to 0.66 in 2.9.0? It wins back about half of what 'Plng Pkg' loses and makes several real decks larger than the plan alone, but it also changes the type on other lists and moves pins. Default: yes, in the same commit as the order, since every slide moves anyway.",
+   "One page at 5.0-5.5 pt or two slides at about 10 pt or more for a list of about 45 tasks? Default: keep ruling 28 (one page first) and show the operator both.",
+   "POLARIS2's own page gains the line? Default: yes; otherwise its 'What you see is the slide' is false.",
+   "Line colour: 5B6675, or the lighter 6B7280 (4.83 on white, 3.73 on Grey), given the words 'light dark line'? Default: 5B6675, with both in one picture.",
+   "d.12(b) and AT_THE_FLOOR: find new witnesses or retire the rule? Default: search the 761 cases first; retire by name only if none qualifies."
+  ]
+ },
+ {
+  "verdicts": [
+   {
+    "rule": "P1. A fixture that puts 2.8.1's order, packing and dividers back makes every byte equal to efa90cea",
+    "premise": "For O and L, the item key (2 sorts), Compare's sort_key, take_row, lane_dividers and the line's colour are the only causes",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "In-memory build of O+L (page JS and CSS not included) on deck_cases()[::11] plus every third case again with all-White swimlanes = 94 decks, 5 artefacts each. O+L against base: pptx 91, pdf 91, xlsx 19, layout JSON 87 differ. The 5 records that differ I put down to my harness choosing its White lanes from page 1; not separated. With the fixture: 0 of 470 differ. CHANGE: the names are imported by value. A fixture that patched only onepager.py left pptx 88, pdf 88, xlsx 9, JSON 43 different. It must patch 8 names: onepager item key, take_row, lane_dividers; compare row key, take_row; pptx lane_dividers + colour; pdf lane_dividers + colour. Compare's sort_key is a closure today, so its key must move to module level first."
+   },
+   {
+    "rule": "P1b. The same fixture covers S",
+    "premise": "'Those three things are the only cause of every byte that moved'",
+    "result": "FELL",
+    "evidence": "Exactly 2 of the 761 cases draw split tasks: t3-ssi-timeline-window (27 split, 23 STOPPED) and c3-ssi-compare-window (54, 46); 0 withheld. With O and L put back and only the STOPPED branch dropped, both cases' pptx and record change (t3 record 26093f3260 -> 8ca7b33851, format still 4). REPLACEMENT: the fixture also makes the pieces () and restores unshaded_why's STOPPED answer. The last step is reasoned, not run, because no S code exists. So 759 cases say nothing about S: S needs its own real-file cases (L, L2, Hard_File UID 187 and 269)."
+   },
+   {
+    "rule": "P1c. The fixture works on any test",
+    "premise": "A deck is laid out after the patch",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "Real file L: deck built, fixture applied, same session asked again: 'same session after put_back is the stale deck: True | fresh session differs: True' (cached_layout's key holds no order). Pytest also builds module-scoped decks before a function-scoped fixture. REPLACEMENT: use it only on tests that build their session inside the test, and have the fixture fail if a session already holds a cached deck."
+   },
+   {
+    "rule": "P2. The byte pins keep their digests; none is re-typed",
+    "premise": "Every pin that moves for O or L is restored by the fixture",
+    "result": "HELD",
+    "evidence": "window, lane_grounds, band_tints, schedule_shapes and painters' mains-bytes test. O+L: 26 pass, 17 fail (window 2, painters 8, lane_grounds 6, schedule_shapes 1). Fixture: 43 pass, 0 fail. label_ghost + label_drop + layout_rules under the fixture: 93 pass, 0 fail. Not run: deck_exports, date_runs, deck_layout, browser and LODESTAR modules."
+   },
+   {
+    "rule": "P2b. Kept digests plus the fixture are enough as standing tests",
+    "premise": "A pin under the fixture can catch a regression to 2.8.1",
+    "result": "FELL",
+    "evidence": "Under the fixture the product's own take_row, keys and lane_dividers never run. LESSONS 2026-12-21, same technique for the tints: 'proves the cause and hides the regression ... five of six call sites survived 1,735 tests'. REPLACEMENT: one partner test per patched name, without the fixture, reading the new behaviour from the artefact. Put the fixture on byte pins only, never on label_ghost, label_drop, layout_rules, links or deck_oracle_rules."
+   },
+   {
+    "rule": "P2c. Tests that move are either true changes or lost witnesses",
+    "premise": "No failing test points at a product fault",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "TRUE CHANGE: schedule_shapes order test; label_drop Boots (67.083), Timeline twin (50.3125), named slides (104.125); layout_rules label-side and past-the-floor; links sweep sizes (now 14, 6.36, 4.2, 3.4) and every-link-drawn (old one-page seam leaves an item off); oracle rule d.9; old-slide ledger; AT_THE_FLOOR compare-084; lane_grounds 6; test_lodestar_lane_tokens:321; the sentence listing the formats; test_lodestar_stopped_tasks. LOST WITNESS (assert {} or []): label_ghost label_rows_not_remembered x2, nominal diamond x3, review_f2 timeline-081; label_drop packed-differently and restored x3 (timeline-193 no longer sets a label on its own row; restore itself is not refuted). NOT A PIN: links 'no head on a move arrow head' goes red (FF link on neighbouring rows, covers 1/66, row pitch 3.6 pt, old seam). On 122 real Compare decks (173 pages, 956 FF links, 1,586 move arrows) it occurs 0 times."
+   },
+   {
+    "rule": "P3. Stages B1, B2 (splits drawn), B3 (record 8)",
+    "premise": "B2 can stand without B3",
+    "result": "FELL",
+    "evidence": "Real file L, STOPPED branch dropped, record untouched: UIDs 5541 and 5540 get done_part 0.767857, 5543 gets 0.892857, 6997 gets 0.736842, and the record stays format 4. Released 2.8.1 and a restore in the branch itself would shade straight across the stop (LAW 2). REPLACEMENT: B2 = the pieces field and record 8 with its doors, STOPPED kept and nothing drawn. B3 = layout, painters, Compare, legend, STOPPED removed, notices, README, in one commit. In B2 the drawn slide stays as it was; the record reader measured 759 of 761 records unchanged."
+   },
+   {
+    "rule": "P3b. CI green at each stage",
+    "premise": "A push between stages can be all green",
+    "result": "FELL",
+    "evidence": "LEAD-A192-LOG: 'every shard green but the installer lockstep test (red by design)' until the installers are rebuilt last. LODESTAR.pyz is held byte-identical to src/, so every stage rebuilds it. A full CI run took about 62 minutes (22:24:49 to 23:26:32Z; browser job 61, slowest shard 39) and a new push cancels the run in progress. REPLACEMENT: 'only the installer lockstep test is red', one push per stage."
+   },
+   {
+    "rule": "P3c. One builder at a time",
+    "premise": "Two in worktrees would not be faster",
+    "result": "HELD",
+    "evidence": "B1 (onepager, compare, pptx, pdf, slide JS, CSS) and the record stage (session_payload, lodestar_schedule, onepager_actions) mostly touch different files, and LESSONS 2026-12-19 says parallel builders 'collided only in byte pins', which the fixture removes. They would still collide on LODESTAR.pyz, share 4 cores, and risk importing the other tree's package (LESSONS 2026-12-06). It would save one stage while Fable is about 28 hours away. The drawing stage needs both others, so it can never run in parallel."
+   },
+   {
+    "rule": "P4. Timing: then one Fable verifier",
+    "premise": "Fable is free when the tree freezes",
+    "result": "HELD_WITH_A_CHANGE",
+    "evidence": "Reset = 2026-12-24 05:01 UTC; my last clock reading was 00:25 UTC on 12-23. 2.8.1 went from about 14:00Z to 23:26Z, so the tree probably freezes before the reset. REPLACEMENT: an Opus verifier, blind, on the frozen commit at once; Fable after the reset on the same commit plus the fixes, before the merge. See lead_ruling_needed."
+   },
+   {
+    "rule": "P5. The lead's byte check comes once, after the last stage",
+    "premise": "It is too costly to repeat",
+    "result": "FELL",
+    "evidence": "94 decks took 14 to 20 s per tree, so 1,015 decks is about 3.5 minutes on one core. Run it after every stage, with the fixture and with one planted fault. A cause found at B1 has one stage to look in, at the end three."
+   },
+   {
+    "rule": "P6. The operator's kind of file is enough for the pictures",
+    "premise": "The 16-task Large_Test_File view shows O, L and S",
+    "result": "FELL",
+    "evidence": "Real file L, include ext:188743979, lane ext:188744016: 1 swimlane, 16 rows, 14.0 pt, 1 slide before AND after O. It cannot show the line or the price of one task per row. Those keys are 'UCP-9 (Flag18)' and 'Work Package ID (Text30)', not the operator's Flag13 / Text4. Same file, same flag, swimlane = Outline Level: 16 tasks, 2 swimlanes, 4 split bars. Flag3 with 'IPT/ SUB (Text9)': 75 tasks, 5 swimlanes."
+   }
+  ],
+  "new_failures": [
+   "1. Green under the fixture, wrong in the product (LESSONS 2026-12-21). GUARD: a partner test per patched name, read from the pptx, pdf and page. Mutants: old key in one of the three sort places, first-fit in one of the two packs, old line rule or colour in one painter. Each must go red by name WITHOUT the fixture.",
+   "2. A split slide exported or restored with its shading across the stop (ADR-0580 P3 and ADR-0581 P1: 'no new format needed' fell twice). GUARD: record stage before drawing stage; the refusal run on the RELEASED 2.8.1 archive through pptx, pdf, xlsx and a deck stripped of its record; cases with the split task outside the window and with pieces only in PRIOR.",
+   "3. Mutation tests that lose their witness are loosened instead of re-aimed (at least 9 seen, asserting {} or []). GUARD: before B1, list each twin with its new witness slide. The twin's break must fit the new packing ('a second item on a used row', 'a label's rows not reserved') and be seen red. No assert deleted without a lead note.",
+   "4. A test says 'every split' or 'every slide' and holds none (ADR-0581 N1 and N6). Only 2 of 761 cases have a split. GUARD: each S test asserts first how many split bars, gaps and slides it saw. LAW 1: the marking is held on a deck of two or more slides that has a split on each.",
+   "5. The verifier finds a real defect after the operator's PASS, or the PASS is for a build that never ran (LESSONS 2026-12-20 and 2026-12-22). GUARD: version line in a screenshot, PASS or FAIL per line, and a second short test build if src/ changes after test 1.",
+   "6. The page has no byte check: the Python fixture cannot put back slide.js or the CSS, so a wrong divider or a doubled .lss-lane-line there is invisible to the 761-case run. GUARD: a browser test reads the line's y, colour and count and compares them with lane_dividers."
+  ],
+  "plan_changes": [
+   "ADD 'P. Proof'. 17. Order, packing, line and pieces each live in one module-level name. `as_2_8_1` (tests/conftest.py, a plain function the lead's script also calls) puts back: the item key, Compare's row key, take_row in BOTH layout modules, lane_dividers in onepager, pptx and pdf, the line colour in pptx and pdf, the pieces (none) and unshaded_why's STOPPED answer. It refuses a session that already holds a cached deck.",
+   "18. Under it, all 761 cases (and every third again with a chosen background, chosen colours or a hand item) give 2.8.1's PowerPoint, PDF, Excel, record and layout JSON byte for byte. The lead runs this after EVERY stage, with one planted fault that must be seen.",
+   "19. Only the byte pins use the fixture. Each name it patches has a partner test without it, and each partner is seen red on its own mutant.",
+   "20. Split proof on real files, not the population: L, L2 and Hard_File (UIDs 187 and 269), judged by splits_oracle. Each test first asserts how many split bars, gaps and slides it saw.",
+   "ADD 'B. Build'. 21. B1 order + line (with the page's own line). B2 pieces as data + record format 8 + every door; the slide still looks as in B1 and STOPPED stays. B3 drawing: layout, three painters, Compare, legend, STOPPED removed, notices, README. One builder at a time in the main checkout.",
+   "22. 'Green' at a stage means only the installer lockstep test is red. One push per stage. The archive is rebuilt each stage; wheel and nine installers last.",
+   "23. Before B1: a table of every test expected to go red, marked TRUE CHANGE (new value and why) or LOST WITNESS (new witness slide or new defect). A red outside the table stops the builder.",
+   "24. Verify: an Opus verifier (high, blind) on the frozen commit at once; Fable 5.2 after 2026-12-24 05:01 UTC on the same commit plus the fixes, before the merge. Must not wait for Fable: the byte check, the released-2.8.1 refusal, LAW 1 marking on split decks, pieces against splits_oracle, finish order against the source rows.",
+   "25. PICTURES, four, before | after, from a scratch copy. (a) Large_Test_File, Flag18, swimlane Outline Level: 16 tasks, 2 swimlanes, 4 split bars: O, L and S in one. (b) The same slide zoomed on UIDs 5541, 5540, 5543 and 6997, beside the pieces read off MS Project (session15/CHECK.md). (c) Large_Test_File, Flag3, swimlane Text9: 75 tasks, 5 swimlanes: the price of one task per row. (d) Compare, Large_Test_File to Large_Test_File2: order by the current finish, with ghosts. State the slide count and type size under each.",
+   "26. QUESTIONS, numbered, yes / no, default if no answer. 1 One task per row, even if a long list takes more slides or smaller type (picture c)? Default yes. 2 This grey line between swimlanes? Default yes. 3 Split bars drawn like this, dotted where work stopped (picture b)? Default yes. 4 On Compare, order by the current finish? Default yes. 5 May Opus check first, with Fable after its reset and before the merge? Default yes."
+  ],
+  "unverified": [
+   "The 'pins' reader had not returned when I last looked, so my list of moving tests is my own. Not run: deck_exports, deck_layout, date_runs, test_onepager_deck, and every web, browser, LODESTAR and tmp_path test (fastapi and playwright absent).",
+   "The byte check covered 94 of 1,015 decks. The full run is the lead's.",
+   "That the fixture also restores S: there is no S code to run it on.",
+   "My O+L build is a stand-in for the builder's: line at every gap plus a last White swimlane, colour 5B6675, no page changes.",
+   "Nothing was rendered. The pictures' task, swimlane and split counts were measured for (a) and (c); how they look was not. Compare L to L2 stayed 1 slide at 11.36 pt before and after.",
+   "The operator's own 18-row file is not in the repo, so its picture cannot be made here. Settled by asking them for it, or by test build 1.",
+   "FF link heads over move arrows: 0 on 122 decks with links between neighbouring rows only. The full set of link types was not swept."
+  ],
+  "lead_ruling_needed": [
+   "Fable is out of reach until 2026-12-24 05:01 UTC and the operator named Fable as the verifier. DEFAULT: ask them question 5. If they say no, freeze the tree and wait. If Fable is still unavailable after the reset, a second blind Opus verifier takes its place (ADR-0564) and the ADR records it.",
+   "Does test build 1 go to the operator before Fable's round? DEFAULT: yes, after the Opus round and the byte check. LESSONS 2026-12-18 favours an early, labelled build. If src/ then changes, a short test build 2 covers the change; the merge waits for both.",
+   "The failing 'no link head on a move arrow head' sweep test lives on the old one-page seam at a 3.6-pt row pitch, which no deck draws. DEFAULT: judge the rule on decks as well, keep the old sweep at the pitches that pass, and write down why; do not delete it."
+  ]
+ }
+]

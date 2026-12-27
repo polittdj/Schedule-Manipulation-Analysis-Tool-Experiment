@@ -365,3 +365,78 @@ def test_mutation_a_dark_views_darkest_ink_set_to_black_is_named() -> None:
     assert [(n, p.split(",")[0]) for _v, n, p, _b in found if n == 0] == [
         (0, "its darkest ink is (0.0")
     ]
+
+
+# ── the finished part (LODESTAR 2.10, R-A196-1 and 5) ─────────────────────────────────────────
+#
+# lead note: THE TONE RULE of LODESTAR 2.5 (ruling 22: the finished part a shade of the bar's own
+# colour, ``--viz-N-done`` and ``--lane-N-done``) ended with the operator's test 1 of 2.10: "I want
+# when I tell it to show % complete to be uniformly shown the same way in all swimlanes in the same
+# color". Its fourteen tests (70 pairs of one rule, the inside ink at 4.5:1 on the tone, the tone
+# 1.05:1 from its bar, the mark at 3:1 against both, their mutants) are replaced by
+# ``tests/lodestar/test_lodestar_lane_tokens.py``, which holds the ONE colour in the four views and
+# in print against all ten swimlane colours, each floor as high or higher: the part 2.5:1 from
+# every bar (WAS 1.05), the mark 3:1 against both, a letter over the part 4.5:1. What stands here is
+# that the old tones are gone: nothing painted Polaris²'s (its two One-Pager pages take Excel lists,
+# whose bars have no finished part), and a token nobody paints is a second truth.
+
+#: The done mark, a graphic (WCAG 2.1 1.4.11), is seen at 3:1 against the bar AND the part.
+MARK = 3.0
+#: A tone of one hue, by either of its two old names.
+TONE = re.compile(r"--(?:viz|lane)-(?:\d+|\{n\}|N|[\"'] ?\+[^;]{0,40}?)-done")
+
+
+def _replaced(css: str, block: str, token: str, value: str) -> str:
+    """``css`` with the first literal declaration of ``token`` at or after ``block``'s opening
+    set to ``value`` — an IN-MEMORY twin of one sheet, never a file on disk."""
+    start = css.index(block)
+    found = re.compile(re.escape(token) + r":\s*#[0-9A-F]{6};").search(css, start)
+    if found is None:
+        raise KeyError(f"{token} is not written as a literal after {block}")
+    return css[: found.start()] + f"{token}: {value};" + css[found.end() :]
+
+
+def _hex(c: Sequence[float]) -> str:
+    """``#RRGGBB`` of a colour's first three channels."""
+    return "#{:02X}{:02X}{:02X}".format(*(int(v) for v in c[:3]))
+
+
+def tones_of_a_hue(texts: Mapping[str, str]) -> dict[str, list[str]]:
+    """The files that name a finished tone of one hue, and the names."""
+    return {name: found for name, text in texts.items() if (found := TONE.findall(text))}
+
+
+def _program_text() -> dict[str, str]:
+    root = STATIC.parents[1]
+    return {
+        str(path.relative_to(root)): path.read_text(encoding="utf-8")
+        for kind in ("*.css", "*.js", "*.py")
+        for path in root.rglob(kind)
+    }
+
+
+def test_no_sheet_and_no_painter_names_a_finished_tone_of_one_hue() -> None:
+    texts = _program_text()
+    assert {"web/static/sf-themes.css", "web/static/lodestar_slide.js"} <= set(texts)
+    assert tones_of_a_hue(texts) == {}
+
+
+def test_mutation_a_tone_that_comes_back_is_named() -> None:
+    """MUTATION (in memory): each way the old tones were written, back in its file."""
+    for name, line in (
+        ("web/static/sf-themes.css", "--lane-4-done:#CEB1F0;"),
+        ("web/static/lodestar_tokens.css", "--viz-2-done: #FFDD95;"),
+        ("web/static/lodestar_slide.js", 'fill: "var(--lane-" + hue + "-done)"'),
+    ):
+        texts = _program_text()
+        texts[name] += line
+        assert list(tones_of_a_hue(texts)) == [name], line
+
+
+def test_polaris_paints_no_finished_part_at_all() -> None:
+    """Its two pages take Excel lists alone, and an Excel list's bar has none; so its painters name
+    neither the part, nor its mark, nor the number, and its sheet holds no colour for them."""
+    for name in ("onepager.js", "onepager_compare.js", "sf-themes.css"):
+        text = (STATIC / name).read_text(encoding="utf-8")
+        for word in ("progress_x", "percent_label", "done-part", "done-opposite"):
+            assert word not in text, (name, word)

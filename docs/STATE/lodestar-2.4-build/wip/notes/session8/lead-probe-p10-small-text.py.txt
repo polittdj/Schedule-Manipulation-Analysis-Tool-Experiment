@@ -1,0 +1,24 @@
+"""Lead probe (ruling 28): on the ruling-28 prototype, among the population slides that leave NOTHING off
+(they fit one slide at the readable size), how many still carry a swimlane name or a legend under 5.0 pt?
+Counts only."""
+import sys, collections
+sys.path.insert(0, sys.argv[1])
+from reports import page_space_population as P
+import schedule_forensics.reports.onepager as op
+print('module', op.__file__, 'READABLE', getattr(op, 'READABLE', None), flush=True)
+c = collections.Counter(); mins = {}
+for kind, cases in (("timeline", P.timeline_cases()), ("compare", P.compare_cases())):
+    for case in cases:
+        lay, _ = P.build(case)
+        c[(kind, 'cases')] += 1
+        if lay.left_off: c[(kind, 'needs pages')] += 1; continue
+        c[(kind, 'one slide')] += 1
+        names = [ln.name_pt for ln in lay.lanes if getattr(ln, 'lines', None)]
+        lo = min(names) if names else None
+        if lay.label_pt < 5.0 - 1e-9: c[(kind, 'label<5')] += 1
+        if lo is not None and lo < 5.0 - 1e-9: c[(kind, 'lane name<5')] += 1
+        if lay.legend_pt and lay.legend_pt < 5.0 - 1e-9: c[(kind, 'legend<5')] += 1
+        for k, v in (('name', lo), ('legend', lay.legend_pt), ('label', lay.label_pt)):
+            if v: mins[(kind, k)] = min(mins.get((kind, k), 99), v)
+for k in sorted(c): print(k, c[k])
+print('smallest', {k: round(v, 2) for k, v in sorted(mins.items())})

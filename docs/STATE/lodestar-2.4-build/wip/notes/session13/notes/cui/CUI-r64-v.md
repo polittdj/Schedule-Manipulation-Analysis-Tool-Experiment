@@ -1,0 +1,22 @@
+# CUI-r64-v notes
+- start: read R-64, fix-r64 notes/RETURN, v2b-r1, fix-v2, v2b, lead-ruling
+- (a) diff HEAD..W: 4 files only (module, ADR-0565, HANDOFF, SESSION-LOG); no src. Asserts: HEAD 45, W 54; all 45 identical (diff shows only 9 added). Only removed non-blank code line touching faults: the old illegible message (text). _judge unchanged. _faults conditions: before {no marking, holds X not want, ratio<4.5 raw}; after {same, + size<7.5, ratio on composite} — composite with alpha=1 == ink, alpha<1 moves toward ground: never looser.
+- (f) ruff 0.16.9 check . 0; format --check . 1483 files, exit 0.
+- alpha math (own): black at a over white -> gray 1-a; .0588->1.12:1; .5->3.98:1 (below 4.5 -> check MUST go red: the contract's 4.5:1 claim); threshold crossing ~ a=.54.
+- queue running: W default/ci, red default/ci, 10 css mutants (contract subset), 9 reader mutants (+hand-built/alpha twin), HEAD module on a06, law1.py
+- W default: 30 passed (93 s), FILE=W src
+- W ci fonts: 30 passed (87 s), FONTCONFIG=fonts-ci3.conf
+- red (231cc3bf base.css, cmp-identical) default: 29 failed, 1 passed (hand-built reader test), 1 error = browser fixture teardown re-raising the scanline twin's route rewrite assert ("the scanline rule is not where the mutation expects it") — ADR's "cannot find the block" is loose (nit). Contract tests red by name "no marking at the top/bottom" (21 Letter / 5 A4 /6 onepager).
+- red ci fonts: 29 failed, 1 passed (hand-built), 1 error (same teardown); /help 22 sheets.
+- a06 copy (both boxes rgba(0,0,0,.06) on disk): contract subset 10 failed by name "illegible: ink (0.00...) at alpha 0.06 over ... prints as ..." (every_sheet x4, unclassified, spanish, legibly x4); 1 passed = strings test [UNCLASSIFIED] (css text unchanged; correct).
+- a50: 10 failed by name "illegible ... alpha 0.50"; op06 (opacity:.06 on both margin boxes): 11 passed -> raster probe needed (equivalent?); pt1: 10 failed "1.0 pt"; pt7: 10 failed "7.0 pt".
+- a50 faults: "alpha 0.50 over (1,1,1) prints as (0.50,0.50,0.50), 4.0:1" (18 lines seen) — red, the right way (contract 4.5:1).
+- fff: 10 failed "illegible: ink (0.67..) at alpha 1.00" ; swap: 11 failed "the top margin holds [...]" (+ strings test); indent: 10 failed "no marking at the top/bottom"; maxh: 10 failed "no marking at the top"; mb0 (@page{margin-bottom:0} added in print block): 10 failed "the bottom margin holds [...]"/"no marking at the bottom".
+- reader mutants (own, rm/): gs_ignored: twin x2 + hand-built RED; Q_no_restore / q_saves_1 / form_1 / last: hand-built RED by its dict (twins green, as the ADR says); nocomp / comp_inverted / faults_alpha_1: twin x2 RED "assert [] == [...1.1:1]" (hand-built green, n/a). SURVIVOR: "first" (sheet.alphas.setdefault — first run's alpha) passes all 3: hand-built line 70 is .25 then .5, so lowest == first. Not a new kind (same "lowest of a line" claim). Checking reachability on real inputs next.
+- HEAD's module (pre-r64) on a06 copy: the 10 contract tests PASS (red first reproduced: old _faults blind to /ca); 1 fail = strings test, path artifact (REPO=parents[2] of my scratch file -> FileNotFoundError), irrelevant.
+- law1.py (own oracle: pdftotext -bbox words in the 14 mm bands == marking, glyph box >= 7 pt; pdftoppm 100 dpi band raster >= 100 px < 128 and a pixel <= 60): W /help Letter+A4 (21,21) and /analysis/TP5 Letter+A4 (11,11): 0 faults, every band h=13.64 dark=882 darkest=0. Teeth: t_red 384 faults (every band empty), t_a06 128 faults (raster dark=0 darkest=240, text present).
+- op06: band rasters byte-identical to W's on all 64 sheets -> Chromium ignores opacity on margin boxes: EQUIVALENT.
+- "first" survivor: first_probe.py over 18 real Chromium PDFs (W, red, a06, op06 x4 + fixer's alpha_Letter/A4): 468 band lines, alphas {0.0588, 1.0}; first!=lowest 0, last!=lowest 0, mixed-alpha lines anywhere 0 -> equivalent on real inputs (a margin box draws one alpha); nit: hand-built line 70 is .25,.5 so it pins "not last" only; fix = 3 runs .5/.25/.5.
+- a06 band raster (55 rows = 14 mm): darkest 240 on all 64 sheets — the docs' "no pixel darker than 240/255" TRUE.
+- state-docs + standing rules + a0923 doc: 13 passed, 16 xfailed. HANDOFF 8255 B, one (prior). Highest ADR 0565 in both.
+- VERDICT: PASS (0 defects); nits recorded.

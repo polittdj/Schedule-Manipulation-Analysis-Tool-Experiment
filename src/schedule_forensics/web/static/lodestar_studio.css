@@ -113,7 +113,7 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 /* the marking bars — colours come from the markup (the fixed-hex exception), everything else here */
 .ls-mark-bar{flex:none;text-align:center;font:700 11px/1 var(--font-sans);letter-spacing:2px;text-transform:uppercase;padding:5px 10px}
 
-/* the header (56px) */
+/* the header (56px; taller where it wraps, below) */
 .ls-header{flex:none;height:56px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--bg-panel);border-bottom:1px solid var(--border)}
 .ls-brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap;flex:none;text-decoration:none;color:var(--text-primary)}
 .ls-brand-mark{color:var(--accent-gold);font-size:20px;line-height:1}
@@ -129,6 +129,95 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-hdr-group{display:flex;align-items:center;gap:6px}
 .ls-divider{width:1px;height:24px;background:var(--border);flex:none}
 .ls-view{flex:none;width:150px}
+
+/* the menu bar (LODESTAR 2.8, item 12; the studio's region `bar`): File · Edit · View · Format ·
+   Data · Help, each a <details> holding real controls (the compliance drawer's no-script
+   pattern), and the panes under it — hidden unless one is the :target or holds it (a 303 landing,
+   with scripting off) or the script opened it (.is-open, a dialog). The bar's stacking sits UNDER
+   the two marking bars (they are lifted above it), so an open menu or pane can never hide them,
+   and under every overlay (full screen 40, toasts 70, tour 75, palette 80) */
+.ls-bar{flex:none;position:relative;z-index:30;background:var(--bg-panel);border-bottom:1px solid var(--border-subtle)}
+.ls-bar:empty{display:none}
+.ls-root>.ls-mark-bar{position:relative;z-index:35}
+/* ...and in the studio's frame both are PINNED, one to its head and one to its foot (LAW 1): the
+   frame hides its overflow, so a bar in the plain column left a window too low for the rows above
+   it, and no scrolling reached it. Whatever does not fit goes under the foot's bar */
+#lsRoot>.ls-mark-bar{position:sticky}
+#lsRoot>.ls-mark-bar.top{top:0}
+#lsRoot>.ls-mark-bar.bottom{bottom:0}
+/* the open handling notice lies over the menu bar and under the two marking bars, and in a low
+   window it scrolls: it covers no bar. (Under about 330 px high in the narrowest windows its box is
+   only a sliver: ADR-0581 discloses it) */
+#lsRoot .compliance-drawer .compliance-body{z-index:32;max-height:calc(100vh - 170px);overflow:auto}
+.ls-menubar{display:flex;align-items:stretch;gap:2px;height:30px;padding:0 12px}
+.ls-menu{position:relative;display:flex}
+.ls-menu-head{list-style:none;cursor:pointer;display:flex;align-items:center;padding:0 10px;border-radius:4px;font:500 13px var(--font-sans);color:var(--text-secondary);user-select:none}
+.ls-menu-head::-webkit-details-marker{display:none}
+.ls-menu-head:hover,.ls-menu[open]>.ls-menu-head{background:var(--surface-hover);color:var(--text-primary)}
+.ls-menu-list{position:absolute;z-index:2;top:100%;left:0;min-width:250px;display:flex;flex-direction:column;padding:4px;background:var(--surface-raised);border:1px solid var(--border-strong);border-radius:8px;box-shadow:var(--shadow-lg)}
+.ls-menu-form{display:contents}
+.ls-menu-item{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:6px 10px;border:0;border-radius:4px;background:none;text-align:left;text-decoration:none;white-space:nowrap;font:13px var(--font-sans);color:var(--text-primary);cursor:pointer}
+:where(.ls-app) a.ls-menu-item{color:var(--text-primary)}
+.ls-menu-item:hover,.ls-menu-item:focus-visible{background:var(--surface-hover)}
+.ls-menu-item:disabled{opacity:.45;cursor:not-allowed}
+.ls-panes{position:absolute;z-index:1;top:100%;left:0;right:0;height:0}
+/* an open menu draws OVER an open pane (a menu over a dialog, as on the desktop): measured — a
+   menu opened while a pane was open dropped its entries UNDER the pane, out of the pointer's reach */
+.ls-pane{display:none;position:absolute;top:6px;left:16px;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 200px);overflow:auto;background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:10px;box-shadow:var(--shadow-lg)}
+.ls-pane:target,.ls-pane:has(:target),.ls-pane.is-open{display:block}
+.ls-pane-close{position:absolute;top:10px;right:10px;z-index:1;display:inline-flex;padding:4px;border-radius:4px;color:var(--text-muted)}
+.ls-pane-close:hover{background:var(--surface-hover);color:var(--text-primary)}
+.ls-pane>.ls-sec{border-bottom:0;padding-right:40px}
+.ls-keys{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0;font-size:12px}
+.ls-keys dt{font:600 11px var(--font-mono);color:var(--text-secondary)}
+.ls-keys dd{margin:0;color:var(--text-muted)}
+/* the side panel holds only REQUIRED fields: once they are satisfied it is empty, and gone */
+.ls-rail:empty{display:none}
+@media print{
+  .ls-bar{display:none!important}
+}
+
+/* A NARROWER WINDOW (LODESTAR 2.8.1): the marking switch — LAW 1's control — Undo, Redo and Quit
+   stay in view from 1,440 down to 360 px, with scripting on and off (the header takes 1,291 px whole:
+   the switch was cut off at 1,186 and less, and the page never scrolls sideways to it). In this
+   order: the command box gives way, then the tagline, then the box is its icon (its words stay for
+   a screen reader), then the header takes a second row — and a third under 580 px — with the
+   controls in the order they had. A pane or a menu then opens lower, so each may be only so much
+   shorter: neither runs under the marking bar at the foot. The credit strip gives way too: its
+   keys go (Help lists them) and the handling notice's line wraps before it leaves the window;
+   opened, the notice too is so much shorter. Held in Chromium, in 20-px steps, by
+   tests/lodestar/test_lodestar_header_browser.py */
+@media (max-width:1300px){
+  .ls-cmd{flex:0 1 240px;min-width:40px;overflow:hidden}
+  .ls-cmd>*{flex:none}
+  .ls-cmd>.ls-cmd-text{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:1180px){
+  .ls-brand-tag,.ls-cmd .ls-kbd{display:none}
+}
+@media (max-width:1080px){
+  .ls-cmd{flex:none;width:40px;justify-content:center}
+  .ls-cmd>.ls-cmd-text{position:absolute;flex:none;width:1px;height:1px;clip:rect(0 0 0 0)}
+}
+@media (max-width:1000px){
+  .ls-header{height:auto;flex-wrap:wrap;gap:4px 12px;padding:4px 12px 6px}
+  .ls-header .aismat-tabs{align-self:auto}
+  .ls-header .aismat-tab{padding:8px 14px}
+  .ls-header>.ls-spacer{flex:none;width:100%;height:0}
+  .ls-header>.ls-divider{display:none}
+  .ls-view{flex:0 1 150px}
+  .ls-pane{max-height:calc(100vh - 235px)}
+  .ls-menu-list{max-height:calc(100vh - 185px);overflow-y:auto}
+  #lsRoot>.ls-credit>.ls-credit-keys{display:none}
+  #lsRoot>.ls-credit summary{white-space:normal}
+  #lsRoot .compliance-drawer .compliance-body{max-height:calc(100vh - 230px)}
+}
+@media (max-width:580px){
+  .ls-header .aismat-tab{padding:8px}
+  .ls-pane{max-height:calc(100vh - 275px)}
+  .ls-menu-list{max-height:calc(100vh - 225px)}
+  #lsRoot .compliance-drawer .compliance-body{max-height:calc(100vh - 310px)}
+}
 
 /* the credit strip */
 .ls-credit{flex:none;display:flex;align-items:center;gap:10px;padding:5px 16px;font-size:12px;color:var(--text-muted);background:var(--bg-panel);border-bottom:1px solid var(--border-subtle)}
@@ -201,6 +290,14 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-panel-body{display:flex;flex-direction:column;gap:10px}
 .ls-slidebox{position:relative;width:100%;aspect-ratio:16/9;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg-panel)}
 .ls-slidebox svg{display:block;width:100%;height:100%}
+/* a deck's pager (LODESTAR 2.5, stage P): made by the script only for two or more slides */
+.ls-slidebox:focus-visible{outline:none;box-shadow:var(--ring)}
+.ls-pager{display:flex;align-items:center;justify-content:center;gap:10px}
+.ls-pager-btn{font:600 18px/1 var(--font-sans)}
+.ls-pager-of{font:600 12px var(--font-mono);color:var(--text-secondary);letter-spacing:.04em;min-width:9em;text-align:center}
+/* a deck's print sheets are built for the print alone: laid out (so the painter measures its
+   text) but never seen on screen, then removed */
+#lsPrintPages{position:fixed;left:-300vw;top:0;width:10in;visibility:hidden;pointer-events:none}
 .ls-demo-note{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:80%;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--surface-raised);border:1px solid var(--accent-border);box-shadow:var(--shadow-md);animation:ls-rise .3s ease both;z-index:2}
 .ls-demo-note[hidden]{display:none}
 .ls-demo-text{font-size:13px;line-height:1.4}
@@ -210,6 +307,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 
 .ls-data{border:1px solid var(--border);border-radius:10px;background:var(--surface);overflow:auto;max-height:360px}
 .ls-data[hidden]{display:none}
+/* with scripting off the drawer's button cannot open it: its tables are shown */
+.no-js #lsData[hidden]{display:block!important}
 .ls-table{width:100%;border-collapse:collapse;font-size:12px}
 .ls-table caption{text-align:left;padding:10px 12px;font:600 10px var(--font-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
 .ls-table th{text-align:left;padding:6px 12px;color:var(--text-muted);font:600 10px var(--font-sans);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
@@ -217,6 +316,8 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-table td.ls-num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ls-table tr.is-total td{font-weight:700}
 .ls-table-wide{white-space:nowrap}
+.ls-data{container-type:inline-size}
+.ls-table-wide caption{white-space:normal;position:sticky;left:0;max-width:100cqw;box-sizing:border-box}
 .ls-table-wide th,.ls-table-wide td{padding:6px 10px}
 .ls-st{font-weight:600;white-space:nowrap}
 .ls-st-slipped{color:var(--status-fail)}
@@ -262,11 +363,44 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-slot-head b{font:600 11px var(--font-mono);letter-spacing:.1em}
 .ls-slot-info{font-size:12px;line-height:1.4;color:var(--text-muted)}
 .ls-fine{font-size:11px;color:var(--text-muted);line-height:1.4}
+/* ZF-10: with scripting off the slide frame is empty — one plain line says why (data-ls-nojs) */
+.ls-noscript-slide{margin:8px 0 0;font-size:13px;line-height:1.45;color:var(--text-primary)}
+/* a schedule's card, its chosen fields, the driving-slack section and ruling 15's plain line
+   (LODESTAR 2.5, stage C). NONE of these rules may set the print door's property: under print
+   media the rail is hidden by ONE rule below, and the card holds page-only names. */
+.ls-sched{border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:8px 10px}
+.ls-sched>summary{cursor:pointer;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--text-secondary)}
+.ls-sched>summary b{font:600 11px var(--font-mono);letter-spacing:.06em;color:var(--text-primary)}
+.ls-sched-counts{font-size:12px;line-height:1.4;color:var(--text-muted)}
+.ls-sched-body{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.ls-sched-form{display:flex;flex-direction:column;gap:6px;margin:0}
+.ls-sched-form .aismat-btn{align-self:flex-start}
+.ls-sched-chips{display:flex;flex-direction:column;gap:4px}
+.ls-field-chip{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;padding:2px 2px 2px 8px;border:1px solid var(--border-subtle);border-radius:4px;color:var(--text-secondary)}
+.ls-field-chip span{min-width:0;overflow-wrap:anywhere}
+.ls-sched-out{font-size:12px;color:var(--text-muted);line-height:1.45}
+.ls-sched-out summary{cursor:pointer;color:var(--text-secondary)}
+.ls-sched-list{margin:4px 0 0;padding-left:16px;overflow-wrap:anywhere}
+.ls-plain{font-size:12px;line-height:1.45;color:var(--text-muted);border-left:2px solid var(--border-strong);padding-left:8px}
+.ls-slack-target{font-size:13px;color:var(--text-primary);overflow-wrap:anywhere}
+.ls-slack-why{margin:0;padding-left:16px;font-size:12px;line-height:1.45;color:var(--text-muted)}
+.ls-slack-switch{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;font-size:12px;color:var(--text-secondary)}
+.ls-slack-switch span{white-space:nowrap}
+.ls-centered{justify-content:center}
+.ls-help-p{margin:8px 0 0}
 .ls-fine[hidden]{display:none}
+/* LODESTAR 2.10, Format ▸ Timescale: what became of the row above it, in the ink of a value */
+.ls-row-note{color:var(--text-primary)}
 .ls-warnline{font-size:12px;color:var(--status-warn);line-height:1.4}
 .ls-warnline[hidden]{display:none}
 .ls-grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .ls-form{display:flex;flex-direction:column;gap:6px;margin:0}
+/* Format's two lists of the swimlanes (LODESTAR 2.8.1): one heading row, then a swimlane's name
+   and its one list on a row; the pane's room for its close button is its title's alone */
+.ls-lanes{margin-right:-24px}
+.ls-lanes-head,.ls-lanes>.aismat-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,200px);gap:8px;align-items:center}
+.ls-lanes-head{font-size:var(--fs-xs);color:var(--text-muted);padding-bottom:4px;border-bottom:1px solid var(--border-subtle)}
+.ls-lanes .aismat-label{overflow-wrap:anywhere}
 .ls-kind{border-bottom:1px solid var(--border-subtle)}
 .ls-kind .aismat-tab{padding:7px 12px;font-family:var(--font-mono);font-weight:600}
 .ls-kind-select{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
@@ -316,7 +450,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-tour-dot{width:6px;height:6px;border-radius:50%;background:var(--border-strong)}
 .ls-tour-dot.is-done{background:var(--accent-border)}
 .ls-tour-dot.is-active{background:var(--accent)}
-.ls-toasts{position:absolute;right:20px;bottom:52px;z-index:70;width:380px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+/* a stack of messages stops under the marking bar at the head, in any window: the newest stay. It is
+   fixed to the WINDOW: the frame's overflow can be scrolled by the keyboard's focus in a low one */
+.ls-toasts{position:fixed;right:20px;bottom:52px;z-index:70;width:380px;max-height:calc(100vh - 90px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;pointer-events:none}
 .ls-toasts .aismat-toast{pointer-events:auto;animation:ls-rise .3s ease both}
 
 /* ═══ the slide (SVG, 960 × 540 points) — every colour a token, so the four views restyle it ═══ */
@@ -337,11 +473,28 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-year-label{fill:var(--text-secondary);font-family:var(--font-mono);font-size:7px;letter-spacing:.8px}
 .lss-month-line{stroke:var(--grid-line);stroke-width:.6;stroke-dasharray:1 2}
 .lss-month-label{fill:var(--text-muted);font-family:var(--font-mono)}
+/* LODESTAR 2.10: the chosen timeline rows; their size and tracking are the layout's */
+.lss-tier-line{stroke:var(--axis-line);stroke-width:.5}
+.lss-tier-line.is-dotted{stroke:var(--grid-line);stroke-width:.6;stroke-dasharray:1 2}
+.lss-tier-rule{stroke:var(--border);stroke-width:.5}
+.lss-tier-label{fill:var(--text-muted);font-family:var(--font-mono)}
+.lss-tier-label.is-top{fill:var(--text-primary);font-weight:700}
 .lss-rule{stroke:var(--axis-line);stroke-width:.6}
 .lss-sum-head{fill:var(--text-muted);font-family:var(--font-mono);font-size:5.5px;letter-spacing:.6px}
-.lss-band{fill-opacity:.07}
-.lss-namebg{fill-opacity:.16}
-.lss-lane-line{stroke:var(--border-subtle);stroke-width:.5}
+/* the operator's report of 2026-12-21: the colour did not carry across the chart (was .07 and .16);
+   the exports' BAND_TINT and NAME_TINT (reports/pptx.py). The name block lies OVER the band here and
+   is opaque there: .1429 over .16 is seen at .28 (1 - (1 - .16) * (1 - .1429)) */
+.lss-band{fill-opacity:.16}
+.lss-namebg{fill-opacity:.1429}
+/* a bar and a milestone stand out of the band by an outline in the slide's ground — the exports'
+   0.5-pt white outline: Gold is 2.76:1 on its own band and 3.25:1 against the outline */
+.lss-item .lss-shape{stroke:var(--bg-panel);stroke-width:.5}
+/* LODESTAR 2.8.1: a chosen background covers the whole swimlane — band, name block and, on Compare,
+   its CHANGE SUMMARY box — in place of its tint: one paint, so nothing is composed under the name.
+   White is the slide's own ground (no paint). The line between two swimlanes (2.9) is the layout's */
+.lss-ground-white{fill:none}
+.lss-ground-grey{fill:var(--lane-ground-grey)}
+.lss-lane-divider{stroke:var(--lane-divider);stroke-width:.6}
 .lss-lane-name{fill:var(--text-primary);font-family:var(--font-sans);font-weight:600}
 .lss-sum-bg{fill-opacity:.12}
 .lss-sum-text{fill:var(--text-primary);font-family:var(--font-mono)}
@@ -349,6 +502,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-head{fill:var(--text-primary)}
 .lss-tag{fill:var(--text-secondary);font-family:var(--font-mono);font-size:5px;stroke:var(--bg-panel);stroke-width:1.6px;stroke-linejoin:round;paint-order:stroke}
 .lss-ghost{fill:none;stroke-width:.8;stroke-dasharray:1.6 1.2;opacity:.85}
+/* LODESTAR 2.8 (item 8): an item ADDED BY HAND, its mark on — a dashed outline in the label ink over
+   its filled shape (a Compare ghost is an outline with no fill, in its lane's hue) */
+.lss-hand{fill:none;stroke:var(--text-primary);stroke-width:.8;stroke-dasharray:2 1.2;pointer-events:none}
 .lss-move{stroke-width:.9}
 .lss-move.is-slip{stroke:var(--status-fail)}
 .lss-move.is-pull{stroke:var(--status-pass)}
@@ -358,11 +514,34 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-done-check{fill:none;stroke:var(--bg-panel);stroke-linecap:round;stroke-linejoin:round}
 /* an item's name and a bar's two date runs (LODESTAR 2.4) are set alike: beside the shape in the
    label ink on a halo of the slide's ground; INSIDE a bar in that bar's contrast ink, no halo
-   (flags G9, G19) — the painter puts the --viz-N-contrast of the item's hue on its group as
+   (flags G9, G19) — the painter puts the --lane-N-contrast of the item's hue on its group as
    --bar-ink, and only while the dates are at the bar (flag G20): switched off, 2.2's ink */
 .lss-label,.lss-date{fill:var(--text-primary);font-family:var(--font-sans);stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke;pointer-events:none}
 .lss-label.is-in,.lss-date.is-in{fill:var(--bar-ink,var(--accent-contrast));stroke:none}
 .lss-delta{font-family:var(--font-mono);font-weight:600}
+/* a bar's finished part (LODESTAR 2.5) in --done-part (the painter's fill) and its mark in the
+   opposite, one look in every swimlane (2.10). A Compare row's driving-slack run is in the neutral
+   muted ink or, inside its bar, in that bar's ink like the label it follows; so is a delta there */
+.lss-done-span,.lss-done-mark,.lss-legend-done{stroke:none;pointer-events:none}
+/* a finished run so short that the bar's edge (.lss-item .lss-shape) would take what is left of it */
+.lss-item .lss-done-span.is-short{stroke:none}
+/* a split bar's stops (LODESTAR 2.9): dotted, where a link is solid and a hand item's outline dashed */
+.lss-stop{fill:none;stroke:var(--text-muted);stroke-width:1;stroke-dasharray:1 1.6;pointer-events:none}
+.lss-done-mark{fill:var(--done-opposite)}
+.lss-slack{font-family:var(--font-mono);font-weight:600;fill:var(--text-muted)}
+.lss-label.is-in .lss-slack,.lss-label.is-in .lss-delta{fill:var(--bar-ink,var(--accent-contrast))}
+/* the copy of a text inside a bar where it stands over the finished part, cut at its edge (2.10) */
+.lss-over{fill:var(--done-opposite);font-family:var(--font-sans);stroke:none;pointer-events:none}
+.lss-over.is-mark{fill:var(--done-part)}
+.lss-over-run{font-family:var(--font-mono);font-weight:600}
+.lss-over-number{fill:none;font-weight:700}
+/* its digits and its % stay together after a name written right to left */
+.lss-number,.lss-over-number{unicode-bidi:isolate;direction:ltr}
+/* the % complete is a tag, the same everywhere (2.10): the finished part's colour on its opposite.
+   Its halo is that ground too and lies within the box, so the number is readable without the box */
+.lss-number{fill:var(--done-part);font-family:var(--font-sans);font-weight:700;stroke:var(--done-opposite);stroke-width:.2em;stroke-linejoin:round;paint-order:stroke}
+.lss-number-bg{fill:var(--done-opposite);pointer-events:none}
+.lss-stage{position:fixed;left:-300vw;top:0;width:960px;visibility:hidden;pointer-events:none}
 .lss-badge-bg{fill-opacity:.16}
 .lss-badge{font-family:var(--font-mono);font-weight:700;letter-spacing:.4px;stroke:var(--bg-panel);stroke-linejoin:round;paint-order:stroke}
 .is-st-slipped{fill:var(--status-fail)}
@@ -390,6 +569,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-legend-dd{stroke:var(--status-fail);stroke-width:1;stroke-dasharray:2 1.5}
 .lss-legend-linkline{stroke:var(--text-primary);stroke-width:.9}
 .lss-legend-new{fill:var(--status-info);font-family:var(--font-mono);font-size:5px;font-weight:700}
+/* the driving-slack key's "DS": the run's two letters, bold, at the legend's size (the painter's) */
+.lss-legend-ds{fill:var(--text-muted);font-family:var(--font-sans);font-weight:700}
+.lss-legend-ds.lss-number{fill:var(--done-part)}
 .lss-item{cursor:default}
 .lss-item.is-hot{cursor:pointer}
 .lss-hit{fill:transparent}
@@ -449,8 +631,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 
 /* ═══ print: the slide alone, landscape, on a white ground, marked top and bottom ═══════════
    (lodestar_tokens.css switches every view to the Bright values under print, so the ground is
-   white and the ink dark whatever view is on screen; the overlays never print) */
-.ls-print-mark{display:none}
+   white and the ink dark whatever view is on screen; the overlays never print). Every sheet says
+   the exports' source line above its second marking strip: the script writes it for the print */
+.ls-print-mark,.ls-print-source{display:none}
 @page{size:landscape;margin:.4in}
 @media print{
   html,body{height:auto;overflow:visible;background:var(--bg-panel)}
@@ -462,7 +645,74 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
   body.ls-app .ls-print-zone,body.ls-app .ls-print-zone *{visibility:visible}
   .ls-print-zone{position:fixed;inset:0;display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;border:0;border-radius:0;aspect-ratio:auto;background:var(--bg-panel)}
   .ls-print-zone .ls-print-mark{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ls-print-source{display:block;padding:2px 6px;font:500 9px var(--font-mono);color:var(--text-secondary);background:var(--bg-panel);overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ls-print-zone #lsSlide{min-height:0}
   .ls-print-zone #lsSlide svg{width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ls-print-zone .lss-rings,.ls-print-zone .lss-drag,.ls-print-zone .ls-demo-note{display:none!important}
+  .ls-noscript-slide{display:none!important}
+  /* a deck: the studio leaves the print; each slide prints on a sheet of its own, between its
+     two marking strips: the sheet is the page area's height after the dialog's paper, margins
+     and scale (100vh in print), so one slide is one sheet on any paper (E-04-F1, lane P) */
+  body.ls-app.ls-paged .ls-root{display:none!important}
+  body.ls-app #lsPrintPages,body.ls-app #lsPrintPages *{visibility:visible}
+  #lsPrintPages{position:static;width:auto}
+  .ls-print-page{height:100vh;box-sizing:border-box;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;break-after:page;break-inside:avoid;background:var(--bg-panel)}
+  .ls-print-page:last-child{break-after:auto}
+  .ls-print-page .ls-print-mark{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ls-print-host{min-height:0}
+  .ls-print-host svg{display:block;width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* the print guard (lane P, R-77 answer 1; R-100 Q2-Q5): LODESTAR marks every sheet IN THE FLOW,
+   so a print is marked on every sheet only where the browser lays it out as Chromium does.
+   printguard.js (POLARIS's, ADR-0566, served unchanged) sets html.sf-print-marks only where the
+   browser shows it is Chromium 131+; otherwise — another browser, scripting off, the file not
+   loaded — the print is ONE sheet: the marking, a notice, the marking (.ls-print-guard, a body
+   child the frame renders, never on screen). The hide rule and the force rule are held three ways
+   (unlayered; id-boosted, for a browser without @layer; inside @layer, which out-ranks a page
+   rule of any specificity), as R-70 / R-71 hold POLARIS's; the visibility force answers
+   LODESTAR's own body.ls-app *{visibility:hidden}. The force reaches the guard's CHILDREN too
+   (its bars and its notice, never .ls-guard-empty), in the same three copies: a page rule on the
+   body's descendants (body *) hid or moved them otherwise (P-FIX3, R-182). Of the three, only the
+   plain copies (the guard's, its children's) carry position:static. Lifted, a page with nothing to print (the launch page, an empty studio)
+   prints the same sheet with "Nothing on this page prints" in place of the notice, its guard and
+   children forced by ONE unlayered copy. Colours from tokens only (print switches them to the
+   Bright values). */
+.ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}
+@media print{
+  .ls-print-guard .ls-mark-bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ls-print-guard .ls-guard-notice,.ls-print-guard .ls-guard-empty{margin:10mm 0;padding:4mm;
+    font:700 12pt/1.4 var(--font-sans);text-align:center;color:var(--text-primary);
+    background:var(--bg-panel);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}
+  html:not(.sf-print-marks) body>.ls-print-guard{display:block!important;visibility:visible!important;
+    position:static!important}
+  html:not(.sf-print-marks) body>.ls-print-guard *{visibility:visible!important}
+  html:not(.sf-print-marks) body>.ls-print-guard>:not(.ls-guard-empty){display:block!important;position:static!important}
+  html:not(.sf-print-marks):not(#ls-print-guard) body>*:not(.ls-print-guard){display:none!important}
+  html:not(.sf-print-marks):not(#ls-print-guard) body>.ls-print-guard{display:block!important}
+  html:not(.sf-print-marks):not(#ls-print-guard) body>.ls-print-guard>:not(.ls-guard-empty){display:block!important}
+  @layer ls-print-guard{
+    html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}
+    html:not(.sf-print-marks) body>.ls-print-guard{display:block!important}
+    html:not(.sf-print-marks) body>.ls-print-guard>:not(.ls-guard-empty){display:block!important}
+  }
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone)) .ls-root{display:none!important}
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard{
+    display:block!important;visibility:visible!important;position:static!important}
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard *{
+    visibility:visible!important}
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard .ls-guard-notice{display:none}
+  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard>:not(.ls-guard-notice){
+    display:block!important;position:static!important}
+  /* R-199: a deck whose slides are not held yet (body.ls-unloaded, set by the studio's print
+     builder) prints the same sheet: the marking, the not-loaded sentence (.ls-guard-unloaded, built
+     for the print; an .ls-guard-empty, so the guard mode above never shows it), the marking */
+  html.sf-print-marks body.ls-app.ls-unloaded .ls-root{display:none!important}
+  html.sf-print-marks body.ls-app.ls-unloaded>.ls-print-guard{
+    display:block!important;visibility:visible!important;position:static!important}
+  html.sf-print-marks body.ls-app.ls-unloaded>.ls-print-guard *{visibility:visible!important}
+  html.sf-print-marks body.ls-app.ls-unloaded>.ls-print-guard>.ls-guard-notice{display:none}
+  html.sf-print-marks body.ls-app.ls-unloaded>.ls-print-guard>:is(.ls-guard-mark,.ls-guard-unloaded){
+    display:block!important;position:static!important}
 }

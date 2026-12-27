@@ -58,14 +58,18 @@ import io
 import re
 import shutil
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from schedule_forensics.lodestar.server import MAX_UPLOAD_BYTES, LodestarState
+from schedule_forensics.reports import pptx as painter
+from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem, build_layout
 from schedule_forensics.reports.onepager_compare import build_compare_layout, compare_onepager_docs
 from schedule_forensics.reports.onepager_links import Link
@@ -77,6 +81,7 @@ from schedule_forensics.reports.pptx import (
 )
 from schedule_forensics.reports.pptx_read import PptxRead, read_pptx
 from schedule_forensics.reports.session_payload import Restored, build_payload, payload_bytes
+from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_shell import NAME, marking
 from schedule_forensics.web.onepager import linkable_items
@@ -576,6 +581,49 @@ _SET_BY: dict[str, set[str]] = {
 #: What is NOT the slide on LODESTAR's state, by name: the one-shot messages (said once, never
 #: part of a slide), the layout cache, the undo log and the lock. Everything else IS — read off
 #: the class, so an attribute the program gains joins the comparison the day it lands.
+#: Attributes of the slide these two EXCEL-LIST sessions cannot set, each with the test that
+#: restores it through every carrier. NAMED BY LODESTAR 2.7 (build 2, item 9; a lead note): a
+#: Timeline drawn from several schedules — its parts — is a schedule's, never an Excel list's;
+#: its format-5 record round-trips on the PowerPoint, the PDF and the workbook there.
+_ELSEWHERE = {
+    "onepager_parts": (
+        "tests/lodestar/test_lodestar_several_schedules.py::"
+        "test_format_5_round_trips_on_every_carrier"
+    ),
+    # LODESTAR 2.8 (build 3): each a format-6 key, round-tripped on every carrier by its item's
+    # own tests (the swimlane colours were missing here since item 11 landed — found red, named)
+    "onepager_lane_colours": (
+        "tests/lodestar/test_lodestar_lane_colours.py::test_format_6_round_trips_on_every_carrier"
+    ),
+    "onepager_manual": (
+        "tests/lodestar/test_lodestar_hand_items.py::test_hand_items_round_trip_on_every_carrier"
+    ),
+    "onepager_manual_mark": (
+        "tests/lodestar/test_lodestar_hand_items.py::test_hand_items_round_trip_on_every_carrier"
+    ),
+    # LODESTAR 2.8.1: each a format-7 key, round-tripped on every carrier by its own tests
+    "onepager_lane_grounds": (
+        "tests/lodestar/test_lodestar_lane_grounds.py::test_format_7_round_trips_on_every_carrier"
+    ),
+    "onepager_compare_push": (
+        "tests/lodestar/test_lodestar_lane_grounds.py::"
+        "test_the_push_switch_round_trips_on_every_carrier"
+    ),
+    # LODESTAR 2.10: each slide's timeline rows, a format-9 key, on every carrier there
+    "onepager_timescale": (
+        "tests/lodestar/test_lodestar_timescale.py::test_a_choice_comes_back_through_every_door"
+    ),
+    "onepager_compare_timescale": (
+        "tests/lodestar/test_lodestar_timescale.py::test_a_choice_comes_back_through_every_door"
+    ),
+    # ...and whether each shows its % complete, the other
+    "onepager_percent": (
+        "tests/lodestar/test_lodestar_percent.py::test_hidden_comes_back_through_every_door"
+    ),
+    "onepager_compare_percent": (
+        "tests/lodestar/test_lodestar_percent.py::test_hidden_comes_back_through_every_door"
+    ),
+}
 _NOT_THE_SLIDE = frozenset(
     {
         "onepager_msg",
@@ -586,6 +634,7 @@ _NOT_THE_SLIDE = frozenset(
         "onepager_links_is_error",
         "onepager_compare_links_msg",
         "onepager_compare_links_is_error",
+        "onepager_timescale_refused",  # LODESTAR 2.10: the box's last refusal, a message too
         "onepager_cache",
         "history",
         "lock",
@@ -596,14 +645,27 @@ _NOT_THE_SLIDE = frozenset(
 def _slide_of(st: LodestarState) -> dict[str, object]:
     """Every attribute of the slide by name, each one WHOLE. A logic link is opened to all its
     fields: :class:`Link` compares on its keys and its type alone, so ``==`` on two links passes
-    a label or an identity that came back changed."""
+    a label or an identity that came back changed.
+
+    A list derived from a schedule (LODESTAR 2.5) holds two fields no record carries — the
+    schedule itself and its digest, ``None`` and ``""`` after any restore (CONTRACT G24, G36) — and
+    they are blanked here, on every such document — and its status date (DD, lead ruling R-88 L1)
+    exactly where the record is ruled NOT to carry it: on the PRIOR, and on every document of a
+    session that TYPED its data date; nothing else is."""
     out: dict[str, object] = {}
+    typed = st.onepager_today is not None
     for f in dataclasses.fields(LodestarState):
         if f.name in _NOT_THE_SLIDE:
             continue
         value = getattr(st, f.name)
         if isinstance(value, tuple):
             value = tuple(dataclasses.astuple(v) if isinstance(v, Link) else v for v in value)
+        if isinstance(value, OnePagerDoc):
+            # RE-PINNED BY NAME (DD-v3 §8 P4, ruled R-180 Q5b); the old line was:
+            #     value = dataclasses.replace(value, schedule=None, schedule_digest="")
+            unrecorded = typed or f.name == "onepager_prior"
+            gone: dict[str, object] = {"status_date": None} if unrecorded else {}
+            value = dataclasses.replace(value, schedule=None, schedule_digest="", **gone)
         out[f.name] = value
     return out
 
@@ -629,17 +691,38 @@ _REBUILT = "Rebuilt from the deck's shapes"
 
 
 def _restored(data: bytes, page: str) -> tuple[LodestarState, Restored | str]:
-    """``data`` dropped on "Restore a slide" of a FRESH session, the way the program calls it —
-    from ``page``, the page the operator happens to be on."""
+    """``data`` dropped on "Restore a slide" of a FRESH session marked Unclassified, the way the
+    program calls it — from ``page``, the page the operator happens to be on — handing in, as
+    LODESTAR's own door does (``lodestar_actions``), the ONE function that writes a schedule's
+    sentences (CONTRACT G35; an Excel list's restore never calls it)."""
+    # PIN MOVED BY NAME (lane S fixer 2, lead ruling R-113; the operator's ruling R-105: a restored
+    # file may RAISE the session's marking, NEVER lower it). Was:
+    #     st = LodestarState()
+    # — a fresh state is CUI, so the Timeline session's Unclassified deck came back Unclassified
+    # only by LOWERING the receiving session, the restore R-105 forbids (it now keeps CUI and says
+    # so). The receiving session is made Unclassified first instead: the Timeline deck still
+    # round-trips its marking, and the Compare deck (CUI) must RAISE it — so the marking stays a
+    # value every restore here writes and :func:`_slide_of` compares (``_SET_BY`` keeps it). The
+    # refused lowering and its sentence are held by
+    # ``tests/lodestar/test_lodestar_lane_s_marking_doors.py`` (KEPT_CUI).
     st = LodestarState()
-    return st, actions.restore_export(st, page, "deck.pptx", data, max_bytes=MAX_UPLOAD_BYTES)
+    st.unclassified = True
+    return st, actions.restore_export(
+        st,
+        page,
+        "deck.pptx",
+        data,
+        max_bytes=MAX_UPLOAD_BYTES,
+        schedule_sentences=ls.schedule_sentences,
+    )
 
 
 def _check_restore(resaved: bytes, written: bytes, exported: LodestarState, page: str) -> None:
     """THE RESTORE CHECK: ``resaved`` — the deck ``written`` after another program re-saved it —
     restores the slide that was exported. Three sessions are compared attribute by attribute
     (:func:`_slide_of`): the one the deck was exported from, a fresh one restored from the deck as
-    written (the yardstick, checked first), and a fresh one restored from the re-saved deck. Both
+    written (the yardstick, checked first), and a fresh one restored from the re-saved deck (each
+    fresh one marked Unclassified first, :func:`_restored` — R-105, R-113). Both
     decks are dropped on the OTHER page, so a slide that comes back at all has landed where its
     record says. The restore must not say it rebuilt the slide from its shapes — on a LibreOffice
     that keeps the alt text, a lost record would otherwise come back as a slide that looks right
@@ -738,6 +821,134 @@ def test_mutation_a_resaved_deck_that_lost_its_record_is_caught_as_its_version_s
         _check_restore(stripped, carried.written, carried.session, carried.page)
 
 
+# ── a slide fed by two SCHEDULES, its driving slack set (LODESTAR 2.5, CONTRACT G24) ─────────────
+
+_TP4 = _REPO_ROOT / "tests" / "fixtures" / "test_projects"
+#: The driving-slack target: a task both files draw, whose name carries an ampersand.
+_TARGET = 17
+
+
+def _schedule_compare_session() -> LodestarState:
+    """The Compare page fed by two REAL schedules, TP4's v1 and v2, as the program feeds it — each
+    file read by stage A's reader and derived by stage B2's ``document`` (swimlane: the file's WBS,
+    the tasks its Active field marks, two extra fields), the pair's driving-slack state set as the
+    actions set it (B9): a target the slide draws, "Raised floor & containment", and BOTH switches
+    on. Then what the Excel sessions above set too: a logic link, the title, a date window, a data
+    date and the risk register."""
+    st = LodestarState()
+    mapping = sr.FieldMapping("std:WBS", "std:Active", ("std:Duration", "std:% Complete"))
+    docs = []
+    for name in ("TP4_DataCenter_v1.xml", "TP4_DataCenter_v2.xml"):
+        data = (_TP4 / name).read_bytes()
+        schedule = sr.read_mspdi(data, name)
+        docs.append(ls.document(schedule, mapping, source=name, digest=ls.digest(data)))
+    prior = ls.adopt(docs[0], None)
+    current = ls.adopt(docs[1], prior)
+    prior, current = ls.retarget(prior, current, _TARGET)
+    prior, current = ls.switch(prior, current, show=True, change=True)
+    st.onepager_prior, st.onepager_current = prior, current
+    keys = [key for key, _label, _row in linkable_rows(st)]
+    actions.edit_links(st, "compare", "add", keys[0], keys[1], "FS")
+    actions.set_compare_title(st, "Data center — v1 vs v2 “fit-out” <A&B>")
+    actions.set_compare_window(st, "2026-01-01", "2026-06-30", "set")
+    actions.set_today(st, "compare", "2026-03-16", "set")
+    risks = twin_xlsx(_SHEET_RISKS)
+    actions.load_risks(st, "compare", "Risks.xlsx", risks, max_bytes=MAX_UPLOAD_BYTES)
+    return st
+
+
+def _check_schedule_session(st: LodestarState) -> None:
+    """The session is what its docstring says — so a restore compared with it compares the slack
+    state, the extras and the left-out task, never defaults against defaults."""
+    fresh = _slide_of(LodestarState())
+    assert set(_differing(_slide_of(st), fresh)) == _SET_BY["compare"]
+    for doc in (st.onepager_prior, st.onepager_current):
+        assert doc is not None and doc.derived == "schedule"
+        assert doc.schedule is not None and doc.schedule_digest
+        assert doc.slack is not None
+        assert (doc.slack.target, doc.slack.show_slack, doc.slack.show_change) == (
+            _TARGET,
+            True,
+            True,
+        )
+        assert doc.slack.target_name == "Raised floor & containment"
+        assert any(it.slack_days is not None for it in doc.items)
+        assert len(doc.extra_fields) == 2 and doc.left_out == ((0, "lane"), (0, "project"))
+    assert len(st.onepager_compare_links) == 1
+
+
+def test_a_schedule_fed_compare_with_a_target_and_both_switches_survives_libreoffice(
+    soffice: str, tmp_path: Path
+) -> None:
+    """CONTRACT G24's witness: a Compare slide fed by two schedules, its driving-slack target set
+    and both switches on, exported by the program, re-saved by Impress AS A DECK and dropped on the
+    program's own restore comes back as the session that was exported — every attribute of the
+    slide (:func:`_slide_of`), the schedule documents field for field but the two no record
+    carries (the schedule itself and its digest) — and says nothing of rebuilding it from its
+    shapes. The record (format 4: the per-row values, the fields' keys and labels, the left-out
+    task, the pair's state) came through byte for byte, and the alt text — which now carries each
+    task's shape and percent (G27) — did what this LibreOffice was measured doing to an Excel
+    list's (:func:`_check_alt_text`).
+
+    Seen red: under a restore that loses the change switch (the twin below, on every CI leg); and
+    under a record writer that drops the pair's state (the stage's notes)."""
+    st = _schedule_compare_session()
+    _check_schedule_session(st)
+    written = _exported(st, "compare")
+    resaved = _resaved(soffice, written, tmp_path)
+    _check_restore(resaved, written, st, "compare")
+    record = payload_bytes(build_payload(st, "compare", program=NAME, today=st.onepager_today))
+    assert read_pptx(written).payload == record, "the deck as written lacks the record"
+    assert read_pptx(resaved).payload == record, "the record came back changed"
+    assert b'"derived":"schedule"' in record and b'"target":17' in record
+    _check_alt_text(read_pptx(resaved), read_pptx(written), _lo_version(soffice))
+
+
+def test_mutation_a_schedule_slide_restored_without_its_driving_slack_state_is_caught() -> None:
+    """MUTATION, no LibreOffice needed: the restore check holds a schedule's slide to the session
+    it was exported from. The deck itself passes; a program whose restore forgets the change
+    switch (the pair's state, G23) fails it by name, the two documents named; and the comparison
+    blanks only what no record carries — a document that lost a left-out task is seen."""
+    st = _schedule_compare_session()
+    written = _exported(st, "compare")
+    _check_restore(written, written, st, "compare")
+    back, said = _restored(written, "timeline")
+    assert not isinstance(said, str), said
+    for slot in ("onepager_prior", "onepager_current"):
+        live, again = getattr(st, slot), getattr(back, slot)
+        assert live != again  # the digest: a record never carries it
+        # DD (R-88 L1): this session TYPES its data date, so no status date is recorded either.
+        # RE-PINNED BY NAME (DD-v3 §8 P4, ruled R-180 Q5b); the old line was:
+        #     assert dataclasses.replace(live, schedule=None, schedule_digest="") == again
+        assert st.onepager_today is not None and live.status_date is not None
+        assert again.status_date is None
+        assert (
+            dataclasses.replace(live, schedule=None, schedule_digest="", status_date=None) == again
+        )
+    doc = back.onepager_current
+    assert doc is not None
+    back.onepager_current = dataclasses.replace(doc, left_out=doc.left_out[1:])
+    assert _differing(_slide_of(back), _slide_of(st)) == ["onepager_current"]
+    real = actions.restore_payload
+
+    def forgetful(session: LodestarState, payload: dict[str, object], **more: object) -> Restored:
+        got: Restored = real(session, payload, **more)
+        for name in ("onepager_prior", "onepager_current"):
+            kept = getattr(session, name)
+            slack = dataclasses.replace(kept.slack, show_change=False)
+            setattr(session, name, dataclasses.replace(kept, slack=slack))
+        return got
+
+    with pytest.MonkeyPatch.context() as broken:
+        broken.setattr(actions, "restore_payload", forgetful)
+        with pytest.raises(
+            AssertionError,
+            match=r"AS WRITTEN does not restore .*\['onepager_prior', 'onepager_current'\]",
+        ):
+            _check_restore(written, written, st, "compare")
+    _check_restore(written, written, st, "compare")  # the program is whole again
+
+
 # ── the same checks, broken on purpose with no LibreOffice in sight (every CI leg runs these) ──
 
 _RECORD_PART = re.compile(r"^customXml/item\d*\.xml$")
@@ -813,8 +1024,9 @@ def test_the_sessions_exported_here_exercise_every_attribute_a_restore_writes() 
     fields = {f.name for f in dataclasses.fields(LodestarState)}
     assert fields >= _NOT_THE_SLIDE, sorted(_NOT_THE_SLIDE - fields)
     fresh = _slide_of(LodestarState())
-    unexercised = set(fresh) - (_SET_BY["timeline"] | _SET_BY["compare"])
+    unexercised = set(fresh) - (_SET_BY["timeline"] | _SET_BY["compare"]) - set(_ELSEWHERE)
     assert not unexercised, f"no session here sets {sorted(unexercised)}"
+    assert set(_ELSEWHERE) <= set(fresh), sorted(set(_ELSEWHERE) - set(fresh))
     for page, build in _SESSIONS.items():
         st = build()
         assert set(_differing(_slide_of(st), fresh)) == _SET_BY[page], page
@@ -996,3 +1208,87 @@ def test_mutation_the_alt_text_pin_fails_when_either_record_does_what_its_versio
     # ... and a deck that carried no alt text to lose is no yardstick at all
     with pytest.raises(AssertionError, match="carries no alt text to judge"):
         _check_alt_text(all_gone, all_gone, dropper)
+
+
+# ── the % complete after a name written right to left (LODESTAR 2.10, R-A196-8) ───────────────
+
+#: In the PDF that LibreOffice makes of a deck: a white box, and right after it the text it is the
+#: highlight of, in the finished part's colour: the glyphs of one run, as hex codes.
+_NUM = r"[-\d.]+"
+_TAG = re.compile(
+    rf"\n1 1 1 rg\s+(?:{_NUM}\s+)+(?:re|[mlh][^A-Za-z]*(?:[lch]\s+[-\d.\s]*)*)\s*f\*?\s+"
+    rf"q 0\.10[12]\d* 0\.10[12]\d* 0\.10[12]\d* rg\s+BT\s+(.*?)\bET\b",
+    re.S,
+)
+
+
+def _tags_seen(pdf: bytes) -> list[str]:
+    """Each number's white box as LibreOffice draws it, by the pattern of its glyphs read from the
+    left (``A``: one that is there twice, the "3"): ``"AAB"`` is ``33%``, ``"BAA"`` is ``%33``,
+    ``"AA"`` and ``"B"`` its two halves; the legend's bare "%" is a ``"B"`` too."""
+    out = []
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S):
+        try:
+            ops = zlib.decompress(m[1]).decode("latin-1")
+        except zlib.error:
+            continue
+        for tag in _TAG.finditer(ops):
+            codes = re.findall("..", "".join(re.findall(r"<([0-9A-Fa-f]+)>", tag[1])))
+            out.append("".join("A" if codes.count(c) == 2 else "B" for c in codes))
+    return out
+
+
+def _right_to_left(soffice: str, tmp_path: Path) -> tuple[list[str], int, int]:
+    """The boxes on ``look_kit``'s slides of such names, then how many bars and slides there are.
+    The kits are imported here, never above: tests of theirs import THIS module."""
+    folder = str(Path(__file__).resolve().parents[1] / "lodestar")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import look_kit as lk
+    import timescale_kit
+
+    deck = timescale_kit.deck_of(lk.timeline(lk.RIGHT_TO_LEFT), "timeline")
+    src = tmp_path / "names.pptx"
+    src.write_bytes(painter.render_onepager_deck_pptx(deck, marking=_MARKING, source="names.xml"))
+    out = tmp_path / "out"
+    out.mkdir(exist_ok=True)
+    done = subprocess.run(
+        [
+            soffice,
+            f"-env:UserInstallation=file://{tmp_path}/profile",
+            "--headless",
+            "--convert-to",
+            "pdf",
+            "--outdir",
+            str(out),
+            str(src),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=_TIMEOUT,
+        check=False,
+    )
+    made = out / "names.pdf"
+    assert made.exists(), done.stderr
+    return _tags_seen(made.read_bytes()), 10 * len(lk.RIGHT_TO_LEFT), len(deck.pages)
+
+
+def test_the_number_after_a_name_written_right_to_left_is_one_white_box(
+    soffice: str, tmp_path: Path
+) -> None:
+    """Arabic, Hebrew, both mixed with Latin, an Arabic digit: inside a bar, beside it, before it at
+    the slide's edge, and wrapped. Red without the two marks: an Arabic name left the "33" in one
+    white box on its left and the "%" in another on its right."""
+    seen, bars, slides = _right_to_left(soffice, tmp_path)
+    assert bars == 70 and sorted(seen) == ["AAB"] * bars + ["B"] * slides
+
+
+def test_mutation_a_number_torn_by_its_name_is_named(
+    soffice: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the two marks; and the Latin name of the same deck is read as one box all the same,
+    so the instrument is not what is red."""
+    monkeypatch.setattr(painter, "number_set_apart", lambda line, name: list(line))
+    seen, _bars, slides = _right_to_left(soffice, tmp_path)
+    assert seen.count("AA") >= 10 and seen.count("B") >= slides + 10
+    assert seen.count("AAB") >= 10

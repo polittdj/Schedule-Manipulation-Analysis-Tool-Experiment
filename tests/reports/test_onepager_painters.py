@@ -413,10 +413,12 @@ def test_mutation_an_exporter_that_paints_the_label_on_the_shapes_row_is_named(
     assert _paras(el) == [wrapped.label] != list(wrapped.lines)
     assert _first_centre(el, 1, lay.label_pt) == _pt(wrapped.y)
     # RE-DERIVED 2026-12-01 (ADR-0545, the lead's finding): the layout set the first line one
-    # row PITCH under the shape (wrapped.y + lay.row_h, 50 pt here); now just under the ink of
-    # its row — 25.84 pt: half the 27.2-pt bar, 3 pt, the halo and rise of the 14-pt label. The
+    # row PITCH under the shape (wrapped.y + lay.row_h, 45 pt here, 50 until LODESTAR 2.9); now
+    # just under the ink of its row — 25.84 pt: half the 27.2-pt bar, 3 pt, the halo and rise of
+    # the 14-pt label. The
     # mutant still paints it on the SHAPE's row, 25.84 pt above where the layout says
-    assert wrapped.label_y == _pt(wrapped.y + 25.84) and lay.row_h > 50
+    # lead note: was ``> 50``: one task a row since LODESTAR 2.9, so the rows are lower
+    assert wrapped.label_y == _pt(wrapped.y + 25.84) and lay.row_h > 40
     got = _block(_stream(_pdf(lay)), f"Label: {wrapped.name}")
     assert len(got) == 1 and got[0][4], got  # ... and the PDF has to squeeze the one run
 
@@ -1052,8 +1054,10 @@ def test_mutation_an_exporter_that_centres_the_year_in_its_band_is_named(
     def old_rule(band: Any) -> tuple[float, float] | None:
         return (band.x0, band.x1 - band.x0) if band.x1 - band.x0 > 18 else None
 
+    # lead note: the PDF writer's own name was patched too until LODESTAR 2.10, when both exports
+    # came to paint the timeline by one function (``pptx.timeline_rows``): one patch reaches both
+    assert pdf_mod.timeline_rows is pp.timeline_rows
     monkeypatch.setattr(pp, "year_label_box", old_rule)
-    monkeypatch.setattr(pdf_mod, "year_label_box", old_rule)
     lay = _midyear(kind)
     (band,) = lay.years
     deck, pdf = _year_centres(lay)
@@ -1495,7 +1499,8 @@ def test_every_date_run_of_the_population_is_painted_once_where_the_layout_put_i
                 or (ends if anchor == "end" else px) != _pt(x, 0.002)
             ):
                 held.append(f"{kind}-{i}: the {which} date of {p.name!r}")
-    assert counted == {"timeline": 12_168, "compare": 12_148}[kind], counted
+    # lead note: 12,168 and 12,148 until LODESTAR 2.9 — a bar with no room for its dates has none
+    assert counted == {"timeline": 12_118, "compare": 11_932}[kind], counted
     assert held == [], f"{len(held)} slide(s) or run(s) not painted as placed, e.g. {held[:5]}"
 
 
@@ -1547,18 +1552,23 @@ def test_mutation_an_inside_run_set_as_an_outside_one_is_named(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """MUTATION: a run inside its bar set regular and haloed, as a run beside it is — the face
-    the layout did not reserve for it, and a white halo over the bar's own colour."""
+    the layout did not reserve for it, and a white halo over the bar's own colour. lead note: a
+    date is painted by ``text_runs`` since LODESTAR 2.10 (WAS ``text``): over a finished part its
+    letters have an ink of their own."""
 
     def outside(real: Any) -> Any:
-        def text(self: Any, *args: Any, **kw: Any) -> None:
+        def text_runs(
+            self: Any, x: float, y: float, w: float, h: float, runs: Any, pt: float, **kw: Any
+        ) -> None:
             if str(kw.get("name", "")).startswith(("Start date: ", "Finish date: ")):
-                kw.update(bold=False, glow=True)
-            real(self, *args, **kw)
+                kw.update(glow=True)
+                runs = [run._replace(bold=False) for run in runs]
+            real(self, x, y, w, h, runs, pt, **kw)
 
-        return text
+        return text_runs
 
-    monkeypatch.setattr(pp._Slide, "text", outside(pp._Slide.text))
-    monkeypatch.setattr(pdf_mod._Page, "text", outside(pdf_mod._Page.text))
+    monkeypatch.setattr(pp._Slide, "text_runs", outside(pp._Slide.text_runs))
+    monkeypatch.setattr(pdf_mod._Page, "text_runs", outside(pdf_mod._Page.text_runs))
     lay = _subject("compare", "long-lanes")
     inside = [(p.name, w) for p, w, _t, _x, _a, _w, i in _runs_of(lay) if i]
     assert len(inside) == 3
@@ -1570,33 +1580,49 @@ def test_mutation_an_inside_run_set_as_an_outside_one_is_named(
     assert all("date of" in line for line in said)
 
 
-#: Each subject's deck and PDF AS MAIN PAINTED THEM: sha256 (first 16 hex) of the files the
-#: PRISTINE checkout (main @ 78685917, LODESTAR 2.2.1 — before the dates at the bar) writes for
-#: the same population case with this module's ``MARKING`` and ``SOURCE``. An oracle this tree
-#: did not produce: the files were written by main's own code.
+#: Each subject's deck and PDF with the dates in the label (the switch off): sha256 (first 16
+#: hex). WHAT THEY WERE: the files the PRISTINE checkout (main @ 78685917, LODESTAR 2.2.1 — before
+#: the dates at the bar) wrote for the same population case with this module's ``MARKING`` and
+#: ``SOURCE`` — an oracle this tree did not produce. WHAT THEY ARE NOW: LODESTAR 2.6 RE-PINNED
+#: all eight to this tree's own bytes, so NONE is main's any more (the name ``_MAIN_BYTES`` is
+#: kept). What moved was proven BY CLASS, not by a fresh oracle: the 2.6 build-1 integrator's
+#: class diff (ADR-0577) dumped every PPTX/PDF/XLSX the pin modules write on origin/main eefc4d65
+#: and on the build-1 tree (2,695 pairs), and every changed byte is a CUI marking strip (6 -> 9
+#: pt, the bottom one 1 pt up — builder B), a CHANGE SUMMARY box's text (each task named once,
+#: start before finish — builder A, the operator's request of 2026-12-18), or an appended file
+#: column / start-first Change-log cell. The values each step replaced:
+#: main's (still written by origin/main 4dc85376 on 2026-12-19): compare operator
+#: ("e7978a06febcc5ac", "ddcfcdad2dc61d10"), long-lanes ("108ee7264e319f3b", "3812c4595a813828"),
+#: dense ("d77160f84be258c2", "271710b44bda8d55"); builder A's (the summary boxes alone — 0 of
+#: 648 seeded slides differ with ``summaries`` taken off): operator ("5437a935196c5de0",
+#: "46e5e7406d4a79ae"), long-lanes ("6ee0588207760aef", "05dc7d2468e25044"), dense
+#: ("5f142f9907adc03a", "2122d8964d832213"); "wrapped" and every Timeline subject were main's
+#: until the marking strips moved them.
 _MAIN_BYTES = {
-    ("compare", "operator"): ("e7978a06febcc5ac", "ddcfcdad2dc61d10"),
-    ("compare", "long-lanes"): ("108ee7264e319f3b", "3812c4595a813828"),
-    ("compare", "dense"): ("d77160f84be258c2", "271710b44bda8d55"),
-    ("compare", "wrapped"): ("46dbf73e211c5af1", "158f645ed7fcf6af"),
-    ("timeline", "operator"): ("a20618fe245f8979", "06b7954adfdb544c"),
-    ("timeline", "long-lanes"): ("1be4a7267506c6ef", "7c2bc643348c9163"),
-    ("timeline", "dense"): ("48d032efe5e8afe4", "323ac8c2c27a7a7d"),
-    ("timeline", "wrapped"): ("4df92f7c5b646a48", "e1496e1f51819c95"),
+    ("compare", "operator"): ("9fa33748f3d49c1b", "ba03ed7e93f2de9d"),
+    ("compare", "long-lanes"): ("6c5fad16b462597f", "67941f22b83dae9c"),
+    ("compare", "dense"): ("1a6a87d37d3cd912", "db94d41d5ca7b484"),
+    ("compare", "wrapped"): ("ce185fba743c7691", "65a83b7961213555"),
+    ("timeline", "operator"): ("f7e1edaf22a4078f", "4ecc7c74e090d704"),
+    ("timeline", "long-lanes"): ("fa13310a28eef1ed", "bf77e8fb91c78088"),
+    ("timeline", "dense"): ("e32adebb9b3cd80f", "86eb7eccd61a5798"),
+    ("timeline", "wrapped"): ("d2f5c8f55dbec819", "d8ec5044bc549f27"),
 }
 
 
+@pytest.mark.usefixtures("tints_of_2_7", "as_2_8_1")
 @pytest.mark.parametrize("subject", list(SUBJECTS))
 @pytest.mark.parametrize("kind", ["compare", "timeline"])
 def test_with_the_dates_in_the_label_both_exports_are_mains_bytes(
     kind: str, subject: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE SWITCH OFF (``onepager.DATE_RUNS = False``): the layout writes both dates into the
-    label, as 2.2 did, and both exporters write MAIN's bytes — byte for byte. (Proven for the
-    whole seeded population — 648 slides, each as a deck, a deck with its record, a PDF and a
-    PDF with its payload — against the pristine checkout in the build's notes; these sixteen
-    files are its pins.) With the dates at the bar, every one of them differs: the pin can
-    fail."""
+    label, as 2.2 did, and both exporters write the pinned bytes — byte for byte. (Proven MAIN's
+    for the whole seeded population — 648 slides, each as a deck, a deck with its record, a PDF
+    and a PDF with its payload — against the pristine checkout in the build's notes; these
+    sixteen files were its pins. LODESTAR 2.6 re-pinned them to this tree's bytes, what moved
+    proven by class: see :data:`_MAIN_BYTES`.) With the dates at the bar, every one of them
+    differs: the pin can fail."""
     import hashlib
 
     cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()
@@ -1679,12 +1705,13 @@ def test_a_name_inside_its_bar_is_set_in_the_bars_inside_ink(
     item's NAME set inside its bar too, as the browser painters set it (``--bar-ink``): with
     the dates at the bar G19's ink (black on the amber, the orange and the teal, white on the
     other hues); with the switch off, white on every hue, as main set it (2.2's 3.25:1 on the
-    amber). Each case holds an inside name on the amber hue — one the rule moves — on its
-    long-swimlane slide."""
+    amber). Each case holds an inside name on the amber hue — one the rule moves: the Timeline's
+    long-swimlane slide, and compare-008 (lead note: compare-002, the long-swimlane one, holds none
+    on that hue since LODESTAR 2.9)."""
     at_the_bar = switch == "dates-at-the-bar"
     monkeypatch.setattr(op, "DATE_RUNS", at_the_bar)
     cases = pop.compare_cases() if kind == "compare" else pop.timeline_cases()
-    lay = pop.build(cases[SUBJECTS["long-lanes"][0 if kind == "compare" else 1]])[0]
+    lay = pop.build(cases[8 if kind == "compare" else SUBJECTS["long-lanes"][1]])[0]
     names = Counter(p.name for p in lay.items)
     inside = [p for p in lay.items if p.inside and names[p.name] == 1 and not p.lines]
     assert "B8860B" in {_hue(lay, p) for p in inside}

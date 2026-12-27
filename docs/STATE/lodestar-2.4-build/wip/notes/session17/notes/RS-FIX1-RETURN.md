@@ -1,0 +1,2 @@
+RS-FIX1 DONE. Tests only, tests/lodestar/test_lodestar_restored_shading.py (+9 tests, 57 total pass; ruff/format clean). No src edit; no existing assert changed. No REBUILD.
+V6 red by name on test_each_page_says_it_only_for_the_document_it_draws; V7 red on test_a_setting_made_after_a_restore_keeps_the_sentence[timeline-window]/[timeline-window-empty]; V11 red on [timeline-data-date]/[compare-data-date]. Mutants re-created from description in scratch copy. Notes: notes/RS-FIX1.md.

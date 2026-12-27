@@ -1,0 +1,749 @@
+{
+ "id": "SPL-V2",
+ "role": "second verifier (Fable), lane SPL (C', LAW 2)",
+ "finished": "2026-12-11T09:44Z",
+ "status": "FAIL",
+ "tree": {
+  "checkout": "build/wt/SPL (detached e0a0c215; staged + unstaged lane work verified as the WORKING TREE)",
+  "git_diff_HEAD_sha256": "126b88547231ac5025079a6a5ee9617421f695b7031fcc4e3667bcecc9e3e350",
+  "files_changed": []
+ },
+ "how_to_rerun": "every script is under build/scratch/SPL-V2/ and takes that folder as argv[1]; run from T with PYTHONDONTWRITEBYTECODE=1 python -B; Java: java -Djava.io.tmpdir=<S2>/jtmp -cp 'tools/mpxj/lib/*' <S2>/P2.java <files>; population cache: pop.py (xml/index.json)",
+ "entries": [
+  {
+   "n": 1,
+   "what": "table regenerated from the 29 tracked .mpp, compared by my own script",
+   "script": "scratch/SPL-V2/cmp_table.py",
+   "line": "files 25 MPXJ_W 12 NO_SPLIT 13 tasks listed 300 literals compared 880 DIFFS 0",
+   "verdict": "HOLD"
+  },
+  {
+   "n": 1,
+   "what": "generator's independence (R-99 iv): javap + getWork(date) against the sum of getHours(date) ranges",
+   "script": "scratch/SPL-V2/P2.java, mine_mpxj.py",
+   "line": "getWork(date) vs the sum of getHours(date) ranges: days compared 12069 differ 0",
+   "verdict": "HOLD"
+  },
+  {
+   "n": 1,
+   "what": "third reading, .mpp side: L1's words by me on MPXJ raw splits + getHours",
+   "script": "scratch/SPL-V2/mine_mpxj.py",
+   "line": "files 29 tasks with raw splits listed 12696 | gaps judged 4609 | stops 773 {'mid': 768, 'boundary': 5} | split by my reading 500 | DISAGREEMENTS with the generator 0",
+   "teeth": "mine_mpxj_old_rule.py: DISAGREEMENTS with the generator 5 (R-99's five)",
+   "verdict": "HOLD"
+  },
+  {
+   "n": 1,
+   "what": "third reading, XML side, every task of 72 committed schedules",
+   "script": "scratch/SPL-V2/mine_xml.py, three_way.py",
+   "line": "{'files': 72, 'tasks': 28173, 'with_blocks': 19681, 'split_mine': 695, 'split_reader': 695, 'wh_mine': 10, 'wh_reader': 10, 'dis': 0, 'mpxj_dis': 0, 'mpxj_cmp': 17392}",
+   "teeth": "three_way_old.py (dates-only rule): split_mine 683, dis 12, mpxj_dis 5",
+   "verdict": "HOLD"
+  },
+  {
+   "n": 2,
+   "what": "68 hand-built edges, expectation written first",
+   "script": "scratch/SPL-V2/hb.py, edges.py -> out/edges.out",
+   "line": "cases 68 reader != my expectation: 6 (R01-R03 the named limit; W01-W03 withheld by R-109)",
+   "verdict": "HOLD"
+  },
+  {
+   "n": 3,
+   "what": "R-102 (a) built: boundary and strictly-between",
+   "script": "scratch/SPL-V2/edges.py R01-R03",
+   "line": "reader STOP | mine NO | MPXJ NO on all three",
+   "verdict": "HOLD (one direction)"
+  },
+  {
+   "n": 3,
+   "what": "R-102 (b) hunt: differential fuzz, the reader against MPXJ, 44 seeds, 13,150 files, 105,200 pauses",
+   "script": "scratch/SPL-V2/fuzz.py -> out/fuzz_5_44.log",
+   "line": "seeds 5-44: agree-stop 32114, agree-no 26469, withheld 36884, OVER 517, HIDDEN 16, reader-raised 0; every HIDDEN is 'overlap'",
+   "verdict": "FAIL -> F2"
+  },
+  {
+   "n": 3,
+   "what": "R-102 (c): committed verdicts where the reader and MPXJ differ; the reader's calendar record against MPXJ date by date",
+   "script": "scratch/SPL-V2/CalDump.java, cal_diff.py",
+   "line": "files 29 calendars 54 (not allowed 0) | dates compared 91585 | reader's hours unread 0 | DIFFER 0",
+   "verdict": "HOLD (0)"
+  },
+  {
+   "n": 3,
+   "what": "withheld per file before / after; did the new reason swallow judged bars",
+   "script": "scratch/SPL-V2/dump.py, popdiff.py",
+   "line": "withheld tasks: staged 10 head 10 | split tasks: staged 695 head 695 | judged before, withheld now: [] ; before R-99 re-created in my implementation: split 683, withheld 10",
+   "verdict": "HOLD (HOURS_UNREAD 0 on 72 files)"
+  },
+  {
+   "n": 4,
+   "what": "lead / trail days under a complete bar's shading; INSIDE days",
+   "script": "scratch/SPL-V2/shade_cross.py",
+   "line": "{'shaded': 8688, 'shaded_with_blocks': 8283, 'INSIDE': 0, 'LEAD': 110, 'TRAIL': 88, 'unshaded_stopped': 265, 'unshaded_withheld': 9}",
+   "verdict": "INSIDE 0 HOLDS; lead / trail = N1"
+  },
+  {
+   "n": 5,
+   "what": "guard 3: whole output base vs head, 72 files, every field",
+   "script": "scratch/SPL-V2/dump.py, popdiff.py",
+   "line": "files 72 tasks compared 28173 | refused base 0 head 0 | files with the one new note 9 | OTHER differences 0 ; schedules with no split and no withheld task: 47, read exactly as the base reads them: 47",
+   "verdict": "HOLD"
+  },
+  {
+   "n": 5,
+   "what": "guard 4: C' by hand on 12 split files, ten witnesses printed",
+   "script": "scratch/SPL-V2/hand_c.py -> out/hand_c.out",
+   "line": "{'files': 12, 'tasks': 11626, 'unshaded_hand': 124, 'unshaded_code': 124, 'mismatch': 0}",
+   "verdict": "HOLD"
+  },
+  {
+   "n": 5,
+   "what": "guards 4-6 on the built archive under CPython 3.10 (twin, Hard_File_updated2 + UID 187, Compare, print, look, restore x3)",
+   "script": "scratch/SPL-V2/drive.py, shot.py, marks.py -> out/drive_*.out, work/shot/*.png",
+   "line": "named by the PAGE: [5540, 5541, 5543, 6997] EQUAL True | Done part shapes == the hand-shaded drawn items' names: True ; hard: [187, 210] EQUAL True ; notice words found: [] in every export and the print ; RESTORE \u2026 slide1.xml identical: True",
+   "verdict": "HOLD"
+  },
+  {
+   "n": 5,
+   "what": "unstopped schedule's exports base archive vs head archive",
+   "script": "scratch/SPL-V2/ident.py",
+   "line": "Project5.mpp \u2026 pptx / pdf / xlsx whole-file identical True (and Project5_FX04)",
+   "verdict": "HOLD (two files)"
+  },
+  {
+   "n": 6,
+   "what": "hostile and large, LAW 1 marks, timing",
+   "script": "scratch/SPL-V2/hostile.py, marks.py, timing.py",
+   "line": "20 cases no raise; raw <b> inside the notice: False; base 1.269 / 1.270 s, head 1.214 / 1.325 s",
+   "verdict": "HOLD but F1"
+  },
+  {
+   "n": 7,
+   "what": "31 mutants in a copy",
+   "script": "scratch/SPL-V2/mut.py -> out/mut.jsonl",
+   "line": "27 RED by name (T1, T2, T3 among them), 4 SURVIVE (M6, M13, M23, M33)",
+   "verdict": "FAIL -> T-A..T-D"
+  },
+  {
+   "n": 8,
+   "what": "TX1-TX3 gone; moved asserts not loosened; R-95's counts kept",
+   "line": "6 numeric witnesses -> None + 6 new hand witnesses; census len(stopped) == 23; SSI_SPANS 5 -> 3",
+   "verdict": "HOLD; TX-A, TX-B new"
+  },
+  {
+   "n": 9,
+   "what": "gate",
+   "line": "205 / 396 / 22 / 28 / 109 / 167 / 30 passed; ruff, format, mypy (195), bandit clean; pyz 2 failed 34 passed (lockstep)",
+   "verdict": "clean; REBUILD NEEDED"
+  }
+ ],
+ "findings": [
+  {
+   "id": "F1",
+   "cls": "PRODUCT",
+   "title": "read_mspdi RAISES OverflowError (the upload door answers HTTP 500) on a calendar exception dated at the end of year 9999 \u2014 a DayType-0 twin beside it, or a 'last weekday' recurrence \u2014 even when the task has ONE run of work; the base reads the same bytes",
+   "where": "schedule_read.py _dated_days_agree (last + dt.timedelta(days=1)); _recurrence_falls_on (day + dt.timedelta(days=7))",
+   "reproducer": "scratch/SPL-V2/overflow.py <S2> head|base ; overflow_route.py ; last.py",
+   "printed": [
+    "head \u2026 ONE RUN  O1 \u2026 -> RAISED OverflowError: date value out of range",
+    "base \u2026 ONE RUN  O1 \u2026 -> read: segments 0",
+    "intake.take RAISED OverflowError date value out of range",
+    "F1 through the built archive (3.10): POST /onepager/upload -> 500 | body: LODESTAR hit an unexpected error."
+   ],
+   "reach": "hand-written / other-tool MSPDI only: MS Project's last date is 2149-12-31; no schedule content leaks"
+  },
+  {
+   "id": "F2",
+   "cls": "PRODUCT",
+   "title": "HIDDEN STOP (LAW 2, an R-102 (b) survivor): two exceptions of one calendar that give the same date \u2014 a non-working range, then a working day inside it \u2014 are read differently by MPXJ (the range's other days WORK there) and by the reader (they stay off): the reader returns one run, withholds nothing, and the bar is shaded across a day MPXJ's calendar works with no work recorded",
+   "where": "the allowlist judges each exception alone (_read_exception); nothing judges two exceptions on one date except two WORKING ones that disagree (_DayHours._add)",
+   "reproducer": "scratch/SPL-V2/overlap.py -> out/overlap.out ; fuzz.py <S2> 2 300 (s2_069 tasks 4, 5) ; last.py",
+   "printed": [
+    "V1 off Wed-Fri THEN work Wed (file order); pause Wed 17:00 -> Fri 08:00 (Thu) / reader: NO (one run: the bar is shaded across the pause) / MPXJ: STOP hours 2025-03-05=08:00-12:00|w=240.0 2025-03-06=08:00-12:00,13:00-17:00|w=480.0 2025-03-07=08:00-12:00,13:00-17:00|w=480.0",
+    "F2 overlapping exceptions (F2): segments 0 withheld '' unshaded_why '' _done_part 0.727273 (shading reaches 2025-03-11)"
+   ],
+   "reach": "no committed verdict (cal_diff DIFFER 0 on 91,585 dates); committed calendars DO hold same-date exception pairs (census_overlap2.py: 79 calendars, 1,401 paused tasks judged on them) so a blunt 'no two exceptions on one date' condition must be COSTED by census before it is built; what MS Project itself does is UNVERIFIED and MPXJ's answer is order-dependent (V2 reversed order: no difference)"
+  },
+  {
+   "id": "T-A",
+   "cls": "TEETH",
+   "title": "LAW 2 numbers guard: mutant M6 (`partial = []`: the day a pause BEGINS on is never judged by its hours) survives all five reader files \u2014 a pause Wed 08:00 -> Thu 08:00 turns from a stop into one run",
+   "reproducer": "scratch/SPL-V2/mut.py <S2> M6 ; demo_surv.py",
+   "printed": "M6 pause Wed 08:00 -> Thu 08:00 \u2026 unmutated: segments ['03-03 08:00/03-05 08:00', '03-06 08:00/03-14 17:00'] withheld '' / mutant: segments [] withheld ''"
+  },
+  {
+   "id": "T-B",
+   "cls": "TEETH",
+   "title": "the overflow guard of a block's Value (`except ArithmeticError`) is held by no test: M13 survives",
+   "reproducer": "scratch/SPL-V2/mut.py <S2> M13 ; demo_surv.py",
+   "printed": "M13 \u2026 unmutated: segments [] withheld 'a block of its recorded work cannot be read' / mutant: RAISED Overflow"
+  },
+  {
+   "id": "T-C",
+   "cls": "TEETH",
+   "title": "the 'no date is stepped past' guard is held by no test: M23 survives",
+   "reproducer": "scratch/SPL-V2/mut.py <S2> M23 ; demo_surv.py",
+   "printed": "M23 a pause 08:00 -> 17:00 of 9999-12-31 \u2026 unmutated: segments [] withheld '' / mutant: RAISED OverflowError: date value out of range"
+  },
+  {
+   "id": "T-D",
+   "cls": "TEETH",
+   "title": "the withhold for two WORKING exceptions that disagree on one date is held by no test: M33 survives",
+   "reproducer": "scratch/SPL-V2/mut.py <S2> M33 ; demo33.py",
+   "printed": "long THEN short \u2026 unmutated: withheld 'its recorded work pauses, and its calendar cannot be read in full' | mutant: segments 2"
+  },
+  {
+   "id": "TX-A",
+   "cls": "TEXT",
+   "title": "schedule_read.py module docstring, 'The rule' paragraph: 'on the calendar this module builds' and 'read from the same calendar's XML (_DayHours \u2026)' are the pre-R-117 wording; both now come from the calendar's RECORD (as _DayHours' own docstring says)"
+  },
+  {
+   "id": "TX-B",
+   "cls": "TEXT",
+   "title": "made false by F1 / F2 until they are fixed: 'reading them refuses NOTHING' (module docstring) and 'what [MPXJ] reads for working time, this module reads the same way, or the shape is not allowed' (the allowlist's comment)"
+  },
+  {
+   "id": "N1",
+   "cls": "NOTE",
+   "title": "complete bars are shaded whole over working days no worked block touches before the first block or after the last: 151 bar-instances, 23 Unique IDs, all complete, max lead 5 / trail 47 working days (5770: one block 09-14..09-26, Finish = ActualFinish = Stop 12-01); INSIDE days: 0. L1 calls only a hole BETWEEN worked blocks a stop; R-80's sentence taken literally does not hold for them \u2014 a named limit for the lead to rule and the ADR / README to say",
+   "reproducer": "scratch/SPL-V2/shade_cross.py"
+  },
+  {
+   "id": "N2",
+   "cls": "NOTE",
+   "title": "MS-Project-style day blocks (08:00 -> next day 08:00): the last block ends 15 h past the task's Finish -> WITHHELD 'outside' -> a complete bar unshaded and the page says its records 'could not be read'; no tracked MSPDI has that shape; what MS Project's Save-as-XML writes is UNVERIFIED (P10)",
+   "reproducer": "scratch/SPL-V2/last.py"
+  },
+  {
+   "id": "N3",
+   "cls": "NOTE",
+   "title": "L1's 'the task's own calendar' never consults a booking's RESOURCE calendar: committed Hard_File_updated4 24 hour calendar.mpp, tasks 95, 187, 401 \u2014 six weekend pauses (Fri 23:00 -> Mon 06:00) hold a whole working day on the booking's 24-hour calendar and none on the task's, and are merged",
+   "reproducer": "scratch/SPL-V2/P3.java ; edges.py F01 / F02",
+   "printed": "gaps 4609 merged on the task calendar 3836 | of those, a whole working day on a booking's calendar 6"
+  },
+  {
+   "id": "N4",
+   "cls": "NOTE",
+   "title": "stamp forms MPXJ reads differently, each in the safe direction or under a second: no seconds / date only (MPXJ drops the block, the reader reads it); a fraction of a second (the reader keeps it, MPXJ cuts it)",
+   "reproducer": "scratch/SPL-V2/edges.py G03-G05"
+  },
+  {
+   "id": "N5",
+   "cls": "NOTE",
+   "title": "an overlap where the reader WORKS a day MPXJ takes off (2 of 75 classified over-finds) is the safe direction of F2's class; the other 73 are R-102's unread non-working recurrence",
+   "reproducer": "scratch/SPL-V2/fuzz.py"
+  }
+ ],
+ "mutants": [
+  {
+   "id": "M1",
+   "what": "M1 boundary: the pause must begin BEFORE (not at) the day's first working minute",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "if end - opened <= first and last <= start - opened:",
+   "with": "if end - opened < first and last <= start - opened:",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_reader_splits_each_committed_mpp_exactly_as_the_table_does[00_REFERENCE_INTAKE/mpp/Hard_File_updated.mpp]",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M2",
+   "what": "M2 boundary: the pause must end AFTER (not at) the day's last working minute",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "if end - opened <= first and last <= start - opened:",
+   "with": "if end - opened <= first and last < start - opened:",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_reader_splits_each_committed_mpp_exactly_as_the_table_does[00_REFERENCE_INTAKE/mpp/Hard_File_updated.mpp]",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M3",
+   "what": "M3 the day's FIRST working minute taken from its last shift",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "first = dt.timedelta(minutes=spans[0][0])  # the day's first and last working minutes",
+   "with": "first = dt.timedelta(minutes=spans[-1][0])",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_reader_splits_the_twins_committed_xml_exactly_as_the_table_does",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M4",
+   "what": "M4 the day's LAST working minute taken from its first shift",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "last = dt.timedelta(minutes=max(to for _from, to in spans))",
+   "with": "last = dt.timedelta(minutes=spans[0][1])",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_reader_splits_each_committed_mpp_exactly_as_the_table_does[00_REFERENCE_INTAKE/mpp/Hard_File.mpp]",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M5",
+   "what": "M5 a pause that begins at midnight does not count that day whole",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "before_whole = end.date() - dt.timedelta(days=1) if end.time() == midnight else end.date()",
+   "with": "before_whole = end.date()",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_a_pause_on_a_calendar_the_reader_cannot_read_faithfully_withholds_the_task[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M6",
+   "what": "M6 the day the pause BEGINS on is never judged by its hours",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "partial = [end.date()] if end.time() != midnight else []",
+   "with": "partial = []",
+   "verdict": "SURVIVED",
+   "red_by": null,
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M7",
+   "what": "M7 the day the pause ENDS on is never judged by its hours",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "if start.time() != midnight and start.date() not in partial:",
+   "with": "if False and start.date() not in partial:",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_reader_splits_each_committed_mpp_exactly_as_the_table_does[00_REFERENCE_INTAKE/mpp/Hard_File_updated2.mpp]",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M8",
+   "what": "M8 hours that cannot be read are taken for a day off (a guess)",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "        if spans is None:\n            unread = True\n            continue\n",
+   "with": "        if spans is None:\n            continue\n",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_a_pause_beside_a_day_whose_hours_are_not_read_withholds_the_task[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M9",
+   "what": "M9 a pause not judged (None) is taken for no stop",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "            if stop is None:\n                return (), SEGMENTS_HOURS_UNREAD\n",
+   "with": "            if stop is None:\n                stop = False\n",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_a_pause_beside_a_day_whose_hours_are_not_read_withholds_the_task[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M10",
+   "what": "M10 R-109: an unread WORKING recurrence over a day covered whole is not looked at",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "    if (start.date() - before_whole).days > 1 and any(\n        first < start.date() and before_whole < last for first, last in hours.unread\n    ):\n        return None\n    return False",
+   "with": "    return False",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_unread_time_a_calendar_adds_on_any_date_of_a_pause_withholds_the_task[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M11",
+   "what": "M11 _DayHours.on answers a day inside an unread working recurrence",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "if not self.known or any(first <= day <= last for first, last in self.unread):",
+   "with": "if not self.known:",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_a_pause_beside_a_day_whose_hours_are_not_read_withholds_the_task[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M12",
+   "what": "M12 a pause on a calendar of a shape not allowed is judged all the same",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "            if start > end and not allowed:  # a pause, on a calendar of a shape not allowed\n                return (), SEGMENTS_HOURS_UNREAD\n",
+   "with": "",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_a_pause_on_a_calendar_the_reader_cannot_read_faithfully_withholds_the_task[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M13",
+   "what": "M13 the Value overflow guard removed",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "        try:\n            minutes = _exact_span(_text(block, \"Value\"))\n        except ArithmeticError:  # more digits than a span of time can mean\n            minutes = None\n",
+   "with": "        minutes = _exact_span(_text(block, \"Value\"))\n",
+   "verdict": "SURVIVED",
+   "red_by": null,
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M14",
+   "what": "M14 the days strictly between counted one too many",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "    total = (before - after).days - 1  # the days strictly between",
+   "with": "    total = (before - after).days  # MUTANT",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_reader_splits_the_twins_committed_xml_exactly_as_the_table_does",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M15",
+   "what": "M15 a calendar that is not in the file is taken as known (MF15)",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "        self.known = read is not None\n",
+   "with": "        self.known = True\n",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_a_pause_beside_a_day_whose_hours_are_not_read_withholds_the_task[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M16",
+   "what": "M16 C': a stop AT the done point unshades too (<=)",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "replace_exactly_once": "any(end.date() < done for _start, end in task.segments[:-1])",
+   "with": "any(end.date() <= done for _start, end in task.segments[:-1])",
+   "verdict": "RED",
+   "red_by": "tests/lodestar/test_lodestar_stopped_tasks.py::test_a_bar_whose_work_stops_before_its_drawn_done_point_is_not_shaded",
+   "files_run_in_order": [
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py",
+    "tests/reports/test_onepager_progress_exports.py",
+    "tests/reports/test_onepager_deck_exports.py"
+   ]
+  },
+  {
+   "id": "M17",
+   "what": "M17 C': only when EVERY earlier segment ends before the done point",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "replace_exactly_once": "if done is not None and any(end.date() < done for _start, end in task.segments[:-1]):",
+   "with": "if done is not None and task.segments[:-1] and all(end.date() < done for _start, end in task.segments[:-1]):",
+   "verdict": "RED",
+   "red_by": "tests/lodestar/test_lodestar_stopped_tasks.py::test_a_reference_schedules_unshaded_bars_are_the_tables[twin]",
+   "files_run_in_order": [
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py",
+    "tests/reports/test_onepager_progress_exports.py",
+    "tests/reports/test_onepager_deck_exports.py"
+   ]
+  },
+  {
+   "id": "M18",
+   "what": "M18 C': a withheld task keeps its shading",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "replace_exactly_once": "    if task.segments_withheld:\n        return task.segments_withheld\n",
+   "with": "",
+   "verdict": "RED",
+   "red_by": "tests/lodestar/test_lodestar_stopped_tasks.py::test_a_bar_whose_work_stops_before_its_drawn_done_point_is_not_shaded",
+   "files_run_in_order": [
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py",
+    "tests/reports/test_onepager_progress_exports.py",
+    "tests/reports/test_onepager_deck_exports.py"
+   ]
+  },
+  {
+   "id": "M19",
+   "what": "M19 C': a complete task keeps its shading",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "replace_exactly_once": "    shading = _shading(task)\n    if shading is None:\n        return \"\"\n    if task.segments_withheld:",
+   "with": "    shading = _shading(task)\n    if shading is None or (task.percent or 0) >= 100:\n        return \"\"\n    if task.segments_withheld:",
+   "verdict": "RED",
+   "red_by": "tests/lodestar/test_lodestar_stopped_tasks.py::test_a_bar_whose_work_stops_before_its_drawn_done_point_is_not_shaded",
+   "files_run_in_order": [
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py",
+    "tests/reports/test_onepager_progress_exports.py",
+    "tests/reports/test_onepager_deck_exports.py"
+   ]
+  },
+  {
+   "id": "M20",
+   "what": "M20 Compare's notice reads the PRIOR schedule",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "replace_exactly_once": "doc = st.onepager_current if model.page == \"compare\" else st.onepager",
+   "with": "doc = st.onepager_prior if model.page == \"compare\" else st.onepager",
+   "verdict": "RED",
+   "red_by": "tests/lodestar/test_lodestar_stopped_tasks.py::test_compare_names_the_current_schedule_s_bars_only[current]",
+   "files_run_in_order": [
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py",
+    "tests/reports/test_onepager_progress_exports.py",
+    "tests/reports/test_onepager_deck_exports.py"
+   ]
+  },
+  {
+   "id": "M21",
+   "what": "M21 the notice names an item that is not drawn",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "replace_exactly_once": "task = tasks.get(it.uid) if it.key in drawn else None",
+   "with": "task = tasks.get(it.uid)",
+   "verdict": "RED",
+   "red_by": "tests/lodestar/test_lodestar_stopped_tasks.py::test_a_bar_a_date_window_leaves_off_the_slide_is_neither_named_nor_counted",
+   "files_run_in_order": [
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py",
+    "tests/reports/test_onepager_progress_exports.py",
+    "tests/reports/test_onepager_deck_exports.py"
+   ]
+  },
+  {
+   "id": "T1",
+   "what": "T1 (V1-MB) a joined block replaces the open segment's end (no max)",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "segments[-1] = (opened, max(end, finish))",
+   "with": "segments[-1] = (opened, finish)",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_stoppage_rule_on_a_hand_written_schedule[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "T2",
+   "what": "T2 (V1-MV re-created on the R-117 code) a named calendar the file does not hold is not sent to the project's",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "    own = named if named in calendars.elements else None\n",
+   "with": "    own = named\n",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_a_judged_case_withholds_no_task[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "T3",
+   "what": "T3 (C2A-MY) a whole-length in-progress bar's done point is its START date",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "replace_exactly_once": "    if k >= days:\n        return 1.0, finish.date()\n",
+   "with": "    if k >= days:\n        return 1.0, start.date()\n",
+   "verdict": "RED",
+   "red_by": "tests/lodestar/test_lodestar_stopped_tasks.py::test_an_in_progress_bar_shaded_to_its_whole_length_is_judged_at_its_finish_date",
+   "files_run_in_order": [
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py",
+    "tests/reports/test_onepager_progress_exports.py",
+    "tests/reports/test_onepager_deck_exports.py"
+   ]
+  },
+  {
+   "id": "M22",
+   "what": "M22 R-99 generator-side twin in the reader: the dates strictly between are not looked at",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "    if _a_working_day_between(calendar, before_whole, start.date()):\n        return True\n",
+   "with": "",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_reader_splits_the_twins_committed_xml_exactly_as_the_table_does",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M23",
+   "what": "M23 the overflow guard: the first day covered whole is STEPPED to (end date + 1) again",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "    if _a_working_day_between(calendar, before_whole, start.date()):\n        return True\n",
+   "with": "    first_whole = before_whole + dt.timedelta(days=1)\n    if _a_working_day_between(calendar, first_whole - dt.timedelta(days=1), start.date()):\n        return True\n",
+   "verdict": "SURVIVED",
+   "red_by": null,
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M24",
+   "what": "M24 a block ending before it starts is not looked for",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "        if finish < start:\n            reversed_block = True\n",
+   "with": "",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_stoppage_rule_on_a_hand_written_schedule[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M25",
+   "what": "M25 the one-minute grace of 'outside' widened to a day",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "_SPAN_GRACE = dt.timedelta(minutes=1)",
+   "with": "_SPAN_GRACE = dt.timedelta(days=1)",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_read.py::test_a_withheld_task_is_named_by_its_reason_and_no_file_is_refused[work",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M30",
+   "what": "M30 a day that is not worked is judged by its weekday's hours all the same",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "        if not _is_worked(calendar, day):\n            return ()\n",
+   "with": "",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_an_unread_recurring_holiday_can_only_add_a_stop_never_hide_one[the",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M31",
+   "what": "M31 a working exception's OWN hours are not used (the week's are)",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "        if day in self.dated:\n            return self.dated[day]\n",
+   "with": "",
+   "verdict": "RED",
+   "red_by": "tests/reports/test_schedule_splits.py::test_the_stoppage_rule_on_a_hand_written_schedule[a",
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  },
+  {
+   "id": "M33",
+   "what": "M33 two working exceptions that disagree: the later wins (no None)",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "replace_exactly_once": "            if day in self.dated and self.dated[day] != spans:\n                self.dated[day] = None  # two working exceptions that disagree\n            else:\n                self.dated[day] = spans\n",
+   "with": "            self.dated[day] = spans\n",
+   "verdict": "SURVIVED",
+   "red_by": null,
+   "files_run_in_order": [
+    "tests/reports/test_schedule_splits.py",
+    "tests/reports/test_schedule_read.py",
+    "tests/lodestar/test_lodestar_stopped_tasks.py",
+    "tests/lodestar/test_lodestar_schedule.py",
+    "tests/reports/test_onepager_progress_layout.py"
+   ]
+  }
+ ],
+ "unverified": [
+  "the operator's own file (R-101)",
+  "MS Project's own screen for any bar but the four the screenshot literals cover",
+  "MS Project's reading of two overlapping exceptions (F2), of a complete bar's lead / trail (N1), of a booking's resource calendar (N3)",
+  "MS Project's Save-as-XML block shape (P10)",
+  "the notice in the three other views; any browser but Chromium",
+  "byte identity of unstopped exports beyond the two Project5 files (my flag injection was not accepted on TP4 / Jacked Up 1 / Project3)",
+  "the source of one refused www.google.com:443 connection reported during my first Java run"
+ ],
+ "lead_ruling_needed": [
+  "F2: is MPXJ's (order-dependent) reading of overlapping exceptions the oracle \u2014 then withhold where two exceptions give one date unalike, COSTED by census first (79 committed calendars / 1,401 paused tasks hold same-date pairs) \u2014 or a named limit?",
+  "F1: fix (a calendar date the arithmetic cannot step past = not allowed / withheld) or dismiss as unreachable from MS Project (last date 2149)?",
+  "N1 (complete bars' lead / trail) and N3 (resource calendars): named limits in the ADR / README, or rule otherwise"
+ ]
+}

@@ -1,0 +1,19 @@
+# P-revise notes (A175)
+- started; read P-truth, P-build, P-PLAN, briefs whole
+- r1 (LP2 alternatives vs H oracle): (i) name bare+lines marked -> lane_name_cut 1; (ii) name+chip marked -> no legend_lane_cut (only re-layout artifacts label_on_glyph/text_on_text/lane_line_outside_gutter); (ii-twin) chip bare -> legend_lane_cut 1
+- re-ran t7 t8 t9 b1: same lines as P-truth/P-build
+- alt text consumers of Lane.name: pptx.py:1452, :1703 only (rest are shape names)
+- t1 CENSUS (re-run): TL fits 302+4 chipnote, left_off 18; CMP fits 302+3 chipnote, left_off 19 -> 37/611 holds
+- b3: `cases 648 left_off 37 label<5.0 122 both 37 fit-at-5.0-and-nothing-off 526`
+- r2: all 7 chip-note fitting cases at label 3.4 -> they leave F2 under ruling 28 anyway; `F2 under ruling 28: 526 | twin at 3.4: 611` (TL 274, CMP 252)
+- b4: 18 over-full timeline cases state fewer lanes (re-run line); t3 `L2 Handoff lanes in view: 6 drawn lanes: 5`; t6 27/27; t5 U1 0 of 81; t2 L1 Handoff fits at 3.40 (so under ruling 28 it paginates: F3's real-file case falls)
+- t4 7 fitting cases with 'left off' words, pptx notes part, pdf /Count 2
+- size_notes: Dense/Extremely dense fire only when row_h < FLOORS[0][0] (7.0): deck floor (7.0,5.0) => none on deck path (READ 1952-1965)
+- PT-07 grep 0 / server 6; PB-05 test at test_lodestar_schedule_words.py:1562; PB-06 16 tests/web onepager files, 5 browser
+- PB-03 READ css 484-498 (fixed + overflow hidden) - not re-run (no browser in my task)
+- cached_layout: one entry per page name (PB-11 holds)
+- r3 real-file mappings: L1 Handoff 3.40 (paginates under 28), L1 Plng Pkg 46 @6.02, L1 Honeycutt 75 @5.00 (boundary), L1 CPF 71 @5.00, L2 CPF 70 @4.60 (paginates), L2 Handoff 17 off
+- b5 re-run: `compare prefix-stability: cases 60 checked 1484 differing 0; red twin lanes differing 237 of 276`
+- P-PLAN edited (ed_plan1..8): header, R4/R4b, b.2 rewritten (ruling 28), b.3 ladder/size/continued, b.5, b.6, b.7, b.9, b.11, b.12, (c) added, (d) d.1/2/12/13/14/16/17, (f) F2/F3, (g) U1/U5
+- NEXT: (h) questions, HOW TO RUN; briefs; REVISION-P.md
+- briefs edited (common, P0, Pa, Px, Pb, Pe); REVISION-P.md written. 32 findings: 27 ACCEPTED, 5 IN PART, 0 REFUTED. Not re-run: PB-03 (browser), PB-15/16 (testimony). DONE.

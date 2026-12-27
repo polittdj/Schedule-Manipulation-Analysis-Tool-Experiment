@@ -1,0 +1,41 @@
+diff --git a/tests/lodestar/test_lodestar_schedule_words.py b/tests/lodestar/test_lodestar_schedule_words.py
+index f9736cb4..071fa7ee 100644
+--- a/tests/lodestar/test_lodestar_schedule_words.py
++++ b/tests/lodestar/test_lodestar_schedule_words.py
+@@ -282,6 +282,36 @@ LONG_APRIL = _mspdi(
+     long_day=True,
+ )
+ MAP = {"lane": LANE, "include": FLAG}
++#: A plan whose "Review" REPEATS, and its next version: 20 is renamed, 21 stands and 23 is a new
++#: Review — so the repeated name's note counts the tasks matched on each side (two prior, one
++#: current) — and "Fit out" runs past the edge of a window that ends on the 17th.
++TWINS_PRIOR = _mspdi(
++    [
++        _task(20, "Review", 4, 4, "Lane D"),
++        _task(21, "Review", 5, 5, "Lane D"),
++        _task(22, "Fit out", 16, 20, "Lane D"),
++    ]
++)
++TWINS_CURRENT = _mspdi(
++    [
++        _task(20, "Inspect", 4, 4, "Lane D"),
++        _task(21, "Review", 5, 5, "Lane D"),
++        _task(23, "Review", 6, 6, "Lane D"),
++        _task(22, "Fit out", 16, 20, "Lane D"),
++    ]
++)
++#: Two files that NUMBER the same three tasks apart (1, 2, 3 against 101, 102, 103): every task
++#: shares its swimlane and name with one of the other file and none shares a Unique ID.
++APART_PRIOR = _mspdi(
++    [_task(1, "Dig", 2, 3, "Site"), _task(2, "Pour", 4, 5, "Site"), _task(3, "Cure", 6, 10, "Site")]
++)
++APART_CURRENT = _mspdi(
++    [
++        _task(101, "Dig", 2, 3, "Site"),
++        _task(102, "Pour", 4, 5, "Site"),
++        _task(103, "Cure", 6, 10, "Site"),
++    ]
++)
+ 
+ # --- one session behind its real server -----------------------------------------------------------
+ 

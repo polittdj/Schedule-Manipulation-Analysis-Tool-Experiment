@@ -1,0 +1,8 @@
+# Picture 7 of LODESTAR 2.10.0: the % complete looks the same in every swimlane (rules: COMMON.md; R-A195-36)
+Work in `/tmp/claude-0/s/136670852619/scratchpad/uni/` (mock = `git archive HEAD src tests tools lodestar pyproject.toml`), nothing in the main checkout. Real files only from the repository; never the operator's screenshots.
+1. Find why the done tone differs by swimlane: for each of the ten swimlane colours the bar's colour, today's done tone, whether it is darker or lighter, in the four views and in the exports. A small table for the lead.
+2. A slide that shows the complaint: at least five swimlanes in different colours (one White, one Grey ground among them), each with a finished bar, one in progress, a summary in progress and, if possible, a split bar. The shipped files with fields added as session24's `drive.py` does.
+3. Two looks, on LODESTAR's page, Bright, 2x: **1** the done part in ONE dark neutral for all swimlanes, the number in one small chip (one ground, one ink, one size) right after the name, inside or beside the bar alike; **2** the same done colour, the number as plain text in one ink always in the same place, right after the finish date. Choose the neutral so
+   that it stands apart from every one of the ten colours (state the contrasts) and the name stays readable on it. If a look moves a bar, a row or shrinks type, measure it and say so.
+4. One sheet `7-uniform.png`, at most 1800 px wide, readable on a phone: TODAY, LOOK 1, LOOK 2, the same rows cropped, one plain true sentence under each. And look 1 and 2 once in the Dark view for the lead only (`dark.png`).
+LOOK at both with the Read tool. Return at most 250 words: the table's gist, the colours, what moves, which look you would build and why, lead_ruling_needed.

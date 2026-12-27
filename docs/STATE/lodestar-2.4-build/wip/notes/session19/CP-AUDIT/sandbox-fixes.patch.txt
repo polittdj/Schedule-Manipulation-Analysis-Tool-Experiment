@@ -1,0 +1,223 @@
+diff -ruN -x __pycache__ a/src/schedule_forensics/engine/cpm.py b/src/schedule_forensics/engine/cpm.py
+--- a/src/schedule_forensics/engine/cpm.py	2026-12-17 13:55:12.020713208 +0000
++++ b/src/schedule_forensics/engine/cpm.py	2026-12-17 14:07:57.074857932 +0000
+@@ -3320,3 +3320,74 @@
+         assignment_leveling_driven=tuple(sorted(assignment_leveling_driven)),
+         project_finish_wall=target_wall if required_finish_offset is None else None,
+     )
++
++
++# --- AUDIT FIX F5: the wall-clock instants a report must print -------------------------------
++
++
++def display_dates(
++    schedule: Schedule, result: CPMResult
++) -> dict[int, tuple[dt.datetime, dt.datetime]]:
++    """``uid -> (start, finish)`` as MS Project spells them, for every scheduled task.
++
++    The integer axis gives one offset two spellings at a day boundary (17:00 on day k-1 and
++    08:00 on day k). The axis rendering always picks the end-of-day spelling for an instant,
++    so a completed milestone recorded at Mon 08:00 printed as the previous Friday 17:00 and a
++    milestone held by a Start-No-Earlier-Than 08:00 printed the evening before. Rules, in order:
++
++    1. A completed task prints its recorded ``actual_start`` / ``actual_finish``.
++    2. A task the engine placed on its own calendar prints its wall instants.
++    3. A zero-duration task prints the LATEST clock instant among the drivers that bind it
++       (same offset as its early start): a start-type date constraint's date, a lag-0 FS/FF
++       predecessor's printed finish, a lag-0 SS/SF predecessor's printed start, its own
++       actual start. MS Project keeps the driving instant, and the later spelling wins a tie.
++    4. Otherwise the axis spellings (start form for the start, end form for the finish).
++    """
++    from schedule_forensics.engine.path_trace import topo_order
++
++    ps = schedule.project_start
++    cal = schedule.calendar
++    by_id = schedule.tasks_by_id
++    preds: dict[int, list[tuple[int, RelationshipType, int]]] = {}
++    for link in schedule.relationships:
++        preds.setdefault(link.successor_id, []).append(
++            (link.predecessor_id, link.type, link.lag_minutes)
++        )
++    out: dict[int, tuple[dt.datetime, dt.datetime]] = {}
++    for uid in topo_order(schedule, result.timings.keys()):
++        t = by_id[uid]
++        tm = result.timings[uid]
++        if is_recorded_complete(t) and t.actual_start is not None and t.actual_finish is not None:
++            out[uid] = (t.actual_start, t.actual_finish)
++            continue
++        base_start = tm.early_start_wall or span_start_datetime(
++            ps, tm.early_start, tm.early_finish, cal
++        )
++        base_finish = tm.early_finish_wall or offset_to_datetime(ps, max(tm.early_finish, 0), cal)
++        if tm.early_finish != tm.early_start:
++            out[uid] = (base_start, base_finish)
++            continue
++        candidates: list[dt.datetime] = []
++        if t.constraint_date is not None and t.constraint_type in (
++            ConstraintType.SNET,
++            ConstraintType.MSO,
++            ConstraintType.FNET,
++            ConstraintType.MFO,
++        ):
++            candidates.append(t.constraint_date)
++        if t.actual_start is not None:
++            candidates.append(t.actual_start)
++        for p, rel, lag in preds.get(uid, ()):
++            if lag != 0 or p not in out:
++                continue
++            p_start, p_finish = out[p]
++            candidates.append(p_finish if rel in (RelationshipType.FS, RelationshipType.FF) else p_start)
++        binding = [
++            c for c in candidates if c >= ps and datetime_to_offset(ps, c, cal) == tm.early_start
++        ]
++        if binding:
++            inst = max(binding)
++            out[uid] = (inst, inst)
++        else:
++            out[uid] = (base_start, base_finish)
++    return out
+diff -ruN -x __pycache__ a/src/schedule_forensics/engine/driving_slack.py b/src/schedule_forensics/engine/driving_slack.py
+--- a/src/schedule_forensics/engine/driving_slack.py	2026-12-17 13:55:12.020713208 +0000
++++ b/src/schedule_forensics/engine/driving_slack.py	2026-12-17 14:06:58.709163854 +0000
+@@ -155,9 +155,11 @@
+     slack_minutes: int, secondary_max_days: int, tertiary_max_days: int, minutes_per_day: int
+ ) -> PathTier:
+     """Tier a slack against the user's day bands on SSI's whole-working-day axis."""
+-    whole_days = _whole_days(slack_minutes, minutes_per_day)
+-    if whole_days <= 0:
++    # AUDIT FIX F1: DRIVING is exactly zero (or negative) driving slack -- SSI's Path 01.
++    # A positive sub-day slack is NOT driving; it falls into SECONDARY (whole days 0 <= 10).
++    if slack_minutes <= 0:
+         return PathTier.DRIVING
++    whole_days = _whole_days(slack_minutes, minutes_per_day)
+     if whole_days <= secondary_max_days:
+         return PathTier.SECONDARY
+     if whole_days <= tertiary_max_days:
+@@ -393,7 +395,7 @@
+             driving_slack_minutes=slack,
+             driving_slack_days=minutes_to_days(slack, minutes_per_day=per_day),
+             # SSI's day axis: anything under one working day of slack IS the driving path
+-            on_driving_path=_whole_days(slack, per_day) <= 0,
++            on_driving_path=slack <= 0,  # AUDIT FIX F1: SSI Path 01 = zero driving slack
+             tier=_classify(slack, secondary_max_days, tertiary_max_days, per_day),
+         )
+     return results
+diff -ruN -x __pycache__ a/src/schedule_forensics/engine/path_evolution.py b/src/schedule_forensics/engine/path_evolution.py
+--- a/src/schedule_forensics/engine/path_evolution.py	2026-12-17 13:55:12.023480747 +0000
++++ b/src/schedule_forensics/engine/path_evolution.py	2026-12-17 14:06:58.709614616 +0000
+@@ -113,6 +113,27 @@
+     #: prior-version path activities that COMPLETED since — the month-to-month "what got
+     #: done on the path" record the operator asked for (subset of ``left``).
+     completed_on_path: tuple[int, ...] = ()
++    #: AUDIT FIX F2: with a target UID, the TARGET's finish (its stored Finish, else the CPM
++    #: early finish instant) and its calendar-day move vs the prior version. ``None`` when no
++    #: target was given or the target is absent in this version.
++    target_finish: str | None = None
++    target_finish_delta_days: int | None = None
++
++
++def _target_finish(schedule: Schedule, cpm: CPMResult, target_uid: int) -> dt.datetime | None:
++    """The target's forecast finish: the file's stored Finish when present (what MS Project and
++    SSI show), else the CPM early-finish wall instant, else the project-axis date."""
++    t = schedule.tasks_by_id.get(target_uid)
++    if t is None or t.is_summary or not t.is_active:
++        return None
++    if t.finish is not None:
++        return t.finish
++    timing = cpm.timings.get(target_uid)
++    if timing is None:
++        return None
++    if timing.early_finish_wall is not None:
++        return timing.early_finish_wall
++    return offset_to_datetime(schedule.project_start, max(timing.early_finish, 0), schedule.calendar)
+ 
+ 
+ @dataclass(frozen=True)
+@@ -405,6 +426,7 @@
+     snapshots: list[CriticalSnapshot] = []
+     prior_critical: set[int] = set()
+     prior_finish_date = None
++    prior_target_finish: dt.datetime | None = None
+     for i, (sch, cpm) in enumerate(zip(schedules, cpms, strict=True)):
+         critical: set[int] | None = None
+         if target_uid is not None:
+@@ -479,6 +501,12 @@
+                 )
+             )
+ 
++        tgt_finish = _target_finish(sch, cpm, target_uid) if target_uid is not None else None
++        tgt_delta = (
++            (tgt_finish.date() - prior_target_finish.date()).days
++            if (i and tgt_finish is not None and prior_target_finish is not None)
++            else None
++        )
+         snapshots.append(
+             CriticalSnapshot(
+                 label=sch.source_file or sch.name,
+@@ -495,8 +523,11 @@
+                 entered_changes=entered_changes,
+                 left_changes=left_changes,
+                 completed_on_path=completed_on_path,
++                target_finish=tgt_finish.isoformat() if tgt_finish is not None else None,
++                target_finish_delta_days=tgt_delta,
+             )
+         )
++        prior_target_finish = tgt_finish
+         prior_critical = critical
+         prior_finish_date = finish
+ 
+diff -ruN -x __pycache__ a/src/schedule_forensics/importers/mspdi.py b/src/schedule_forensics/importers/mspdi.py
+--- a/src/schedule_forensics/importers/mspdi.py	2026-12-17 13:55:12.027527015 +0000
++++ b/src/schedule_forensics/importers/mspdi.py	2026-12-17 14:28:52.020909313 +0000
+@@ -262,7 +262,9 @@
+             resources=tuple(resources),
+             custom_field_labels=custom_field_labels,
+             custom_field_by_raw_name=tuple(raw_name_map.items()),
+-            import_notes=(anchor_note,) if anchor_note else (),
++            import_notes=tuple(
++                n for n in ((anchor_note,) if anchor_note else ()) + _unequal_weekday_notes(root)
++            ),
+         )
+     except pydantic.ValidationError as exc:
+         raise ImporterError(f"MSPDI does not form a valid schedule: {exc}") from exc
+@@ -1406,3 +1408,40 @@
+         {uid: tuple(v) for uid, v in names_by_task.items()},
+         assignments_by_task,
+     )
++
++
++def _unequal_weekday_notes(root: ET.Element) -> tuple[str, ...]:
++    """AUDIT FIX F4 (interim disclosure): the calendar model keeps ONE day length and ONE
++    intraday layout for every working weekday (the dominant day). A calendar whose working
++    weekdays declare different hours (e.g. Mon-Fri 08-17 with a lunch, Saturday 08-15) is
++    therefore mis-measured on the minority days. Until the model carries per-weekday hours,
++    say so on the schedule instead of computing silently wrong dates."""
++    notes: list[str] = []
++    cals_el = root.find("Calendars")
++    for cal_el in [] if cals_el is None else cals_el.findall("Calendar"):
++        weekdays_el = cal_el.find("WeekDays")
++        if weekdays_el is None:
++            continue
++        layouts: dict[int, tuple[tuple[int, int], ...]] = {}
++        for wd in weekdays_el.findall("WeekDay"):
++            try:  # a disclosure must never fail an import the calendar parser already tolerates
++                day_type = _int(wd, "DayType") or 0
++                working = _bool(wd, "DayWorking", default=False)
++            except (ImporterError, ValueError):
++                continue
++            if day_type == 0 or not working:
++                continue
++            layouts[day_type] = tuple(
++                sorted(
++                    span
++                    for wt in wd.iter("WorkingTime")
++                    if (span := working_time_span(_text(wt, "FromTime"), _text(wt, "ToTime")))
++                )
++            )
++        if len(set(layouts.values())) > 1:
++            notes.append(
++                f"Calendar {_text(cal_el, 'Name') or '?'!r} declares different working hours on "
++                "different weekdays; this build models one day length for every working weekday, "
++                "so dates and float on tasks using it can be off on the shorter or longer days."
++            )
++    return tuple(notes)

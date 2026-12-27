@@ -1,0 +1,14 @@
+JS=r"""(sel)=>{const svg=document.querySelector(sel);const out=[];const bad=[];
+const m=svg.getScreenCTM();const inv=r=>({x0:(r.left-m.e)/m.a,x1:(r.right-m.e)/m.a,y0:(r.top-m.f)/m.d,y1:(r.bottom-m.f)/m.d});
+const items=[...svg.querySelectorAll('.lss-item')];const obst=[];
+items.forEach((g,i)=>{ g.querySelectorAll('text').forEach(t=>{ if(t.classList.contains('lss-over'))return; const pt=+t.getAttribute('font-size'), y=+t.getAttribute('y'); const num=t.querySelector('.lss-number'); let ns=-1,ne=-1; if(num){const pre=t.textContent.indexOf(num.textContent, (t.firstChild===num?0:t.firstChild.textContent.length)); ns=pre; ne=pre+num.textContent.length;}
+  for(let k=0;k<t.getNumberOfChars();k++){ if(k>=ns&&k<ne)continue; if(!t.textContent[k]||!t.textContent[k].trim())continue; const e=t.getExtentOfChar(k); obst.push({i,what:t.getAttribute('class')+':'+t.textContent[k],x0:e.x,x1:e.x+e.width,y0:y-0.7*pt,y1:y}); } });
+  g.querySelectorAll('.lss-shape:not(.lss-done-span),.lss-badge-bg,[class*=done-badge],circle').forEach(s=>{const b=s.getBBox();obst.push({i,shape:1,what:s.getAttribute('class')||s.tagName,x0:b.x,x1:b.x+b.width,y0:b.y,y1:b.y+b.height});});});
+items.forEach((g,i)=>{const n=[...g.querySelectorAll('.lss-label .lss-number')], r=[...g.querySelectorAll('.lss-number-bg')]; if(n.length!==r.length)bad.push('count '+i); n.forEach((q,j)=>{const b=r[j].getBBox();const k=q.getNumberOfChars();let x0=1e9,x1=-1e9;for(let z=0;z<k;z++){const e=q.getExtentOfChar(z);x0=Math.min(x0,e.x);x1=Math.max(x1,e.x+e.width);}
+ const pt=parseFloat(q.parentNode.getAttribute('font-size'));
+ if(Math.abs(b.x-(x0-.1*pt))>.05||Math.abs(b.x+b.width-(x1+.1*pt))>.05)bad.push('off '+q.textContent+' '+[b.x,x0,b.x+b.width,x1].map(v=>v.toFixed(2)));
+ out.push(q.textContent);
+ const inside=q.parentNode.classList.contains('is-in');
+ for(const o of obst){ if(o.i===i&&o.shape&&inside&&/lss-shape/.test(o.what))continue; const w=Math.min(b.x+b.width,o.x1)-Math.max(b.x,o.x0),h=Math.min(b.y+b.height,o.y1)-Math.max(b.y,o.y0); if(w>.15&&h>.3)bad.push('over '+q.textContent+' item '+i+' on '+o.i+' '+o.what+' '+w.toFixed(2)+'x'+h.toFixed(2)); }
+ });});
+return {nums:out,bad};}"""

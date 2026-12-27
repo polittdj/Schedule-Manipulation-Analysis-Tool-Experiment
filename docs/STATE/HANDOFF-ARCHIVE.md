@@ -1,5 +1,1146 @@
 # HANDOFF archive
 
+# (prior) Handoff — 2026-12-27 (c) (POLARIS: undoing a duration change moves the finish it hid, also on crew-driven and started work · stress item S1 · ADR-0586 · v1.0.330)
+
+> **Next-session card:** the rest of `docs/STATE/stress-2026-12-27/README.md` (S2 to S11, one pull request each, in order), then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/busy-cannon-a1ie2m`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0586**. Version **1.0.330** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `f63fb178` (#772) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+**Before it:** #772 (ADR-0585: the DCMA link checks, CPLI, BEI and the critical path test) was squash-merged by this session, at the operator's word, as `f63fb178`; its tree equals the green head `c04a5003` (27 of 27). `main`'s own run for it was still going when this was written.
+
+## What this did (ADR-0586 is the record)
+
+1. **S1 proved, and wider than its row said.** /integrity, /evolution and Ask-the-AI undid a changed duration by rewriting the duration field. The solver does not read that field for a crew-driven or a started activity, so the page printed "no effect" about cuts that hid days. The same line stood in two modules.
+2. **One rule for both**, `engine/duration_restore.py`: the same crew gets back the size the prior file recorded, another crew keeps its present share, started work gets its remaining back and never loses what was worked.
+3. **The witness from MS Project itself:** Project4 → Project5, all changes undone, reads 51 working days, what that finish moved; it read 41.
+4. **A0923-CPM-010 (U32) is closed** with it: its strict xfail marker is off.
+5. Rows say what they left standing: "8 wd already worked are kept", or that a crew's leveling delay went back with the duration.
+
+## How it was checked
+
+- 17 of the first 22 tests red on `main`; each case that must move has a twin that must not. The oracle is the prior version's own CPM.
+- An independent tester refuted the first version in six corners and the second in four; each was red before it was fixed. ADR-0586 has both rounds. Its own generator, with fresh seeds, on the final code: 10,345 right, 4 off, all with activities whose file leaves the remaining duration out (ADR-0586, last section).
+- 60 deliberate breaks: 59 red by name, one that changes no result.
+
+## NOT done — and where each is recorded
+
+- ADR-0586's last section: a started activity with nothing recorded as left is placed before its Stop by the solver; moves inside non-working time read 0; 3 working days turned into 1 elapsed day get no row (S8).
+- **S2 to S11** are coded, each red on `main` first, on branches `claude/stress-s2-…` to `claude/stress-s11-…`; no independent tester has passed them yet. Each becomes a pull request of its own once one has. They build on each other: S4 on S1; S8 on S6; S9 on S7 and S8; S11 on S5, S9 and S10. Take in `main` after each merge.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive's top section describes them.
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+# (prior) Handoff — 2026-12-27 (b) (POLARIS: the DCMA link checks, CPLI and BEI count as Acumen does; the critical path test cannot pass when nothing moved · ADR-0585 · v1.0.329)
+
+> **Next-session card (the operator's asks of 2026-12-27, in the order this session recommends):** the defects of `docs/STATE/stress-2026-12-27/README.md`, S1 first, one pull request each; then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/pensive-curie-rec7ub`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0585**. Version **1.0.329** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `58cb2a6e` (#771, merged 2026-12-27 04:54Z, tree equal to its green head) when this was written;
+its own CI run 52059387696 was still in progress, with no job failed. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this session did (ADR-0585 is the record)
+
+1. Compared all 14 DCMA checks with every whole-schedule Fuse ribbon among the operator's exports: 30 schedules. Checks 1 and 5 to 11 were right.
+2. **Fixed, in Acumen parity mode:** Leads, Lags, SS/FF and SF count links over the links into baselined, incomplete work; CPLI reads float in each activity's own day; BEI reads the baseline-duration field; no baseline reads N/A.
+3. **Fixed, in both modes:** DCMA-12 delays the activity through the solver's own override; a test in which nothing moved is never a PASS, nor is an open end left by cut logic.
+4. The formula audit no longer says that the library lacks these tiles.
+
+## The operator's other asks of 2026-12-27
+
+- **"Double check all metrics … try to break every one of the metrics."** Attacked on 2026-12-27 by two independent testers: DCMA-14 is fixed; **eleven open items are in `docs/STATE/stress-2026-12-27/README.md`** (S1 to S8 and S10 reproduced by the lead, S9 and S11 by a tester alone). The audit's metrics lane (WP-MET) never ran, and its 106 open defect classes (71 repair units) were not re-run here.
+- **"I want you to do separate modules."** One codebase, clean modules, separate front ends, as LODESTAR has. A pull request of its own.
+  Measured on this tree: `engine/` and `model/` import nothing of `web/`; the tangle is `web/app.py`, 9,487 lines holding 160 routes (43 exports, 35 `/api`, 17 SRA, 15 One-Pager). Cut the ROUTES out by family, one pull request each; the page bodies already moved (ADR-0390).
+  Two to read first: `web/__init__.py` imports the whole app (so importing any `web` module loads all of it), and `engine/msp_filters.py` and `engine/msp_field_resolver.py` import `importers`.
+- **"Replace the one pager portion of Polaris with the Lodestar", with LODESTAR still a program of its own.** One source that POLARIS pulls in. Read, not built: both programs already run the same `reports/onepager*` and `web/onepager*` modules, and `LODESTAR.pyz` is built from `src/`;
+  what POLARIS lacks is LODESTAR's studio (`web/lodestar_*.py`), whose routes live in `lodestar/server.py`. The two sessions each hold a CUI marking of their own: they must share one (LAW 1).
+- **The dry-run report** (the operator's PDF, 2026-12-27: 200 made-up pairs, 93 of 99 hidden slips caught, 74 of 101 honest updates flagged). Confirmed in the code: `engine/manipulation.py` never reads remaining duration or a task's notes, and rates every baseline change HIGH. Its four proposals are not built. It says itself that its rates may not be quoted.
+  Checked here with cases of our own: every claim that can be run without its 200 files held, and its totals and intervals add up. Its first proposal (flag only where there was a slip to hide) lets a two-step move through: a 10-day cut in a month on track, then a 10-day slip the month after; neither month is flagged. Use it to rank, not to filter.
+- **NEW, first in line (T1):** `engine/change_effects.py` restores a changed duration by rewriting the field, the mistake DCMA-12 had. On a crew-driven activity the revert moves nothing, so /integrity calls the cut "no effect": 36 of 36 unstarted crew-driven activities of Hard_File and Hard_File_updated, cut by half, up to 5 working days. The started half of it is A0923-CPM-010 (U32); the crew half was in no record. `engine/path_counterfactual.py` was not tried.
+
+## NOT done — and where each is recorded
+
+- ADR-0585's last section: a Primavera file reads N/A or 0.00 in parity mode, the default, and the page does not say why; three files on which DCMA-12 differs from Fuse, each explained; "2. Leads" and links that touch a summary, UNVERIFIED.
+- Five POLARIS pull requests open since 2026-12-04/05: #748, #750, #751, #752, #753. Each has to merge `main` first.
+- **LODESTAR:** 2.11.0 `session23/PART-G-ONEPAGER-REQUESTS.md`, item 4; Marco and the .exe `session22/NEXT-LEAD-PROMPT.md`; finish variance (ruling 16); the backlog in ADR-0584, ADR-0583 §9 and ADR-0582 §9.
+- Everything in the archive's top five sections still stands, except what 2.10.0, 2.10.1 and this session did.
+
+---
+
+# (prior) Handoff — 2026-12-27 (LODESTAR 2.10.1 on PR #771: the page says what an exported file still holds, the Restore box promises only what comes back, LODESTAR.bat starts only a real Python · ADR-0584 · v1.0.328)
+
+> **Next-session card (the operator left the order to the lead, 2026-12-22):** LODESTAR **2.11.0** = moving tasks by hand on the One-Pager, then "tidy up" → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE**, pictures before any code, Ultracode **on** for the build stage, **Fable 5.2** (effort high) as the last verifier while its week allows (ask the operator for its %). Then Part E (Marco), then Part F (the .exe).
+> The kickoff is `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. Close older lead sessions first.
+
+> Written by lead A197 on `claude/upbeat-cori-q5zp6f` (PR #771). CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0584**. Version **1.0.328** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**
+(`python lodestar/LODESTAR.pyz --version`). `main` was `d5f9e4a9` (#770) when this was written; its own run was green, 25 of 25. QC-1 / QC-2 / QC-3 bind every session.
+
+## What 2.10.1 did (ADR-0584 is the record)
+
+1. **The date window's note** (both programs, both pages): the tasks outside it are left off the slide and ▦ DATA, and **an exported file still holds them**, names and dates. It used to say that they are left off the PowerPoint and the Excel export.
+2. **The Restore box** promises only what comes back: the data date you set, and a marking that a file can raise and never lower.
+3. **`LODESTAR.bat`** starts only a Python that runs, and says what to do where none does. It used to hand itself to the Microsoft Store's stand-in.
+4. The install guide, the manual (chapters 7, 18, 19 and 25), README and USER-GUIDE say the same. The release kit: `python tools/lodestar/build_kit.py --out DIR`.
+
+## How it was checked
+
+- 22 tests red first on 2.10.0, the old starter on CI's real Windows with its real Store stand-in among them.
+- **No slide, date or number changed:** 1,267 cases against `main`, equal in every cell once the two reworded sentences are put back; 43 of 43 exported files equal byte for byte through the real doors.
+- The last verifier: Opus 5.6, effort high, blind, because Fable's week was spent (back 2026-12-31 05:00 UTC): `session28/VERIFY-A197-opus.json`. The operator's four-line test: `session28/test-build/TEST-BUILD.md`.
+
+## Open at this writing — read each off the PR, not here
+
+- CI on the close-out head; the operator's test; the squash-merge of #771 by the lead, then `main`'s own run.
+- **GitHub's macOS runners** still starve at times ("not acquired by Runner", 0 steps ran). `check` needs that job; one re-run is the operator's standing OK.
+- **The operator's MS Project Task Path check** for ADR-0578's item 2: not received.
+
+## NOT done — and where each is recorded
+
+- **2.11.0:** `session23/PART-G-ONEPAGER-REQUESTS.md`, item 4, verbatim. **Parts E and F** (Marco, the .exe): `session22/NEXT-LEAD-PROMPT.md`.
+- **Finish variance:** the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. A numbers build of its own.
+- **Backlog:** ADR-0583 §9, all of it; ADR-0584 (the note of risks outside the window does not say that a file holds them, R-A197-4; Apple's own `python3` stand-in, not looked at); ADR-0582 §9 (V2-7, a very long list); a control character in the slide Title breaks the PowerPoint; the one-block (24 h) calendar
+  ruler (ADR-0578 §8); with scripting off, a refused choice's sentence lies under its pane (ADR-0581 §7.9).
+- **Old branches:** `claude/upbeat-cori-q5zp6f` after the merge.
+- Everything in the archive's top four sections still stands, except what 2.10.0 and 2.10.1 did.
+
+---
+
+# (prior) Handoff — 2026-12-26 (LODESTAR 2.10.0 on PR #769: up to three timeline rows, calendar or fiscal years, the file's % complete in one look · ADR-0583 · v1.0.327)
+
+> **Next-session card (lead A196's choice; the operator left the order to the lead, 2026-12-22):** LODESTAR **2.11.0** = moving tasks by hand on the One-Pager, then "tidy up" → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE**, pictures before any code, Ultracode **on** for the build stage, **Fable 5.2** (effort high) as the last verifier while its week allows (ask the operator for its %). Then Part E (Marco), then Part F (the .exe).
+> The kickoff is `docs/STATE/lodestar-2.4-build/wip/notes/session27/NEXT-LEAD-PROMPT.md`. Close older lead sessions first.
+
+> Written by lead A196 on `claude/amazing-archimedes-78n7r7` (PR #769); lead A195 built all but the last stage. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0583**. Version **1.0.327** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.0**
+(`python lodestar/LODESTAR.pyz --version`). `main` was `bee6f306` (#768) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What 2.10.0 did (ADR-0583 is the record)
+
+1. **Timeline rows:** **Format ▸ Timescale…** gives up to three rows (years, half years, quarters, months, weeks, days), long or short, calendar years or October to September fiscal years. One Apply; each slide keeps its own.
+2. **% complete:** the file's own number after the name of every bar in progress, tasks and summaries; **Hide % complete** takes number and finished part off (the exported file still holds them).
+3. **One look:** the finished part has one colour in every swimlane, every letter and digit over its end stays whole, and the number is one small tag.
+4. **Record format 9**, written only for a slide with its own rows or a hidden % complete; 2.9.0 and 2.8.1 refuse it by name.
+
+## How it was checked
+
+- QC-3: six readers and four plan attackers before the first edit; pictures before code (ADR-0583 §4).
+- **Lead:** 1,174 cases of exports, record, layout and slides equal to 2.9.0 with no choice made (numbers off once they existed).
+- Five blind Opus verifiers; every PRODUCT finding of theirs is fixed.
+- The one look: 1,267 cases keep every layout key, record and Excel cell of the build before it.
+- Fable 5.2, last: two agents, both PASS (24,374 dates and 1,849 percents of 26 real .mpp files, 0 wrong). One finding, a digit of a date lost on the end line in the PowerPoint and the PDF, was mended and checked by Fable again.
+- The operator: test 1, every line passed, one wish (the one look); test 2, **PASS, 5 of 5** (2026-12-26), the PowerPoint in their own program included.
+
+## Open at this writing — read each off the PR, not here
+
+- CI on the close-out head; the squash-merge of #769 by the lead, then `main`'s own run.
+- **GitHub's macOS runners** still starve at times ("not acquired by Runner", 0 steps ran). `check` needs that job; one re-run is the operator's standing OK.
+- **The operator's MS Project Task Path check** for ADR-0578's item 2: not received.
+
+## NOT done — and where each is recorded
+
+- **2.11.0:** `session23/PART-G-ONEPAGER-REQUESTS.md`, item 4, verbatim. **Parts E and F** (Marco, the .exe): `session22/NEXT-LEAD-PROMPT.md`.
+- **Finish variance:** the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. A numbers build of its own.
+- **Backlog of 2.10.0 (ADR-0583 §9):** V3-1, the demo's late preview, the Date window box's unsent dates, messages that go after 4.2 s, a lone surrogate to `/api/*`, a format 9 line written twice, three keyboard points.
+- **Older backlog:** V2-7 and the drawing time of a very long list (ADR-0582 §9); a control character in the slide Title breaks the PowerPoint; the one-block (24 h) calendar ruler (ADR-0578 §8); with scripting off, a refused choice's sentence
+  lies under its pane (ADR-0581 §7.9).
+- **Old branches:** `claude/amazing-archimedes-78n7r7` after the merge.
+- Everything in the archive's top three sections still stands, except what 2.10.0 did.
+
+---
+
+# (prior) Handoff — 2026-12-24 (LODESTAR 2.9.0 on PR #768: swimlanes in finish order like a waterfall, a line between swimlanes, MS Project's task splits drawn · ADR-0582 · v1.0.326)
+
+> **Next-session card (lead A194's choice; the operator left the order to the lead, 2026-12-22):** LODESTAR **2.10.0** = the three-tier timescale, with calendar or fiscal years and a format
+> for each tier → model **Opus 5.6**, effort **extra high**, **START IN PLAN MODE**, pictures before any code, Ultracode **on** for the build stage, **Fable 5.2** (effort high) as the
+> verifier while its week allows (ask the operator for its %). Then 2.11.0 (moving tasks by hand), then Part E (Marco), then Part F (the .exe).
+> The kickoff is `docs/STATE/lodestar-2.4-build/wip/notes/session25/NEXT-LEAD-PROMPT.md`. Close older lead sessions first.
+
+> Written by lead A194 on `claude/tender-fermi-5b8l4g` (PR #768); lead A193 built it. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0582**. Version **1.0.326** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.9.0**
+(`python lodestar/LODESTAR.pyz --version`). `main` was `efa90cea` (#767) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What 2.9.0 did (ADR-0582 is the record)
+
+1. **Waterfall:** in a swimlane, tasks, milestones and risks run from the earliest finish to the latest, one a row; two a row only on a long list, and only for fewer slides or larger type.
+   A flagged summary stands directly above the first of its own tasks.
+2. **A line** between every two swimlanes: page, print, PowerPoint, PDF, Compare's CHANGE SUMMARY, and POLARIS²'s two One-Pager pages.
+3. **Task splits:** a task whose recorded work stopped is drawn in pieces joined by dots, the finished part shaded on the pieces; on Compare the PRIOR outline is in its own pieces, without dots.
+4. **Record format 8**, written only when a selected task has a split; 2.8.1 refuses it by name. `parents` and `unread` travel without a new number.
+
+## How it was checked
+
+- QC-3: four readers and four plan attackers; 12 premises fell before the first edit, more after (ADR-0582 §4). Pictures came before any code.
+- **Lead:** 5,075 files and layouts of 1,015 deck cases identical to `efa90cea` with 2.8.1's rules put back, so nothing else moved.
+- Two blind Opus rounds (four defects, all fixed) and a re-verify; then two Fable 5.2 verifiers on the finished tree, sent to what the others had not checked: no defect in the program. Two guards had holes (the marking on the three new Excel sheets; stops drawn on a Timeline of several
+  schedules); both closed, tests only.
+- The operator: test 1, **PASS, 10 of 10** (2026-12-24), the version line seen in a screenshot. `src/` has changed by the version line alone since.
+
+## Open at this writing — read each off the PR, not here
+
+- CI on the close-out head; the squash-merge of #768 by the lead.
+- **GitHub's macOS runners** still starve at times ("not acquired by Runner", 0 steps ran). `check` needs that job; one re-run is the operator's standing OK.
+- **The operator's MS Project Task Path check** for ADR-0578's item 2: not received.
+
+## NOT done — and where each is recorded
+
+- **2.10.0 and 2.11.0:** `session23/PART-G-ONEPAGER-REQUESTS.md`, verbatim. **Parts E and F** (Marco, the .exe): `session22/NEXT-LEAD-PROMPT.md`.
+- **Finish variance:** the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. A numbers build of its own.
+- **Backlog of 2.9.0 (ADR-0582 §9):** V3-1 with ruling R-A193-27, V3-5, V2-7, the drawing time of a very long list, finished pieces faint in the dark views.
+- **Older backlog:** a control character in the slide Title breaks the PowerPoint (as in 2.7); the one-block (24 h) calendar ruler (ADR-0578 §8); with scripting off, a refused choice's sentence
+  lies under its pane (ADR-0581 §7.9).
+- **Old branches:** `claude/tender-fermi-5b8l4g` after the merge.
+- Everything in the archive's top three sections still stands, except what 2.9.0 did.
+
+---
+
+# (prior) Handoff — 2026-12-22 (LODESTAR 2.8.1 on PR #767: White and Grey swimlane backgrounds, "Pushed by / Why" on the Compare slide, the marking always in view · ADR-0581 · v1.0.325)
+
+> **Next-session card (lead A192's choice; the operator left the order to the lead, 2026-12-22):** LODESTAR **2.9.0** = tasks in finish order ("waterfall"), a line between
+> swimlanes, and task splits drawn → model **Opus 5.6**, effort **high**, **START IN PLAN MODE**, Ultracode **on** for the build stage, **Fable 5.2** (effort high) as the
+> verifier while its week allows (ask the operator for its %). Then 2.10.0 (the three-tier timescale), 2.11.0 (moving tasks by hand), then Part E (Marco), then Part F (the .exe).
+> The kickoff is `docs/STATE/lodestar-2.4-build/wip/notes/session23/NEXT-LEAD-PROMPT.md`. Close older lead sessions first.
+
+> Written by lead A192 on `claude/wonderful-dijkstra-xfh7pf` (PR #767). CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0581**. Version **1.0.325** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.8.1**
+(`python lodestar/LODESTAR.pyz --version`). `main` was `932d0e8e` (#766) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What 2.8.1 did (ADR-0581 is the record)
+
+1. **Swimlane background colour:** a light tint of its bar colour, White or Grey (`E2E2E2`), over the whole swimlane, on the page, in the PowerPoint, the PDF and print. The
+   bars keep theirs, chosen in a second pane, **Bar and milestone colour** (2.8.0's "Swimlane colours"). Each pane has its own reset.
+2. **"Pushed by / Why"** on the Compare slide and its exports: a switch, off by default. Unique IDs only.
+3. **The marking always in view:** the switch, Undo, Redo and Quit from 1,440 down to 360 px; both marking bars pinned, so nothing covers one or pushes it out.
+4. **Record format 7**, written only when a background or the switch is used; 2.8.0 refuses it by name.
+
+## How it was checked
+
+- QC-3: three plan attackers; 9 of 11 premises fell before the first edit, "record it in format 6" (the hand-off's own words) among them.
+- **Lead:** 5,075 files and layouts of 1,015 slides identical to 932d0e8e with the options off.
+- Fable 5.2, four rounds. Round 1 found a LAW 1 defect the builder and the lead had missed (the foot marking bar out of a narrow and short window). All closed or disclosed.
+- The operator: test 1, nine of ten; test 2, **PASS, 5 of 5** (2026-12-22).
+
+## Open at this writing — read each off the PR, not here
+
+- CI on the close-out head; the squash-merge of #767 by the lead.
+- **GitHub's macOS runners:** starved most of 2026-12-22 ("not acquired by Runner", 0 steps), so `main`'s own run for `932d0e8e` is red on that job alone, its one re-run spent. From 20:45Z they were
+  back. `check` needs that job.
+- **The operator's MS Project Task Path check** for ADR-0578's item 2: not received.
+
+## NOT done — and where each is recorded
+
+- **The operator's six One-Pager requests of 2026-12-22:** `session23/PART-G-ONEPAGER-REQUESTS.md`, verbatim, with the order above.
+- **Parts E and F** (Marco, the .exe): `session22/NEXT-LEAD-PROMPT.md`.
+- **Finish variance:** the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. A numbers build of its own.
+- **Backlog:** a control character in the slide Title breaks the PowerPoint (as in 2.7); the one-block (24 h) calendar ruler (ADR-0578 §8); with scripting off, a refused choice's sentence
+  lies under its pane (ADR-0581 §7.9); the finished-part tones on pale grounds.
+- **Old branches:** `claude/peaceful-pascal-8282le` can go; `claude/wonderful-dijkstra-xfh7pf` after the merge.
+- Everything in the archive's top three sections still stands, except what 2.8.1 did.
+
+# (prior) Handoff — 2026-12-21 (LODESTAR 2.8.0, build 3 of 3, on PR #766: tasks and milestones added by hand, swimlane colours you choose, a title bar with menus · ADR-0580 · v1.0.324)
+
+> **Next-session card (lead A191's choice):** LODESTAR **2.8.1** = Parts B and D of
+> `docs/STATE/lodestar-2.4-build/wip/notes/session22/NEXT-LEAD-PROMPT.md` (White and Grey swimlane backgrounds; "Pushed by /
+> Why" as an option on the slide and exports) → model **Opus 5.6**, effort **high**, **START IN PLAN MODE**, Ultracode
+> **on** for the build stage, **Fable 5.2** (effort high) as the verifier while its week allows. Then Part E (the rename to Marco
+> with the operator's robot logo), then Part F (one .exe that installs everything), each a build of its own. Close older lead
+> sessions first.
+
+> Written by lead A191 on `claude/peaceful-pascal-8282le` (PR #766). CI's result and the merge are read off the pull request, never
+> off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0580**. Version **1.0.324** (pyproject; the wheel and the nine installers
+rebuilt from this tree). LODESTAR **2.8.0** (`python lodestar/LODESTAR.pyz --version`). `main` was `290c518` (#765) when this
+was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What build 3 did (ADR-0580 is the record)
+
+1. **Item 8 — tasks and milestones added by hand**, on the Timeline. Held apart from the schedule (`st.onepager_manual`), merged
+   at draw time; no Unique ID; at most 50; a new swimlane is drawn last. A dashed outline marks them, and Format can hide the mark on
+   the slide, PowerPoint and PDF. The record, DATA and Excel always mark them.
+2. **Item 11 — swimlane colours.** The screen now paints the exports' ten colours; a choice follows the swimlane's name.
+3. **Item 12 — the title bar and six menus.** Only required fields stay beside the slide; the marking switch is never in a menu.
+4. **A stronger band.** The swimlane's colour across the chart is 16 % (was 7 %) and its name block 28 % (was 16 %), on the page, in the
+   PowerPoint and in the PDF: the operator's report on test 2.
+5. **Record format 6**, written only when a hand item or a chosen colour exists; 2.7.0 refuses it by name. Without one, the Excel export
+   and the record are byte for byte 2.7.0's, and the PowerPoint and PDF differ only by the two tints.
+
+## How it was checked
+
+- QC-3 on the pristine tree: P2, P3, P4, P5, P6, P7 and P9 fell (P10 in part) and the plan was changed.
+- Verifier round 1 (Opus): 8 findings, all fixed (rulings R-A190-1..3).
+- After the weekly reset, one Fable 5.2 re-verifier on the tree of test 2: all eight fixes hold; its own gaps closed. An Opus re-verifier on the
+  band change: 6 findings, 5 fixed, 1 accepted.
+- 761-case population: with 2.7's two tints put back, every export is byte for byte test 2's (2,283 of 2,283).
+- The operator's **PASS on tests 1, 2 (11 of 11 lines) and 3** (7 of 7 lines, 2026-12-21).
+
+## Open at this writing — read each off the PR, not here
+
+- CI on the close-out head; the squash-merge of #766 by the lead.
+- **The operator's MS Project Task Path check** for ADR-0578's item 2: not received.
+
+## NOT done — and where each is recorded
+
+- **Finish variance** is the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. It was never one of the 12-18
+  requests (earlier handoffs said so wrongly). A numbers build of its own.
+- **Parts B, D, E and F** of NEXT-LEAD-PROMPT.md (above; Part C is done).
+- **The marking switch is out of view in a window narrower than about 1,200 px** (2.7: 1,240; Ctrl+K has it): owed in 2.8.1 (LAW 1 control).
+- **Backlog:** a control character in the slide Title breaks the PowerPoint (as in 2.7); the engine's one-block (24 h) calendar
+  ruler (ADR-0578 §8).
+- **Old branches:** A188's three `claude/lodestar-2-7-*` branches are gone from the remote (`git ls-remote`, 2026-12-21).
+  `claude/peaceful-pascal-8282le` can go after the merge.
+- Everything in the archive's top three sections (2.7.0's, 2.6.0's and 2.5.0's NOT-done lists) still stands, except what 2.8.0 did.
+
+# (prior) Handoff — 2026-12-20 (LODESTAR 2.7.0, build 2 of 3, on PR #764: what pushed each slipped task, one Timeline from several schedules, added fields in Excel only, two date debts · ADR-0578; follow-up ADR-0579 · v1.0.323)
+
+> **Next-session card (lead A189's choice):** build 3 of 3 (requests 8 manual tasks/milestones, 11 swimlane colours,
+> 12 title-bar menus, plus the finish-variance column) is a **UI stage** under `docs/DESIGN-SYSTEM.md` → model
+> **Opus 5.5**, effort **high**, **START IN PLAN MODE**, Ultracode **on** for the build stage. Fable was at 100 % of its
+> week on 2026-12-20 (operator), so its verifier waits for the reset or runs on Opus as a recorded deviation. Read
+> `get_session` and ask the operator for Fable's % first. **Close any older lead session before you start** (build 2 ran
+> two leads at once; see below).
+
+> Written by lead A189 on `claude/lodestar-2-7-build2-1797735945` (PR #764). CI's result and the merge are read off the
+> pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0579**. Version **1.0.323** (pyproject; the wheel and the nine installers
+rebuilt from this tree). LODESTAR **2.7.0** (`python lodestar/LODESTAR.pyz --version`). `main` was `abc21c37` (#763)
+when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What build 2 did (ADR-0578 is the record)
+
+1. **Item 2 — "Pushed by (Unique ID)" and "Why" on Compare** (`reports/schedule_push.py`).
+   - The rule: driving now AND moved. Relationship slack is measured with the replica arithmetic plus the successor's
+     leveling delay; driving means under one project-calendar working day; ties are all listed.
+   - Otherwise a named reason, never a guess.
+   - Shown as UIDs only, in the DATA drawer, the Excel export and the change log; not on the slide or PDF.
+2. **Item 9 — a Timeline from up to 6 schedules** (LODESTAR only).
+   - Parts plus a merged view; identity = (file, stable ordinal); a per-row Schedule column; the source line names every
+     file; the latest status date.
+   - Record format 5 is written only for 2+ files, and 2.6.0 refuses it by name. One file is byte-identical to 2.6.
+   - `MAX_HELD` 8.
+3. **Item 10 — added fields go to Excel and the DATA drawer only**, never on bar labels.
+4. **Debt A:** an unshaded in-progress bar is named (no Stop date, or a Stop not after its Start).
+5. **Debt B:** the two-digit pivot is 1969–2068 in every spelling; labels print four digits outside 2000–2068. This
+   rides into POLARIS²'s shared `parse_date`.
+
+## How it was checked
+
+- QC-3 premises on the pristine tree: P13 and P-K fell, and the plan was revised.
+- Two stage-1 builders, then the item-9 builder.
+- One **Opus** verifier (Fable at 100 %: a recorded deviation) found 4 PRODUCT defects in item 2 (leveling delay, 24 h
+  window, constraints, inactive tasks). Three fix and re-verify rounds followed under lead rulings, with the operator's
+  approval.
+- An independent oracle agrees per task on 12 pairs (0 diffs); 62 of 68 mutants are red by name.
+- The operator's **PASS on test 1 and test 2** (2026-12-20).
+
+## After the merge (`027bfdc4`): ADR-0579, a tests-only follow-up PR
+
+The operator's new SSI all-predecessors export for UID 152 is pinned as `tests/fixtures/golden/ssi_uid152_allpreds`, with
+`tests/reports/test_schedule_push_ssi152.py`.
+- Item 2's link slack reproduces SSI on 780 of 782 links.
+- **F1 is confirmed by an outside tool** on 5271 → 5272.
+- The June export's 9 mismatches come from a mispaired fixture (a re-leveled 30-task chain), SSI flooring sub-minute
+  times, and SSI's "ignore leveling delay" option. None of them is an item-2 defect.
+
+## Open at this writing — read each off the PR, not here
+
+- CI on the close-out head; the squash-merge of #764 by the lead.
+- **The operator's MS Project Task Path check** (UIDs 178, 179, 157, 94, 95, 147, 184, 189 of Hard_File_updated): not
+  received. Item 2's "moved" half stays UNVERIFIED externally (ADR-0579 checked the link slack and F1 against SSI).
+- **CI hang watch:** `test shard (3.13, 1/6)` hung for over 4 h on run 50594650471 (`2c8b219`). Diagnose if it recurs.
+
+## NOT done — and where each is recorded
+
+- **The engine's one-block (24 h) calendar ruler** misreads 00:00 to the project start's time. Item 2 refuses such
+  cases. The engine-wide fix with SSI pins re-derived is backlog (ADR-0578 §8).
+- **Round-3 residue on constructed inputs** (N10, N11, N9 over-refusal): ADR-0578 §8.
+- **Build 3:** `NEXT-BUILD-REQUEST.md` items 8, 11 and 12, and the finish-variance column.
+- **A188's parallel branches:** `claude/lodestar-2-7-b3-item9-a188-final`, `claude/lodestar-2-7-b3-item9-wip` and
+  `claude/lodestar-2-7-b2-verify-fixes` are merged or superseded. Delete them after the merge, as housekeeping.
+- Everything in the archive's top two sections (2.6.0's known issues, 2.5.0's NOT-done list) still stands.
+
+# (prior) Handoff — 2026-12-19 (LODESTAR 2.6.0, build 1 of 3, on PR #762: the operator's quick fixes — change log named once and start first, 9-pt marking, Bright default, the latest status date, a typed data date, uniform swimlanes, Unique ID + Schedule columns · CI split into shards (#761, merged) · ADR-0576, ADR-0577 · v1.0.322)
+
+> **Next-session card (lead A187's choice; the operator left model, effort and boundaries to the lead):** build 2 of 3
+> (numbers and data: request items **2** driving predecessor UID(s) of each slipped task, **9** a Timeline from several
+> schedules with (file, UID) identity, **10** "Add a field" → Excel only) is NUMBERS / engine work → model **Fable 5.2**,
+> effort **high**, **START IN PLAN MODE**. Start it only AFTER the weekly reset: `get_session`'s `rate_limit_info` said
+> resetsAt **2026-12-24 05:00Z** on 2026-12-18; that Fable resets at the same moment is UNVERIFIED (the operator reads
+> their own usage page). If it must start sooner: Opus 5.5 high leads and Fable is kept for its one verifier.
+> Efficiency rules (2026-12-18) stand: a labelled TEST build early; ONE verifier with a known-issues list and a stopping
+> rule; read `list_sessions` / `get_session` before re-running a predecessor's work. CI now takes ~42 min (ADR-0576).
+
+> Written by lead A187 on `claude/lodestar-2-6-build1-17976450749403` (PR #762). CI's result, the merge and the
+> operator's test are read off the pull request and its conversation, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0577**. Version **1.0.322** (pyproject; the wheel and the nine installers
+rebuilt from this tree with `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`). LODESTAR **2.6.0**
+(`python lodestar/LODESTAR.pyz --version`). `main` was `eefc4d65` (#761) when this was written. QC-1 / QC-2 / QC-3 bind
+every session.
+
+## What build 1 did (ADR-0577 is the record)
+
+1. **Change summary (item 1):** start delta before finish everywhere (box, Excel "Change log", DATA drawer, both JS
+   tooltips); the worst-slip task is named ONCE (`worst slip: <its line>`); a box with one changed task has no
+   "worst slip". `reports/onepager_compare.py` `row_changes` / `_summary_box`.
+2. **CUI marking 9 pt (item 3, LAW 1):** one constant `pptx.MARKING_PT = 9`, both writers, every slide / page; the
+   bottom strip 1 pt up so its word box stays on the page. The layout did NOT move (probe 3: a shift cost 34 failures
+   and a row of capacity). A render test proves the marking is SEEN on every page (verifier F2), run in CI's
+   `print-marking` job with poppler installed (floor 485 → 496).
+3. **Bright default (item 4):** `lodestar_view.js`, `lodestar_shell.py`, `lodestar_launch.py`; a saved choice still wins.
+4. **Latest status date (item 5):** Compare's data date = the later of the two files' status dates; a Compare export
+   records EACH slot's own status date (ADR-0571 limit 1 lifted for 2.6 exports); either slot unrecorded (a 2.5 export)
+   → 2.5's rule exactly. Typed exports still record none.
+5. **Typed data date (item 6):** commits once, on Enter or leaving the box (was: 6 requests, ended 2026-05-18); a typed
+   year before 1000 is refused by name when no loaded document holds a date before year 1000 (verifier
+   F1; CI caught that a blanket rule blocked the slider on an early-year list).
+6. **Uniform swimlanes (item 7):** the preview's year shading stops at the first lane (as the PDF / PPTX already did).
+7. **Unique ID + Schedule (item 13):** appended columns ("Schedule" = the FILE name; "Prior / Current schedule" on
+   Compare; an empty "Unique ID" on an ID-less Timeline list) on the Excel sheets and the DATA drawer; old letters kept.
+8. **CI split (#761, ADR-0576, merged `eefc4d65`):** 6 + 3 shards, ~3 h → ~42 min, counts identical (12,156 = 12,130 +
+   26 new), coverage 96.58 % vs 96.56 %.
+
+## How it was checked
+
+Six premises probed on the pristine tree first (one CHANGED: the layout shift). Three Opus builders in worktrees, one
+integrator (re-pinned the byte pins ONCE on the merged tree; class diff 2,963 export pairs, 0 unclassified), one Opus
+verifier (F1 PRODUCT, F2 TEETH, both fixed red-first; re-verify on `ee9cec03`), the CI wiring of the visible-marking test.
+Fable was at 91 % of its week (operator, 2026-12-18): build 1 ran entirely on Opus — a recorded deviation from
+ADR-0564's first-verifier rule (ADR-0577 says why).
+
+## Open at this writing — read each off the PR, not here
+
+- **RECORDED 2026-12-20 (next lead, build 2):** the operator reported **PASS** on `LODESTAR-2.6.0-test1.zip` (their
+  word, 2026-12-20, in the build-2 session's opening message; it is not on the PR). PR #762 was **squash-merged as
+  `da131f94`** at 2026-12-20 01:46:46Z from head `5dabed1b` (read off the GitHub REST API). Scope of that PASS: the
+  test1 pyz is the tree at `c04c3a4e`, BEFORE the F1 fix (a typed year before 1000) and the CI wiring, so the F1 fix
+  reached `main` without an operator test of its own; CI's run is the only witness for it. Build 2's first test build
+  carries it.
+
+## Known issues of 2.6.0 (disclosed; README "Limits of 2.6", ADR-0577)
+
+1. The DATA drawer shows Unique ID only when the file has IDs; Excel always has the column.
+2. A two-line footer of two 255-character file names sits 0.25 pt from the bottom marking (no overlap); a three-line
+   footer of >255-character words overlaps (as at 6 pt on 2.5).
+3. Preview: the 2-pt gaps between lanes show the background; grid lines cross the lanes.
+4. POLARIS² page tables, the per-swimlane summary sheet, risks and logic-links sheets carry no Schedule column.
+5. With both slots' recorded dates out of range, the refusal names a carrier-dependent slot (pinned, true either way).
+6. PPTX speaker-notes pages carry no marking (as on 2.5); the restore sentence orders the two files by carrier.
+7. Not tried on Windows Edge / Chrome or real PowerPoint (headless Chromium, LibreOffice / Carlito only).
+
+## NOT done — and where each is recorded
+
+- **Builds 2 and 3** — `docs/STATE/lodestar-2.4-build/wip/notes/session20/NEXT-BUILD-REQUEST.md` (items 2, 9, 10;
+  8, 11, 12) and the operator's answers there. Build 2 also owes REVIEW-B N2 (an in-progress task with no Stop date is
+  drawn unshaded and the page says nothing) and the 2.5.0 known issue 2 (a list year 0002-0099 read as 20yy).
+- **`check` is skipped (counts as passing) when a job it needs fails** — recorded in ADR-0568 / ADR-0576, unchanged.
+- Everything in the archive's top section (2.5.0's NOT-done list: the POLARIS queue #748 / #750 – #753, the critical-path
+  audit awaiting "GO", the branch housekeeping audit, the build working files) still stands.
+
+# (prior) Handoff — 2026-12-18 (LODESTAR 2.5.0 on #738, the operator's test passed: every printed sheet marked or one sheet that says so, reader and record bounds, the data date from the schedule's status date, a restored file's shading said, the converter pinned and named, a compass icon · ADR-0569 … ADR-0575 · v1.0.321)
+
+> **Next-session card (ADR-0564 decision 3; PLAN MODE and "the most efficient way … solid dependable results" are the
+> operator's order of 2026-12-18 — the model and the effort are the lead's choice, which they left to the lead):** model **Opus 5.5** as lead · effort
+> **high** · **START IN PLAN MODE** — read this section, the operator's request and its answers, write the plan, and
+> build nothing until the operator approves it. A stage whose own work is numbers, LAW 1 or the engine (the next
+> build's items 2 / 9 / 10 below) gets the strongest available model where ADR-0564 says so, and its Fable verifiers
+> while Fable's weekly limit allows (read `get_session`'s rate limits first).
+> **Four efficiency rules for every stage (the operator asked for the most efficient way that still gives solid,
+> dependable results):**
+> 1. **A labelled TEST build goes to the operator early in every stage** — before the long verify loops, named as a test
+>    build, with its known issues listed — so their test runs beside ours instead of after it.
+> 2. **One verifier per stage, with a known-issues list and a stopping rule written before it starts** — no open-ended
+>    chains of verifiers: what that verifier finds outside the stage's own change goes to the list, disclosed.
+> 3. **CI's test job split into parallel shards FIRST, in its own pull request from `main`** — test 3.11 / 3.13 took
+>    about 3 hours a run on #738, and a per-carry run was given up mid-build (R-195).
+> 4. **Before re-running a predecessor session's work, read its status with `list_sessions` / `get_session`** and fetch
+>    the branch once more — a new container does not mean the old one is gone (R-190: one round ran twice).
+
+> Written by lead A186 (session 20 of the LODESTAR 2.5 build) on `claude/nice-fermi-vwsjau` (PR #738). CI's result,
+> the merge and the review are read off the pull request, never off this file. The archive's top section (v1.0.320,
+> the mypy 2.5.0 fix, on `main` as #760) and ADR-0568's section below it still stand.
+
+STATUS (current) — Highest ADR on disk **ADR-0575**. Version **1.0.321** (above `main`'s 1.0.320, read 2026-12-18 at
+`16368b22`; the wheel and the nine installers are rebuilt from the close-out tree by the lead with
+`SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a` — whether they match is `tests/installer` and CI: read it off the
+pull request). LODESTAR **2.5.0** (`python LODESTAR.pyz --version`): the frozen archive of 419c1e0, 2,016,613 B,
+sha256 `4f34c4f2e4e2b186e234f0bb6815053b8711f69e6b569e402268a35b5c55cf1b` — the close-out changes no byte of it and none
+under `src/`. Whether any of this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3
+bind every session.
+
+## LODESTAR 2.5.0 in ten lines (ADR-0575 is the unit's record; ADR-0569 … ADR-0574 the lanes)
+
+1. A native `.mpp` or MS Project XML loads on the Timeline or Compare; the analyst picks the swimlane Text field and the
+   include Flag field and may add up to six extra fields; tasks are known by Unique ID.
+2. The finished part of each bar is shaded to the task's Stop date; a restored slide says its shading is the file's (ADR-0572).
+3. Driving slack to a target Unique ID on Compare: working days, two decimals, half up, equal to POLARIS's engine.
+4. As many slides as the tasks need, labels never below 5.0 pt, no task left off for room; every export writes every page.
+5. Print (LAW 1, ADR-0569): each slide on a sheet of its own between its two marking strips, or ONE marked sheet that says
+   why not — another browser, scripting off, nothing to print, or a deck whose slides have not arrived yet.
+6. Reader and record bounds (ADR-0570): XML read as UTF-8 or refused by name; record depth / rows / width / grid bounded;
+   a slide draws 0002-01-01 … 9998-12-31 only; each Compare side headed by its own file.
+7. The data date starts at the drawn schedule's status date (Compare: the CURRENT's); a typed date wins (ADR-0571).
+8. A `.mpp` is converted only by the converter LODESTAR was built with (25 files hashed), named on the page (ADR-0573).
+9. The icon is a nautical compass, drawing A; `py -3 LODESTAR.pyz --shortcut` rewrites an old shortcut (ADR-0574).
+10. POLARIS² behaviour moves with it (ADR-0575 §5): its workbook marking, the deck strips' print ink, R4's date bounds
+    through four shared modules, the paged deck on its One-Pager pages.
+
+## Where 2.5.0 stands
+
+- **Carried on #738:** d02bbcb (lane P), f135412 (R1 + R2), 9ac9c8b (DD), aba695c (R3 + R4, the icon, the last src loop,
+  `VERSION` 2.5.0), 96097ce (WP-2's print witnesses wait for the slides), **419c1e0 — the frozen head** (R-199's print
+  fix, PRT-V on Fable: 0 PRODUCT); lanes RS (2a9e2f7) and CONV (ace4c94) earlier. CI's `print-marking` floor: 456 at
+  419c1e0, **485** with WP-3's tests (98 + 152 + 45 + 190, ci.yml and `MIN_PASSED`) — ADR-0568's archived "two modules
+  … 211" and lane P's 411 are superseded. CI on 419c1e0 and on the close-out head: read it off the pull request.
+- **The hand-over and the operator's test (R-202):** `session20/test-build/LODESTAR-2.5.0.zip` (sha256 `5fc11513…a9ec4`,
+  its `LODESTAR.pyz` = the frozen archive, re-hashed at this writing) went to the operator with PowerShell steps; their
+  words: "2.5.0 passes" (~17:28Z), the two known issues below counted as accepted. **Not reported by them** (recorded as
+  not reported, not as verified): whether the Windows Desktop shows the compass; their own file with Text4 / Flag13
+  beyond "everything loaded fine".
+- **The close-out (lead A186's WP-3 … WP-6; WP-3, WP-4 and WP-5 each read by a verifier, WP-6 by the lead and the merge review):** WP-3 tests only (26 files; PRT-V's T1-T8 among
+  them; floor 456 -> 485), WP-4 the user documents (`lodestar/README.md`, `docs/USER-GUIDE.md`, `docs/DESIGN-SYSTEM.md`, `README.md`), WP-5 ADR-0569 … ADR-0575
+  and dated amendments to ADR-0541 / 0543 / 0545, WP-6 these state documents and pyproject 1.0.321.
+
+## Known issues of 2.5.0 — disclosed, OUT of 2.5.0 (R-202 (a); README "Limits of 2.5"; ADR-0570 limit 14, ADR-0571 limit 8, ADR-0575 §7)
+
+1. **A data date TYPED digit by digit commits a wrong date** — each keystroke submits (measured: typing 03142025 into a
+   box at 12/18/2026 ends at 2026-05-18 after six requests). The released 2.4.0 does the same. Workaround: the slider
+   (one request) or the calendar button (the calendar button was not driven here: UNVERIFIED). The next build fixes it
+   (request item 6).
+2. **A list cell's year 0002-0099** is drawn with an m/d/yy label that reads like 20yy ("0026-03-28" -> "3/28/26"), and
+   "3/28/0026" is read as 2026 with no word. The released 2.4.0 does the same for all three spellings: measured for
+   "1/15/0099" by WP-4, for "0026-03-28" / "Mar 28 0026" drawn by WP4-V (labels "3/28/26") and at the parser by WP5-V
+   and WP-6 (`parse_date` of both archives: year 26, year 26, 2026, 2099). ADR-0570 limit 14 and ADR-0575 §7 say
+   the same. POLARIS² reads lists through the same
+   parser (USER-GUIDE item 12).
+
+## NOT done — and where each is recorded
+
+- **The merge of #738** (`main` merged into it — a merge commit, never a rebase; CI 12 / 12 on a head up to date with
+  `main`; an independent review; the lead squash-merges, ADR-0564). Its state is read off the pull request.
+- **The follow-up list ruled out of 2.5.0** — ADR-0575 §7 (R-194's OLD-1 … X-2, R-197's two, the operator's deferrals,
+  DELIVERY-PROBE's TEXT 3 / NOTES 7-8, WP-3's two deferred rows); the stage-E backlog is
+  `docs/STATE/lodestar-2.4-build/wip/notes/session20/stageF/STAGE-E-BACKLOG.md` with `EF-SCOPE.md`. The ".mpp tests
+  print 'LODESTAR is stopping'" flake in long combined local runs is unexplained (R-192's hypothesis UNVERIFIED).
+- **The POLARIS queue #748 and #750 – #753**, frozen since 2026-12-04 (POLARIS paused, R-142): to be merged in order when
+  POLARIS resumes, not closed (R-201: 7-8 behind `main`, four red, #752 conflicts). They claim ADR-0558 (#748), 0560
+  (#752), 0561 (#753), 0562 (#751), and #750 edits 0556 — list the open pull requests before numbering an ADR.
+- **The POLARIS critical-path audit** waits for the operator to type **"GO"**, in a NEW session:
+  `docs/STATE/lodestar-2.4-build/wip/notes/session19/CP-AUDIT/PLAN-APPROVED.md` (R-186).
+- **The operator's NEXT-BUILD request** — `docs/STATE/lodestar-2.4-build/wip/notes/session20/NEXT-BUILD-REQUEST.md`:
+  their 13 items (verbatim and as the lead read them) and their answers to the lead's seven questions — YES to the
+  immediate driving predecessor(s), the latest STATUS date as "most recent", 9-pt marking lines on PowerPoint AND PDF,
+  UID + schedule name in tables and Excel (not on bar labels), several schedules on the Timeline only, and **three
+  smaller builds, each delivered for a test**: quick fixes (1, 3, 4, 5, 6, 7, 13), numbers and data (2, 9, 10), the
+  interface (8, 11, 12); question 3 answered as "give the option to show manually added or not on the OnePager
+  export". They leave the plan and the session boundaries to the lead and ask for VERY CLEAR instructions (when to
+  close a session, when to open the next, its model and effort). Not started.
+- **The repository housekeeping audit (R-201, read-only):** 17 branches without an open pull request (1 provably safe,
+  `loving-euler`, 0 ahead; 6 with every PR merged but commits ahead; 7 whose PR closed unmerged; 3 never with a PR) — a
+  CONTENT check is owed before any delete; this container's proxy refuses branch deletes (R-166), so the operator
+  deletes from a proven list.
+- **Open for the lead:** whether the build's working files (`CONTRACT.md`, `STAGE-RULES.md`, `NEXT-SESSION.md`,
+  `NEW-SESSION-PROMPT.md`) are deleted — R-202 (c) keeps `docs/STATE/lodestar-2.4-build/` (the ADRs point into it) and
+  does not rule those files (ADR-0575 §13; a deletion leaves ADR-0575's CONTRACT.md line citations in git history only).
+
+## The operator's open questions — on their defaults (R-202 (d))
+
+Drawing A for the compass (shipped); the in-page "✦ LODESTAR" / "Take a star fix" left; the day's length on a duration
+extra's bar label kept — the next build moves added fields to the Excel export only, which takes those labels off the
+slide. Still open from earlier: the F-1 words (R-178 answer 4) and R-180 F8 (ADR-0575 §12).
+
+## Carried forward
+
+- Every "DISCLOSED LIMITS" list in ADR-0569 … ADR-0575 stands; the rulings are
+  `docs/STATE/lodestar-2.4-build/wip/notes/session20/LEAD-RULINGS-A186.md` (R-188 … R-204) and session 19's
+  `LEAD-RULINGS-A185.md` (R-175 … R-187).
+- POLARIS items after 2.5.0 (ADR-0575 §7): the installed POLARIS runs the July converter and trusts `JAVA_HOME`
+  (`SF_JAVA` is the operator's workaround, R-157); `tools/mpxj/setup.*` compile without `--release 17`; POLARIS's print
+  guard has no position force (R-182); POLARIS²'s MSPDI importer garbles a UTF-16 file with no mark (#748 in the queue).
+- Everything in the archive's top two sections stands.
+- **CI split into shards (ADR-0576, session A187, 2026-12-18):** `test` is six `test shard` jobs per Python plus a
+  `test (<python>)` verdict that combines their coverage (gates 70 / 85 unchanged); `floor` is three shards plus its
+  verdict; `tools/ci_shard.py --check` proves no module is dropped or run twice. The first run's wall time is UNVERIFIED.
+
+# (prior) Handoff — 2026-12-17 (TOOLING, no behaviour change: CI turned red on unchanged code because mypy 2.5.0 rejects one line of `reports/onepager_compare.py`; and the installer build's shallow-clone guard passed blind inside a git worktree · no ADR · v1.0.320)
+
+> **Next-session card (ADR-0564), for the next session on `main`:** model **Opus 5.5** · effort **high** · Ultracode
+> **off** for a single fix, **on** for a build stage. Fable 5.2's week reset 2026-12-17 05:00Z: a LAW 1 or NUMBERS
+> stage gets its Fable verifiers again.
+
+> Written by lead A185 (session 19 of the LODESTAR 2.5 build) on `claude/sleepy-gates-hizd3z`, branched from `main` @
+> `ad6bfebe`. CI's result is read off the pull request's checks, never off this file. The archive's top section is
+> ADR-0568's (verbatim) — its disclosed limits and carried items still stand.
+
+STATUS (current) — Highest ADR on disk **ADR-0568** (this change adds none: a typing fix and a guard repair decide
+nothing). Version **1.0.320** (the wheel, the nine installers and `lodestar/LODESTAR.pyz` rebuilt; `SF_MPXJ_REF` =
+163d1942…). Whether any of this is on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3
+bind every session.
+
+## What landed
+
+- **mypy 2.5.0 (upstream, released after 2026-12-12; `pyproject` allows `mypy>=2,<3`)** infers `tags` in
+  `onepager_compare._compare_logic` as a FIXED-length tuple and rejects its widening reassignment — CI's
+  "Types (mypy, strict)" went red on #738 with no code change. Annotated `tuple[tuple[float, float], ...]` (type only).
+  Measured: mypy 2.5.0 "Found 1 error" before, "Success" after; 2.3.1 "Success" both. Not capped below 2.5: the floor
+  policy raises bounds, it does not hide a real check.
+- **`tools/installer/build_installers.py` and its guard test read the clone's `shallow` file under
+  `git rev-parse --git-dir`** — inside a git WORKTREE that is `.git/worktrees/<name>`, which holds no `shallow` file, so
+  the graft-boundary refusal (DoD 117) passed blind there. Measured on #738: a rebuild in a worktree pinned the graft
+  artifact `9d5541af…` instead of 163d1942… and `test_the_converter_pin_is_a_real_touch_not_a_shallow_graft_artifact`
+  passed (3 passed); with `--git-common-dir` the same test went RED by name and the tool refused. Both now read the
+  common dir.
+
+## Carried forward
+
+- Everything in the archive's top section (ADR-0568) stands: its disclosed limits, and **#738 merges `main`** next.
+- **The operator's POLARIS print workaround** (Margins "Default", Size 100 %, page scrolled to the top, no chart in full
+  screen, never "Selection only") is needed only on an install OLDER than v1.0.319: ADR-0568's fix is on `main` since #759.
+- LODESTAR #738's own owed items stand in its rulings (session19/LEAD-RULINGS-A185.md on #738).
+
+# (prior) Handoff — 2026-12-11 (LAW 1, the POLARIS print hotfix: at the print dialog's Margins "None" / "Minimum" sheets 2..n-1 of every multi-sheet POLARIS page printed with NO marking; now every sheet is marked at every margin — the bars are also fixed boxes in print with room on every sheet, the page prints from its top, a full-screen chart and the screen's Size stay off the paper, a selection is cleared · ADR-0568 · v1.0.319)
+
+> **Next-session card (ADR-0564), for the next session on `main`:** model **Opus 5.5** (Fable 5.2's week is spent
+> until 2026-12-17 05:00Z) · effort **high** · Ultracode **off** for a single fix, **on** for a build stage. Why:
+> ADR-0564's routing; a LAW 1 or NUMBERS stage gets a Fable second verifier again only after the reset.
+
+> Written by the close-out builder of session 17 (lead A183) in a worktree at `main` @ `a6e81648`; the lead commits
+> on `claude/gallant-carson-8qzjsc` and opens the draft pull request. CI's result is read off that pull request's
+> checks, never off this file. The archive's top section is ADR-0567's (verbatim).
+
+STATUS (current) — Highest ADR on disk **ADR-0568**. Version **1.0.319** (the wheel and the nine installers rebuilt,
+`SF_MPXJ_REF` = 163d1942…). Whether any of this is on `main` is read off `main`'s TREE, never off this sentence.
+QC-1 / QC-2 / QC-3 bind every session.
+
+## What landed (ADR-0568; amendments to ADR-0565 and ADR-0566)
+
+- **The defect (measured, real dialog, Chromium 158):** at Margins **None** ADR-0565's margin boxes sit off the paper:
+  `/help` printed sheets 2-22 of 23 (Letter) with no marking; at **Minimum + "Headers and footers"** the top marking
+  was lost on sheets 2..24. Four more states printed unmarked sheets: the screen's **Size** above 100 % (the remedy
+  without rule Z lost "CUI" at 175 %, guarded sheet included), a chart in **full screen** (every sheet at None, on
+  `main` too), a page **scrolled down** at print time (Chromium clips the fixed layer's foot by a band that grows with
+  the scroll offset: `/analysis` scrolled 1380 px lost the bottom line on 12 of 12 sheets), and **"Selection only"**.
+- **The remedy:** `base.css` rules H (telemetry dock off the paper), F (a full-screen element not printed), Z
+  (`html{zoom:1!important}`), B / T / U (the two bars fixed, 2vw, black on white, inset 2.6vw), R (7vw room on every
+  sheet, `box-decoration-break:clone`, not on `body.op-paged`), G in ADR-0566's block (guarded: bars in the flow);
+  `chartframe.js` leaves full screen on `beforeprint`; `printguard.js` scrolls to 0,0 on `beforeprint` (and back on
+  `afterprint`) and clears the selection.
+- **CI:** job `print-marking` runs ONLY the two print modules, in `check`'s needs; a skip fails it; it needs **211
+  PASSED** (raise that floor — in `ci.yml` AND `MIN_PASSED` of `tests/guards/test_print_marking_ci_wiring.py` —
+  whenever the modules gain tests). No `if:` on the job, its steps or `check` (R-128). **A red `print-marking` leaves
+  `check` SKIPPED, and GitHub counts a skipped required check as passing: the merge waits on the lead reading every
+  context** (ADR-0564), not on GitHub. The session-close skill's §8 lists twelve contexts (R-118).
+- **Verified:** design and two attacks, builder, a Fable first verifier, an OPUS second verifier (Fable spent at
+  ~13:01Z, R-128 — ADR-0564's routing not met on that one step), each loop fixed and re-verified (HOT-RV2: PASS).
+  CI runs the injected-margin `page.pdf` simulation (faithful sheet for sheet in Chromium 158 for a page printed from
+  its top); the headed real dialog ran on the build machine only; `page.pdf` never shows the scroll clip, so the
+  scroll / selection / full-screen-exit witnesses read the event. The gate and the trial merge into #738: SESSION-LOG.
+
+## The operator's workaround — KEEP until this pull request is merged
+
+Print POLARIS pages with Margins **"Default"**, the page **Size at 100 %**, **no chart in full screen**, the page
+**scrolled to the TOP**, and **never "Selection only"**.
+
+## Disclosed / UNVERIFIED (ADR-0568 "Deliberately NOT done")
+
+- Rule Z's cost: what a script drew at the screen's Size keeps it (timeline tick labels at 175 %); a page wider than
+  the sheet at 100 % (`/standards`' "Source" column, `/sra`'s header) needs the dialog's **Scale**, not the Size menu.
+- Q7: `position:fixed!important` holds one shape only (an unlayered type-only `position` rule); the list of shapes it
+  does not hold is in ADR-0568; none is shipped.
+- Scripting off + "Selection only" (expected to stand); the scroll clip's trigger; a horizontal scroll; the `.cf-max`
+  frame's first line under the top bar; the half-cut margin-box line at None (pre-existing); Chromium other than 158
+  (CI installed 159 on 2026-12-10, playwright unpinned); Firefox / Safari / Edge; a physical printer; a live runner.
+
+## Carried forward
+
+- After this merges: **#738 merges `main`** (the trial merge is in SESSION-LOG), then the operator's workaround can go.
+- LODESTAR #738's own owed items stand in its rulings (R-132 / R-135 first: name the converter used and never shade
+  silently on a conversion with no work blocks).
+
+# (prior) Handoff — 2026-12-10 (PROCESS, no shipped code: `.claude/settings.json` gains a 1M-window entry for Fable 5.2, because ADR-0564's "Fable already defaults to 1M" did not hold on 2026-12-10; whether the entry takes effect in a NEW session is UNVERIFIED · ADR-0567 · v1.0.318)
+
+> **Next-session card (ADR-0564), for the next session on `main`:** model **Opus 5.5** · effort **high** ·
+> Ultracode **off** (a single fix) — **on** for a build stage. Why: unchanged from ADR-0564's routing. The first thing a
+> Fable 5.2 session does is read `get_session` and write `max_tokens` here or in its first message: that settles
+> ADR-0567's UNVERIFIED item.
+
+> Written by a helper agent in the main checkout, branch `claude/quirky-bell-uuce65` from `main` @ `54c5c962`
+> (ADR-0566's squash, v1.0.318); the lead of session A181 commits. The pull request is found by its branch name
+> `claude/quirky-bell-uuce65`; CI's result is read off that pull request's checks, never off this file. The archive's top section is ADR-0566's (verbatim), and the
+> campaign's open disclosures are carried UNCHANGED in the archived 2026-10-01 handoff and
+> `docs/STATE/AUDIT-2026-09-23.md`.
+
+STATUS (current) — Highest ADR on disk **ADR-0567**. Version **1.0.318**, unchanged: nothing under `src/`, `tests/`,
+`lodestar/`, `tools/` or `00_REFERENCE_INTAKE/` changed, so no version bump, wheel or installer. Whether any of this is
+on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this change is (ADR-0567)
+
+- **One settings entry.** `.claude/settings.json`'s `modelSettings` gains
+  `"claude-fable-5-2": {"autoCompactWindow": 1000000}`, beside `claude-opus-5-5` and `claude-sonnet-5-5` (ADR-0564
+  decision 4). Nothing else in the file changed.
+- **Why (measured by the lead of session A181, 2026-12-10).** A Fable 5.2 cloud session created at 13:00Z from `main` @
+  `54c5c962` began with `get_session` reporting `max_tokens` 400,000 and `autocompact_state` {`effective_window`
+  380,000, `threshold` 367,000, `source` "experiment", `enforced` true}; it reached 72 % of that wall (264,623 of
+  368,000) within about 90 minutes, before any build work. After `/autocompact 1m`, it read `max_tokens` 1,000,000,
+  `threshold` 901,600, `effective_window` 980,000, `source` "settings" — written only into that container's own
+  `~/.claude/settings.json`, which does not outlive the session. The operator then ruled "keep autocompact for all
+  models at 1M" and answered "5 yes" to adding Fable 5.2 to the repo's settings.
+- **ADR-0564's parenthesis is corrected.** "(Fable already defaults to 1M)" did not hold on 2026-12-10; ADR-0564's own
+  file is left as written (ADR-0564 amended ADR-0240 the same way: by a new ADR that names the old one, the old file untouched).
+
+## UNVERIFIED (ADR-0567)
+
+- **Whether a project-file `modelSettings` entry for `claude-fable-5-2` beats the "experiment" source in a NEW cloud
+  session.** Not tested. The next Fable 5.2 session's first `get_session` settles it: `max_tokens` 1,000,000 means the
+  entry won; 400,000 means it did not, and the operator types `/autocompact 1m` as before.
+- ADR-0564's own UNVERIFIED items (a cloud session honouring the project file's `modelSettings` at all; Sonnet 5.5
+  taking a 1M window) are not settled by this change.
+
+## Not touched
+
+- **LODESTAR build PR #738** is in stage E under the lead of session A181 and is NOT touched by this pull request.
+- `CLAUDE.md` and `.claude/skills/` state no "Fable already defaults to 1M" premise (grepped); only ADR-0564 does.
+
+## Gate (this change)
+
+Docs and one JSON setting only. The gate run for it, and its results, are in SESSION-LOG's ADR-0567 entry. CI's result is read off the
+pull request's checks, never off this file.
+
+# (prior) Handoff — 2026-12-09 (LAW 1, ruling R-69: a browser that cannot mark every printed sheet — ADR-0565's margin boxes are Chromium-only — now prints ONE sheet: the session's two marking bars and a notice to print from Microsoft Edge or Google Chrome, in the session's language; Chromium's print and every screen unchanged; fail closed · ADR-0566 · v1.0.318)
+
+> **Next-session card (ADR-0564), for the next session on `main`:** model **Opus 5.5** · effort **high** ·
+> Ultracode **off** (a single fix) — **on** for a build stage. Why: unchanged from ADR-0564's routing; this PR is
+> one LAW 1 fix built and verified by the lead's workflow.
+
+> Built by the lead's workflow (sub-agent FF-b) in its own worktree, branch `claude/polaris-print-guard-non-chromium`
+> from `main` @ `59ca3053` (#756, v1.0.317). The archive's top section is ADR-0565's (#756, verbatim); the campaign's
+> open disclosures are carried UNCHANGED in the archived 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`.
+
+STATUS (current) — Highest ADR on disk **ADR-0566**. Version **1.0.318**: open pull requests #748, #751 and #753 claim
+1.0.314-316; #756 took 1.0.317. LODESTAR **2.4.0**, untouched (no member changed; `build_lodestar.py --check`:
+current, 1,275,244 bytes). Whether any of this is on `main` is read off `main`'s TREE, never off this sentence.
+QC-1 / QC-2 / QC-3 bind every session.
+
+## What landed (ADR-0566)
+
+- **`static/printguard.js`** — the FIRST script in `chrome._LAYOUT`'s head and in the boot screen's (`launch.py`):
+  a `Chromium` entry at version **131 or later** in `navigator.userAgentData.brands` sets `html.sf-print-marks`.
+  Anything else — no `userAgentData` (Firefox, Safari), no `Chromium` brand, an older Chromium, an exception,
+  scripting off, the file not loaded — leaves the guard ON.
+- **`base.css`**, its own block after ADR-0565's: `.sf-print-guard{display:none}` everywhere; under `@media print`
+  without the class, every `body>*` but the two `.cui-banner` bars and the notice is `display:none!important`, and the
+  notice prints bold 12 pt, black on its own white ground. **Amended R-70:** the guard FORCES the two bars and the
+  notice (`display:block!important`) — an unlayered rule with an id in `:not()` (1,2,2) and the same rule inside
+  `@layer sf-print-guard` — so a page's own print rule that hides the body's children cannot take the marking off the
+  one sheet. **Amended R-71:** the HIDE rule is held the same two ways — an unlayered copy with the id (1,3,2) and the
+  hide rule inside the same `@layer sf-print-guard` block — so a page's own print rule that FORCES a body child
+  displayed cannot put the page back on paper. All inside the same `@media print` block; `printguard.js`, the screen
+  and Chromium's print unchanged.
+- **`chrome._print_guard_html(state)`** — the ONE rendering of the notice (`_PRINT_GUARD_NOTICE`, an i18n key with
+  es / fr / de / pt; `lang` and `data-no-i18n` on it), right before the bottom bar on every POLARIS page; re-exported
+  from `web.app`. `tests/web/test_axis_titles.py` buckets `printguard.js` as EXEMPT (it draws nothing).
+- **`tests/web/test_print_guard_non_chromium_browser.py`** (113 tests: 40 + R-70's 26 + R-71's 36 + R-72's 11; CI's browser census). The other browser is
+  simulated in Chromium by an init script that deletes `Navigator.prototype.userAgentData`; the paper is read with
+  ADR-0565's std-lib reader.
+
+## What was measured (Chromium 158, `page.pdf`, the module's reader)
+
+- **QC-3 on the unchanged tree:** `userAgentData` exists on `http://127.0.0.1` (a secure context) in the headless
+  shell (`[Chromium 158, Not.A/Brand 24, HeadlessChrome 158]`), full Chromium headless and headed under Xvfb
+  (`[Not.A/Brand 24, Chromium 158]`); deleting it in an init script removes it in all three. The guard CSS forced on:
+  `/help`, no-slide `/onepager`, `/analysis/TP5`, `/`, `/launch`, console and jarvis, Letter and A4 — every print ONE
+  sheet (margin marking, top bar, notice, bottom bar, margin marking).
+- **FELL:** the notice inheriting the print block's black — the boot screen's grey ink printed it at **2.6:1** (the
+  module's legibility check, red first); the notice now carries its own ink and ground. Two prints of one page are
+  NOT identical — the sysmon HUD's CPU/RAM text changes; the comparison freezes `/api/system`.
+- **Fail-closed cost:** Chromium with scripting OFF prints the notice (`/help`: one sheet).
+- **R-70 (a verifier, on a TRIAL merge with #738):** #738's deck rule `body.op-paged>:not(.op-print-pages)
+  {display:none!important}` hid both bars under the guard — the deck (K = 1, 2, 3) printed the notice ALONE. Proved on
+  `main`'s own pages at `d54ec39e`: a page print stylesheet of three shapes (`body>*`, `body.X>:not(.Y)`, one with two
+  ids) on `/help`, `/launch`, `/onepager` x Letter, A4 — 18 of 18 red by name (`no marking bar at the top / bottom of
+  the sheet`; the two-id shape also `no notice on the sheet`; 24 of 24 with R-72's fourth shape, which also loses the
+  notice). In Chromium 158 the layered `!important` alone holds
+  against all four shapes (R-72 added the fourth); the unlayered rule alone (a browser without `@layer`) holds against
+  the class-only shapes — `body>*` (0,0,1) and `body.X>:not(.Y)` (0,2,1) hold WITHOUT its id too (below the id-less
+  0,2,2: the first evidence here could not test the id), and the 0,5,1 class-only shape holds only WITH the id
+  (R-72: without it, no bars and no notice). On
+  the trial merge (read-only) with the fixed `base.css` in the page: the bars `block`, ONE sheet, no fault, K = 1, 2, 3;
+  Chromium's deck papers identical with and without the fix.
+- **R-71, the converse — CLOSED:** a page print rule that FORCES a body child displayed above the guard's hide rule
+  (**0,3,2**, measured: a 0,3,1 force-show printed one clean sheet, a 0,3,2 tie declared later 21 sheets; R-70 wrote
+  0,2,2) beat it — `:root:not(#sf-a) body>main{display:block!important}` printed `/help` as 21 sheets. Latent: no
+  shipped stylesheet of a POLARIS page carries one (`main`, #738's `app.css`). On the R-70 tree, four force-show shapes
+  x `/help`, `/launch`, `/onepager` x Letter, A4: 12 of 24 red by name — the 0,6,1 class-only shape and the two-id
+  shape (`prints 21 sheets, not one` on `/help`, `prints 2 sheets, not one` on `/onepager` — measured in a WHOLE-module
+  run and in a selected run alike, R-72; `the sheet holds more than the notice` on `/launch`); the 0,0,2 and 0,2,1
+  shapes already held. After the fix: 24 of 24 one clean sheet.
+- **Outside the class, disclosed, NOT fixed (R-71):** a page that takes the bars off by `visibility`, `opacity`, an
+  inline `style="…!important"`, or an `!important` rule in a page cascade layer declared before `sf-print-guard` (no
+  `@layer` exists in `src/` apart from the guard's). In a browser that drops `@layer`, a force-show with two ids still
+  beats the id copy (measured, a twin).
+
+## How it was verified
+
+- **Green (before R-70):** the module 40 passed under the default fonts and 40 under CI's font set; ADR-0565's module whole, 30
+  passed under each.
+- **Red on `59ca3053`** (a `git archive` of it, the module copied in): **36 failed, 4 passed**, by name
+  (`prints 21 sheets, not one` + `no notice on any sheet`; the One-Pager 6 / 5 sheets; the boot screen's content; Edge
+  and Chrome lists not lifted). The 4 passes: the three keep-the-guard brand lists and the lifts-everywhere twin — the
+  old tree shares their truth.
+- **Twins red by name in the suite:** the guard never set (the script lifting it everywhere; the CSS guard removed),
+  the guard set in Chromium too, the notice without the marking, the guard as `@media all` (the screen). In scratch,
+  `printguard.js` mutants each red on the brand cases: no version floor, floor 132, any brand, `/Chrom/` matching.
+- **Independent oracle (scratch):** one session served by `59ca3053` and by this tree, Chromium as served — `/help`,
+  no-slide `/onepager`, `/analysis/TP5`, `/`, `/settings`, `/launch` x console, jarvis x Letter, A4: **20 of 24 papers
+  identical** in every recovered part; the 4 others are `/` sheet 1 (text identical, one animated accent shape ~3 pt
+  apart), which differs the same way between two `59ca3053` servers.
+- **R-70:** red on `d54ec39e`'s `base.css` (a scratch worktree, the module copied in): the class test 18 failed of 18 by
+  name; green: the module 66 passed (83.9 s, default fonts; CI's font set not re-run here). New twins red by name in
+  the suite: both force rules removed (the two bar faults), the layer removed (the two-id shape: the bar faults and
+  `no notice on the sheet`). The twin "the notice without the marking" now takes the force rules out with the
+  exclusion — the old mutant printed a clean sheet on the fixed `base.css` (measured `[]`).
+- **R-71:** red on the R-70 tree: 12 of 24 by name (above); green: the module **102 passed** (118.2 s, default fonts;
+  CI's font set not re-run here). Twins red by name in the suite: the layered hide removed -> the two-id shape `prints
+  21 sheets, not one` (the 0,6,1 shape stays clean: the id copy holds it); `@layer` stripped and the id copy removed ->
+  the 0,6,1 and the two-id shapes each `prints 21 sheets, not one` (the 0,2,1 shape stays clean). The twin's red assert
+  on the unmutated `base.css` fails (1 sheet). Every force-show rule is first shown to change a computed `display`
+  under print media (guard lifted for one step, over a control sheet). The twin "the notice without the marking"
+  mutates all three hide rules; its locator pin re-derived 1 -> 3.
+- **R-72 (the verifier's FAIL on R-70 + R-71; tests and docs only — `src/` and `base.css` unchanged, no wheel or
+  installer rebuilt):** (1) the id in the unlayered force rule had no product assert (both no-layer shapes sit below the
+  id-less 0,2,2): the shape `classes-out-rank-the-force` (0,5,1) is added to `HOSTILE` and to the no-layer test, plus a
+  twin that takes the id out — red by name on a copy of the verifier's `force-unlayered-no-id` tree
+  (`no marking bar at the top / bottom of the sheet`, `no notice on the sheet`), green on this tree. (2) ADR-0566's R-70
+  QC-3 row ("an id in `:not()` …") said SURVIVED on evidence that could not refute it; corrected there and in the R-70
+  bullets here and in SESSION-LOG. (3) `/onepager` in the class tests depended on test order (the served session keeps
+  the date window the `?empty-window` cases set): pre-fix, in a whole-module run all 14 class-test `/onepager` opens
+  drew NO slide (a scratch plugin logged `#opHost`), in a selected run they did; now `_open("/onepager")` clears the
+  window by `POST /onepager/window` (`action=clear`) and asserts a slide is drawn — 16 of 16 in a whole-module run. The
+  `/onepager` figure "prints 2 sheets, not one" re-measured on the R-70 tree's `base.css`, whole module AND selected: 2.
+  The module **113 passed**. (4) Disclosed below. Anti-weakening, whole-module runs on copies: the fixer ran 8 of the
+  verifier's 16 mutants, the R-72 re-verifier all 16 and the unmutated control (113 passed) — every mutant stays red and
+  no product-fault red was lost (`force-unlayered-no-id` 8 -> 13 failed, now by a product fault name); across the 16,
+  FIVE tests red before are green now, each a `Route.fulfill` cascade or locator artifact in the verifier's run
+  (SESSION-LOG names them).
+- Statics, selections, wheel and installers: SESSION-LOG's ADR-0566 entry.
+
+## Deliberately NOT done
+
+- No print was run in Firefox, Safari, Edge or Chrome (none on this machine): their brand lists, their lack of
+  `userAgentData`, the Chromium version that first painted margin boxes (131) and their `@layer` support are
+  documentation — UNVERIFIED.
+- A browser that spoofs a `Chromium` brand without painting margin boxes would lift the guard.
+- Polaris²'s One-Pager slide sheets (#738) are not on `main`. The sysmon HUD still prints on Chromium sheets and the
+  installer builder's linked-worktree blind spot stands (ADR-0565's separate tasks; built with `SF_MPXJ_REF=163d1942…`).
+- **A locator helper that fails inside a playwright route handler is attributed badly (backlog, R-72 ruling).** The
+  `css=` rewrites run INSIDE a route handler: when a locator pin (`_force_removed`, `_no_layer`, `_HIDE_*`) does not find
+  its rule, the assertion raises in the handler, `route.fulfill` never runs, and the test surfaces as a `Page.goto`
+  timeout (30 s each) and later, unrelated tests as accumulated `Route.fulfill` errors. Measured, on the verifier's
+  `force-unlayered-no-id` tree: 11 selected tests, 5 failed, ONE by a product fault name — the rest are the locator and
+  the cascade. The suite still FAILS CLOSED; only attribution after the first mismatch is noise. Costed fix (~30
+  minutes, tests only): wrap the handlers in `_rewriter` to catch the error, record it in a list and abort the route,
+  then have `_open` assert the list is empty by name; one test proving a missing locator is reported by name.
+- **The class tests no longer put a hostile shape on the EMPTY-window One-Pager** (R-72 made their `/onepager` the
+  default page in every order). The guard held there before R-72 (the fixer's pre-fix whole-module trace: 28 records,
+  each ONE sheet, faults `[]`). Costed backlog (~10 minutes, tests only): add `/onepager?empty-window` to
+  `HOSTILE_PAGES`.
+- `test_r10_performance_contract.py::test_panelkit_click_drives_a_performance_tile[jarvis]` fails on this tree AND on
+  `59ca3053` (`[20, 19]`): pre-existing.
+
+## Traps this work paid for
+
+- **A playwright route handler with a defaulted second parameter is called with `(route, request)`** — the request
+  overwrote the closure's `rewrite`; build handlers with a factory.
+- **Two prints of one page differ** (the sysmon HUD), and `/` differs even between two prints of the same tree (an
+  animated shape): compare against a baseline from the same page, or an independent run of the old tree side by side.
+- **A notice that inherits its ink inherits the page's** (the boot screen's grey): give a print-only notice its own.
+- **A guard that only EXEMPTS what it relies on from its own rule does not protect it** (R-70): any page rule can still
+  hide it. Force it — and a mutant of the old exemption goes green once the force exists, so re-aim that twin.
+- **…and its converse** (R-71): a guard's HIDE rule is beaten by any page rule that forces the hidden thing back with
+  higher specificity; hold the hide the same way as the force. `document.adoptedStyleSheets` is a LIVE array — copy it
+  before you reassign it, or the sheet you meant to toggle is gone.
+
+# (prior) Handoff — 2026-12-08 (LAW 1, ruling R-56: a POLARIS page that printed to several sheets carried the CUI marking on its first and last sheet only — `/help` 21 sheets `[1, 0 x 19, 1]`; every sheet now carries the session's marking top and bottom, drawn in the `@page` margin boxes of a named page chosen by the bar's own class; the in-flow bars print their ground and sit above jarvis's scanline · ADR-0565 · v1.0.317)
+
+> Built by the lead's workflow (sub-agent CUI-b) in its own worktree, branch `claude/cui-marking-every-printed-sheet-1796752103`
+> from `main` @ `c04193ae` (#754, v1.0.313). The campaign's open disclosures are carried UNCHANGED in the archived
+> 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; the archive's top section is ADR-0564's (#755, verbatim);
+> ADR-0563's section follows it and carries ADR-0563's open items.
+
+STATUS (current) — Highest ADR on disk **ADR-0565** (ADR-0564 is #755's, on `main` @ `231cc3bf`). Version
+**1.0.317**: open pull requests #748, #751 and #753 claim 1.0.314, 1.0.315 and 1.0.316. LODESTAR **2.4.0**, untouched
+(`base.css` is not one of its members; `build_lodestar.py --check`: current, 1,275,244 bytes). Whether any of this is
+on `main` is read off `main`'s TREE, never off this sentence. QC-1 / QC-2 / QC-3 bind every session.
+
+## What landed (ADR-0565; one `@media print` block in `base.css`, one browser test module, the wheel, the nine installers)
+
+- **`@page` margin boxes** `@top-center` / `@bottom-center` (bold 8 pt, uppercase, black) inside `@page cui` /
+  `@page unclassified`, chosen by `:root:has(>body>.cui-banner.cui|unclassified)`. Chromium paints margin boxes on
+  every sheet, outside the content area — nothing is covered. The two strings are pinned word for word to
+  `htmlkit.CUI_MARKING` / `UNCLASSIFIED_MARKING` through `_cui_marking`.
+- **jarvis's scanline kept off the paper** (the lead's ruling 1): `html[data-theme=jarvis] body::after{display:none}`
+  in the same `@media print` block. Printed without background graphics the fixed, full-viewport scanline is ONE
+  opaque white rectangle over each sheet's content — `/help` all sheets blank but for the margin marking (the
+  module's reader and a `pdftoppm` raster alike). Pinned by `test_a_jarvis_print_shows_its_content_on_every_sheet`
+  (red without the rule, green with it, backgrounds off and on) and two twins red by name; the screen unchanged in
+  all four themes.
+- **The in-flow bars stay** (fallback for a browser without margin boxes), `print-color-adjust: exact` (their ground
+  prints: 10.37:1, jarvis 14.41:1 — economy mode had 3.76:1, jarvis ~1:1) and `position:relative; z-index:2` (above
+  jarvis's fixed `body::after` scanline). `chrome.py` untouched; the screen unchanged.
+- **`tests/web/test_cui_marking_every_sheet_browser.py`** (30 tests; the computed browser census picks it up): prints
+  with Chromium and reads the paper with a std-lib PDF reader (CI's browser job has no poppler). Per sheet: ONE line in
+  each margin band, the page's own text, 8 pt (less 0.5), and its ink AS PRINTED — the fill alpha composited over the
+  ground — at 4.5:1 or more.
+
+## What was measured (Chromium 158, `page.pdf`, per-sheet `pdftotext`; candidates appended to the served `base.css`)
+
+- **Pristine:** `/help` 21 `[1,0x19,1]` (Letter and A4); no-slide `/onepager` 6 `[1,0,0,0,0,1]` / A4 5; `/analysis/TP5`
+  11 with the LAST sheet unmarked; `/` 4 `[1,0,1,0]`.
+- **Fell:** `position:fixed` bars (repeat, but over 2-34 words of content per sheet; offset into the margin still
+  overlaps); table header/footer groups (no repeat; `/analysis` lost every marking); `string-set` (unsupported).
+- **Survived:** named-page margin boxes — `/help`, no-slide `/onepager`, `/analysis/TP5`, `/`, `/launch`,
+  `/onepager-compare`, `/settings`, Letter and A4: every sheet's first and last line is the marking, sheet counts
+  unchanged; UNCLASSIFIED session (no CUI text anywhere); Spanish session (24 sheets); explicit margins 0-25 mm,
+  `preferCSSPageSize`, Chrome's own header/footer; all four themes, backgrounds off and on — 21:1.
+- **The instrument:** the test's PDF reader agrees with `pdftotext` on all 16 dumped PDFs (per-sheet counts; heights
+  within 2 pt of `-bbox`).
+
+## How it was verified
+
+- The module: **30 tests collected, 30 passed** on the worktree (default fonts, /help 21 sheets; and under CI's font
+  set, 22 sheets — the sheet counts are derived from the PDF, never typed); against a scratch copy of the tree with
+  `231cc3bf`'s `base.css` (no R-56 block): **29 failed, 1 passed, 1 error**, under both font sets (the 1 pass is the
+  hand-built reader test, which never loads `base.css`). Mutation twins in the suite, red by name: block removed (all
+  42 sheet-bands; 44 under CI's fonts), `@page cui:first` (sheets 2-21 exactly; 2-22 under CI's), top only (every bottom band), **the 8 pt size check and its
+  twin** (`font:700 1pt`, Letter and A4: every sheet-band "marking is 1.0 pt"), **the alpha check and its twin**
+  (`color:rgba(0,0,0,.06)`, Letter and A4: every sheet-band "illegible … alpha 0.06 … 1.1:1"; red first: the previous
+  `_faults` returned 0 faults on that PDF), bars in jarvis without the block, the block as `@media all` ("the screen
+  changes"); the reader's alpha state (`gs`, `q` / `Q`, forms, lowest of a line) on a hand-built sheet, five reader
+  mutants red. In scratch: z-index removed, `print-color-adjust` removed, text one letter short, ink `#ddd`, 7 pt,
+  `#fff`, pages' strings swapped, `text-indent:-3000px`, `max-height:1px`, `@page` bottom margin 0 — each red by its
+  own name.
+- CSP / air-gap / banner / theme selection (22 modules): 303 passed, 3 skipped, 18 xfailed. `tests/installer/` 75
+  passed. Gate on the final tree: see SESSION-LOG's last TWO bullets of the ADR-0565 entry
+  ("Final tree, wheel and gate" — the wheel, the file count, the statics; "Final tree (CUI-fix-r64)" — the test counts),
+  not the builder's earlier gate bullets.
+
+## Deliberately NOT fixed — separate tasks (each is beyond R-56; the lead's rulings 4 and 5)
+
+- **The sysmon telemetry HUD prints** (fixed, bottom right) on sheets beside the bottom bar.
+- **`build_installers.py`'s shallow-boundary guard misses in a linked worktree** (reads `<git-dir>/shallow`; the list
+  is in the common dir): it pinned the graft boundary `60d75e93` without refusing. Rebuilt with
+  `SF_MPXJ_REF=163d1942…` (the ref `main`'s installers carry; tree-identical, verified by the tool).
+- **LIMIT: the supported print path is a Chromium-based browser (Edge, Windows' default, and Chrome).** The margin-box
+  marking is a Chromium feature; Firefox / Safari still print the in-flow bars on the first and last sheet only (the
+  lead's ruling 8; no detection, no print-time warning). Not run there: UNVERIFIED as a print. The real print
+  dialog's "Margins: None" is UNVERIFIED too.
+- The One-Pager's slide sheets (#738, stage Pj) are not on `main` and were not assumed.
+
+## Traps this work paid for
+
+- **pdftotext prints uppercase** (the bar's `text-transform`): a case-sensitive probe reads "no marking" everywhere.
+- **`page.emulate_media("screen")` before `page.pdf()` prints SCREEN media** — reset with `media=None`.
+- **A cross-load screen diff is noise** (live sysmon meters, lazily built tips): compare inside ONE page, rules
+  removed and restored in one synchronous step.
+- **A light ink with backgrounds off is darkened by Chromium, not dropped** (`#ddd` printed as 0.54 grey) — measure the
+  paper, not the computed style.
+
+# (prior) Handoff — 2026-12-08 (the build process is routed, capped and measured; the rule documents agree again · ADR-0564 · v1.0.313)
+
+> **A process and rule-text change, authorised by the operator** in session A178 (2026-12-08 ~15:30Z, answering the
+> eleven items of the rules audit "1Y 2Y 3Y 4Y 5Y 6Y 7Y 8Y 9Y 10Y 11Y"). Branch `claude/modest-davinci-vttuyi` from
+> `main` @ `c04193ae` (#754's squash). Nothing under `src/` changed. The previous section (ADR-0563's hotfix) is now
+> the archive's top, verbatim, demoted.
+
+STATUS (current) — branch `claude/modest-davinci-vttuyi`, its own pull request from `main` (a process change goes in its
+own pull request, ADR-0564). Highest ADR on disk **ADR-0564**. Version **1.0.313**, unchanged (no file under `src/`
+changed, so no wheel, installer or LODESTAR rebuild). Whether any of this is on `main` is read off `main`'s TREE, never
+off this sentence. QC-1 / QC-2 / QC-3 bind every session.
+
+## What ADR-0564 decided (read the ADR for the evidence)
+
+A model per agent (lead Opus 5.5, the strongest model for a parity / engine / testimony / CUI session; builders and attackers Opus high; the first verifier on the strongest model, because the A/B replay failed its gate (2026-12-08); the one second verifier Fable high on
+numbers or LAW 1 stages, else Opus high; text-or-test-only fixes Sonnet under an anti-weakening check; chores Sonnet;
+the A/B replay that gated the first verifier's move to Opus failed its gate, 2026-12-08) · one verify-fix-reverify loop, LAW guards re-run, survivors
+reopen the stage, a costed backlog · STOP, not RECORD, and a `lead_ruling_needed` field that stops the chain · a
+next-session card · a 1M window and idle compaction off (`.claude/settings.json`) · the token guardian off every turn
+(the operator's own preference line) · gates that match CI · logs archived by month later · the rule conflicts fixed ·
+the lead session merges · no agent tool call over ~4.5 min.
+
+## What landed here
+
+- **CLAUDE.md:** the model routing and the verify loop as two subsections of the Model & audit protocol (the operator's
+  directive and its file pointer kept); the Commands gate line says when each part runs; QC-2 gains the ADR's
+  logs-over-256-KB sentence (every clause `tests/test_standing_rules.py` pins still passes); who merges; a long-running
+  build PR takes merge commits only; lesson timing against the stop hook; the qc-checker never runs beside a frozen-tree
+  measurement.
+- **Skills and agents:** qc-checker lints `ruff check .`; session-close and steward state the check set CI posts now
+  (11 on an installer PR, 9 otherwise, counted from `ci.yml` and `installer-smoke.yml`); full-gate's CI model (the
+  browser census, ADR-0418; pyproject's ruff bound; no stale parity count) and its gate timing; steward's who-merges;
+  `.claude/agents/README.md`'s frozen-tree line; `tests/README.md` agrees with ADR-0152.
+- **Tests:** A0923-TST-002, -004 and -005 lose their strict xfail and stand as pins (each RED on the old text in a scratch
+  copy, GREEN here, mutants red by name); a new guard `tests/guards/test_no_merge_leftovers.py` (no tracked `*.orig` /
+  `*.rej`; RED on an injected path, an empty-population control and two rule mutants).
+- **`docs/STATE/NEXT-SESSION-PROMPT.md`:** the next-session card at its top; HANDOFF's STATUS is the live truth on
+  `main`, and a build branch's lead prompt governs only that branch's build.
+- **`.claude/settings.json`** (decisions 4 and 5): `modelSettings` 1M for Opus 5.5 and Sonnet 5.5, a SessionStart
+  `compact` matcher, `idleCompaction: false`.
+
+## Deferred, by decision
+
+- **The `node --check` lines and A0923-TST-001** — open PR #752 (ADR-0560) owns them; untouched here.
+- **The month archive of SESSION-LOG / HANDOFF-ARCHIVE / LESSONS Part VIII** — one lead commit after the open pull
+  requests that edit them (#748, #750 to #753) merge or close.
+- **Conflict 15's guard** (every copy of the gate command list equal to CLAUDE.md's) — after #752 lands.
+- **Item 10** (installers and `LODESTAR.pyz` as release assets) — its own ADR after LODESTAR 2.5 ships.
+- **UNVERIFIED** (ADR-0564's own list): that a cloud session honours `modelSettings` / `idleCompaction`; Sonnet 5.5's
+  1M window; the savings estimates.
+
+## For the merge
+
+- Every open pull request rotates these state documents, so whichever lands second re-rotates (the documented way).
+- #750 appends lines right after the check-count sentences this branch rewrites in session-close §8 and steward §2:
+  a textual conflict; keep both (its lines add `java-lookup-windows.yml`, path-filtered, which does not change the
+  11 / 9 counts).
+
+# (prior) Handoff — 2026-12-04 (c) (HOTFIX: a fresh install answered HTTP 500 on every request — `opentelemetry-api` 1.46.0 made `get_logger` keyword-only and fastapi 0.165.1's request telemetry calls it positionally; every fastapi from 0.142.0 on hard-requires that package, which `net_guard` forbids and could not see, so fastapi is bounded `<0.142` · ADR-0563 · v1.0.313)
+
+> **An urgent hotfix, authorised by the operator** through the merge coordinator's session (A172, 2026-12-04 ~18:00Z:
+> "Start it now, A173 merges it"). Branch `claude/hotfix-fastapi-otel-bound` from `main` @ `34fdf5a4` (#746's squash,
+> v1.0.312), built in its own worktree. The campaign's open disclosures are carried UNCHANGED in the archived
+> 2026-10-01 handoff and `docs/STATE/AUDIT-2026-09-23.md`; the previous section (now the archive's top, verbatim)
+> carries ADR-0556's open items.
+
+STATUS (current) — branch `claude/hotfix-fastapi-otel-bound`, pull request #754 (a draft until 2026-12-04 19:45:44Z, marked ready then), found by its branch name; the
+merge coordinator (session A173) squash-merges it after CI is green, at the operator's standing request. Highest ADR
+on disk **ADR-0563** (this branch's). Version **1.0.313** (`main` is 1.0.312; after this merges #748 takes 1.0.314,
+#751 1.0.315 and #753 1.0.316). LODESTAR **2.4.0**, untouched (no file under `src/` changed; `build_lodestar.py
+--check`: current, 1,275,244 bytes). Whether any of this is on `main` is read off `main`'s TREE, never off this
+sentence. QC-1 / QC-2 / QC-3 bind every session.
+
+**Recorded here (read through the API, 2026-12-04 ~18:10Z).** #747 (documents only: the record of #744) was
+squash-merged by the merge coordinator (session A172, at the operator's standing request) at 15:43:32Z as `a4ac3e56` (parent `5b907599`); its tree `730340b6` is identical to its
+head `fd5d0882`'s; `main`'s CI #2131 (run 47367985243) for it: **success**. #746 (ADR-0556, v1.0.312) was squash-merged
+by the merge coordinator (session A172, the same standing request) at 17:38:05Z as `34fdf5a4` (parent `a4ac3e56`); its tree `3ecd3b9c` is identical to its head
+`748d5cbd`'s. `main`'s installer-smoke #891 (run 47389112603) for `34fdf5a4`: **FAILURE** — the `linux` job's
+end-to-end leg got HTTP 500 thirty times, then `static asset: HTTP 500`, exit 22; the `windows` job was green (it
+installs and imports, never serves). That red is this hotfix's reason. `main`'s CI #2136 (run 47389113724) for
+`34fdf5a4`: IN PROGRESS at this writing (read 18:24Z): `cui-guard`, `floor` (at the declared floors: fastapi 0.110.2, no `opentelemetry*`) and the three `lodestar` Python 3.10 jobs green; `test (3.11)`, `test (3.13)` and `browser` still running then; the run concluded **failure** at 18:30:38Z (read again through the API, 2026-12-04 20:04Z). Open at this writing: #738 (WIP, LODESTAR 2.5.0), #748 (ADR-0558, v1.0.310), #750 (ADR-0556
+on Windows, now based on `main`), #751 (ADR-0562, v1.0.314), #752 (ADR-0560), #753 (ADR-0561, v1.0.315) — each
+inherits this red until it merges `main` after this lands. (#748's head has since moved — to `e3e940f5`, whose CI run was created at 18:48:35Z — and now
+declares 1.0.313 as well: it takes 1.0.314 once this lands.)
+
+## What landed (ADR-0563; `pyproject.toml`, one test, three comments, the wheel and the nine installers)
+
+- **`"fastapi>=0.110.2,<0.142"`** — the Law-1 floor kept, the ceiling moved from `<1`, with a comment saying why and
+  that raising it is a Law-1 decision. `opentelemetry` is declared NOWHERE (no dependency, pin or exclusion).
+- **`tests/test_dependency_bounds.py::test_fastapi_stays_below_the_first_release_that_requires_opentelemetry`** —
+  fails if any declared fastapi range admits 0.142.0.
+- **Three comments corrected:** `pyproject.toml`'s `filterwarnings` note (bounding fastapi does NOT bound starlette:
+  0.141.1 declares `starlette>=0.46.0` with no ceiling, and the fresh install took 1.10.0, the newest);
+  `tests/ai/test_txlog_law1.py`'s note of the closure ADR-0547 measured (the ceiling took `opentelemetry-api` out);
+  and `constraints/known-good.txt`'s note, which still said that bounding fastapi bounds starlette (corrected after
+  the independent review, in the commit that followed the first push; no pin in that file moved).
+- **v1.0.313; the wheel and the nine installers rebuilt** (wheel 2,184,252 bytes, `Requires-Dist:
+  fastapi<0.142,>=0.110.2`; MPXJ pin `163d1942…`, whose commit is already in the clone — its parent `66d98c33` is the
+  shallow boundary, so no fetch was made; `.git/shallow` md5 unchanged).
+
+## Measured (fresh installs, nothing pinned, CPython 3.11.18 unless said)
+
+| | RED — `main` @ `34fdf5a4` | GREEN — the bound |
+| --- | --- | --- |
+| fastapi / opentelemetry-api | 0.165.1 / **1.46.0** | **0.141.1** / none (`pip list`: 0) |
+| starlette / pydantic / uvicorn | 1.10.0 / 2.14.4 / 0.55.0 | 1.10.0 / 2.14.4 / 0.55.0 |
+| installed server `GET /`, `/static/app.js`, `/launch` | **500, 500, 500** | 200, 200, 200 |
+| `TestClient(create_app())` `GET /static/app.js`, `/` | **raise `TypeError`** | 200, 200 |
+
+- **Mechanism, from the installed code:** fastapi 0.165.1 `applications.py:1229` → `telemetry/_asgi.py:332`
+  `_logs.get_logger("fastapi", __version__, config["logger_provider"], schema_url=…)`; `opentelemetry-api` 1.46.0
+  (PyPI upload 17:20:17Z) declares `get_logger(name, *, version=None, …)`.
+- **PyPI:** 55 of 55 fastapi releases from 0.142.0 (2026-09-29) to 0.165.1 list `opentelemetry-api` in their BASE
+  requirements; 0.141.0 / 0.141.1 list none; 0.141.1 (2026-07-29) is not yanked and carries no advisory.
+- **`net_guard` could not see it:** in the RED venv `runtime_requirement_names()` was the five declared names and
+  `assert_local_only()` PASSED with `opentelemetry-api` installed.
+- **P10 mutation** (a third venv of the bounded tree): force fastapi 0.165.1 → it pulls otel 1.46.0 → **RED**
+  (`TypeError`); add otel 1.45.3 → GREEN (the break is the otel release); back inside the ceiling, otel removed → GREEN.
+
+## Verified
+
+- **The new test, red before green** (scratch copy, never the worktree): RED on `origin/main`'s `pyproject.toml`
+  (`… admits fastapi 0.142.0+ and with it opentelemetry-api`), GREEN on the bound, RED by name on the mutants
+  `<=0.142.0` and `<0.143`. The existing bounds tests constrain the line from the other side (`<0.141` puts known-good's
+  0.141.1 out of range; no ceiling breaks the unbounded-set equality) — both mutants red by name.
+- **Fresh `.[dev]` venv of the bounded tree** (fastapi 0.141.1, ruff 0.16.10, mypy 2.4.1, pytest 9.2.0, no
+  `opentelemetry*`): `pip-audit --progress-spinner=off` exit 0, "No known vulnerabilities found"; `tests/web/` +
+  `tests/test_dependency_bounds.py` + `tests/guards/test_egress.py` + `tests/ai/test_txlog_law1.py`: 2469 passed, 360 skipped (357 `playwright not installed`, 3 by design), exit 0, in 15:54.
+- **The development environment** (fastapi 0.165.1 beside an older `opentelemetry-api`, 1.45.0, so it does not break;
+  playwright present; its editable install's metadata is the main checkout's, so the metadata-reading guards there read
+  that, not this tree): the same selection: still running when this was first pushed — its figure is in the pull request's description only.
+- **Measured after the first push, by the merge coordinator's session (A173), on `e7fa023d` — the tree before this
+  documents-and-one-comment correction:** the WHOLE suite, once, in a fresh `.[dev]` venv (Python 3.13.18, fastapi
+  0.141.1, starlette 1.10.0, pydantic 2.14.4, uvicorn 0.55.0, no `opentelemetry*`): "2 failed, 8344 passed, 523
+  skipped, 106 xfailed, 7 warnings in 1980.76s (0:33:00)" — both failures are that container's `pdfdetach` stand-in
+  (`tests/reports/test_pdf_export.py`, two tests, red alone on `main` @ `34fdf5a4` the same way; no CI workflow installs
+  poppler's tools (`poppler-utils`), and both tests skip where `pdfdetach` is not on PATH); 514 of the 523 skips are playwright-gated (a
+  `.[dev]` environment has no playwright, as in CI's `test` job). An independent review installed the EMBEDDED
+  wheel into fresh environments on Python 3.11, 3.12, 3.13 and 3.14: fastapi 0.141.1, no `opentelemetry*`, `pip
+  check` clean, pages 200 — and `main`'s wheel the same day: fastapi 0.165.1 + opentelemetry-api 1.46.0, every
+  route 500. **An install made OVER an existing v1.0.312 environment keeps the `opentelemetry-api` already in it**
+  (pip removes nothing it no longer needs; measured twice: fastapi 0.141.1 beside opentelemetry-api 1.46.0, pages
+  200, no `opentelemetry` module loaded when the app is built): only a fresh environment carries none.
+- **The real installer, end to end** (the `linux` smoke leg, locally): `SF_INSTALLER_SMOKE=1 bash
+  installer/install-tier1.sh` exit 0 → venv (Python 3.13.18) fastapi 0.141.1, no `opentelemetry*` → `GET /` 200,
+  `/static/app.js` 200 → stop → down → uninstall OK.
+- **Installer tests** `tests/installer/` 75 passed, 0 skipped; **the gate** on the final tree: `ruff check .` 0 (ruff 0.16.10, the version CI resolves) · `ruff format --check .` 0 (1479 files) · `python -m mypy src/` 0 (190 source files, mypy 2.4.1) · `bandit -q -r src` exit 0 · `node --check` 69 files, 0 failed · `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/test_dependency_bounds.py`, `tests/guards/test_egress.py`, `tests/installer/` and the kickoff pin `test_a0923_doc_014`: 121 passed · `build_lodestar.py --check` current; the full suite is CI's.
+
+## QC-3 — the plan's assumptions, attacked before the first edit (ADR-0563 has all ten)
+
+P1 (0.142.0 is the first fastapi to require the package) · P2 (no `opentelemetry*` in a fresh closure, base or
+`.[dev]`) · P3 (the code runs on 0.141.1 with the newest starlette) · P4 (0.141.1 usable) · P5 (`pip-audit` clean) ·
+P6 (the bounds tests accept and constrain the line) · P7 (nothing else pins the line) · P8 (LODESTAR untouched) · P9
+(ADR-0563 / v1.0.313 free: 23 remote branches, 6 open pull requests) · P10 (the ceiling is what turns it green) — all
+survived. **What fell:** an inherited comment's premise that bounding fastapi bounds starlette.
+
+## Deliberately NOT done, UNVERIFIED, next
+
+- **Next, its own pull request — the real Law-1 fix:** `net_guard` walks the RESOLVED closure (the installed
+  distributions reachable from `schedule-forensics`'s base requirements), so a forbidden distribution arriving
+  transitively fails closed at startup. Only after that can the fastapi ceiling be argued.
+- **Not done:** no starlette bound (nothing under `src/` imports it; the httpx→httpx2 risk is the TestClient's);
+  `constraints/floor.txt` unchanged (0.110.2 is still the floor); `constraints/known-good.txt` not re-captured (its
+  0.141.1 is inside the range).
+- **UNVERIFIED:** a fresh install SERVING on Windows or macOS (the `windows` smoke job imports and never serves; the
+  mechanism is pure Python, so the same 500 is expected — not measured); Python 3.12 / 3.14 fresh installs by the builder (3.11.18 and
+  3.13.18 measured; the independent review then installed the embedded wheel on all four, above); whether opentelemetry or fastapi ships a fix (the ceiling exists for Law 1 either way).
+- **For the operator:** every installer at v1.0.312 or earlier breaks on a fresh install or a re-run today
+  (`--force-reinstall` re-resolves the dependencies); the v1.0.313 installers are the fix. An install made before
+  17:20Z keeps the venv it resolved.
+- **For every open pull request, after this merges:** merge `main`; take the next version (#748 1.0.314, #751 1.0.315,
+  #753 1.0.316); rebuild the wheel and the nine installers where it ships code.
+- **Owed by the next work commit:** this pull request's merge record, `main`'s CI #2136 conclusion if not recorded
+  above, and `main`'s runs for this squash.
+
+## Traps this session paid for, by name
+
+- **`pip install <directory>` builds in-tree** (`build/`, `src/*.egg-info`, gitignored): install from a scratch copy of
+  the build inputs (`git ls-files pyproject.toml README.md LICENSE src | tar`).
+- **A known Law-1 hole was held for "its own pull request" and became an outage two days later.** Ship the one-line
+  containment the day it is found; defer only the redesign.
+- **"It installs and imports" is not "it serves"** — of installer-smoke's legs, only the `linux` end-to-end leg's `curl` saw this.
+
 # (prior) Handoff — 2026-12-04 (b) (pull request #746 brought up to `main` @ `676ee840` (#745, ADR-0557) and then to `main` @ `5b907599` (#749, ADR-0559): ADR-0556 kept, the version renumbered 1.0.308 → 1.0.312 because `main` had moved to 1.0.309, and 1.0.312 held over `main`'s 1.0.311; the wheel and the nine installers rebuilt from each merged tree; the `browser` check's red root-caused to a wait in its test that never waited, and fixed · the product's Java lookup looks only in folders named by an ABSOLUTE path: on POSIX the seven Windows install folders were relative names read from the working folder — a `java.exe` planted under a folder so named was found, preferred over the machine's own Java, judged the operator's own and RUN at conversion; so were a relative `JAVA_HOME`, `LOCALAPPDATA`, `tools/jre` and the `.`/empty/relative folders of `PATH`; each is now passed over, and the operator is told which · ADR-0556 · v1.0.312)
 
 > **A security fix to the schedule import path (the ADR-0550 / ADR-0553 lineage), beside the AUDIT-2026-09-23

@@ -1,0 +1,228 @@
+{
+ "area": "E-20",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "E-20-v1",
+ "when": "2026-12-10 17:58Z-18:35Z",
+ "entries": [
+  {
+   "id": "NUM-263",
+   "verdict": "HOLDS",
+   "oracle": "own zipfile reader: every archive member against the HEAD blob of src/<same path> (git show), no import of the builder",
+   "evidence": "python tools/lodestar/build_lodestar.py --check -> 'lodestar/LODESTAR.pyz is current (1,848,003 bytes)' exit 0; p263_members.py -> 'worktree pyz == HEAD blob: True 1848003 / members 59 sorted True unique True / members differing from HEAD src blob: 0' (39 .py + 20 static). TODAY'S TERMS: 59 members holds; the byte size at this head is 1,848,003 (the note's 1,827,945 was an older head's). tests/lodestar/test_lodestar_pyz.py + test_lodestar_py310.py: '47 passed in 27.56s', no skip."
+  },
+  {
+   "id": "NUM-378",
+   "verdict": "HOLDS",
+   "oracle": "the tests' own printed child report (untraced flags, slide counts, three times, load) at the head with and without --cov=schedule_forensics; mutant M5 proves the child's clock times the product; the route's own state time (0.52 s, LTF2) agrees in size",
+   "evidence": "no cov: 'lp11: child untraced [True, True, True], coverage imported False ... slides [4, 4, 4]; times 0.728, 0.884, 0.770 s, min 0.728 s (load 8.06)'; 'schedule-300-tasks-8-lanes-6-extras ... slides [8, 8, 8]; times 5.287, 5.026, 4.803 s, min 4.803 s' -> '2 passed in 21.76s'. --cov: 'parent traced True', child untraced [True x3], LP11 min 0.680 s, stress min 4.961 s, '2 passed in 25.01s' (exit 1 = fail-under 70 on a two-test run). Bounds 3 s / 10 s unchanged. Every older timing in the merged restatements is another head / machine: not comparable."
+  },
+  {
+   "id": "NUM-436",
+   "verdict": "HOLDS",
+   "oracle": "ElementTree on the two committed goldens (o436_count.py): tasks whose Handoff (Flag9, FieldID 188743760) is 1 and whose Event (Text29) is not blank; K read back from the exported PPTX (zipfile) and PDF (pdfinfo)",
+   "evidence": "oracle: LTF2 186 flagged, 0 blank lane; LTF 186 flagged, 1 blank lane -> 185. Real routes (p436.py), src@3.13 AND LODESTAR.pyz@3.10 -I, data date 2025-06-02: 'Large_Test_File2 K 3 [60, 87, 39] sum 186 continued [[], [0], [0]]', 'Large_Test_File K 2 [104, 81] sum 185'; pptx slides 3 / 2, pdf pages 3 / 2; four extras -> K 4 ([58,47,49,32] / [58,46,50,31]), pptx 4 slides, pdf 4 pages; window 2025 -> K 2 (87 / 115 items). Merged NUM-284 re-derived on the archive (p436b.py): L1 Handoff K2/K4 (185), L1 Honeycutt K1/K2 (75), L2 Handoff K3/K4 (186), L2 'Critical Path Flag' (CPF, Flag7) K2/K2 (70) - each drawn count equal to the XML oracle."
+  },
+  {
+   "id": "NUM-487",
+   "verdict": "HOLDS",
+   "oracle": "my own HTTP driver (drv.py / p487.py): a real LODESTAR process, POST /api/swap on the SSI pair (Text10 / Active, target 152, K 15), min of 3 with the load printed; the pre-G4 tree d20f393d exported to scratch and measured the same way on THIS machine at the same load",
+   "evidence": "load ~5, src@3.13: pre-G4 1.522 / 1.787 / 1.420 s (min 1.420, K 1 in the state); head 4.206 / 4.294 / 3.672 s (min 3.672, K 15, answers 2,018,384 / 2,316,002 B). Ratio 2.6 (the note: 1.975 -> 4.722 s, 2.4). At load ~9.5: head src@3.13 min 4.149 s; LODESTAR.pyz@3.10 -I min 6.877 s. The form swap 0.04-0.09 s. A RECORD (R-40, question Q2), not a bound: no number of another machine was compared."
+  },
+  {
+   "id": "NUM-497",
+   "verdict": "HOLDS",
+   "oracle": "the same driver: bytes of GET /onepager-compare and GET /api/state?page=compare read off the socket; left-out counts by ElementTree (o_leftout.py); the typed bounds read in the test file",
+   "evidence": "K 15 (pptx 15 slides): page 1,069,873 B (after a swap 802,728 B) <= WEIGHT_BYTES 2,000,000; /api/state 2,314,711 B (the '~2.58 MB' was the attacker's forecast; Pb-v1 measured 2,291,470); form swap 0.04-0.09 s <= WEIGHT_SWAP_S 5.0. Cap: page from the archive@3.10 holds ' — no swimlane value' 200 times (100 a card); cards say '132 selected ... 1,994 left out' and '783 selected ... 1,343 left out', 'And more, by reason: 1,893 no swimlane value, 1 the project summary task' / '1,242 ..., 1 ...' = the XML oracle (PRIOR drawn 132, left 1,994; CURRENT 783 / 1,343). The weight test: '1 passed' plain (in '60 passed in 243.65s') and '1 passed in 27.21s' under --cov. M7 (boot block keeps pages) -> '2,298,922 B > 2,000,000 B' red."
+  },
+  {
+   "id": "NUM-S06",
+   "verdict": "HOLDS",
+   "oracle": "byte comparison of what LODESTAR.pyz answers under python3.10 -I with what src answers under 3.13, same requests (cmp436.py); the drawn slack runs against the PRODUCT's compute_driving_slack and against SSI's own export (case.json)",
+   "evidence": "--check current. 34 files BYTE-EQUAL, 0 differing: timeline LTF / LTF2 state + pptx + pdf + xlsx at 0 and 4 extras (16); Compare SSI pair state K1 and K15, pptx + pdf + xlsx, K15 pptx (6); slack-on state + xlsx + pdf (3); ONE item K1 with and without a window, state + three exports (6); state after a restore from pptx / xlsx / pdf (3, pages == the original). Slack: archive@3.10 == product engine on 783 of 783 current values and 131 of 131 'was' / change runs (o_product_slack.py); against SSI at 2 dp 781 of 783 current, 75 of 75 prior path."
+  },
+  {
+   "id": "NUM-017",
+   "verdict": "HOLDS",
+   "oracle": "ElementTree over every tracked *.xml / *.xml.gz whose root is Project (o_corpus.py), no product import; then the product per file (p_corpus_product.py)",
+   "evidence": "'fixtures_files 29', 'task_elements 10150', 'tasks_nonnull 10140', 'edge_names 219', 'trailing 203', 'leading 16'; product: 'fixtures: tasks as read 10140 items 2141'. TODAY'S TERMS: 2,150 became 2,141 by G51 (the project summary task left out); mutant M6 (the project kind off) -> '(29, 2150) == (29, 2141)' red, so 2,150 was the count before."
+  },
+  {
+   "id": "NUM-028",
+   "verdict": "HOLDS",
+   "oracle": "the alias rule re-stated on the XML definitions (o_corpus.py) and the product's guess_mapping on each file it reads",
+   "evidence": "'fixtures_guess_selects 0', 'intake_files 14', 'intake_guess_selects 0', 'flag_def_files 4' (task Flag definitions); product: 'files read 43 guess selects on 0'. Through the route a fresh upload answers 'Nothing is drawn yet: choose the swimlane field and the include field.' M9 (fall back to the first field) -> two named tests red."
+  },
+  {
+   "id": "NUM-038",
+   "verdict": "HOLDS",
+   "oracle": "re-measured through the real routes (p038.py): a synthetic MSPDI of N flagged tasks in 8 swimlanes, the first state's seconds, and how long POST /quit waits while a layout is made",
+   "evidence": "src@3.13, load 5: N 4,000 -> first state 8.37 s, K 67, 5,759,790 B, /quit waited 8.02 s; N 10,000 -> 24.01 s, K 170, 14,298,240 B, /quit waited 23.83 s (exit 0, stderr empty). The line's substance holds at the head: every request, Quit included, waits the whole layout. The ruling NEXT-SESSION.md :457 says the lead owes (a drawn-items bound, a faster layout, or one outside the lock) was not found in any ruling file."
+  },
+  {
+   "id": "NUM-057",
+   "verdict": "HOLDS",
+   "oracle": "the per-file population counted from the XML (o_corpus.py: 2,141 without Unique ID 0, equal to the product on each of the 29 files)",
+   "evidence": "tests/lodestar/test_lodestar_schedule.py :317 'assert (len(CORPUS), total) == (29, 2141)'; the file green at the head (in '60 passed in 243.65s'); M6 moves it to 2150 and the test goes red by name. CORPUS is every Project-rooted file under tests/fixtures, so a new one moves the pin."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-20-F1",
+   "class": "TEETH",
+   "law": "2 (the archive computes the numbers on Python 3.10)",
+   "title": "Nothing runs a schedule through the archive, or the reader, on Python 3.10: a 3.11-only behaviour in read_mspdi survives every test that starts a 3.10",
+   "repro": "copy scratch/E-20/m: in reports/schedule_read.py read_mspdi add `dt.date.fromisoformat(\"20270101\")`; python tools/lodestar/build_lodestar.py; pytest tests/lodestar/test_lodestar_pyz.py tests/lodestar/test_lodestar_py310.py; then the mpp_bridge archive test and the date-runs 3.10 replay; then scratch/E-20/p_m2.py",
+   "printed": "'47 passed in 24.19s' and '3 passed in 4.26s'; 'pyz310 upload status 500 | banner:  | loaded False' against 'pyz313 upload status 303 | banner: Read Large_Test_File.xml: 2,126 tasks.'",
+   "files": [
+    "tests/lodestar/test_lodestar_py310.py",
+    ".github/workflows/ci.yml",
+    "src/schedule_forensics/reports/schedule_read.py",
+    "src/schedule_forensics/reports/schedule_slack.py",
+    "src/schedule_forensics/web/lodestar_schedule.py"
+   ],
+   "not_established": "that any real difference exists today (none: 34 files byte-equal between 3.10 and 3.13); whether CI's test job has a python3.10 on its PATH; Windows and macOS."
+  },
+  {
+   "id": "E-20-F2",
+   "class": "TEETH",
+   "law": "record R-40 (run-time)",
+   "title": "The swap bound times the form's redirect only: ten more seconds in every Compare deck pass test_an_answer_for_the_largest_pair_stays_within_its_bound, and no test bounds a Compare deck's time",
+   "repro": "copy scratch/E-20/m: `time.sleep(10)` at the top of reports/onepager_compare.py build_compare_deck; pytest that one test --durations=1",
+   "printed": "'1 passed in 42.66s' (the call 41.51 s); at the head the studio's own swap (POST /api/swap) takes 3.7-7.1 s where the form swap takes 0.04-0.09 s",
+   "files": [
+    "tests/lodestar/test_lodestar_schedule_page.py",
+    "tests/reports/test_onepager_deck_layout.py",
+    "src/schedule_forensics/reports/onepager_compare.py"
+   ],
+   "not_established": "that no browser test's own timeout would trip at a larger sleep; known in substance since R-40 ('times only the FORM swap')."
+  },
+  {
+   "id": "E-20-F3",
+   "class": "TEXT",
+   "law": "-",
+   "title": "The WEIGHT_BYTES comment's 'measured 1,363,357 B' is not the head's page (1,069,873 B; 802,728 B after a swap), and its 'one swap's time ... to catch a blow-up' is the redirect's, not the swap the studio makes",
+   "repro": "p487.py src / pyz310 -> result.json; tests/lodestar/test_lodestar_schedule_page.py :1748-1754",
+   "printed": "'page_bytes': 1069873, 'page_after_swap': [802728, ...], 'form_swap': [[0.053, 303], [0.047, 303]], 'api_swap' 4.1-7.1 s",
+   "files": [
+    "tests/lodestar/test_lodestar_schedule_page.py"
+   ],
+   "not_established": "which head the comment's number was measured at."
+  },
+  {
+   "id": "E-20-N1",
+   "class": "NOTE",
+   "law": "2",
+   "title": "Two drawn slack values differ from SSI's export at two decimals (Unique IDs 4616 and 4620: 151.66 d drawn, SSI 151.654166 -> 151.65); they are the PRODUCT's values (LAW 2 holds), inside the product test's 0.02-d tolerance",
+   "repro": "p487b.py pyz310; the SSI comparison and o_product_slack.py",
+   "printed": "'CURRENT vs SSI export at 2 dp: equal 781 differ 2 ... [(\"4616\", \"151.66\", 151.654166666667), (\"4620\", \"151.66\", 151.654166666667)]'; 'current engine rows 783 4616: Decimal(\"151.66\")'; 'archive@3.10 drawn runs vs PRODUCT engine: current equal 783 differ 0'",
+   "files": [
+    "tests/fixtures/golden/ssi_uid152_leveled/case.json",
+    "tests/reports/test_schedule_slack.py"
+   ],
+   "not_established": "why the product's value is three minutes off SSI's on these two; E-11 counted 782 of 783 on another CURRENT file."
+  },
+  {
+   "id": "E-20-N2",
+   "class": "NOTE",
+   "law": "-",
+   "title": "On the archive's floor interpreter the same swap is about 1.6 times slower than on 3.13 (6.9 s against 4.1-4.5 s at the same load): question Q2's 'about 4.7 seconds' depends on the operator's Python",
+   "repro": "p487.py src, then p487.py pyz310, back to back at load ~9.5",
+   "printed": "src 4.513 / 4.991 / 4.149 s; pyz310 6.877 / 7.066 / 7.105 s",
+   "files": [],
+   "not_established": "the operator's machine and Python version."
+  },
+  {
+   "id": "E-20-N3",
+   "class": "NOTE",
+   "law": "-",
+   "title": "The work-list's pointer 'Large_Test_File2.mspdi.xml.gz is not in the tree' is wrong: it is tracked under tests/fixtures/golden/fuse_ltf/ and LP11 reads it",
+   "repro": "git ls-files tests/fixtures/golden/fuse_ltf",
+   "printed": "two files: Large_Test_File.mspdi.xml.gz, Large_Test_File2.mspdi.xml.gz",
+   "files": [],
+   "not_established": ""
+  },
+  {
+   "id": "E-20-N4",
+   "class": "NOTE",
+   "law": "2 (not this area's)",
+   "title": "With include = Active a task whose file stores no <Active> is not flagged (commercial_construction.xml: 1 of 3 dated tasks drawn), while the reader and the product take a missing Active as active",
+   "repro": "o_corpus.py -v against p_corpus_product.py (first run)",
+   "printed": "'DIFF tests/fixtures/mspdi/commercial_construction.xml oracle sel 3 ... product items 1 ... left_out kinds Counter()'",
+   "files": [
+    "src/schedule_forensics/reports/schedule_read.py"
+   ],
+   "not_established": "whether any file MS Project writes lacks the element (Project 2010 and later write it); the page's words for it."
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M1 slack days HALF_UP -> HALF_EVEN, archive not rebuilt",
+   "file": "src/schedule_forensics/reports/schedule_slack.py",
+   "killed_by": "tests/lodestar/test_lodestar_pyz.py::test_committed_pyz_is_byte_identical_to_a_fresh_build (+ test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim); --check exit 1"
+  },
+  {
+   "what": "M2 read_mspdi calls date.fromisoformat('20270101') (3.11+ only), archive rebuilt",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "killed_by": "SURVIVED",
+   "behaviour": "the archive on Python 3.10 answers 500 to every schedule upload; on 3.13 it reads the file"
+  },
+  {
+   "what": "M3 dt.UTC in a function body, archive rebuilt",
+   "file": "src/schedule_forensics/reports/schedule_slack.py",
+   "killed_by": "tests/lodestar/test_lodestar_py310.py::test_every_std_lib_name_the_archive_reaches_exists_on_python_3_10"
+  },
+  {
+   "what": "M4 a lazy import of schedule_forensics.engine, archive rebuilt",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py",
+   "killed_by": "tests/lodestar/test_lodestar_pyz.py::test_every_import_in_every_member_resolves_inside_the_archive"
+  },
+  {
+   "what": "M5 a 4-s sleep in build_deck",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_deck_layout.py::test_the_deck_time_on_a_big_schedule (min 4.668 > 3.0)"
+  },
+  {
+   "what": "M6 select() no longer leaves the project summary task out",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule.py::test_every_fixture_derives_and_its_rows_are_exactly_the_tasks_select_keeps ((29, 2150) == (29, 2141))"
+  },
+  {
+   "what": "M7 the page's boot block keeps every page",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule_page.py::test_an_answer_for_the_largest_pair_stays_within_its_bound (2,298,922 B > 2,000,000 B)"
+  },
+  {
+   "what": "M8 a 10-s sleep in build_compare_deck",
+   "file": "src/schedule_forensics/reports/onepager_compare.py",
+   "killed_by": "SURVIVED",
+   "behaviour": "every Compare layout (a swap in the studio too) takes ten seconds more; the weight test passes in 42.66 s"
+  },
+  {
+   "what": "M9 guess_mapping falls back to the first field",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule.py::test_a_schedule_with_nothing_mapped_is_a_document_of_no_items_that_says_so (+ tests/reports/test_schedule_read.py::test_guess_mapping_takes_only_an_alias_that_says_so_and_never_one_of_two)"
+  }
+ ],
+ "unverified": [
+  "Every time on the operator's machine and Python (all seconds here are this container's, at load 5-10 with other verifiers running).",
+  "The swap's seconds measured in a TRACED process (the weight test passes under --cov; it prints no seconds).",
+  "The archive against src on Python 3.11 / 3.12, on Windows and on macOS (3.10 -I and 3.13 on Linux only).",
+  "Whether CI's test job finds a python3.10 on its PATH (bears on E-20-F1's reach there).",
+  "The native .mpp door on 3.10 (E-11 drove it; not repeated)."
+ ],
+ "counts": {
+  "entries": 10,
+  "holds": 10,
+  "fails": 0,
+  "moot": 0,
+  "unverified": 0,
+  "product": 0,
+  "teeth": 2,
+  "text": 1,
+  "note": 4,
+  "mutants_run": 9,
+  "mutants_killed": 7,
+  "mutants_survived": 2
+ },
+ "scratch": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-20/"
+}

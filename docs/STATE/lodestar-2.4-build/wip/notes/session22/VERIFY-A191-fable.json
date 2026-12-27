@@ -1,0 +1,265 @@
+{
+ "findings": [
+  {
+   "id": "R-A191-1",
+   "kind": "TEETH",
+   "law": "LAW 1 (the marking is always visible; item 12's menu bar)",
+   "tracked_input": true,
+   "reopens": true,
+   "claim": "The CSS rule that lifts the two marking bars above the menu bar — `.ls-root>.ls-mark-bar{position:relative;z-index:35}` (web/static/lodestar_studio.css:141; the comment above it says this is why 'an open menu or pane can never hide them') — has no test behind it. With z-index 0 in its place every test of test_lodestar_menus_browser.py and test_lodestar_studio_browser.py passes: the one test of the bars' stacking (test_render_an_open_menu_or_pane_never_hides_a_marking_bar_and_a_pane_is_in_view) runs at 1440x900 only, where no menu reaches a bar. The mutant is NOT equivalent and is reachable: in a window under about 400 CSS px high (a short window, or browser zoom on a laptop) the File and Help menus then cover the bottom marking bar. The frozen product is right at every height I tried; only the guard is missing.",
+   "evidence": "Mutant LW13 (mutB, restored clean): 0 FAILED on test_lodestar_studio_browser.py + test_lodestar_menus_browser.py. No other test measures the stacking (grep _MARKS_ON_TOP / elementFromPoint / 'z-index:35' in tests: menus_browser only, viewport 1440x900 from test_lodestar_page_hygiene_browser._page). Chromium probe p/lw13.py, example list loaded, each menu opened (logs/lw13_probe.log): 'height= 900 css=frozen menus hiding a marking bar: none' / 'height= 900 css=LW13 z-index:0 ... none' / 'height= 480 ... none' (both) / 'height= 330 css=frozen ... none' / 'height= 330 css=LW13 z-index:0 menus hiding a marking bar: ['File', 'Help'] {'File': {'bars': [[0, 21], [309, 330]], 'menu': [107, 378], 'ih': 330}, 'Help': {... 'menu': [107, 349] ...}}'. The File menu's box ends at y=378, so any viewport under about 399 px shows the difference.",
+   "repro": "cd /home/user/wt/a191-verify/tree && PYTHONPATH=$PWD/src python /home/user/wt/a191-verify/p/lw13.py ; cat /home/user/wt/a191-verify/logs/lw13_probe.log. Mutant: /home/user/wt/a191-verify/p/m/LW13.py through /home/user/wt/a191-verify/p/mut.py (log /home/user/wt/a191-verify/logs/mut_LW13.log).",
+   "suggested_fix": "Tests only: run the marking-bar measure of that test at a short viewport as well (for example 1440x330, File and Help open) and see LW13 go red by name. src and the pyz do not change."
+  },
+  {
+   "id": "R-A191-2",
+   "kind": "TEETH",
+   "law": "LAW 2 / record fidelity (the class of V-A190-2)",
+   "tracked_input": true,
+   "reopens": true,
+   "claim": "V-A190-2's fix pinned restore_payload's base_format() read. Its sibling in web/onepager_actions.py `_record` (line 1099: `if base_format(rec) == PARTS_FORMAT and st.onepager is not None:` — what the deck's Title says of a Timeline of SEVERAL schedules) is still untested for a format-6 record. The raw-format mutant passes every test I ran, and with it a deck that lost its record, exported from a Timeline of two schedules that also carries a swimlane colour or a hand item, can no longer be restored at all.",
+   "evidence": "Mutant M18 (`if rec.get(\"format\") == PARTS_FORMAT and ...`), restored clean each time: 313 passed (test_session_payload_schedule, hand_items, lane_colours, restore_api, several_schedules, test_deck_fallback_schedule); 1077 more passed over 26 further record/deck files (logs/mut_M18c.log, EXIT 0); and the first 1101 tests of tests/lodestar + tests/reports in order, 0 red, before I stopped that run. The whole suite was NOT run under M18. Behaviour (p/m18.py, in-memory patch, tracked TP4_DataCenter_v1.xml + TP4_DataCenter_v2.xml, std:WBS / std:Active, record stripped with _without_record): colour, PRISTINE 'Restored from export.pptx | Restored the Timeline slide from TP4_DataCenter_v1.xml + TP4_DataCenter_v2.xml: 30 item(s)... The file's swimlane colours were applied (1)'; M18 'restore: None | Nothing restored from export.pptx: the values of row 2 of the record's list schedule carry no percent complete.' The same with one hand item (pristine 31 item(s) and 'Added by hand: 1 item(s)'; M18 nothing restored). With neither (format 5) M18 changes nothing. The Title under M18 marks two derived slots ('derived': {'list': 'schedule', 'list 2': 'schedule'}) in place of 'schedules': 2.",
+   "repro": "cd /home/user/wt/a191-verify/tree && PYTHONPATH=$PWD/src python /home/user/wt/a191-verify/p/m18.py. Mutant spec /home/user/wt/a191-verify/p/m/M18.py.",
+   "suggested_fix": "Tests only: a record-stripped twin of test_a_format_6_record_on_a_timeline_of_several_schedules_round_trips_whole (colour and hand): the restore is labelled, the list is named by both files, every item is drawn, the hand item and the colour come back from the Title. See M18 go red by name."
+  },
+  {
+   "id": "R-A191-3",
+   "kind": "TEETH",
+   "law": "item 8 / operator answer 3 (the fix of V-A190-5)",
+   "tracked_input": true,
+   "reopens": true,
+   "claim": "The new V5 test pins the mark-off source line on the one-file example only. The line of a Timeline drawn from SEVERAL schedules ('Sources: a + b · N items …') is not pinned with the mark off: a mutant of the changed line that ignores the switch when the Timeline names two or more files passes 318 tests. Contrived (the count is computed once for both branches), so low risk; the frozen product is right.",
+   "evidence": "Mutant RV5e (onepager_common.timeline_source: `... if (mark or len(doc.files) >= 2) else 0`): '318 passed in 304.47s' over test_lodestar_hand_items, _several_schedules, _progress_page, _deck_studio, _restore_api and tests/web/test_onepager_source.py; restored clean. Behaviour on tracked TP4 v1 + v2, one hand item, mark off (p/rv5e.py): frozen 'Sources: TP4_DataCenter_v1.xml + TP4_DataCenter_v2.xml · 31 items · generated 2026-12-20 by LODESTAR' on the PowerPoint, the PDF and the studio's line; mutant '... 31 items (1 added by hand) ...' on all three.",
+   "repro": "cd /home/user/wt/a191-verify/tree && PYTHONPATH=$PWD/src python /home/user/wt/a191-verify/p/rv5e.py. Mutant spec /home/user/wt/a191-verify/p/m/RV5e.py.",
+   "suggested_fix": "Tests only: give test_with_the_mark_off_the_source_line_says_no_added_by_hand a two-schedule case (schedule_timeline(second=True))."
+  },
+  {
+   "id": "R-A191-4",
+   "kind": "TEXT",
+   "law": "item 8 (words on the page and in Excel)",
+   "tracked_input": true,
+   "reopens": true,
+   "claim": "A hand item left off by the date window is named with the same words twice: 'Z · HANDZ (5/1/31, added by hand, Added by hand)' — in the studio page (the DATA note and the state's JSON) and in the Excel export's Notes sheet. It is not on the slide, the PowerPoint or the PDF, so it does not touch the V5 ruling. It predates the fix diff (stage 1's windowed_doc), and round 1 did not report it. Cosmetic; nothing false is said.",
+   "evidence": "p/t6.py on the shipped example list + a milestone added by hand at 2031-05-01 + window 2027-01-01..2027-12-31: 'PAGE : Z · HANDZ (5/1/31, added by hand, Added by hand)'; 'EXCEL: Notes | left off (outside the window): Z · HANDZ (5/1/31, added by hand, Added by hand)'; 'slide/pptx/pdf say it: False False'. Source: reports/onepager.py:5009-5010 writes `said.where(i)` ('added by hand') and then `, {i.file})` ('Added by hand'); web/onepager.py:210 guards the same pair with `if it.file and not it.manual`.",
+   "repro": "cd /home/user/wt/a191-verify/tree && PYTHONPATH=$PWD/src python /home/user/wt/a191-verify/p/t6.py",
+   "suggested_fix": "In windowed_doc append the file only for an item that is not manual (as web/onepager.py:210 does), with a red-first test on the sentence. This changes src (one sentence of the page and the Excel Notes), so it would change the tested tree — or record it in the limits and the backlog."
+  },
+  {
+   "id": "R-A191-5",
+   "kind": "PRODUCT",
+   "law": "item 8 input validation (the class of V-A190-6, at the restore door)",
+   "tracked_input": false,
+   "reopens": false,
+   "claim": "Ruling R-A190-2 on V6 (refuse by name any character outside XML 1.0's Char production in a hand item's name and new-swimlane name) was applied at the `manual` action only. The restore door (session_payload.hand_of) still accepts such a name or swimlane from a record. LODESTAR 2.8 itself can no longer write one, so this needs a hand-edited or crafted export (JSON escapes carry the character). After such a restore the exports are malformed or raise; and a lone surrogate WEDGES the Timeline: its page, its state call and all three exports answer 500 until the restore is undone (the Compare page still answers 200, and its Undo clears it). That wedge is new with hand items: the same surrogate in a LIST row's name is refused at restore (500, session untouched, page 200) on 2.7.0 and on this tree alike.",
+   "evidence": "p/v6b.py (pptx record edited: name or lane -> A\\u0001B / A\\ufffeB / A\\ud800B): 'U+0001 name restore ACCEPTED: [('A\\x01B', 'QLANE')]' then 're-export pptx ok bytes 12024 MALFORMED parts: ['ppt/slides/slide1.xml']', xlsx 'MALFORMED parts: ['xl/worksheets/sheet1.xml', 'xl/worksheets/sheet7.xml']'; 'U+FFFE name restore ACCEPTED' then 're-export pptx RAISED ValueError the session record holds a character XML cannot carry'; 'lone surrogate name restore ACCEPTED' then pptx, pdf and xlsx each 'RAISED UnicodeEncodeError'. Over the real server (p/v6d.py): 'U+FFFE {'restore': 303, ..., '/export/pptx/onepager': 500, ...}'; 'lone surrogate U+D800 {'restore': 303, 'hand': ['A\\ud800B'], '/onepager': 500, '/api/state?page=timeline': 500, '/export/pptx/onepager': 500, '/export/pdf/onepager': 500, '/export/xlsx/onepager': 500}'. Recovery (p/v6f.py): 'page: 500 | compare page: 200' then 'POST /api/undo: 200 | hand now: 0 | page: 200'. Scope (p/v6e.py, list row name with \\ud800): base 2.7.0 and frozen both '{'restore': 500, 'items': None, '/onepager': 200, ...}'. p/v6c.py: a list row's \\u0001 is accepted on 2.7.0 too (pre-existing class).",
+   "repro": "cd /home/user/wt/a191-verify/tree && PYTHONPATH=$PWD/src python /home/user/wt/a191-verify/p/v6b.py ; python /home/user/wt/a191-verify/p/v6d.py ; (base and frozen) python /home/user/wt/a191-verify/p/v6e.py",
+   "suggested_fix": "In hand_of refuse by name a name or swimlane holding a character outside the Char production (the action's own rule, _NOT_XML_CHAR), red-first on all three carriers and the deck's Title. Constructed input: disclose under the stopping rule; the lead may want it next to the Title's pre-existing gap in the backlog, with the wedge named."
+  },
+  {
+   "id": "R-A191-6",
+   "kind": "PRODUCT",
+   "law": "item 8 / operator answer 3 (the class of V-A190-5)",
+   "tracked_input": false,
+   "reopens": false,
+   "claim": "On a Timeline that holds ONLY items added by hand (no file at all), the source line still reads 'Source: Added by hand · 1 items · …' on the slide, the PowerPoint and the PDF while the mark is off. The ruling's clause '(N added by hand)' is dropped as ruled; the source's NAME is the same words. The line has no file to name, so this may be the intended, true wording — the lead decides whether it is a limit to disclose.",
+   "evidence": "p/v5.py, hand item alone, mark off: 'PPTX ppt/slides/slide1.xml … <a:t>Source: Added by hand · 1 items · generated 2026-12-20 by LODESTAR', 'PDF stream 0 … (Source: Added by hand \\267 1 items \\267 generated 2026-12-20', 'source_line: Source: Added by hand · 1 items · generated 2026-12-20 by LODESTAR'. With a file loaded (example; two schedules) no slide text and no PDF text says it.",
+   "repro": "cd /home/user/wt/a191-verify/tree && PYTHONPATH=$PWD/src python /home/user/wt/a191-verify/p/v5.py",
+   "suggested_fix": "Disclose in ADR-0580's limits, or rule another name for a Timeline with no file while the mark is off. No tracked file shows it (0 files)."
+  },
+  {
+   "id": "R-A191-7",
+   "kind": "TEETH",
+   "law": "G24 record-size refusal (the class of V-A190-3)",
+   "tracked_input": false,
+   "reopens": false,
+   "claim": "The new V3 test pins the cap for a format-6 record whose base is 4. A record whose base is 5 (a Timeline of several schedules), with or without format 6, has no cap test: a mutant that holds only format 4 to the cap survives. The format-5 half predates build 3 (2.7's own line).",
+   "evidence": "Mutant M15b (export_refusal: `if base_format(payload[ROOT]) != SCHEDULE_FORMAT:`): 0 red on test_session_payload_schedule + test_lodestar_several_schedules; over the three test files that mention the cap, '2 failed, 199 passed' and both failures are the known pdfdetach tests. p/m15b.py (cap patched under the record's size): 'format 5/base None: over the cap -> pristine refuses=True; M15b refuses=False', 'format 6/base 5: ... pristine refuses=True; M15b refuses=False'. Pristine behaviour (p/v3.py): refused on pptx, pdf and xlsx for base 4 and base 5.",
+   "repro": "cd /home/user/wt/a191-verify/tree && PYTHONPATH=$PWD/src python /home/user/wt/a191-verify/p/m15b.py. Mutant spec /home/user/wt/a191-verify/p/m/M15b.py.",
+   "suggested_fix": "Tests only: a base-5 twin (two schedules, plain and with a hand item) of test_a_format_6_record_over_the_cap_is_refused_at_export. Reaching it for real needs a record over 8 MB (constructed)."
+  },
+  {
+   "id": "R-A191-8",
+   "kind": "TEETH",
+   "law": "item 8 input validation (the fix of V-A190-6)",
+   "tracked_input": false,
+   "reopens": false,
+   "claim": "The boundary test of the Char production takes a tab, U+D7FF, U+E000, U+FFFD and an astral character, but no line feed or carriage return: a regex that wrongly refuses LF and CR passes all 74 tests of the file. A browser's one-line text box cannot send either; the JSON api can.",
+   "evidence": "Mutant RX_lf (_NOT_XML_CHAR without \\n\\r in its allowed set): '74 passed in 2.58s'. The other ten regex mutants are each red by name (see mutants). Pristine: p/v6.py takes 'A\\nB', 'A\\rB', 'A\\r\\nB' and round-trips them on pptx, pdf, xlsx and the stripped deck.",
+   "repro": "python /home/user/wt/a191-verify/p/mut.py mutB RX_lf -- tests/lodestar/test_lodestar_hand_items.py",
+   "suggested_fix": "Add 'A\\nB' and 'A\\rB' to test_every_character_xml_carries_is_taken_and_every_export_stays_well_formed (tests only)."
+  }
+ ],
+ "fixes": {
+  "V-A190-1": "HOLDS. The mark-off twin test exists and has teeth: M1 (both fields keyed on p.dashed) is red by name on it, and so are M1a (kind only) and M1b (manual only) — the test reads both alt-text fields and the restored rows. Behaviour re-run: example + HANDX, mark off, record stripped -> 6 rows, HANDX only as hand item m1 (also on the real 2.7.0 tree: 6 items, HANDX_in_list=False); tracked TP4 v1 schedule + hand item, mark off, stripped -> 15 rows, HANDQ never a row; a two-slide deck the same.",
+  "V-A190-2": "HOLDS. M16 is red by name on 7 tests (the every-action walk and the six carrier/extra cases). Tracked TP4 v1 + v2 with a colour, a hand item, or both: 9 of 9 restores (pptx, pdf, xlsx) keep 2 parts and the same items. A sibling base_format() site in onepager_actions._record is still unpinned: R-A191-2.",
+  "V-A190-3": "HOLDS. M15 is red by name on both new cases (clean re-run: '2 failed, 311 passed'). With the cap patched just above the plain record, a hand item or a colour is refused on pptx, pdf and xlsx for base 4 and base 5. The base-5 case has no test: R-A191-7.",
+  "V-A190-4": "HOLDS on both pages. Reverting the landing (RV4) turns 7 tests red by name: the 3 LANDINGS rows, the server and studio-api asserts, and the new browser test on timeline and compare; with the pyz rebuilt from the reverted source the pyz end-to-end test is red too. On the frozen tree the browser file passes (in the 628-pass browser chunk). My own sweep pressed all 123 form posts of 6 session states x 2 pages as a no-script browser would: 0 landings name a missing element (11 with the fix reverted in memory).",
+  "V-A190-5": "HOLDS as ruled. Mark off: the PowerPoint slide text, the PDF's drawn text and the studio's source line say no 'added by hand' (example; two schedules; tracked TP4 v1 + v2; a two-slide deck), the clause returns on undo and on switching back, and every carrier restores with the mark still off. The record ('manual': true, 'manual_mark': false), the deck's alt text, the DATA drawer and Excel still mark the items. Each of the four call sites reverted alone is red by name. Two edges: R-A191-6 (a Timeline with no file is still named 'Added by hand') and R-A191-3 (the several-schedules line is unpinned).",
+  "V-A190-6": "HOLDS as ruled, at the action. 72 of 72 refusals by name (all 29 C0 controls but tab/LF/CR, five surrogates, U+FFFE, U+FFFF; name and new swimlane), nothing changed; through the real server's form route and JSON api too (the lone surrogate by the api, which alone can carry it), with no 500. Eighteen valid edge strings are taken, every XML part parses, and each round-trips on three carriers and the stripped deck. The restore door does not apply the rule: R-A191-5 (crafted records only).",
+  "V-A190-7": "HOLDS. The repro leaves the link on the removed part's key ('s2.3f04e0fbf9f4fcae'), never on m1, and the reason counts the schedule's items alone. The rule lives inside rebind() and gone_reason(), which every call site goes through; removing either half of the rule, or the reason's filter, is red by name (RV7a 2, RV7b 1, RV7c 1). At the restore site too (three carriers and the stripped deck), and that probe can fail: with the rule off in memory the restore re-binds to m1. A removed hand item's key cannot be re-used by a stale link (its links go with it).",
+  "V-A190-8": "HOLDS. The comment no longer says 'once item 8 lands' (no hit in src, tests, the README, the user guide or the design system), and the test's docstring now says it simulates 2.7's FORMATS. The claim itself re-proved on the 2.7.0 tree (VERSION 2.7.0, FORMATS (1, 2, 4, 5)): 9 of 9 format-6 exports refused with 'Nothing restored from export.<kind>: the record is format 6; this program reads formats 1, 2, 4 and 5.'"
+ },
+ "mutants": [
+  {
+   "name": "M1",
+   "change": "reports/pptx.py _timeline_slide: `kind=\"manual\" if p.dashed` and `{\"manual\": True} if p.dashed`",
+   "result": "red by name: 1 test of 446, tests/lodestar/test_lodestar_hand_items.py::test_with_the_mark_off_a_hand_shapes_alt_text_still_says_manual_and_never_becomes_a_row"
+  },
+  {
+   "name": "M1a / M1b",
+   "change": "M1's two edits one at a time (kind only; manual only)",
+   "result": "red by name: 1 test each, the same test (M1a re-run clean: '1 failed, 73 passed')"
+  },
+  {
+   "name": "M16",
+   "change": "session_payload.restore_payload: `if rec.get(\"format\") == PARTS_FORMAT:`",
+   "result": "red by name: 7 tests of 446, tests/lodestar/test_lodestar_hand_items.py::test_a_hand_item_survives_every_action_but_clear_and_a_new_list (+ the 6 cases of test_a_format_6_record_on_a_timeline_of_several_schedules_round_trips_whole)"
+  },
+  {
+   "name": "M15",
+   "change": "session_payload.export_refusal: `if payload[ROOT].get(\"format\") not in SCHEDULE_FORMATS:`",
+   "result": "red by name: 2 tests of 313, tests/reports/test_session_payload_schedule.py::test_a_format_6_record_over_the_cap_is_refused_at_export[hand] and [colour] (clean re-run; my first run overlapped another mutant in the same copy and is discarded)"
+  },
+  {
+   "name": "M15b",
+   "change": "export_refusal: `if base_format(payload[ROOT]) != SCHEDULE_FORMAT:` (base 5 not held to the cap)",
+   "result": "SURVIVED (not equivalent; needs a record over 8 MB) — R-A191-7"
+  },
+  {
+   "name": "M17",
+   "change": "onepager_actions.read_list (line 249): `exported.get(\"format\") == SCHEDULE_FORMAT`",
+   "result": "SURVIVED 313 tests; EQUIVALENT on every record the program writes: the second clause (`any(item.get(\"derived\") ...)`) is true for every base-4 record; p/m17.py prints the same sentence pristine and patched for none / colour / hand"
+  },
+  {
+   "name": "M18",
+   "change": "onepager_actions._record (line 1099): `rec.get(\"format\") == PARTS_FORMAT`",
+   "result": "SURVIVED 313 + 1077 tests (and 1101 more before I stopped a broad run); not equivalent on tracked TP4 — R-A191-2"
+  },
+  {
+   "name": "RV4",
+   "change": "lodestar/server.py _LANDING: \"links\": \"#lsLinks\" (the V4 fix reverted)",
+   "result": "red by name: 7 tests, tests/lodestar/test_lodestar_menus.py::test_every_landing_fragment_lands_in_a_pane_or_the_side_panel[rich-timeline-links-#lsLinkForm] (+ 2 more rows, test_lodestar_server::test_links_are_drawn_on_the_deck_through_the_lodestar_routes, test_lodestar_studio_api::test_with_scripting_off_the_pages_own_forms_do_the_whole_job, test_lodestar_menus_browser::test_with_scripting_off_a_refused_first_link_and_the_last_removal_land_in_the_shown_pane[timeline] and [compare]); with the pyz rebuilt from the reverted source also tests/lodestar/test_lodestar_pyz.py::test_end_to_end_the_shipped_file_serves_links_exports_and_quits"
+  },
+  {
+   "name": "RV5a",
+   "change": "onepager_common.timeline_source ignores `mark`",
+   "result": "red by name: 2 tests, tests/lodestar/test_lodestar_hand_items.py::test_with_the_mark_off_the_source_line_says_no_added_by_hand (+ test_lodestar_progress_page::test_every_studio_call_answers_the_line_the_exports_would_hand_right_now)"
+  },
+  {
+   "name": "RV5b / RV5c",
+   "change": "onepager_actions.onepager_pptx / onepager_pdf call timeline_source without mark",
+   "result": "red by name: 3 tests each: the two above and tests/web/test_onepager_source.py::test_each_site_takes_its_line_from_one_direct_call_of_the_shared_function[render_onepager_deck_pptx] / [render_onepager_deck_pdf]"
+  },
+  {
+   "name": "RV5d",
+   "change": "lodestar_studio.source_line calls timeline_source without mark",
+   "result": "red by name: 2 tests (the same two as RV5a)"
+  },
+  {
+   "name": "RV5e",
+   "change": "timeline_source: the mark ignored when the Timeline names two or more files",
+   "result": "SURVIVED 318 tests — R-A191-3"
+  },
+  {
+   "name": "RV6a / RV6b",
+   "change": "lodestar_actions._manual: the name's check removed / the new swimlane's check removed",
+   "result": "red by name: 6 tests / 2 tests, tests/lodestar/test_lodestar_hand_items.py::test_a_refused_hand_item_changes_nothing_and_says_why[params12-…(U+0001).] …"
+  },
+  {
+   "name": "RX_fffe, RX_surr, RX_c0, RX_vt, RX_1f",
+   "change": "_NOT_XML_CHAR lets through U+FFFE/FFFF; the surrogates; the C0 controls; U+000B; U+001F",
+   "result": "red by name: 3, 1, 4, 1, 1 tests of test_a_refused_hand_item_changes_nothing_and_says_why"
+  },
+  {
+   "name": "RX_tab, RX_d7ff, RX_e000, RX_fffd, RX_astral",
+   "change": "_NOT_XML_CHAR wrongly refuses a tab; U+D7FF; U+E000; U+FFFD; the astral planes",
+   "result": "red by name: 1 test each, tests/lodestar/test_lodestar_hand_items.py::test_every_character_xml_carries_is_taken_and_every_export_stays_well_formed"
+  },
+  {
+   "name": "RX_lf",
+   "change": "_NOT_XML_CHAR wrongly refuses LF and CR",
+   "result": "SURVIVED 74 tests — R-A191-8"
+  },
+  {
+   "name": "RV7a",
+   "change": "onepager_links.rebind: hand keys kept in the identity targets",
+   "result": "red by name: 2 tests, tests/lodestar/test_lodestar_hand_items.py::test_a_link_to_a_schedule_task_is_never_re_bound_onto_a_hand_item (+ test_rebind_never_targets_a_hand_key_and_never_re_binds_one_by_identity)"
+  },
+  {
+   "name": "RV7b",
+   "change": "rebind.fix: a hand key re-bound by identity again",
+   "result": "red by name: 1 test, tests/lodestar/test_lodestar_hand_items.py::test_rebind_never_targets_a_hand_key_and_never_re_binds_one_by_identity"
+  },
+  {
+   "name": "RV7c",
+   "change": "gone_reason: hand items counted again",
+   "result": "red by name: 1 test, tests/lodestar/test_lodestar_hand_items.py::test_a_link_to_a_schedule_task_is_never_re_bound_onto_a_hand_item"
+  },
+  {
+   "name": "LW1",
+   "change": "LAW 1: pptx._marking_strips draws the top strip only",
+   "result": "red by name: 4 tests, tests/reports/test_onepager_marking_strips.py::test_every_slide_sets_both_marking_strips_at_9_pt[cui] (+ 2 known pdfdetach reds in the same run)"
+  },
+  {
+   "name": "LW2 / LW2b",
+   "change": "LAW 1: pdf links annex without its strips / every PDF page with the bottom strip only",
+   "result": "red by name: 13 / 16 tests, tests/reports/test_onepager_marking_strips.py::test_every_pdf_page_sets_both_marking_strips_at_9_pt[cui] …"
+  },
+  {
+   "name": "LW3",
+   "change": "LAW 1: restore lets an Unclassified file lower a CUI session (`kept_cui = False`)",
+   "result": "red by name: 32 tests, tests/lodestar/test_lodestar_lane_s_marking_doors.py::test_a_file_saved_as_unclassified_never_lowers_a_cui_session_and_says_so[xlsx-timeline-route-no-script-timeline] …"
+  },
+  {
+   "name": "LW4",
+   "change": "LAW 1: restore reads a padded or re-cased 'unclassified' as Unclassified",
+   "result": "red by name: 22 tests, tests/lodestar/test_lodestar_lane_s_marking.py::test_a_marking_the_reader_cannot_read_is_applied_as_cui_and_said[capitalised-Unclassified] …"
+  },
+  {
+   "name": "LW5",
+   "change": "LAW 1: the header's marking form given `hidden`",
+   "result": "red by name: 6 tests, tests/lodestar/test_lodestar_menus.py::test_the_marking_switch_stays_in_the_header_out_of_every_menu[timeline-empty] …"
+  },
+  {
+   "name": "LW6",
+   "change": "LAW 1 (record): hand_of no longer refuses an entry not marked manual",
+   "result": "red by name: 1 test, tests/lodestar/test_lodestar_hand_items.py::test_a_hand_items_record_no_export_writes_is_refused_by_name[not flagged-…]"
+  },
+  {
+   "name": "LW7",
+   "change": "LAW 1 (record): hand_record writes \"manual\": False",
+   "result": "red by name: 24 tests, tests/lodestar/test_lodestar_hand_items.py::test_the_mark_is_a_dashed_outline_and_one_legend_entry_in_every_painter …"
+  },
+  {
+   "name": "LW8 / LW9",
+   "change": "Excel items table / DATA drawer prefer the list's file name over 'Added by hand'",
+   "result": "red by name: 2 tests each, tests/lodestar/test_lodestar_hand_items.py::test_a_hand_item_has_no_unique_id_no_row_and_its_file_is_added_by_hand (+ the V5 test)"
+  },
+  {
+   "name": "LW10",
+   "change": "_payload_from_deck keeps shapes of kind manual as rows",
+   "result": "red by name: 2 tests, tests/lodestar/test_lodestar_hand_items.py::test_a_deck_that_lost_its_record_keeps_its_hand_items_from_the_title (+ the V1 test)"
+  },
+  {
+   "name": "LW11",
+   "change": "LAW 1: CSS `#lsMarking{display:none}`",
+   "result": "red by name: 2 tests, tests/lodestar/test_lodestar_studio_browser.py::test_a_whole_session_of_edits_is_one_page_load (+ test_lodestar_print_guard_browser::test_the_guard_follows_the_pages_own_marking_switch)"
+  },
+  {
+   "name": "LW12",
+   "change": "LAW 1: CSS `.ls-mark-bar{display:none}`",
+   "result": "red by name: 18 tests, tests/lodestar/test_lodestar_menus_browser.py::test_render_an_open_menu_or_pane_never_hides_a_marking_bar_and_a_pane_is_in_view[timeline-bright] …"
+  },
+  {
+   "name": "LW13",
+   "change": "LAW 1: CSS `.ls-root>.ls-mark-bar{z-index:0}` (the bars no longer lifted above the menu bar)",
+   "result": "SURVIVED studio_browser + menus_browser; not equivalent under about 400 px of window height — R-A191-1"
+  }
+ ],
+ "law1": "The LAW 1 guards hold on the frozen tree, with one untested rule (R-A191-1). Control runs on an unmutated copy: the non-browser LAW 1 set 932 passed, 3 skipped, with 5 failures and 5 errors that all sit in tests/guards/test_intake_manifest.py and test_precommit_blocklist.py and all need `git ls-files` (my copy had no .git); re-run on a copy with a git index of the frozen tree's 3,953 files, tests/guards gives '532 passed, 2 skipped', exit 0. The LAW 1 browser set (menus, print guard, print sheets, page hygiene, hand items, studio, and the two tests/web marking/print files) gives '628 passed', exit 0. Fourteen LAW 1 mutants (LW1..LW13 and LW2b): thirteen red by name (strips on slide and PDF, the restore's raise-never-lower rule and its exact-word rule, the switch hidden in the header, the switch hidden by CSS, the bars hidden by CSS, the record's manual flag at write and at read, the deck filter, Excel and the DATA drawer); LW13 survived. My own probes over the real server on a format-6 session (hand item with the mark off, plus a colour): both strips on every slide and page and the header/footer on 7 of 7 sheets, under CUI and under Unclassified; an Unclassified export restored into a CUI session leaves it CUI and says so, a CUI export raises an Unclassified session, on pptx, pdf and xlsx. Air-gap: 12 served pages (6 session states x 2), 0 remote references, schemes used: mailto only.",
+ "byte_pins": "Default-state exports are byte-identical to 2.7.0 in everything I measured. The pin tests on the frozen copy: '716 passed, 2 failed' over test_record_2_2, test_lodestar_several_schedules, test_onepager_deck_exports, test_onepager_painters(+_render), test_exports, test_pdf_export, test_pptx_roundtrip, test_lodestar_deck_studio, test_session_payload_schedule/_uid, test_onepager_uid/_matching_2_2/_window and tests/web/test_onepager_source; the 2 failures are the known pdfdetach tests. My own sample, same inputs, dates and generator on both sides (p/bytes.py): 21 default sessions — the shipped example Timeline (with and without a window), the example Compare pair, 12 tracked schedules one at a time (TP1, TP2, TP3, TP5, TP4 v1..v5, EVM1, Project5, Hard_File), 3 Compare pairs and 3 two-schedule Timelines — pptx + pdf + xlsx: 63 of 63 pairs identical between frozen and 290c518 (TP5's pptx and pdf are refused with the same sentence on both sides: it has no std:WBS lane). The comparison can fail: with a colour chosen 60 of 61 pairs differ, with a hand item 51 of 63 (the 12 Compare exports stay identical, as designed), with a title 61 of 61. Fifteen exports written by 2.7.0 restore the same in both trees: 75 of 75 fields equal (label, sentence, three re-export digests). No digest constant moved in the fix diff. lodestar/LODESTAR.pyz is current ('lodestar/LODESTAR.pyz is current (2,212,129 bytes)', sha256 9d525c51…, 61 members, the same blob at 88a683f7 and 6a2a02e3) and carries the four product fixes.",
+ "anti_weakening": "No coverage lost. The fix diff removes 10 test lines in all: 5 re-aim the links landing from #lsLinks to #lsLinkForm (menus LANDINGS row, server, studio_api, pyz; the server test keeps its `id=lsLinks` assert and adds `id=lsLinkForm`) — required by V4; 3 are docstring lines; 2 are the typed statements of tests/web/test_onepager_source.py, which now read `source = timeline_source(doc, made, generator, mark=hand_mark(st))` with hand_mark's home pinned — required by the V5 ruling, still one exact statement per export site (RV5b and RV5c are red on that hold by name). POLARIS's page call is untouched and cannot diverge from its exports: no POLARIS route restores a record or adds a hand item (restore_export's only caller is lodestar_actions). test_lodestar_progress_page, test_lodestar_hand_items and test_session_payload_schedule gain lines only.",
+ "suite_counts": "All on an unmutated copy of the frozen tree (git archive of 88a683f7; `schedule_forensics.__file__` printed as /home/user/wt/a191-verify/tree/src/schedule_forensics/__init__.py), Python 3.13.18. (1) Ten targeted files (hand_items, menus, session_payload_schedule, onepager_source, restore_api, lane_colours, deck_studio, lane_s_restore, join_restore_marking, several_schedules): '446 passed in 140.38s'. (2) LAW 1 non-browser set with tests/guards: '5 failed, 932 passed, 3 skipped, 5 errors' — all ten in test_intake_manifest.py and test_precommit_blocklist.py, which read `git ls-files` (the copy had no .git); tests/guards again on a copy with a git index: '532 passed, 2 skipped', exit 0. (3) Byte-pin set: '2 failed, 716 passed in 505.60s' — the two known pdfdetach tests. (4) LAW 1 browser set: '628 passed in 1077.98s'. (5) All of tests/lodestar without the browser files and the py310 file (the pyz file included): '2549 passed, 2 skipped in 1223.71s' (both skips: no Python 3.10). (6) All of tests/reports: '2 failed, 3698 passed, 2 skipped in 1753.41s' — the two known pdfdetach tests; skips: LODESTAR_PRISTINE_SRC unset, no Python 3.10. (7) tests/web -k onepager without browser files: '422 passed, 2334 deselected in 361.42s'. No red outside the known list. NOT run: the other tests/lodestar browser files (lane_colours, deck, progress, several_schedules, schedule_page, schedule_card, frame, lane_bands, page_space, glyph_table, launch, scrub_years, typed_date), the tests/web browser files, test_lodestar_py310.py, and every directory outside tests/lodestar, tests/reports, tests/guards and tests/web -k onepager.",
+ "not_checked": "Not run: the whole suite in one piece (CI stays the witness); Python 3.10 (no 3.10 interpreter here: `uv python find 3.10` finds none); the test build zip, the installers and the wheel; any PowerPoint, Excel or LibreOffice open of an export; Firefox/WebKit; CI itself. Statics run on the scratch copy of the frozen tree: `ruff check .` 'All checks passed!', `ruff format --check .` '2698 files already formatted', `python -m mypy src/` 'Success: no issues found in 196 source files', `bandit -q -r src` exit 0, `node --check` on the 70 vendored JS files with no error, `build_lodestar.py --check` current; pip-audit and the coverage gates were not run. M18 and LW13 were run against the files that could notice them, not the whole suite. V7 at the new-upload and re-map call sites could not be driven to a vanished key (schedule keys follow the Unique ID, and a replaced list clears the hand items); it is covered there only by the rule inside rebind(). Scripting-off was measured in Chromium through the builder's test and my form-post sweep, not by a second hand-driven browser walk. The print sheets were covered by the existing browser tests only. The XER path, Large_Test_File with the operator's Text4/Flag13 mapping, and records older than 2.7 were not attacked (as in round 1). Observed, not reported: a plain record restored into a session whose mark is off leaves the switch off for later hand items; the parts-removal sentence does not mention a link left dangling (the slide names it, as ruled). Seen, not mine: .pyc files appeared under the frozen worktree's src and tests at 20:12 and 20:27 UTC (git-ignored; `git status` there is clean, HEAD 88a683f7); the 20:27 set includes tests/reports/deck_population and page_space_oracle, which no probe of mine imports, and every run of mine set PYTHONPATH to a copy — it matches the lead's /home/user/wt/a191-c/popdig.py running then. My own slips, none touching the frozen tree: one mutant run overlapped another in the same copy (re-run clean), and one stopped run left a pytest child alive for about ten minutes (killed; it only read files). Nothing in this report comes from the memory notes. Worth remembering for later sessions (learned here): a scratch copy made with `git archive` has no .git, so tests/guards' intake-manifest and pre-commit tests go red there — give the copy a git index (`git init` + `git add -A -f`, no commit) and they pass; on this shared 4-core container all of tests/reports took 29 minutes and tests/lodestar without browsers 20 minutes. Notes, probes, mutant specs and logs: /home/user/wt/a191-verify/NOTES.md, /home/user/wt/a191-verify/p, /home/user/wt/a191-verify/p/m, /home/user/wt/a191-verify/logs, /home/user/wt/a191-verify/out.",
+ "lead_ruling_needed": "Four findings are on tracked inputs or a LAW 1 guard, so the stopping rule as written reopens the stage: R-A191-1 (LAW 1 teeth), R-A191-2 and R-A191-3 (teeth, tracked TP4), R-A191-4 (wording, shipped example). The product behaviour is right in the first three; their fixes are tests only, so src and the pyz the operator passed would not change. R-A191-4's fix changes one sentence in src. Rule (a) whether tests-only fixes need a new test build and PASS, and (b) whether R-A191-4 is fixed now or disclosed and sent to the backlog."
+}

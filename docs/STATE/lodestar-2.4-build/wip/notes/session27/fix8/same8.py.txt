@@ -1,0 +1,25 @@
+"""HEAD against the tree, every deck of the suite, both files, inks and all: python same8.py <tree> <out.json>, then `same8.py diff a b`."""
+import sys,re,json
+from collections import Counter
+if sys.argv[1]=='diff':
+    a,b=(json.load(open(f)) for f in sys.argv[2:4]); assert a.keys()==b.keys(); c=Counter()
+    for k in a:
+        u,v=(Counter(x[k]) if isinstance(x[k],list) else x[k] for x in (a,b))
+        kind=k.split('|')[1].rstrip('0123456789')
+        if u==v: c[f'{kind} equal']+=1; continue
+        c[f'{kind} differ']+=1
+        if kind=='layout': continue
+        for w,d in (('gone',u-v),('new',v-u)):
+            for s,n in d.items(): c[f'  {kind} {w}: '+(re.search(r'name="([^:"]*)',s) or re.match(r'([^:]*)',s))[1]]+=n
+    print(*sorted(c.items()),sep='\n'); sys.exit()
+T='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/tests'; R=sys.argv[1]; sys.path[:0]=[R+'/src',T,T+'/lodestar']
+import schedule_forensics; assert schedule_forensics.__file__.startswith(R)
+import hashlib, xml.etree.ElementTree as ET
+import test_lodestar_look_exports as E
+from reports import split_paint as sp
+out={}
+for name in [*E.TEN,*E.pk.DECKS]:
+    page,deck,_=E._deck(name); out[name+'|layout']=hashlib.sha256(repr(deck).encode()).hexdigest()
+    for n,s in enumerate(sp.slides(E._file(page,deck,'pptx'))): out[f'{name}|pptx{n}']=[re.sub(r' id="\d+"','',ET.tostring(x,encoding='unicode')) for x in s.iter(sp.P+'sp')]
+    for n,pg in enumerate(sp.pages(E._file(page,deck,'pdf'))): out[f'{name}|pdf{n}']=[f'{a}: {b}' for a,b in pg]
+json.dump(out,open(sys.argv[2],'w'))

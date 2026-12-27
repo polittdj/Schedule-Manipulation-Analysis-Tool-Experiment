@@ -1,0 +1,162 @@
+diff --git a/tests/lodestar/test_lodestar_compare_headings.py b/tests/lodestar/test_lodestar_compare_headings.py
+index 215c3a9..941ea35 100644
+--- a/tests/lodestar/test_lodestar_compare_headings.py
++++ b/tests/lodestar/test_lodestar_compare_headings.py
+@@ -511,6 +511,40 @@ def test_a_prior_column_the_prior_does_not_choose_names_no_day_of_the_current_fi
+         fresh.close()
+ 
+ 
++# ── RVT-FIX (SRC-RV T-2): an empty prior column borrows no TWO-DECIMAL day either ───────────────
++
++
++@pytest.mark.parametrize(("minutes", "day"), [(500, "8.33"), (465, "7.75")], ids=["8.33h", "7.75h"])
++def test_an_empty_prior_column_borrows_no_two_decimal_day(
++    srv: Server, minutes: int, day: str
++) -> None:
++    """SRC-RV T-2: X2 above is witnessed at 10 h and 7.5 h — a day of at most ONE decimal — so a
++    strip of ``(d = N h)`` that took only ONE decimal survived 808 tests. CURRENT on a 500-minute
++    day (500 / 60 = 8.333…: ``d = 8.33 h``, by hand) or a 465-minute one (465 / 60 = 7.75 h
++    exactly), Duration chosen by the CURRENT only: the PRIOR's empty column is headed
++    ``Prior Duration`` — no day, not ``Prior Duration (d = 8.33 h)`` — in the drawer and the
++    workbook, held and restored.
++
++    Red under ``_DAY_SUFFIX`` taking one decimal only — commands in the builder's notes."""
++    srv.drop("March.xml", with_duration(PRIOR_XML), "prior")
++    srv.drop("April.xml", with_duration(CURRENT_XML, minutes), "current")
++    map_slot(srv, "prior")
++    map_slot(srv, "current", DURATION)
++    want = ["Prior Duration", f"Current Duration (d = {day} h)"]
++    assert drawer_heads(srv)[-2:] == want
++    assert workbook_heads(srv)[-2:] == want
++    deck = srv.export("pptx", "compare")
++    fresh = Server.start()
++    try:
++        fresh.drop("r.pptx", deck, "compare", kind="restore")
++        assert fresh.state.onepager_prior is not None
++        assert fresh.state.onepager_prior.schedule is None  # restored: no file held
++        assert drawer_heads(fresh)[-2:] == want
++        assert workbook_heads(fresh)[-2:] == want
++    finally:
++        fresh.close()
++
++
+ # ── SRC-FIX (R-195; R34-V2 T4, T5): every duration kind names its day, to two decimals; the
+ # notice compares EVERY common extra ───────────────────────────────────────────────────────────
+ 
+diff --git a/tests/lodestar/test_lodestar_drawn_dates.py b/tests/lodestar/test_lodestar_drawn_dates.py
+index 7161537..9924c18 100644
+--- a/tests/lodestar/test_lodestar_drawn_dates.py
++++ b/tests/lodestar/test_lodestar_drawn_dates.py
+@@ -903,6 +903,34 @@ def test_a_list_row_skipped_for_its_date_keeps_no_note_of_how_it_is_drawn(
+         fits.close()
+ 
+ 
++# ── RVT-FIX (SRC-RV T-3): the ORDER of a drawn row's two notes ──────────────────────────────────
++
++
++def test_a_drawn_rows_read_as_note_stands_before_its_dates_swapped_note(srv: Server) -> None:
++    """SRC-RV T-3: a row can earn BOTH notes — C ``3/9/2026 - 3/1/2026`` (a reversed range) with D
++    ``3/1/2026`` (the range's finish): "the range in C ends on D's finish — read as …" first (how
++    the row was read), then "finish before start — dates swapped" (what was done to it). Their
++    order was pinned nowhere: a mutant that emitted the swap note first survived 819 + 199 tests.
++
++    Red under that mutant (the ``row_note`` appended after the swap note) — commands in the
++    builder's notes."""
++    srv.drop(
++        "l.xlsx",
++        twin_xlsx(
++            (HEAD, ("A", "back", "3/9/2026 - 3/1/2026", "3/1/2026", "")),
++            omit_blank=True,
++        ),
++    )
++    doc = srv.state.onepager
++    assert doc is not None
++    assert [it.name for it in doc.items] == ["back"]
++    mine = [n for n in doc.notes if n.startswith("row 2 ")]
++    assert [n.split("): ", 1)[1][:19] for n in mine] == [
++        "the range in C ends",
++        "finish before start",
++    ]
++
++
+ # ── SRC-FIX (R-195; R34-V2 T1, T2, T3, T6): the bound's LAYOUT, which TASK, the record's FIRST row,
+ # an inactive task, the example's preview ────────────────────────────────────────────────────────
+ 
+diff --git a/tests/reports/test_onepager_progress_layout.py b/tests/reports/test_onepager_progress_layout.py
+index 57cadc3..0b95567 100644
+--- a/tests/reports/test_onepager_progress_layout.py
++++ b/tests/reports/test_onepager_progress_layout.py
+@@ -1849,3 +1849,73 @@ def test_an_off_grid_part_at_an_exact_tie_is_decided_half_up(part: float, shows:
+         assert p.progress_x is not None and p.progress_x > p.x0  # the span has a width
+     else:
+         assert p.progress_x is None and p.progress is None
++
++
++# --- RVT-FIX (SRC-RV T-1; NUMBERS): a LONG bar's done day needs all SIX places of its part ------
++
++
++def _six_places(k: int, days: int) -> Fraction:
++    """``k / days`` to six places, half up, in exact arithmetic (the reader's part, L-15)."""
++    return Fraction(math.floor(Fraction(k, days) * 10**6 + Fraction(1, 2)), 10**6)
++
++
++def _done_day(part: Fraction, days: int) -> int:
++    """``part * days`` rounded half up to a whole day: exact, never a float, never the code's."""
++    return math.floor(part * days + Fraction(1, 2))
++
++
++@pytest.mark.parametrize(
++    ("days", "k"),
++    [(1100, 555), (2762, 1382), (2762, 2), (999_999, 15839)],
++    ids=["1100-days", "2762-days-middle", "2762-days-day-2", "999999-days"],
++)
++def test_a_long_bars_done_day_is_its_own_k_at_all_six_places(days: int, k: int) -> None:
++    """SRC-RV T-1 (NUMBERS): a bar of ``days`` calendar days done to day ``k``, its part
++    ``k / days`` to six places. Past a window whose first day is day ``k - 1`` the shading shows;
++    ON day ``k`` it shows nothing (A176 L-16), and past it still less. The expected day is worked
++    here in EXACT ``Fraction`` arithmetic (and must be ``k``, the hand value), never read off
++    ``shade_shows``.
++    The witnesses of E-10-F1 used bars of 3 to 25 days, where three places are enough: 1100 x
++    0.504545 is 555 but 1100 x 0.505 (three places) is 555.5, day 556 — the mutant that cuts the
++    part to three places drew a legend entry and a span a day early (survived 937 tests); 999,999
++    days is the longest bar the rule is exact for (under 1,000,000 days), where FIVE places are
++    too few (0.01584 x 999,999 is day 15840, not 15839) — the Large Test File family's longest bar
++    is 2,762 days (SRC-RV measured 34 shaded tasks of it a day off).
++
++    Red under ``Decimal(repr(round(part, 3)))`` in ``shade_shows`` (the four cases) and under
++    ``round(part, 5)`` (the 999,999-day case) — commands in the builder's notes."""
++    start = dt.date(2020, 1, 1)
++    finish = start + dt.timedelta(days=days)
++    far = finish + dt.timedelta(days=30)
++    part = _six_places(k, days)
++    assert _done_day(part, days) == k  # the hand arithmetic, in exact fractions
++    drawn = float(part)  # the float a record carries: its repr is the six places
++    assert Fraction(repr(drawn)) == part
++    for cut in (k - 1, k, k + 1):  # the window's first day, in days from the bar's start
++        want = _done_day(part, days) > cut
++        got = op.shade_shows(start, finish, drawn, (start + dt.timedelta(days=cut), far))
++        assert got is want, (days, k, cut)
++    assert op.shade_shows(start, finish, drawn, (start + dt.timedelta(days=k - 1), far)) is True
++    assert op.shade_shows(start, finish, drawn, (start + dt.timedelta(days=k), far)) is False
++
++
++def test_every_done_day_of_the_longest_large_test_file_bar_is_its_own_k() -> None:
++    """SRC-RV T-1: the longest bar of the Large Test File family (2,762 days), EVERY done day
++    ``k`` from 1 to 2,761, its first-day cut at ``k - 1`` and at ``k``, against the exact-fraction
++    day of :func:`_done_day` (which must be ``k``): 5,522 decisions, none off by a day. A part cut
++    to three places is a day off for dozens of these ``k``."""
++    days = 2762
++    start = dt.date(2015, 6, 1)
++    finish = start + dt.timedelta(days=days)
++    far = finish + dt.timedelta(days=30)
++    wrong: list[tuple[int, int]] = []
++    for k in range(1, days):
++        part = _six_places(k, days)
++        done = _done_day(part, days)
++        if done != k:
++            wrong.append((k, done))
++        for cut in (k - 1, k):
++            window = (start + dt.timedelta(days=cut), far)
++            if op.shade_shows(start, finish, float(part), window) is not (done > cut):
++                wrong.append((k, cut))
++    assert wrong == []

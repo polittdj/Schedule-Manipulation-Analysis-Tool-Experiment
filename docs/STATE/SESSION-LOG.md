@@ -21244,99 +21244,611 @@ commit, not a rebase. The resolution:
   the nine installers, the same scratch alternate and pin; `.git/shallow` unchanged (md5 before and after).
 - **The gate on the second merged tree:** `ruff check .` 0 (all checks passed; ruff 0.16.10 and 0.16.9 alike) · `ruff format --check .` 0 (1478 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · `node --check` one file at a time 0 (69 files, 0 failed) · `python -m pytest -q -p no:cacheprovider` on the merged code with the wheel and the installers rebuilt, measured before these documents were final: 1 — 8,332 passed, 534 skipped, 106 xfailed, 2 failed: `tests/reports/test_pdf_export.py`'s two `pdfdetach` tests (this container's `/usr/local/bin/pdfdetach` is a shell stand-in that quotes `-list` names and refuses `-saveall`; neither side of this merge touches `reports/`); skips: playwright 514, no Python 3.10 11, the MPXJ pin's tree leg 3 (`tests/installer` with the pin reachable through the scratch alternate: 75 passed, 0 skipped), by design 6 · `python -m pytest -m parity` 0 — 280 passed, 34 skipped (playwright) · `tests/web/test_launch_audio_chromium.py` 6 passed (Playwright 1.65.3, the vendored Chromium) · `build_lodestar.py --check` current (1,275,244 bytes). On the final tree (these documents in place): `ruff check .` and `ruff format --check .` 0; the state-document, standing-rule, audit, guard, installer and LODESTAR tests 903 passed, 165 skipped (playwright 150, no Python 3.10 10, the MPXJ pin's tree leg 3, by design 2), 104 xfailed, 0 failed; `pytest --collect-only` 8,940 collected.
 
-## 2026-12-04 — An MSPDI file's text is established from its bytes or refused by name; A0923-IMP-004 closed (ADR-0558) · v1.0.310
+## 2026-12-04 (c) — HOTFIX: a fresh install answered HTTP 500 on every request; fastapi bounded `<0.142`, the first release that hard-requires `opentelemetry-api` (ADR-0563) · v1.0.313
 
-- **Branch** `claude/kind-dirac-rfs1tm`, fresh from `origin/main` @ `bb33bd23` (#744, merged 03:51:43Z). Brief: the operator's of
-  2026-12-04 — the MSPDI importer never shows a garbled name; a UTF-16 file without a mark is read correctly or refused by name.
-- **Reproduced first** (probe, 16 byte forms × file / upload / text): UTF-16 without a mark GARBLED ('Caf뿯½' LE, 'Cafï뾽' BE);
-  Latin-1 / windows-1252 GARBLED ('Caf\ufffd', A0923-IMP-004); UTF-16 with a mark and UTF-32 refused only as "malformed".
-- **Landed:** `importers/mspdi.py::decode_mspdi_bytes` (UTF-8 / UTF-16 established, everything else refused by name, strict),
-  the NUL rule in `parse_mspdi_text`, the upload and the converter routed through the decoder; new
-  `tests/importers/test_mspdi_text_encoding.py` (406 cases); ADR-0550's tests amended (its no-mark UTF-16 pin REVERSED);
-  A0923-IMP-004's reproducer is a passing pin; the audit register and the repair plan's U11 record the close.
-- **Verified:** red on pristine `bb33bd23` 419 failed / 170 passed / 8 xfailed → 589 passed / 8 xfailed on the branch (lead's
-  re-run); 32 implementer mutants + 3 of the lead's, each red by name; 46 tracked XML and 29 converted reference `.mpp`
-  unchanged. Implementation by a delegated agent; every claim above re-run by the lead before it was written here.
-- **Numbering:** #746 took ADR-0556 / 1.0.308 and #745 ADR-0557 / 1.0.309 while this ran. #744's own log entry above still
-  ends in an unfilled `@@LOG-GATE@@` (a forced WIP snapshot; this log is append-only, so it stays).
-- **Gate:** ruff check, ruff format --check, mypy (190 files), bandit (exit 0) and `node --check` file by file (69/69) all clean;
-  `pytest -q` **2 failed, 8,246 passed, 531 skipped, 103 xfailed** (37:46; parity runs inside it — `addopts` deselects
-  nothing). The 2 are `tests/reports/test_pdf_export.py`'s `pdfdetach` pair — this container's `pdfdetach -saveall`
-  exits 1 — and fail identically on pristine `main` (2 failed, 7,799 passed there). CI's own runs settle the rest.
+- **Branch** `claude/hotfix-fastapi-otel-bound` from `main` @ `34fdf5a4` (#746's squash, v1.0.312), in its own worktree
+  (the main checkout is LODESTAR's branch and was not touched). Authorised by the operator through the merge
+  coordinator's session (A172, ~18:00Z: "Start it now, A173 merges it"); the merge coordinator (A173) merges after CI is
+  green. A draft pull request, found by its branch name.
+- **Recorded (API, ~18:10Z):** #747 squash `a4ac3e56` at 15:43:32Z (tree `730340b6` = head `fd5d0882`'s; `main`'s CI
+  #2131 success); #746 squash `34fdf5a4` at 17:38:05Z (tree `3ecd3b9c` = head `748d5cbd`'s); `main`'s installer-smoke
+  #891 (run 47389112603) FAILURE — `linux` end-to-end leg: HTTP 500 ×30 then `static asset: HTTP 500`, exit 22;
+  `windows` green (imports, never serves); `main`'s CI #2136 (run 47389113724): IN PROGRESS at this writing (read 18:24Z): `cui-guard`, `floor` (at the declared floors: fastapi 0.110.2, no `opentelemetry*`) and the three `lodestar` Python 3.10 jobs green; `test (3.11)`, `test (3.13)` and `browser` still running — the next work commit owes its conclusion.
+- **RED, re-proved first** (scratch venv, `pip install --no-cache-dir` of the worktree at `34fdf5a4`, CPython 3.11.18,
+  17:57Z): fastapi 0.165.1, `opentelemetry-api` 1.46.0, starlette 1.10.0; the installed server answered 500 on `/`,
+  `/static/app.js`, `/launch` (`TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1
+  keyword-only argument) were given`, from `fastapi/telemetry/_asgi.py:332`); `TestClient` GETs raised the same.
+  `net_guard.assert_local_only()` PASSED there with `opentelemetry-api` installed (declared names only).
+- **PyPI, read:** `opentelemetry-api` 1.46.0 uploaded 17:20:17.953809Z; fastapi 0.142.0 (2026-09-29) is the first with
+  `opentelemetry-api>=1.44.0` in its base `requires_dist` — 55 of 55 releases through 0.165.1 carry it; 0.141.0 / 0.141.1
+  none; 0.141.1 not yanked, no advisory. ADR-0563 and v1.0.313 free on all 23 remote branches and 6 open pull requests.
+- **The change:** `pyproject.toml` `"fastapi>=0.110.2,<0.142"` with its comment; the `filterwarnings` comment corrected
+  (bounding fastapi does not bound starlette); `tests/ai/test_txlog_law1.py`'s closure note; the new
+  `tests/test_dependency_bounds.py::test_fastapi_stays_below_the_first_release_that_requires_opentelemetry`; version
+  1.0.313. `opentelemetry` declared nowhere; `constraints/` unchanged.
+- **GREEN:** a fresh install of the bounded tree (scratch copy of the build inputs) resolved fastapi 0.141.1, starlette
+  1.10.0, no `opentelemetry*`; the installed server answered 200 on `/`, `/static/app.js`, `/launch`, `/groups`;
+  `TestClient` 200 / 200. **Mutation:** forcing fastapi 0.165.1 into a bounded venv pulled otel 1.46.0 → RED; otel 1.45.3
+  beside it → GREEN; back under the ceiling → GREEN. **The new test:** RED on `origin/main`'s `pyproject.toml`, GREEN on
+  the bound, RED by name on the mutants `<=0.142.0` and `<0.143` (scratch copy, never the worktree).
+- **Suites:** fresh bounded `.[dev]` venv (fastapi 0.141.1, ruff 0.16.10, mypy 2.4.1, pytest 9.2.0; `pip-audit` exit 0,
+  no known vulnerabilities) — `tests/web/` + `tests/test_dependency_bounds.py` + `tests/guards/test_egress.py` +
+  `tests/ai/test_txlog_law1.py`: 2469 passed, 360 skipped (357 `playwright not installed`, 3 by design), exit 0, in 15:54; the development environment (fastapi 0.165.1 with otel 1.45.0, playwright
+  present) — the same selection: still running when this was pushed — NOT measured on this head.
+- **Wheel and installers, after the last `pyproject.toml` edit:** wheel 2,184,252 bytes (`Requires-Dist:
+  fastapi<0.142,>=0.110.2`); the nine installers with `SF_MPXJ_REF=163d1942…` (its commit already in the clone — parent
+  `66d98c33` the shallow boundary — so no fetch; `.git/shallow` md5 unchanged); `tests/installer/` 75 passed, 0
+  skipped; `build_lodestar.py --check` current (1,275,244 bytes; `src/` and `lodestar/` identical to `main`). **The real
+  installer end to end** (installer-smoke's `linux` leg, locally): install exit 0, venv Python 3.13.18 with fastapi
+  0.141.1 and no `opentelemetry*`, `GET /` 200, `/static/app.js` 200, stop, uninstall OK.
+- **Gate on the final tree:** `ruff check .` 0 (ruff 0.16.10, the version CI resolves) · `ruff format --check .` 0 (1479 files) · `python -m mypy src/` 0 (190 source files, mypy 2.4.1) · `bandit -q -r src` exit 0 · `node --check` 69 files, 0 failed · `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/test_dependency_bounds.py`, `tests/guards/test_egress.py`, `tests/installer/` and the kickoff pin `test_a0923_doc_014`: 121 passed · `build_lodestar.py --check` current; the full suite is CI's.
+- **Corrected after an independent review (the merge coordinator's session, A173; this commit, written 19:21Z — documents and one comment, no code):** the handoff said the operator squash-merged #747 and #746 — the merge coordinator (session A172) did, at the operator's standing request, as both squash messages say; the ADR said the suites were recorded "in two environments" where the second's figure reached the pull request's description only; the ADR and the lessons entry quoted the 2026-12-02 handoff as "bound `fastapi<0.142` first" where it wrote "bound fastapi first"; `constraints/known-good.txt` still said bounding fastapi bounds starlette (ADR-0563's own decision 3 measured that false). Added, measured after the first push on `e7fa023d`: the whole suite in a fresh `.[dev]` venv ("2 failed, 8344 passed, 523 skipped, 106 xfailed" — both failures the container's `pdfdetach` stand-in, red on `main` the same way), fresh installs of the embedded wheel on Python 3.11-3.14 (no `opentelemetry*`, pages 200), and that an install over an existing v1.0.312 environment keeps the `opentelemetry-api` already there. The review's verdict: MERGE-WITH-NOTES; its other notes — the one test probes only 0.142.0 and nothing reads the wheel's `Requires-Dist` or the resolved closure — are the closure guard's, its own pull request.
+- **That correction was itself reviewed, and three of its clauses fell (a second independent review; corrected in the commit after it):** "CI installs real poppler" — no CI workflow installs poppler's tools (`poppler-utils`), and the two `pdfdetach` tests skip where the tool is not on PATH; "the skips are playwright-gated" — 514 of the 523 are; "never measured" — the development environment's figure is in the pull request's description. Five statements it had left stale were brought up to date with it: `main`'s CI #2136 (concluded failure, 18:30:38Z), "two comments" and "no constraints change" (three; one comment in `known-good.txt`), Python 3.12 / 3.14 "UNVERIFIED" (installed by the first review), a quotation mark around a word the 2026-12-02 handoff did not write, and #748's version (its new head `e3e940f5` declares 1.0.313 too); and, from that review's second pass, three more — the pull request is no longer a draft, the handoff's own "NOT measured on this head", and "only the `linux` end-to-end leg's `curl` saw this" (of installer-smoke's legs).
 
-## 2026-12-04 (c) — Pull request #748 brought up to `main` @ `5b907599` (#745, ADR-0557; #749, ADR-0559): ADR-0558 kept, v1.0.310 → v1.0.312, the wheel and the nine installers rebuilt; an 8-bit MSPDI under a `.mpp` name found still read garbled (pre-existing, not fixed)
+## 2026-12-08 — ADR-0564: the build process is routed, capped and measured; the rule documents agree again
 
-- **Branch** `claude/kind-dirac-rfs1tm`, pull request #748: green on `36704bc2` (11 of 11 checks) on base `bb33bd23`; its
-  session had ended. `main` had gained `676ee840` (#745) and `5b907599` (#749: squash-merged by the operator 2026-12-04
-  12:47:31Z, parent `676ee840`; tree `755f9226` identical to its head `68715973`'s; installer-smoke #883 success;
-  CI #2118: success, all nine jobs, completed 14:13:22Z).
-  At the operator's request that one coordinating session merge the open pull requests in order, that session's agent
-  merged `main` @ `5b907599` into the branch (a merge, no rebase).
-- **Conflicts:** the five state documents, `pyproject.toml` and the nine installers. The code merged clean:
-  `web/app.py::_parse_upload` carries #749's XER re-route beside `suffix = …` and ADR-0558's decoder on the MSPDI line.
-  **Numbers:** ADR-0558 kept (free on `main`); version 1.0.312 (`main` 1.0.311; #746 also holds 1.0.312 on its head
-  `d81a1732` and renumbers at its own merge if this lands first). The entry above keeps its 1.0.310 as that session's
-  history.
-- **Documents:** HANDOFF — #749's section moved verbatim to the archive's top (heading demoted), this branch's section
-  rewritten for the merged tree; SESSION-LOG — #748's entry and this one after #749's; LESSONS — #748's entry above
-  #749's (one bullet added for the merge); kickoff — #748's section is the seventeenth, above #749's (marked MERGED),
-  closing line 0559 / 1.0.312; ADR-0558 — "Ships" line and an amendment; the audit register and the repair plan say
-  v1.0.312.
-- **Rebuilt:** the wheel (2,185,637 bytes) and the nine installers; the MPXJ pin `163d1942…` fetched at depth 2, built
-  with `SF_MPXJ_REF`; against `main`'s nine, only the version strings and the payload differ.
-- **Re-measured** (corrected at the second merge — the "(d)" entry; first written here as 427 failed, 162 passed, 8
-  xfailed, from a copy of `main`'s `src/` without `tools/mpxj`): #748's three changed test files against a complete
-  copy of `main` @ `5b907599`: 419 failed, 170 passed, 8 xfailed — the same failing set as `bb33bd23`'s; on the
-  merged tree 589 passed, 8 xfailed. `engine_version()`: `main` `2f1a5e9b820daf93` → `e6a619d0c261e892`.
-- **Found, not fixed:** 'Café façade' in an 8-bit MSPDI under a `.mpp`/`.mpt` name can load as 'Caf� fa�ade'
-  through both doors (MPXJ's own reader substitutes U+FFFD before ADR-0558's decoder sees the converter's output) — a
-  minimal document did in windows-1252 (declared or not) and ISO-8859-1 (declared), while a fuller document declaring
-  either is refused by MPXJ, "could not recognize the file" (corrected at the second merge: it depends on the
-  document); the same bytes named `.xml` are refused by name, and `main` reads the three minimal documents garbled
-  under both names. Recorded in the handoff (item 6) and ADR-0558's amendment; its own pull request, red first.
-- **The gate on the merged tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,478 files) · `python -m mypy src/` 0
-  (190 source files) · `bandit -q -r src` 0 · `node --check` 69 files one at a time, 0 failed ·
-  `python -m pytest -q -p no:cacheprovider` (Python 3.13.18, Playwright installed): 5 failed, 9,389 passed, 6 skipped,
-  107 xfailed in 1:20:42 — the `pdfdetach` pair, two `test_onepager_caption_browser` cases and
-  `test_r10_performance_contract`'s `[jarvis]`, each failing the same against `main` @ `5b907599`'s source here ·
-  `python -m pytest -m parity`: 280 passed · the CUI guard over `5b907599`..this tree: clean, its self-test red on a
-  staged `.mpp` · after the documents: the state-document, standing-rule, audit and guard tests 192 passed, 28 xfailed.
+- **Branch** `claude/modest-davinci-vttuyi` from `main` @ `c04193ae` (#754's squash), its own pull request (a process
+  change goes in its own pull request from `main`). Authorised by the operator in session A178 (~15:30Z, the eleven
+  audit items "1Y … 11Y"); evidence: the rules audit of 2026-12-08 on PR #738's branch. Built by a helper agent in the
+  lead's worktree; the lead commits. Nothing under `src/` changed; version stays 1.0.313.
+- **Text:** CLAUDE.md (model routing and the verify loop under the Model & audit protocol; the gate's timing; QC-2's
+  logs-over-256-KB sentence; who merges; the long-running build PR's merge-commits-only rule; lesson timing against the
+  stop hook; the qc-checker never beside a frozen-tree measurement) · qc-checker `ruff check .` · session-close and
+  steward check counts (11 on an installer PR, 9 otherwise — counted from the two workflow files by hand and by the
+  test's own reader) · full-gate's CI model and gate timing · steward's who-merges · `.claude/agents/README.md` ·
+  `tests/README.md` (ADR-0152) · NEXT-SESSION-PROMPT's card and precedence note · `.claude/settings.json` (the lead's,
+  decisions 4 and 5).
+- **Tests:** the strict xfails of A0923-TST-002 / -004 / -005 removed — each RED (`--runxfail`) on `c04193ae` and RED on
+  the old text in a scratch copy carrying the new test file, GREEN on the new text; mutants red by name (qc-checker
+  `ruff check src/`, session-close "ten", a dropped `windows`, full-gate `ruff>=0.16`). New guard
+  `tests/guards/test_no_merge_leftovers.py`: GREEN here; RED on an injected `.orig` and `.rej`, on an empty population,
+  and on two rule mutants (`.rej` dropped; substring match).
+- **What fell (QC-3):** the first full-gate ruff wording ("to the newest 0.16.x") silently switched off TST-005's ruff
+  check, whose pattern reads "to the latest" — the mutant stayed green; reworded, and the mutant then went red.
+  TST-005 now pins only the ruff bound (its other three statements were rewritten or removed); its docstring says so.
+- **Deferred:** the `node --check` lines and A0923-TST-001 (#752) · the month archive of the logs (after #748, #750–#753)
+  · conflict 15's guard (after #752) · item 10 (after LODESTAR 2.5).
 
-## 2026-12-04 (d) — Pull request #748 brought up to `main` @ `34fdf5a4` (#747, documents only; #746, ADR-0556): ADR-0558 kept, v1.0.312 → v1.0.313, the wheel and the nine installers rebuilt; the first merge's red-on-`main` figure and native-name sentence corrected
+## 2026-12-08 — Every printed sheet of a POLARIS page carries the session's marking, top and bottom (ADR-0565, ruling R-56) · v1.0.317
 
-- **Branch** `claude/kind-dirac-rfs1tm`, pull request #748. Its first merge with `main` (`5b907599`, the "(c)" entry)
-  was committed locally as `7a9f62ee` and not pushed. `main` then took `a4ac3e56` (#747, squash-merged by the merge
-  coordinator 2026-12-04 15:43:32Z; tree `730340b6` = its head `fd5d0882`'s; CI #2131 success) and `34fdf5a4` (#746,
-  17:38:05Z; tree `3ecd3b9c` = its head `748d5cbd`'s; installer-smoke #891 failed — the deployed server answered HTTP
-  500 in its `linux` tier-1 smoke, where the same tree was green as #889 on the pull request; CI #2136
-  in progress at 18:07Z). The coordinating session's agent merged `main` @ `34fdf5a4` into `7a9f62ee` (a merge commit, no
-  rebase).
-- **Conflicts:** `HANDOFF.md`, `LESSONS-LEARNED.md`, `SESSION-LOG.md` and the nine installers. Merged by themselves:
-  `importers/mpp_mpxj.py` (exactly both patches: #746's lookup and this pull request's decoder line), the kickoff,
-  `HANDOFF-ARCHIVE.md` (both branches had rotated #749's section in byte for byte) and `pyproject.toml` (both at
-  1.0.312). **Numbers:** ADR-0558 kept; version 1.0.313, as the coordinator assigned (#746 holds 1.0.312 on `main`).
-- **Tests on the merged tree:** `tests/importers/` with `tests/audit/test_audit_20260923_imp.py` 1,423 passed, 10
-  xfailed; `tests/web/test_launch_audio_chromium.py` 6 passed; `tools/installer/check_deployed_mpp.py` on the merged
-  source converted `Hard_File.mpp` (142 tasks) and refused its truncated copy. Mutants in a scratch copy: #746's gate
-  off → 31 red, this decoder's line reverted → 61 red, each by name. `engine_version()`: `main` `6dbe90141187d847` →
-  `ac98fc6f0119ff30`.
-- **Corrected (the first merge's verifier found them; each re-measured):** the "(c)" entry, the handoff and ADR-0558's
-  amendment said #748's three test files fail 427, pass 162 and xfail 8 against `main` @ `5b907599` — on a complete
-  copy they give 419 / 170 / 8, as on `bb33bd23` and `34fdf5a4` (the 427 came from a `src/`-only copy: nine converter
-  tests had no `tools/mpxj`, and a source census read the merged tree — reproduced exactly). The native-name sentence
-  depends on the document: a minimal 8-bit document loads garbled under `.mpp`/`.mpt` in all three forms and a fuller
-  one undeclared, but the fuller one declaring windows-1252 or ISO-8859-1 is refused by MPXJ ("could not recognize the
-  file"). The lessons' census count is 1,670 files plus the canary. Each is corrected in place: the handoff's
-  "Corrected at this merge" names all three, and this log and ADR-0558 mark their own.
-- **Documents:** HANDOFF — #746's section moved verbatim to the archive's top, this branch's rewritten; SESSION-LOG —
-  #748's entries after #746's; LESSONS — #748's entry above #746's (one bullet added for this merge); kickoff — #748's
-  section the eighteenth (#746's seventeenth landed first, marked MERGED), closing line 0559 / 1.0.313, and the ten
-  lines that said "the OPERATOR merges" now the coordinator rule (the operator's decision of 2026-12-04); ADR-0558's
-  "Ships" line and amendments, the audit register and the repair plan say v1.0.313.
-- **Rebuilt:** the wheel (2,187,550 bytes) and the nine installers, the MPXJ pin `163d1942…` fetched at depth 2 and
-  named in `SF_MPXJ_REF`.
-- **The gate on the merged tree** (the files this merge touches; CI runs the whole suite): `ruff check .` 0 (0.16.9 and 0.16.10) · `ruff format --check .` 0
-  (1,480 files) · `python -m mypy src/` 0 (190 source files) · `bandit -q -r src` 0 · one pytest process over
-  `tests/importers/`, the audit file, `tests/test_state_docs.py`, `tests/test_standing_rules.py`, `tests/installer/`
-  and `tests/guards/test_precommit_blocklist.py`, with these documents drafted: 1,689 passed, 10 xfailed, none
-  skipped · `build_lodestar.py --check` current (1,275,244 bytes).
+- **Branch** `claude/cui-marking-every-printed-sheet-1796752103` from `main` @ `c04193ae` (#754, v1.0.313), built in its
+  own worktree by the lead's workflow (sub-agent CUI-b); the lead commits. v1.0.317 because #748 / #751 / #753 hold
+  1.0.314-316; ADR-0564 is #755's, on main at 231cc3bf (merged into this branch).
+- **RED, reproduced first** (Chromium 158.0.8127.88, `page.pdf`, `pdftotext` per sheet): `/help` 21 sheets
+  `[1, 0 x 19, 1]` on Letter and A4; the no-slide `/onepager` 6 `[1,0,0,0,0,1]` / A4 5; `/analysis/TP5` 11 with the last
+  sheet unmarked; `/` 4 `[1,0,1,0]`. Legibility (raster, `pdftoppm`): the in-flow bar 3.76:1 with backgrounds off, jarvis
+  ~1:1 (its fixed `body::after` scanline whites out the printed page area).
+- **QC-3:** `position:fixed` bars FELL (overlap 2-34 words a sheet), table header/footer groups FELL (no repeat),
+  `string-set` FELL (unsupported); named-page `@page` margin boxes SURVIVED on seven pages x Letter/A4, UNCLASSIFIED,
+  Spanish, explicit margins 0-25 mm, Chrome's own header/footer, four themes x backgrounds off/on (21:1).
+- **The change:** one `@media print` block in `src/schedule_forensics/web/static/base.css` (margin boxes in
+  `@page cui` / `@page unclassified`, chosen by `:root:has(>body>.cui-banner.<class>)`; the in-flow bars
+  `print-color-adjust: exact` and `position:relative; z-index:2`). `chrome.py` untouched. New
+  `tests/web/test_cui_marking_every_sheet_browser.py` (30 tests at the final tree; 25 when first built) with a std-lib PDF
+  reader, checked against `pdftotext` on 16 PDFs (per-sheet counts identical; heights within 2 pt of `-bbox`).
+- **GREEN / RED (as first built; the final tree's counts are in the "Final tree" bullets below):** the module 25 passed on the
+  worktree (and under CI's font set); 25 failed + 1 error, 0 passed against a scratch copy with `c04193ae`'s `base.css`. Mutation twins red by name in the suite (block removed, `:first`, top only, the bars without
+  the block in jarvis, the block as `@media all`); in scratch: z-index, `print-color-adjust`, the text one letter short,
+  `#ddd` ink — each red by its own name.
+- **Selections:** 22 CSP / air-gap / banner / theme modules: 303 passed, 3 skipped, 18 xfailed; `tests/installer/` 75
+  passed. Gate: `ruff check .` 0 (ruff 0.16.9 here) · `ruff format --check .` 0 (1481 files) · `bandit -q -r src` exit 0 ·
+  mypy and `node --check` not required (no `.py` / `.js` under `src/` changed) · `tests/test_state_docs.py`,
+  `tests/test_standing_rules.py` and `tests/audit/test_audit_20260923_doc.py` (the kickoff pin): 13 passed, 16 xfailed ·
+  `tests/guards/test_browser_resolver.py` + `test_precommit_blocklist.py` + the new module: 205 passed. The full suite is CI's.
+- **Wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.317-py3-none-any.whl` (2,184,961 bytes);
+  the nine installers with `SF_MPXJ_REF=163d1942…` — the builder's own resolution pinned the shallow graft boundary
+  `60d75e93` in this linked worktree without refusing (its guard reads `<git-dir>/shallow`; the list is in the common
+  dir); recorded for the lead. `build_lodestar.py --check` current (1,275,244 bytes).
+- **For the lead (beyond R-56):** jarvis prints near-blank pages (the scanline); the sysmon HUD prints; the installer
+  builder's worktree blind spot; Firefox / Safari and the real dialog's "Margins: None" UNVERIFIED.
+- **jarvis's scanline — FIXED in this PR (the lead's ruling 1):** `html[data-theme=jarvis] body::after{display:none}` inside the same `@media print` block keeps the overlay (printed without background graphics as ONE opaque white rectangle over each sheet's content — `/help` 21 of 21 sheets blank but for the margin marking, by the module's reader and by a `pdftoppm` raster alike) off the paper, pinned by `test_a_jarvis_print_shows_its_content_on_every_sheet` (the reader now keeps paint order and counts a content glyph run as shown unless a later opaque solid fill covers it; red on the merged branch, green with the rule, backgrounds off and on) and two twins red by name — the rule removed (every sheet) and the rule served outside print (the screen snapshot now includes the root's and body's pseudo-elements) — with the screen unchanged in all four themes and the module at 25 tests (at that point; see "Final tree").
+- **Final tree, wheel and gate (CUI-fix-v2; read this one and the CUI-fix-r64 bullet after it, not the earlier gate and wheel bullets, which pre-date the scanline rule; this bullet's "27 tests" is superseded by r64's 30):**
+  the wheel after the LAST `src/` edit (the scanline rule included) is `schedule_forensics-1.0.317-py3-none-any.whl` of
+  **2,185,081 bytes** (sha256 `025b04f3…`), not 2,184,961: all six `.sh` / `.command` installers embed that one wheel,
+  and its `base.css` is byte-identical to the tree's (extracted and compared; `base.css` did not change after, so no
+  rebuild). `ruff check .` 0 and `ruff format --check .` 0 on **1,483 files** (not 1,481), `bandit -q -r src` exit 0,
+  `tests/test_state_docs.py` + `tests/test_standing_rules.py` + `tests/audit/test_audit_20260923_doc.py` 13 passed, 16
+  xfailed. New in this round: the module's reader records each glyph run's size (the `Tf` size x text matrix x CTM
+  scale), `_faults` reports "sheet i of n: the <band> marking is <s> pt" below 8 pt less 0.5, and
+  `test_mutation_the_marking_size_goes_red_by_name` (Letter, A4) fails by name on `font:700 1pt`: before it, the old
+  `_faults` returned 0 faults on that mutant's PDF (21 sheets, both sizes) and the new one 42; the module is 27 tests,
+  27 passed (and the size tests under CI's font set). The full suite is CI's.
+- **Final tree (CUI-fix-r64; the counts to read: they supersede 25 and 27 above):** the module's reader keeps the fill alpha
+  (`/ca` of the ExtGState the `gs` operator sets) in its graphics state — saved and restored by `q` / `Q`, inherited into a
+  form XObject's content — and records each text line's lowest alpha; `_faults` composites the ink over its ground
+  (`alpha x ink + (1 - alpha) x ground` per channel) BEFORE the 4.5:1 check, and its fault says so ("illegible: ink (0.00,
+  0.00, 0.00) at alpha 0.06 over (1.00, 1.00, 1.00) prints as (0.94, 0.94, 0.94), 1.1:1"). The 8 pt size check and its twin
+  `test_mutation_the_marking_size_goes_red_by_name` stand; new: `test_mutation_the_marking_alpha_goes_red_by_name` (Letter, A4;
+  both margin boxes `color:rgba(0,0,0,.06)`; the faults are exactly the illegible fault on every band of the n sheets the PDF
+  has) and `test_the_paper_keeps_the_fill_alpha_through_q_Q_and_forms` (a hand-built sheet, no browser). **Red first:** the
+  previous `_faults` returned 0 faults on the alpha mutant's PDF (21 sheets, Letter and A4); a 100 dpi raster of its margin
+  bands holds no pixel darker than 240/255. **Counts:** 30 tests collected; **30 passed** under the default fonts (87.6 s) and
+  under CI's font set (84.7 s); against a scratch copy of the tree with `231cc3bf`'s `base.css` **29 failed, 1 passed, 1 error**
+  under both font sets (the 1 pass is the hand-built reader test, which never loads `base.css`). Mutants, red by name on the
+  final module: 1 pt, 7 pt, alpha .06, `#fff`, the pages' strings swapped, `text-indent:-3000px`, `max-height:1px`, `@page`
+  bottom margin 0; the reader's `gs` ignored / `Q` not restoring alpha / `q` saving 1.0 / a form not inheriting / the last run's
+  alpha instead of the lowest — each red on the hand-built test; no compositing — red on the alpha twin. The wheel and the
+  installers are unchanged (tests and text only: no `src/`).
+
+## 2026-12-09 — A browser that cannot mark every printed sheet prints ONE sheet that says so (ADR-0566, ruling R-69) · v1.0.318
+
+- **Branch** `claude/polaris-print-guard-non-chromium` from `main` @ `59ca3053` (#756, v1.0.317), built in its own
+  worktree by the lead's workflow (sub-agent FF-b); the lead commits. v1.0.318 (#748 / #751 / #753 claim 1.0.314-316).
+- **Why (R-69, the operator's "1. Y"):** ADR-0565's every-sheet marking is drawn in `@page` margin boxes, Chromium-only;
+  a browser without them printed sheets 2..n-1 unmarked, and `launcher.py` opens the OS default browser.
+- **QC-3 (unchanged tree):** `userAgentData.brands` lists `Chromium 158` in the headless shell, full headless and headed
+  (Xvfb), on `http://127.0.0.1` (secure context); an init script deleting it removes it; the guard CSS forced on prints
+  ONE sheet on `/help`, no-slide `/onepager`, `/analysis/TP5`, `/`, `/launch` (console, jarvis; Letter, A4). FELL on the
+  built tree: the notice inheriting the boot screen's grey ink (2.6:1) — it now has its own black on white; two prints
+  of one page are not identical (the sysmon HUD) — `/api/system` frozen for the comparison.
+- **The change:** `src/schedule_forensics/web/static/printguard.js` (new; first script in `chrome._LAYOUT`'s head and
+  `launch.py`'s); a `base.css` block after ADR-0565's; `chrome._PRINT_GUARD_NOTICE` / `_print_guard_html` (re-exported
+  by `web.app`) before the bottom bar of every POLARIS page; an i18n term (es / fr / de / pt);
+  `tests/web/test_axis_titles.py` EXEMPT gains `printguard.js`. New `tests/web/test_print_guard_non_chromium_browser.py`.
+- **GREEN:** the module 40 passed (default fonts, 61.1 s) and 40 passed (CI's font set, 54.8 s); ADR-0565's module whole
+  30 passed under each (82.5 s / 75.6 s).
+- **RED on `59ca3053`** (`git archive`, the module copied in): 36 failed, 4 passed, by name — `prints 21 sheets, not
+  one` + `no notice on any sheet`, the One-Pager 6 / 5 sheets, the boot screen's content, Edge / Chrome lists not
+  lifted, the strip finding 0 rules; the 4 passes are the cases the old tree shares (three keep-the-guard brand lists,
+  the lifts-everywhere twin). Twins in the suite, red by name: the guard never set (script; CSS), set in Chromium too,
+  the notice without the marking, `@media all` (screen). Scratch `printguard.js` mutants (no floor, floor 132, any
+  brand, `/Chrom/`): each red on its brand case.
+- **Independent oracle (scratch):** the same session served by `59ca3053` and by this tree, Chromium as served, six
+  pages x console / jarvis x Letter / A4: 20 of 24 papers identical; the other 4 (`/` sheet 1: one animated shape ~3 pt)
+  differ the same way between two `59ca3053` servers.
+- **Selections:** 22 files (air-gap, strict-CSP scripts, security headers, inline handlers, HUD, app, i18n, boot screen,
+  launch sequence / invalidation, theme, axis titles, DD ledger, monolith contract, title escaping, accessibility,
+  catch conflations, r10 resources / performance, observed banner, state docs, standing rules): all green but
+  `test_r10_performance_contract.py::test_panelkit_click_drives_a_performance_tile[jarvis]` (`[20, 19]`), which fails
+  identically on `59ca3053` — pre-existing. `tests/installer/` 75 passed.
+- **Wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.318-py3-none-any.whl` (2,187,553 bytes,
+  sha256 `4ce32b541c7630e6…`); the nine installers with `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`.
+  `build_lodestar.py --check` current (1,275,244 bytes). Gate: see the final bullet below.
+- **Gate on the final tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,485 files) · `mypy src/` 0 (190 files) ·
+  `bandit -q -r src` exit 0 · `node --check printguard.js` 0 · state docs, standing rules, the audit doc / tst pins, i18n,
+  axis titles, monolith contract, browser resolver, pre-commit blocklist, the LODESTAR pyz pin: 375 passed, 3 skipped,
+  25 xfailed · browser: boot screen, print/noprint, chartframe load order, render-throw, launch invalidation: 39 passed.
+  The full suite is CI's.
+- **R-70 (amended 2026-12-09, unreleased: still v1.0.318).** A verifier (Pj-guard-v) printed #738's One-Pager deck on a
+  TRIAL merge of #738 + this PR in the simulated browser: ONE sheet holding the notice ALONE — #738's
+  `body.op-paged>:not(.op-print-pages){display:none!important}` (0,2,1) hid both bars, which the guard only exempted
+  from its own hide rule. The lead ruled: fix the CLASS at the source. Built by a fixer sub-agent in `wt757fix`; the
+  lead commits.
+- **R-70 QC-3 / red (`d54ec39e`, scratch worktree, the new module copied in):** a page print stylesheet (adopted) of
+  three shapes — `body>*` (0,0,1), `body.X>:not(.Y)` (0,2,1), a two-id selector (2,3,1) — on `/help`, `/launch`,
+  `/onepager` x Letter, A4: 18 failed of 18, by name `no marking bar at the top / bottom of the sheet` (the two-id
+  shape also `no notice on the sheet`).
+- **R-70 fix (`base.css`, inside ADR-0566's `@media print` block):** the two bars and the notice forced
+  `display:block!important` by an unlayered rule with an id in `:not()` (1,2,2) and by the same selectors in
+  `@layer sf-print-guard`. Measured in Chromium 158: the layer alone holds against all three shapes; the unlayered rule
+  alone (a browser that drops `@layer`) against the two class-only shapes — **corrected by R-72:** those two shapes sit
+  below the id-less rule (0,2,2), so that check could not test the id; the 0,5,1 shape does (below).
+  `@layer` in Firefox / Safari: UNVERIFIED.
+- **R-70 tests:** the module 40 -> 66 (class test 18, unlayered-alone 2, layer-alone 3, twins 3: both force rules removed
+  -> the bar faults by name; the layer removed -> the bar faults and `no notice on the sheet`). The existing twin "the
+  notice without the marking" now removes the force rules too: the old mutant on the fixed `base.css` printed a clean
+  sheet (`[]`, measured). Green: 66 passed (83.9 s, default fonts).
+- **R-70 on #738 (trial merge `f965d5e8`, read-only; the fixed `base.css` served into the page):** the deck K = 1, 2, 3
+  in the simulated browser — the bars computed `block`, ONE sheet, `_guard_faults` `[]`; Chromium as served 1 / 2 / 3
+  sheets, `_paper_differences` empty against the unfixed print.
+- **R-70, not fixed (latent, to the lead; CLOSED by R-71 below, and the hide rule is 0,3,2, measured there):** a page
+  print rule FORCING a body child displayed above (0,2,2) beats the guard's hide rule — `:root:not(#sf-a) body>main{display:block!important}` printed `/help` as 21 sheets
+  (`body>main{display:block!important}` did not). No shipped stylesheet of a POLARIS page has one (`main`; #738's
+  `app.css`).
+- **R-70 gate on the final tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,485 files) · `mypy src/` 0 (190
+  files) · `bandit -q -r src` exit 0 · `node --check` on all 70 `static/*.js` 0 · the module 66 passed (85.2 s) ·
+  ADR-0565's module, standing rules, intake manifest, axis titles, i18n, monolith contract, the LODESTAR pyz pin: 224
+  passed, 3 skipped · state docs / standing rules / intake manifest after the last doc edit: 24 passed ·
+  `build_lodestar.py --check` current (1,275,244 bytes) · every other test file that reads `base.css` (27 files): 556
+  passed, 9 xfailed, 1 failed — `test_panelkit_click_drives_a_performance_tile[jarvis]` (`[20, 19]`), the pre-existing
+  failure above.
+- **R-70 wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.318-py3-none-any.whl` (2,187,876
+  bytes, sha256 `8d6b9f4c29d5b412…`; its `base.css` byte-identical to the tree's); the nine installers with
+  `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`; `tests/installer/` 75 passed. The lockstep pin has teeth:
+  the fixed `base.css` on `d54ec39e`'s installers fails `test_embedded_wheel_is_in_lockstep_with_the_source_tree`.
+- **R-71 (the lead's ruling, 2026-12-09, unreleased: still v1.0.318).** (a) The R-70 fixer's re-aim of the twin
+  helper `_bars_hidden_too` accepted. (b) The converse closed in this PR by R-70's mechanism: the guard's HIDE rule gets
+  an id-boosted unlayered copy and a copy inside `@layer sf-print-guard`. Outside the class, disclosed, not fixed:
+  `visibility`, `opacity`, an inline `style="…!important"`, an `!important` rule in an earlier-declared page cascade
+  layer (no `@layer` in `src/` but the guard's). Built by a second fixer sub-agent in `wt757fix`; the lead commits.
+- **R-71 red (the R-70 tree, before any R-71 `src/` edit):** a force-show print stylesheet (adopted, after every page
+  stylesheet), simulated browser, four shapes x `/help`, `/launch`, `/onepager` x Letter, A4 — 12 failed, 12 passed.
+  Red by name: `:root:not(.sf-a):not(.sf-b):not(.sf-c) body>:not(.sf-print-guard):not(.cui-banner)` (0,6,1, no id) and
+  `:root:not(#sf-a):not(#sf-b) body>main` / `…body>details` (2,1,2): `/help` `prints 21 sheets, not one`, `/onepager`
+  `prints 2 sheets, not one`, `/launch` `the sheet holds more than the notice` (+ illegible-ink faults). Green already:
+  `body>main,body>details` (0,0,2), `body>:not(.sf-print-guard):not(.cui-banner)` (0,2,1). Every rule first shown to
+  change a computed `display` under print media (guard lifted one synchronous step, over a non-important control
+  sheet); the first version of that check measured 0 for every shape (`adoptedStyleSheets` is a live array) and
+  FAILED — it never passed unapplied.
+- **R-71 measured:** the hide rule is **0,3,2**, not 0,2,2 (R-70's text and the brief) — on the R-70 `base.css` a
+  force-show at 0,3,1 printed one clean sheet, at 0,3,2 (a tie, declared later) 21 sheets.
+- **R-71 fix (`base.css`, ADR-0566's `@media print` block only):**
+  `html:not(.sf-print-marks):not(#sf-print-guard) body>*:not(.cui-banner):not(.sf-print-guard){display:none!important}`
+  (1,3,2) unlayered, and the hide rule as the first rule of the existing `@layer sf-print-guard` block. Two top-level
+  `sf-print` rules still (the module's census unchanged).
+- **R-71 tests:** the module 66 -> 102 (class test 24; the id copy alone, `@layer` stripped, vs the three class-only
+  shapes 3; the layered hide alone vs all four 4; twins 5). Twins red by name: layered hide removed -> two-id `prints 21
+  sheets, not one` (0,6,1 stays `[]`); `@layer` stripped + id copy removed -> 0,6,1 and two-id each `prints 21 sheets,
+  not one` (0,2,1 stays `[]`). The twin's red assert on the unmutated `base.css` fails (1 sheet). `_bars_hidden_too`'s
+  locator pin re-derived 1 -> 3 (dated). Green: 102 passed (118.2 s, default fonts).
+- **R-71 gate on the final tree:** `ruff check .` 0 · `ruff format --check .` 0 (1,485 files) · `mypy src/` 0 (190
+  files) · `bandit -q -r src` exit 0 · `node --check` on all 70 `static/*.js` 0 · the module 102 passed (118.2 s) ·
+  ADR-0565's module, axis titles, i18n, monolith contract, the LODESTAR pyz pin: 205 passed, 3 skipped ·
+  `build_lodestar.py --check` current (1,275,244 bytes) · state docs / standing rules / intake manifest after the last
+  doc edit: 24 passed.
+- **R-71 wheel and installers, after the last `src/` edit:** `schedule_forensics-1.0.318-py3-none-any.whl` (2,187,991
+  bytes, sha256 `712b686a2f7705d7…`; its `base.css` byte-identical to the tree's); the nine installers with
+  `SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`; `tests/installer/` 75 passed. The lockstep pin has teeth: in
+  a scratch copy of the tree with the R-70 `base.css` put back, `test_embedded_wheel_is_in_lockstep_with_the_source_tree`
+  fails against these installers.
+- **R-72 (the lead's ruling on the verifier's FAIL of R-70 + R-71, 2026-12-09; tests and docs only — `src/`, `base.css`,
+  the wheel and the installers untouched; still v1.0.318).** Three fixes and one disclosure, built by a third fixer
+  sub-agent in `wt757fix`; the lead commits. (1) The id in the unlayered force rule had no product assert — the
+  no-layer twin's shapes sit below the id-less rule's 0,2,2. (2) ADR-0566's R-70 QC-3 row said SURVIVED on evidence
+  that could not refute it. (3) `/onepager` in the class tests depended on test order. (4) A locator helper failing in
+  a route handler surfaces as a `Page.goto` timeout — backlog, not fixed.
+- **R-72 (1), red then green:** the shape `classes-out-rank-the-force`
+  (`:root:not(.sf-a):not(.sf-b) body.sf-hostile>:not(.sf-hostile-keep){display:none!important}`, 0,5,1) added to
+  `HOSTILE` and to the no-layer unlayered-force test, plus a twin with the id taken out. RED BY PRODUCT NAME on a copy
+  of the verifier's `force-unlayered-no-id` tree (this module copied in):
+  `test_without_the_layer_the_unlayered_force_still_holds[classes-out-rank-the-force]` failed with `['no marking bar at
+  the top of the sheet', 'no marking bar at the bottom of the sheet', 'no notice on the sheet']` (the locator pins of
+  two other tests also fail there, plus `Page.goto` timeouts — noise). Green on this tree.
+- **R-72 (2):** ADR-0566's R-70 QC-3 row, the HANDOFF R-70 bullet and the R-70 fix bullet above corrected: the evidence
+  (`body>*`, `body.X>:not(.Y)`) did not test the id; the 0,5,1 shape does.
+- **R-72 (3), measured:** a scratch pytest plugin (`fix757/r72/plug/r72trace.py`, not product) logged, per case,
+  whether `#opHost` — the slide — was drawn. Before the fix, a WHOLE-module run (102 passed): all 14 class-test
+  `/onepager` opens had no slide (the empty-window page the `?empty-window` cases leave in the module's one session);
+  a selected run: slide drawn. After: all 16 class-test opens drew it in a whole-module run. `_open("/onepager")` now
+  clears the window by `POST /onepager/window` (`action=clear`) and asserts the slide. The docs' `/onepager` figure,
+  re-measured on the R-70 tree's `base.css` with this module: whole module, the four red force-show cases `prints 2
+  sheets, not one`; one of them selected: the same.
+- **R-72 tests:** the module 102 -> 113 passed (this tree, default fonts, 120.7 s): R-70 class test +6, layer-alone +1,
+  no-layer force +1, the id-removed twin +3 (two `red=False` rows: `body>*` and `body.X>:not(.Y)` stay `[]` without the
+  id; one red). No existing assert deleted or changed (a `parametrize` list widened, a comment reworded).
+- **R-72 anti-weakening (8 of the verifier's 16 mutants, copies in `fix757/r72/mut/`, this module, WHOLE-module
+  runs):** every mutant that was red stays red — `d54-css` 64 failed (was 52; the R-70 class test 24 of 24 by name, was 18),
+  `R70-css` 29 (25), `force-unlayered-no-id` 13 (8; **now `test_without_the_layer_the_unlayered_force_still_holds[
+  classes-out-rank-the-force]` red by the three product faults** — before, only locator pins and timeouts),
+  `force-layered-removed` 10 (9), `force-unlayered-removed` 15 (10), `hide-idcopy-removed` 16 (12),
+  `hide-layered-removed` 12 (12), `layer-stripped` 39 (35). Three tests that were red before are green now, each one a
+  cascade/locator artifact in the verifier's run (`Route.fulfill` x N): `layer-removed/out-ranks` on
+  `force-unlayered-no-id` and `force-unlayered-removed`, `/help-type-only-Letter` on `layer-stripped` — no product-fault
+  red was lost. The twin's red assert is false on the unmutated rule (the no-layer test is green with the id: `[]`).
+  Gate on the tree: `ruff check .` 0 · `ruff format --check .` 0 (1,485 files) · the module 113 passed (120.7 s) ·
+  `build_lodestar.py --check` current (1,275,244 bytes) · `src/` diff identical to before R-72.
+- **R-72 re-verify (independent, Opus): PASS.** The final module run whole on copies of ALL 16 of the verifier's mutants
+  plus the unmutated control (113 passed): every mutant red, no product-fault red lost, `force-unlayered-no-id` red by
+  product name. Across the 16, FIVE tests red before are green now, not three: `layer-removed/out-ranks` on
+  `force-unlayered-no-id` (locator), `force-unlayered-removed` and `force-unlayered-no-important` (cascade), and
+  `/help-type-only-Letter` on `layer-stripped` and `layer-unwrapped` (cascade) — none was a product detection. The module
+  whole, twice: 113 passed both times, every class-test `/onepager` open the default page with its slide drawn (a trace,
+  identical test by test to a selected run). No assert deleted or loosened (diffed against the pre-R-72 copy). Statics
+  0 · ADR-0565's module 30 passed · state docs + standing rules + `tests/installer/` 87 passed · `build_lodestar.py
+  --check` current. Coverage note, backlog: no class test now prints the EMPTY-window One-Pager (HANDOFF's NOT done).
+
+## 2026-12-10 — Fable 5.2 is added to the repo's 1M-window settings; ADR-0564's "Fable already defaults to 1M" did not hold (ADR-0567) · v1.0.318
+
+- **Branch** `claude/quirky-bell-uuce65` from `main` @ `54c5c962` (ADR-0566's squash, v1.0.318), the main checkout; a
+  helper agent wrote it and the lead of session A181 commits. Found by its branch name; no pull request number is
+  known at the time of writing, and CI has not yet run. Nothing under `src/`, `tests/`, `lodestar/`, `tools/` or
+  `00_REFERENCE_INTAKE/` changed; the version stays 1.0.318; no wheel, no installer. LODESTAR build PR #738 (stage E,
+  lead A181) is not touched.
+- **Why (measured by the lead of A181, 2026-12-10):** a Fable 5.2 cloud session created 13:00Z from `main` @ `54c5c962`
+  began with `get_session` `max_tokens` 400,000 and `autocompact_state` {`effective_window` 380,000, `threshold`
+  367,000, `source` "experiment", `enforced` true}, and reached 72 % of that wall (264,623 of 368,000) in about 90
+  minutes, before any build work. `/autocompact 1m` moved it to `max_tokens` 1,000,000, `threshold` 901,600,
+  `effective_window` 980,000, `source` "settings", but wrote only the container's own `~/.claude/settings.json`. The
+  operator said "keep autocompact for all models at 1M" and answered "5 yes" to adding Fable 5.2 to the repo's settings.
+- **The change:** `.claude/settings.json` `modelSettings` gains `"claude-fable-5-2": {"autoCompactWindow": 1000000}`
+  (3 lines added, nothing else). Checked red first: before the edit, `json.load` then
+  `modelSettings["claude-fable-5-2"]` raised `KeyError`; after it, the entry equals `{"autoCompactWindow": 1000000}`
+  and the three model keys are exactly `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-fable-5-2`.
+- **Docs:** ADR-0567 (corrects ADR-0564 decision 4's parenthesis; ADR-0564's file untouched) · HANDOFF rotated (the
+  ADR-0566 section moved verbatim to the top of HANDOFF-ARCHIVE, demoted to `# (prior) Handoff`; a short new section in
+  its place) · this entry · LESSONS-LEARNED Part VIII entry · NEXT-SESSION-PROMPT's closing line "Highest ADR" 0566 ->
+  0567 (a test, `A0923-DOC-014`'s pin, re-derives it from the tree) and nothing else in that file.
+- **Premise grep:** `CLAUDE.md` and `.claude/skills/` state no "Fable already defaults to 1M" premise; only ADR-0564
+  decision 4 does. `CLAUDE.md` is not edited (pinned by `tests/test_standing_rules.py`, the operator's).
+- **UNVERIFIED:** whether a project-file `modelSettings` entry for `claude-fable-5-2` beats the "experiment" source in
+  a NEW cloud session. The next Fable 5.2 session's first `get_session` settles it (1,000,000: the entry won; 400,000:
+  it did not, and the operator types `/autocompact 1m` as before).
+- **Gate (run once before the edits, once after; each file alone, summary lines read):** `tests/test_state_docs.py`
+  5 passed and `tests/test_standing_rules.py` 7 passed (12 passed together, before and after) ·
+  `tests/audit/test_audit_20260923_tst.py` 3 passed, 9 xfailed (before and after) ·
+  `tests/guards/test_precommit_blocklist.py` 179 passed (before and after) · the other test files that read HANDOFF /
+  SESSION-LOG / LESSONS-LEARNED / `docs/adr`, each alone, after: the nine other `tests/audit/test_audit_20260923_*.py`
+  files (ai 5 xfailed, cpm 50 xfailed, cui 4 xfailed, doc 1 passed 16 xfailed, exp 1 xfailed, imp 9 xfailed, met 2
+  xfailed, ui 2 xfailed, web 5 xfailed), `tests/engine/test_actual_start_floor_own_calendar.py` 4 passed,
+  `test_chain_acumen_reference.py` 3 passed, `test_evm_acumen_reference.py` 6 passed,
+  `tests/guards/test_loopback_allowlist.py` 102 passed, 2 skipped · `ruff check .` clean · `ruff format --check .` 1,486
+  files already formatted · `.claude/settings.json` parses as JSON. Not run: the two browser files that mention a state
+  document only in a comment or path (`tests/web/test_timescale_dialog_browser.py`,
+  `tests/web/test_long_span_gantt_browser.py`); `mypy`, `bandit`, the full suite and CI (not yet run) — no Python
+  changed. No test was edited.
+
+## 2026-12-11 — Every printed sheet of a POLARIS page is marked at every print-dialog margin (ADR-0568, the POLARIS print hotfix; rulings R-100 … R-136) · v1.0.319
+
+- **Branch** `claude/gallant-carson-8qzjsc` from `main` @ `a6e81648` (v1.0.318); built in a worktree by the hotfix chain
+  of sessions 16-17 (leads A182, A183); the lead commits and opens the draft pull request. CI's result is read off the
+  pull request's checks, never off this entry.
+- **The defect (real dialog, Chromium 158 headed under Xvfb):** at Margins None ADR-0565's margin boxes sit off the paper
+  — `/help` Letter sheets 2-22 of 23 unmarked (R-100); at Minimum + "Headers and footers" the top marking lost on sheets
+  2..24 (HOT-V1 N3). Also unmarked: Size > 100 % (the remedy without rule Z: "CUI" cut at 175 %), a chart in full screen
+  (HOT-V1 P1), a page scrolled at print time (HOT-FIX1B: the fixed layer's foot clipped by a band growing with the scroll
+  offset), "Selection only" (HOT-V2 S1).
+- **The change:** `base.css` rules H, F, Z, B, T, U, R (ADR-0565's print block) and G (ADR-0566's); `chartframe.js` leaves
+  full screen on `beforeprint`; `printguard.js` prints from the top (scroll 0,0, back after) and clears the selection;
+  CI job `print-marking` in `check`'s needs (the two modules only, a skip fails, >= 211 PASSED; no `if:` on it, its steps
+  or `check`); `tests/guards/test_print_marking_ci_wiring.py` (10 tests); the session-close skill's §8 list (R-118);
+  version 1.0.319, the wheel and the nine installers (`SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a`, its
+  `tools/mpxj` tree ce261eff = HEAD's); ADR-0568, dated amendments to ADR-0565 and ADR-0566; HANDOFF rotated (ADR-0567's
+  section moved verbatim to the top of HANDOFF-ARCHIVE); LESSONS-LEARNED Part VIII four 2026-12-11 entries;
+  NEXT-SESSION-PROMPT's closing line "Highest ADR 0568. Version 1.0.319." (DOC-014's pin) and nothing else in that file.
+- **Verified by the chain:** two attacks (H-A1 interim, H-A2), builder HOT-B, first verifier HOT-V1 (Fable 5.2), fixers
+  HOT-FIX1 / HOT-FIX1B / HOT-FIX2, re-verifiers HOT-RV1 / RV1B / RV1C / RV2 (Opus 5.5), second verifier HOT-V2 (OPUS 5.5:
+  Fable's week spent ~13:01Z, R-128). HOT-RV2: PASS. Every named twin and wiring mutant red by name (ADR-0568).
+- **Close-out gate on the tree (session 17, each file alone, summary lines read):** the two print modules together
+  `211 passed` (= the floor) · wiring guard 10 · `test_audit_20260923_tst` 3 passed 9 xfailed · `_doc` 1 passed 16
+  xfailed · `test_state_docs` 5 (red on this entry's absence first, 5 passed after it) · `test_standing_rules` 7 · `test_installers` 75 · `test_precommit_blocklist` 179 ·
+  version_chip 4 + browser 8 · ui_scale 2 · ui_chrome_controls_browser 8 · airgap 5 · sec_hardening 9 · print_noprint 1 ·
+  static_cache 4 · lodestar_pyz 36 · lodestar_server 119 · lodestar_frame_browser 49 · 26 more web / guard files (45 files in all, one per run)
+  green; `test_r10_performance_contract.py::…[jarvis]` red (the environment-only red, on `main` too) · ruff clean ·
+  format 1,488 files · mypy 190 files clean · bandit exit 0 · `node --check` printguard.js / chartframe.js · ci.yml parses.
+- **Trial merge into #738's head `daee665` (R-104), in a scratch worktree only:** `git merge` of this change: the nine
+  installers CONFLICT (each side embeds its own wheel — regenerate them from the merged tree); every other file merges
+  clean, and the merged `base.css`, `printguard.js`, `chartframe.js`, `ci.yml` and both print modules equal this tree's.
+  On the merged tree: the two print modules `211 passed`; wiring guard 10; `test_audit_20260923_tst` 3 passed 9
+  xfailed; `test_lodestar_pyz` 36; LODESTAR's 20 served assets byte-equal to #738's. PRINTED, LODESTAR from the merged
+  tree and from #738 side by side, in the REAL dialog (full Chromium 158 headed under Xvfb; a driver re-created from
+  DESIGN-H §1; Chrome's own header off) and by the cheap `page.pdf` route: the studio's deck (1 slide) at None and
+  Default, a 3-slide deck at None, Default and Minimum, the Compare and launch pages — every pair PIXEL-EQUAL at 72 dpi;
+  every deck sheet carries both marking strips whole. (The empty Compare and launch pages print a blank sheet on both
+  trees: #738's own, not this change.)
+
+## 2026-12-17 — mypy 2.5.0 typing fix in `onepager_compare`; the installer build's shallow-clone guard reads the common git dir (no ADR; latest ADR-0568) · v1.0.320
+
+- Lead A185 (LODESTAR 2.5 build, session 19), on `claude/sleepy-gates-hizd3z` from `main` @ `ad6bfebe`. Same typing fix
+  as #738's `f197e16` (byte-identical hunk, so #738's merge of `main` takes it clean).
+- RED first: mypy 2.5.0 "Found 1 error in 1 file (checked 190 source files)" on `main`; after: 2.5.0 and 2.3.1
+  "Success: no issues found in 190 source files". The worktree guard: in #738's worktree, the unfixed test "3 passed" on
+  installers pinned to graft commit 9d5541af…; the fixed test failed by name ("MPXJ pin 9d5541af… is a shallow-graft
+  BOUNDARY commit"); the unfixed tool resolved 9d5541af…, the fixed tool refused.
+- Rebuilt: wheel 1.0.320, nine installers (`SF_MPXJ_REF=163d1942…`, verified tree-identical), `LODESTAR.pyz`
+  (54 members). Gate: ruff clean; format 1,488 files; mypy 190 files clean (2.3.1 and 2.5.0); bandit exit 0;
+  `test_installers` + `test_lodestar_pyz` 111 passed; `test_lodestar_py310` 10 passed; audit / guards / `test_state_docs` /
+  `test_standing_rules` 551 passed, 2 skipped, 103 xfailed. CI on 778e5026: 12 of 12 green.
+- Independent review (Opus, read-only, its own scratch clones): APPROVE-TO-MERGE; its SHOULD — no CI test could catch a
+  revert of `--git-common-dir` (CI never runs in a worktree; reverted, `test_installers` still 75 passed) — FIXED before
+  merge: `test_the_graft_guard_also_refuses_inside_a_git_worktree` builds a depth-1 clone of a throwaway repository plus a
+  worktree and requires the tool's `mpxj_ref()` to refuse in both: green on the fix, RED on the reverted tool
+  ("DID NOT RAISE SystemExit"). Its two NITs (this line was left dangling; HANDOFF's workaround status) fixed.
+
+## 2026-12-17/18 — LODESTAR 2.5.0 close-out on #738 (session 20, lead A186): lanes P, R1 – R4, DD and the compass icon carried, the deck's short print fixed, the frozen head handed over and passed by the operator, the close-out (ADR-0569 … ADR-0575; latest ADR-0575) · v1.0.321
+
+- Lead A186 (session 20; created 2026-12-17 20:55Z, the minute session 19 handed off) on `claude/nice-fermi-vwsjau`
+  (PR #738). Session 19 (lead A185, 2026-12-17) built the rounds this one finished and has no entry of its own here: its
+  record is `docs/STATE/lodestar-2.4-build/wip/notes/session19/` (R-175 … R-187). This session's rulings: `session20/
+  LEAD-RULINGS-A186.md` (R-188 … R-204); returns under `session20/lane-notes/`.
+- **Carried, in order:** d02bbcb (lane P, LAW 1; CI 12 / 12 read 02:48Z), f135412 (lane R, R1 + R2; CI 12 / 12 read
+  05:45Z), 9ac9c8b (lane DD; its CI run was cancelled whole 87 minutes in, cause unknown, R-195 — no per-carry CI after
+  that), aba695c (R3 + R4, the compass icon drawing A, the last src loop, `VERSION` 2.5.0), 96097ce (WP-2's print
+  witnesses wait for the deck's slides), **419c1e0 — the frozen head** (R-199's print fix). Each carry rebuilt
+  `LODESTAR.pyz`, the wheel and the nine installers (`SF_MPXJ_REF=163d1942…`; 9 of 9 pin it). The frozen archive:
+  2,016,613 B, sha256 `4f34c4f2…5cf1b`, "LODESTAR 2.5.0".
+- **Verifiers (ADR-0564 routing):** Fable first or second verifier on every LAW 1 / NUMBERS step — R12-V2 (twice, blind:
+  R-190), R12-RV3, DD-V2, R34-V1, R34-V2, SRC-RV, PW-CHECK, PRT-V; Opus on the icon (ICON-B / ICON-V), the re-verifiers
+  and the close-out's three verifiers; Sonnet on tests-only fixers.
+- **PRODUCT found and fixed in the loops:** F-MEM (R1 + R2's depth scan held one regex frame per escape: a 32 KB PDF's
+  restore peak 2,069 MB -> 121 MB); R34-V2 P1 (an oversized `<MinutesPerDay>` answered 500) and P2 (`Date.UTC` maps a
+  year below 100 to 1900 + y: the data-date scrubber committed a date 1,900 years off); WP-2's E-10-F1 (`shade_shows`
+  decided "half up" on a float product: exact decimal ties fell a day low); R34-V2 X1 / X2; R-199 (a print before a
+  paged deck's slides arrived printed ONE marked sheet of K, slides 2..K silently missing; a lost boot answer was never
+  asked again) — now the guard's one marked sheet saying the slides are not loaded, the fetch asked again. PRT-V: 0
+  PRODUCT.
+- **The lead's own errors, recorded:** R-190 (a round re-run while the predecessor's container was alive, ~2.1 M subagent
+  tokens); R-191 (a `git fetch --depth 1` made 163d1942 a graft boundary — the guard was right); R-193 (a `git reset`
+  under a running gate); R-189 (an "equivalence" ruled on one pair, refuted by DD-V2, R-192); R-196 (a ruling read from a
+  RETURN file before its agent had returned); R-198 (a refutation that could not refute: it throttled the renderer's
+  CPU, and the slow side was the server).
+- **Scope and stop:** R-194 measured the close-out (111 open rows), froze the archive's bytes and ruled in / out; R-200:
+  the operator asked "Is this stuck in a loop?" (~12:13Z), was offered A (finish the print fix, then cut) or B (a test
+  build now), and typed "A"; the lead's stopping rule — no new verifier before the cut.
+- **Hand-over and test (R-202):** `session20/test-build/LODESTAR-2.5.0.zip` (sha256 `5fc11513…a9ec4`) fetched by the
+  operator's PowerShell; their result: "2.5.0 passes" (~17:28Z), with DELIVERY-PROBE's two pre-existing findings
+  disclosed as known issues and ruled OUT of 2.5.0 (a data date typed digit by digit; a list year 0002-0099). Not
+  reported by them: the compass on the Windows Desktop; their own Text4 / Flag13 file beyond "loaded fine".
+- **The close-out (WP-3 … WP-5 each read by an Opus verifier; WP-6 read by the lead):** WP-3 tests only (26 files; print-marking floor 456 ->
+  485; WP3-RV: 41 mutants red by name, 485 passed under CI's own command, 0 PRODUCT); WP-4 the user documents (WP4-V
+  added the two known issues to the README and settled that 2.4.0 misreads the ISO and "Mar 28 0026" years too); WP-5
+  ADR-0569 … ADR-0575 and dated amendments to ADR-0541 / ADR-0543 / ADR-0545 (WP5-V: 0 PRODUCT, figures re-read);
+  WP-6 HANDOFF rotated (the 2026-12-17 section moved verbatim to the top of HANDOFF-ARCHIVE), this entry,
+  LESSONS-LEARNED Part VIII's 2026-12-17 / 2026-12-18 entries, NEXT-SESSION-PROMPT's closing line, pyproject 1.0.321.
+  ADR-0558 / 0560 / 0561 / 0562 stay claimed by the open POLARIS pull requests.
+- **The operator's next-build request** (13 items, their answers to the lead's seven questions; three smaller builds,
+  each delivered for a test): `session20/NEXT-BUILD-REQUEST.md`. Not started. The next session starts in PLAN MODE.
+- **Close-out gate (WP-6, on the close-out tree):** `ruff check .` clean, `ruff format --check .` 2,647 files; RED first on the
+  unedited tree — `test_state_docs` (HANDOFF / SESSION-LOG lacked ADR-0575) and DOC-014 ("Highest ADR 0568"): 3 failed, 4
+  once pyproject read 1.0.321 (the top-section version pin) — then `test_state_docs` + the `_doc` audit module +
+  `test_standing_rules` 13 passed, 16 xfailed; the 30 test files that read `docs/STATE`, `docs/adr` or pyproject
+  (installer apart) 659 passed, 2 skipped (the loopback allowlist's two URL round-trips, pre-existing), 103 xfailed;
+  `tests/installer` 73 passed, 3 failed — `test_embedded_wheel_decodes_byte_exact_with_static_assets[ps1 / sh /
+  command]`, "embedded wheel version drifted" (the installers embed the 1.0.320 wheel): red by design until the lead
+  rebuilds the wheel and the nine installers from this tree. CI on 419c1e0 and on the close-out head, and the merge:
+  read them off the pull request.
+
+## 2026-12-18 — CI's test and floor jobs split into parallel shards (ADR-0576; latest ADR-0576) · v1.0.321 (no version change)
+
+- **Session A187 (builder, for the lead).** `test` ran ~3 h per Python and `floor` ~1.4 h in one runner (run
+  50371224397). `tools/ci_shard.py` deals the modules pytest collects into shards, balanced by the seconds each took on
+  CI (`tools/ci_shard_weights.tsv`), and `--check` proves every module lands in exactly one shard; `test-shard` (6 per
+  Python) and `floor-shard` (3) run them; `test (<python>)` combines the shards' coverage and holds the 70 / 85 gates;
+  `check` needs the verdicts and the shards. Proof: 13,921 tests collected whole and over the six shards, node ids
+  identical; a dropped and a doubled module red by name; combined coverage byte-identical to one run on a subset;
+  `tests/guards/test_ci_shard.py` (26 passed). Wall time on GitHub UNVERIFIED until the first run (estimate ~45 min).
+
+## 2026-12-19 — LODESTAR 2.6.0, build 1 of 3: the operator's quick fixes (ADR-0577; latest ADR-0577) · v1.0.322
+
+- **Session A187 (lead, Opus 5.5, plan mode first; the operator approved the plan 2026-12-18 ~23:40Z).** Fable was at
+  91 % of its week (operator), so build 1 ran on Opus throughout (ADR-0577 records the deviation from ADR-0564).
+- **Step 0:** CI split into shards (#761, ADR-0576), squash-merged `eefc4d65` after 25 / 25 checks green on a head up
+  to date with `main`: 42 min against ~3 h, 12,156 passed (12,130 + 26 new), skips 1,559 and xfails 103 identical,
+  coverage 96.58 % vs 96.56 %.
+- **QC-3 premises (pristine tree):** item 7's cause SURVIVED (the preview's year shading shows through the 7 % lane
+  tint at every 1 January); item 6 SURVIVED (03142025 → 2026-05-18, 6 requests); the 9-pt layout shift FELL (34
+  failures and a row of capacity vs 13 byte pins with the bottom strip 1 pt up); item 1 SURVIVED (15,153 lanes, 4,163
+  worst slips all repeated); item 5 SURVIVED (TP4 pair: 2026-01-30 drawn, 2026-05-29 the later); item 4 SURVIVED.
+- **Build:** builders A (items 1 + 13), B (item 3), C (items 4-7) in worktrees; merged onto
+  `claude/lodestar-2-6-build1-17976450749403`; the integrator re-pinned every byte pin once on the merged tree (class
+  diff: 2,963 export pairs, 0 unclassified); test build `LODESTAR-2.6.0-test1.zip` (sha256 `1a5cff30…f8547`) handed to
+  the operator; one Opus verifier: F1 PRODUCT (a typed year before 1000 committed) and F2 TEETH (no test saw the
+  marking) — both fixed red-first, re-verified; the browser job's 19 Pillow skips fixed with a std-lib PNG reader; the
+  visible-marking test wired into `print-marking` with poppler (floor 496). pyproject 1.0.322; wheel + nine installers
+  rebuilt (`tests/installer` 76 passed). The operator's test result, CI's final run and the merge: read off PR #762.
+
+## 2026-12-20 — Record: build 1 (PR #762) passed the operator's test and was merged (no ADR; latest ADR-0577)
+
+- **Session A188 (LODESTAR lead for build 2, Opus 5.5).** Recorded what the previous session could not: the operator's
+  PASS on `LODESTAR-2.6.0-test1.zip` (their word, 2026-12-20) and PR #762's squash-merge as `da131f94` (2026-12-20
+  01:46:46Z, head `5dabed1b`, read off the REST API). The PASS covers the pyz at `c04c3a4e`, before the F1 fix. Docs
+  only (HANDOFF "Open at this writing", this entry, one lessons entry); no code, no version change.
+
+## 2026-12-20 — LODESTAR 2.7.0, build 2 of 3: what pushed each slipped task, several schedules on one Timeline, added fields in Excel only, two date debts (ADR-0578; latest ADR-0578) · v1.0.323
+
+- **Leads A188 → A189 (Opus 5.5 high; Fable at 100 %, operator).** A188 planned (operator rulings: driving AND moved;
+  cap 6; debt A notice; pivot 1969–2068), ran the QC-3 premises (P13 and P-K fell), merged stage 1 (items 2 and 10, debts A
+  and B) and handed over test 1. Then its token guardian tripped mid-item-9.
+- **A189:**
+  - read CI;
+  - relaunched one item-9 builder from the WIP branch: 12 mutants red, the one-file negative check over 8 schedules,
+    `c3b6d23`;
+  - found A188's session still alive and pushing (it cancelled a CI run), and integrated its own builder's superset line
+    (`7c5dab4`);
+  - recorded the operator's test-1 PASS.
+- **One Opus verifier** on `2c8b219`: F1–F4 PRODUCT (item 2), F5 TEETH, F6–F9 TEXT. Three fix and re-verify rounds
+  under lead rulings (LEAD-A189-LOG.md), with a stopping rule set before round 3. Integrated `a7c585f`.
+- **Evidence:**
+  - the independent oracle agrees per task on 12 pairs (0 diffs);
+  - 62 of 68 mutants red by name (6 survivors classed in ADR-0578 §8);
+  - no PPTX/PDF pin moved for item 2;
+  - one-file Timeline byte-identical to `ffdc0a2`.
+- **Test 2:** `edec395` with only the VERSION line changed. The lead smoke-tested it on py3.10 and the GitHub hash
+  matches; the operator **PASSED** it and approved the item-2 rulings.
+- **Close-out:** ADR-0578 (with ADR-0577 §11's amendment), LODESTAR 2.7.0, pyproject 1.0.323, the README's 2.7 sections,
+  the wheel and nine installers rebuilt last.
+
+## 2026-12-20 (b) — SSI's all-predecessors export for UID 152 pins item 2's link slack and F1 (ADR-0579; latest ADR-0579) · v1.0.323 unchanged
+
+- **Lead A189, after LODESTAR 2.7.0 merged (`027bfdc4`).** The operator sent two SSI path exports for focus UID 152.
+  - The first duplicates the July golden. Item 2's driving test agrees on 75 of 75 links of its chain.
+  - The second (787 rows, Large_Test_File's own dates) is new. Identity: **780/782** with F1 and 779/782 without. The
+    leveled in-link 5271 → 5272 matches only with F1. The 2 left are SSI's own convention for a leveled task's own
+    slack, by exactly its delay.
+- **One Opus investigator root-caused the June export's 9 mismatches:**
+  - a mispaired fixture (a re-leveled 30-task chain; 782/782 with its own dates);
+  - SSI flooring sub-minute times (782/782 floored; a ceiling mutant fails), the likely cause of ADR-0554's residual;
+  - SSI's "ignore leveling delay" option.
+
+  The lead re-ran the red check and its mutant, and checked the 5317 example with the module. No verdict changes on any
+  tracked pair.
+- **Tests and fixtures only:** `ssi_uid152_allpreds/case.json` and `test_schedule_push_ssi152.py` (3 tests; 2 fail by
+  name with `_delay` mutated). ADR-0554 and ADR-0578 carry amendment blocks. No `src/` change.
+
+## 2026-12-21 — LODESTAR 2.8.0, build 3 of 3: tasks and milestones added by hand, swimlane colours, a title bar with menus (ADR-0580; latest ADR-0580) · v1.0.324
+
+- **Lead A190 (Opus 5.5 high; Fable at 100 %, operator).** Plan approved 2026-12-20; 7 of 11 QC-3 premises fell and 1 fell in part.
+  Builders A11 and A8 (items 11 and 8, record format 6), test 1 PASS, builders B1 and B2 (item 12), one integrator (8,006
+  export pairs identical to 2.7.0, 0 unclassified, 32 of 32 teeth), one Opus verifier (8 findings, all fixed; rulings R-A190-1..3), test 2
+  PASS, 11 of 11 lines. At 94 % weekly usage it stopped the re-verifier and handed over.
+- **Lead A191 (Opus 5.6 high), after the operator's early weekly reset.**
+  - Part A0: one Fable 5.2 re-verifier (effort high) on the frozen tree the operator passed (`88a683f7`).
+    All eight fixes hold; 8 new findings, 7 closed and 1 disclosed (VERIFY-A191-fable.json).
+  - The operator chose "Fix the bands first" and approved the picture: band 7 % to 16 %, name block 16 % to 28 %, page, PowerPoint and PDF. Proof: the
+    761-case population with the old tints put back is byte-identical (2,283 files). One Opus re-verifier: 6 findings, 5 fixed, 1 accepted.
+  - Test 3 (`f70ee61`): **PASS, 7 of 7 lines (2026-12-21).**
+  - The operator's band report diagnosed by pixels, 2.7.0 against test 2: full width and 7 % in both; fainter in test 2 in the three dark
+    views only (ADR-0580 §3).
+  - Finish variance's label corrected in the README, HANDOFF and ADR-0578 §12 (their ruling 16, deferred 2026-12-05).
+  - New operator requests recorded: one .exe that installs everything (Part F).
+- **Close-out:** ADR-0580, LODESTAR 2.8.0, pyproject 1.0.324, the README's 2.8 sections, USER-GUIDE (2.7 and 2.8), the wheel and nine
+  installers rebuilt last (`tests/installer` 76 passed).
+
+## 2026-12-22 — LODESTAR 2.8.1: White and Grey swimlane backgrounds, "Pushed by / Why" on the Compare slide, the marking always in view (ADR-0581; latest ADR-0581) · v1.0.325
+
+- **Lead A192 (Opus 5.6 high; Fable's week under 60 %, operator).** Read `main`'s own run for `932d0e8e` first: red on one job only, macOS, never given a machine (0 steps); one re-run,
+  the same. Plan mode; three Opus attackers; 9 of 11 premises fell. The operator chose from pictures: "Build with light grey".
+- **Builders** 1 (backgrounds, header, record format 7), 2 (Pushed by / Why) and 3 (the two panes), a fixer, all Opus high; 94 mutants of the first two red by name.
+- **The lead's byte check:** 5,075 files and layouts of 1,015 slides identical to 932d0e8e, options off; a planted tint seen in 27 of 27.
+- **Fable 5.2, four rounds:** 7, 5, 2 and 5 findings. LAW 1: the foot marking bar left a narrow and short window; messages and the open handling notice could cover a bar (2.8.0 too); no test held
+  the marking on an export that uses a new option, on its first slide or its later ones. All fixed or disclosed (rulings R-A192-11 to -15).
+- **Tests:** test 1 (`24f2a695`): a PASS that did not count (the zip was never on the operator's computer), then nine of ten and plainer panes asked for. Test 2 (`f18470c7`): **PASS, 5 of 5.**
+- **New requests recorded:** six for the One-Pager (`session23/PART-G-ONEPAGER-REQUESTS.md`); the order is the lead's: 2.9.0, 2.10.0, 2.11.0, then Marco, then the .exe.
+- **Close-out:** ADR-0581, LODESTAR 2.8.1, pyproject 1.0.325, README, USER-GUIDE, DESIGN-SYSTEM §7c, the wheel and nine installers rebuilt last.
+
+## 2026-12-24 — LODESTAR 2.9.0: swimlanes in finish order, a line between swimlanes, task splits drawn (ADR-0582; latest ADR-0582) · v1.0.326
+
+- **Lead A193 (Opus 5.6, extra high; 2026-12-22 to 24), the build.** `main`'s own run for `efa90cea`: one job red, macOS, never given a machine (0 steps); green on its one re-run. Plan mode; five readers (one lost to a restart), four
+  attackers; 12 premises fell. Pictures first; the operator: "1. yes...but for long lists I don't care if you put two per row. 2. yes 3. yes 4. no".
+- **Builders** 1 (order, sharing, the line), 2 (splits as data, record format 8) and 3 (the drawing), two fix rounds, all Opus. After each stage the lead's byte check: 5,075 files and layouts of 1,015 deck cases identical to
+  `efa90cea` with 2.8.1's rules put back.
+- **Two blind Opus rounds and a re-verify:** 7, 8 and 5 findings; four of them PRODUCT, all fixed (V1-1 by ruling R-A193-24, and V2-1 to V2-3).
+- **Test build 1** (the tree of `47828691`): **PASS, 10 of 10**, the version line seen in a screenshot.
+- **Lead A194 (Opus 5.6, extra high; 2026-12-24), the close-out.** Two Fable 5.2 verifiers on `85b32b5e`, sent to what the others had not checked: 73 mutants, no defect in the program or of LAW 1; two guards with holes and three smaller ones, closed by tests
+  and re-verified; README sentences corrected and four limits added.
+- **CI:** red by design on the installer lockstep test until the close-out; on `158f1101` ten more tests were red from a stale test cache (fixed in `30c31eb2`); on `85b32b5e` the macOS job was again never given a machine.
+- **Close-out:** ADR-0582, LODESTAR 2.9.0, pyproject 1.0.326, README, USER-GUIDE, DESIGN-SYSTEM §7c, the wheel and nine installers rebuilt last.
+
+## 2026-12-26 — LODESTAR 2.10.0: up to three timeline rows, calendar or fiscal years, the file's % complete in one look (ADR-0583; latest ADR-0583) · v1.0.327
+
+- **Lead A195 (2026-12-24 to 26), the build.** `main`'s own run for the 2.9.0 merge (`bee6f306`): green on the first attempt. Plan mode; six readers, four attackers; pictures first. The operator: fiscal years October to September only, a summary shows its
+  % complete too, and a way to hide it; then "Build B with the switch".
+- **Builders** 1 (the choice as data, record format 9), 2 (the rows and three painters), 3 (the box) and 4 (% complete and its switch), then three fixers. After each stage the lead's byte check: 1,174 cases, the slides and exports equal to 2.9.0 with no choice made (from stage 4 on with the numbers off).
+- **Four blind Opus verifiers:** two PRODUCT findings (verifier 2), fixed; no LAW 1 finding. Rulings R-A193-27 and R-A195-24 were withdrawn.
+- **Test build 1** (the tree of `2a3cea7`), driven 171 of 171 by script before hand-over. The operator: every line passed, one wish: % complete the same in every swimlane.
+- **Lead A196 (2026-12-26), the one look and the close-out.** The operator picked Look 1 of picture 7. Rulings R-A196-1 to 13: one colour for the finished part, each letter in the ink of its ground, the number as one tag, no layout change. CONTRACT ruling 22's tone rule ended.
+  A builder and four fixers, a second builder for verifier 4's leftovers, a prover with an instrument of its own (1,267 cases, nothing moved), and blind verifier 5 (nothing holds the merge; two small findings, mended).
+- **Test build 2:** the tree of `a437b5f`, five lines: **PASS, 5 of 5** ("steps 1 through 5 all PASS"). The PowerPoint the operator sent, restored in the finished 2.10.0 and exported again, is equal in all 23 parts but for the day.
+- **Fable 5.2, last:** two agents on 39642c9, both PASS: 26 real .mpp files, 24,374 dates and 1,849 percents, 0 wrong. Its LAW 2 finding ("11/6/25" could read "1/6/25" in the PowerPoint and the PDF) was mended and checked by Fable again on e477419: none lost. Its last remark ("Phase II" beside the white line) was mended too (1bbe1f9).
+- **CI:** red by design on the installer lockstep test until the close-out. On `39642c9` every other job was green, macOS too; on `3e8ff90` two browser tests did not know a new line of the page (named in `1c5c524`). On `ef49b96` the shards were green and the coverage report was red: a mutant compiled under a name that is no file (mended in the test).
+- **Close-out:** ADR-0583, LODESTAR 2.10.0, pyproject 1.0.327, README, USER-GUIDE, DESIGN-SYSTEM §7c, the wheel and nine installers rebuilt last.
+- **The release kit (A196, 2026-12-26).** The operator asked for the zip for another machine, the install instructions and the manual. New: `lodestar/INSTALL.md`, `lodestar/MANUAL.md` (11 pictures in `lodestar/manual/`), `tools/lodestar/build_kit.py` (the zip and both PDFs; neither is committed) and `tests/lodestar/test_lodestar_guides.py`. The program did not change.
+  Checked by running the released `LODESTAR.pyz` on Python 3.10, Linux and Chromium: the main steps of the guides. NOT run here: every Windows and macOS step, Edge, and PowerPoint; a few limits are taken from the README, not measured again.
+  Found on the way, in the README only: it puts the side panel at the left (the page has it at the right) and writes "Add task or milestone…" where the menu says "Add a task or milestone…".
+  Two checkers then went through the kit (one the install, one the manual); each fault was run again before it was mended in the guides or the builder, and one picture was added (12 now). What the program itself says wrongly is NOT mended, only told in the manual: the Timeline's note says that tasks outside the date window are left off "the PowerPoint … and the Excel export", but both files still hold them in the restore record, the Excel file on an open sheet.
+- **The merge:** #769 squash-merged as `0d1d7895`, its tree equal to the green head `2681ab0`; one CI job had lost its runner and passed on its one re-run. `main`'s own runs: 27 of 27 green.
+
+## 2026-12-27 — lead A197: LODESTAR 2.10.1, three untrue or useless sentences corrected (ADR-0584, PR #771) · v1.0.328
+
+- **`main` first:** its own run on d5f9e4a9 (#770, the release kit): 25 of 25 jobs green.
+- **The date window's note** said that the tasks outside the window are left off the PowerPoint and the Excel export. Opened and read: every exported file of both programs holds them, names and dates, Polaris²'s Word file too. It says so now, on both pages of both programs.
+- **The Restore box** promised the marking and the data date. An Unclassified file never lowers a CUI page (R-105); a list exported with no data date set comes back at the computer's date of the new day. The box says exactly that. The rules did not change.
+- **`LODESTAR.bat`** handed itself to the Microsoft Store's stand-in. It now asks `py -3`, then `python`, to end with code 10, and says what to do in three steps where neither can. CI's Windows job runs it on nine kinds of computer, its own real stand-in among them; the old file failed there first.
+- **The proof that no slide, date or number changed:** 1,267 cases against `main`; only the two sentences differ, and with the old words put back every cell is equal. 43 of 43 exported files equal byte for byte with the real version numbers.
+- **Close-out:** README, USER-GUIDE, INSTALL.md, MANUAL.md (chapters 7, 18, 19, 25), the archive, the wheel and nine installers, the release kit. Records: `session28/`.
+- **CI on `86dad015`:** shard 2 of 6 and floor shard 2 of 3 red, tests only: two re-pinned oracles that could not hold as written, and the fingerprint of the controls' text (the Restore box's words). The pinned PowerPoint, PDF, Excel, record and state fingerprints of the same eight schedules were equal. Mended in the tests, with no fingerprint typed anew.
+
+## 2026-12-27 (b) — POLARIS: the DCMA link checks, CPLI and BEI count as Acumen does; DCMA-12 cannot pass unmoved (ADR-0585; latest ADR-0585) · v1.0.329
+
+- **The ask:** "there's some DCMA metrics in the 14 point assessment that are not correct"; then "Count it the same way Acumen does."
+- **Measured:** 30 schedules with a whole-schedule Fuse ribbon among the operator's exports, every tile, activity by activity where a grid was exported. Wrong on `main`: Lags, SS/FF %, CPLI, BEI, the N/A of an un-baselined file, and DCMA-12.
+- **DCMA-12** reported PASS on ten files in which its 100-day delay had moved nothing, and FAIL on four in which it never reached a started activity.
+- **Red first:** 33 tests. **Mutants:** eight, all red by name in the end; the survivor (the "nothing moved" guard) showed that N/A was the wrong answer for a pinned finish.
+- **Then "figure out why Acumen disagrees with Polaris on those four files":** FX05 was a hole of ours (fixed); FX06 is Fuse's (the same network as FX04, two marks in one report); the two Jacked Up files are FAILs on purpose.
+- **"Try to break every one of the metrics":** a blind tester rebuilt the DCMA checks from the library's text and attacked them on 23,000 random schedules. Five defects, all at edges that no committed file reaches, one of them this session's own; fixed red first.
+- **Pure-logic mode:** over 34 files only DCMA-12 changed, on six.
+- **Previous merge:** #771 as `58cb2a6e`, tree equal to the green head `79e86797`; `main`'s run 52059387696 was still in progress at this writing.
+- **Not run here:** the whole test suite; CI runs it.
+
+## 2026-12-27 (c) — POLARIS: a restored duration reaches the solver (stress item S1, ADR-0586) · v1.0.330
+
+- **Asked:** S1 to S11 of the stress test, one pull request each, each re-proved by a failing test first, with a pass and a fail case and an independent tester. The stress README lay on #772's branch; at the operator's word this session squash-merged #772 as `f63fb178` (tree equal to its green head) and took it in.
+- **S1 re-proved:** three of four hand networks read 0 for +5 or +6 working days; 1,528 of 2,930 random "undo everything" checks were wrong. `path_counterfactual.py` had the same line, and the audit's A0923-CPM-010 was the started half.
+- **Plans that fell** (QC-3): giving the prior bookings back wholesale (charges leveling splits and crew swaps to the duration), the solver's override alone (moves a material booking whose window never changed), and FX03 / FX04 as judges (neither holds a changed duration).
+- **The tester, round one:** six defects, 39 of 62 mutants alive. Fixed red first. Its objection to a booking's leveling delay going back was put to MS Project's stored dates: 23 of 23 version pairs of UID 398 agree in direction with the delay, none without it. The row now says so.
+- **Round two:** the correction for pauses had turned one sign, and three more corners. Now every pause keeps its place by the work before it. 59 of 60 deliberate breaks are caught; the last changes nothing.
+- **Suites before round two's last corrections:** 2,185 (engine, AI, model, half of the web tests that read these modules) and 341 (the other half, two audit modules) green.
+
+## 2026-12-27 (d) — POLARIS: TCPI fails once more than the budget is spent (stress item S2, ADR-0587) · v1.0.331
+
+- **S2 re-proved:** five tests red on the tree before. One verdict moves on the operator's files.
+- **The tester:** the library text and the arithmetic hold; a "-0.0", a failing 0.6 without a sentence and five unnoticed breaks fixed.

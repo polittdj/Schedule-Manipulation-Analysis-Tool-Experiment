@@ -1,0 +1,70 @@
+export const meta = {
+  name: 'lodestar-c-wave2-g1',
+  description: 'LODESTAR 2.5 wave 2, group 1 (Opus agents): build D (server doors), A (actions), P1 (page hygiene) in separate worktrees; each then independently verified, then fixed where the verifier found a blocking defect or a gap',
+  phases: [
+    { title: 'Build', detail: 'one builder per sub-stage, in its own worktree', model: 'opus' },
+    { title: 'Verify', detail: 'one independent verifier per sub-stage (scratch copies, mutants)', model: 'opus' },
+    { title: 'Fix', detail: 'a fixer per sub-stage where the verifier found a blocking defect or a gap', model: 'opus' },
+  ],
+}
+
+const B = '/tmp/claude-0/s/422178489013/scratchpad/build'
+const REPO = '/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+const H = 'e5ebd71a'
+const INTRO = `You work on LODESTAR 2.5.0 (the standalone One-Pager program, lodestar/LODESTAR.pyz) in the repo ${REPO} (branch claude/nice-fermi-vwsjau, draft PR #738). The MAIN TREE is READ-ONLY to you; never git add / commit / push / stash / checkout / reset anywhere. The main tree's head, and the head your worktree was cut at, is ${H} (= 89e70076 + one lead test in tests/lodestar/test_lodestar_studio_schedule_controls.py + documents; where COMMON-S8.md says 89e70076, read ${H}). READ FIRST: ${B}/COMMON-S8.md (the common facts; its last bullets are the newest), then your brief, then ${B}/plan8/LEAD-RULINGS-8.md (the lead's rulings: they bind you). Keep your notes file current AS YOU GO; if it already exists a predecessor was stopped: read it, verify by running, continue. Your final message IS your return: raw facts in the shape your brief names, no pleasantries.`
+
+const SUBS = [
+  { id: 'D', line: "the server's doors: a GET from another origin, a JSON body that names a field twice, the Windows bind, the four routes in the no-store pins" },
+  { id: 'A', line: 'the actions: a replacing schedule keeps its fields (A1), 18 digits (A3), the change refused ON across two day lengths (A4 i), the toast says why (A5), "selected" (A9), the log names the kind (A10), "Schedule cleared"' },
+  { id: 'P1', line: "the page's hygiene (the browser opt-outs, five script-only controls marked, the DATA drawer with scripting off, \"Excel layout\", colour literals) and the studio's own V1 / V3 sentences" },
+]
+
+const VERDICT = {
+  type: 'object',
+  properties: {
+    verdict: { type: 'string', enum: ['PASS', 'PASS-WITH-ISSUES', 'FAIL'] },
+    defects: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          severity: { type: 'string', enum: ['blocking', 'gap', 'note'] },
+          claim: { type: 'string', description: 'what is wrong, in one or two sentences' },
+          evidence: { type: 'string', description: 'the exact command and the line it printed' },
+          fix: { type: 'string', description: 'the fix you propose' },
+        },
+        required: ['id', 'severity', 'claim', 'evidence', 'fix'],
+      },
+    },
+    executed: { type: 'string', description: 'what you ran and what held, compactly (ownership, red-then-green, mutants killed / survived, Law 1 sentinels, the gate lines)' },
+    not_reached: { type: 'string' },
+  },
+  required: ['verdict', 'defects', 'executed', 'not_reached'],
+}
+
+const results = await pipeline(
+  SUBS,
+  s => agent(
+    `${INTRO}\n\nYou are the BUILDER of sub-stage ${s.id} of the rest of stage C: ${s.line}.\nYOUR BRIEF: ${B}/plan8/briefs/${s.id}.md (it stands alone; it ends with the block common to every brief and with the lead's rulings).\nYOUR CHECKOUT: ${B}/wt/${s.id} — a git worktree detached at ${H}, already made. Edit ONLY there, ONLY the files your brief says you OWN. Every python / pytest / mypy command: cd ${B}/wt/${s.id} || exit 1; PYTHONPATH=$PWD/src python ...\nNOTES: ${B}/notes/${s.id}.md. SCRATCH: ${B}/scratch/${s.id}/.\nTwo other builders work beside you in their own worktrees (4 cores in all): ONE heavy process at a time, named test files only.\nBuild what the brief's IN list says and nothing from its OUT list. Red before green, by the named tests, each SEEN to fail first. RETURN as your brief says (under 300 words).`,
+    { label: `${s.id}-build`, phase: 'Build', model: 'opus', effort: 'high' }
+  ),
+  (built, s) => {
+    if (!built) return null
+    return agent(
+      `${INTRO}\n\nYou are the INDEPENDENT VERIFIER of sub-stage ${s.id} (${s.line}). You did not build it: try to REFUTE it.\nYOUR BRIEF: ${B}/briefs/Sub-verify.md, with <SUB> = ${s.id} and the pristine head = ${H}. The sub-stage's own brief: ${B}/plan8/briefs/${s.id}.md. The built side: the worktree ${B}/wt/${s.id} (READ-ONLY to you: work on scratch copies). Notes: ${B}/notes/${s.id}-verify.md. Scratch: ${B}/scratch/${s.id}-verify/.\n\nTHE BUILDER'S RETURN (TESTIMONY — re-run what matters):\n${built}\n\nReturn the structured verdict. Every defect carries the exact command and the line it printed; a defect with no executed evidence is dropped by the lead.`,
+      { label: `${s.id}-verify`, phase: 'Verify', model: 'opus', effort: 'high', schema: VERDICT }
+    ).then(verdict => ({ built, verdict }))
+  },
+  (r, s) => {
+    if (!r) return null
+    const todo = ((r.verdict && r.verdict.defects) || []).filter(d => d.severity === 'blocking' || d.severity === 'gap')
+    if (!todo.length) return { ...r, fix: null }
+    log(`${s.id}: ${todo.length} defect(s) to fix (${todo.map(d => d.id + ':' + d.severity).join(', ')})`)
+    return agent(
+      `${INTRO}\n\nYou are the FIXER of sub-stage ${s.id} (${s.line}).\nYOUR BRIEF: ${B}/briefs/Sub-fix.md, with <SUB> = ${s.id}. You work IN the worktree ${B}/wt/${s.id} (cut at ${H}; it holds the builder's uncommitted work), under the builder's brief ${B}/plan8/briefs/${s.id}.md. Notes: ${B}/notes/${s.id}-fix.md. Scratch: ${B}/scratch/${s.id}-fix/.\n\nTHE VERIFIER'S DEFECTS TO FIX (blocking and gap; its notes: ${B}/notes/${s.id}-verify.md):\n${todo.map(d => `- ${d.id} [${d.severity}] ${d.claim}\n  EVIDENCE: ${d.evidence}\n  PROPOSED FIX: ${d.fix}`).join('\n')}\n\nRETURN as the brief says (under 250 words).`,
+      { label: `${s.id}-fix`, phase: 'Fix', model: 'opus', effort: 'high' }
+    ).then(fix => ({ ...r, fix }))
+  }
+)
+return results.map((r, i) => ({ id: SUBS[i].id, ...(r || { built: null, verdict: null, fix: null }) }))

@@ -1422,6 +1422,20 @@ _TERMS: dict[str, dict[str, str]] = {
         "de": "Alle Verzweigungen löschen",
         "pt": "Limpar todas as ramificações",
     },
+    # — the print guard (R-69 / ADR-0566): the ONE sheet a browser that cannot mark every
+    # printed sheet prints instead of the page. Rendered server-side (chrome._print_guard_html)
+    # in the session's language; the product names stay as they are. —
+    "This browser cannot mark every printed sheet. Print this page from Microsoft Edge or "
+    "Google Chrome.": {
+        "es": "Este navegador no puede marcar cada hoja impresa. Imprima esta página desde "
+        "Microsoft Edge o Google Chrome.",
+        "fr": "Ce navigateur ne peut pas marquer chaque feuille imprimée. Imprimez cette page "
+        "depuis Microsoft Edge ou Google Chrome.",
+        "de": "Dieser Browser kann nicht jedes gedruckte Blatt kennzeichnen. Drucken Sie diese "
+        "Seite aus Microsoft Edge oder Google Chrome.",
+        "pt": "Este navegador não consegue marcar todas as folhas impressas. Imprima esta página "
+        "a partir do Microsoft Edge ou do Google Chrome.",
+    },
 }
 
 #: Per-language catalog: language code → {english source: translation}, derived from :data:`_TERMS`.
