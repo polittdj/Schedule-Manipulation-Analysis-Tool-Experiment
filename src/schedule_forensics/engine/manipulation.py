@@ -846,7 +846,8 @@ def _calendar_loosening(
     begin = current.project_start.date()
     if current.status_date is not None:
         begin = max(begin, current.status_date.date())
-    finish = max(begin, finish)
+    if finish < begin:  # nothing is still to be done, so there is no slip to absorb
+        return []
     start, end = _whole_weeks(begin, finish)
     # the balance at the end of each week: more time in the end, or for a month or longer on the
     # way there (a holiday moved behind the milestone it stood before is still one holiday)
