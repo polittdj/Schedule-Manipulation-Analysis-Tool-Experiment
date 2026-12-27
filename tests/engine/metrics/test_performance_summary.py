@@ -460,6 +460,9 @@ def test_the_data_date_is_a_time_and_not_a_day() -> None:
     morning = schedule.model_copy(update={"status_date": dt.datetime(2025, 1, 15, 8, 0)})
     assert workoff_burden(morning).months[0].f_past_due == 0
     assert activity_flow(morning).months[0].bei_finishes == 1.0
+    # done at 17:00 that day it is ahead of the clock on both sides of the index, not on one: 2.0
+    done = _mid_month(15, done=True).model_copy(update={"status_date": morning.status_date})
+    assert activity_flow(done).months[0].bei_finishes == 1.0
     assert workoff_burden(schedule).months[0].f_past_due == 1
     assert activity_flow(schedule).months[0].bei_finishes == 0.5
 
