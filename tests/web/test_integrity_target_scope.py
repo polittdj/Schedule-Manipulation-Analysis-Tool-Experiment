@@ -320,3 +320,40 @@ def test_a_crew_driven_or_started_cut_prints_the_days_it_hid(
     row = page.split("restore UID 1 duration (cut 6→12 wd)")[1].split("</tr>")[0]
     assert effect in row, row
     assert ("no effect" in row) is (effect == "no effect"), row
+
+
+def test_the_counterfactual_panel_says_what_was_already_worked() -> None:
+    """Dig was planned at 5 days, has worked 8 of 12, and is no longer critical: the panel reverts
+    "exactly those changes" only down to the 8 days, and says so (ADR-0586)."""
+
+    def version(name: str, status: dt.datetime, dig: Task, pour_days: int) -> Schedule:
+        return Schedule(
+            name="Job",
+            source_file=name,
+            project_start=START,
+            status_date=status,
+            tasks=(
+                dig,
+                Task(unique_id=2, name="Pour", duration_minutes=pour_days * 480),
+                Task(unique_id=3, name="Roof", duration_minutes=960),
+            ),
+            relationships=(_rel(1, 3), _rel(2, 3)),
+        )
+
+    planned = Task(unique_id=1, name="Dig", duration_minutes=5 * 480)
+    worked = planned.model_copy(
+        update={
+            "duration_minutes": 12 * 480,
+            "actual_start": START,
+            "stop": dt.datetime(2026, 1, 16, 17),
+            "resume": dt.datetime(2026, 1, 19, 8),
+            "remaining_duration_minutes": 4 * 480,
+            "percent_complete": 66.0,
+        }
+    )
+    c = TestClient(create_app(SessionState()), raise_server_exceptions=True)
+    st = c.app.state.session  # type: ignore[attr-defined]
+    st.schedules["A.mpp"] = version("A.mpp", dt.datetime(2026, 1, 8, 17), planned, 1)
+    st.schedules["B.mpp"] = version("B.mpp", dt.datetime(2026, 1, 16, 17), worked, 30)
+    panel = c.get("/integrity?a=0&b=1").text.split("panel counterfactual")[1].split("</div>")
+    assert "UID 1: 8 wd already worked are kept." in "".join(panel[:6])

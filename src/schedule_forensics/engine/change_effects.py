@@ -373,13 +373,9 @@ def compute_change_effects(
                 else ""
             )
             restore = restored_duration(prior_t, cur_t, current.resources_by_id)
-            # work that was performed is a record: the restore stops there, and the row says so
-            held = (
-                f"; {_wd_text(restore.held_at_minutes, per_day)} wd already worked are kept"
-                if restore.held_at_minutes is not None
-                else ""
-            )
-            label = f"restore UID {uid} duration ({verb} {cur_wd}→{prior_wd} wd{exact}{held})"
+            # performed work stays, and a leveling delay can go back with the duration: said here
+            note = f"; {said}" if (said := restore.note(per_day)) else ""
+            label = f"restore UID {uid} duration ({verb} {cur_wd}→{prior_wd} wd{exact}{note})"
             aggregate = _try_revert(
                 "duration_restored",
                 label,

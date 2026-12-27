@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from schedule_forensics.engine import change_effects
 from schedule_forensics.engine.change_effects import ChangeEffectsReport, compute_change_effects
 from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.engine.path_counterfactual import compute_path_counterfactual
@@ -365,6 +366,303 @@ def test_a_restored_crew_does_not_turn_another_crews_shift_into_a_split() -> Non
     prior, current = two_crews(8, 0), two_crews(12, 6)
     undone = _effects(prior, current).per_change[0].target_finish_delta_minutes
     assert undone == _hidden_minutes(prior, current) < 0
+
+
+def _undone(prior: Schedule, current: Schedule, target: int = 3) -> int:
+    return _effects(prior, current, target).per_change[0].target_finish_delta_minutes
+
+
+def test_the_aggregate_and_the_path_what_if_carry_a_changed_crews_duration() -> None:
+    """A changed crew's duration goes back through the solver's override and not through a task
+    field, so "all changes together" and the path what-if have to carry the override as well."""
+    link = Relationship(predecessor_id=4, successor_id=3)
+
+    def version(days: int, crew_id: int, *, linked: bool) -> Schedule:
+        base = _schedule(_a(days, crew=True, started=False, crew_id=crew_id), 2)
+        return base.model_copy(
+            update={
+                "tasks": (*base.tasks, Task(unique_id=4, name="D", duration_minutes=30 * DAY)),
+                "relationships": (*base.relationships, *((link,) if linked else ())),
+            }
+        )
+
+    current = version(6, 2, linked=False)
+    before, after = version(60, 1, linked=False), version(60, 1, linked=True)
+    alone = version(60, 2, linked=False)  # the oracle: the present crew, the old duration
+    want = _hidden_minutes(alone, current)
+    assert want > 10 * DAY
+    report = _effects(before, current)
+    assert report.per_change[0].target_finish_delta_minutes == want
+    assert report.aggregate_target_finish_delta_minutes == want
+    # with a removed link beside it, the aggregate is both: here the link's 30 days drive C
+    both = compute_change_effects(after, current, target_uid=3)
+    assert both is not None and {e.kind for e in both.per_change} == {
+        "duration_restored",
+        "logic_restored",
+    }
+    together = _hidden_minutes(version(60, 2, linked=True), current)
+    assert both.aggregate_target_finish_delta_minutes == together > want
+    what_if = compute_path_counterfactual(
+        before, current, compute_cpm(before), compute_cpm(current), target_uid=3
+    )
+    assert what_if is not None and what_if.target_delta_days == round(want / DAY)
+
+
+def test_a_change_past_the_cap_stays_out_of_the_aggregate(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(change_effects, "_MAX_CHANGE_EFFECTS", 0)
+    prior = _schedule(_a(60, crew=True, started=False), 2)
+    current = _schedule(_a(6, crew=True, started=False, crew_id=2), 2)
+    report = compute_change_effects(prior, current, target_uid=3)
+    assert report is not None and report.skipped_capped == 1
+    assert report.aggregate_target_finish_delta_minutes == 0
+
+
+ELAPSED_DAY = 1440
+
+
+@pytest.mark.parametrize("crew", [False, True])
+@pytest.mark.parametrize("started", [False, True])
+@pytest.mark.parametrize("was_elapsed", [False, True])
+def test_a_duration_changed_between_clocks_goes_back_on_its_own_clock(
+    was_elapsed: bool, started: bool, crew: bool
+) -> None:
+    """12 working days became 3 elapsed ones, or 12 elapsed days became 3 working ones; a third of
+    the activity was done in either."""
+
+    def version(days: int, elapsed: bool) -> Schedule:
+        minutes = days * (ELAPSED_DAY if elapsed else DAY)
+        task = _a(days, crew=crew, started=False)
+        fields: dict[str, object] = {"duration_minutes": minutes, "duration_is_elapsed": elapsed}
+        if started:
+            fields |= {
+                "actual_start": MON,
+                "stop": THU,
+                "resume": FRI,
+                "remaining_duration_minutes": minutes * 2 // 3,
+                "percent_complete": 33.0,
+            }
+        return _schedule(task.model_copy(update=fields), 2)
+
+    prior, current = version(12, was_elapsed), version(3, not was_elapsed)
+    assert _undone(prior, current) == _hidden_minutes(prior, current) != 0
+
+
+def test_a_milestone_that_was_an_activity_gets_its_days_back_on_its_new_crew() -> None:
+    prior = _schedule(_a(12, crew=False, started=False), 2)
+    booked = Assignment(resource_id=1, work_minutes=DAY)
+    now = Task(unique_id=1, name="A", duration_minutes=0, resource_assignments=(booked,))
+    same_length = _schedule(_a(12, crew=True, started=False), 2)
+    current = _schedule(now, 2)
+    assert _undone(prior, current) == _hidden_minutes(same_length, current) > 5 * DAY
+    # and from a duration on another clock, where a share of nothing cannot be taken
+    elapsed = Task(
+        unique_id=1, name="A", duration_minutes=12 * ELAPSED_DAY, duration_is_elapsed=True
+    )
+    prior = _schedule(elapsed, 2)
+    assert _undone(prior, current) == _hidden_minutes(prior, current) > 5 * DAY
+
+
+@pytest.mark.parametrize("crew", [False, True])
+def test_an_activity_reported_complete_without_a_finish_is_left_alone_too(crew: bool) -> None:
+    done = _a(6, crew=crew, started=False).model_copy(
+        update={"percent_complete": 100.0, "actual_start": MON}
+    )
+    for days in (12, 3):
+        prior = _schedule(_a(days, crew=False, started=False), 2)
+        assert _undone(prior, _schedule(done, 2), target=1) == 0
+
+
+@pytest.mark.parametrize("kept", ["stop", "resume"])
+def test_one_of_stop_and_resume_is_enough_to_place_the_work_that_is_left(kept: str) -> None:
+    def version(days: int) -> Schedule:
+        task = _a(days, crew=True, started=True)
+        return _schedule(task.model_copy(update={"stop": None, "resume": None, kept: FRI}), 2)
+
+    assert _undone(version(12), version(6)) == _hidden_minutes(version(12), version(6)) > 0
+    # planned at less than the four days done, it ends at that one recorded instant
+    three = _schedule(_a(3, crew=True, started=False), 2)
+    current = version(6)
+    ended = compute_cpm(current).timings[1].early_finish - 4 * DAY
+    assert _undone(three, current, target=1) == -ended
+
+
+def test_a_file_that_states_no_remaining_is_read_by_its_percentage() -> None:
+    """6 days, half done, no Stop and no remaining on record: the 3 days done stay."""
+    half = Task(
+        unique_id=1, name="A", duration_minutes=6 * DAY, actual_start=MON, percent_complete=50.0
+    )
+    prior = _schedule(Task(unique_id=1, name="A", duration_minutes=2 * DAY), 2)
+    row = _effects(prior, _schedule(half, 2), target=1).per_change[0]
+    assert row.target_finish_delta_minutes == -3 * DAY
+    assert "; 3 wd already worked are kept)" in row.label
+
+
+def test_a_restored_booking_delay_is_measured_and_said() -> None:
+    """Hard_File UID 398's shape: a second crew, on for part of the activity, used to start late.
+    By MS Project's own dates the earlier version ran longer although its duration is the smaller
+    number, so undoing the RAISE moves the finish out, and the row says why."""
+
+    def version(duration: int, delay: int) -> Schedule:
+        crews = (
+            Assignment(resource_id=1, work_minutes=2 * DAY),
+            Assignment(resource_id=2, work_minutes=2 * DAY, leveling_delay_minutes=delay),
+        )
+        task = Task(unique_id=1, name="A", duration_minutes=duration, resource_assignments=crews)
+        return _schedule(task, 1)
+
+    prior, current = version(3 * DAY, 3 * ELAPSED_DAY), version(4 * DAY, 0)
+    row = _effects(prior, current).per_change[0]
+    assert row.target_finish_delta_minutes == _hidden_minutes(prior, current) > 0
+    assert row.label.endswith("; with its crew's leveling delay as it was)")
+    # no delay changed: nothing to say
+    unchanged = _effects(version(3 * DAY, 0), current).per_change[0]
+    assert "leveling" not in unchanged.label
+
+
+def test_a_booking_the_prior_file_cannot_size_keeps_its_present_share() -> None:
+    """Another way of planning the activity, or the same crew booked twice: the earlier hours are
+    not this booking's, so the twelve days are the present crew's twelve days."""
+    current = _schedule(_a(6, crew=True, started=False), 2)
+    want = _hidden_minutes(_schedule(_a(12, crew=True, started=False), 2), current)
+    booking = Assignment(resource_id=1, work_minutes=2 * DAY)
+    for other in (
+        {"task_type": TaskType.FIXED_DURATION, "resource_assignments": (booking,)},
+        {"resource_assignments": (booking, booking)},
+    ):
+        prior = _schedule(_a(12, crew=False, started=False).model_copy(update=other), 2)
+        assert _undone(prior, current) == want > 0
+
+
+def test_a_resource_is_told_from_a_crew_by_the_current_versions_list() -> None:
+    crane = Assignment(resource_id=9, work_minutes=60, start=MON, finish=THU)
+    long_crane = crane.model_copy(update={"finish": dt.datetime(2026, 1, 23, 17, 0)})
+
+    def version(days: int, booking: Assignment) -> Schedule:
+        task = Task(
+            unique_id=1, name="A", duration_minutes=days * DAY, resource_assignments=(booking,)
+        )
+        return _schedule(task, 1)
+
+    prior, current = version(5, long_crane), version(3, crane)
+    want = _hidden_minutes(prior, current)
+    unlisted = prior.model_copy(update={"resources": ()})
+    assert _undone(prior, current) == _undone(unlisted, current) == want > 10 * DAY
+    rival = Task(unique_id=2, name="B", duration_minutes=6 * DAY)
+    unlisted, current = (
+        v.model_copy(update={"tasks": (v.tasks[0], rival, v.tasks[2])}) for v in (unlisted, current)
+    )
+    what_if = compute_path_counterfactual(
+        unlisted, current, compute_cpm(prior), compute_cpm(current), target_uid=3
+    )
+    assert what_if is not None and what_if.target_delta_days == round(
+        _hidden_minutes(prior, current) / DAY
+    )
+
+
+def test_a_pause_that_is_still_ahead_is_kept() -> None:
+    """The crew stops from the 17th to the 25th, after the restart: that pause is part of the plan
+    in both versions and stays in the restored one."""
+    pieces = (
+        WorkPiece(start=MON, finish=dt.datetime(2026, 1, 16, 17, 0), work_minutes=5 * DAY),
+        WorkPiece(
+            start=dt.datetime(2026, 1, 26, 8, 0),
+            finish=dt.datetime(2026, 1, 28, 17, 0),
+            work_minutes=3 * DAY,
+        ),
+    )
+
+    def version(days: int, *, paused: bool = True) -> Schedule:
+        task = _a(days, crew=True, started=True)
+        booking = task.resource_assignments[0]
+        if paused:
+            booking = booking.model_copy(update={"work_pieces": pieces})
+        return _schedule(task.model_copy(update={"resource_assignments": (booking,)}), 2)
+
+    prior, current = version(16), version(8)
+    paused = compute_cpm(prior).timings[1].early_finish
+    assert paused > compute_cpm(version(16, paused=False)).timings[1].early_finish
+    assert _undone(prior, current, target=1) == _hidden_minutes(prior, current, target=1) > 0
+
+
+@pytest.mark.parametrize("was_elapsed", [False, True])
+def test_a_new_crew_works_through_a_duration_that_was_on_another_clock(was_elapsed: bool) -> None:
+    def version(days: int, elapsed: bool, crew_id: int) -> Schedule:
+        minutes = days * (ELAPSED_DAY if elapsed else DAY)
+        booking = Assignment(resource_id=crew_id, work_minutes=minutes)
+        task = Task(
+            unique_id=1,
+            name="A",
+            duration_minutes=minutes,
+            duration_is_elapsed=elapsed,
+            resource_assignments=(booking,),
+        )
+        return _schedule(task, 2)
+
+    current = version(3, not was_elapsed, 2)
+    want = _hidden_minutes(version(20, was_elapsed, 2), current)
+    assert _undone(version(20, was_elapsed, 1), current) == want > 0
+
+
+def test_a_new_crew_with_nothing_left_keeps_its_share_of_the_restored_days() -> None:
+    """99 % complete, nothing left, on a crew that took over: the days cut are that crew's days."""
+
+    def version(days: int, crew_id: int) -> Schedule:
+        progress = {
+            "actual_start": MON,
+            "stop": THU,
+            "resume": THU,
+            "remaining_duration_minutes": 0,
+            "percent_complete": 99.0,
+        }
+        task = _a(days, crew=True, started=False, crew_id=crew_id)
+        return _schedule(task.model_copy(update=progress), 1)
+
+    uncut, current = version(16, 1), version(4, 1)
+    want = _hidden_minutes(uncut, current)
+    assert _undone(version(16, 2), current) == want > 5 * DAY
+
+
+def test_work_done_on_another_clock_is_held_by_its_share() -> None:
+    """6 elapsed days, 4 of them done, no Stop: planned at 2 working days. Elapsed and working days
+    cannot be compared, so the share done is: two thirds of the 2 days, and nothing is held back."""
+    current = _schedule(
+        Task(
+            unique_id=1,
+            name="A",
+            duration_minutes=6 * ELAPSED_DAY,
+            duration_is_elapsed=True,
+            actual_start=MON,
+            remaining_duration_minutes=2 * ELAPSED_DAY,
+            percent_complete=66.0,
+        ),
+        1,
+    )
+    prior = _schedule(Task(unique_id=1, name="A", duration_minutes=2 * DAY), 1)
+    row = _effects(prior, current, target=1).per_change[0]
+    assert row.target_finish_delta_minutes == _hidden_minutes(prior, current, target=1) < 0
+    assert "already worked" not in row.label
+
+
+def test_the_path_what_if_says_what_it_left_standing() -> None:
+    """8 days worked of an activity once planned at 5: raised to 12, then off the critical path."""
+    a = Task(
+        unique_id=1,
+        name="A",
+        duration_minutes=9 * DAY,
+        actual_start=MON,
+        stop=dt.datetime(2026, 1, 14, 17, 0),
+        resume=dt.datetime(2026, 1, 15, 8, 0),
+        remaining_duration_minutes=DAY,
+        percent_complete=88.0,
+    )
+    prior, current = _schedule(_a(5, crew=False, started=False), 2), _schedule(a, 20)
+    what_if = compute_path_counterfactual(
+        prior, current, compute_cpm(prior), compute_cpm(current), target_uid=3
+    )
+    assert what_if is not None
+    (reverted,) = what_if.reverted
+    assert reverted.note == "8 wd already worked are kept"
+    assert reverted.changes == (f"duration raised 9wd → restored 5wd ({reverted.note})",)
 
 
 @pytest.mark.parametrize("name", ["Hard_File", "Hard_File_updated"])

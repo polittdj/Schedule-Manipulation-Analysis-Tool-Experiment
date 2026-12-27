@@ -51,6 +51,8 @@ class RevertedActivity:
     name: str
     reason: str  # short code: duration_cut / logic_removed / constraint_removed / changed
     changes: tuple[str, ...]  # plain-English description of exactly what was reverted
+    #: what the revert left standing or took along (performed work, a leveling delay), or ""
+    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -140,21 +142,19 @@ def compute_path_counterfactual(
             continue
 
         changes: list[str] = []
+        note = ""
         update: dict[str, object] = {}
         reason = "changed"
         if dur_changed:
             restore = restored_duration(prior_t, cur_t, current.resources_by_id)  # ADR-0586
             update.update(restore.fields)
             overrides.update(restore.overrides)
+            note = restore.note(per_day)
             verb = "cut" if cur_t.duration_minutes < prior_t.duration_minutes else "raised"
             changes.append(
                 f"duration {verb} {_wd(cur_t.duration_minutes, per_day)} "
                 f"→ restored {_wd(prior_t.duration_minutes, per_day)}"
-                + (
-                    f" ({_wd(restore.held_at_minutes, per_day)} already worked are kept)"
-                    if restore.held_at_minutes is not None
-                    else ""
-                )
+                + (f" ({note})" if note else "")
             )
             if cur_t.duration_minutes < prior_t.duration_minutes:
                 reason = "duration_cut"
@@ -180,7 +180,7 @@ def compute_path_counterfactual(
         if update:
             task_updates[uid] = update
         revert_uids.add(uid)
-        reverted.append(RevertedActivity(uid, cur_t.name, reason, tuple(changes)))
+        reverted.append(RevertedActivity(uid, cur_t.name, reason, tuple(changes), note))
 
     if not reverted and not gained_float:
         return None  # nothing left the path among present, non-completed activities

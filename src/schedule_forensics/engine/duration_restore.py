@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 from schedule_forensics.model.assignment import Assignment, WorkPiece
 from schedule_forensics.model.resource import Resource, ResourceType
-from schedule_forensics.model.task import Task
+from schedule_forensics.model.task import Task, TaskType
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,20 @@ class DurationRestore:
     #: the prior duration goes back whole. Work that was done is a record, so the restore stops
     #: there, and the surfaces say so.
     held_at_minutes: int | None = None
+    #: ``held_at_minutes`` counts elapsed (round-the-clock) time
+    held_elapsed: bool = False
+    #: a booking's own leveling delay differs between the versions and went back with its size
+    leveling_delay_back: bool = False
+
+    def note(self, per_day: int) -> str:
+        """What the restore did besides putting the number back, or "" — for the reader of the
+        figure, which cannot be understood without it."""
+        if self.held_at_minutes is not None:
+            days = f"{round(self.held_at_minutes / (1440 if self.held_elapsed else per_day), 2):g}"
+            return f"{days} {'elapsed days' if self.held_elapsed else 'wd'} already worked are kept"
+        if self.leveling_delay_back:
+            return "with its crew's leveling delay as it was"
+        return ""
 
 
 #: what sizes a MATERIAL / COST booking's leg: its recorded window (ADR-0487)
@@ -77,6 +91,16 @@ def _bookings_as_they_were(
     return tuple(out)
 
 
+def _spanning(bookings: tuple[Assignment, ...], minutes: int) -> tuple[Assignment, ...]:
+    """The bookings with every crew working through all of ``minutes``: what is left to say of a
+    crew the prior version did not book, where the present duration gives no share to keep (it is
+    zero, or counted on another clock)."""
+    return tuple(
+        a.model_copy(update={"units": a.work_minutes / minutes}) if a.work_minutes else a
+        for a in bookings
+    )
+
+
 def _splits_behind_closed(
     bookings: tuple[Assignment, ...], restart: dt.datetime
 ) -> tuple[Assignment, ...]:
@@ -102,8 +126,7 @@ def restored_duration(
     ``resources`` is the CURRENT version's (``Schedule.resources_by_id``)."""
     was, now = prior.duration_minutes, current.duration_minutes
     if current.is_complete:
-        # finished work is placed by its record (ADR-0476); nothing here may un-complete it
-        return DurationRestore({"duration_minutes": was})
+        return DurationRestore()  # finished work is a record: undoing a plan does not reopen it
     left = current.remaining_duration_minutes
     restart = None if current.actual_start is None else current.resume or current.stop
     done = 0
@@ -118,30 +141,40 @@ def restored_duration(
     if prior.duration_is_elapsed != current.duration_is_elapsed:
         unit["duration_is_elapsed"] = prior.duration_is_elapsed
         done = round(was * done / now) if now else 0  # two clocks: hold the SHARE that was done
-    held = done if done > was else None
+
+    held = done if done > was else None  # never across two clocks: a share is at most the whole
+
+    def _made(
+        fields: dict[str, object] | None = None, overrides: dict[int, int] | None = None
+    ) -> DurationRestore:
+        return DurationRestore(
+            fields or {}, overrides or {}, held, prior.duration_is_elapsed and held is not None
+        )
+
     if restart is not None and left and done >= was:
         # nothing is left to do: the activity ends where its performed work ended, by its record
         ended = {"percent_complete": 100.0, "actual_finish": current.stop or current.resume}
-        return DurationRestore({**ended, "remaining_duration_minutes": 0}, held_at_minutes=held)
+        return _made({**ended, "remaining_duration_minutes": 0})
     if held is not None:
         if restart is not None:
-            return DurationRestore(held_at_minutes=held)  # all of the raise was worked
-        if unit:
-            return DurationRestore({"duration_minutes": held, **unit}, held_at_minutes=held)
+            return _made()  # all of the raise was worked
         # no Stop on record: the length of the performed work, on the present crew
-        return DurationRestore(overrides={current.unique_id: held}, held_at_minutes=held)
+        return _made(None, {current.unique_id: held})
 
-    bookings = _bookings_as_they_were(prior, current, resources)
     whole: dict[str, object] = {"duration_minutes": was, **unit}
-    if bookings is not None:
-        whole["resource_assignments"] = bookings
+    crew = current.resource_assignments
+    sized = _bookings_as_they_were(prior, current, resources)
+    if sized is not None:
+        crew = whole["resource_assignments"] = sized
+    elif crew and was and (unit or now == 0):
+        crew = whole["resource_assignments"] = _spanning(crew, was)
     if restart is not None and was > 0:
-        crew = _splits_behind_closed(bookings or current.resource_assignments, restart)
+        crew = _splits_behind_closed(crew, restart)
         if left:
             # Resume + remaining places the finish. Without the prior sizes the stored duration
             # stays: each booking's present share of the activity is read from it.
-            fields = whole if bookings is not None or unit else {}
-            return DurationRestore(
+            fields = whole if sized is not None or unit else {}
+            return _made(
                 {
                     **fields,
                     "resource_assignments": crew,
@@ -154,9 +187,9 @@ def restored_duration(
         # The percentage is what was done of the restored duration; where the file leaves the
         # remaining out, the solver reads the present percentage as the share that was done.
         share = 100.0 if current.remaining_duration_minutes == 0 else current.percent_complete
-        if bookings is None:
+        if sized is None and not unit:
             crew = tuple(a.model_copy(update={"units": a.units * now / was}) for a in crew)
-        return DurationRestore(
+        return _made(
             {
                 **whole,
                 "resource_assignments": crew,
@@ -164,6 +197,11 @@ def restored_duration(
                 "percent_complete": share * done / was,
             }
         )
-    if bookings is not None or unit or now == 0 or not current.resource_assignments:
-        return DurationRestore(whole)
-    return DurationRestore(overrides={current.unique_id: was})
+    if sized is None and crew and not unit and now:
+        return _made(None, {current.unique_id: was})
+    delays = [
+        tuple(a.leveling_delay_minutes for a in bookings)
+        for bookings in (sized or (), current.resource_assignments)
+    ]
+    levels = current.task_type is TaskType.FIXED_UNITS and sized is not None
+    return DurationRestore(whole, leveling_delay_back=levels and delays[0] != delays[1])
