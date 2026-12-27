@@ -13,6 +13,7 @@ are their own data drawer).
 
 from __future__ import annotations
 
+import gzip
 import io
 import re
 import zipfile
@@ -266,3 +267,32 @@ def test_evm_page_discloses_the_activities_whose_recorded_work_disagrees_with_th
         },
     )
     assert "data-sf-progress-disagreement" not in other.get("/evm").text
+
+
+# ── ADR-0587 (S2): TCPI cannot pass on a budget that is already overspent ─────────────────
+
+
+@pytest.mark.parametrize(
+    ("golden", "value", "verdict", "says_so"),
+    [
+        # earned 114,575 of 133,400 and spent 148,972.60: 15,572.60 over, with work to do
+        ("ssi_hardfile_24h_uid155/Hard_File_updated4_24h", "-1.21", "FAIL", True),
+        # spent 66,244.61 of the same budget: over its plan, not out of money
+        ("fuse_hardfile/Hard_File_updated3", "1.19", "FAIL", False),
+        # nothing spent, nothing earned
+        ("fuse_hardfile/Hard_File", "1.0", "PASS", False),
+    ],
+)
+def test_an_overspent_budget_fails_tcpi_and_says_why(
+    golden: str, value: str, verdict: str, says_so: bool
+) -> None:
+    raw = gzip.decompress((GOLDEN.parent / f"{golden}.mspdi.xml.gz").read_bytes())
+    c = TestClient(create_app(SessionState()))
+    c.post("/upload", files={"files": ("f.xml", raw, "application/xml")}, follow_redirects=False)
+    page = c.get("/evm").text
+    row = next(r for r in page.split("<tr")[1:] if ">TCPI<" in r)
+    cells = re.sub(r"<[^>]+>", " ", row.split("</tr>")[0])
+    assert value in cells and verdict in cells, cells
+    assert ("PASS" in cells) is (verdict == "PASS"), cells
+    assert ("data-sf-budget-spent" in page) is says_so
+    assert ("already more than the whole budget" in page) is says_so

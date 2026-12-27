@@ -419,6 +419,58 @@ def test_tcpi_passes_low_and_fails_high_as_its_published_definition_states() -> 
     assert comfortable.status is CheckStatus.PASS
 
 
+@pytest.mark.parametrize(
+    ("percent", "actual", "value", "status"),
+    [
+        (50.0, 40.0, 0.83, CheckStatus.PASS),  # 50 to do, 60 left to spend
+        (50.0, 60.0, 1.25, CheckStatus.FAIL),  # 50 to do, 40 left
+        (50.0, 100.01, -5000.0, CheckStatus.FAIL),  # a cent over the budget
+        (50.0, 150.0, -1.0, CheckStatus.FAIL),  # 50 to do, 50 already overspent
+        (100.0, 150.0, 0.0, CheckStatus.FAIL),  # finished, over budget
+        (100.0, 90.0, 0.0, CheckStatus.PASS),  # finished, under budget
+        (
+            50.0,
+            100.0,
+            0.0,
+            CheckStatus.NOT_APPLICABLE,
+        ),  # the budget to the cent: nothing to divide by
+    ],
+)
+def test_tcpi_never_passes_once_the_budget_is_overspent(
+    percent: float, actual: float, value: float, status: CheckStatus
+) -> None:
+    """ADR-0587 (stress item S2). Past the budget the divisor BAC - ACWP is negative and so is the
+    index, and "<= 1.0" is true of every negative number: a job 50 over a budget of 100 with half
+    its work to do read TCPI -1.0 PASS. The figure is the library's and stays; the verdict fails."""
+    job = Task(
+        unique_id=1,
+        name="job",
+        duration_minutes=DAY,
+        percent_complete=percent,
+        budgeted_cost=100.0,
+        actual_cost=actual,
+    )
+    tcpi = compute_evm_indices(_sched([job]))["tcpi"]
+    assert (tcpi.value, tcpi.status) == (value, status)
+    assert not str(tcpi.value).startswith("-0")
+
+
+def test_tcpi_reads_a_budget_spent_in_decimals_as_spent_not_as_overspent() -> None:
+    """0.1 + 0.2 is a hair above 0.3 in binary; the job is on its budget, not over it."""
+    jobs = [
+        Task(
+            unique_id=uid,
+            name=f"T{uid}",
+            duration_minutes=DAY,
+            percent_complete=50.0,
+            budgeted_cost=budget,
+            actual_cost=actual,
+        )
+        for uid, budget, actual in ((1, 0.3, 0.1), (2, 0.0, 0.2))
+    ]
+    assert compute_evm_indices(_sched(jobs))["tcpi"].status is CheckStatus.NOT_APPLICABLE
+
+
 def test_spi_and_cpi_keep_the_higher_is_better_direction() -> None:
     """The other half of MF-01: fixing TCPI must not flip its neighbours through the shared
     `_index` helper — SPI and CPI really are 'higher is better' and stay GE 1.0."""

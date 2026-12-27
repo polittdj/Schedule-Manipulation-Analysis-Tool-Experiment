@@ -59,9 +59,11 @@ def _threshold_legend() -> str:
         "<p><b>Informational counts</b> (Forecast to be Finished/Started, Not Started, Not "
         "Completed) carry <b>no pass/fail</b> &mdash; they are denominators / status counts, not "
         "quality gates, so they read <b>N&#47;A</b> by design.</p>"
-        "<p><b>Cost indices</b> (SPI, CPI, TCPI) read <b>N&#47;A</b> only when the schedule is not "
-        "cost-loaded &mdash; a <i>data limitation of the file</i>, not a missing threshold. On a "
-        "cost-loaded schedule they score against 1.0. A fabricated number is never shown in place "
+        "<p><b>Cost indices</b> (SPI, CPI, TCPI) read <b>N&#47;A</b> when the schedule is not "
+        "cost-loaded, or when the index would divide by zero (nothing planned yet for SPI, nothing "
+        "spent yet for CPI, exactly the budget spent for TCPI) &mdash; a <i>data limitation of the "
+        "file</i>, not a missing threshold. Otherwise they score against 1.0, and TCPI reads "
+        "<b>FAIL</b> once more than the budget is spent. A fabricated number is never shown in place "
         "of a genuinely undefined one.</p>"
         "<p class=muted>Every threshold and its derivation is in the "
         '<a href="/help">Metric Dictionary</a>; hover any measure name for its own tooltip.</p>'
@@ -94,7 +96,8 @@ should have finished (started) by now, how many actually did, on time. <b>Baseli
 <details class=explainer><summary><b>Cost-based EVM</b> (needs a cost-loaded schedule)</summary>
 <p><b>SPI</b> = BCWP &divide; BCWS (value earned vs planned). <b>CPI</b> = BCWP &divide; ACWP (value earned
 per dollar spent). <b>TCPI</b> = (BAC &minus; BCWP) &divide; (BAC &minus; ACWP) &mdash; the cost efficiency
-the remaining work must hit to land on budget. These read <b>N/A</b> until the schedule carries task
+the remaining work must hit to land on budget; it turns negative, and fails, once more than the
+budget is spent. These read <b>N/A</b> until the schedule carries task
 budgets and actual costs; the tool never fabricates a cost figure (Law&nbsp;2).</p></details>
 <details class=explainer><summary><b>How EVM relates to a JCL</b></summary>
 <p>A <b>JCL</b> (Joint Confidence Level) is a Monte-Carlo over a <b>cost-loaded, risk-loaded</b> schedule
@@ -185,6 +188,27 @@ def _actuals_missing_note(cost_idx: dict[str, MetricResult]) -> str:
         f"blank actual as 0); earned value with nothing recorded against it: UID {_e(uids)}{_e(more)}."
         "</p>"
     )
+
+
+def _budget_spent_note(cost_idx: dict[str, MetricResult], *, cost_loaded: bool) -> str:
+    """Say in words what a TCPI with no budget left behind it means (ADR-0587): below zero more
+    than the budget is spent, and N/A on a cost-loaded file means exactly the budget is. Neither
+    can be read off the figure. Empty while there is budget left."""
+    tcpi = cost_idx.get("tcpi")
+    if tcpi is None or not cost_loaded:
+        return ""
+    if tcpi.status is CheckStatus.NOT_APPLICABLE:
+        said = "The recorded actual cost <b>equals the whole budget</b>, so TCPI has nothing to divide by"
+    elif tcpi.status is CheckStatus.FAIL and tcpi.value <= 0:
+        said = (
+            "The recorded actual cost is <b>already more than the whole budget</b>, so TCPI fails: "
+            "no efficiency on the work that is left can bring the total back to the budget. The "
+            "figure is the reference library&rsquo;s own; at or below zero it is not a low, "
+            "comfortable target"
+        )
+    else:
+        return ""
+    return f'<p class="muted" data-sf-budget-spent>{said}.</p>'
 
 
 def _progress_disagreement_note(cost_idx: dict[str, MetricResult]) -> str:
@@ -422,7 +446,7 @@ baseline-anchored Current Execution Index (finish / start).</p>
 <p class=muted>Cost-based EVM indices &mdash; applicable only when the schedule carries task budgets
 and actual costs.</p>
 {cost_note}
-{_metric_scorecard_table(cost_idx)}{_actuals_missing_note(cost_idx)}{_progress_disagreement_note(cost_idx)}</div>
+{_metric_scorecard_table(cost_idx)}{_budget_spent_note(cost_idx, cost_loaded=cost_loaded)}{_actuals_missing_note(cost_idx)}{_progress_disagreement_note(cost_idx)}</div>
 <div class=panel{_analysis_export_attr(key)}>{comp_head}
 {take(comp_take)}
 <p class=muted>How the executed work lines up with the baseline dates (BFC / BSC and the on-time
