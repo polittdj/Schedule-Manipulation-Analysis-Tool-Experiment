@@ -63,7 +63,7 @@ _SIGNAL_LABELS: dict[str, str] = {
     "MANIP_DATE_LIMIT_LOOSENED": "deadline or hard constraint loosened",
     "MANIP_PROGRESS_ROLLED_BACK": "reported progress rolled back",
     "MANIP_CALENDAR_LOOSENED": "calendar loosened",
-    "MANIP_TASK_CALENDAR_LOOSENED": "activity moved to a calendar with more working time",
+    "MANIP_TASK_CALENDAR_LOOSENED": "more working time on an activity's own calendar",
     "MANIP_LEVELING_REDUCED": "leveling delay reduced",
     "MANIP_BUDGET_CHANGE": "budget changed",
     "MANIP_BASELINE_CHANGE": "baseline date changed",

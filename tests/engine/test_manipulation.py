@@ -52,8 +52,9 @@ def test_golden_p2_to_p5_surfaces_only_the_real_tamper_signals(
     #   4. MANIP_WORK_CHANGE (ADR-0176) — 8 still-incomplete activities had planned work raised
     #      (e.g. UID 34 'Excavate elevator pit' 960→7200 min; raw-verified).
     #   5. MANIP_RESOURCE_CHANGE (ADR-0176) — 11 bookings re-booked effort (membership unchanged).
-    #   6. MANIP_LEVELING_REDUCED (ADR-0595) — five incomplete activities have a smaller
-    #      <LevelingDelay> in P5 (UID 34 14 → 0 elapsed days, 124 35 → 21; read from the raw MSPDI).
+    #   6. MANIP_LEVELING_REDUCED (ADR-0595) — four activities that have not started have a smaller
+    #      <LevelingDelay> in P5 (124: 35 → 21 elapsed days; read from the raw MSPDI). UID 34 went
+    #      from 14 to 0 and is not one of them: it is under way in P5, where no delay holds it.
     # Baselines unchanged, no deleted tasks, no edited actuals, no shortened durations, calendar
     # unchanged, no cost data in the goldens — so nothing else fires.
     findings = detect_manipulation(golden_project5, golden_project2)
@@ -67,8 +68,8 @@ def test_golden_p2_to_p5_surfaces_only_the_real_tamper_signals(
         "MANIP_LEVELING_REDUCED",
     }
     leveling = by_id["MANIP_LEVELING_REDUCED"]
-    assert [c.unique_id for c in leveling.citations] == [34, 41, 75, 76, 124]
-    assert leveling.severity is Severity.LOW and "14 → 0 elapsed days" in leveling.detail
+    assert [c.unique_id for c in leveling.citations] == [41, 75, 76, 124]
+    assert leveling.severity is Severity.LOW and "35 → 21 elapsed days" in leveling.detail
     constraint = by_id["MANIP_CONSTRAINT_ADDED"]
     assert [c.unique_id for c in constraint.citations] == [131]
     assert "3 logic links added" in by_id["MANIP_ADDED_LOGIC"].title
@@ -461,10 +462,10 @@ def _dig_pour_roof(*children: int, linked: bool = True) -> Schedule:
 @pytest.mark.parametrize(
     ("children", "severity", "says"),
     [
-        ((4, 6), Severity.LOW, "took 10 wd → its 2 child activities take 10 wd"),
-        ((4, 9), Severity.LOW, "take 13 wd"),
+        ((4, 6), Severity.LOW, "took 10 wd → its 2 child activities hold 10 wd"),
+        ((4, 9), Severity.LOW, "hold 13 wd"),
         # the trap: a critical ten-day activity whose work is one day now
-        ((1,), Severity.HIGH, "took 10 wd → its 1 child activity takes 1 wd"),
+        ((1,), Severity.HIGH, "took 10 wd → its 1 child activity holds 1 wd"),
     ],
 )
 def test_an_activity_turned_into_a_summary_is_not_a_deletion(
@@ -503,8 +504,130 @@ def test_a_deleted_activity_and_a_deleted_link_beside_a_breakdown_are_still_told
 def test_a_summary_turned_back_into_an_activity_added_nothing_but_lost_its_children() -> None:
     diff = diff_versions(_dig_pour_roof(4, 6), _dig_pour_roof())
     assert diff.added_tasks == () and diff.added_links == () and diff.became_summary == ()
-    assert diff.deleted_tasks == (20, 21)
-    assert diff_versions(_dig_pour_roof(), _dig_pour_roof(4, 6)).became_summary == (2,)
+    assert diff.deleted_tasks == (20, 21) and diff.became_activity == (2,)
+    ahead = diff_versions(_dig_pour_roof(), _dig_pour_roof(4, 6))
+    assert ahead.became_summary == (2,) and ahead.became_activity == ()
+
+
+def _with(schedule: Schedule, **by_uid: dict[str, Any]) -> Schedule:
+    """``schedule`` with fields of single rows changed: ``_with(s, u20={"is_active": False})``."""
+    return schedule.model_copy(
+        update={
+            "tasks": tuple(
+                t.model_copy(update=by_uid.get(f"u{t.unique_id}", {})) for t in schedule.tasks
+            )
+        }
+    )
+
+
+def _broken_down(prior: Schedule, current: Schedule) -> Finding:
+    found = {f.metric_id: f for f in detect_manipulation(current, prior)}
+    return found["MANIP_BROKEN_DOWN"]
+
+
+_DONE = {"percent_complete": 100.0, "actual_start": MON, "actual_finish": MON}
+
+
+def _outlined(schedule: Schedule, wbs: str | None) -> Schedule:
+    """As MS Project writes it: outline numbers, and a WBS column that says nothing or its own."""
+    return schedule.model_copy(
+        update={
+            "tasks": tuple(
+                t.model_copy(
+                    update={"outline_number": t.wbs, "wbs": wbs and f"{wbs}-{t.unique_id}"}
+                )
+                for t in schedule.tasks
+            )
+        }
+    )
+
+
+@pytest.mark.parametrize("wbs", [None, "CIV"])
+def test_the_outline_says_who_is_under_a_summary_not_the_wbs_column(wbs: str | None) -> None:
+    """A real summary with 21 children read "its 0 child activities take 0 wd", HIGH."""
+    prior = _outlined(_dig_pour_roof(), wbs)
+    same = _broken_down(prior, _outlined(_dig_pour_roof(4, 6), wbs))
+    assert same.severity is Severity.LOW and "its 2 child activities hold 10 wd" in same.detail
+    less = _broken_down(prior, _outlined(_dig_pour_roof(4, 1), wbs))
+    assert less.severity is Severity.HIGH and "its 2 child activities hold 5 wd" in less.detail
+
+
+def test_children_the_file_does_not_tell_are_not_called_zero_days() -> None:
+    current = _with(_dig_pour_roof(4, 1), u2={"wbs": None})
+    finding = _broken_down(_dig_pour_roof(), current)
+    assert finding.severity is Severity.LOW
+    assert "the file does not tell which activities are under it" in finding.detail
+    assert "less working time" not in finding.detail
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "severity"),
+    [
+        ({"u2": _DONE}, {"u20": _DONE, "u21": _DONE}, Severity.LOW),  # it was finished
+        ({}, {"u20": _DONE, "u21": _DONE}, Severity.LOW),  # it finished early in between
+        ({}, {"u20": _DONE}, Severity.MEDIUM),  # one child is what it took, the other a plan
+        ({"u2": {"is_active": False}}, {}, Severity.MEDIUM),
+        ({}, {}, Severity.HIGH),
+    ],
+)
+def test_time_that_was_worked_is_not_time_taken_out(
+    before: dict[str, Any], after: dict[str, Any], severity: Severity
+) -> None:
+    prior, current = _with(_dig_pour_roof(), **before), _with(_dig_pour_roof(4, 3), **after)
+    if before.get("u2") == {"is_active": False}:
+        severity = Severity.LOW  # an inactive activity held no planned time
+    assert _broken_down(prior, current).severity is severity
+
+
+def test_a_gap_between_the_children_hides_no_cut() -> None:
+    """Four and one days with a week between them span ten days and hold five."""
+    current = _dig_pour_roof(4, 1)
+    links = tuple(
+        r.model_copy(update={"lag_minutes": 5 * DAY}) if r.successor_id == 21 else r
+        for r in current.relationships
+    )
+    current = current.model_copy(update={"relationships": links})
+    finding = _broken_down(_dig_pour_roof(), current)
+    assert finding.severity is Severity.HIGH and "hold 5 wd" in finding.detail
+
+
+def test_children_side_by_side_are_told_as_that_and_not_as_less_work() -> None:
+    current = _dig_pour_roof(6, 6)
+    side_by_side = current.model_copy(
+        update={"relationships": tuple(r for r in current.relationships if r.successor_id != 21)}
+    )
+    finding = _broken_down(_dig_pour_roof(), side_by_side)
+    assert finding.severity is Severity.MEDIUM
+    assert "hold 12 wd, side by side in 6 wd" in finding.detail
+    assert "less working time" not in finding.detail
+    in_a_row = _broken_down(_dig_pour_roof(), current)
+    assert in_a_row.severity is Severity.LOW and "side by side" not in in_a_row.detail
+
+
+def test_an_inactive_child_holds_no_time_and_is_named() -> None:
+    finding = _broken_down(_dig_pour_roof(), _with(_dig_pour_roof(4, 6), u21={"is_active": False}))
+    assert finding.severity is Severity.HIGH
+    assert "its 2 child activities hold 4 wd (1 inactive)" in finding.detail
+
+
+def test_an_elapsed_activity_is_compared_by_the_working_time_it_occupies() -> None:
+    """14 elapsed days are 42 working days' minutes and ten working days."""
+    elapsed = {"duration_minutes": 14 * 1440, "duration_is_elapsed": True}
+    prior = _with(_dig_pour_roof(), u2=elapsed)
+    same, less = (_broken_down(prior, _dig_pour_roof(4, n)) for n in (6, 5))
+    assert "took 10 wd" in same.detail and same.severity is Severity.LOW
+    assert "less working time" in less.detail and less.severity is not Severity.LOW
+
+
+def test_a_child_on_hours_of_its_own_is_not_measured_on_the_projects_axis() -> None:
+    """A night crew's day is no time at all on the day shift's axis: only the durations count."""
+    nights = Calendar(
+        uid=7, name="Nights", working_minutes_per_day=DAY, day_segments=((0, 240), (1200, 1440))
+    )
+    current = _with(_dig_pour_roof(4, 6), u20={"calendar_uid": 7})
+    current = current.model_copy(update={"calendars": (current.calendar, nights)})
+    finding = _broken_down(_dig_pour_roof(), current)
+    assert finding.severity is Severity.LOW and "side by side" not in finding.detail
 
 
 # ── ADR-0593 (S8): dates taken off, progress taken back, days hidden in another clock ─────
@@ -528,6 +651,8 @@ def _hard(kind: ConstraintType, day: int) -> dict[str, Any]:
 
 
 _FNLT, _MFO, _SNET = ConstraintType.FNLT, ConstraintType.MFO, ConstraintType.SNET
+_SNLT, _MSO = ConstraintType.SNLT, ConstraintType.MSO
+_BEGUN = {"percent_complete": 10.0, "actual_start": MON}
 _ON_THE_15TH, _ON_THE_31ST = ({"deadline": dt.datetime(2025, 1, d, 17, 0)} for d in (15, 31))
 
 
@@ -541,6 +666,15 @@ _ON_THE_15TH, _ON_THE_31ST = ({"deadline": dt.datetime(2025, 1, d, 17, 0)} for d
         (_hard(_FNLT, 15), {}, Severity.HIGH, "FNLT constraint 2025-01-15 removed, now reached"),
         (_hard(_FNLT, 15), _hard(_FNLT, 31), Severity.HIGH, "FNLT constraint 2025-01-15 moved to"),
         (_hard(_FNLT, 31), _hard(_SNET, 6), Severity.MEDIUM, "FNLT constraint 2025-01-31 removed"),
+        # "start by the 30th" lets ten days run to 12 February
+        (
+            _hard(_FNLT, 31),
+            _hard(_SNLT, 30),
+            Severity.MEDIUM,
+            "FNLT constraint 2025-01-31 replaced by SNLT constraint 2025-01-30",
+        ),
+        (_hard(_SNLT, 7), _hard(_FNLT, 31), Severity.MEDIUM, "SNLT constraint 2025-01-07 replaced"),
+        (_hard(_MSO, 7), {}, Severity.MEDIUM, "MSO constraint 2025-01-07 removed"),
     ],
 )
 def test_a_date_limit_taken_off_or_moved_later_is_told(
@@ -561,6 +695,17 @@ def test_a_date_limit_taken_off_or_moved_later_is_told(
         (_hard(_FNLT, 15), _hard(_MFO, 15)),  # as hard, on the same day
         (_hard(_SNET, 6), {}),  # not a limit on the finish
         (_ON_THE_15TH, {"percent_complete": 100.0}),  # finished: nothing left to be late
+        (_ON_THE_15TH, {"is_active": False}),
+        # held to the same day by the other kind of limit, the usual advice and the way back
+        (_hard(_FNLT, 15), _ON_THE_15TH),
+        (_ON_THE_15TH, _hard(_FNLT, 15)),
+        (_ON_THE_31ST | _hard(_FNLT, 15), _hard(_FNLT, 15)),
+        # ten days that start by Monday the 6th finish by Friday the 17th
+        (_hard(_SNLT, 6), _hard(_FNLT, 17)),
+        (_hard(_FNLT, 17), _hard(_SNLT, 6)),
+        (_hard(_SNLT, 13), _hard(_FNLT, 17)),  # tighter by five days
+        (_hard(_SNLT, 6), _BEGUN),  # it did start by the 6th: the limit is spent
+        (_ON_THE_15TH, {"deadline": dt.datetime(2025, 1, 15, 23, 59)}),  # the same day
     ],
 )
 def test_a_date_limit_kept_tightened_or_no_longer_needed_is_not_told(
@@ -569,10 +714,87 @@ def test_a_date_limit_kept_tightened_or_no_longer_needed_is_not_told(
     assert _found(_one(**was), _one(**now), "MANIP_DATE_LIMIT_LOOSENED") is None
 
 
+def test_a_start_is_told_on_the_morning_it_starts() -> None:
+    """Five days of work before it: it starts on Monday the 13th. The page said "now reached
+    2025-01-10", the Friday on which the work before it ends, and so missed a Friday limit."""
+    before = Task(unique_id=9, name="Before", duration_minutes=5 * DAY)
+    link = Relationship(predecessor_id=9, successor_id=1)
+    prior, current = (
+        _s([before, *_one(**fields).tasks], [link]) for fields in (_hard(_SNLT, 10), {})
+    )
+    finding = _found(prior, current, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+    assert "SNLT constraint 2025-01-10 removed, now reached 2025-01-13" in finding.detail
+
+
+def test_a_limit_on_the_start_missed_by_an_activity_that_has_started_is_still_told() -> None:
+    late = {"percent_complete": 10.0, "actual_start": dt.datetime(2025, 1, 8, 8, 0)}
+    finding = _found(_one(**_hard(_SNLT, 7)), _one(**late), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and "now reached 2025-01-08" in finding.detail
+
+
+def test_a_deadline_lost_with_the_activity_that_became_a_summary_is_told() -> None:
+    due = {"deadline": dt.datetime(2025, 1, 15, 17, 0)}
+    prior = _with(_dig_pour_roof(), u2=due)
+    lost = _found(prior, _dig_pour_roof(4, 6), "MANIP_DATE_LIMIT_LOOSENED")
+    assert lost is not None and lost.severity is Severity.HIGH
+    assert "UID 2 'Pour' deadline 2025-01-15 removed, now reached 2025-01-24" in lost.detail
+    for row in ("u2", "u21"):  # kept on the summary, or given to its last child
+        kept = _with(_dig_pour_roof(4, 6), **{row: due})
+        assert _found(prior, kept, "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+def test_a_deadline_taken_off_a_summary_is_told() -> None:
+    due = {"deadline": dt.datetime(2025, 1, 15, 17, 0)}
+    prior, current = _with(_dig_pour_roof(4, 6), u2=due), _dig_pour_roof(4, 6)
+    assert _found(prior, current, "MANIP_DATE_LIMIT_LOOSENED") is not None
+    assert _found(prior, prior, "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+def test_deadlines_that_all_went_at_once_may_be_a_column_left_out() -> None:
+    prior = _with(_dig_pour_roof(), u1=_ON_THE_15TH, u2=_ON_THE_15TH)
+    finding = _found(prior, _dig_pour_roof(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.MEDIUM
+    assert "All 2 deadlines of the prior version are gone" in finding.detail
+    one_kept = _found(prior, _with(prior, u2={"deadline": None}), "MANIP_DATE_LIMIT_LOOSENED")
+    assert one_kept is not None and one_kept.severity is Severity.HIGH
+    assert "are gone" not in one_kept.detail
+
+
+def test_a_primavera_file_has_no_deadlines_to_lose() -> None:
+    prior, current = _one(**_ON_THE_15TH, **_hard(_FNLT, 10)), _one()
+    as_xer = current.model_copy(update={"source_file": "update.XER"})
+    finding = _found(prior, as_xer, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and "deadline 2025" not in finding.detail  # the constraint is read
+    assert _found(_one(**_ON_THE_15TH), as_xer, "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "told"),
+    [
+        ((0, 100.0, False), (0, 0.0, False), True),  # a milestone reopened
+        ((0, 100.0, False), (10, 50.0, False), False),  # turned into work, five days of it done
+        ((0, 100.0, False), (10, 0.0, False), True),  # turned into work, none of it done
+        ((3, 67.0, False), (6, 33.0, True), False),  # two days done, then two elapsed days
+        ((3, 67.0, False), (6, 10.0, True), True),
+        ((10, 50.0, True), (7, 48.0, False), False),  # ten elapsed days hold seven working days
+        ((10, 50.0, True), (7, 20.0, False), True),
+        ((6, 50.0, True), (6, 10.0, True), True),
+    ],
+)
+def test_milestones_and_other_clocks_are_compared_by_what_was_performed(
+    was: tuple[int, float, bool], now: tuple[int, float, bool], told: bool
+) -> None:
+    prior, current = (_one(d, elapsed=e, percent_complete=p) for d, p, e in (was, now))
+    assert (_found(prior, current, "MANIP_PROGRESS_ROLLED_BACK") is not None) is told
+
+
 @pytest.mark.parametrize(
     ("was", "now", "told"),
     [
         ((10, 90.0), (10, 10.0), True),
+        ((10, 50.0), (10, 48.0), True),  # two points
+        ((10, 50.0), (10, 49.0), False),  # one point is rounding
         ((10, 100.0), (10, 0.0), True),
         ((10, 50.0), (6, 40.0), True),  # 5 days performed, then 2.4
         ((80, 94.0), (81, 93.0), False),  # a new estimate: 75.2 days performed, then 75.3
@@ -598,7 +820,7 @@ def test_performed_work_that_shrinks_is_told_and_a_new_estimate_is_not(
     ("was", "now", "says"),
     [
         # the same 1,440 minutes, two working days less
-        ((3, False), (1, True), "was 3 wd → now 1 elapsed days (2 wd removed"),
+        ((3, False), (1, True), "was 3 wd → now 1 elapsed day (2 wd removed"),
         ((5, True), (3, True), "was 5 elapsed days → now 3 elapsed days (2 elapsed days removed"),
         ((10, False), (5, False), "was 10 wd → now 5 wd (5 wd removed"),
         ((5, True), (5, False), None),  # a third of the minutes, the same five days
@@ -769,15 +991,13 @@ _TWENTY_FOUR = Calendar(
     uid=9, name="24 h", working_minutes_per_day=1440, work_weekdays=(0, 1, 2, 3, 4, 5, 6)
 )
 _SHORT_WEEK = Calendar(uid=8, name="Mon-Thu", work_weekdays=(0, 1, 2, 3))
+_FOUR_TENS_OWN = Calendar(uid=7, name="4x10", **_FOUR_TENS)
 
 
-def _on(calendar_uid: int | None, *calendars: Calendar, percent: float = 0.0) -> Schedule:
+def _on(calendar_uid: int | None, *calendars: Calendar, **fields: Any) -> Schedule:
     task = Task(
-        unique_id=1,
-        name="A",
-        duration_minutes=30 * DAY,
-        calendar_uid=calendar_uid,
-        percent_complete=percent,
+        **{"unique_id": 1, "name": "A", "duration_minutes": 30 * DAY, "calendar_uid": calendar_uid}
+        | fields
     )
     return _s([task], calendars=calendars or (_TWENTY_FOUR, _SHORT_WEEK))
 
@@ -791,7 +1011,15 @@ def _on(calendar_uid: int | None, *calendars: Calendar, percent: float = 0.0) ->
         (_on(9), _on(None), False),
         (_on(None), _on(8), False),
         (_on(9), _on(9), False),
-        (_on(None), _on(9, percent=100.0), False),
+        (_on(None), _on(9, percent_complete=100.0), False),
+        # no working time is used, or nobody works
+        (_on(None, duration_is_elapsed=True), _on(9, duration_is_elapsed=True), False),
+        (_on(None, duration_minutes=0), _on(9, duration_minutes=0), False),
+        (_on(None, is_active=False), _on(9, is_active=False), False),
+        # four tens for five eights; a calendar that one of the files does not hold
+        (_on(None), _on(7, _FOUR_TENS_OWN), False),
+        (_on(5), _on(9), False),
+        (_on(8), _on(5), False),
     ],
 )
 def test_an_activity_put_on_a_calendar_with_more_working_time_is_told(
@@ -802,8 +1030,60 @@ def test_an_activity_put_on_a_calendar_with_more_working_time_is_told(
     if finding is not None:
         assert [c.unique_id for c in finding.citations] == [1]
         assert "(8 h x " in finding.detail
+        assert "more working hours in the weeks it is scheduled in" in finding.detail
     # it is that activity's finding: the project's calendar did not change
     assert _found(was, now, "MANIP_CALENDAR_LOOSENED") is None
+
+
+def test_an_activity_that_names_the_project_calendar_is_on_the_project_calendar() -> None:
+    """Most files name it on every activity. One holiday taken out of it made 880 accusations."""
+
+    def version(*holidays: dt.date) -> Schedule:
+        own = Calendar(uid=3, name="Site", holidays=holidays)
+        return _on(3, own).model_copy(update={"calendar": own})
+
+    was, now = version(_JAN_20), version()
+    assert _found(was, now, "MANIP_CALENDAR_LOOSENED") is not None
+    assert _found(was, now, "MANIP_TASK_CALENDAR_LOOSENED") is None
+    # the twin: the same holiday out of a calendar that is only the activity's
+    apart = [v.model_copy(update={"calendar": Calendar()}) for v in (was, now)]
+    finding = _found(apart[0], apart[1], "MANIP_TASK_CALENDAR_LOOSENED")
+    assert finding is not None
+    assert "on 'Site' (8 h x 5 days), 8.0 more working hours" in finding.detail  # not "from … to"
+    assert _found(apart[0], apart[1], "MANIP_CALENDAR_LOOSENED") is None
+
+
+def test_a_holiday_outside_the_weeks_of_the_activity_gives_it_nothing() -> None:
+    def version(*holidays: dt.date, status: dt.datetime | None = None) -> Schedule:
+        own = Calendar(uid=3, name="Site", holidays=holidays)
+        return _on(3, own).model_copy(update={"status_date": status})
+
+    later = dt.date(2025, 9, 1)  # thirty days from 6 January end in February
+    assert _found(version(later), version(), "MANIP_TASK_CALENDAR_LOOSENED") is None
+    assert _found(version(_JAN_20), version(), "MANIP_TASK_CALENDAR_LOOSENED") is not None
+    past = version(status=dt.datetime(2025, 1, 29, 17, 0))
+    assert _found(version(_JAN_20), past, "MANIP_TASK_CALENDAR_LOOSENED") is None
+
+
+def test_a_leveling_delay_counts_until_the_activity_starts_and_per_crew() -> None:
+    def version(*delays: int, **fields: Any) -> Schedule:
+        booked = tuple(
+            Assignment(resource_id=1, work_minutes=DAY, leveling_delay_minutes=d * DAY)
+            for d in delays
+        )
+        return _one(resource_assignments=booked, **fields)
+
+    told = _found(version(2, 5), version(2, 1), "MANIP_LEVELING_REDUCED")
+    assert told is not None and "4 wd less on its bookings" in told.detail
+    # booked twice and unchanged, or only written in the other order
+    assert _found(version(2, 5), version(2, 5), "MANIP_LEVELING_REDUCED") is None
+    assert _found(version(2, 5), version(5, 2), "MANIP_LEVELING_REDUCED") is None
+    # under way, or nobody works on it
+    assert _found(version(5), version(0, **_BEGUN), "MANIP_LEVELING_REDUCED") is None
+    idle = {"is_active": False}
+    assert _found(version(5, **idle), version(0, **idle), "MANIP_LEVELING_REDUCED") is None
+    # a booking that is gone altogether is the resource finding's
+    assert _found(version(5), version(), "MANIP_LEVELING_REDUCED") is None
 
 
 def test_a_reduced_leveling_delay_is_told_for_the_activity_and_for_its_bookings() -> None:
@@ -830,6 +1110,7 @@ def test_a_reduced_leveling_delay_is_told_for_the_activity_and_for_its_bookings(
         (100.0, 100.0, False),
         (0.0, 100.0, False),
         (100.0, 0.0, False),
+        (100.0, 100.0000001, False),  # "100.00 → 100.00"
     ],
 )
 def test_a_changed_budget_is_told_and_a_first_one_is_not(
