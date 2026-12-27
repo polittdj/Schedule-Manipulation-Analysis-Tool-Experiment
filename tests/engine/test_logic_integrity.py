@@ -242,7 +242,7 @@ def _on_own_dates(uid: int, rng: random.Random) -> Task:
     """An activity that its logic may not place: must-dated, scheduled by hand, finished or under
     way since a random day, or none of it."""
     days, day = rng.choice((1, 2, 5, 9)), rng.randint(0, 12)
-    kind = rng.choice(("free", "free", "must", "manual", "finished", "started"))
+    kind = rng.choice(("free", "free", "free", "must", "manual", "finished", "started", "begun"))
     fields: dict[str, object] = {}
     if kind == "must":
         fields = {"constraint_type": ConstraintType.MSO, "constraint_date": _at(day)}
@@ -263,6 +263,17 @@ def _on_own_dates(uid: int, rng: random.Random) -> Task:
             "remaining_duration_minutes": days * DAY,
         }
         days += 1
+    elif kind == "begun":  # Primavera: no Stop, no Resume, sometimes not even a remaining
+        fields = {"percent_complete": rng.choice((50.0, 100.0)), "actual_start": _at(day)}
+        if rng.random() < 0.5:
+            fields["remaining_duration_minutes"] = days * DAY // 2
+        if rng.random() < 0.2:  # by hand, or on a must date, and under way
+            fields |= rng.choice(
+                (
+                    {"is_manual": True, "start": _at(day), "finish": _at(day + days - 1, 17)},
+                    {"constraint_type": ConstraintType.MSO, "constraint_date": _at(day)},
+                )
+            )
     return _task(uid, days, **fields)
 
 
@@ -270,7 +281,7 @@ def test_nor_does_it_where_activities_stand_on_dates_of_their_own() -> None:
     """A path through an activity that no link places holds nothing back. A Must-Start-On in the
     middle let the last activity start seven days earlier once the "redundant" link was gone."""
     called = 0
-    for seed in range(1500):
+    for seed in range(6000):
         rng = random.Random(seed)
         count = rng.randint(3, 5)
         links = [
@@ -289,7 +300,7 @@ def test_nor_does_it_where_activities_stand_on_dates_of_their_own() -> None:
             assert {u: (t.early_start, t.early_finish) for u, t in with_it.items()} == {
                 u: (t.early_start, t.early_finish) for u, t in without.items()
             }, f"seed {seed}, link {offender}"
-    assert called > 300
+    assert called > 1200
 
 
 @pytest.mark.parametrize(
@@ -307,7 +318,8 @@ def test_nor_does_it_where_activities_stand_on_dates_of_their_own() -> None:
         ),
         ({"percent_complete": 100.0, "actual_start": _at(0), "actual_finish": _at(0, 17)}, False),
         ({"percent_complete": 50.0, "actual_start": _at(10)}, True),
-        ({"percent_complete": 50.0, "actual_start": _at(9)}, False),
+        # under way without having waited: its rest waits, so its finish does
+        ({"percent_complete": 50.0, "actual_start": _at(9)}, True),
     ],
 )
 def test_the_activity_in_the_middle_has_to_wait_for_the_first(
@@ -316,6 +328,29 @@ def test_the_activity_in_the_middle_has_to_wait_for_the_first(
     """1 → 2 → 3 beside 1 → 3, the first finished on the evening of day 9."""
     first = _task(1, 10, percent_complete=100.0, actual_start=_at(0), actual_finish=_at(9, 17))
     network = _sched([first, _task(2, 1, **middle), _task(3)], [_rel(1, 2), _rel(2, 3), _rel(1, 3)])
+    assert _check(network, "redundant_logic").offenders == (("1→3",) if redundant else ())
+
+
+@pytest.mark.parametrize(
+    ("kind", "days", "middle", "redundant"),
+    [
+        # the first ran from day 0 to day 9; what the record says of the one in the middle
+        (SS, 0, {"actual_start": _at(0), "actual_finish": _at(0, 17)}, True),
+        (SS, 2, {"actual_start": _at(1), "actual_finish": _at(1, 17)}, False),
+        (SS, 2, {"actual_start": _at(2), "actual_finish": _at(2, 17)}, True),
+        (FF, 0, {"actual_start": _at(0), "actual_finish": _at(8, 17)}, False),
+        (FF, 0, {"actual_start": _at(0), "actual_finish": _at(9, 17)}, True),
+        (FF, 1, {"actual_start": _at(0), "actual_finish": _at(9, 17)}, False),
+        (FF, 1, {"actual_start": _at(0), "actual_finish": _at(10, 17)}, True),
+    ],
+)
+def test_what_a_finished_activity_waited_for_is_read_at_the_end_the_link_ties(
+    kind: RelationshipType, days: int, middle: dict[str, object], redundant: bool
+) -> None:
+    first = _task(1, 10, percent_complete=100.0, actual_start=_at(0), actual_finish=_at(9, 17))
+    held = _task(2, 1, percent_complete=100.0, **middle)
+    direct = _link(1, 3, SS if kind is SS else FS, days)
+    network = _sched([first, held, _task(3)], [_link(1, 2, kind, days), _rel(2, 3), direct])
     assert _check(network, "redundant_logic").offenders == (("1→3",) if redundant else ())
 
 
@@ -343,4 +378,23 @@ def test_a_dense_network_at_the_limit_is_weighed_while_a_page_loads() -> None:
     began = time.perf_counter()
     check = _check(network, "redundant_logic")
     assert check.evaluated and check.count > 1_000
-    assert time.perf_counter() - began < 5.0
+    # one chain, and from every activity a link far down it: 40 seconds in the second version
+    far = {(a, a + 1) for a in range(1, 4_000)}
+    while len(far) < 12_000:
+        a = rng.randint(1, 3_998)
+        far.add((a, rng.randint(a + 2, 4_000)))
+    chain = _sched([_task(u) for u in range(1, 4_001)], [_rel(a, b) for a, b in sorted(far)])
+    check = _check(chain, "redundant_logic")
+    assert check.evaluated and check.count == 12_000 - 3_999  # every link beside the chain
+    assert time.perf_counter() - began < 8.0
+
+
+def test_weighing_that_would_not_end_is_said_and_not_done(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Leads and lags on every link leave nothing to settle at a glance."""
+    links = [_link(a, b, SS, 1) for b in range(2, 40) for a in range(max(1, b - 5), b)]
+    network = _sched([_task(u) for u in range(1, 40)], links)
+    assert _check(network, "redundant_logic").evaluated
+    monkeypatch.setattr(logic_integrity, "_WEIGHING_BUDGET", 50)
+    check = _check(network, "redundant_logic")
+    assert not check.evaluated and check.count == 0
+    assert "Not evaluated: too many of its links have a lag" in check.description

@@ -33,7 +33,7 @@ import datetime as dt
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from schedule_forensics.engine.cpm import datetime_to_offset
+from schedule_forensics.engine.cpm import datetime_to_offset, is_recorded_complete
 from schedule_forensics.engine.metrics._common import minutes_worked_between, non_summary
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship, RelationshipType
@@ -45,6 +45,9 @@ _OFFENDER_CAP = 50
 #: redundant-logic needs the transitive closure (O(V·E)); skip beyond these to bound runtime
 _REDUNDANT_MAX_TASKS = 4000
 _REDUNDANT_MAX_EDGES = 12000
+#: and beyond this many activities visited while links are weighed against other paths (about three
+#: seconds; the Large Test Files take under 10,000)
+_WEIGHING_BUDGET = 400_000
 
 
 @dataclass(frozen=True)
@@ -182,6 +185,47 @@ def _bits(mask: int) -> Iterator[int]:
         mask ^= low
 
 
+class _Paths:
+    """Who can be reached from whom over ``links``, as bit masks over the topological ``order`` (no
+    recursion, so a long chain can't overflow the stack)."""
+
+    def __init__(self, order: list[int], links: list[Relationship]) -> None:
+        self.order = order
+        self.at = {node: n for n, node in enumerate(order)}
+        self.preds: dict[int, list[Relationship]] = {}
+        nexts: tuple[list[int], list[int]] = ([0] * len(order), [0] * len(order))
+        for r in links:
+            self.preds.setdefault(r.successor_id, []).append(r)
+            bit = 1 << self.at[r.successor_id]
+            nexts[0][self.at[r.predecessor_id]] |= bit
+            if r.type is RelationshipType.FS and r.lag_minutes >= 0:
+                nexts[1][self.at[r.predecessor_id]] |= bit
+        #: per activity: everything after it, over all links and over plain finish-to-start ones,
+        #: and what of it is reached in two steps or more
+        self.after: tuple[list[int], list[int]] = ([0] * len(order), [0] * len(order))
+        self.beyond: tuple[list[int], list[int]] = ([0] * len(order), [0] * len(order))
+        for after, beyond, step in zip(self.after, self.beyond, nexts, strict=True):
+            for n in reversed(range(len(order))):
+                for m in _bits(step[n]):
+                    beyond[n] |= after[m]
+                after[n] = beyond[n] | step[n]
+        self.before = [0] * len(order)
+        for n in range(len(order)):
+            for m in _bits(nexts[0][n]):
+                self.before[m] |= self.before[n] | 1 << n
+
+    def another(self, a: int, c: int, *, plain: bool = False) -> bool:
+        """Is there a path from ``a`` to ``c`` beside the direct one?"""
+        return bool(self.beyond[plain][self.at[a]] >> self.at[c] & 1)
+
+    def between(self, a: int, ends: list[int]) -> list[int]:
+        """The activities on any path from ``a`` to one of the ``ends``, and these, in order."""
+        mask = 0
+        for c in ends:
+            mask |= self.before[self.at[c]] | 1 << self.at[c]
+        return [self.order[n] for n in _bits(self.after[0][self.at[a]] & mask)]
+
+
 def _implied_without(
     source: int,
     between: list[int],
@@ -229,47 +273,64 @@ def _under_way(task: Task) -> bool:
     return bool(task.actual_start or task.actual_finish or task.percent_complete > 0)
 
 
-def _held_nothing_back(schedule: Schedule, links: list[Relationship]) -> frozenset[int]:
-    """The positions in ``links`` of the links that do not place their successor: it is scheduled
-    by hand or must start or finish on a date, or it is under way and the record shows that it did
-    not wait for this predecessor. One that did wait is where the link says, in fact."""
+def _as_they_hold(schedule: Schedule, links: list[Relationship]) -> list[Relationship]:
+    """The links that really place their successor, as they do it.
+
+    An activity that is scheduled by hand or must start or finish on a date stands there, whatever
+    comes before it. One that is finished stands where the record says: only a predecessor that it
+    did wait for, by the recorded dates, is where the link says. One that is under way and started
+    without waiting is not held at its start any more, but its rest still waits: such a link holds
+    its FINISH, unless a must date does."""
     by_id, start, calendar = schedule.tasks_by_id, schedule.project_start, schedule.calendar
 
-    def idle(link: Relationship) -> bool:
-        pred, succ = by_id[link.predecessor_id], by_id[link.successor_id]
-        if not _under_way(succ):
-            return succ.is_manual or succ.has_mandatory_constraint
+    def waited(link: Relationship, pred: Task, succ: Task) -> bool:
         leaves_start = link.type in (RelationshipType.SS, RelationshipType.SF)
         enters_start = link.type in (RelationshipType.FS, RelationshipType.SS)
         came = pred.actual_start if leaves_start else pred.actual_finish
         went = succ.actual_start if enters_start else succ.actual_finish
-        if came is None:
-            return True
-        if went is None:  # it has not finished yet, and the predecessor has
-            return enters_start or link.lag_minutes > 0
+        if came is None or went is None:
+            return False
         if link.lag_minutes == 0:
-            return went < came
+            return went >= came
         gap = datetime_to_offset(start, went, calendar) - datetime_to_offset(start, came, calendar)
-        return gap < link.lag_minutes
+        return gap >= link.lag_minutes
 
-    return frozenset(n for n, link in enumerate(links) if idle(link))
+    out: list[Relationship] = []
+    for link in links:
+        pred, succ = by_id[link.predecessor_id], by_id[link.successor_id]
+        if not _under_way(succ):
+            if not (succ.is_manual or succ.has_mandatory_constraint):
+                out.append(link)
+        elif waited(link, pred, succ):
+            out.append(link)
+        elif not (is_recorded_complete(succ) or succ.has_mandatory_constraint):
+            at_finish = _AT_THE_FINISH.get(link.type, link.type)
+            out.append(link.model_copy(update={"type": at_finish}))
+    return out
+
+
+#: a link into the start, holding the finish instead
+_AT_THE_FINISH = {
+    RelationshipType.FS: RelationshipType.FF,
+    RelationshipType.SS: RelationshipType.SF,
+}
 
 
 def _redundant_logic(
-    ns_ids: set[int], links: list[Relationship], idle: frozenset[int], moved: set[int]
+    ns_ids: set[int], links: list[Relationship], holding_links: list[Relationship], moved: set[int]
 ) -> LogicCheck:
     """Direct links ``A→C`` made superfluous by a longer path ``A→…→C`` (length ≥ 2) that already
     guarantees at least as much. Two activities tied by several direct links count once, and only
-    when every one of those links is superfluous. A link that places nothing (``idle``) is no part
-    of such a path, but for a successor whose dates no link moves any more (not in ``moved``) the
-    logic is read as drawn."""
+    when every one of those links is superfluous. Such a path runs over the ``holding_links``
+    (:func:`_as_they_hold`), but for a successor whose dates no link moves any more (not in
+    ``moved``) the logic is read as drawn."""
     edges = [(r.predecessor_id, r.successor_id) for r in links]
     desc_text = (
         "Direct links made superfluous because a longer path between the same two activities "
         "already guarantees at least the same dates, by its link types and lags and whatever the "
         "durations are, so the link constrains nothing the network did not already imply. A path "
         "through an activity that stands on a date of its own (a must date, scheduled by hand, or "
-        "started without waiting for its predecessor) guarantees nothing and does not count. "
+        "finished without waiting for its predecessor) guarantees nothing and does not count. "
         "Redundant logic clutters the model and masks the true driving path (Handbook Fig. 6-9)."
     )
 
@@ -297,44 +358,42 @@ def _redundant_logic(
     if has_cycle:
         return _skipped("the network contains a logic cycle; resolve it first")
 
-    # who comes after and who comes before each activity, as bit masks over the topological order
-    # (no recursion, so a long chain can't overflow the stack)
-    at = {node: n for n, node in enumerate(order)}
-    after, before = [0] * len(order), [0] * len(order)
-    for n in reversed(range(len(order))):
-        for nxt in adj.get(order[n], ()):
-            after[n] |= after[at[nxt]] | 1 << at[nxt]
-    for n, node in enumerate(order):
-        for nxt in adj.get(node, ()):
-            before[at[nxt]] |= before[n] | 1 << n
-
-    drawn: dict[int, list[Relationship]] = {}
-    holding: dict[int, list[Relationship]] = {}
+    drawn = _Paths(order, links)
+    holding = _Paths(order, holding_links)
     direct: dict[tuple[int, int], list[Relationship]] = {}
-    for n, r in enumerate(links):
-        drawn.setdefault(r.successor_id, []).append(r)
-        if n not in idle:
-            holding.setdefault(r.successor_id, []).append(r)
+    for r in links:
         direct.setdefault((r.predecessor_id, r.successor_id), []).append(r)
 
     offenders: list[tuple[int, int]] = []
+    spent = 0
     for a, succs in adj.items():
-        # only where some OTHER direct successor b of a can still reach c (path a→b→…→c ≥ 2) is
-        # there anything to weigh, and only by the activities that lie on such paths
-        direct_mask = sum(1 << at[c] for c in succs)
-        beside = [c for c in succs if before[at[c]] & direct_mask]
-        for preds, weighed in (
-            (holding, [c for c in beside if c in moved]),
-            (drawn, [c for c in beside if c not in moved]),
+        for paths, ends in (
+            (holding, [c for c in succs if c in moved]),
+            (drawn, [c for c in succs if c not in moved]),
         ):
+            # most links are settled without weighing: no other path at all, or one of plain
+            # finish-to-start links, which guarantees every link that has no lag of its own
+            weighed: list[int] = []
+            for c in ends:
+                if not paths.another(a, c):
+                    continue
+                if paths.another(a, c, plain=True) and all(
+                    r.lag_minutes <= 0 for r in direct[(a, c)]
+                ):
+                    offenders.append((a, c))
+                else:
+                    weighed.append(c)
             if not weighed:
                 continue
-            ends = 0
-            for c in weighed:
-                ends |= before[at[c]] | 1 << at[c]
-            between = [order[n] for n in _bits(after[at[a]] & ends)]
+            between = paths.between(a, weighed)
+            spent += len(between)
+            if spent > _WEIGHING_BUDGET:
+                return _skipped(
+                    "too many of its links have a lag, a lead or a type of their own to be weighed "
+                    "against every other path in bounded time"
+                )
             by_start, by_finish = (
-                _implied_without(a, between, preds, from_finish=from_finish)
+                _implied_without(a, between, paths.preds, from_finish=from_finish)
                 for from_finish in (False, True)
             )
             for c in weighed:
@@ -448,14 +507,15 @@ def compute_logic_integrity(schedule: Schedule) -> LogicIntegrity:
     moved = {
         t.unique_id
         for t in schedule.tasks
-        # the rest of one under way still waits for its predecessors
-        if not (t.is_complete or t.actual_finish or t.is_manual or t.has_mandatory_constraint)
+        # the rest of one under way still waits for its predecessors, whatever placed its start
+        if not is_recorded_complete(t)
+        and (_under_way(t) or not (t.is_manual or t.has_mandatory_constraint))
     }
     open_start, open_finish = _dangling(schedule, ns_ids)
     return LogicIntegrity(
         checks=(
             _out_of_sequence(schedule, ns_ids),
-            _redundant_logic(ns_ids, links, _held_nothing_back(schedule, links), moved),
+            _redundant_logic(ns_ids, links, _as_they_hold(schedule, links), moved),
             open_start,
             open_finish,
         )
