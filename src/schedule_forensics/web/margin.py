@@ -518,9 +518,9 @@ def _margin_dashboard_body(st: SessionState) -> str:
         "period-start margin carried forward; a &#9650; marker flags a month where half or more of "
         "the planned margin was consumed (the 50%-consumed corrective-action threshold &mdash; the "
         "Schedule Management Handbook's <i>example</i> threshold, &sect;7.3.3.2.3; thresholds are "
-        "program-set in the SMP). <b>Total margin</b> (sum of the "
-        "margin activities&rsquo; durations) and <b>effective margin</b> (the buffer on the driving "
-        "chain) can differ &mdash; both are reported.</p>"
+        "program-set in the SMP). <b>Total margin</b> (the days left in the margin activities) and "
+        "<b>effective margin</b> (those of them on the driving chain) can differ &mdash; both are "
+        "reported, and both count only what has not been used yet.</p>"
         '<div class="chart-host" id="marginBurndownChart"></div></div>'
         '<div class="panel" data-export="/export/xlsx/margin">'
         + _panel_head(

@@ -41,7 +41,11 @@ from dataclasses import dataclass, replace
 
 from schedule_forensics.engine.cpm import CPMResult, compute_cpm, offset_to_datetime
 from schedule_forensics.engine.metrics._common import non_summary
-from schedule_forensics.engine.metrics.margin import is_margin_task
+from schedule_forensics.engine.metrics.margin import (
+    is_margin_task,
+    margin_left_minutes,
+    without_margin,
+)
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.schedule import Schedule
 
@@ -98,7 +102,7 @@ class MarginMonth:
     #: F — planned margin at the month's START = the prior version's actual month-end margin
     #: (carried forward). None for the first version (nothing precedes it).
     planned_margin_wd: float | None = None
-    #: Sum of the margin activities' durations (work days) — the nominal buffer IN the schedule,
+    #: What is left of the margin activities (work days) — the nominal buffer IN the schedule,
     #: distinct from effective margin (the buffer actually on the driving chain). The two differ
     #: when margin sits on a path with slack; both are shown so the operator sees the gap.
     total_margin_wd: float = 0.0
@@ -182,15 +186,19 @@ def _margin_month(
         for t in non_summary(schedule)
         if (t.unique_id in margin_uids if margin_uids is not None else is_margin_task(t))
     ]
-    # nominal buffer IN the schedule = sum of margin durations (elapsed-aware, like metrics.margin);
+    # nominal buffer IN the schedule = what is left of the margin (elapsed-aware, metrics.margin);
     # distinct from effective margin below (the buffer actually on the driving chain).
     total_margin_wd = round(
-        sum(t.duration_minutes / (1440 if t.duration_is_elapsed else wmpd) for t in margin_tasks), 1
+        sum(
+            margin_left_minutes(t) / (1440 if t.duration_is_elapsed else wmpd) for t in margin_tasks
+        ),
+        1,
     )
 
     finish_asbuilt = _finish_offset(cpm, target_uid)
     if margin_tasks:
-        zeroed = compute_cpm(schedule, duration_overrides={t.unique_id: 0 for t in margin_tasks})
+        bare, overrides = without_margin(schedule, margin_tasks)
+        zeroed = compute_cpm(bare, duration_overrides=overrides or None)
         finish_zeroed = _finish_offset(zeroed, target_uid)
     else:
         finish_zeroed = finish_asbuilt

@@ -583,7 +583,7 @@ def _margin_panel(
     )
     cards = _stat_cards(
         [
-            ("Total margin (sum of durations)", f"{m.total_margin_days:g} wd"),
+            ("Total margin (days left in it)", f"{m.total_margin_days:g} wd"),
             ("Effective margin (on driving chain)", f"{m.effective_margin_days:g} wd"),
             ("Margin activities", crit_note),
         ]

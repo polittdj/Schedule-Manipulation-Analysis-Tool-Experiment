@@ -8,8 +8,12 @@ summary exclusion; the all-zeros empty case; and total == sum of durations.
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
+
+import pytest
 
 from schedule_forensics.engine.cpm import compute_cpm
+from schedule_forensics.engine.margin_dashboard import compute_margin_dashboard
 from schedule_forensics.engine.metrics.margin import (
     MARGIN_KEYWORD,
     MarginPoint,
@@ -18,6 +22,7 @@ from schedule_forensics.engine.metrics.margin import (
     is_margin_task,
     margin_candidates,
 )
+from schedule_forensics.engine.sra import deterministic_margin_bounds
 from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
@@ -216,3 +221,99 @@ def test_compute_margin_overlay_overrides_the_name_based_default() -> None:
     assert over.total_margin_days == 3.0
     # an explicitly EMPTY overlay is a deliberate "no margin", not a fallback to names
     assert compute_margin(sch, cpm, margin_uids=frozenset()).count == 0
+
+
+# ── ADR-0589 (S4): margin that has been used is not margin ────────────────────────────────
+
+_MONDAY = dt.datetime(2027, 1, 4, 8, 0)
+
+
+def _at(day: int, hour: int = 8) -> dt.datetime:
+    """Working day ``day`` of the project, 0 being Monday 4 January 2027."""
+    return _MONDAY + dt.timedelta(days=day // 5 * 7 + day % 5, hours=hour - 8)
+
+
+def _buffered(*, recorded: bool = True, rival: int = 0, **margin: Any) -> Schedule:
+    """Work of 10 days, 20 days of margin, delivery of 5: the finish is day 35."""
+    if not recorded:
+        margin = {k: v for k, v in margin.items() if k not in ("stop", "resume")}
+    tasks = [
+        Task(
+            unique_id=1,
+            name="Work",
+            duration_minutes=10 * 480,
+            percent_complete=100.0,
+            actual_start=_MONDAY,
+            actual_finish=_at(9, 17),
+        ),
+        Task(unique_id=2, name="Schedule Margin", duration_minutes=20 * 480, **margin),
+        Task(unique_id=3, name="Deliver", duration_minutes=5 * 480),
+        Task(unique_id=4, name="Rival", duration_minutes=rival * 480),
+    ]
+    links = tuple(
+        Relationship(predecessor_id=a, successor_id=b) for a, b in ((1, 2), (2, 3), (4, 3))
+    )
+    return Schedule(
+        name="s",
+        project_start=_MONDAY,
+        tasks=tuple(tasks),
+        relationships=links,
+        status_date=_at(28),
+    )
+
+
+_USED: dict[str, Any] = {  # 18 of the 20 days
+    "actual_start": _at(10),
+    "stop": _at(27, 17),
+    "resume": _at(28),
+    "remaining_duration_minutes": 2 * 480,
+    "percent_complete": 90.0,
+}
+
+_SPENT: dict[str, Any] = {
+    "percent_complete": 100.0,
+    "actual_start": _at(10),
+    "actual_finish": _at(29, 17),
+}
+
+
+@pytest.mark.parametrize("recorded", [True, False])
+@pytest.mark.parametrize(
+    ("margin", "rival", "total", "effective"),
+    [
+        ({}, 0, 20.0, 20.0),  # untouched
+        (_USED, 0, 2.0, 2.0),  # it read 20 and 20
+        (_USED, 29, 2.0, 1.0),  # another chain holds the finish a day later than the used part
+        (_USED | {"remaining_duration_minutes": 0, "percent_complete": 99.0}, 0, 0.0, 0.0),
+        (
+            {"percent_complete": 100.0, "actual_start": _at(10), "actual_finish": _at(29, 17)},
+            0,
+            0,
+            0,
+        ),
+    ],
+)
+def test_only_the_margin_that_is_left_counts(
+    margin: dict[str, Any], rival: int, total: float, effective: float, recorded: bool
+) -> None:
+    schedule = _buffered(recorded=recorded, rival=rival, **margin)
+    cpm = compute_cpm(schedule)
+    found = compute_margin(schedule, cpm)
+    assert (found.total_margin_days, found.effective_margin_days) == (total, effective)
+    assert found.tasks[0].duration_days == 20.0 and found.tasks[0].remaining_days == total
+    # the dashboard and the risk page's zero-margin line say the same
+    month = compute_margin_dashboard([("v", schedule, cpm)]).months[0]
+    assert (month.total_margin_wd, month.effective_margin_wd) == (total, effective)
+    with_it, without = deterministic_margin_bounds(schedule, None, frozenset({2}))
+    if recorded:  # without a Stop the risk engine runs a started activity's remaining on its own
+        assert with_it - without == effective * 480
+
+
+def test_a_used_margin_keeps_the_finish_after_the_data_date() -> None:
+    """The finish without margin was put back to where the margin had STARTED, two weeks before the
+    data date, and the days to go with it."""
+    schedule = _buffered(**_USED)
+    month = compute_margin_dashboard([("v", schedule, compute_cpm(schedule))]).months[0]
+    assert month.zero_margin_finish == _at(32).date().isoformat()  # five days after the 18
+    assert month.target_finish == _at(34).date().isoformat()
+    assert month.days_to_go > 0

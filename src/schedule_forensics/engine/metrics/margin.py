@@ -6,9 +6,10 @@ visible activity rather than hidden float. By operator convention this tool iden
 activity by name: any non-summary task whose name contains the word "margin" (case-insensitive,
 substring) — e.g. "USA Schedule MARGIN: Pre-Ship".
 
-Two figures matter. **Total margin** is just the sum of those activities' durations — how much
-buffer is nominally in the schedule. **Effective margin** is the buffer that is actually
-protecting the finish: zero the duration of every margin task and re-run CPM; the amount the
+Two figures matter, and both count the margin that is LEFT (ADR-0589): a buffer that has been worked
+into protects nothing any more. **Total margin** is the sum of what is left of those activities —
+how much buffer is nominally in the schedule. **Effective margin** is the buffer that is actually
+protecting the finish: take what is left out of every margin task and re-run CPM; the amount the
 project finish pulls in is the margin that was on the driving chain (margin sitting on a path with
 slack protects nothing and contributes 0 to the effective figure). The single trusted CPM solver
 (:func:`compute_cpm`, via its ``duration_overrides`` hook) does the re-run, so the figure can never
@@ -46,6 +47,56 @@ def is_margin_task(task: Task) -> bool:
     (case-insensitive, substring). Summary rollups are excluded even when named "margin".
     """
     return not task.is_summary and MARGIN_KEYWORD in task.name.lower()
+
+
+def margin_left_minutes(task: Task) -> int:
+    """What is left of a margin activity, in its own duration minutes (ADR-0589): all of it before
+    it starts, the recorded remaining once it has, nothing when it is complete. Where the file gives
+    no remaining, a recorded Stop / Resume makes it the converter's dropped zero, as the solver
+    reads it; without one the percentage is all that is known."""
+    if task.is_complete:
+        return 0
+    if task.actual_start is None and task.percent_complete <= 0:
+        return task.duration_minutes
+    left = task.remaining_duration_minutes
+    if left is not None:
+        return left
+    if task.actual_start is not None and (task.resume or task.stop) is not None:
+        return 0
+    return round(task.duration_minutes * (100.0 - task.percent_complete) / 100.0)
+
+
+def without_margin(schedule: Schedule, margin: Sequence[Task]) -> tuple[Schedule, dict[int, int]]:
+    """The schedule, and the ``compute_cpm(duration_overrides=...)`` for it, with what is left of
+    the ``margin`` activities taken out (ADR-0589).
+
+    A margin that has not started goes to zero. One that has cannot: a zero override put its finish
+    at its actual START, so the days already used came back as protection. It ends where its
+    performed part ended, at the recorded Stop, or after its performed length where the file
+    records no Stop. A finished one is a record and stays."""
+    overrides: dict[int, int] = {}
+    ended: dict[int, dict[str, object]] = {}
+    for t in margin:
+        if t.is_complete:
+            continue
+        stopped = t.stop or t.resume
+        if t.actual_start is None:
+            overrides[t.unique_id] = 0
+        elif stopped is None:
+            overrides[t.unique_id] = max(t.duration_minutes - margin_left_minutes(t), 0)
+        elif margin_left_minutes(t) > 0:
+            ended[t.unique_id] = {
+                "percent_complete": 100.0,
+                "actual_finish": stopped,
+                "remaining_duration_minutes": 0,
+            }
+    if ended:
+        tasks = tuple(
+            t.model_copy(update=ended[t.unique_id]) if t.unique_id in ended else t
+            for t in schedule.tasks
+        )
+        schedule = schedule.model_copy(update={"tasks": tasks})
+    return schedule, overrides
 
 
 @dataclass(frozen=True)
@@ -104,12 +155,14 @@ def margin_candidates(schedule: Schedule, cpm: CPMResult) -> tuple[MarginCandida
 
 @dataclass(frozen=True)
 class MarginTask:
-    """One schedule-margin activity: its identity, buffer size, and whether it drives the finish."""
+    """One schedule-margin activity: its identity, buffer size, what is left of the buffer, and
+    whether it drives the finish."""
 
     unique_id: int
     name: str
     duration_days: float
     on_critical: bool
+    remaining_days: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -140,9 +193,9 @@ def compute_margin(
 ) -> MarginAnalysis:
     """Compute the schedule-margin analysis for ``schedule`` (``cpm`` is the as-built network).
 
-    ``total_margin_days`` sums the margin activities' durations. ``effective_margin_days`` re-runs
-    CPM with every margin task's duration overridden to 0 and measures how far the project finish
-    pulls in (clamped at 0) — the buffer actually protecting the finish (handbook "effective
+    ``total_margin_days`` sums what is left of the margin activities. ``effective_margin_days``
+    re-runs CPM with that taken out (:func:`without_margin`) and measures how far the project
+    finish pulls in (clamped at 0) — the buffer actually protecting the finish (handbook "effective
     margin"). Both convert minutes to days on the schedule's calendar (480-min fallback).
 
     ``margin_uids`` (optional) is the operator's confirmed margin-task set; ``None`` uses the
@@ -166,15 +219,15 @@ def compute_margin(
                 name=t.name,
                 duration_days=round(t.duration_minutes / axis, 1),
                 on_critical=on_critical,
+                remaining_days=round(margin_left_minutes(t) / axis, 1),
             )
         )
 
-    total_margin_days = round(sum(mt.duration_days for mt in tasks), 1)
+    total_margin_days = round(sum(mt.remaining_days for mt in tasks), 1)
     on_critical_count = sum(1 for mt in tasks if mt.on_critical)
 
-    finish_without = compute_cpm(
-        schedule, duration_overrides={t.unique_id: 0 for t in margin}
-    ).project_finish
+    bare, overrides = without_margin(schedule, margin)
+    finish_without = compute_cpm(bare, duration_overrides=overrides or None).project_finish
     effective_margin_days = round(max(0, cpm.project_finish - finish_without) / wmpd, 1)
 
     tasks.sort(key=lambda mt: mt.duration_days, reverse=True)
