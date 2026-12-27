@@ -594,6 +594,44 @@ def test_children_side_by_side_are_told_as_that_and_not_as_less_work() -> None:
     assert in_a_row.severity is Severity.LOW and "side by side" not in in_a_row.detail
 
 
+def test_work_that_a_child_brought_along_is_not_the_parents() -> None:
+    """Roof (5 days) is moved under Pour (10 days), whose own ten days are gone with it. "Its 1
+    child activity holds 5 wd" hid that, and would have called 10 days of Roof enough."""
+    for days, own in ((5, 5), (30, 30)):
+        prior = _with(_dig_pour_roof(), u3={"duration_minutes": days * DAY})
+        current = _with(prior, u2={"is_summary": True}, u3={"wbs": "2.1"})
+        finding = _broken_down(prior, current)
+        assert finding.severity is Severity.HIGH
+        assert f"holds {days} wd, {own} of them their own before" in finding.detail
+        assert "less working time" in finding.detail
+    # the twin: Roof grew by the ten days of Pour
+    grown = _with(current, u3={"wbs": "2.1", "duration_minutes": 40 * DAY})
+    assert _broken_down(prior, grown).severity is Severity.LOW
+
+
+@pytest.mark.parametrize(
+    ("parts", "severity"),
+    [
+        ((3.33, 3.33, 3.33), Severity.LOW),  # ten days in thirds, as MS Project shows them
+        ((3.3, 3.3, 3.3), Severity.LOW),  # as they are typed
+        ((3.0, 3.0, 3.0), Severity.HIGH),
+        ((9.9,), Severity.HIGH),
+    ],
+)
+def test_a_breakdown_that_only_rounds_takes_no_time_out(
+    parts: tuple[float, ...], severity: Severity
+) -> None:
+    current = _dig_pour_roof(*(1 for _ in parts))
+    children = {f"u{20 + n}": {"duration_minutes": round(d * DAY)} for n, d in enumerate(parts)}
+    assert _broken_down(_dig_pour_roof(), _with(current, **children)).severity is severity
+
+
+def test_a_finished_milestone_among_the_children_excuses_nothing() -> None:
+    done = _DONE | {"duration_minutes": 0}
+    current = _with(_dig_pour_roof(1, 4), u20=done)
+    assert _broken_down(_dig_pour_roof(), current).severity is Severity.HIGH
+
+
 def test_an_inactive_child_holds_no_time_and_is_named() -> None:
     finding = _broken_down(_dig_pour_roof(), _with(_dig_pour_roof(4, 6), u21={"is_active": False}))
     assert finding.severity is Severity.HIGH
