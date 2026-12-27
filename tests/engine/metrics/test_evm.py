@@ -21,6 +21,7 @@ from schedule_forensics.engine.metrics import (
     compute_baseline_compliance,
     compute_evm_indices,
 )
+from schedule_forensics.engine.metrics.evm import compute_schedule_variance
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.resource import Resource
 from schedule_forensics.model.schedule import Schedule
@@ -321,6 +322,58 @@ def test_spi_t_behind_schedule_and_na() -> None:
         )
     )
     assert e2["spi_t"].status is CheckStatus.NOT_APPLICABLE
+
+
+def _due_and_extras(done: int, extras: int, *, extras_baselined: bool = False) -> Schedule:
+    """Four activities due on successive Fridays, ``done`` of them finished, and ``extras`` finished
+    activities; the data date is the fourth Friday."""
+    fridays = [dt.datetime(2025, 1, day, 17, 0) for day in (10, 17, 24, 31)]
+    finished: dict[str, object] = {"percent_complete": 100.0, "actual_finish": fridays[0]}
+    due = [
+        Task(
+            unique_id=i,
+            name=f"due {i}",
+            duration_minutes=DAY,
+            baseline_finish=friday,
+            **(finished if i < done else {}),
+        )
+        for i, friday in enumerate(fridays)
+    ]
+    more = [
+        Task(
+            unique_id=10 + i,
+            name=f"extra {i}",
+            duration_minutes=DAY,
+            baseline_finish=fridays[0] if extras_baselined else None,
+            **finished,
+        )
+        for i in range(extras)
+    ]
+    return _sched([*due, *more], status_date=fridays[-1])
+
+
+def test_finished_work_that_was_never_baselined_does_not_raise_spi_t() -> None:
+    """ADR-0588 (stress item S3): one of four due activities done is 0.25 whatever else was
+    finished outside the baseline. Three such extras used to turn it into 1.00 PASS."""
+    alone = compute_evm_indices(_due_and_extras(1, 0))["spi_t"]
+    assert (alone.value, alone.status) == (0.25, CheckStatus.FAIL)
+    padded = compute_evm_indices(_due_and_extras(1, 3))["spi_t"]
+    assert (padded.value, padded.status) == (0.25, CheckStatus.FAIL)
+    assert (padded.count, padded.population) == (1, 4)
+    # everything that shares the function reads the same: SVt, and the earned-schedule forecast
+    variance = compute_schedule_variance(_due_and_extras(1, 3), _due_and_extras(1, 3).tasks)
+    assert (variance.es_days, variance.at_days, variance.svt_days) == (5.0, 20.0, -15.0)
+
+
+def test_spi_t_still_passes_on_baselined_work_and_is_undefined_without_any() -> None:
+    done = compute_evm_indices(_due_and_extras(4, 3))["spi_t"]
+    assert (done.value, done.status) == (1.0, CheckStatus.PASS)
+    # the same three extras, baselined: planned work that was done does earn its place
+    planned = compute_evm_indices(_due_and_extras(1, 3, extras_baselined=True))["spi_t"]
+    assert (planned.count, planned.population) == (4, 7)
+    # nothing on the curve is finished, so nothing is earned: no figure, not a borrowed one
+    none_due = compute_evm_indices(_due_and_extras(0, 3))["spi_t"]
+    assert none_due.status is CheckStatus.NOT_APPLICABLE
 
 
 def test_spi_t_all_planned_complete_caps_at_last_finish() -> None:
