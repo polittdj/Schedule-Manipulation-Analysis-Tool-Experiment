@@ -179,11 +179,122 @@ def test_a_raise_that_was_worked_is_undone_only_down_to_the_work_done() -> None:
     row = _effects(prior, _schedule(worked, 2)).per_change[0]
     assert row.target_finish_delta_minutes == -4 * DAY
     assert row.label == "restore UID 1 duration (raised 12→5 wd; 8 wd already worked are kept)"
+    # planned at exactly the 8 days that were worked: the same end, and nothing to hold back
+    eight = _schedule(Task(unique_id=1, name="A", duration_minutes=8 * DAY), 2)
+    row = _effects(eight, _schedule(worked, 2)).per_change[0]
+    assert row.target_finish_delta_minutes == -4 * DAY
+    assert row.label == "restore UID 1 duration (raised 12→8 wd)"
     # planned at 9 days, the same 8 are done and one is left: nothing is held back, or claimed so
     nine = _schedule(Task(unique_id=1, name="A", duration_minutes=9 * DAY), 2)
     row = _effects(nine, _schedule(worked, 2)).per_change[0]
     assert row.target_finish_delta_minutes == -3 * DAY
     assert row.label == "restore UID 1 duration (raised 12→9 wd)"
+
+
+def test_with_nothing_left_the_activity_ends_at_its_recorded_stop() -> None:
+    """The 4 days that are left were put off to 26 January. Undoing the raise takes them away, and
+    the activity ends where its work stopped (14 January), not where the rest would have resumed."""
+    stop = dt.datetime(2026, 1, 14, 17, 0)
+    for crew in (False, True):
+        worked = _a(12, crew=crew, started=False).model_copy(
+            update={
+                "actual_start": MON,
+                "stop": stop,
+                "resume": dt.datetime(2026, 1, 26, 8, 0),
+                "remaining_duration_minutes": 4 * DAY,
+                "percent_complete": 66.0,
+            }
+        )
+        current = _schedule(worked, 2)
+        ends_at_stop = 8 * DAY  # Monday 5 to Wednesday 14 January is eight working days
+        now = compute_cpm(current).timings[1].early_finish
+        assert now == 19 * DAY if not crew else now > ends_at_stop
+        row = _effects(_schedule(_a(5, crew=crew, started=False), 2), current, target=1)
+        assert row.per_change[0].target_finish_delta_minutes == ends_at_stop - now
+
+
+@pytest.mark.parametrize("out_of_sequence", [False, True])
+@pytest.mark.parametrize("recorded_left", [None, 0])
+def test_a_cut_that_left_nothing_to_do_gives_its_days_back(
+    recorded_left: int | None, out_of_sequence: bool
+) -> None:
+    """99 % complete with nothing recorded as left: 4 of 10 planned days, and the other 6 cut. The
+    solver reads such an activity in two ways, by whether its logic start has passed its record."""
+    at_99 = Task(
+        unique_id=1,
+        name="A",
+        duration_minutes=4 * DAY,
+        actual_start=MON,
+        stop=THU,
+        resume=THU,
+        remaining_duration_minutes=recorded_left,
+        percent_complete=99.0,
+    )
+    late = Relationship(predecessor_id=2, successor_id=1)
+    versions = []
+    for a in (Task(unique_id=1, name="A", duration_minutes=10 * DAY), at_99):
+        version = _schedule(a, 7)
+        if out_of_sequence:  # B, a week and two days long, was to come first
+            version = version.model_copy(update={"relationships": (late,)})
+        versions.append(version)
+    row = _effects(versions[0], versions[1], target=1).per_change[0]
+    assert row.target_finish_delta_minutes == 6 * DAY
+
+
+def test_a_raise_that_was_worked_in_full_changes_nothing() -> None:
+    worked = _a(12, crew=False, started=False).model_copy(
+        update={"actual_start": MON, "stop": THU, "resume": THU, "percent_complete": 99.0}
+    )
+    row = _effects(_schedule(_a(5, crew=False, started=False), 2), _schedule(worked, 2))
+    assert row.per_change[0].target_finish_delta_minutes == 0
+    assert "12 wd already worked are kept" in row.per_change[0].label
+
+
+def test_a_file_without_stop_and_resume_holds_the_work_done_on_a_crew_too() -> None:
+    """A Primavera file records the remaining duration and no Stop: 8 of 12 days are done, 5 were
+    planned. The activity ends after its 8 days, on its crew's calendar."""
+    worked = _a(12, crew=True, started=False).model_copy(
+        update={
+            "actual_start": MON,
+            "remaining_duration_minutes": 4 * DAY,
+            "percent_complete": 66.0,
+        }
+    )
+    eight = _schedule(_a(8, crew=True, started=False), 2)
+    current = _schedule(worked, 2)
+    row = _effects(_schedule(_a(5, crew=True, started=False), 2), current, target=1)
+    want = _hidden_minutes(eight, current, target=1)
+    assert row.per_change[0].target_finish_delta_minutes == want < 0
+
+
+@pytest.mark.parametrize("same_crew", [True, False])
+def test_a_pause_that_is_over_is_not_waited_out_again(same_crew: bool) -> None:
+    """A worked two days, paused a week and has gone on since. Its rest was cut from 8 days to 2;
+    giving the 6 days back must not bring the week's pause back with them."""
+    pieces = (
+        WorkPiece(start=MON, finish=dt.datetime(2026, 1, 6, 17, 0), work_minutes=2 * DAY),
+        WorkPiece(
+            start=dt.datetime(2026, 1, 14, 8, 0),
+            finish=dt.datetime(2026, 1, 17, 17, 0),
+            work_minutes=4 * DAY,
+        ),
+    )
+
+    def version(days: int, crew_id: int) -> Schedule:
+        task = _a(days, crew=True, started=True, crew_id=crew_id)
+        booking = task.resource_assignments[0].model_copy(update={"work_pieces": pieces})
+        paused = {
+            "resource_assignments": (booking,),
+            "stop": dt.datetime(2026, 1, 15, 17, 0),
+            "resume": dt.datetime(2026, 1, 16, 8, 0),
+        }
+        return _schedule(task.model_copy(update=paused), 2)
+
+    prior, current = version(12, 1 if same_crew else 2), version(6, 1)
+    # the crew works Friday and Saturday now (to 17 January); six more of its days end on the 24th
+    ends = compute_cpm(current).timings[1].early_finish
+    row = _effects(prior, current, target=1).per_change[0]
+    assert ends == 10 * DAY and row.target_finish_delta_minutes == 5 * DAY
 
 
 def test_a_finished_activity_is_never_reopened() -> None:
