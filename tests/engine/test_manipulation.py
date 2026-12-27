@@ -546,11 +546,11 @@ def test_a_finish_before_the_project_start_does_not_end_the_page() -> None:
     )
     was = _s([must])
     now = was.model_copy(update={"calendar": Calendar(**_SATURDAYS)})
-    assert detect_manipulation(was, was) == []
-    assert detect_manipulation(now, was) == []  # it raised; and there is no time left to gain
+    assert detect_manipulation(was, was) == ()
+    assert detect_manipulation(now, was) == ()  # it raised; and there is no time left to gain
     behind = {"status_date": dt.datetime(2025, 6, 2, 8, 0)}  # the same for work long finished
     done = _s([Task(unique_id=1, name="A", duration_minutes=480)]).model_copy(update=behind)
-    assert detect_manipulation(done.model_copy(update={"calendar": now.calendar}), done) == []
+    assert detect_manipulation(done.model_copy(update={"calendar": now.calendar}), done) == ()
 
 
 @pytest.mark.parametrize(
