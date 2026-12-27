@@ -98,6 +98,7 @@ engine/margin_guideline.py	days_dp	round(max(0, finish - zero_margin_finish) / w
 engine/margin_guideline.py	pct_dp	round(100.0 * _cdf_at(cdf, deterministic_finish), 1)
 engine/margin_guideline.py	value_dp	round(total, 1)
 engine/metrics/_common.py	measured_field	round(minutes / minutes_per_day)
+engine/metrics/evm.py	value_dp	round(total_budget - acwp, 2)
 engine/metrics/float_bands.py	days_dp	round(free_min / denom, 1)
 engine/metrics/float_bands.py	pct_dp	round(percent(len(offenders), len(incomplete)), 1)
 engine/metrics/float_erosion.py	value_dp	round(lo, 1)
