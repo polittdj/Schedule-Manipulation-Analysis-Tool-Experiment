@@ -598,8 +598,13 @@ def _loosened_date_limits(
                     else max(_dates_of(current, s)[1] for s, _ in spans)
                 )
             passed = reached is not None and reached > old.date.date()
-            if passed and not cur.is_summary and spans[0][0].total_float < 0
-                and spans[0][0].late_finish <= work_ends(old, length):
+            floats = None if cur.is_summary or not spans else spans[0][0]
+            if (
+                passed
+                and floats is not None
+                and floats.total_float < 0
+                and floats.late_finish <= work_ends(old, length)
+            ):
                 continue  # still late against that date, say by a deadline further on: it shows
             late = late or passed
             by_constraint = by_constraint or (passed and old.label != "deadline")
