@@ -26,6 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from schedule_forensics.engine.cpm import CPMError, CPMResult, compute_cpm, offset_to_datetime
+from schedule_forensics.engine.duration_restore import restored_duration
 from schedule_forensics.engine.path_evolution import effective_critical_set
 from schedule_forensics.model.schedule import Schedule
 
@@ -117,6 +118,7 @@ def compute_path_counterfactual(
     gained_float: list[GainedFloatActivity] = []
     revert_uids: set[int] = set()
     task_updates: dict[int, dict[str, object]] = {}
+    overrides: dict[int, int] = {}
 
     for uid in sorted(left):
         cur_t = cur_by.get(uid)
@@ -141,11 +143,18 @@ def compute_path_counterfactual(
         update: dict[str, object] = {}
         reason = "changed"
         if dur_changed:
-            update["duration_minutes"] = prior_t.duration_minutes
+            restore = restored_duration(prior_t, cur_t, current.resources_by_id)  # ADR-0586
+            update.update(restore.fields)
+            overrides.update(restore.overrides)
             verb = "cut" if cur_t.duration_minutes < prior_t.duration_minutes else "raised"
             changes.append(
                 f"duration {verb} {_wd(cur_t.duration_minutes, per_day)} "
                 f"→ restored {_wd(prior_t.duration_minutes, per_day)}"
+                + (
+                    f" ({_wd(restore.held_at_minutes, per_day)} already worked are kept)"
+                    if restore.held_at_minutes is not None
+                    else ""
+                )
             )
             if cur_t.duration_minutes < prior_t.duration_minutes:
                 reason = "duration_cut"
@@ -244,7 +253,7 @@ def compute_path_counterfactual(
 
     try:
         cf = current.model_copy(update={"tasks": new_tasks, "relationships": tuple(rels)})
-        cf_cpm = compute_cpm(cf)
+        cf_cpm = compute_cpm(cf, duration_overrides=overrides or None)
     except (CPMError, ValueError):
         # the reverted logic produced an unsolvable network (e.g. a cycle) — name the activities
         # but do not claim a counterfactual finish.
