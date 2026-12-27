@@ -2387,7 +2387,14 @@ def compute_cpm(
     # leveling delay: dates advance in wall-clock arithmetic on the task's execution plan; float
     # is the primary leg's calendar minutes. Everything else stays on the integer project axis
     # (byte-identical fast path).
-    exec_plan = _execution_plans(schedule, tasks, duration)
+    # nothing left (an override of 0) still ends on the hours of the crew that did the rest: the
+    # plan that knows them is built from the whole duration, and its tail is what is 0 (ADR-0589)
+    ended = {
+        t.unique_id: t.duration_minutes
+        for t in tasks
+        if duration[t.unique_id] == 0 and t.actual_start and (t.resume or t.stop)
+    }
+    exec_plan = _execution_plans(schedule, tasks, duration | ended if ended else duration)
     task_by_id = net.task_by_id
     ps, cal = schedule.project_start, schedule.calendar
     tod0 = ps.hour * 60 + ps.minute

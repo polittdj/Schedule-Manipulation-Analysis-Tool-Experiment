@@ -23,7 +23,10 @@ from schedule_forensics.engine.metrics.margin import (
     margin_candidates,
 )
 from schedule_forensics.engine.sra import deterministic_margin_bounds
+from schedule_forensics.model.assignment import Assignment
+from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
+from schedule_forensics.model.resource import Resource
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
 
@@ -366,6 +369,78 @@ def test_what_is_left_is_read_from_whatever_the_file_records(
     schedule = _buffered(**margin)
     found = compute_margin(schedule, compute_cpm(schedule))
     assert (found.total_margin_days, found.effective_margin_days) == (left, left)
+
+
+@pytest.mark.parametrize("without", [("stop",), ("resume",), ()])
+def test_a_stop_or_a_resume_alone_says_where_the_rest_begins(without: tuple[str, ...]) -> None:
+    schedule = _buffered(**{k: v for k, v in _USED.items() if k not in without})
+    found = compute_margin(schedule, compute_cpm(schedule))
+    assert (found.total_margin_days, found.effective_margin_days) == (2.0, 2.0)
+    with_it, bare = deterministic_margin_bounds(schedule, None, frozenset({2}))
+    assert with_it - bare == 2 * 480
+
+
+def test_a_margin_that_overran_protects_no_more_than_the_plan_holds() -> None:
+    """Primavera, no Stop: 25 days remaining on a duration of 20. The solver runs the duration, so
+    that is what goes, and not five days more."""
+    schedule = _buffered(
+        actual_start=_at(10), remaining_duration_minutes=25 * 480, percent_complete=10.0
+    )
+    found = compute_margin(schedule, compute_cpm(schedule))
+    assert (found.total_margin_days, found.effective_margin_days) == (25.0, 20.0)
+
+
+def test_a_finished_margin_without_dates_is_nothing_to_the_risk_bounds_either() -> None:
+    schedule = _buffered(percent_complete=100.0)
+    with_it, bare = deterministic_margin_bounds(schedule, None, frozenset({2}))
+    assert with_it == bare
+
+
+@pytest.mark.parametrize("how", ["crew", "task calendar", "elapsed"])
+def test_a_margin_worked_round_the_clock_ends_on_those_hours(how: str) -> None:
+    """Two of four round-the-clock days are left on Saturday at 12:00. Without them the same crew
+    delivers from that moment, five days on: Thursday at 12:00, and not Wednesday at 17:00, the end
+    of a day shift that nobody here works."""
+    clock = Calendar(
+        uid=2,
+        name="24 h",
+        working_minutes_per_day=1440,
+        work_weekdays=(0, 1, 2, 3, 4, 5, 6),
+        day_segments=((0, 1440),),
+    )
+    crew = Resource(unique_id=2, name="Crew", calendar_uid=2)
+
+    def around(minutes: int) -> dict[str, Any]:
+        if how == "crew":
+            return {"resource_assignments": (Assignment(resource_id=2, work_minutes=minutes),)}
+        return {"calendar_uid": 2} if how == "task calendar" else {"duration_is_elapsed": True}
+
+    noon = dt.datetime(2027, 1, 16, 12, 0)
+    margin = Task(
+        unique_id=2,
+        name="Schedule Margin",
+        duration_minutes=4 * 1440,
+        actual_start=noon - dt.timedelta(days=2),
+        stop=noon,
+        resume=noon,
+        remaining_duration_minutes=2 * 1440,
+        percent_complete=50.0,
+        **around(4 * 1440),
+    )
+    deliver = Task(unique_id=3, name="Deliver", duration_minutes=5 * 1440, **around(5 * 1440))
+    schedule = Schedule(
+        name="s",
+        project_start=_MONDAY,
+        status_date=noon,
+        calendars=(Calendar(uid=1), clock),
+        resources=(crew,),
+        tasks=(margin, deliver),
+        relationships=(Relationship(predecessor_id=2, successor_id=3),),
+    )
+    assert compute_cpm(schedule).timings[3].early_finish_wall == noon + dt.timedelta(days=7)
+    spent = compute_cpm(schedule, duration_overrides={2: 0})
+    assert spent.timings[2].early_finish_wall == noon
+    assert spent.timings[3].early_finish_wall == noon + dt.timedelta(days=5)
 
 
 def test_an_elapsed_margin_is_counted_in_elapsed_days() -> None:

@@ -97,6 +97,25 @@ def test_the_zero_margin_curve_of_a_used_margin_lands_on_the_same_bound() -> Non
     assert d["zero_margin_finish_date"] == "2025-01-16"  # three days of work after the 13th
 
 
+def test_a_margin_confirmed_on_an_older_version_and_gone_since_breaks_no_page() -> None:
+    """The confirmed set is the union over the versions: the risk page and its export answered
+    HTTP 500 for a margin activity that the latest version no longer holds."""
+    st = SessionState()
+    client = TestClient(create_app(st))
+    second = b"<Task><UID>4</UID><Name>Margin B</Name><Duration>PT8H0M0S</Duration></Task>"
+    old = _mspdi_with_margin().replace(b"</Tasks>", second + b"</Tasks>")
+    old = old.replace(b"<Title>", b"<StatusDate>2025-01-06T08:00:00</StatusDate><Title>")
+    new = _mspdi_with_margin().replace(
+        b"<Title>", b"<StatusDate>2025-01-07T08:00:00</StatusDate><Title>"
+    )
+    for name, file in (("v1.xml", old), ("v2.xml", new)):
+        client.post("/upload", files=[("files", (name, file, "text/xml"))])
+    st.margin_overlay[next(iter(st.schedules))] = frozenset({2, 4})
+    risk = client.get("/api/margin/risk?zero_margin=1")
+    assert risk.status_code == 200 and risk.json()["margin_wd"] == 5.0
+    assert client.get("/export/xlsx/margin?zero_margin=1").status_code == 200
+
+
 def test_panel_and_js_carry_the_toggle(sc) -> None:  # type: ignore[no-untyped-def]
     _st, client = sc
     html = client.get("/margin").text
