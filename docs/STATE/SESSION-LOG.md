@@ -21838,3 +21838,17 @@ commit, not a rebase. The resolution:
 - **Pure-logic mode:** over 34 files only DCMA-12 changed, on six.
 - **Previous merge:** #771 as `58cb2a6e`, tree equal to the green head `79e86797`; `main`'s run 52059387696 was still in progress at this writing.
 - **Not run here:** the whole test suite; CI runs it.
+
+## 2026-12-27 (c) — POLARIS: a restored duration reaches the solver (stress item S1, ADR-0586) · v1.0.330
+
+- **Asked:** S1 to S11 of the stress test, one pull request each, each re-proved by a failing test first, with a pass and a fail case and an independent tester. The stress README lay on #772's branch; at the operator's word this session squash-merged #772 as `f63fb178` (tree equal to its green head) and took it in.
+- **S1 re-proved:** three of four hand networks read 0 for +5 or +6 working days; 1,528 of 2,930 random "undo everything" checks were wrong. `path_counterfactual.py` had the same line, and the audit's A0923-CPM-010 was the started half.
+- **Plans that fell** (QC-3): giving the prior bookings back wholesale (charges leveling splits and crew swaps to the duration), the solver's override alone (moves a material booking whose window never changed), and FX03 / FX04 as judges (neither holds a changed duration).
+- **The tester, round one:** six defects, 39 of 62 mutants alive. Fixed red first. Its objection to a booking's leveling delay going back was put to MS Project's stored dates: 23 of 23 version pairs of UID 398 agree in direction with the delay, none without it. The row now says so.
+- **Round two:** the correction for pauses had turned one sign, and three more corners. Now every pause keeps its place by the work before it. 59 of 60 deliberate breaks are caught; the last changes nothing.
+- **Suites before round two's last corrections:** 2,185 (engine, AI, model, half of the web tests that read these modules) and 341 (the other half, two audit modules) green.
+
+## 2026-12-27 (d) — POLARIS: TCPI fails once more than the budget is spent (stress item S2, ADR-0587) · v1.0.331
+
+- **S2 re-proved:** five tests red on the tree before. One verdict moves on the operator's files.
+- **The tester:** the library text and the arithmetic hold; a "-0.0", a failing 0.6 without a sentence and five unnoticed breaks fixed.

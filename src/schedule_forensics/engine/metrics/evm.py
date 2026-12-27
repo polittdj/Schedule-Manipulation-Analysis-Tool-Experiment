@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from schedule_forensics.engine.cpm import CPMResult, booking_calendar, working_minutes_between
 from schedule_forensics.engine.metrics._common import (
@@ -333,20 +333,33 @@ def compute_evm_indices(
             disclosed=actuals_missing,
             population=len(started_budgeted),
         )
-        tcpi_denom = total_budget - acwp
+        # What is left of the budget, to the cent, as money is recorded: work priced at 33.3333 on
+        # a budget of 33.33 is on its budget, and a sum of decimals which lands on the budget is
+        # neither a hair above nor below it.
+        budget_left = round(total_budget - acwp, 2)
         # TCPI is the efficiency the REMAINING work must achieve, so the pass bar runs the
         # other way from SPI/CPI: <= 1.0 means the programme has room, > 1.0 means it must
         # outperform its own plan to land on budget. Published that way in help.py; scored
         # GE until MF-01 (ADR-0410), which reported PASS on programmes that could not
         # afford to finish.
-        out["tcpi"] = _index(
+        tcpi = _index(
             "tcpi",
             "TCPI",
-            (total_budget - bcwp) / tcpi_denom if tcpi_denom else None,
+            (total_budget - bcwp) / budget_left if budget_left else None,
             1.0,
             Direction.LE,
             disclosed=actuals_missing,
             population=len(started_budgeted),
+        )
+        # Once more than the budget is spent the divisor is negative, and so is the index: the
+        # reference library's own figure (-1.21 on the 24-hour Hard_File), and "<= 1.0" is true of
+        # every negative number. The bar asks whether the rest can still land on budget, and
+        # nothing can: the verdict is FAIL whatever the quotient reads (ADR-0587).
+        # + 0.0: next to nothing over a negative rest rounds to "-0.0"
+        out["tcpi"] = (
+            tcpi
+            if budget_left >= 0
+            else replace(tcpi, value=tcpi.value + 0.0, status=CheckStatus.FAIL)
         )
     else:
         out["spi"] = _na_index("spi", "SPI")
