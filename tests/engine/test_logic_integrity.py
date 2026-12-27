@@ -7,9 +7,11 @@ Hand-verified synthetic networks. Both checks are parity-isolated (lightweight d
 from __future__ import annotations
 
 import datetime as dt
+import random
 
 import pytest
 
+from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.engine.metrics import logic_integrity
 from schedule_forensics.engine.metrics.logic_integrity import compute_logic_integrity
 from schedule_forensics.model.relationship import Relationship, RelationshipType
@@ -153,3 +155,78 @@ def test_long_chain_does_not_overflow_recursion() -> None:
     c = _check(_sched(tasks, rels), "redundant_logic")
     assert c.count == 1
     assert c.offenders == (f"1→{n}",)
+
+
+# ── ADR-0594 (S10): a link is redundant only where the other path guarantees as much ─────
+
+FS, SS, FF, SF = (
+    RelationshipType.FS,
+    RelationshipType.SS,
+    RelationshipType.FF,
+    RelationshipType.SF,
+)
+
+
+def _link(p: int, s: int, kind: RelationshipType = FS, days: int = 0) -> Relationship:
+    return Relationship(predecessor_id=p, successor_id=s, type=kind, lag_minutes=days * DAY)
+
+
+@pytest.mark.parametrize(
+    ("direct", "path", "redundant"),
+    [
+        pytest.param([_link(1, 3)], [_link(1, 2), _link(2, 3)], True, id="plain"),
+        # the link that drives the finish: 20 days' wait beside a chain of one day's work
+        pytest.param([_link(1, 3, FS, 20)], [_link(1, 2), _link(2, 3)], False, id="lag-drives"),
+        pytest.param([_link(1, 3, FS, 3)], [_link(1, 2, FS, 2), _link(2, 3)], False, id="lag-3-2"),
+        pytest.param([_link(1, 3, FS, 3)], [_link(1, 2, FS, 2), _link(2, 3, FS, 1)], True, id="33"),
+        pytest.param([_link(1, 3)], [_link(1, 2, FS, -1), _link(2, 3)], False, id="lead"),
+        pytest.param([_link(1, 3, FS, -1)], [_link(1, 2, FS, -1), _link(2, 3)], True, id="leads"),
+        # start-to-start all the way says nothing about when 1 has finished
+        pytest.param([_link(1, 3)], [_link(1, 2, SS), _link(2, 3, SS)], False, id="ss-path"),
+        pytest.param([_link(1, 3, SS)], [_link(1, 2, SS), _link(2, 3, SS)], True, id="ss-by-ss"),
+        pytest.param([_link(1, 3, SS)], [_link(1, 2), _link(2, 3)], True, id="ss-by-fs"),
+        pytest.param([_link(1, 3, FF)], [_link(1, 2), _link(2, 3)], True, id="ff-by-fs"),
+        pytest.param([_link(1, 3)], [_link(1, 2, FF), _link(2, 3, FF)], False, id="ff-path"),
+        pytest.param([_link(1, 3, SF)], [_link(1, 2, SS), _link(2, 3, FF)], True, id="sf"),
+        # tied twice: superfluous only when both ties are
+        pytest.param(
+            [_link(1, 3, SS), _link(1, 3, FF, 9)], [_link(1, 2), _link(2, 3)], False, id="one"
+        ),
+        pytest.param(
+            [_link(1, 3, SS), _link(1, 3, FF)], [_link(1, 2), _link(2, 3)], True, id="both"
+        ),
+    ],
+)
+def test_a_link_is_redundant_only_where_the_other_path_guarantees_as_much(
+    direct: list[Relationship], path: list[Relationship], redundant: bool
+) -> None:
+    check = _check(_sched([_task(1), _task(2), _task(3)], [*path, *direct]), "redundant_logic")
+    assert check.offenders == (("1→3",) if redundant else ())
+
+
+def test_deleting_a_link_called_redundant_never_moves_a_date() -> None:
+    """The definition, tried out: random logic, and for every link called redundant the network is
+    solved with and without it under eight sets of random durations."""
+    called = 0
+    for seed in range(160):
+        rng = random.Random(seed)
+        count = rng.randint(3, 6)
+        links = [
+            _link(a, b, rng.choice((FS, FS, SS, FF, SF)), rng.choice((0, 0, 0, 1, 3, -1)))
+            for b in range(2, count + 1)
+            for a in range(1, b)
+            if rng.random() < 0.5
+        ]
+        tasks = [_task(uid) for uid in range(1, count + 1)]
+        for offender in _check(_sched(tasks, links), "redundant_logic").offenders:
+            called += 1
+            pair = tuple(int(uid) for uid in offender.split("→"))
+            others = [r for r in links if (r.predecessor_id, r.successor_id) != pair]
+            for _ in range(8):
+                drawn = [_task(t.unique_id, rng.choice((0, 1, 2, 5, 9))) for t in tasks]
+                with_it = compute_cpm(_sched(drawn, links)).timings
+                without = compute_cpm(_sched(drawn, others)).timings
+                assert {u: (t.early_start, t.early_finish) for u, t in with_it.items()} == {
+                    u: (t.early_start, t.early_finish) for u, t in without.items()
+                }, f"seed {seed}, link {offender}"
+    assert called > 60
