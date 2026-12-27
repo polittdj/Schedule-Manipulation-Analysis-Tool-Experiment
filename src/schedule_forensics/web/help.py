@@ -740,8 +740,10 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
         "the baseline finish curve is the completed work vs the time actually elapsed' — it sees "
         "stalled work (AT keeps growing while ES freezes). Reported alongside the Acumen "
         "per-activity SPI(t) below; the two methods answer different questions and can "
-        "legitimately disagree in direction (ADR-0176).",
-        "Earned Schedule / Actual Time",
+        "legitimately disagree in direction (ADR-0176). Only baselined activities count: finished "
+        "work that was never baselined earns nothing on the baseline curve (ADR-0588).",
+        "Earned Schedule / Actual Time; Earned Schedule = the Nth baseline finish, N = completed "
+        "activities that have a baseline finish",
         _EVM,
     ),
     "spi_t_acumen": _doc(

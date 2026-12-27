@@ -21852,3 +21852,9 @@ commit, not a rebase. The resolution:
 
 - **S2 re-proved:** five tests red on the tree before. One verdict moves on the operator's files.
 - **The tester:** the library text and the arithmetic hold; a "-0.0", a failing 0.6 without a sentence and five unnoticed breaks fixed.
+
+## 2026-12-27 (S3) — POLARIS: only baselined work earns its place on the SPI(t) curve (stress item S3, ADR-0588) · v1.0.332
+
+- **S3 re-proved** red; SVt, the forecast and the WBS breakdown share the function and follow.
+- **The tester** recounted 358 of 358 groups with its own code.
+- **On the way there:** #773 went red once, because five new `round()` calls were not in the rounding ledger (`tests/guards/round_site_ledger.tsv`). The local runs before that push had left `tests/guards` out.

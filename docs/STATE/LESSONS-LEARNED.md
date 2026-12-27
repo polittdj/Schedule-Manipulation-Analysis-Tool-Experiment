@@ -435,6 +435,12 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-27 (S3) — The two counts of a ratio have to come from the same people
+
+* The numerator counted everyone who was finished, the curve only those with a baseline. **Lesson:** write the population once and take both terms from it.
+* `tests/guards` belongs in every run before a push: CI needed 49 minutes to say what the folder says in two.
+* A suite was running on a tree when fixes were merged into that tree; the run was worth nothing and was thrown away. **Lesson:** a measured tree is a copy of its own (QC-1 says so, and it still happened).
+
 ### 2026-12-27 (d) — A threshold on a ratio needs a word about the sign of its divisor
 
 * "At most 1.0" was true of −1.21. **Lesson:** for every index, ask what its verdict reads once the denominator crosses zero, not only when it is zero.
