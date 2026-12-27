@@ -435,6 +435,19 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-27 (b) — "Both moved by the same amount" is true of two things that stand still
+
+* **The critical path test compared two movements and never asked whether there was one.** On ten of thirty files its delay reached nothing, and 0 = 0 read PASS. **Lesson:** a test that compares two effects first proves that its cause arrived.
+* **To change an input, use the solver's own door.** DCMA-12 rewrote the stored duration; the engine derives a crew's work ratio from that field, so the longer duration shrank the ratio and the work stayed as long. The SRA had used `duration_overrides` for months.
+* **"NOT_IN_BIBLE" was a claim, and nobody had searched for the tile's name.** Four library formulas stood under "2. Leads", "3. Lags" and "4. … Relations" while the formula audit said that there were none, so no oracle was ever asked for.
+* **A unit fix has to visit every reader of the quantity.** ADR-0516 gave Total Float its own calendar's day for checks 6 and 7. CPLI reads the same float and kept the project's day, until it printed -1.66. **Lesson:** after a unit rule changes, list every reader of that field.
+* **The operator's sheets named most of it in July.** "Acumen shows 8 but … the program also says 5" was read as Fuse's oddity. It was the definition.
+* **The surviving mutant was right.** N/A for an activity that does not move looked careful; it would have hidden a finish pin, the failure the check exists to find.
+* **`python -m pytest` puts the current folder on the path; CI's plain `pytest` does not.** Two new modules imported `tests.parity…`, passed here and could not be collected there. The repo's own form is `from parity…`. **Lesson:** run a new test module once with the command CI uses.
+* **The reference tool was right about the one file nobody had asked about.** "Acumen disagrees on four files" was four different answers: one was our hole (an open end left by cut logic), one was Fuse's (two marks for one network), two were deliberate. **Lesson:** a disagreement is diagnosed file by file, never as a class.
+* **The author's own tests did not find the author's own hole.** A rule added at 05:50 was broken by an independent tester by 06:05 (a link into a summary). It worked from the authority's text and had not read the code. **Lesson:** a fix to a verdict gets a blind attacker before it is called done.
+* **A root cause is searched for in every caller of the same door.** The duration rewrite that blinded DCMA-12 also blinds the per-change effects of /integrity.
+
 ### 2026-12-27 — A sentence about a file is a claim about the file: open the file; and a program that is only named python
 
 * **The page said "left off the PowerPoint and the Excel export"; nobody had opened one.** The sentence was written for the slide and pinned word for word by nine tests, each of which compared it with itself. **Lesson:** a sentence about a file is tested against the file. The new tests unpack every format and look for the names.

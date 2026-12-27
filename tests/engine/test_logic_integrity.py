@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import random
+import time
 
 import pytest
 
@@ -16,7 +17,7 @@ from schedule_forensics.engine.metrics import logic_integrity
 from schedule_forensics.engine.metrics.logic_integrity import compute_logic_integrity
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
-from schedule_forensics.model.task import Task
+from schedule_forensics.model.task import ConstraintType, Task
 
 MON = dt.datetime(2025, 1, 6, 8, 0)
 DAY = 480
@@ -230,3 +231,116 @@ def test_deleting_a_link_called_redundant_never_moves_a_date() -> None:
                     u: (t.early_start, t.early_finish) for u, t in without.items()
                 }, f"seed {seed}, link {offender}"
     assert called > 60
+
+
+def _at(day: int, hour: int = 8) -> dt.datetime:
+    """Working day ``day`` of the project, 0 being Monday 6 January 2025."""
+    return MON + dt.timedelta(days=day // 5 * 7 + day % 5, hours=hour - 8)
+
+
+def _on_own_dates(uid: int, rng: random.Random) -> Task:
+    """An activity that its logic may not place: must-dated, scheduled by hand, finished or under
+    way since a random day, or none of it."""
+    days, day = rng.choice((1, 2, 5, 9)), rng.randint(0, 12)
+    kind = rng.choice(("free", "free", "must", "manual", "finished", "started"))
+    fields: dict[str, object] = {}
+    if kind == "must":
+        fields = {"constraint_type": ConstraintType.MSO, "constraint_date": _at(day)}
+    elif kind == "manual":
+        fields = {"is_manual": True, "start": _at(day), "finish": _at(day + days - 1, 17)}
+    elif kind == "finished":
+        fields = {
+            "percent_complete": 100.0,
+            "actual_start": _at(day),
+            "actual_finish": _at(day + days - 1, 17),
+        }
+    elif kind == "started":
+        fields = {
+            "percent_complete": 50.0,
+            "actual_start": _at(day),
+            "stop": _at(day, 17),
+            "resume": _at(day + 1),
+            "remaining_duration_minutes": days * DAY,
+        }
+        days += 1
+    return _task(uid, days, **fields)
+
+
+def test_nor_does_it_where_activities_stand_on_dates_of_their_own() -> None:
+    """A path through an activity that no link places holds nothing back. A Must-Start-On in the
+    middle let the last activity start seven days earlier once the "redundant" link was gone."""
+    called = 0
+    for seed in range(1500):
+        rng = random.Random(seed)
+        count = rng.randint(3, 5)
+        links = [
+            _link(a, b, rng.choice((FS, FS, FS, SS, FF)), rng.choice((0, 0, 0, 1, -1)))
+            for b in range(2, count + 1)
+            for a in range(1, b)
+            if rng.random() < 0.6
+        ]
+        tasks = [_on_own_dates(uid, rng) for uid in range(1, count + 1)]
+        for offender in _check(_sched(tasks, links), "redundant_logic").offenders:
+            called += 1
+            pair = tuple(int(uid) for uid in offender.split("→"))
+            others = [r for r in links if (r.predecessor_id, r.successor_id) != pair]
+            with_it = compute_cpm(_sched(tasks, links)).timings
+            without = compute_cpm(_sched(tasks, others)).timings
+            assert {u: (t.early_start, t.early_finish) for u, t in with_it.items()} == {
+                u: (t.early_start, t.early_finish) for u, t in without.items()
+            }, f"seed {seed}, link {offender}"
+    assert called > 300
+
+
+@pytest.mark.parametrize(
+    ("middle", "redundant"),
+    [
+        ({}, True),
+        ({"constraint_type": ConstraintType.MSO, "constraint_date": _at(1)}, False),
+        ({"constraint_type": ConstraintType.MFO, "constraint_date": _at(1, 17)}, False),
+        ({"constraint_type": ConstraintType.SNET, "constraint_date": _at(1)}, True),
+        ({"is_manual": True, "start": _at(1), "finish": _at(1, 17)}, False),
+        # finished after the first was: it did wait. Finished before it: it did not
+        (
+            {"percent_complete": 100.0, "actual_start": _at(10), "actual_finish": _at(10, 17)},
+            True,
+        ),
+        ({"percent_complete": 100.0, "actual_start": _at(0), "actual_finish": _at(0, 17)}, False),
+        ({"percent_complete": 50.0, "actual_start": _at(10)}, True),
+        ({"percent_complete": 50.0, "actual_start": _at(9)}, False),
+    ],
+)
+def test_the_activity_in_the_middle_has_to_wait_for_the_first(
+    middle: dict[str, object], redundant: bool
+) -> None:
+    """1 → 2 → 3 beside 1 → 3, the first finished on the evening of day 9."""
+    first = _task(1, 10, percent_complete=100.0, actual_start=_at(0), actual_finish=_at(9, 17))
+    network = _sched([first, _task(2, 1, **middle), _task(3)], [_rel(1, 2), _rel(2, 3), _rel(1, 3)])
+    assert _check(network, "redundant_logic").offenders == (("1→3",) if redundant else ())
+
+
+def test_between_dates_that_are_history_the_logic_is_read_as_drawn() -> None:
+    """All three are finished, out of sequence: no link moves anything any more."""
+    done = [
+        _task(u, 1, percent_complete=100.0, actual_start=_at(d), actual_finish=_at(d, 17))
+        for u, d in ((1, 5), (2, 0), (3, 1))
+    ]
+    network = _sched(done, [_rel(1, 2), _rel(2, 3), _rel(1, 3)])
+    assert _check(network, "redundant_logic").offenders == ("1→3",)
+
+
+def test_a_dense_network_at_the_limit_is_weighed_while_a_page_loads() -> None:
+    """4,000 activities and 12,000 links: 24 seconds in the first version of ADR-0594's rule, half
+    a second now. The bound leaves a slow machine ten times that."""
+    rng = random.Random(5)
+    pairs: set[tuple[int, int]] = set()
+    while len(pairs) < 12_000:
+        a = rng.randint(1, 4_000)
+        b = a + rng.randint(1, 20)
+        if b <= 4_000:
+            pairs.add((a, b))
+    network = _sched([_task(u) for u in range(1, 4_001)], [_rel(a, b) for a, b in sorted(pairs)])
+    began = time.perf_counter()
+    check = _check(network, "redundant_logic")
+    assert check.evaluated and check.count > 1_000
+    assert time.perf_counter() - began < 5.0
