@@ -29,7 +29,7 @@ from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.resource import Resource, ResourceType
 from schedule_forensics.model.schedule import Schedule
-from schedule_forensics.model.task import Task, TaskType
+from schedule_forensics.model.task import ConstraintType, Task, TaskType
 
 DAY = 480
 MON = dt.datetime(2026, 1, 5, 8, 0)
@@ -455,6 +455,10 @@ def test_a_milestone_that_was_an_activity_gets_its_days_back_on_its_new_crew() -
     same_length = _schedule(_a(12, crew=True, started=False), 2)
     current = _schedule(now, 2)
     assert _undone(prior, current) == _hidden_minutes(same_length, current) > 5 * DAY
+    # so does one whose crew stood there without any hours, as an owner's name does
+    owner = booked.model_copy(update={"work_minutes": 0, "units": 0.0})
+    named = _schedule(now.model_copy(update={"resource_assignments": (owner,)}), 2)
+    assert _undone(prior, named) == _hidden_minutes(same_length, named)
     # and from a duration on another clock, where a share of nothing cannot be taken
     elapsed = Task(
         unique_id=1, name="A", duration_minutes=12 * ELAPSED_DAY, duration_is_elapsed=True
@@ -515,6 +519,11 @@ def test_a_restored_booking_delay_is_measured_and_said() -> None:
     row = _effects(prior, current).per_change[0]
     assert row.target_finish_delta_minutes == _hidden_minutes(prior, current) > 0
     assert row.label.endswith("; with its crew's leveling delay as it was)")
+    # with nothing left the whole activity is run again, its delay included, and it is said too
+    (task, *others) = current.tasks
+    ran = {"actual_start": MON, "stop": THU, "resume": THU, "percent_complete": 99.0}
+    done = current.model_copy(update={"tasks": (task.model_copy(update=ran), *others)})
+    assert "leveling" in _effects(version(5 * DAY, 3 * ELAPSED_DAY), done).per_change[0].label
     # no delay changed: nothing to say
     unchanged = _effects(version(3 * DAY, 0), current).per_change[0]
     assert "leveling" not in unchanged.label
@@ -676,6 +685,91 @@ def test_a_new_crew_works_through_a_duration_that_was_on_another_clock(
         want = _hidden_minutes(version(days, was_elapsed, 2), current)
         assert _undone(version(days, was_elapsed, 1), current) == want
         assert want > 0 or days == 2  # a short raise can end under the rival activity
+
+
+@pytest.mark.parametrize("kind", [ConstraintType.MFO, ConstraintType.MSO])
+def test_a_pinned_activity_with_nothing_left_gets_its_days_after_its_predecessor(
+    kind: ConstraintType,
+) -> None:
+    """A Must date places the start by the duration. A was cut from 9 days to the one it has worked,
+    and its predecessor B is still running: the 8 days are work to do after B."""
+
+    def version(days: int, left: int) -> Schedule:
+        task = Task(
+            unique_id=1,
+            name="A",
+            duration_minutes=days * DAY,
+            actual_start=MON,
+            stop=MON.replace(hour=17),
+            resume=MON.replace(hour=17),
+            remaining_duration_minutes=left * DAY,
+            percent_complete=99.0,
+            constraint_type=kind,
+            constraint_date=dt.datetime(2026, 1, 9, 17, 0),
+        )
+        late = Relationship(predecessor_id=2, successor_id=1)
+        return _schedule(task, 6).model_copy(update={"relationships": (late,)})
+
+    current = version(1, 0)
+    assert _undone(version(9, 8), current, target=1) == 8 * DAY
+    assert _hidden_minutes(version(1, 8), current, target=1) == 8 * DAY  # by the solver itself
+
+
+def test_a_must_date_taken_off_with_the_days_comes_back_with_them() -> None:
+    """The cut from 9 days to the one worked, and the Must-Finish-On date taken off with it. All
+    changes together are the prior version again, whose 8 days left follow B."""
+    late = (Relationship(predecessor_id=2, successor_id=1),)
+    pin = {
+        "constraint_type": ConstraintType.MFO,
+        "constraint_date": dt.datetime(2026, 1, 9, 17, 0),
+    }
+    record = {
+        "actual_start": MON,
+        "stop": MON.replace(hour=17),
+        "resume": MON.replace(hour=17),
+        "percent_complete": 99.0,
+    }
+    nine, one = (
+        Task(unique_id=1, name="A", duration_minutes=days * DAY, **record) for days in (9, 1)
+    )
+    left = {"remaining_duration_minutes": 8 * DAY, **pin}
+    prior, current = (
+        _schedule(task, 6).model_copy(update={"relationships": late})
+        for task in (
+            nine.model_copy(update=left),
+            one.model_copy(update={"remaining_duration_minutes": 0}),
+        )
+    )
+    report = compute_change_effects(prior, current, target_uid=1)
+    assert report is not None and len(report.per_change) == 2
+    assert report.aggregate_target_finish_delta_minutes == _hidden_minutes(prior, current, target=1)
+
+
+def test_a_pinned_activity_that_changed_clocks_is_run_whole() -> None:
+    """Nothing left of 9 elapsed days, planned at 4 working ones and pinned to finish on 9
+    January: all of the 4 days are done, and they end earlier than the 9 did."""
+    pin = {
+        "constraint_type": ConstraintType.MFO,
+        "constraint_date": dt.datetime(2026, 1, 9, 17, 0),
+    }
+    record = {"actual_start": MON, "stop": THU, "resume": THU, "percent_complete": 99.0}
+
+    def version(minutes: int, elapsed: bool) -> Schedule:
+        return _schedule(
+            Task(
+                unique_id=1,
+                name="A",
+                duration_minutes=minutes,
+                duration_is_elapsed=elapsed,
+                remaining_duration_minutes=0,
+                **record,
+                **pin,
+            ),
+            1,
+        )
+
+    prior, current = version(4 * DAY, False), version(9 * ELAPSED_DAY, True)
+    assert _undone(prior, current, target=1) == _hidden_minutes(prior, current, target=1) < 0
 
 
 def test_elapsed_work_that_is_kept_is_counted_in_elapsed_days() -> None:

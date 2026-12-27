@@ -90,14 +90,19 @@ def _bookings_as_they_were(
     return tuple(out)
 
 
-def _spanning(bookings: tuple[Assignment, ...], minutes: int) -> tuple[Assignment, ...]:
+def _spanning(
+    bookings: tuple[Assignment, ...], minutes: int, resources: Mapping[int, Resource]
+) -> tuple[Assignment, ...]:
     """The bookings with every crew working through all of ``minutes``: what is left to say of a
     crew the prior version did not book, where the present duration gives no share to keep (it is
-    zero, or counted on another clock)."""
-    return tuple(
-        a.model_copy(update={"units": a.work_minutes / minutes}) if a.work_minutes else a
-        for a in bookings
-    )
+    zero, or counted on another clock). A crew that stands on a milestone with no work included."""
+
+    def _is_crew(a: Assignment) -> bool:
+        res = resources.get(a.resource_id)
+        return res is not None and res.type is ResourceType.WORK
+
+    full = {"work_minutes": minutes, "units": 1.0}
+    return tuple(a.model_copy(update=full) if _is_crew(a) else a for a in bookings)
 
 
 def _pauses_in_place(
@@ -178,7 +183,14 @@ def restored_duration(
     if sized is not None:
         crew = whole["resource_assignments"] = sized
     elif crew and was and (unit or now == 0):
-        crew = whole["resource_assignments"] = _spanning(crew, was)
+        crew = whole["resource_assignments"] = _spanning(crew, was, resources)
+    delays = [
+        tuple(a.leveling_delay_minutes for a in bookings)
+        for bookings in (sized or (), current.resource_assignments)
+    ]
+    delay_back = (
+        delays[0] != delays[1] and sized is not None and current.task_type is TaskType.FIXED_UNITS
+    )
     if restart is not None and was > 0:
         # The solver reads an override of a started activity as remaining work, so the restored
         # duration goes in through the fields, and a new crew's shares are kept by its units.
@@ -187,19 +199,24 @@ def restored_duration(
         whole["resource_assignments"] = _pauses_in_place(crew, now, was)
         if left:  # Resume + remaining places the finish
             return _made({**whole, "remaining_duration_minutes": was - done})
+        if (current.has_mandatory_constraint or prior.has_mandatory_constraint) and not unit:
+            # A Must-Start-On / Must-Finish-On date places the start by the duration, so that field
+            # stays as it is: the days that were cut are remaining work behind the record. (One in
+            # the prior version comes back when all the changes are undone together.) Every pause
+            # is over, because nothing was left.
+            closed = tuple(
+                a.model_copy(update={"work_pieces": ()}) for a in current.resource_assignments
+            )
+            return _made({"resource_assignments": closed, "remaining_duration_minutes": was - done})
         # The file records nothing as left: the solver runs the whole duration from the actual
         # start, or the percentage's remainder where the logic start is later. The percentage is
         # what was done of the restored duration; where the file leaves the remaining out, the
         # solver reads the present percentage as the share that was done.
         share = 100.0 if current.remaining_duration_minutes == 0 else current.percent_complete
-        return _made(
-            {**whole, "remaining_duration_minutes": None, "percent_complete": share * done / was}
+        return DurationRestore(
+            {**whole, "remaining_duration_minutes": None, "percent_complete": share * done / was},
+            leveling_delay_back=delay_back,
         )
     if sized is None and crew and not unit and now:
         return _made(None, {current.unique_id: was})
-    delays = [
-        tuple(a.leveling_delay_minutes for a in bookings)
-        for bookings in (sized or (), current.resource_assignments)
-    ]
-    levels = current.task_type is TaskType.FIXED_UNITS and sized is not None
-    return DurationRestore(whole, leveling_delay_back=levels and delays[0] != delays[1])
+    return DurationRestore(whole, leveling_delay_back=delay_back)
