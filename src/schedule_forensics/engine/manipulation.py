@@ -7,6 +7,8 @@ two snapshots — each as a cited :class:`~schedule_forensics.engine.recommendat
 
 * **deleted tasks** that were on the prior critical/driving path (work removed to keep the
   finish from slipping);
+* **activities turned into summaries** — not a deletion, the row is still there; HIGH where the
+  children of one that was on the prior critical path cover less time than it did (ADR-0591);
 * **deleted logic** (relationships removed — breaking ties that would otherwise push dates);
 * **shortened durations** on still-incomplete activities (compressing to hold a date);
 * **constraint tightening** — a hard date constraint (MSO/MFO/SNLT/FNLT) added to an
@@ -44,6 +46,7 @@ from schedule_forensics.engine.recommendations import (
     Finding,
     Severity,
 )
+from schedule_forensics.engine.summary_logic import summary_leaf_descendants
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
 
@@ -75,6 +78,11 @@ def detect_manipulation(
 
     per_day = current.calendar.working_minutes_per_day or 480
     findings.extend(_deleted_tasks(diff, prior_by_id, prior_critical, prior.source_file))
+    findings.extend(
+        _broken_down_tasks(
+            diff, prior_by_id, current, cpm_prior, cpm_current, prior_critical, per_day=per_day
+        )
+    )
     findings.extend(_deactivated_tasks(diff, cur_by_id, prior_critical, current.source_file))
     findings.extend(_deleted_logic(diff, prior_by_id, prior.source_file, per_day=per_day))
     findings.extend(
@@ -119,6 +127,78 @@ def _deleted_tasks(
             course_of_action="Confirm each deletion is authorized scope removal, not work "
             "removed to keep the critical path or a target date from slipping.",
             citations=citations,
+        )
+    ]
+
+
+def _broken_down_tasks(
+    diff: VersionDiff,
+    prior_by_id: dict[int, Task],
+    current: Schedule,
+    prior_cpm: CPMResult,
+    current_cpm: CPMResult,
+    prior_critical: set[int],
+    *,
+    per_day: int,
+) -> list[Finding]:
+    """Activities that became summary rows: their work now lies in child activities (ADR-0591).
+
+    Breaking work down is ordinary planning, so by itself it is a LOW review item. It is also a way
+    to shorten an activity without a duration change to show for it, because a summary's duration is
+    a roll-up. So the working time its children span is set beside the duration it had: where that
+    is less, the item is MEDIUM, and HIGH when the activity was on the prior critical path.
+    """
+    from schedule_forensics.engine.change_effects import _wd_text  # deferred: import cycle
+
+    if not diff.became_summary:
+        return []
+    children = summary_leaf_descendants(current)
+    timings = current_cpm.timings
+    told: list[str] = []
+    shorter: list[int] = []
+    for uid in diff.became_summary:
+        task = prior_by_id[uid]
+        below = [timings[c] for c in children.get(uid, ()) if c in timings]
+        # both as spans on the project's own axis, so that an elapsed or crew-driven activity is
+        # compared by the time it took and not by the number its duration field held
+        was = prior_cpm.timings.get(uid, None)
+        before = was.early_finish - was.early_start if was is not None else task.duration_minutes
+        now = max(t.early_finish for t in below) - min(t.early_start for t in below) if below else 0
+        if now < before:
+            shorter.append(uid)
+        told.append(
+            f"UID {uid} '{task.name}' took {_wd_text(before, per_day)} wd → its {len(below)} child "
+            f"activit{'y takes' if len(below) == 1 else 'ies take'} {_wd_text(now, per_day)} wd"
+        )
+    on_path = [u for u in shorter if u in prior_critical]
+    count = len(diff.became_summary)
+    detail = (
+        f"{count} activities of the prior version are summary rows now: their work lies in child "
+        "activities. " + "; ".join(told[:6])
+    )
+    if len(told) > 6:
+        detail += f"; +{len(told) - 6} more, all cited"
+    detail += "."
+    if shorter:
+        detail += (
+            f" {len(shorter)} of them take less working time than before, and no shortened "
+            "duration shows for it, because a summary's duration is a roll-up"
+        )
+        if on_path:
+            detail += f"; {len(on_path)} were on the prior critical path (UIDs {on_path})"
+        detail += "."
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=(Severity.HIGH if on_path else Severity.MEDIUM if shorter else Severity.LOW),
+            metric_id="MANIP_BROKEN_DOWN",
+            title=f"{count} activities turned into summaries since the prior version",
+            detail=detail,
+            course_of_action="Confirm that the child activities carry the whole scope of the "
+            "activity they replace, and that any time taken out of it has a basis.",
+            citations=tuple(
+                _cite(current.source_file, current.tasks_by_id[u]) for u in diff.became_summary
+            ),
         )
     ]
 

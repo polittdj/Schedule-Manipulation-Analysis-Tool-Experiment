@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import datetime as dt
 import itertools
+from itertools import pairwise
 
+import pytest
+
+from schedule_forensics.engine.diff import diff_versions
 from schedule_forensics.engine.manipulation import detect_manipulation, trend_across_versions
 from schedule_forensics.engine.recommendations import Severity
 from schedule_forensics.model.calendar import Calendar
@@ -416,3 +420,78 @@ def test_baseline_change_detail_states_magnitude_and_handles_set_and_erased() ->
     assert "UID 1 baseline finish 2025-02-01 → 2025-03-03 (+30 calendar days)" in f.detail
     assert "UID 2 baseline finish set to 2025-05-01 (was unset)" in f.detail
     assert "UID 3 baseline start erased (was 2025-01-06)" in f.detail
+
+
+# ── ADR-0591 (S6): an activity that gained children was not deleted ───────────────────────
+
+
+def _dig_pour_roof(*children: int, linked: bool = True) -> Schedule:
+    """Dig (UID 1, 5 d) → Pour (UID 2, 10 d) → Roof (UID 3, 5 d), all critical. With ``children``
+    Pour is a summary over activities of that many days each, in a row."""
+    pour = Task(unique_id=2, name="Pour", duration_minutes=10 * DAY, wbs="2")
+    tasks = [
+        Task(unique_id=1, name="Dig", duration_minutes=5 * DAY, wbs="1"),
+        pour.model_copy(update={"is_summary": bool(children)}),
+        Task(unique_id=3, name="Roof", duration_minutes=5 * DAY, wbs="3"),
+    ]
+    below = [
+        Task(unique_id=20 + i, name=f"Pour {i}", duration_minutes=days * DAY, wbs=f"2.{i + 1}")
+        for i, days in enumerate(children)
+    ]
+    links = [Relationship(predecessor_id=1, successor_id=2)]
+    if linked:
+        links.append(Relationship(predecessor_id=2, successor_id=3))
+    links += [
+        Relationship(predecessor_id=a.unique_id, successor_id=b.unique_id)
+        for a, b in pairwise(below)
+    ]
+    return _s([*tasks, *below], links)
+
+
+@pytest.mark.parametrize(
+    ("children", "severity", "says"),
+    [
+        ((4, 6), Severity.LOW, "took 10 wd → its 2 child activities take 10 wd"),
+        ((4, 9), Severity.LOW, "take 13 wd"),
+        # the trap: a critical ten-day activity whose work is one day now
+        ((1,), Severity.HIGH, "took 10 wd → its 1 child activity takes 1 wd"),
+    ],
+)
+def test_an_activity_turned_into_a_summary_is_not_a_deletion(
+    children: tuple[int, ...], severity: Severity, says: str
+) -> None:
+    prior, current = _dig_pour_roof(), _dig_pour_roof(*children)
+    found = {f.metric_id: f for f in detect_manipulation(current, prior)}
+    assert "MANIP_DELETED_TASK" not in found and "MANIP_DELETED_LOGIC" not in found
+    finding = found["MANIP_BROKEN_DOWN"]
+    assert finding.severity is severity
+    assert says in finding.detail
+    assert ("prior critical path (UIDs [2])" in finding.detail) is (severity is Severity.HIGH)
+    assert [c.unique_id for c in finding.citations] == [2]
+
+
+def test_a_shorter_breakdown_off_the_critical_path_is_medium() -> None:
+    rival = Task(unique_id=9, name="Long", duration_minutes=90 * DAY, wbs="9")
+    prior, current = (
+        s.model_copy(update={"tasks": (*s.tasks, rival)})
+        for s in (_dig_pour_roof(), _dig_pour_roof(1))
+    )
+    found = {f.metric_id: f for f in detect_manipulation(current, prior)}
+    assert found["MANIP_BROKEN_DOWN"].severity is Severity.MEDIUM
+
+
+def test_a_deleted_activity_and_a_deleted_link_beside_a_breakdown_are_still_told() -> None:
+    prior = _dig_pour_roof()
+    cut = _dig_pour_roof(10, linked=False)  # Pour broken down AND its link to Roof gone
+    current = cut.model_copy(update={"tasks": tuple(t for t in cut.tasks if t.unique_id != 1)})
+    found = {f.metric_id: f for f in detect_manipulation(current, prior)}
+    assert found["MANIP_DELETED_TASK"].severity is Severity.HIGH
+    assert [c.unique_id for c in found["MANIP_DELETED_TASK"].citations] == [1]
+    assert "FS 2→3" in found["MANIP_DELETED_LOGIC"].detail
+
+
+def test_a_summary_turned_back_into_an_activity_added_nothing_but_lost_its_children() -> None:
+    diff = diff_versions(_dig_pour_roof(4, 6), _dig_pour_roof())
+    assert diff.added_tasks == () and diff.added_links == () and diff.became_summary == ()
+    assert diff.deleted_tasks == (20, 21)
+    assert diff_versions(_dig_pour_roof(), _dig_pour_roof(4, 6)).became_summary == (2,)
