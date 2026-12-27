@@ -442,6 +442,28 @@ def test_work_finished_before_it_is_due_lifts_bei_and_is_no_hit_or_miss_yet() ->
     assert (flow.hmi_finishes, ahead.months[0].hmi_finishes) == (1.0, 1.0)
 
 
+def test_an_actual_dated_after_the_data_date_is_no_performance_yet() -> None:
+    """UID 2 was due on the 14th and carries an actual finish on the 20th; the data date is the
+    15th. The bars show the date the file holds, the indices do not count it."""
+    january = activity_flow(_mid_month(14, done=True, forecast=dt.datetime(2025, 1, 20, 17, 0)))
+    flow = january.months[0]
+    assert (flow.actual_finishes, flow.cum_actual_finishes) == (2, 2)
+    assert (flow.bei_starts, flow.bei_finishes) == (0.5, 0.5)
+    assert (flow.hmi_starts, flow.hmi_finishes) == (0.5, 0.5)
+    in_time = activity_flow(_mid_month(14, done=True, forecast=dt.datetime(2025, 1, 15, 17, 0)))
+    assert (in_time.months[0].bei_finishes, in_time.months[0].hmi_finishes) == (1.0, 1.0)
+
+
+def test_the_data_date_is_a_time_and_not_a_day() -> None:
+    """Statused at 08:00 on the 15th, work due at 17:00 that day has nine hours to go."""
+    schedule = _mid_month(15)
+    morning = schedule.model_copy(update={"status_date": dt.datetime(2025, 1, 15, 8, 0)})
+    assert workoff_burden(morning).months[0].f_past_due == 0
+    assert activity_flow(morning).months[0].bei_finishes == 1.0
+    assert workoff_burden(schedule).months[0].f_past_due == 1
+    assert activity_flow(schedule).months[0].bei_finishes == 0.5
+
+
 def test_the_operators_file_carries_ten_past_due_finishes_not_forty_five() -> None:
     """Hard_File_updated: counted here from the task fields, not by the module."""
     golden = Path(__file__).resolve().parents[2] / "fixtures" / "golden" / "fuse_hardfile"

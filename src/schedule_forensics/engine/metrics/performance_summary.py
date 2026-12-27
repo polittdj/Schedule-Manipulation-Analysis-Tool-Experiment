@@ -10,9 +10,10 @@ Recreates, from schedule metadata alone, the seven graph families of the operato
   starting and finishing, plus the late-start / late-finish delay buckets (≤30 / 31-60 / >60
   calendar days vs baseline).
 - **G3 — Execution index curves**: the monthly BEI (cumulative actual ÷ cumulative baselined,
-  starts and finishes) and monthly HMI hit rates (+ 3-month rolling average). The reference
-  workbook leaves its CEI rows empty (a cross-version measure), so no per-month CEI is
-  fabricated here either.
+  starts and finishes, both up to the data date; work done ahead of its baseline counts, as in
+  the reference workbook, where the DCMA BEI counts only the work that was due) and monthly HMI
+  hit rates (+ 3-month rolling average). The reference workbook leaves its CEI rows empty (a
+  cross-version measure), so no per-month CEI is fabricated here either.
 - **G4 — Workoff burden**: per month, baseline execution categorized (executed to plan /
   early / workoff of past-due baseline / delayed future baseline), with the not-yet-done
   backlog mirrored BELOW the axis at the month the baseline placed it.
@@ -241,7 +242,8 @@ class FlowMonth:
     finished_late_60: int
     finished_late_over: int
     # G3 curves (None = no qualifying population, or month after the data date):
-    bei_starts: float | None  # cumulative actual starts / cumulative baselined starts
+    #: actual starts / baselined starts, both cumulative and, in the data date's month, by that date
+    bei_starts: float | None
     bei_finishes: float | None
     hmi_starts: float | None  # of tasks baselined to start THIS month, share started by month-end
     hmi_finishes: float | None
@@ -298,12 +300,18 @@ def activity_flow(schedule: Schedule) -> ActivityFlow:
     hmi_f_hit, hmi_f_due = list(z), list(z)
 
     status = schedule.status_date
+    # started / finished by the data date, by month: the indices' numerators. An actual dated later
+    # than the data date is a date to question, not performance
+    ran_s, ran_f = list(z), list(z)
 
     def _at(d: dt.datetime | None) -> int | None:
         return None if d is None else idx.get(_month_key(_month(d)))
 
     def _due(baseline: dt.datetime | None) -> bool:
         return baseline is not None and status is not None and baseline <= status
+
+    def _recorded(actual: dt.datetime | None) -> bool:
+        return actual is not None and status is not None and actual.date() <= status.date()
 
     for t in non_summary(schedule):
         i_bls, i_blf = _at(t.baseline_start), _at(t.baseline_finish)
@@ -319,8 +327,10 @@ def activity_flow(schedule: Schedule) -> ActivityFlow:
             sc_f[i_sf] += 1
         if i_as is not None:
             ac_s[i_as] += 1
+            ran_s[i_as] += _recorded(t.actual_start)
         if i_af is not None:
             ac_f[i_af] += 1
+            ran_f[i_af] += _recorded(t.actual_finish)
         if t.actual_start is not None and t.baseline_start is not None and i_as is not None:
             b = _bucket_late((t.actual_start.date() - t.baseline_start.date()).days)
             if b is not None:
@@ -334,11 +344,19 @@ def activity_flow(schedule: Schedule) -> ActivityFlow:
         # HMI hit = the actual landed no later than the END of its baselined month
         if i_bls is not None and _due(t.baseline_start):
             hmi_s_due[i_bls] += 1
-            if t.actual_start is not None and _month(t.actual_start) <= axis[i_bls]:
+            if (
+                t.actual_start is not None
+                and _recorded(t.actual_start)
+                and _month(t.actual_start) <= axis[i_bls]
+            ):
                 hmi_s_hit[i_bls] += 1
         if i_blf is not None and _due(t.baseline_finish):
             hmi_f_due[i_blf] += 1
-            if t.actual_finish is not None and _month(t.actual_finish) <= axis[i_blf]:
+            if (
+                t.actual_finish is not None
+                and _recorded(t.actual_finish)
+                and _month(t.actual_finish) <= axis[i_blf]
+            ):
                 hmi_f_hit[i_blf] += 1
 
     status_i = None if status is None else idx.get(_month_key(_month(status)))
@@ -350,15 +368,17 @@ def activity_flow(schedule: Schedule) -> ActivityFlow:
     months: list[FlowMonth] = []
     cbs = css = cas = cbf = csf = caf = 0
     due_s = due_f = 0  # baselined by the data date, cumulative: the indices' denominators
+    done_s = done_f = 0  # and started / finished by it: their numerators
     hmi_s_vals: list[float | None] = []
     hmi_f_vals: list[float | None] = []
     for i, m in enumerate(axis):
         cbs, css, cas = cbs + bl_s[i], css + sc_s[i], cas + ac_s[i]
         cbf, csf, caf = cbf + bl_f[i], csf + sc_f[i], caf + ac_f[i]
         due_s, due_f = due_s + hmi_s_due[i], due_f + hmi_f_due[i]
+        done_s, done_f = done_s + ran_s[i], done_f + ran_f[i]
         in_past = status_i is not None and i <= status_i
-        bei_s = round(cas / due_s, 2) if in_past and due_s else None
-        bei_f = round(caf / due_f, 2) if in_past and due_f else None
+        bei_s = round(done_s / due_s, 2) if in_past and due_s else None
+        bei_f = round(done_f / due_f, 2) if in_past and due_f else None
         hmi_s = round(hmi_s_hit[i] / hmi_s_due[i], 2) if in_past and hmi_s_due[i] else None
         hmi_f = round(hmi_f_hit[i] / hmi_f_due[i], 2) if in_past and hmi_f_due[i] else None
         hmi_s_vals.append(hmi_s)
