@@ -14,7 +14,7 @@ activities, not every link of the file. ``13. CPLI`` reads ``ProjectMinimumTotal
 days (each activity's own day) and ``14. BEI`` reads its Baseline Duration FIELD.
 
 The expected values are the operator's own Fuse v8.11.0 workbooks, read cell by cell by the
-column-addressed reader of :mod:`tests.parity.test_fuse_invalid_dates_oracle`; nothing here was
+column-addressed reader of :mod:`parity.test_fuse_invalid_dates_oracle`; nothing here was
 produced by this tool.
 """
 
@@ -23,7 +23,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.parity.test_fuse_invalid_dates_oracle import (
+
+from parity.test_fuse_invalid_dates_oracle import (
     _ALL,
     _ANALYST_LTF,
     _H24,
@@ -38,7 +39,6 @@ from tests.parity.test_fuse_invalid_dates_oracle import (
     _shown,
     pytestmark,
 )
-
 from schedule_forensics.engine.metrics import CheckStatus, compute_dcma14
 
 __all__ = ["pytestmark"]  # the parity marker and the intake skip, applied to this module too

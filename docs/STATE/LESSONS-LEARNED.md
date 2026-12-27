@@ -443,6 +443,7 @@ those fixed defects in earlier "closed" fixes:
 * **A unit fix has to visit every reader of the quantity.** ADR-0516 gave Total Float its own calendar's day for checks 6 and 7. CPLI reads the same float and kept the project's day, until it printed -1.66. **Lesson:** after a unit rule changes, list every reader of that field.
 * **The operator's sheets named most of it in July.** "Acumen shows 8 but … the program also says 5" was read as Fuse's oddity. It was the definition.
 * **The surviving mutant was right.** N/A for an activity that does not move looked careful; it would have hidden a finish pin, the failure the check exists to find.
+* **`python -m pytest` puts the current folder on the path; CI's plain `pytest` does not.** Two new modules imported `tests.parity…`, passed here and could not be collected there. The repo's own form is `from parity…`. **Lesson:** run a new test module once with the command CI uses.
 
 ### 2026-12-27 — A sentence about a file is a claim about the file: open the file; and a program that is only named python
 

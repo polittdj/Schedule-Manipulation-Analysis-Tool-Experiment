@@ -10,8 +10,8 @@ same amount" — zero — was reported as PASS.
 from __future__ import annotations
 
 import pytest
-from tests.parity.test_fuse_invalid_dates_oracle import _LTF, _SCORED, _fixture, pytestmark
 
+from parity.test_fuse_invalid_dates_oracle import _LTF, _SCORED, _fixture, pytestmark
 from schedule_forensics.engine import cpm
 from schedule_forensics.engine.metrics import CheckStatus, compute_dcma14, dcma14
 
