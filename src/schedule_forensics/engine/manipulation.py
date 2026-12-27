@@ -367,8 +367,9 @@ def _calendar_loosening(
     hours, 5 x 10 turned into 6 x 8 is fewer, and a holiday moved by a day is still one holiday.
     So both calendars are measured over the same whole weeks, from the data date (else the project
     start) to the later finish of the two versions. Time before the data date is spent: a past
-    holiday cleared out at an update absorbs nothing, nor does one behind the finish. Time gained for a month or more and
-    given back later counts too, since a milestone in between is met with it.
+    holiday cleared out at an update absorbs nothing, nor does one behind the finish. Time gained
+    for a month or more and given back later counts too, since a milestone in between is met with
+    it.
     """
     pc, cc = prior.calendar, current.calendar
     finish = max(
