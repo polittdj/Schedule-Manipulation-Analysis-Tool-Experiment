@@ -24,6 +24,7 @@ from schedule_forensics.engine.change_effects import (
     ChangeEffect,
     _wd_text,
     compute_change_effects,
+    duration_text,
 )
 from schedule_forensics.engine.cpm import (
     CPMError,
@@ -55,6 +56,17 @@ def _lag_chip(lag: int | None, per_day: int) -> str:
     return f" {'+' if lag > 0 else '-'}{_wd_text(abs(lag), per_day)}d"
 
 
+def _duration_cells(e: ChangeEffect, was: int, now: int, per_day: int) -> tuple[str, str, str]:
+    """Was, is now and the difference, in days of the clock each runs on. Between working and
+    elapsed time no difference of the two numbers means anything (ADR-0593)."""
+    before = duration_text(was, per_day, elapsed=e.prior_duration_elapsed)
+    after = duration_text(now, per_day, elapsed=e.current_duration_elapsed)
+    if e.prior_duration_elapsed != e.current_duration_elapsed:
+        return before, after, "another clock"
+    moved = duration_text(abs(now - was), per_day, elapsed=e.current_duration_elapsed)
+    return before, after, f"{'+' if now > was else '-'}{moved}"
+
+
 def _was_now(e: ChangeEffect, per_day: int) -> str:
     """The "was → is now" cell (operator 2026-08-08): the engine's STRUCTURED before→after
     fields rendered per kind — a duration as working days with the removed/added delta and the
@@ -66,13 +78,14 @@ def _was_now(e: ChangeEffect, per_day: int) -> str:
         and e.prior_duration_minutes is not None
         and e.current_duration_minutes is not None
     ):
-        was = _wd_text(e.prior_duration_minutes, per_day)
-        now = _wd_text(e.current_duration_minutes, per_day)
-        delta = e.current_duration_minutes - e.prior_duration_minutes
-        delta_txt = f"{'+' if delta > 0 else '-'}{_wd_text(abs(delta), per_day)} wd"
-        verb = "added" if delta > 0 else "removed"
+        was, now, delta_txt = _duration_cells(
+            e, e.prior_duration_minutes, e.current_duration_minutes, per_day
+        )
+        if e.prior_duration_elapsed == e.current_duration_elapsed:
+            longer = e.current_duration_minutes > e.prior_duration_minutes
+            delta_txt += " added" if longer else " removed"
         pct = f"; {e.percent_complete:g}% complete" if e.percent_complete is not None else ""
-        return f"was {was} wd → now {now} wd ({delta_txt} {verb}{pct})"
+        return f"was {was} → now {now} ({delta_txt}{pct})"
     if e.kind == "constraint_restored" and e.prior_constraint and e.current_constraint:
         pct = f"; {e.percent_complete:g}% complete" if e.percent_complete is not None else ""
         return f"was {e.prior_constraint} → now {e.current_constraint}{pct}"
@@ -690,6 +703,9 @@ and re-runs CPM. A <b class=fail>positive</b> value is the working-day slip the 
                 else ""
             )
             reverted = ", ".join(str(r.uid) for r in cf.reverted[:12])
+            # "exactly those changes" has two limits, and the reader is told where they bite (ADR-0586)
+            notes = [f"UID {r.uid}: {r.note}" for r in cf.reverted if r.note]
+            noted = f"<p class=muted>{_e('; '.join(notes))}.</p>" if notes else ""
             tgt = ""
             if cf.target_uid is not None and cf.target_counterfactual_finish:
                 td = cf.target_delta_days
@@ -721,7 +737,7 @@ and re-runs CPM. A <b class=fail>positive</b> value is the working-day slip the 
 <p>Activities left the critical/driving path after their own duration / logic / constraints
 changed (UIDs {_e(reverted)}). Reverting exactly those changes and re-running CPM: the project
 finish{finish_who} would have been <b>{_e(cf.counterfactual_finish)}</b> instead of the reported
-<b>{_e(cf.actual_finish)}</b>{delta_txt}.</p>{tgt}</div>"""
+<b>{_e(cf.actual_finish)}</b>{delta_txt}.</p>{noted}{tgt}</div>"""
         empty = (
             ""
             if rows
@@ -796,13 +812,9 @@ def _ledger_was_now(e: ChangeEffect, per_day: int) -> tuple[str, str, str, str]:
         and e.prior_duration_minutes is not None
         and e.current_duration_minutes is not None
     ):
-        delta = e.current_duration_minutes - e.prior_duration_minutes
-        delta_txt = f"{'+' if delta > 0 else '-'}{_wd_text(abs(delta), per_day)} wd"
         pct = f"{e.percent_complete:g}%" if e.percent_complete is not None else "—"
         return (
-            f"{_wd_text(e.prior_duration_minutes, per_day)} wd",
-            f"{_wd_text(e.current_duration_minutes, per_day)} wd",
-            delta_txt,
+            *_duration_cells(e, e.prior_duration_minutes, e.current_duration_minutes, per_day),
             pct,
         )
     if e.kind == "constraint_restored" and e.prior_constraint and e.current_constraint:

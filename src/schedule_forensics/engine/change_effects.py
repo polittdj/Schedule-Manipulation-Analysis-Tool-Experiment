@@ -25,6 +25,7 @@ from dataclasses import dataclass
 
 from schedule_forensics.engine.cpm import CPMError, CPMResult, compute_cpm
 from schedule_forensics.engine.diff import diff_versions
+from schedule_forensics.engine.duration_restore import restored_duration
 from schedule_forensics.engine.path_evolution import effective_critical_set
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
@@ -64,6 +65,9 @@ class ChangeEffect:
     lag_minutes: int | None = None
     prior_duration_minutes: int | None = None
     current_duration_minutes: int | None = None
+    #: whether each of the two runs on elapsed time (ADR-0593)
+    prior_duration_elapsed: bool = False
+    current_duration_elapsed: bool = False
     prior_constraint: str | None = None
     current_constraint: str | None = None
     percent_complete: float | None = None
@@ -173,6 +177,15 @@ def _wd_text(minutes: int, per_day: int) -> str:
     return f"{minutes / per_day:.2f}".rstrip("0").rstrip(".")
 
 
+def duration_text(minutes: int, per_day: int, *, elapsed: bool) -> str:
+    """A duration in days of the clock it runs on: "3 wd", "1 elapsed day" (ADR-0593). The two hold
+    the same 1,440 minutes, so the minutes alone say nothing."""
+    if not elapsed:
+        return f"{_wd_text(minutes, per_day)} wd"
+    text = _wd_text(minutes, 1440)
+    return f"{text} elapsed day{'' if text == '1' else 's'}"
+
+
 def compute_change_effects(
     prior: Schedule,
     current: Schedule,
@@ -234,6 +247,9 @@ def compute_change_effects(
 
     # accumulate the reverts that INDIVIDUALLY re-solve, to apply together for the aggregate
     aggregate = current
+    #: the restored durations that go in through the solver's override hook (ADR-0586), folded
+    #: like ``aggregate``: only a revert that solved on its own joins
+    aggregate_overrides: dict[int, int] = {}
     effects: list[ChangeEffect] = []
     skipped_unsolvable = 0
     skipped_capped = 0
@@ -249,11 +265,14 @@ def compute_change_effects(
         cf_schedule: Schedule,
         agg_next: Schedule,
         *,
+        overrides: Mapping[int, int] | None = None,
         is_artifact: bool = False,
         link_type: str | None = None,
         lag_minutes: int | None = None,
         prior_duration_minutes: int | None = None,
         current_duration_minutes: int | None = None,
+        prior_duration_elapsed: bool = False,
+        current_duration_elapsed: bool = False,
         prior_constraint: str | None = None,
         current_constraint: str | None = None,
         percent_complete: float | None = None,
@@ -274,7 +293,7 @@ def compute_change_effects(
                 skipped_capped_artifacts += 1
             return aggregate
         try:
-            cf_cpm = compute_cpm(cf_schedule)
+            cf_cpm = compute_cpm(cf_schedule, duration_overrides=overrides or None)
         except CPMError:
             skipped_unsolvable += 1
             skipped_unsolvable_labels.append(label)
@@ -295,11 +314,14 @@ def compute_change_effects(
                 lag_minutes=lag_minutes,
                 prior_duration_minutes=prior_duration_minutes,
                 current_duration_minutes=current_duration_minutes,
+                prior_duration_elapsed=prior_duration_elapsed,
+                current_duration_elapsed=current_duration_elapsed,
                 prior_constraint=prior_constraint,
                 current_constraint=current_constraint,
                 percent_complete=percent_complete,
             )
         )
+        aggregate_overrides.update(overrides or {})
         return agg_next
 
     # 1. removed logic links (present in prior, gone now) → restore each
@@ -353,8 +375,8 @@ def compute_change_effects(
         cur_t = cur_by_id.get(uid)
         if prior_t is None or cur_t is None:
             continue
-        dur = td.changed("duration_minutes")
-        if dur is not None and prior_t.duration_minutes != cur_t.duration_minutes:
+        clocks = prior_t.duration_is_elapsed, cur_t.duration_is_elapsed
+        if td.changed("duration_minutes") or clocks[0] != clocks[1]:
             verb = "cut" if cur_t.duration_minutes < prior_t.duration_minutes else "raised"
             # sub-day fidelity (audit F7): the old floor-divided label rendered a 240→60 min cut
             # as "cut 0→0 wd". Whole-day pairs stay byte-identical; a fractional side renders to
@@ -366,16 +388,28 @@ def compute_change_effects(
                 if "." in cur_wd or "." in prior_wd
                 else ""
             )
-            label = f"restore UID {uid} duration ({verb} {cur_wd}→{prior_wd} wd{exact})"
-            upd = {"duration_minutes": prior_t.duration_minutes}
+            restore = restored_duration(prior_t, cur_t, current.resources_by_id)
+            # performed work stays, and a leveling delay can go back with the duration: said here
+            note = f"; {said}" if (said := restore.note(per_day)) else ""
+            moved = f"{verb} {cur_wd}→{prior_wd} wd{exact}"
+            if any(clocks):  # each in the days of its own clock, and no verb across the two
+                now_txt, was_txt = (
+                    duration_text(t.duration_minutes, per_day, elapsed=t.duration_is_elapsed)
+                    for t in (cur_t, prior_t)
+                )
+                moved = f"{verb if all(clocks) else 'changed'} {now_txt} → {was_txt}"
+            label = f"restore UID {uid} duration ({moved}{note})"
             aggregate = _try_revert(
                 "duration_restored",
                 label,
                 (uid,),
-                _with_task_field(current, uid, upd),
-                _with_task_field(aggregate, uid, upd),
+                _with_task_field(current, uid, restore.fields),
+                _with_task_field(aggregate, uid, restore.fields),
+                overrides=restore.overrides,
                 prior_duration_minutes=prior_t.duration_minutes,
                 current_duration_minutes=cur_t.duration_minutes,
+                prior_duration_elapsed=prior_t.duration_is_elapsed,
+                current_duration_elapsed=cur_t.duration_is_elapsed,
                 percent_complete=cur_t.percent_complete,
             )
         # a DATE-only constraint move (same type, new date) is just as real as a type flip —
@@ -466,7 +500,7 @@ def compute_change_effects(
     aggregate_solved = bool(effects)  # no measured reverts -> no meaningful aggregate
     if effects:
         try:
-            agg_cpm = compute_cpm(aggregate)
+            agg_cpm = compute_cpm(aggregate, duration_overrides=aggregate_overrides or None)
             agg_target_minutes = _finish_delta_minutes(base_cpm, agg_cpm, resolved_target)
             agg_project_minutes = agg_cpm.project_finish - base_cpm.project_finish
             agg_target_delta = round(agg_target_minutes / per_day)

@@ -1515,16 +1515,7 @@ def _a0923_cpm_010_committed_witness() -> tuple[int | None, int]:
     return pc.target_delta_days, round((r_prior - r_cur) / per_day)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "A0923-CPM-010: a duration revert on a STARTED activity restores duration_minutes alone, "
-        "which the CPM never reads for it (Resume + stored RemainingDuration, ADR-0517), so the "
-        "listed 'duration cut 7wd → restored 10wd' is inert: the counterfactual, the per-change "
-        "effect and /integrity, /evolution and the Ask fact read +0 working days for +2"
-    ),
-)
+# A0923-CPM-010 (fixed: ADR-0586; it was a strict xfail until then)
 def test_a0923_cpm_010_a_started_activitys_restored_duration_reaches_the_counterfactual() -> None:
     """A0923-CPM-010 (finder id F-PCF-001) · CPM · T1 (latent on the served figures of committed
     data; engine-level witness).
