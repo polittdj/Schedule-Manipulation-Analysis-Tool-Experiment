@@ -435,6 +435,31 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-27 (S4) — A shortcut that ends an activity also cuts what it was waiting for
+
+* Marking the used margin as finished gave the right figure on every tidy network and a wrong one as soon as work ran out of order. **Lesson:** to take a duration away, tell the solver that nothing is left; do not rewrite the record.
+* The same question was answered in four places (panel, dashboard, bounds, curve). The tester found the one that had not followed.
+
+### 2026-12-27 (S3) — The two counts of a ratio have to come from the same people
+
+* The numerator counted everyone who was finished, the curve only those with a baseline. **Lesson:** write the population once and take both terms from it.
+* `tests/guards` belongs in every run before a push: CI needed 49 minutes to say what the folder says in two.
+* A suite was running on a tree when fixes were merged into that tree; the run was worth nothing and was thrown away. **Lesson:** a measured tree is a copy of its own (QC-1 says so, and it still happened).
+
+### 2026-12-27 (d) — A threshold on a ratio needs a word about the sign of its divisor
+
+* "At most 1.0" was true of −1.21. **Lesson:** for every index, ask what its verdict reads once the denominator crosses zero, not only when it is zero.
+
+### 2026-12-27 (c) — "Put it back" means what the solver reads, not what the field is called
+
+* **A counterfactual that writes a field the solver does not read answers 0, and 0 looks like a finding.** The same mistake stood in DCMA-12 (ADR-0585), the per-change effects and the path what-if. **Lesson:** before a what-if is trusted, make it undo a pair in which nothing else changed: it has to land on the prior version exactly. That one test would have caught all three.
+* **The row named one line in one module; the class had two modules and four ways to be wrong.** Count the class before choosing the fix.
+* **The first two rules were both wrong on real files, in opposite directions.** Each looked right on hand networks. Running both over every changed duration of the operator's files, and reading each row on which they differ, is what showed why.
+* **A tester who disagrees is a reason to find a third witness, not to argue.** The leveling delay was settled by MS Project's own stored dates in minutes.
+* **2,400 random pairs without a mismatch, and six defects beside them.** The generator drew no finished-but-for-1 % work, no pauses that were over, no two clocks. **Lesson:** list what a generator cannot draw next to its count.
+* **A correction is a new claim.** The fix for "a pause is waited out twice" treated the restored activity in one way and the current one in another, and turned a sign. A difference is right only when both of its sides are read by the same rule.
+* **Mutate the call sites too.** Every branch of the rule had a test, and still the aggregate could have dropped its overrides unseen.
+
 ### 2026-12-27 (b) — "Both moved by the same amount" is true of two things that stand still
 
 * **The critical path test compared two movements and never asked whether there was one.** On ten of thirty files its delay reached nothing, and 0 = 0 read PASS. **Lesson:** a test that compares two effects first proves that its cause arrived.

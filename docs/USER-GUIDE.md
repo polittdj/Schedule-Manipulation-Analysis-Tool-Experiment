@@ -266,7 +266,7 @@ dashboard. Stop it with `Ctrl-C`.
 12b. **Margin Dashboard** (the **Margin Dashboard** link, `/margin`; ADR-0222) — the executive
     **NASA Margin & Contingency Burn-Down** + **Margin Erosion Trend** across the loaded monthly
     versions. It measures **effective schedule margin** (the buffer actually protecting the date —
-    zero every activity named "margin", re-run CPM, see how far the finish pulls in) to your selected
+    take out what is left of every activity named "margin", re-run CPM, see how far the finish pulls in) to your selected
     **target milestone** (else the project finish), stacks it with **contingency** (the calendar's
     non-working days — weekends + holidays — to the target), and draws the **NASA Gold-Rule
     requirement** line (30 work-days per program year). A bar turns **red** the month effective margin

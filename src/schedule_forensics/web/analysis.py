@@ -545,7 +545,7 @@ def _margin_panel(
     operator's confirm/deny overlay of the margin-task set (name-based by default).
 
     ``confirmed`` is this version's operator-confirmed margin UniqueIDs (``None`` ⇒ the name-based
-    default). The two numbers may differ: **total margin** sums the margin activities' durations;
+    default). The two numbers may differ: **total margin** sums what is left of the margin activities;
     **effective margin** is how far the finish pulls in if all margin were removed — the buffer
     actually on the driving chain. Margin sitting on a path with float counts toward total but not
     effective (NASA Schedule Management Handbook)."""
@@ -583,7 +583,7 @@ def _margin_panel(
     )
     cards = _stat_cards(
         [
-            ("Total margin (sum of durations)", f"{m.total_margin_days:g} wd"),
+            ("Total margin (days left in it)", f"{m.total_margin_days:g} wd"),
             ("Effective margin (on driving chain)", f"{m.effective_margin_days:g} wd"),
             ("Margin activities", crit_note),
         ]
@@ -631,7 +631,7 @@ def _margin_panel(
         + take
         + _margin_terminology()
         + "<p class=muted>Explicit buffer activities that protect the project finish. "
-        "<b>Total margin</b> sums the margin activities&rsquo; durations; <b>effective margin</b> is "
+        "<b>Total margin</b> sums what is left of the margin activities; <b>effective margin</b> is "
         "how far the finish would pull in if all margin were removed &mdash; the buffer actually "
         "protecting the finish."
         + gap_note
