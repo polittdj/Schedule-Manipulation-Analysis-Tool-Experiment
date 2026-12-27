@@ -1,0 +1,32 @@
+from my import *
+import test_lodestar_timescale_browser as tb
+from playwright.sync_api import sync_playwright
+P=[("Blue","Work",30,520,45,200,None)]
+T="() => { const m=document.querySelector('main')||document.body; return [...document.querySelectorAll('[role=status],[role=alert],.ls-banner,.ls-toast')].filter(e=>e.offsetParent).map(e=>e.className+': '+e.innerText.slice(0,160)) }"
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    st=tl(P)
+    with tb.served(b,st,"timeline") as (pg,L):
+        def press(txt):
+            pg.get_by_role("menuitem",name="Format").or_(pg.locator("summary:has-text('Format')")).first.click(); pg.wait_for_timeout(150); pg.get_by_text(txt).locator("visible=true").first.click(); pg.wait_for_timeout(900)
+        print(0,pg.evaluate(T))
+        press("Hide % complete"); print("hide",pg.evaluate(T), st.onepager_msg)
+        press("Show % complete"); print("show",pg.evaluate(T), st.onepager_msg)
+        pg.reload(); pg.wait_for_timeout(700); print("reload",pg.evaluate(T))
+        press("Hide % complete"); 
+        pg.keyboard.press("Control+z"); pg.wait_for_timeout(700); print("undo",pg.evaluate(T), st.onepager_percent)
+        pg.reload(); pg.wait_for_timeout(700); print("reload",pg.evaluate(T))
+    # no script
+    st=tl(P)
+    import threading
+    srv=tb.LodestarServer(0,st,kit.TODAY); threading.Thread(target=srv.serve_forever,daemon=True).start()
+    ctx=b.new_context(java_script_enabled=False,viewport={"width":1500,"height":950}); pg=ctx.new_page()
+    pg.goto(f"http://127.0.0.1:{srv.server_port}/onepager"); pg.screenshot(path="out/nojs0.png")
+    print(pg.locator("text=Hide % complete").count()); pg.locator("summary:has-text('Format')").first.click()
+    pg.screenshot(path="out/nojs1.png",full_page=True)
+    b2=pg.locator("text=Hide % complete").first
+    b2.click(timeout=3000); pg.screenshot(path="out/nojs2.png",full_page=False); 
+    import re
+    print(re.findall(r"[^<>]*exported file still[^<>]*",pg.content()))
+    pg.locator("summary:has-text('Format')").first.click(); pg.locator("text=Show % complete").first.click(timeout=3000); print(re.findall(r"[^<>]*exported file still[^<>]*",pg.content()))
+    pg.goto(f"http://127.0.0.1:{srv.server_port}/onepager-compare"); print(re.findall(r"[^<>]*exported file still[^<>]*",pg.content()))

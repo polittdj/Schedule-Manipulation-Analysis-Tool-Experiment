@@ -1,0 +1,11 @@
+# D2e-fix-v2-r1 notes (started 2026-12-08T10:19:18Z)
+- worktree HEAD = H5 verified; reading docs
+- read: _COMMON-R4 whole, LEAD-RULINGS-A178 whole (R-54: Opus), D2e-v2-RETURN (defect D1 TEXT), brief ownership (painters_render ADD-only, D2e's own comment block)
+- D1 target: tests/reports/test_onepager_painters_render.py comment block before PAIR_TASKS (the "# BY HAND" block). cc = tests/lodestar/test_lodestar_studio_schedule_controls.py; cc._task writes ActualStart + PercentComplete 50 on EVERY task incl. summary uid 0 and target 999.
+- _done_part (web/lodestar_schedule.py): no Stop -> None (LAW 2); summary -> None; >=100 -> 1.0
+- NEXT: probe scratch/D2e-fix-v2-r1/probe_d1.py (census + deck progress_x per name + comment claims), red on unchanged tree
+- RED (unchanged tree): probe_d1.py -> "FAIL OLD 'in progress ... so 17 tasks' :: tasks in progress ... 112" + 8 NEW-claim FAILs (said=False, true=True); RESULT RED exit 1
+- EDIT: comment block rewritten (builder 50 % + actual start on every task incl. summary + target, no Stop; 94 + target keep 50 % NO Stop -> nothing drawn, LAW 2, count 0; 26/17/121 unchanged)
+- GREEN: probe_d1.py on worktree -> RESULT GREEN exit 0; ruff check/format on the file clean
+- TEETH of probe's execution half: scratch copy mut/ (_done_part shades percent/100 when no Stop) -> FAIL "nothing drawn ... shaded=95 / 94" RED exit 1
+- RETURN written 10:24:00Z; DONE

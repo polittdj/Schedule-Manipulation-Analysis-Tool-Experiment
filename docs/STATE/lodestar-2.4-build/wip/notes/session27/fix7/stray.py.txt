@@ -1,0 +1,13 @@
+import sys
+H='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'; sys.path[:0]=[H+'/src',H+'/tests',H+'/tests/lodestar']
+import test_lodestar_letter_ink as T, look_kit as lk
+from schedule_forensics.reports import pptx as pp
+from reports import percent_look as L
+for D in (0.0,0.015):
+    pp._DRIFT=D
+    for kinds in ('SWEPT','SPLITS'):
+        d=T._through_every_text('timeline',getattr(lk,kinds),12); L.DRIFT=0
+        bars=[b for b in T.ex._bars(T.ex._file('timeline',d,'pptx'),'pptx') if b.done and b.hue in T.ex.DARK]
+        n=[sum(x.inks[0][2]=='FFFFFF' and x.ch!=' ' and L._share(*x.places[0],b.done)==0 for x in b.letters) for b in bars]
+        m=sum(bool(b.mark) for b in bars)
+        print(D,kinds,'bars',len(bars),'with a white letter beyond the part (kerned place)',sum(v>0 for v in n),'max',max(n),'marks',m)

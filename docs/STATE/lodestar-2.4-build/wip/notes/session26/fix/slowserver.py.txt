@@ -1,0 +1,6 @@
+import time
+from schedule_forensics.lodestar import server as s
+C=next(v for v in vars(s).values() if isinstance(v,type) and '_preview' in vars(v))
+_p=C._preview
+def slow(self,*a,**k): time.sleep(2.45); return _p(self,*a,**k)
+C._preview=slow

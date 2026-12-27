@@ -1,0 +1,34 @@
+import sys, json, datetime as dt, functools, gzip, dataclasses
+from pathlib import Path
+TREE='/tmp/claude-0/s/136670852619/scratchpad/b4/wip'; R=Path(TREE); sys.path[:0]=[f'{TREE}/src',f'{TREE}/tests',f'{TREE}/tests/lodestar']
+src=(R/'docs/STATE/lodestar-2.4-build/wip/notes/session26/lead-byte-check.py.txt').read_text()
+from reports import deck_population as pop
+from schedule_forensics.lodestar.server import LodestarState
+from schedule_forensics.reports import onepager as op, onepager_compare as oc, schedule_read as sr, session_payload as sp
+from schedule_forensics.web import lodestar_actions as la, lodestar_schedule as ls, onepager as pt, onepager_actions as oa, onepager_compare as pc
+MB=20<<20
+exec(src[src.index('# ── the extras'):src.index('T0 = time.time(); DECK')])
+W=op.PERCENT_LEGEND; T=dt.date(2026,6,1)
+case=next(c for c in pop.deck_cases() if c.ident=='t3-ssi-timeline-window')
+def win():
+    st=pop.session(case); d=pt.onepager_deck(st,pop.today(case),pop.today(case)); s=pop.session(case); narrowed(s,'timeline',d); return s
+def ex(*a,**k):
+    names,fields,page=a; return lambda: extra(names,fields,page,**k)
+CASES={'three TP4 on a Timeline':('timeline',ex(("tp4v1","tp4v2","tp4v3"),TP,'timeline'),T),
+ 'SSI window, narrowed':('timeline',win,pop.today(case)),'SSI window':('timeline',lambda:pop.session(case),pop.today(case)),
+ 'TP4 v3/v4 Compare push':('compare',ex(("tp4v3","tp4v4"),TP,'compare',push=1),T),'TP4 v1/v2 Compare push':('compare',ex(("tp4v1","tp4v2"),TP,'compare',push=1),T),
+ '18-like twin, risks, window':('timeline',ex(("twin",),UCP,'timeline',risks=1,window=1),T)}
+real=op.percent_text
+def f(m,p,s): return real(m,p,s)
+for name,(page,make,today) in CASES.items():
+    def go(tag):
+        st=make(); d=(pt.onepager_deck if page=='timeline' else pc.onepager_compare_deck)(st,today,today); L=d.pages[0]
+        print(f'{name:30} {tag:34} pages {len(d.pages)} pt {L.label_pt:.3f} rows {sum(l.rows for p in d.pages for l in p.lanes)} legend {L.legend_pt} pt in {len({e.y for e in L.legend})} row(s)',flush=True); return d
+    op.PERCENT_NUMBERS=False; a=go('no number'); op.PERCENT_NUMBERS=True
+    b=go('number, legend as ruled')
+    for w in ('% complete in the file','From the file'):
+        op.PERCENT_LEGEND=oc.PERCENT_LEGEND=w; go('number, legend "'+w+'"')
+    op.PERCENT_LEGEND=oc.PERCENT_LEGEND=W
+    if len(a.pages)==1 and page=='timeline':
+        for p,q in zip(a.pages[0].items,b.pages[0].items):
+            if (p.inside,p.label_anchor,p.row)!=(q.inside,q.label_anchor,q.row): print('    UID',q.uid,q.percent_label,'inside' if p.inside else p.label_anchor,'->','inside' if q.inside else q.label_anchor,'row',p.row,q.row,'bar',round(q.x1-q.x0,1),'label_w',round(p.label_w,1),round(q.label_w,1))

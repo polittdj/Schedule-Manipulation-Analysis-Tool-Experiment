@@ -1,0 +1,22 @@
+# the box in the four views at 1440 and 360 px: choices waiting, a refusal, and an answer with a row left out
+import sys; R="/home/user/Schedule-Manipulation-Analysis-Tool-Experiment"
+sys.path[:0]=[R+"/tests/lodestar",R+"/tests"]
+from test_lodestar_timescale_box_browser import _box,_full,_pick,APPLY,kit,_lists
+from test_lodestar_studio_browser import VIEWS
+from playwright.sync_api import sync_playwright
+O=sys.argv[1]
+SIZE="()=>{const e=document.getElementById('lsPaneTimescale'),r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight]}"
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for view in VIEWS:
+        for w,h in ((1440,900),(360,740)):
+            with _box(b,_full(),size=(w,h),view=view) as t:
+                def shot(n):
+                    t.wait_for_timeout(250); print(n,view,w,t.evaluate(SIZE)); t.screenshot(path=f'{O}/{view}-{w}-{n}.png',clip={'x':0,'y':0,'width':min(w,1000),'height':h})
+                _pick(t,("lsRow1","months:long"),("lsRow2","weeks:long")); shot('1waiting')
+                _pick(t,("lsRow1","days:short")); t.click(APPLY); t.wait_for_selector('#lsTimescaleRefused'); shot('2refused')
+                t.evaluate("()=>{document.getElementById('lsToasts').textContent=''}")
+                _pick(t,("lsRow1","quarters:long")); t.click(APPLY); t.wait_for_selector('#lsToasts .aismat-toast'); shot('3applied')
+                if view=='bright' and w==1440:
+                    _pick(t,("lsRow1","weeks:long")); t.reload(); t.wait_for_function("()=>window.LSStudio"); print('after a reload',_lists(t))
+    b.close()

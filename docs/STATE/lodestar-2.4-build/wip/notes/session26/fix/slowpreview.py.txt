@@ -1,0 +1,9 @@
+from schedule_forensics.lodestar import server as s
+_i=s.LodestarServer.__init__
+def init(self,*a,**k):
+    _i(self,*a,**k)
+    d,ct=self.assets["lodestar_studio.js"]
+    old=b'return post("/api/preview", Object.assign({ page: view.page }, body)).then('
+    assert d.count(old)==1
+    self.assets["lodestar_studio.js"]=(d.replace(old,b'return post("/api/preview", Object.assign({ page: view.page }, body)).then(function (r) { return new Promise(function (ok) { setTimeout(function () { ok(r); }, 2600); }); }).then('),ct)
+s.LodestarServer.__init__=init

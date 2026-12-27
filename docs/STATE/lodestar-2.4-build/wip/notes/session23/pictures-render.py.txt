@@ -1,0 +1,43 @@
+import sys,re,os; M='/tmp/claude-0/s/044530189803/scratchpad/mock'; os.chdir(M); sys.path[:0]=[M+'/src',M+'/tests/lodestar',M+'/tests']
+import subprocess
+from pathlib import Path
+import schedule_forensics; assert schedule_forensics.__file__.startswith(M), schedule_forensics.__file__
+from schedule_page import Server
+from schedule_forensics.reports import pptx as px, onepager_compare as oc, schedule_push as sp
+OUT=Path(M).parent/'pics'
+LANE={12:'Design',11:'Design',13:'Design',14:'Electrical',18:'Electrical',19:'Electrical',21:'Electrical',15:'Mechanical',16:'Mechanical',17:'Interior fit-out',22:'Interior fit-out',23:'Interior fit-out',24:'Commissioning',25:'Commissioning',26:'Closeout'}
+COL={'Design':'Blue','Electrical':'Purple','Mechanical':'Orange','Interior fit-out':'Gold','Commissioning':'Teal','Closeout':'Steel'}
+MIX={'Electrical':'White','Mechanical':'White','Interior fit-out':'Grey','Commissioning':'Grey'}
+def xml(v):
+    s=Path(f'tests/fixtures/test_projects/TP4_DataCenter_v{v}.xml').read_text()
+    s=s.replace('  <Calendars>','  <ExtendedAttributes><ExtendedAttribute><FieldID>188743740</FieldID><FieldName>Text4</FieldName></ExtendedAttribute></ExtendedAttributes>\n  <Calendars>',1)
+    def f(m):
+        uid=int(re.search(r'<UID>(\d+)</UID>',m.group(0)).group(1)); ln=LANE.get(uid)
+        return m.group(0) if not ln else m.group(0).replace('</Task>',f'<ExtendedAttribute><FieldID>188743740</FieldID><Value>{ln}</Value></ExtendedAttribute></Task>')
+    return re.sub(r'<Task>.*?</Task>',f,s,flags=re.S).encode()
+def serve():
+    s=Server.start(); s.drop('Plan_April.xml',xml(4))
+    def m(path,slot):
+        page=s.page('compare' if 'compare' in path else 'timeline').html if hasattr(s.page('timeline'),'html') else ''
+        s.press(path,{**({'slot':slot} if slot else {}),'lane':KEY,'include':'std:Active'})
+    m('/onepager/mapping','')
+    s.drop('Plan_March.xml',xml(3),'prior'); s.drop('Plan_April.xml',xml(4),'current')
+    m('/onepager-compare/mapping','prior'); m('/onepager-compare/mapping','current')
+    for base in('/onepager','/onepager-compare'):
+        b={'action':'apply'}
+        for i,(l,c) in enumerate(COL.items(),1): b[f'lane{i}'],b[f'colour{i}']=l,c
+        s.press(base+'/colours',b)
+    return s
+from schedule_forensics.reports import schedule_read as sr
+KEY=next(f.key for f in sr.read_mspdi(xml(4),'x').fields if 'Text4' in f.label)
+GR={'E2E2E2':'rgba(0,0,0,.1137)','DDDDDD':'rgba(0,0,0,.1333)'}
+DARK='#181E29'
+def shots(br,s,jobs):
+    pg=br.new_page(viewport={'width':1500,'height':1100},device_scale_factor=2,reduced_motion='reduce')
+    for name,page,view,grounds,grey in jobs:
+        px.GROUNDS.clear(); px.GROUNDS.update(grounds); px.GREY[0]=grey
+        pg.goto(f'http://127.0.0.1:{s.port}'+('/onepager' if page=='timeline' else '/onepager-compare'),wait_until='load')
+        pg.evaluate("([v,g])=>{document.documentElement.setAttribute('data-theme',v);document.documentElement.style.setProperty('--mock-grey',g)}",[view,DARK if view=='dark' else GR[grey]])
+        pg.wait_for_timeout(1200)
+        pg.locator('.ls-slidebox svg').first.screenshot(path=str(OUT/f'{name}.png'))
+        print(name)

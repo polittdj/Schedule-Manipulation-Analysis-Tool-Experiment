@@ -1,0 +1,26 @@
+"""Real version strings, real doors: every export of OLD and of NEW, the same session in each, compared part by part. A side a process."""
+import sys, io, json, re, zipfile, zlib, hashlib
+T=sys.argv[1]; sys.path[:0]=[f"{T}/src",f"{T}/tests",f"{T}/tests/lodestar"]; sys.dont_write_bytecode=True
+from schedule_page import Server; import test_lodestar_menus as m
+from schedule_forensics.web.lodestar_shell import VERSION
+def parts(b):
+    if b[:2]==b"PK": z=zipfile.ZipFile(io.BytesIO(b)); return {n:z.read(n) for n in z.namelist()}
+    out={}; at=0
+    for i,x in enumerate(re.finditer(rb"stream\n",b)):
+        try: out[f"stream{i}"]=zlib.decompressobj().decompress(b[x.end():])
+        except zlib.error: pass
+    return out|{"objects":re.sub(rb"stream\n.*?endstream",b"",b,flags=re.S)}
+out={}
+for name in ("example","rich","mapped","half"):
+    for win in ("",("2026-04-01","2026-05-31"),("2026-03-05","2026-03-31")):
+        s=Server.start(); s.server.state=s.state=m.session(name)
+        for p,r in (("timeline","/onepager"),("compare","/onepager-compare")):
+            if win: s.press(r+"/window",{"start":win[0],"end":win[1],"action":"apply"})
+            for f in ("pptx","pdf","xlsx"):
+                try: b=s.export(f,p)
+                except AssertionError as e: out[f"{name}|{win}|{p}|{f}"]=str(e)[:90]; continue
+                out[f"{name}|{win}|{p}|{f}|whole file"]=[hashlib.sha256(b).hexdigest(),b.count(VERSION.encode())]
+                for k,v in parts(b).items():
+                    n=v.count(VERSION.encode()); out[f"{name}|{win}|{p}|{f}|{k}"]=[hashlib.sha256(v.replace(VERSION.encode(),b"VERSION")).hexdigest(),n]
+        s.close()
+json.dump(out,open(sys.argv[2],"w"))

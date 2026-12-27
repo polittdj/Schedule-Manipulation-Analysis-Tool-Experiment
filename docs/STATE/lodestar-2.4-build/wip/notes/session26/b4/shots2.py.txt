@@ -1,0 +1,18 @@
+import sys; sys.path[:0]=['tests/lodestar','tests']
+import percent_kit as pk, threading, test_lodestar_hand_items as hand
+from schedule_forensics.lodestar.server import LodestarServer
+from playwright.sync_api import sync_playwright
+O='/tmp/claude-0/s/136670852619/scratchpad/b4/shots/'
+W=[('his 18 tasks','bright'),('his pair','console'),('several schedules and a bar by hand','bright'),('his pair, two months','bright')]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for name,view in W:
+        st=pk.DECKS[name].make(); page=pk.DECKS[name].page
+        srv=LodestarServer(0,st,pk.TODAY); threading.Thread(target=srv.serve_forever,daemon=True).start()
+        c=b.new_context(viewport={'width':1500,'height':950},device_scale_factor=1.6,reduced_motion='reduce')
+        c.add_init_script(f"try{{localStorage.setItem('lodestar-view','{view}');sessionStorage.setItem('lodestar-tour-seen','1')}}catch(e){{}}")
+        pg=c.new_page(); pg.goto(f'http://127.0.0.1:{srv.server_port}/onepager'+("-compare" if page=="compare" else "")); pg.wait_for_function('()=>window.LSStudio&&LSStudio.state().layout'); pg.wait_for_timeout(500)
+        slug=name.replace(' ','-').replace(',','')
+        pg.locator('svg:has(.lss-items)').first.screenshot(path=O+f'svg-{slug}-{view}.png')
+        c.close(); srv.shutdown()
+    b.close()

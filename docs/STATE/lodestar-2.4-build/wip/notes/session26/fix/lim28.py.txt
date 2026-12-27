@@ -1,0 +1,42 @@
+"""R-A195-28 on the whole population: every set of 1..3 rows, 4 widths, fiscal or not, each unit in each form, 400 first days.
+python lim28.py TREE K N : exactly the stated length draws the row (in a form no shorter than named); one unit longer fails for some start."""
+import sys,datetime as dt,itertools,time
+T,K,N=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); sys.path[:0]=[T+'/src',T+'/tests']
+import schedule_forensics; assert schedule_forensics.__file__.startswith(T)
+from schedule_forensics.reports import onepager_tiers as ot
+import functools; ot.label_w=functools.cache(ot.label_w); D=dt.date; F={u:list(v[1]) for u,v in ot.UNITS.items()}
+def end(limit,s,extra=0):
+    n,u=limit.split(); n=int(n)+extra
+    if u.startswith('day'): return s+dt.timedelta(days=n)
+    at=s.year*12+s.month-1+n*(12 if u.startswith('year') else 1)
+    y,m=divmod(at,12)
+    last=[31,29 if y%4==0 else 28,31,30,31,30,31,31,30,31,30,31][m]
+    return D(y,m+1,min(s.day,last))
+runs=bad=loose=0; ex=[]; t=time.time(); cases=0
+sets=[c for k in (1,2,3) for c in itertools.combinations(F,k)]
+jobs=[(us,w,fi) for us in sets for w in (832.,730.,709.,607.) for fi in (True,False)]
+for j,(us,w,fi) in enumerate(jobs):
+    if j%N!=K: continue
+    for u in us:
+        for f in F[u]:
+            ch=ot.Timescale(tuple((v,f if v==u else 'long') for v in us),fi)
+            ax=ot.Axis(D(2025,1,1),D(2030,1,1),112.,112.+w,None)
+            most,_=ot._longest(ax,ch,u,f); lim=ot._limit(most); want=F[u].index(f); cases+=1
+            longer=0
+            for i in range(400):
+                s=D(2001,1,1)+dt.timedelta(days=(i*37)%5500 if most<9000 else i*3)
+                e=end(lim,s)
+                if e.year>2068: continue
+                rows,_=ot._drawn(ot.Axis(s,e,112.,112.+w,None),ch); got={r.unit:r.form for r in rows}; runs+=1
+                ok=u in got and (F[u].index(got[u])<=want or (u=='months' and us[0]=='months'))
+                if not ok:
+                    bad+=1; ex.append((us,w,fi,u,f,lim,s,got)) if len(ex)<12 else 0; break
+                if i<40 and not longer:
+                    e=end(lim,s,1)
+                    if e.year<=2068:
+                        rows,_=ot._drawn(ot.Axis(s,e,112.,112.+w,None),ch); got={r.unit:r.form for r in rows}
+                        longer=not(u in got and F[u].index(got[u])<=want)
+                    else: longer=1
+            if not longer: loose+=1; ex.append(('LOOSE',us,w,fi,u,f,lim)) if len(ex)<12 else 0
+print('cases',cases,'runs',runs,'limit not kept',bad,'never tight',loose,'%.0fs'%(time.time()-t))
+for x in ex: print('  ',x)

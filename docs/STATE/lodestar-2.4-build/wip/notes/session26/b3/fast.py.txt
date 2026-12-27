@@ -1,0 +1,29 @@
+import sys,time; sys.path[:0]=['tests/lodestar','tests']
+import timescale_kit as kit, threading
+from schedule_forensics.lodestar.server import LodestarServer
+from playwright.sync_api import sync_playwright
+PICK="""(ps)=>{for(const [id,v] of ps){const e=document.getElementById(id);e.focus();e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));}}"""
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    def run(name,steps,slow=400):
+        st=kit.operators_list(); srv=LodestarServer(0,st,kit.TODAY); threading.Thread(target=srv.serve_forever,daemon=True).start()
+        c=b.new_context(viewport={'width':1440,'height':900}); c.add_init_script("sessionStorage.setItem('lodestar-tour-seen','1')")
+        pg=c.new_page(); sent=[]
+        def h(r): sent.append(r.request.post_data); time.sleep(slow/1000); r.continue_()
+        pg.goto(f'http://127.0.0.1:{srv.server_port}/onepager'); pg.wait_for_function('()=>window.LSStudio&&LSStudio.state().layout')
+        pg.route('**/api/timescale',h)
+        pg.click('#lsMenuFormat > summary'); pg.click('#lsMenuFormat a[data-ls-pane=lsPaneTimescale]')
+        steps(pg); pg.wait_for_timeout(2500)
+        print('==',name); print('  sent',sent); print('  held',st.onepager_timescale, st.history.labels())
+        print('  page',pg.evaluate("()=>[document.activeElement.id,[...document.querySelectorAll('#lsTimescale select')].map(e=>e.value),(document.getElementById('lsTimescaleRefused')||{}).textContent,[...document.querySelectorAll('#lsToasts .aismat-toast__msg')].map(e=>e.textContent),document.getElementById('lsPaneTimescale').classList.contains('is-open')]"))
+        c.close(); srv.shutdown()
+    run('two valid',lambda pg:pg.evaluate(PICK,[['lsRow2','quarters:short'],['lsYearsRun','fiscal']]))
+    run('two rows',lambda pg:pg.evaluate(PICK,[['lsRow3','quarters:short'],['lsRow2','halves:short']]))
+    run('three',lambda pg:pg.evaluate(PICK,[['lsRow2','quarters:short'],['lsYearsRun','fiscal'],['lsRow1','years:short']]))
+    run('twice then valid',lambda pg:pg.evaluate(PICK,[['lsRow2','years:short'],['lsYearsRun','fiscal']]))
+    run('twice then mended',lambda pg:pg.evaluate(PICK,[['lsRow2','years:short'],['lsRow1','quarters:short']]))
+    def keys(pg):
+        pg.focus('#lsRow2'); pg.keyboard.press('q'); pg.keyboard.press('Tab'); pg.keyboard.press('ArrowDown'); pg.wait_for_timeout(900); print('   mid',pg.evaluate("()=>[document.activeElement.id,document.getElementById('lsRow3').value]"))
+        pg.keyboard.press('Tab')
+    run('keys',keys)
+    b.close()

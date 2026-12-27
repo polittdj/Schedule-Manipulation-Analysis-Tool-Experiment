@@ -1,0 +1,91 @@
+{
+ "claims": [
+  {
+   "id": "K1",
+   "verdict": "REPRODUCED",
+   "measured": "No save file exists, only exports; every pptx (custom XML part + shape alt text), pdf (embedded stream) and xlsx (LODESTAR sheet + restore sheets) carries the record. Field \"format\": old=1 new=1 for a list without the Unique ID column, old=2 new=2 with it (pptx, pdf, xlsx alike); wrapper attribute format=\"1\" and \"program\":\"LODESTAR\" in both; same 10 keys. No export names a version."
+  },
+  {
+   "id": "K2",
+   "verdict": "REPRODUCED",
+   "measured": "2.4.0 opened 12/12 exports of 2.2.2 (2 lists x 2 pages x pptx/xlsx/pdf; also 12/12 each of 2.2.0 and 2.2.1). Each time layout == 2.4.0's own (no export stores a layout), date_runs True, every bar has start and finish runs, and its re-export is byte-identical to its own export. Chromium 158 painted 4+4 (timeline) and 5+5 (compare) date texts at the bars."
+  },
+  {
+   "id": "K3",
+   "verdict": "REPRODUCED",
+   "measured": "2.2.2 opened 12/12 exports of 2.4.0, exit 0, stderr empty (2.2.0 and 2.2.1: 12/12 each). Each time layout == its own, no 2.4 key, one label per bar, e.g. 'Preliminary design (1/18/27 – 4/2/27)'; re-export byte-identical to its own. No export stores start_label/finish_label/date_runs; a record I doctored to hold them was restored with them ignored and dropped."
+  },
+  {
+   "id": "K4",
+   "verdict": "REPRODUCED",
+   "measured": "For 4 slides (2 lists x 2 pages) the pptx record part, all pptx alt text, the pdf embedded record, every xlsx sheet and the whole xlsx file are byte-identical 2.2.2 vs 2.4.0: 13 parts (timeline) / 18 (compare), 0 differ; only ppt/slides/slide1.xml and the pdf's drawing differ. Control: title 'Compat probe' -> 'Compat probe X' made 5 parts differ; a repeat run 0."
+  },
+  {
+   "id": "K5",
+   "verdict": "DIFFERS",
+   "measured": "Record-format sentences hold (real 2.1.0 treats 2.4.0's exports as 2.2.2's). Incomplete: 'Restore those files with LODESTAR 2.2.' - 2.4.0 restores them too; nothing says 2.2 and 2.4 open each other's. Inexact: 'comes back as it was exported' (drawn the restorer's way). Per folder only: 'delete it and it stays deleted' - 2.4.0 from another folder re-made a shortcut I deleted (Linux)."
+  },
+  {
+   "id": "K6",
+   "verdict": "REPRODUCED",
+   "measured": "python3.10 -I new/LODESTAR.pyz --version -> 'LODESTAR 2.4.0' on CPython 3.10.20 (control: import tomllib fails there; the server's /proc exe is that binary). Both lists, both pages: date_runs True, every bar with start and finish runs; layout and pptx/xlsx/pdf byte-identical to the 3.13 run's; deck holds 4/5 'Start date:' and 'Finish date:' boxes; it restored 2.2.2's pptx, pdf and xlsx."
+  },
+  {
+   "id": "K7",
+   "verdict": "NOT_MEASURED",
+   "measured": "NOT TESTED: no PowerPoint here, so what a 2.4 deck re-saved by PowerPoint does is unknown. Run instead: LibreOffice 24.2.7.2 headless re-saved 4 decks (2.2.2's and 2.4.0's, both pages): record part kept, all alt text lost, and both programs restored all 4 with their own layout. Decks whose record part I removed restored in both from alt text."
+  }
+ ],
+ "notes_path": "/tmp/claude-0/s/490878426883/scratchpad/wf2/compat/NOTES.md",
+ "surprises": [
+  "Stale tab: both versions try port 47810 first (read), so a tab left open by 2.2 can be answered by a 2.4.0 started after 2.2 stopped. Replayed in Chromium (2.2's page and scripts, /api/state answered with 2.4.0's saved replies, the page tab clicked): every bar shows its name only, no dates on the bars, no error; the control with 2.2.2's replies shows 2.2's labels. Not run live.",
+  "Desktop shortcut (Linux, scratch HOME): the once-only marker stores the archive's path. A shortcut I deleted came back when 2.4.0 ran from another folder, and an existing one was re-pointed at whichever copy ran last; 2.4.0 put in the old file's place wrote nothing. shortcut.py is byte-identical in 2.2.2 and 2.4.0: not new, but an upgrade is when it shows.",
+  "LODESTAR.pyz holds no README: 54 members in each archive, none README-like, and tools/lodestar/build_lodestar.py has 0 mentions of one; the README ships beside the archive. So a README edit should not change the archive's bytes (my brief spoke of 'the README inside it') - read from the member list and the builder's source; the builder was not run.",
+  "An export does not say which version wrote it: none of '2.2.0', '2.2.1', '2.2.2', '2.4.0' occurs in any decompressed byte of the 48 exports of those four programs (control: 'LODESTAR' found in all 48). 2.2.0, 2.2.1 and 2.2.2 give whole-file byte-identical pptx, xlsx and pdf for my lists, and 2.4.0's xlsx is byte-identical to theirs.",
+  "Real 2.1.0 does with a 2.4.0 export exactly what it does with a 2.2.2 one: Unique-ID pptx/pdf refused ('the record is format 2; this program reads format 1'), Unique-ID xlsx opened as an empty slide ('0 item(s)'), all 6 no-Unique-ID exports restored. The heading 'Opening a 2.2 export in LODESTAR 2.1.' names 2.2 only.",
+  "2.2's one label joins the dates with an EN DASH, not a hyphen: 'Preliminary design (1/18/27 – 4/2/27)'. A 2.4 deck's date runs are text boxes named 'Start date: <name>' / 'Finish date: <name>' with no alt text; 2.2 rebuilt the same 7 / 8 items from a 2.4 deck whose record part I removed as from its own.",
+  "Besides exports, the only persisted state I found by reading both archives: the shortcut marker and icon (shortcut.py, desktop_icon.py) and browser localStorage ('lodestar-view', 'lodestar-tour-seen', 'sf-boot-skip'). All five files that touch them are byte-identical in 2.2.2 and 2.4.0. Read, not run.",
+  "Both versions alike: the Compare restore toast names the lists 'April.xlsx and March.xlsx' from a pptx or pdf but 'March.xlsx and April.xlsx' from an xlsx. Not a 2.4 matter."
+ ],
+ "unverified": [
+  "A 2.4.0 deck, workbook or PDF re-saved by Microsoft PowerPoint, Excel or a PDF editor: none here. The README's 'verified by the operator in PowerPoint on 2026-10-02' predates 2.4's extra date text boxes. Settle: save a 2.4.0 PowerPoint export in PowerPoint, then drop it on Restore a slide in 2.4.0 and in 2.2.",
+  "What PowerPoint itself shows for a 2.4 deck (three texts per bar as native boxes): the deck's XML was read and LibreOffice converted it, but nothing here rendered it as PowerPoint would.",
+  "LibreOffice 26.2 on a 2.4 deck (only 24.2.7.2 is installed) and LibreOffice's interactive Save As (only headless --convert-to pptx was run).",
+  "The stale-tab mis-draw as a live sequence. It was replayed from captured responses because a server and a browser may not run together here. Settle: start 2.2, load a list, close its console, start 2.4.0, then click the Compare tab in the old browser tab.",
+  "Windows (.lnk) and macOS (.app) shortcut behaviour and the .bat/.command launchers: only Linux was run.",
+  "Lists other than my two 7-row ones: a bar with no room for its dates (the README says it keeps both after its name), a list too long for one slide, the 200-link limit. Not run in either direction.",
+  "Browsers other than Chromium 158 headless, and views other than the default Dark.",
+  "Whether a POLARIS² One-Pager export restores in LODESTAR 2.2 or 2.4: not run.",
+  "Test pins on docs/USER-GUIDE.md (tests/web/test_docs.py, tests/audit/test_audit_20260923_*.py read it): I did not read what they pin; README pins were read only in tests/lodestar/test_lodestar_surface_uid.py L625-660."
+ ],
+ "wording": [
+  {
+   "file": "lodestar/README.md",
+   "text": "CHANGE 'Restore those files with LODESTAR 2.2.' TO: Restore those files with LODESTAR 2.2 or later."
+  },
+  {
+   "file": "lodestar/README.md",
+   "text": "ADD at the end of the paragraph 'Opening a 2.2 export in LODESTAR 2.1.': A LODESTAR 2.4 export is recorded in the same two formats, so LODESTAR 2.1 does with a 2.4 export exactly what it does with a 2.2 one."
+  },
+  {
+   "file": "lodestar/README.md",
+   "text": "ADD as a new paragraph after it: **Opening a 2.2 export in LODESTAR 2.4, and a 2.4 export in LODESTAR 2.2.** The record an export carries is the same in both versions, so each restores the other's PowerPoint, Excel and PDF — the lists, title, dates, data date, marking, logic links and risks."
+  },
+  {
+   "file": "lodestar/README.md",
+   "text": "ADD next in that paragraph: The slide is drawn the way the restoring program draws it: in LODESTAR 2.4 a bar's dates stand at the bar even when 2.2 exported the slide, and in LODESTAR 2.2 a bar has one label — its name, then both dates — even when 2.4 exported it."
+  },
+  {
+   "file": "lodestar/README.md",
+   "text": "ADD next (optional; grounded in a replay, not a live run): After you replace LODESTAR with a newer version, reload or close any LODESTAR tab left open from the older one — a tab opened by 2.2 that 2.4 answers draws the bars with their names but without their dates until it is reloaded."
+  },
+  {
+   "file": "lodestar/README.md",
+   "text": "ADD in 'The Desktop shortcut' after '`--no-shortcut` never makes one).' (observed on Linux only): That is once for each place `LODESTAR.pyz` is kept: started from another folder — a newer version unpacked beside the old one, say — LODESTAR writes the shortcut again, pointing at that copy, even if you had deleted it; a newer `LODESTAR.pyz` put in the old one's place writes nothing."
+  },
+  {
+   "file": "docs/USER-GUIDE.md",
+   "text": "ADD after the 'LODESTAR 2.4' sentence in 'LODESTAR — the One-Pager pages as their own program' (12c itself has no Restore a slide): A 2.4 export carries the same record as a 2.2 export, so LODESTAR 2.2 and 2.4 restore each other's PowerPoint, Excel and PDF, each drawing the slide its own way, and LODESTAR 2.1 does with a 2.4 export what it does with a 2.2 one."
+  }
+ ]
+}

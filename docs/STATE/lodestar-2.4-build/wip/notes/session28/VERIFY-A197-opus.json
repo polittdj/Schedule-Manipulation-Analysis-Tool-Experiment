@@ -1,0 +1,16 @@
+{
+ "verifier": "Opus 5.6, effort high, blind, on a frozen clone at 9d13955 (Fable 5.2 was asked for; its weekly limit was spent)",
+ "verdict": "PASS for the merge",
+ "PRODUCT": [],
+ "LAW 1": [],
+ "LAW 2": [],
+ "TEETH": [],
+ "1 date window": "not refuted: odd names, a deck of 3 slides, a schedule, two schedules, a hand item, a mixed pair both ways, empty windows; every task named was in every exported file with its dates, none on a slide or in the DATA rows the note names; no other false 'not in the file' sentence found",
+ "2 Restore box": "not refuted: 192 restores (list and schedule, both pages, three formats, both markings, a date set or not); decks without their record kept marking and date too",
+ "3 LODESTAR.bat": "eight kinds of computer right under Wine; CI's Windows job green on ca4ff1b. One theoretical regression: with PYTHONINSPECT set the probe did not end with 10. Lead: closed with -E (and a case in the Windows test)",
+ "4 nothing changed": "102 of 102 export replies equal, old against new",
+ "TEXT": "MANUAL chapter 19: a schedule with no status date also starts at today's date. Lead: corrected",
+ "lead_ruling_needed": "The risk note ('N risk(s) dated outside the window are left off the slide:') does not say that the file holds them, and every export does. Lead, R-A197-4: true as written and outside the operator's 'nothing more'; backlog, told to the operator",
+ "not checked": "real Windows by double click; Python's install manager; python.org's page today; macOS; the installers, the wheel and the kit zip; mutants of the new tests; layout in a browser",
+ "tests run": "93 passed"
+}

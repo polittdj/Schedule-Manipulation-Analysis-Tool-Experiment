@@ -435,27 +435,787 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
-### 2026-12-04 (c) — A simulation carries its own platform's premise; a check that judges a fix must first catch the bug; a prediction about the OS is a claim too
+### 2026-12-27 (d) — A threshold on a ratio needs a word about the sign of its divisor
 
-* **A "simulated Windows" test written on POSIX was red on its first real Windows run — and the product was right.**
-  `test_on_windows_the_posix_scans_start_nowhere` stood `tmp_path` in for a root with no drive: true of `/tmp/…`,
-  false of `C:\Users\…`. A simulation silently assumes the platform it was written on; run it on the other one
-  before trusting it, and when it is red read the line BEFORE the failure (here the control passed: the product
-  scanned as designed). Fix the premise, not the platform: the test now executes the claim on Windows instead of
-  skipping there.
-* **A census that judges a fix must prove, on every run, that it would have caught the bug.** Each case runs the old
-  lookup (emulated, and the emulation checked against the real old tree, 24 of 24) before the new one, and a negative
-  case is NO-TEETH unless the old leg finds the plant. A green from it means something; a check of the new code alone
-  cannot tell "fixed" from "blind".
-* **A prediction about the operating system fell.** "An extension-less `java` cannot run on Windows" — it ran:
-  Windows appends `.exe` only to a command that names no path. Measure the OS; do not recite it.
-* **"No Windows machine attached" is not "no Windows host".** A GitHub `windows-latest` runner is real Windows with
-  administrator rights and two drives — the safe place to plant under `C:\Program Files` and at a drive root, which
-  nobody should do on the operator's own machine. Keep the planting legs on disposable machines and the operator's run
-  safe by construction (empty files, starts intercepted).
-* **A heredoc is not a Python string.** In a quoted (`'EOF'`) heredoc, `"\\n"` reaches Python as a backslash and
-  an `n`: an append wrote a literal `\n` line into SESSION-LOG.md, and an anchor never matched. Caught by the
-  anchor's own count assertion and by reading the diff before committing.
+* "At most 1.0" was true of −1.21. **Lesson:** for every index, ask what its verdict reads once the denominator crosses zero, not only when it is zero.
+
+### 2026-12-27 (c) — "Put it back" means what the solver reads, not what the field is called
+
+* **A counterfactual that writes a field the solver does not read answers 0, and 0 looks like a finding.** The same mistake stood in DCMA-12 (ADR-0585), the per-change effects and the path what-if. **Lesson:** before a what-if is trusted, make it undo a pair in which nothing else changed: it has to land on the prior version exactly. That one test would have caught all three.
+* **The row named one line in one module; the class had two modules and four ways to be wrong.** Count the class before choosing the fix.
+* **The first two rules were both wrong on real files, in opposite directions.** Each looked right on hand networks. Running both over every changed duration of the operator's files, and reading each row on which they differ, is what showed why.
+* **A tester who disagrees is a reason to find a third witness, not to argue.** The leveling delay was settled by MS Project's own stored dates in minutes.
+* **2,400 random pairs without a mismatch, and six defects beside them.** The generator drew no finished-but-for-1 % work, no pauses that were over, no two clocks. **Lesson:** list what a generator cannot draw next to its count.
+* **A correction is a new claim.** The fix for "a pause is waited out twice" treated the restored activity in one way and the current one in another, and turned a sign. A difference is right only when both of its sides are read by the same rule.
+* **Mutate the call sites too.** Every branch of the rule had a test, and still the aggregate could have dropped its overrides unseen.
+
+### 2026-12-27 (b) — "Both moved by the same amount" is true of two things that stand still
+
+* **The critical path test compared two movements and never asked whether there was one.** On ten of thirty files its delay reached nothing, and 0 = 0 read PASS. **Lesson:** a test that compares two effects first proves that its cause arrived.
+* **To change an input, use the solver's own door.** DCMA-12 rewrote the stored duration; the engine derives a crew's work ratio from that field, so the longer duration shrank the ratio and the work stayed as long. The SRA had used `duration_overrides` for months.
+* **"NOT_IN_BIBLE" was a claim, and nobody had searched for the tile's name.** Four library formulas stood under "2. Leads", "3. Lags" and "4. … Relations" while the formula audit said that there were none, so no oracle was ever asked for.
+* **A unit fix has to visit every reader of the quantity.** ADR-0516 gave Total Float its own calendar's day for checks 6 and 7. CPLI reads the same float and kept the project's day, until it printed -1.66. **Lesson:** after a unit rule changes, list every reader of that field.
+* **The operator's sheets named most of it in July.** "Acumen shows 8 but … the program also says 5" was read as Fuse's oddity. It was the definition.
+* **The surviving mutant was right.** N/A for an activity that does not move looked careful; it would have hidden a finish pin, the failure the check exists to find.
+* **`python -m pytest` puts the current folder on the path; CI's plain `pytest` does not.** Two new modules imported `tests.parity…`, passed here and could not be collected there. The repo's own form is `from parity…`. **Lesson:** run a new test module once with the command CI uses.
+* **The reference tool was right about the one file nobody had asked about.** "Acumen disagrees on four files" was four different answers: one was our hole (an open end left by cut logic), one was Fuse's (two marks for one network), two were deliberate. **Lesson:** a disagreement is diagnosed file by file, never as a class.
+* **The author's own tests did not find the author's own hole.** A rule added at 05:50 was broken by an independent tester by 06:05 (a link into a summary). It worked from the authority's text and had not read the code. **Lesson:** a fix to a verdict gets a blind attacker before it is called done.
+* **A root cause is searched for in every caller of the same door.** The duration rewrite that blinded DCMA-12 also blinds the per-change effects of /integrity.
+
+### 2026-12-27 — A sentence about a file is a claim about the file: open the file; and a program that is only named python
+
+* **The page said "left off the PowerPoint and the Excel export"; nobody had opened one.** The sentence was written for the slide and pinned word for word by nine tests, each of which compared it with itself. **Lesson:** a sentence about a file is tested against the file. The new tests unpack every format and look for the names.
+* **Correcting one word of a sentence means testing every word of it.** The kickoff named the marking in the Restore box. Run through its own doors, the data date in the same sentence was untrue too.
+* **A list of formats in a sentence goes stale by itself.** The first draft said "PowerPoint, PDF or Excel". Polaris² has no PDF and writes Word. "An exported file" is true of all, and of the next one.
+* **The obvious probe would have broken a working computer.** `python -c …` in a batch file never comes back when `python` is itself a `.bat` (pyenv). It was found by listing the kinds of computer first, eight of them, and running the file on each.
+* **An imitation of Windows must be asked what it does differently before it is believed.** The container's Wine runs `b` in `a && b` whatever `a` said, and loses the end code of `call`. It passed good files and failed bad ones for its own reasons. CI's Windows machine turned out to carry the real Store stand-in: that is the witness.
+* **When words were meant to change, do not allow the cell: put the old words back and compare everything.** An allowed cell hides whatever else moved in it.
+* **Every file that was red first is run again after the fix, from the same list.** Three modules were edited or touched by the change and two were not run again; the lead had said that the touched tests were green. CI found 11 reds: two pins that were wrong in themselves, and the fingerprint of the controls' text in two modules. **Lesson:** keep the list of
+  modules that the red run used and run that list; and search the tests for fingerprints of a page before its words change. The fingerprints were not typed anew: the new words are taken back by name, so the old ones still prove that nothing else moved.
+
+### 2026-12-26 — A picture of two swimlanes hid what ten showed; drive the zip through the operator's own list; "nothing moves" held only for the lists that were run
+
+* **The operator saw at once what the lead's pictures missed.** The finished tone was chosen per swimlane colour: lighter in Orange, Gold and Teal, darker in the other seven, so the number was black in some lanes and white in others. The lead had judged pictures of the % complete and
+  passed it. Test 1: "uniformly shown the same way in all swimlanes in the same color". **Lesson:** a claim about "every colour" is checked on a sheet that shows every colour.
+* **Driving the zip through the operator's checklist, before the hand-over, found what no verifier did.** Each list committed by itself and the longest unit went on top, so the lists changed places between two picks, and one path met a refusal. The build was held back; the box got an Apply button.
+* **A ruling accepted on a premise nobody ran.** A blank band at the data date was accepted because "the row below still says its period". Under half years the quarters went blank too: 2,868 of 4,169 possible data dates on one real list. **Lesson:** a premise inside a ruling is a claim, and gets run like one.
+* **"Nothing moves" was true of the lists it ran.** The research found no slide changed by the number. The builder measured the whole population first and stopped: on the operator's pair in a two-month window the names went from 14 to 11.36 points. The stop was right; the lead ruled on it with the figure in hand.
+* **Attacking the mock settled the design before any code.** Four premises of the one look fell: the name need not move or take one ink (letter by letter reads well), the start date is at risk as much as the name, the tag needs no new shape (a highlighted run), and the byte check needs no constant in the product.
+* **A new test found a fault the builder had not seen.** It found two-digit years refused on a calendar-year slide ending late in 2068, because its fiscal year is 2069, which that slide never says.
+* **"It was so in the last version" is not a reason to keep a flaw.** A letter lost on the white end line was written into the README as a limit, twice. Fable read "11/6/25" as "1/6/25" there. The proof had also marked a "1" on that line, in a three-month window of the operator's 18 tasks. The first two cures weighed inks; the third took the
+  line away where a letter stands, and the rule became shorter. **Lesson:** when a cure needs a third exception, change the ground, not the letter.
+* **Run the last verifier before the operator's test, not after it.** Fable ran beside the packing of test 2. Three things it saw were mended before the operator spent a minute on them.
+* **A check that is red on purpose hides the ones behind it.** The installer test was red by design for two days, so CI's coverage report never ran. It failed on the first green head: a test compiled its mutant under a bare name, and the report looked for that file. **Lesson:** a mutant compiled in memory is named `<like this>`; and the steps behind a
+  known red are run by hand before the close-out.
+* **An alarm of the instrument is a claim too.** The proof said that 267 numbers had no ink. It had read the copy of a name that leaves its number out on purpose. Read the page's own code before believing either side.
+
+### 2026-12-24 — "It cannot save a slide" had tried one pattern; and a guard that says "every" must be asked of what is new
+
+* **A measurement of one pattern was reported as a law.** The lead told the operator that letting tasks share a row saves no slide on any real file. The operator's remark on a picture ("for long lists I don't
+  care if you put two per row") made it try again: another pattern saved a slide on two of the five lists. **Lesson:** say what was tried, not what is impossible.
+* **Pictures from a throwaway copy settled every visible choice before any code.** One agent, one evening. Then attack the operator's own change to the plan as hard as the plan: that found four faults in rules nobody had
+  built yet.
+* **A helper that puts old rules back leaked into the tests' own caches.** Ten tests were red in CI and green alone, because a cached builder still held slides made under 2.8.1's rules. **Lesson:** a fixture that swaps a rule clears
+  what was built under it, when it starts and when it ends; and "green alone, red in the shard" is a shared-state fault until proven otherwise.
+* **The marking test said "every sheet", and the three new sheets were in no workbook it opened.** The program marked them; nothing would have noticed if it had stopped. The same with stops on a Timeline of several
+  schedules. Three Opus rounds passed over both; the last verifier was told to look only where the others had not. **Lesson:** when a build adds a kind of thing (a sheet, a list, a slide), ask each old "every X" guard whether it now sees one.
+* **Brief the last verifier with the others' own "not checked" lists.** It spent its hour and a half on what was open instead of agreeing with what was known.
+* **Every push with known reds wakes the lead once per red job.** Push at the end of a stage, not at each step.
+
+### 2026-12-22 — A PASS can be given to a build that never ran; and a fix for one LAW 1 control can break the other
+
+* **"PASS on all 10" came from a computer that did not have the build.** It was one tap on a reply button the lead had offered. The operator said "wait", and their next paste showed an empty Downloads
+  folder. The close-out had begun. **Lesson:** ask for something only the right build can show (the version line in a screenshot), hand the file over by a download command, and never put a bare
+  PASS on a button as the first choice.
+* **Making the marking SWITCH visible pushed a marking BAR off the window.** The wrapped header is taller, the frame hides its overflow, and the test held the four controls, never the bars. A builder's 51
+  mutants and the lead's own look at three widths missed it; the verifier varied the HEIGHT. **Lesson:** when a layout grows, measure what it pushes, in both directions, and hold what must never
+  move by pinning it, not by counting pixels.
+* **A guard tested on one slide is not a guard on a deck.** The new marking test said "on every slide" and exported one. Its successor's deck had three slides and did not use the option it was named for. It
+  took two more rounds. **Lesson:** a test over "every X" asserts how many X it saw, and that each one has the thing under test, before it asserts the rule.
+* **The hand-off's own instruction was the first premise to fall.** "Recorded in format 6" would have made released 2.8.0 drop the setting without a word. It took one probe on the released archive.
+* **A picture settled in one reply what words had not in three.** White as a bar colour, then a background; one pane, then two. Each time a rendered picture got a yes, and the operator's own words ("They
+  are two different things") then named the panes better than the lead had.
+* **A control can be as brittle as the thing it controls.** "2.8.0's strip is over 140 px" is true on one machine's fonts. A control should ask for the margin it needs, not the figure it happened to see.
+
+### 2026-12-21 — A PASS does not see what got fainter; and "nothing disclosed" is not "nothing changed"
+
+* **"Screen matches export" quietly dimmed the dark views.** Item 11 replaced bright screen hues with the exports' darker ones, and every
+  check asked whether a LANE's own colour reached 3:1 on its ground. Nobody asked about what is DERIVED from it: the band across
+  the chart is the same hue at 7 %, so it went to about half its old visibility in Dark. The operator saw something was off
+  before any agent did. **Lesson:** when a base colour changes, measure every tint made from it (band, name block, badge), old
+  against new, not only the colour.
+* **A label repeated in three documents was wrong in all three.** "Finish variance is one of the 12-18 requests" stood in the README, the
+  handoff and an ADR, each copied from the last. The source (the operator's words, `S7-lead.md:133`) took one grep.
+  **Lesson:** a scope claim is testimony too; cite the message it came from, not the document that repeats it.
+* **A probe's first picture was of the tour, not the product.** The band probe's first run sampled pixels under the auto-tour's
+  dimming and off the bottom of the window, and its numbers looked plausible. **Lesson:** open the screenshot
+  before believing the pixel table.
+* **A known-red check is a useful lock.** The stale-wheel test stays red until the installers are rebuilt, so a half-written close-out
+  cannot be merged seconds after green (it happened four times). Rebuild and push the installers in the same push as the
+  finished documents.
+* **"Keep the old digest, patch the new constant back" proves the cause and hides the regression.** It is a fine proof that two numbers are the only
+  change. As a standing test it goes green for a writer with the OLD numbers typed in: five of six call sites survived 1,735 tests.
+  **Lesson:** every such fixture needs a partner that reads the new value out of the real artifact.
+* **Two opacities stacked are not the number in the sheet.** `.28` painted over a `.16` band is seen at 39.5 %, and a test comparing the sheet's number
+  with the exports' constant passed. **Lesson:** when the claim is "the page shows what the export shows", compare pixels with fills.
+* **A pipe hides an exit code.** `ruff check . | tail -1 && git commit` committed and pushed a lint error twice. **Lesson:** gate on the command, then
+  shorten the output.
+* **An inherited contrast figure was wrong by a quarter** (Gold on white 2.50, really 3.25) and had reached the README before anyone recomputed it.
+
+### 2026-12-20 (c) — An oracle file is only as good as its pairing; check which version of the schedule it was run on before you read its numbers
+
+* **Nine mismatches against SSI were a pairing error, not a math error.** The June export was run on a version of
+  Large_Test_File_Leveled whose 30-task leveled chain was re-leveled before the fixture was saved. Matching each export's
+  dates to every golden (753/783 vs 784/787) named the right pair in seconds. **Lesson:** before an identity check,
+  count the rows whose start and finish match the fixture; below about 99 %, the oracle is for another file.
+* **Seconds matter at the one-minute level.** SSI floors fractional minutes; our ruler rounds. That one convention
+  explained an ADR-0554 residual nobody had explained. **Lesson:** when a residual is exactly one unit, look for a
+  rounding rule before a logic bug, and prove it with a ceiling mutant.
+* **A duplicate upload is not new evidence.** The first file matched a pinned golden byte for byte in every value.
+  Saying so up front kept it from being counted as a second confirmation.
+
+### 2026-12-20 (b) — A handed-off session is not a stopped session; and a verifier that rebuilds the arithmetic finds what a table check cannot
+
+* **A tripped lead kept working.** Lead A188 handed off at the token guardian's trip but stayed alive. Its own builder
+  finished, and it pushed to the build branch 40 minutes later, cancelling a CI run mid-flight. Meanwhile the next lead
+  had relaunched the same builder. **Lesson:** a hand-off must say whether the old session was stopped, and the new
+  lead must read the branch's remote head before integrating. Two leads on one branch cost a CI run and a builder's
+  worth of tokens.
+* **The operator's PASS on test 1 did not catch 4 PRODUCT defects in item 2.** The test compared the table to the
+  table. The verifier wrote its own MSPDI parser and calendar integration and reproduced every pinned count. Only then
+  did it ask why each row's reason held, and found leveling delays ignored (Hard_File 178/179), unchanged constraints
+  named, and finish constraints missing. **Lesson:** a population pin proves the rule is stable, not that it is right;
+  an independent oracle plus "is the stated reason true of this row?" is the check.
+* **Each fix round found residue one level finer.** Round 1 found real-file defects; round 2 one real-file defect plus
+  test gaps; round 3 only constructed inputs. **Lesson:** set the stopping rule BEFORE the round whose findings it
+  governs (constructed-only → disclose, tracked rows → reopen), or the loop never ends and the rule looks like an excuse.
+* **A workflow guard that tests "field is non-empty" stops on "None needed".** The round-3 re-verify did not run
+  because the fixer wrote prose in lead_ruling_needed. **Lesson:** a stop field needs an explicit empty-or-sentinel
+  contract, and the script's check must match it.
+* **A whole-tree census reads docstrings.** The fixers ran tests/reports, tests/lodestar and tests/web/test_onepager*
+  only. CI then found `test_monolith_split_contract`'s markup census red: a docstring quoting `"<a> + <b> is a schedule"`
+  matched its `<a\b` pattern. The fix was to reword the docstring, not to list a non-view module as a view. **Lesson:**
+  any `src/web` edit runs `tests/web/test_monolith_split_contract.py`, which costs 1 s.
+* **The kickoff prompt carries a version line deep in its body.** The close-out refreshed the card at its top but missed
+  ":870 Highest ADR 0577. Version 1.0.322.". CI's `test_a0923_doc_014` caught it. **Lesson:** at a close-out, run
+  `tests/audit/test_audit_20260923_doc.py` with `tests/test_state_docs.py` before pushing.
+* **A checklist line is a claim too.** The test-2 checklist first named `Hard_File_updated3.mpp` for the Stop-date
+  wording. Run through the test pyz's own intake, it showed nothing; the 24-hour file (UID 267) did. Run every line of a
+  hand-over checklist on the build you hand over.
+
+### 2026-12-20 — Two repositories answer to "LODESTAR"; and a PASS covers the build that was tested, not the one merged
+
+* **Attach the repository by the PR, not by the product's name.** `polittdj/LodeStar` is a separate, private repository
+  holding this repo's history; its `main` stops at this repo's #759 (`ad6bfeb`), it has 10 PRs of its own, and `gh api .../pulls/762`
+  answers 404 there. The build-2 lead attached it first because the session's repo search matched the word, found no
+  PR #762 and no `da131f94`, and only then found this repository. Check: the PR number and the merge sha resolve on
+  the repo before anything is written to it.
+* **The operator's PASS on a test build is a statement about that build's tree.** test1's pyz was `c04c3a4e`; the F1
+  fix and the CI wiring came after it and were merged with CI as their only witness. Record the tree a PASS covers,
+  and let the next test build carry what the last PASS did not.
+
+### 2026-12-19 — LODESTAR 2.6.0 build 1: a layout-shift premise fell to a measurement, parallel builders collided only in byte pins, and a builder's "all modules pass" was refuted by the integrator's run (ADR-0577, session A187)
+
+* **A premise fell to a measurement before any edit.** The plan said 9-pt marking needs the header and legend to move.
+  Probe 3 measured both ways on the unchanged tree: at 9 pt the strip fits with the bottom box 1 pt higher and nothing else
+  moved (13 pin tests, 26 values, re-pinned), while the shifted layout would have cost 34 failures (36 reds, two of them the
+  `pdfdetach` environment pair) and slide capacity. Item 7's premise survived but its mechanism was narrower and its remedy
+  changed: the colour step sits at every 1 January whenever the window spans more than one year, not at the data-date line
+  and not only when the window starts earlier — and confining the year shade to the header strip, not the plan's opaque lane
+  tint, gave the uniformity the PDF already has.
+* **Parallel builders collided only in byte pins, so the pins were set ONCE, on the merged tree, and the change was proved by
+  CLASS.** Builders A (change text, columns), B (marking size) and C (web) touched disjoint source files; the merge conflicted
+  only in digests each had re-pinned for its own change alone. The integrator took one side, re-recorded every pin on the
+  merged tree with B's recording plugin (which first reproduced every old value on `eefc4d65`), and classified every exported
+  PowerPoint, PDF and workbook against `main` part by part, object by object, cell by cell: 2,963 pairs, 0 unclassified, eight
+  deliberately wrong files each refused. A pin you re-record has proved nothing; the class diff is the proof, and it is
+  worth more than the builders' separate probes because it covers the combination.
+* **"All modules pass" was a claim about a snapshot, and the integrator's run refuted it.** Builder C's note said every
+  non-browser LODESTAR module passed after its lead-ruled change to the record (each slot's own status date); the integrator's
+  run of the merged tree found three reds in `test_lodestar_drawn_dates.py` on premises the ruling had made stale (a duplicate
+  JSON key the reader dropped; a carrier with no PRIOR date). The fix is tests-only and mutation-checked, but the lesson is the
+  process one: re-run the FULL chunk after any late commit, not the touched files, and mark in the note which commit a run
+  covers.
+* **The CI split paid for itself on the first build.** Sharding the test job (ADR-0576) took the wait from about 3 hours to
+  42 minutes on its own PR (#761: 12,156 passed = 12,130 + 26 new, skips and xfails identical), which made "nothing is
+  green until CI is" affordable for a build that re-pins hundreds of byte values. It also surfaced build 1's own gap
+  within the hour: 19 new browser cases SKIPPED in CI because they used Pillow, which no CI job installs — a test that
+  only runs on the builder's machine is not a witness; the browser job's skip-is-failure rule caught it.
+
+### 2026-12-18 — Splitting CI's test job: three of the plan's premises fell before any edit (ADR-0576, session A187)
+
+* **What happened.** The plan to shard CI's 3-hour test job rested on three premises, each tested before the workflow was
+  edited. Balance by file byte size: scored with per-module times read from the CI log's line timestamps, its worst
+  shard was 46.0 min beside 28.6 min balanced by measured seconds. Run each shard under `--cov` and gate the combined
+  data: pyproject's `fail_under = 70` reaches pytest-cov when `--cov-fail-under` is absent, so every partial shard
+  would go red (measured: exit 1 at 3.19 %). `coverage combine <dir>`: it takes only `<data-file basename>.*`, so with
+  another basename it combines nothing ("No data to combine"). Each premise was replaced (measured weights,
+  `--cov-fail-under=0` in the shards, the default `.coverage` in the verdict job), and the combined report of a split
+  subset came out byte-identical to one run's.
+* **The lesson.** A split is a claim that nothing is lost. Prove it against the instrument's own count (pytest's
+  collection, 13,921 = 13,921 node ids), not against the splitter's own listing. Treat every config default the split
+  newly exposes (`fail_under`, the data-file basename) as a premise to measure. The CI log's per-line timestamps are a
+  free per-module profiler.
+
+### 2026-12-18 — A labelled test build delivered early beats a perfect build delivered late: the operator held nothing for fifteen hours (R-200, R-202)
+
+* **What happened.** Session 20 ran five verify rounds on LODESTAR 2.5.0; each found a real, different PRODUCT defect, and
+  each time the lead's time estimate was wrong. By ~12:13Z on 2026-12-18 the operator had held no build for
+  about fifteen hours and asked "Is this stuck in a loop?". The build reached them at ~16:25Z; their test took about an
+  hour and passed ("2.5.0 passes"), with nothing found that the hand-over had not already listed as a known issue. What
+  only their machine could show — the compass on the Windows Desktop — they did not report, because they were not asked
+  for it by name.
+* **The lesson.** The operator's test runs on a machine we cannot reach and costs us nothing while it runs. Hand a
+  labelled TEST build (named as a test, its known issues listed) early in every stage, beside the verify loops, not after
+  them; and give the operator a short list of the things only their machine can show, each asked by name.
+
+### 2026-12-18 — A build needs a stopping rule before it can end: every round found something, so "verify until clean" never ends (R-200, R-201)
+
+* **What happened.** Rounds of builder -> verifier -> fixer -> second verifier each surfaced something real, and each
+  verifier's new findings opened a new loop. Only after the operator's question did the lead write a stopping rule: after
+  PRT-V, no new verifier before the cut; a PRODUCT finding on PRT's own change is fixed, everything else goes to the
+  follow-up list, disclosed. It held: PRT-V's eight TEETH went to WP-3 as tests (no archive byte moved), the delivery
+  probe's two pre-existing defects were disclosed as known issues, and the operator passed the build.
+* **The lesson.** Write the stopping rule when the stage STARTS, with the plan: one verifier per stage, what its finding
+  re-opens (a PRODUCT defect in the stage's own change) and what goes to the known-issues list (anything pre-existing or
+  outside the change). A rule written after the operator asks is written too late.
+
+### 2026-12-18 — A CPU-throttled browser cannot refute a race whose slow side is the server (R-198, R-199)
+
+* **What happened.** CI's print-marking job went red on one witness: "Letter: prints 1 sheets, not 3". The lead's
+  hypothesis was "the page printed before its slides arrived". To refute it the lead throttled the RENDERER's CPU six
+  times; the page still printed 3 sheets, so the hypothesis was marked as fallen. It was right: the slides come from the
+  in-process Python server's `/api/state`, which renderer throttling does not slow. A 150 ms delay on that ONE answer
+  reproduced CI's exact signature, and the race was a real defect — a Ctrl+P before the answer printed slide 1 of K and
+  nothing about the rest.
+* **The lesson.** A refutation must slow the side the claim says is slow. Before running it, write down which process
+  each check slows and which one the race runs through; delay the response (a route-level delay) when the server is the
+  slow side. A check that cannot make the claim fail proves nothing (QC-1's last bullet).
+
+### 2026-12-18 — A 3-hour CI run per carry was given up mid-build, and the defect it would have found arrived at the freeze (R-192, R-195, R-198)
+
+* **What happened.** CI's test 3.11 / 3.13 jobs took about three hours a run on #738. DD's run was cancelled whole 87
+  minutes in (cause unknown), and the lead stopped running CI per carry: the freeze head would get one full run for DD,
+  R3 + R4, the icon and the version together. That one run found a new red (the print race above), so the freeze
+  re-opened for a src fix and the archive was cut again.
+* **The lesson.** A CI that is too slow to run on every carry moves each finding to the latest and dearest moment. Split
+  the slow test job into parallel shards FIRST, in its own pull request from `main`, so every carry gets its own CI.
+
+### 2026-12-18 — A dry run is not the run: `git apply --check` passed and `git apply -3` did not (R-193)
+
+* **What happened.** The hand-off card said the R3 + R4 prototype "applies with -3, no conflict" on the combined tree; the
+  lead had run only `--check`. The builder's real `git apply -3` returned rc=1 ("lacks the necessary blob") and one hunk
+  had to be placed by hand.
+* **The lesson.** Write in a card what was RUN ("`--check` passed"), not what it implies ("applies"); the next reader then
+  knows to apply for real before building on it.
+
+### 2026-12-18 — A gate is an instrument: the lead reset the tree under its own running gate (R-193)
+
+* **What happened.** DD's local gate was started on the carry-in tree; the lead then ran `git reset` in the same tree for
+  the next step. The gate read a tree that changed under it and its result was void; it was re-run on a settled tree
+  (statics clean, 918 passed, 2 skipped).
+* **The lesson.** QC-1's "never mutate the instrument" binds the lead too, not only the agents: a tree with a gate, a
+  census or a verifier running on it is frozen until that run ends. Do the next step in a separate worktree.
+
+### 2026-12-18 — A ruled "equivalence" is a claim, and a second verifier refuted it (R-189 -> R-192)
+
+* **What happened.** A survivor mutant (a different date for the Compare Excel export) left the workbook byte-identical on
+  the pair tested, so the lead ruled it an EQUIVALENCE ("the xlsx draws no data date") and a docstring pinned the reason.
+  DD's Fable second verifier found the workbook's Notes sheet states the deck's slide count — and the count moves with
+  the data date (6 of 12 ordered pairs). The product was right; the ruling and the docstring were wrong.
+* **The lesson.** "Equivalent" is ADR-0564's strongest dismissal and needs the same proof as any claim: an argument over
+  the whole input class, not one pair. Byte-identical on one pair is a sample; read every output the export writes.
+
+### 2026-12-18 — A guard that fires on the lead's own fetch was RIGHT: a depth-1 fetch makes a graft boundary (R-191)
+
+* **What happened.** To rebuild the installers in a fresh shallow clone the lead fetched the pinned MPXJ commit 163d1942
+  with `--depth 1` — the step its own ruling (R-189) had written down. Three converter-pin guard tests went red: the
+  commit was now a shallow GRAFT boundary, the exact artifact the guard (DoD 117, fixed for worktrees in #760) exists to
+  refuse. With `--depth 2` they passed.
+* **The lesson.** When a guard goes red after your own setup step, suspect the step before the guard. Fetch a pinned
+  commit with its parent (`--depth 2`) where a guard judges it as a non-graft.
+
+### 2026-12-17 — Two leads ran one round because the hand-off card did not say the old container was alive (R-190)
+
+* **What happened.** Session 20 started in a new container the same minute session 19 handed off. The card said "IF THIS
+  IS A NEW CONTAINER" re-run round 2; the new lead found no round-2 returns on disk and re-ran all of it. The OLD
+  container had not died: its workflow finished and its results were pushed at 23:04Z, about two hours after the
+  hand-off (20:55Z). Cost: about 2.1 M subagent tokens of duplicate work.
+* **The lesson.** "This container is new" does not mean "the old one is gone". Before re-running a predecessor's
+  in-flight work, read the predecessor's session status (`list_sessions` / `get_session`) and fetch the branch once more;
+  a card that hands off live work names the workflow id and says how to tell whether it is still running.
+
+### 2026-12-17 — Two blind Fable second verifiers of one round found different defects (R-190)
+
+* **What happened.** Because the round ran twice (above), lanes R1 + R2 had two independent Fable second verifiers on the
+  same tree. One found F-MEM (the depth scan kept one regex repeat frame per escape: a 31 KB PDF peaked the server at
+  2,065 MB, and under a 1,500 MB limit a named refusal became a 500 — a regression the lane created); the other did not.
+  They agreed on lane P and the icon.
+* **The lesson.** n = 2 for "one Fable second verifier is not exhaustive". A verifier's clean verdict bounds what it
+  looked at; memory under adversarial input is a dimension to name in the brief, not to hope for.
+
+### 2026-12-17 — An instrument that is not committed is lost: the DD census was written three times (R-180 F4, R-189, R-191)
+
+* **What happened.** DD's NUMBERS line (72 files, 10,375 shaded, 274 named) is judged by a census script. It lived in an
+  agent's scratch and was lost with DD-F2's container; the next writer counted "shaded" differently (8,688 vs 10,375); it
+  was lost AGAIN with a later container. The third writing pinned the clock, defined "shaded" in its docstring, and was
+  committed as `session20/dd-instr/census_dd.py.txt` with its two outputs — and later verifiers reproduced it exactly.
+* **The lesson.** A number's provenance includes the instrument that produced it. Commit the instrument (as `*.py.txt`
+  under the notes, so the linter does not read it) in the same push as the number, with its clock and its definitions.
+
+### 2026-12-17 — Green on 2026-12-12, red on 2026-12-17 with no code change: an open upper bound is a moving input; and a guard that reads `--git-dir` is blind in a worktree
+
+* **What happened.** #738's code was 12 / 12 green on 2026-12-12. Re-run on 2026-12-17 (same code), test 3.11 / 3.13
+  failed at mypy strict: CI had installed mypy 2.5.0, which narrows a conditional tuple to a fixed length. Fixed by an
+  annotation; reproduced red / green in an isolated venv on both versions before touching the tree.
+* **Then the fix's own rebuild carried a defect.** The installers rebuilt in a git worktree pinned MPXJ to the shallow
+  graft commit — the guard built to refuse exactly that (DoD 117, "fired twice") looked for `shallow` under
+  `--git-dir`, which in a worktree is `.git/worktrees/<name>`. Its test had the same blind spot, so it passed. Caught
+  only by grepping the pinned ref in the rebuilt file against the previous one.
+* **Lessons.** (1) A CI tool with an open upper bound (`>=2,<3`) is an input that moves without a commit: when unchanged
+  code turns red, diff the TOOL versions first. (2) A guard that inspects repository internals must use
+  `--git-common-dir` for anything that lives in the common `.git` (`shallow`, `config`, hooks) — and a guard's test
+  that shares its helper logic shares its blind spot: the red was proved by running the test inside a worktree.
+  (3) After any rebuild of a pinned artifact, diff the pins against the previous build, not only the tests.
+
+### 2026-12-12 — A tool that runs another program must say WHICH program ran: the converter LODESTAR found was not the one it shipped with (lane CONV, R-132 … R-159)
+
+* **What happened.** A TEST build handed without its `mpxj` folder converted the operator's `.mpp` with an installed POLARIS's
+  July converter (it writes no work records). The reader then saw every task as "no work blocks" and shaded four bars across
+  their recorded stops with no notice — on a real machine, in a real deck. Nothing on the page or console said which
+  converter ran, so the operator's deck and our probe disagreed and three stories were told before their machine settled it.
+* **What worked.** Pinning the converter (sha256 of the 25 files the JVM loads, in the archive's own code, held to `tools/mpxj` by
+  a lockstep test), refusing any other by name, and NAMING the one that ran on the card and the console. On the operator's
+  Windows machine the card named it and the four bars came back unshaded.
+* **The lesson.** A program that delegates work to another program owns the identity of that program: check it, and say it.
+  A record that carries no build identity is the same hole by another door (lane RS: the page now says a restored file's
+  shading is the file's, not a reading).
+
+### 2026-12-12 — A trial merge runs BOTH sides' test files: "printed and looked pixel-equal" is a claim about the pages looked at (R-149)
+
+* **What happened.** The print hotfix's trial merge into #738 printed LODESTAR's deck and studio pixel-equal — but #738's own
+  2,738-line deck print test never ran on the merged tree. After the real merge, 32 of its tests went red: rule B's new
+  black-on-white bars no longer matched the deck strips' ink. Main's green CI could not see it (the file is #738's only).
+* **What worked.** Red / green on the two trees before any fix (merged 9 failed, pre-merge 9 passed: the merge, not the browser);
+  one rule for the ink instead of a second copy.
+
+### 2026-12-12 — A red that "looks flaky" has a mechanism, and a new browser is a new input (R-140, R-141, R-144, R-150, R-154)
+
+* **Stale bytecode** (two scratch modules of one name, size and mtime second: Python reused the first's `.pyc`); **procfs ESRCH**
+  (a `/proc/<pid>/stat` read of a process reaped between `is_file()` and `read()`); **Chrome for Testing 160** (CI's unpinned
+  Playwright) moved two mutation twins' exact sheet sets — a relaxed twin keeps its EXACT claim on the browser it was measured
+  on (the first relaxation let a half-reading checker pass: an independent review caught it); **"no runner, no steps"** on a
+  repository made private was GitHub billing, not code. Each was reproduced before it was fixed; none was called a flake.
+
+### 2026-12-11 — "page.pdf shows it" is a claim about page.pdf: the print dialog has inputs a headless PDF never sees (ADR-0568)
+
+* **What happened.** ADR-0565 measured Margins "None" through Playwright's `margin=0` and wrote the real dialog's None
+  UNVERIFIED. Driven through its own controls (Chromium 158 headed under Xvfb), the dialog's None put the margin boxes
+  off the paper: sheets 2..n-1 of every multi-sheet POLARIS page printed with no marking (`/help` Letter 2-22 of 23).
+* **The dialog's inputs, found one by one:** its margin type; the hidden "Headers and footers" default at Minimum;
+  the screen's Size (a root zoom); a chart in full screen (the top layer); how far the page is SCROLLED when the print
+  starts (at None Chromium clips the fixed layer's foot by a band that grows with the offset — `page.pdf` never clips);
+  "Selection only". Each printed unmarked sheets. Two of them — the scroll clip and "Selection only" — `page.pdf`
+  cannot show at all; the others it shows only once the input is injected by hand (an `@page` margin, a zoom, a
+  full-screen element).
+* **What worked.** Measuring each candidate fix in the real dialog before choosing (the full-screen exit alone is a
+  race that `page.pdf` loses), and letting CI's witnesses read the EVENT (the scroll offset and the selection inside
+  `beforeprint`'s own evaluate) where the paper cannot show it.
+* **The lesson.** A headless PDF is a faithful witness only of the inputs it shares with the real path, and only after
+  that is measured, sheet for sheet. Write "page.pdf shows it" — never "the print shows it" — and list the inputs the
+  route cannot see beside the claim.
+
+### 2026-12-11 — A test whose verdict depends on what the machine's PATH folders hold is a test of the machine (R-120)
+
+* **What happened.** Five agents and an independent reviewer ran lane S's tool-lookup tests green in one container;
+  on GitHub's runner six failed: the tests set PATH to `.:/usr/bin:/bin` and the runner has a real `/usr/bin/pwsh` and
+  `/usr/bin/xdg-open`, which the rule rightly found. The product was right; the tests assumed an empty `/usr/bin`.
+* **What worked.** Reproducing it here by planting the two programs in `/usr/bin` (the same six red), then giving each
+  case an empty folder of its own beside the planted one — green with and without, no assert changed.
+* **The lesson.** The container is not the runner. A test may only depend on folders it made itself.
+
+### 2026-12-11 — A fail-closed rule stated as a list of BAD inputs is never complete: state the GOOD inputs and check them first (R-114)
+
+* **What happened.** LODESTAR's reader (on #738) had to withhold a task's work pauses wherever it cannot read the
+  calendar faithfully. Stated as "withhold when the calendar is X, Y or Z", it was reopened three times by three
+  re-verifiers, each with the next hand-built calendar shape the list missed — each a hidden stop shaded as work.
+* **What worked.** An ALLOWLIST checked before any pause is judged — the shapes the reader reads exactly, a closed list
+  written beside the check — with a census of every committed schedule deciding its reach (0 rejected), then ONE
+  traversal so the check and the read cannot disagree (R-117).
+* **The lesson.** Enumerate what you read exactly, not what you misread: the space of wrong inputs is unbounded.
+
+### 2026-12-11 — The lead's own words are testimony too: a ruling wider than its evidence, and a version shown that is not the version run (R-123, R-133, R-135)
+
+* **What happened.** (1) R-123 ruled "no date covered by two exception entries" citing a prototype whose census was 0;
+  the prototype carried a carve-out the wording dropped, and as worded it withheld 1,401 committed tasks (R-124
+  corrected it). (2) R-133 refuted "an old POLARIS converter ran" because the operator's desktop POLARIS shows
+  1.0.294; R-135 measured the opposite — LODESTAR's bridge had found the INSTALLED POLARIS folder's converter (a July
+  class that writes no work blocks), which is not the program the desktop icon runs.
+* **The lesson.** A ruling cites its evidence and says no more than it; a version string names the program that showed
+  it, not the files another program will find. Check the artefact actually used (its path and its hash).
+
+### 2026-12-10 — A default stated without a measurement is a claim about one day: re-read `get_session` at the start of every session (ADR-0567)
+
+* **What happened.** ADR-0564 decision 4 committed a 1M window for Opus 5.5 and Sonnet 5.5 and said, in a
+  parenthesis, "(Fable already defaults to 1M)". On 2026-12-10 a Fable 5.2 cloud session created at 13:00Z from `main`
+  began with `get_session` reporting `max_tokens` 400,000 and `autocompact_state` source "experiment". It was at 72 % of
+  its wall (264,623 of 368,000) within about 90 minutes, before any build work.
+* **What was tried.** `/autocompact 1m` moved it to 1,000,000 (`source` "settings"), but it wrote only the container's
+  own `~/.claude/settings.json`, which does not outlive the session — ADR-0564's Context bullet "`/autocompact 1m` does not last", met again.
+  The operator asked for 1M on every model, and a `claude-fable-5-2` entry went into the repo's `.claude/settings.json`.
+* **What is not known.** Whether a project-file entry beats the "experiment" source in a NEW session was not tested;
+  it is UNVERIFIED in ADR-0567, and the next Fable 5.2 session's first `get_session` settles it.
+* **The lesson.** A default stated without a measurement — in a document, or carried over from one earlier session — is a claim about one day (ADR-0564's own Context already said every new cloud session started at the 400k default, and its decision 4 said the opposite of Fable in a parenthesis),
+  and a parenthesis in an ADR carries it into later sessions as though it were measured. Read `get_session` at the
+  start of every session, name the number, and write what it came from. The correction is made by a new ADR that
+  names the old one, with the number and the date.
+
+### 2026-12-09 — A merge-ahead trial is where a cross-PR defect shows: run the incoming guard over the build's own pages before either merges (R-70 … R-73, session A180)
+
+* **What happened.** #757 (ADR-0566, the print guard for browsers without `@page` margin boxes) was green, verified
+  twice, and Codex found nothing. Before merging it, the lead trial-merged it into the build (#738) and had a verifier
+  print the build's NEW page — the One-Pager deck — under the guard's own not-Chromium simulation: ONE sheet with the
+  notice and NO marking. The deck's print rule hid every body child but its own sheets; the guard had only exempted its
+  bars from its own hide rule. Each pull request's suite was green; the defect lived only in their combination.
+* **The fix went to the source, as a class** (R-70, R-71): the guard now forces what it relies on and its hide rule
+  wins too, each as an id-boosted unlayered rule plus a copy in `@layer` (a layered `!important` beats any unlayered
+  one). Then the build pins the combination with its own deck test (R-73).
+* **Two verify rounds still found test teeth missing after a green, correct product** (R-72, R-73): an id that only
+  matters where `@layer` is not parsed had no test able to fail; a class test's page depended on test order; the
+  build's deck test went red only when BOTH force copies were gone. A shape below the rule's own specificity cannot
+  test the part of the rule that out-ranks it — pick the hostile shape from the specificity you claim to beat.
+* **Environment traps paid for:** an editable install points every worktree at ONE tree — run with
+  `PYTHONPATH=<tree>/src` and print `schedule_forensics.__file__`; this clone is shallow, so the installer builder's
+  `SF_MPXJ_REF=163d1942…` needs `git fetch --depth=1 origin 163d1942…` first (it refuses an unverifiable ref, rightly);
+  `git rerere` (enabled in the common config) replays a resolution only for an identical conflict.
+* **The lesson:** before merging a pull request that a long-running build will absorb, trial-merge it into the build
+  and run its guard over the build's pages — the incoming change's tests cannot see pages that only the build has, and
+  the build's tests cannot see a guard that is not there yet.
+
+### 2026-12-09 — A guard must FORCE what it relies on, not merely exempt it from its own rule (R-70, R-71)
+
+* **What happened.** ADR-0566's print guard hid every body child but the two marking bars and the notice — it
+  EXEMPTED the bars from its own hide rule and trusted them to stay. #738's One-Pager deck brings its own print rule,
+  `body.op-paged>:not(.op-print-pages){display:none!important}`; on a trial merge the guard's one sheet held the notice
+  alone, both bars `display:none`: in a browser without margin boxes, a sheet with no marking. Every test of the guard
+  was green, because no page on `main` had such a rule.
+* **The class, not the case.** The fix was written against the class — any page print rule that hides the body's
+  children — and proved on `main`'s own pages with injected rules of three shapes (18 of 18 red by name before, 0
+  after), not only against #738's selector.
+* **Which mechanism wins was measured, not assumed.** An `!important` declaration in a cascade layer beats an unlayered
+  `!important` one of any specificity (Chromium 158: the layer alone held against a two-id selector); an id in
+  `:not()` lifts an unlayered fallback above a class-only rule — NOT "any" (R-72 below: the first evidence for the id
+  could not test it) — and a two-id selector still beats it, so each piece has its own twin.
+* **A fix can silently disarm an old mutant.** The twin "the notice without the marking" removed the exemption; once
+  the force existed, that mutant printed a clean sheet (`[]`). A mutation twin is a mutant of the CURRENT code: when
+  the protection gains a second layer, the twin must remove both.
+* **The lesson:** whatever a safety output depends on, the guard asserts directly (here: displayed, whatever the page
+  says); an exemption only says "not by me". And when the protection is fixed, re-attack its converse — here a page
+  rule that forces content displayed above the guard's specificity still broke it (measured: `/help` 21 sheets).
+* **The converse, closed the same way (R-71).** The hide rule now has the same two holds as the force (an id-boosted
+  unlayered copy, a copy in the layer): on the R-70 tree 12 of 24 force-show cases were red by name, after it 0. Two
+  things fell on the way. The hide rule's specificity was written as 0,2,2 and is 0,3,2 — measured with a 0,3,1 and a
+  0,3,2 force-show, not counted by eye. And the "is the hostile rule applied?" check first measured 0 for every shape:
+  `document.adoptedStyleSheets` is a LIVE array, so a copy taken by reference lost the sheet it meant to toggle. The
+  check failed closed (`changed > 0`), which is why a broken instrument stopped the run instead of passing it.
+* **A SURVIVED row is only as good as the check that was capable of refuting it (R-72).** R-70's QC-3 table recorded
+  "an id in `:not()` lets an unlayered rule out-rank any class-only page rule" as SURVIVED on two hostile shapes that
+  sit BELOW the id-less rule (0,0,1 and 0,2,1 against 0,2,2): they pass with or without the id. The verifier took the
+  id out (a mutant of the new code) and the suite stayed green on every product assert; only a shape between the two
+  specificities (0,5,1, class-only) tests the id — measured, red by name on the mutant, clean on the fix. Before
+  writing SURVIVED, mutate the thing the row is about and see which assert goes red. Second R-72 lesson: a case that
+  names "the default page" must not borrow a shared session's state from an earlier case — `/onepager` printed the
+  empty-window page in a whole-module run and the default one in a selected run; the fix clears the state and asserts
+  the page drew its slide, so the case fails by name if the premise slips.
+
+### 2026-12-09 — A fallback that depends on the reader's browser must fail CLOSED and be simulated, and a "same print" claim needs a baseline that is not the thing changed
+
+* **What happened.** ADR-0565's every-sheet marking is drawn in `@page` margin boxes, which only Chromium paints; the
+  launcher opens the OS default browser. R-69: any browser not SHOWN to be Chromium 131+ (`navigator.userAgentData`
+  brands) prints ONE sheet — the bars and a notice — and nothing else (ADR-0566).
+* **Simulate what you cannot run.** No Firefox or Safari here: an init script deleting `Navigator.prototype.userAgentData`
+  makes Chromium the browser that is not shown to be Chromium; its margin boxes still paint, so the check reads the
+  CONTENT AREA (what a margin-box-less browser prints) and says so. The brand decision is tested on spoofed lists.
+* **Inherited ink is the page's ink.** The notice inherited the print block's black on every `_page` route, but the
+  boot screen's own grey printed it at 2.6:1 — found only because the check measured the paper on a second document.
+* **"Unchanged" needs an independent baseline.** Two prints of one page differ (the sysmon HUD's text); `/` differs
+  even between two servers of the SAME old tree (an animated shape). The suite strips the change out of the page in place
+  and prints again (HUD frozen); a scratch run served the old tree and the new side by side — 20 of 24 identical, the
+  other 4 the same noise the old tree shows against itself.
+* **A playwright route handler with a defaulted second parameter is called with `(route, request)`:** the request
+  overwrote the closure. Build handlers with a factory.
+* **The lesson:** a protection that depends on the client must default to the safe output and be lifted only by positive
+  evidence — and its cost (here: Chromium with scripting off prints the notice) belongs in the ADR, measured.
+
+### 2026-12-09 — A fix round closes the instance it is handed; say the CLASS, or the next verifier finds its twin (G6 / Pe, #756; session A179)
+
+* **What happened.** Four verify rounds in a row found a LAW 1 guard that ran a CUI session only: the studio's printed strips
+  (C1), the two programs' export routes (A2), then the K = 1 print path. Each fixer closed exactly the case it was named,
+  and the next verifier found the same hole one sink or one K away. Ruling R-65 stopped it by naming the class: EVERY
+  marking assertion runs under a CUI AND an UNCLASSIFIED session, on both programs, on every sink, at K = 1 and K >= 2.
+  #756 showed the same shape in its paper check: words and place were pinned, then size (a 1 pt marking passed), then
+  alpha (a 6 % marking passed).
+* **Also paid for:** marking a draft ready starts a Codex review that lands about six minutes later — after an immediate
+  merge. And this machine type restarted the container four times in eight hours; `/tmp`, the worktrees and pip survived
+  every time, so `Workflow({scriptPath, args, resumeFromRunId})` lost only the agent in flight.
+* **Rule:** a fixer's brief names the CLASS a defect belongs to (every session kind, every sink, every K), and its
+  re-verify re-runs every mutant named so far. Read the bot reviewer before the merge, not after.
+
+### 2026-12-08 (e) — The dev install can bring a Playwright that cannot launch the machine's browser (session A179)
+
+* **What happened.** On a new cloud machine, `pip install -e '.[dev,browser]'` resolved `playwright>=1.45,<2` to 1.65.3.
+  Its driver's `browsers.json` names chromium build 1255 (Chrome 159, the one CI runs). This machine ships only build 1243
+  (Chrome 158, under `/opt/pw-browsers`, the build Node's `playwright-core` 1.63.0 names), so every browser test would have
+  died at launch, before one assertion ran. (A178 found the browser download host blocked; not retried here.)
+* **What worked.** Reading the two `browsers.json` files side by side, then `pip install 'playwright==1.63.0'`: a launch
+  printed `chromium 158.0.8127.88`.
+* **Rule:** after installing the dev extras on a new machine, launch the browser ONCE and print its version before any
+  browser test or agent runs. If it fails, pin the Python package to the version whose `browsers.json` names the build on
+  disk; never `playwright install` here. A green browser run here is Chrome 158; CI's is Chrome 159 — a difference beside
+  the fonts of entry (d), and one more reason a local green is not CI's green.
+
+### 2026-12-08 (d) — A number measured in one browser's fonts is a claim about that machine: CI's runner has other faces (R-57, R-59, PR #756)
+
+* **Three times in one afternoon** a print test green on the build machine went red on CI's browser job, and each time the
+  font set was the cause:
+  - Pj's "the sheet holds as many texts as the screen" (a count that moves with the render scale);
+  - the same check again once it compared text by text, because on CI's Chrome 159 the screen and the off-screen sheet pick
+    DIFFERENT fallback faces for full-width glyphs (a title 869 units on one, past its 930-unit cell on the other);
+  - #756's "/help prints 21 sheets" (22 on CI).
+  Each test was right about the product (nothing was cut on paper) and wrong about the machine.
+* **What worked.** A fontconfig file holding only the runner's font packages (read off the job log's `--with-deps` install)
+  reproduced the first and showed the second's mechanism. It also turned up a REAL product defect: a translated label was
+  never re-fitted (R-57). Chrome 159 itself could not be downloaded here, so the last one is judged by reasoning plus CI.
+* **Rule:** a test may assert a property (every sheet marked; every text inside its slide; a sheet's painter consistent with
+  its own measurements), never a count or a cross-context equality measured on one machine's fonts. Where a count is needed,
+  derive it from the artifact under test. Run every new browser test under the runner's font set before the first push
+  (`notes/PjCI-fonts-ci3.conf.txt` on PR #738's branch).
+
+### 2026-12-08 (c) — A blind A/B replay settles "which model verifies" in one run; and a different model finds different things (ADR-0564's gate, R-56)
+
+* **The replay.** Opus 5.5, effort high, got Fable's Pj-v1 verifier brief word for word. It ran against the very tree Pj-v1
+  judged (H5 plus the builder's diff, checked file by file). Its sandbox held only what Pj-v1 could read; the rulings were
+  cut before R-54. Fable had found 2 PRODUCT defects. Opus found neither as a defect: it never tried the 120-character name
+  cap in wide glyphs, and it MEASURED the full-screen overflow (193 px at 1920) but passed it to the lead as "a ruling",
+  because the brief did not name a remedy. The gate in ADR-0564 decision 1 fell. Cost: one agent, about 40 minutes.
+* **What Opus found that Fable did not:** a LAW 1 print gap that predates the build. A POLARIS page that prints to
+  several sheets marks only the first and the last; the lead reproduced it on /onepager with a window that holds nothing
+  (6 sheets, task names on 2-5, no marking) and on /help (21 sheets). It also found three test gaps. Two models on one
+  brief overlap less than expected: the second verifier's value is partly that it is a different reader.
+* **Rule:** before moving a role to a cheaper model, replay ONE real past run blind and count what it finds. n = 1 is
+  thin, so re-run it before changing the rule back. And "the brief names no remedy" is not a reason to call a measured
+  failure of a brief's own requirement anything but a defect.
+
+### 2026-12-08 (b) — A fix that RECORDS a behaviour change has slipped it past the brief; a finding "for the lead" inside a running workflow reaches no lead (G5 join, session A178)
+
+* **The fix was the defect.** Pj-v1 found that the One-Pager's arrows could not page in full screen on a wide screen.
+  Fix-v1-r1 cured it with `.cf-frame:fullscreen .op-host{max-width:none}` at EVERY K, and it RECORDED in its return
+  that a ONE-slide list's full screen changed too. The brief said "At K = 1 nothing changes on screen". Three
+  first-verifier rounds passed it, because a recorded change reads as a decision someone already made. The second
+  independent verifier (Pj-v2, 11:52Z) wrote it up as a "FINDING for the lead". Its re-verify (Pj-v2-r1, 13:12Z)
+  finally called it a PRODUCT defect, and fix-v2-r2 scoped the rule to a deck: `:has(+ .op-pager)`. Ruled in R-55.
+* **Nobody was there to read the finding.** The workflow script logs only PASS / FIX-NEEDED / STOP. A finding
+  addressed to the lead inside a FIX-NEEDED return rides on to the next agent, and the lead (busy with an audit) saw
+  it only at the join, after it had already been fixed. Rule for the next scripts:
+  - A return gets a `lead_ruling_needed` field.
+  - The chain stops when the field is non-empty.
+  - A fixer that changes behaviour beyond its defect returns STOP, not a RECORD.
+* **This refutes this morning's sample.** The rules audit had found no re-verify round that caught a wrong-output
+  defect (n of about 4–5). This one did. The cap proposed in the audit (item 2) is amended in
+  `RULES-AUDIT-2026-12-08.md`: without the two parts above it would have shipped the K = 1 change unruled.
+* **What paid:** the second verifier measured K = 1 against H5's OWN static files served side by side, in both
+  full-screen modes (`probes/fs_scope.py`: the frame's scroll and client widths, the host's computed max-width), and
+  looked at both screenshots. H5 gave 2077 / 1884 / "1400px", the build 1884 / 1884 / "none". That turned a "record"
+  into a measured difference. (Its 17-property DOM diff at K = 1 was EQUAL: that diff never entered full screen.)
+
+### 2026-12-08 — Measure the process like the product: where the tokens went, which round found what, and what the meter mistook for a wall (rules audit, session A178)
+
+* **Helpers are the bill; the rounds after the first are most of it.** This session's 70 helper agents were about 96 % of
+  the spend (list-price $). By role: verify about 38 %, fix 25 %, plan attack 18 %, build 18 %. In sessions 10-12, every
+  wrong-output defect came from a FIRST-round verify (Pj-v1, Pa-v1) or from the first pass of the one independent second
+  verifier (D2a-v2-A: a ZeroDivisionError the lead's own line-by-line read had missed). No re-verify round found one,
+  with n of about 4-5. Stage Ps ran about nine verify rounds for 102 product lines and found no product defect. But
+  re-verify rounds did find LAW-1 test gaps outside the fix diff (Ps-v1-r1). So a cap on rounds must still re-run the
+  LAW and numbers guards. See `wip/notes/session12/RULES-AUDIT-2026-12-08.md`. (CORRECTED the same day, entry (b) above:
+  a re-verify round, Pj-v2-r1, did find a PRODUCT defect, one that a fix had put in.)
+* **The 5-minute prompt cache expires inside an agent's long test run.** 37 full cache re-writes in agents came after
+  more than 300 s of silence (median 405 s), about 14 % of agent $. A blocking `pytest` or browser run over about
+  4.5 minutes pays for the whole context again. Run it in the background and check it within 4 minutes.
+* **Idle compaction is not a wall.** "Compacted using a summary written while you were away" fired twice, at about 450k
+  tokens and after about 1 hour idle, the second time after `/autocompact 1m`. The token guardian recorded the first one
+  as a MEASURED wall (451,722) and called a false TRIP; the real threshold was 901,600. A compaction event says when it
+  fired, not where the limit is: read `get_session`.
+* **The attack on the audit was worth it.** The Opus critic refuted three premises of the lead's own draft: that CI was
+  red only because of stale installers, that docs commits were the ritual (they were working notes), and that
+  routing saves tokens (it saves $ and Fable-meter use, not raw tokens). It also found a stray
+  `tests/web/test_onepager_source.py.orig` that the lead had committed and that nine verify rounds never saw.
+  **Rule:** a verifier reads the diff it was given. A `git ls-files` census of the commit is a separate check.
+
+### 2026-12-08 — A marking in the page's flow is a marking on two sheets: read the PAPER, sheet by sheet, before trusting "every page is marked"
+
+* **What happened.** The CUI bars top and bottom of every POLARIS page are ordinary blocks in the flow, so a page that
+  printed to 21 sheets carried them on sheet 1 and sheet 21 (`/help`: `[1, 0 x 19, 1]`) — and on `/analysis` the LAST
+  sheet was unmarked too (content after the bottom bar). Every screen-side test of the bars was green the whole time.
+* **What fell.** `position:fixed` bars repeat on every sheet but sit over the content; table header/footer groups do not
+  repeat here; `string-set` does not exist in Chromium 158. What survived: `@page` margin boxes in a NAMED page chosen
+  by the bar's own class (`:root:has(>body>.cui-banner.cui){page:cui}`) — outside the content area, every sheet.
+* **Legibility is a separate claim.** With background graphics off (Chrome's default) the bar's light ink printed at
+  3.76:1, and in jarvis at ~1:1 — its fixed `mix-blend-mode:screen` scanline whites out the whole printed page area.
+  A computed-style contrast check passes all of that; only the raster of the printed sheet showed it.
+* **The instrument needs no poppler.** A std-lib PDF reader (xref, `/Length` streams, `ToUnicode`, the CTM) gives each
+  sheet's text lines with their height and ink; it agreed with `pdftotext` on 16 PDFs before the test trusted it.
+* **The lesson:** a compliance property stated per PAGE ("CUI bars on every page and every print") must be measured per
+  SHEET, on the paper, in every theme — and a screen-identical claim is proven inside one page (rules removed and
+  restored in one synchronous step), never across two loads, where live meters make every diff noise.
+
+### 2026-12-08 — A pin keyed on a statement's wording goes silent when the fix rewords the statement: mutate the NEW text, not only the old
+
+* **What happened.** ADR-0564 retired three strict xfails (A0923-TST-002 / -004 / -005) by correcting the skill text they
+  read. Each test checks a statement only when its phrasing matches (TST-005's ruff check looks for "which resolves
+  `ruff…` to the latest"). The first rewrite said "to the newest 0.16.x": the test went GREEN, and a mutant that put
+  a wrong bound into the new sentence stayed GREEN too — the check had switched itself off.
+* **What worked.** Mutating the NEW text, after the red-on-old / green-on-new pair: the silent mutant exposed it, the
+  wording was put back inside the pattern, and the mutant went red by name.
+* **The lesson.** Red on the old text and green on the new is not enough for a statement-keyed pin: the green can come
+  from the statement having left the pin's sight. Mutate the corrected statement and watch the pin go red, and say in
+  the test which statements it still holds (TST-005 now holds one of its four).
+
+### 2026-12-07 (b) — A split's counts must sum to the whole; stop a workflow only between read-only steps; a ruling that says two strings are equal is a premise, not a fact (LODESTAR 2.5, G4)
+
+* **`--ignore-glob='tests/test_*.py'` dropped a directory.** The whole suite was split in two chunks (`tests/web tests/lodestar
+  tests/desktop tests/test_*.py` | the rest). The second chunk ignored `tests/test_*.py` with `--ignore-glob`, whose `*` matches
+  `/` (fnmatch), so `tests/test_projects/` (73 tests) fell out of BOTH chunks. The chunks read 5,130 + 6,710 = 11,840 against a
+  collect total of 11,913; the rule "the chunks' counts sum to `--collect-only`'s total" caught it before a result was read, and
+  the 73 ran as a third chunk. **Rule:** split with `--ignore=<dir>` per directory, never a glob that can cross a path separator,
+  and print the three numbers before the run starts.
+* **Coverage over chunks needs one data file each.** Two `--cov` runs in the same tree write the same `.coverage`; and
+  `--cov-fail-under=70` on one chunk judges a fraction of the suite. Each chunk ran with its own `COVERAGE_FILE` and
+  `--cov-fail-under=0`; then `coverage combine` and `coverage report --fail-under=70` judged the whole (96.47 %).
+* **Stopping a workflow is safe only while every agent in flight is read-only.** At 91 % of the weekly limit the operator chose
+  "Trim it". By the time the trim was ready both running checks had returned and both FIXERS were editing their worktrees;
+  stopping then would have left two half-changed trees. The lead waited for the two fixers, then stopped the run while only the
+  next (read-only) re-verifies were in flight, and launched the trimmed remainder (one independent second check each) as a new
+  workflow, so nothing depended on positional resume across two interleaved chains.
+* **A ruling's premise fell on the builder's first probe, and the STOP rule did its job.** R-32 said the studio's printed sheet
+  should carry "the same string the exports hand `source=`", using `model.prov` only if proven equal. It was not equal
+  ("SOURCE: long.xlsx · DATA DATE …" vs "Source: long.xlsx · 130 items · generated … by LODESTAR"), and the producer was local to a
+  file no G4 stage owned. The builder stopped that part and asked; the lead deferred it to one ruling for both programs (R-39), and
+  G5's critic found its owner (a pre-stage, R-42). A ruling written as "X is the same as Y" is a hypothesis until a probe prints both.
+
+### 2026-12-07 (c) — A line held at one K, one count or one route is open at the others; the lead's own addendum fell on seven points; a model switch keeps running agents (LODESTAR 2.5, stage Ps)
+
+- **What happened.** Stage Ps moved four copies of the slides' source line into one function and put the line on POLARIS²'s page. Six
+  independent verifies in a row found the PRODUCT right (up to 112 exports byte-identical to the old ones) and the TESTS short, each
+  time by a new mutant of the same family: the PDF route with a date window set; a deck of two slides or more under a window; one
+  item; a private copy in the frozen words; a same-named local function; and last, the plain default state with no window at all.
+- **Lesson 1.** A test of a line, a count or a word holds it at K = 1 AND K >= 2, with a window that leaves items off AND without
+  one, at ONE item, through the route the program really takes — and holds the IDENTITY of the shared function at each site, so a
+  private copy in the right words is still seen. Write that matrix first; six fix rounds wrote it one cell at a time.
+- **Lesson 2.** A stand-in that accepts any argument proves nothing about the argument: keep one unpatched control per stand-in.
+- **Lesson 3 (QC-3 on the lead).** The lead's two G5 addenda — written from its own rulings — fell on seven points under attack on
+  the real head: a state key placed where an ungranted pin forbids it; a test file name the server's cleaner cuts at the slash; a
+  headline count one of the two pages does not have; a "search the PDF bytes" check that can never fail (the text is font-encoded);
+  a print pin that never fires the print; a preview that prints a slide under the committed state's line; a translation pass that
+  would have sent the sheet's source line to the model. An instruction is a plan: attack it before it is built from.
+- **Lesson 4.** A comment about what a later stage will do is false at this head unless it names the stage and says "will".
+- **Lesson 5.** Switching the session's model mid-run left both running workflows untouched (their agents name their model).
+- **How to apply.** `_COMMON-R4.txt`'s G5 block carries lessons 1, 2 and 4 to every builder, verifier and fixer.
+
+### 2026-12-07 — Two container restarts lost nothing that was on disk; "stopped" is not "lost"; a mutant's threshold is caught only by a real gap smaller than it (LODESTAR 2.5, G3)
+
+* **A restart stops every agent, not their work.** The container restarted at ~07:42Z and again at ~08:10Z; both times
+  `/tmp` (the scratchpad, the worktrees, the notes) survived, and the agents' notes, written AS THEY WENT, showed both
+  interrupted fixers had already finished: their tests built, red by name under each mutant, green on the build. Relaunching
+  the "stopped" chain from its run id would have re-run a finished fixer on a file it had already changed (a duplicate test
+  at best). **Rule:** after a restart read the journal AND the on-disk notes first; relaunch only the steps no note records
+  as done, with prompts that say what the predecessor finished.
+* **A verify that finds only test gaps is closed by the fixer's red-by-name proof plus the lead's re-run** — but each round
+  found a smaller gap. The done mark ("only where the part stops short of the bar's end", `px < x1`) survived a mutant
+  that tolerated half a point, then one that tolerated a tenth, because the tests' "nearly done" bars were 0.18 pt short.
+  A threshold mutant is caught only by a REAL case whose gap is smaller than the threshold (a 31-year bar done to the day
+  before is 0.073 pt short); below the smallest gap a schedule can produce the mutant is equivalent in practice — say so.
+* **The lead's carry-in found one more red the builders' gates passed:** `ruff check .` (B905, `zip()` without `strict=`)
+  on a line a fixer added after its own gate ran. The gate is a property of the final tree, not of each agent's step.
+* **A stage boundary drawn by a plan can hide a file.** `tests/reports/test_onepager_painters_render.py` pinned the
+  one-slide-with-rows-left-off export in eight tests that neither PLAN-R's Px row nor the draft named; the builder found it
+  red, asked for it by name (OWNS-CHANGE), and the lead re-ran it before granting it (R-26).
+
+### 2026-12-06 — A regression SUBSET is a claim about where the breakage can be; a worktree imports the checkout's package; an oracle older than the feature is the first suspect, and a fixer cannot fix what it does not own (LODESTAR 2.5, G1 / G2)
+
+* **The G1 push went red on four tests no one ran.** Session A176's carry-in ran the named regression subset
+  (`tests/reports tests/lodestar tests/web/test_monolith_split_contract.py`, "4433 passed") and pushed `e3c2e81`. CI's
+  whole-suite jobs (3.11, 3.13, floor) all failed the SAME four: the round-site ledger twice and the audit report's
+  census (D2a added `round(part, 6)` and `round(k / days, 6)`), and the installer lockstep (any change under `src/` makes
+  the embedded wheel stale). A subset is a claim that nothing outside it can break; repo-wide guards break on
+  ANY src change. **Rule:** before every push run the whole suite as CI's `test` job runs it (`pytest --cov=…
+  --cov-fail-under=70`), and read CI's own result on the previous push at the start of a session — A177 found G1's
+  reds eleven hours after they were posted.
+* **A worktree imports the checkout's package.** In `git worktree add` trees of this repo a bare
+  `import schedule_forensics` resolves to the MAIN checkout's editable install, so a pytest run there silently tests
+  the old source. Every measurement sets `PYTHONPATH=<tree>/src:<tree>/tests` and prints `__file__` (paid on
+  2026-12-03 too; caught before a number was read this time).
+* **The installer builder misreads a worktree.** `build_installers.py`'s MPXJ ref read `git rev-parse --git-dir`
+  (worktree-private) and pinned the clone's SHALLOW boundary; `tests/installer` passed 75/75 with the wrong pin. The
+  fixer rebuilt with the right ref (the last commit touching the vendored converter, tree equal to HEAD's) and proved
+  every installer byte-identical to HEAD's outside the payload. Not fixed in `tools/` (out of scope): build installers
+  from a full checkout, or check MPXJ_REF against HEAD's.
+* **When a new feature reds an old oracle, suspect the oracle first — and prove it.** Pa's three STOPs and the join's
+  fourth were all oracle defects: `dates_not_once` predated the extras run, d.19 keyed a row by (lane, name) and two
+  'Structures' rows collided, a one-slide deck was charged the old slide's own faults, and d.19 ignored the case's
+  date window that the product honours on purpose. Each ruling was applied only after an attacker FAILED to refute its
+  premise by independent geometry; one proposed fix (judge by the layout's own `t0`/`t1`) was refused because it would
+  have let the oracle agree with the product by construction.
+* **A fixer cannot fix outside its OWNS, so the lead rules BEFORE the next round.** Two fix rounds were spent on a
+  defect in a file the fixers were not granted; the rulings file is re-read by every agent at its start, so a ruling
+  appended mid-workflow reached the next fixer and closed it.
+* **A twin that asserts a bug as its "premise" pins the bug.** A matching twin asserted that 'Pour (phase 2)''s
+  left-off entry names 'Pour' — the very prefix bug F1 then fixed; the twin went red and had to be rewritten.
+* **An independent model is a question, not a verdict.** A verifier's model said 11 decks could be 0.5 pt larger; the
+  investigation showed the model had switched on a window-only rule and dropped a status column (hand-built decks at
+  the bigger size carried 1–20 page faults). The product stood.
+* **A wall-clock bound in a suite that CI runs under coverage measures the tracer.** R-9's two deck time tests (3 s, 10 s)
+  passed untraced (0.7 s / 4.5 s) and failed under CI's own `--cov` command (2.91 s / 12.92 s here). It surfaced only
+  because the whole run with coverage hit the 2-hour background-command limit at 93 %: its progress dots, mapped to
+  `pytest --collect-only` order, named the one unexplained red. Fixed (R-20): the deck is timed in a child interpreter
+  PROVEN untraced (pytest-cov's `COV_CORE_*` and coverage's `COVERAGE_*` stripped; the child asserts `sys.gettrace()`, no
+  `coverage` import and no `sys.monitoring` tool) — and a sleep injected into the product still turns it red. The whole
+  suite here no longer fits one background command: run it in chunks whose counts sum to the collection count.
+
+### 2026-12-04 — A weekly limit kills agents mid-stage; the whole tree is linted, docs included; "the defaults say nothing" is false for repr; the attack paid for itself
+
+* **A weekly rate limit is a kill switch, not a slowdown.** `get_session`'s `rate_limit_info` said `seven_day` /
+  `allowed_warning` at 04:07Z; two workflows and four agents were launched anyway, and at ~05:55Z the model's weekly
+  limit stopped all six mid-stage. What survived was what each had written to disk AS IT WENT: one writer's applied
+  documents and five green suite chunks, a planner's maps and plan; a workflow resumed from its journal served three
+  finished agents from cache. Two attackers and a reviser died before writing a line and were re-run from zero.
+  **The lesson:** read `rate_limit_info` before a fan-out, and brief every agent to keep notes and partial output
+  on disk with "the exact next step", so a successor resumes instead of restarting.
+* **CI lints the WHOLE tree — a `.py` kept as notes under `docs/` included.** Stage B0's derivation script was
+  committed as `…/wip/notes/session5/B0-derive_record_2_2.py`; the lead had linted only the new test file, and CI's
+  `ruff check .` (ADR-0347: the whole tree) would have failed on 16 findings. Kept verbatim as `.py.txt` instead
+  (`3ec767cd`). **The lesson:** before EVERY commit run the commands CLAUDE.md names, on the whole tree — never a
+  file-scoped substitute — and a script kept as a record is a `.txt`, not a module. The same day it bit a second
+  way: ruff 0.16 FORMATS the Python inside a Markdown ```` ```python ```` fence, so the probe scripts kept verbatim in
+  `wip/notes/session5/probes/*.md` failed `ruff format --check .` until their fences said `text` (caught before the
+  commit, by the whole-tree run).
+* **"Every default says nothing" is false for `repr`, `asdict` and `hash`.** Stage B1 added four fields to
+  `OnePagerItem` and seven to `OnePagerDoc`, each defaulted so an Excel list's item "is what it was". Its brief said
+  the repr would be unchanged; it was not — a dataclass repr prints every field, so every Excel document's repr
+  changed (a repr reaches assertion messages and logs, and the contract keeps a schedule's digest out of both). A
+  custom `__repr__` now prints 2.4's fields always and a new one only when set, and matches the released 2.4.0 byte
+  for byte on 180 documents. The lead's own sweep for `asdict(` found one call on a document type (`compare_json`):
+  it takes a `CompareDoc`, which nests no item — unaffected, but only because someone looked.
+* **The attack on the plan paid for itself before a line of stage B was built.** Of 21 findings accepted, one was a
+  Law-1 blocker no reading of the contract had seen: a task `select()` leaves out is a valid driving-slack target, so
+  its name would have left the machine in every export (probe re-run by the lead: CONFIRMED). It became the
+  operator's question G49, with a safe default built meanwhile.
+* **"Never run two stages beside each other" was a premise about ONE tree.** Stage B7 (the bridge, Quit) shares no
+  file with B0/B1; it ran in its own worktree while they ran in the checkout, and its diff is carried in by the lead
+  and re-verified there. The rule's reason — two agents mutating the tree one of them is measuring — is what must
+  hold, not the sentence.
+
+### 2026-12-04 (c) — A guard that reads the declared dependencies cannot see the resolved ones: a forbidden package rode in for two months, and the day it broke, it broke every request (ADR-0563)
+
+* **What happened.** `opentelemetry-api` 1.46.0 reached PyPI at 17:20:17Z and made `get_logger` keyword-only; fastapi
+  0.165.1's request telemetry calls it positionally, so every request of a FRESH install raised `TypeError` and answered
+  HTTP 500. `main`'s installer-smoke #891 (`34fdf5a4`, started 17:38Z) went red on it. The fix is one line:
+  `fastapi>=0.110.2,<0.142` — 0.141.1 is the newest fastapi that does not require the package.
+* **The outage was the second defect; the first was Law 1's, and it was known.** Every fastapi from 0.142.0
+  (2026-09-29) lists `opentelemetry-api` in its BASE requirements — 55 of 55 releases since — and `net_guard` forbids it,
+  but the guard reads only what `pyproject.toml` declares: `assert_local_only()` PASSED in a venv with it installed. The
+  2026-12-02 handoff had written the remedy ("bound fastapi first, then let the guard walk the resolved closure") and held it
+  as "its own pull request".
+  **The lesson:** a known hole in a Law-1 guard gets its one-line containment the day it is found; only the redesign
+  (the guard walking the resolved closure) waits for its own pull request. Two days of waiting cost a red `main`.
+* **Only the leg that served a request saw it.** The `windows` smoke job installs and imports, and was green; the
+  `linux` one-file leg converts an `.mpp`, and was green; only the end-to-end leg's `curl` of `/` went red. **The
+  lesson:** "it installs and imports" says nothing about a request-time failure — keep one round trip through the
+  DEPLOYED artifact in every platform's smoke, or say which platform has none.
+* **A bound on A bounds B only if A's metadata bounds B.** `pyproject.toml` said `fastapi<1` "gates the starlette that
+  carries the fallback"; fastapi 0.141.1 declares `starlette>=0.46.0` with no ceiling and a fresh install took the
+  newest starlette (1.10.0). Read the dependency's own `requires_dist` before writing what a bound buys.
+* **`pip install <directory>` builds in-tree** (`build/`, `src/*.egg-info`, both gitignored): the probe wrote into the
+  tree under test. Install from a scratch copy of the build inputs (`git ls-files … | tar`) instead.
 
 ### 2026-12-04 (b) — "Is my number taken?" is the wrong collision check; a wait that returns at once because the URL already matches waits for nothing
 
@@ -711,6 +1471,48 @@ those fixed defects in earlier "closed" fixes:
 * **Lesson:** a guard's claim is about the string it judged. Trace that string to the program and the class loader
   that use it, prove each hop with the real program, and treat every later re-reading of the path as a new, unjudged
   path.
+### 2026-12-02 (d) — When the module you mirror hardens, your "refuses more" becomes your contract; 42 line citations moved with one pull request; a precondition that pools two kinds lets a one-kind mutant through (pull request #738, LODESTAR 2.4)
+
+* **A docstring that lists where a mirror refuses MORE than its original goes stale the day the original hardens.**
+  LODESTAR's reader listed a UTF-16 document type declaration among the files it refuses and the product reads. #741
+  (ADR-0550) gave the product the same doctype callback, so the claim became false while every test stayed green.
+  An independent differential over every tracked file (2,429) plus byte-level variants of the 32 the product reads
+  found it: with the OLD product the reader refused 32 variants more (the UTF-16 one of each); with the new one, none.
+  Then a reader mutant WITHOUT its hook produced 32 G14 violations — the hook had silently changed from a safety
+  margin into the contract itself. After a merge that
+  changes the original, re-run the differential AND its mutants: "still green" does not say which guard is now
+  load-bearing.
+* **A red control that pins someone else's defect has one honest end: re-pin it as an agreement, by name.** Deleting
+  it loses the case the keyword test cannot see; keeping its old assertion makes the suite red on a fix. The re-pin
+  kept the PRECONDITION (the decoded text carries no keyword), so the test can never go green through the keyword
+  test, and was shown red twice — against the product as it was (`92d64277`) and against a hookless reader.
+* **Line-number citations into another module are a pin nobody tests.** 42 `mspdi.py:NNN` citations in the reader
+  and its tests pointed at the wrong code after #741 grew the importer by 53 lines (1,355 → 1,408), most of them a
+  new function inserted mid-file. A mechanical map (difflib over the two blobs, each pair's cited text compared old
+  vs new) moved 39; the 3 that cited the keyword test, which #741 moved into that new function, were set by hand.
+  Cite a function name where a line number would rot, or re-map in the commit after the merge.
+* **"One design in two modules" needs an executable twin, and source equality is not enough.** The C6 walk is the
+  same text in the product and the bridge; a test comparing only `inspect.getsource` passes a one-sided `_MAX_LINKS`
+  change. Compare what the function READS too (`inspect.getclosurevars`: globals, builtins, nonlocals) — the
+  `_MAX_LINKS` 40→41 mutant was caught only by that half.
+* **A precondition that pools kinds lets a mutant of one kind pass.** The glow test asserted "a run beside and a run
+  inside" over start and finish together; no slide held an INSIDE FINISH run, so a painter mutant that glowed only
+  that run passed (D1c's re-check, N1). Assert the precondition per kind AND per painter, and show the one-kind
+  mutant red by its box name — it passed the old test, it fails the new one.
+* **A merge commit carries the merge and nothing else.** The post-merge re-pin, the citations and the archive went in
+  the next commit, so the merge's diff is exactly what `main` brought and the follow-up says why each red moved.
+* **A fresh container's fonts are a variable, not a constant.** Two browser tests failed after the dates merge
+  (`test_onepager_caption_browser.py[3]` / `[40]`: a 6-px caption's box 0.52 px into the last band). The same failure,
+  to the same digits, on the tree BEFORE the merge proved it environmental; `main`'s CI browser job (which installs
+  `fonts-liberation`) runs that file green, while this container's `sans-serif` is Inter. Run the suspect test on the
+  pre-change tree in the same container before blaming the change — and before calling it a flake.
+* **A commit message that quotes the skip marker IS the skip marker.** The push meant for CI got no run for 20 minutes;
+  the pull request was `clean` and the trigger unfiltered. The head commit's body said it was pushed "WITHOUT
+  `[skip ci]`" — and GitHub reads the marker anywhere in the head commit's message. Diagnose a missing run from the
+  message before calling the event "dropped"; in a commit meant for CI write "the skip marker", never its spelling.
+  And AV2-01 (a converter-link swap) closed only when it was re-proved: the PoC rebuilt from the notes landed on the
+  bridge before C6 (foreign code ran inside the converter as root) and was refused by name on the current one, with a
+  0755 control proving the guard does not over-refuse — "very likely closed" in the hand-off was a hypothesis.
 
 ### 2026-12-02 (c) — A guard is only as true as the strongest sibling it was never compared with; mode bits lie under an ACL; a kernel proof that writes where it measures judges its own handiwork
 

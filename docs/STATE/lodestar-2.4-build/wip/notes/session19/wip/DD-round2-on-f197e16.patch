@@ -1,0 +1,1953 @@
+diff --git a/docs/DESIGN-SYSTEM.md b/docs/DESIGN-SYSTEM.md
+index 6f254df5..bb0953cd 100644
+--- a/docs/DESIGN-SYSTEM.md
++++ b/docs/DESIGN-SYSTEM.md
+@@ -231,7 +231,8 @@ sits in the SVG's empty strip under the legend: the lanes reach the legend on ev
+ 
+ **The red line is the DATA DATE, and says so (ADR-0541).** Both One-Pager slides draw their red
+ line at the operator's data date when one is set (the **Data date** control, one setting for both
+-pages) and at the computer's date otherwise; the caption reads `DATA DATE m/d/yy`, the legend
++pages) and at the computer's date otherwise (in LODESTAR, otherwise at the status date of the
++schedule the page draws, where it has one — Compare: the CURRENT's; DD, R-84 (3)); the caption reads `DATA DATE m/d/yy`, the legend
+ `Data date (m/d/yy)`, the page's chip `DATA DATE yyyy-mm-dd` — never "today", which a chosen date
+ would make false. The subtitle's "Prepared" stays the day the slide is made and names the data
+ date beside it when the two differ (the deck's "generated" line likewise). The caption's baseline
+diff --git a/lodestar/README.md b/lodestar/README.md
+index ac3bd087..d82fb018 100644
+--- a/lodestar/README.md
++++ b/lodestar/README.md
+@@ -11,11 +11,15 @@ slide, built from native, editable shapes. It has two pages:
+   its right end** — beside the bar, or inside it where there is no room beside it (a bar with no
+   room for its dates either way keeps both after its name) — a diamond per
+   milestone labelled with its name and its date, a check beside what is complete, a month/year
+-  header and a red line at the **data date** — your computer's date unless
+-  you set one with the **data date** control above the slide (one setting for both pages; the
++  header and a red line at the **data date** — the schedule's own **status date** when the file
++  has one (on Compare, the CURRENT schedule's), else your computer's date — unless
++  you set one with the **data date** control above the slide (one setting for both pages; the date
++  you set wins on both, the
+   slide's caption and legend follow it, and the subtitle says both the data date and the day the
+   slide was prepared when they differ). Drag its slider and the red line walks across the slide as
+-  you go; let go and the date is set. **Computer's date** puts it back.
++  you go; let go and the date is set. **File's status date** puts it back (**Computer's date** for
++  a list or a schedule without one). On a schedule with a status date, to draw today's date, type
++  it: it then stays at that date and does not move on with the days.
+ * **Compare** — two lists (a PRIOR and a CURRENT) on one slide: what slipped, what pulled in, what
+   is new and what was removed, every move in calendar days. Each item shows its own dates in the
+   CURRENT list — a bar's at its two ends (both after its name where a date has no room at the
+@@ -24,7 +28,10 @@ slide, built from native, editable shapes. It has two pages:
+   its swimlane and in the **change log** (the DATA drawer and the Excel export) — never beside the
+   item. Tasks are matched by their **Unique ID** (see *The Excel list* below), so the two lists
+   need not be in the same order and a renamed task is still one item. **Swap prior and current**
+-  trades the two lists over.
++  trades the two lists over — and, unless you set a data date, whose status date the red line
++  starts at. If the
++  CURRENT schedule's status date is earlier than the PRIOR's, the page warns you, so you can
++  Swap if the roles are reversed.
+ 
+ On either page you can draw **logic links**: click an item on the slide and then another (first
+ the predecessor, then the successor), drag one item onto another, or pick the two in the **From**
+@@ -52,7 +59,11 @@ dropped the alt text and 26.2 kept it. A slide
+ rebuilt from alt text alone brings back what its shapes carry — each row's swimlane, name, dates,
+ completion and Unique ID, and on a Compare slide the name and swimlane a renamed or moved task had —
+ but not the rows the slide left off, the risk register or (on Compare) the PRIOR list's Complete
+-column, and the page says so. A PDF saved from the browser's **Print** dialog carries no slide
++column, and the page says so. An export records only the status date its slide draws (the
++schedule's on the Timeline, the CURRENT schedule's on Compare, and none when you set a data date),
++never the PRIOR's: after a restore the warning that the CURRENT status date is earlier than the
++PRIOR's cannot show, and a page whose status date the export did not record draws the computer's
++date and says so — load the schedule itself to use its status date. A PDF saved from the browser's **Print** dialog carries no slide
+ data — use the **PDF** export. Exports from LODESTAR 2.0 carry no record.
+ 
+ **Opening a 2.2 export in LODESTAR 2.1.** A slide whose list has the Unique ID column is recorded in
+@@ -92,7 +103,8 @@ Every change redraws the slide at once — no page reload.
+ * **Undo / Redo** at the top (or Ctrl+Z / Ctrl+Shift+Z — ⌘ on a Mac) step back and forward through
+   your last 60 changes; the **session log** in the side panel names each one.
+ * **Ctrl+K** (⌘K) opens the command palette: load a list, load the example, go to a page, export,
+-  print, show all dates, go back to the computer's date, switch the marking, change the view —
++  print, show all dates, go back to the file's status date (or the computer's date), switch the
++  marking, change the view —
+   type a few letters and press Enter.
+ * **Tour** walks you through the studio in seven steps; **Show me** plays a short demonstration
+   (drawing a link, dragging to link, moving the data date, narrowing the dates, comparing two
+diff --git a/src/schedule_forensics/lodestar/server.py b/src/schedule_forensics/lodestar/server.py
+index a7dfb353..acb61738 100644
+--- a/src/schedule_forensics/lodestar/server.py
++++ b/src/schedule_forensics/lodestar/server.py
+@@ -115,6 +115,8 @@ from schedule_forensics.web.lodestar_studio import (
+     studio_state,
+ )
+ from schedule_forensics.web.onepager import onepager_deck, onepager_template
++from schedule_forensics.web.onepager_common import data_date as _dd_data_date
++from schedule_forensics.web.onepager_common import data_date_basis
+ from schedule_forensics.web.onepager_compare import onepager_compare_deck
+ from schedule_forensics.web.security import _SECURITY_HEADERS, _csrf_safe
+ 
+@@ -654,13 +656,14 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+             raise _Refused(400, "the upload carried no file")
+         return fields, name, data
+ 
+-    def _dates(self) -> tuple[dt.date, dt.date]:
+-        """``(data date, prepared)`` as Polaris²'s routes derive them (ADR-0541): the data date
+-        is the operator's when set, else the clock; ``prepared`` is the clock — the server's
+-        fixed one when a test gave it one, else the computer's date."""
++    def _dates(self, page: str = "timeline") -> tuple[dt.date, dt.date]:
++        """``(data date, prepared)`` of ``page``: the data date is the operator's when set, else
++        the status date of the schedule that page draws (DD, R-84 (3): Compare's CURRENT), else
++        the clock; ``prepared`` is the clock — the server's fixed one when a test gave it one,
++        else the computer's date. ONE setting for both pages, a per-page default (R-88 L4)."""
+         st = self.server.state
+         clock = self.server.today or dt.date.today()
+-        return st.onepager_today or clock, clock
++        return _dd_data_date(st, page, clock), clock
+ 
+     def _route(self, method: str) -> _Reply:
+         path = urlsplit(self.path).path
+@@ -846,7 +849,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+     def _studio(self, page: str, *, reveal: bool = False, outcome: Any = None) -> _Reply:
+         """The page's state as JSON (the regions included) — what every studio call answers."""
+         st = self.server.state
+-        today, made = self._dates()
++        today, made = self._dates(page)
+         state = studio_state(st, st.history, page, today, made, reveal=reveal)
+         if outcome is not None:
+             state["label"] = outcome.label
+@@ -887,7 +890,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+         (two ISO dates, or null for all dates), ``link`` (``pred`` / ``succ`` / ``kind``) and
+         ``example`` (the example list or pair, when the page has none)."""
+         st = self.server.state
+-        today, made = self._dates()
++        made = clock = self._dates(page)[1]  # the ONE clock (A4); the data date: the COPY's
+         copy = replace(st, onepager_cache={}, history=History(), lock=threading.RLock())
+         compare = page == "compare"
+         if raw.get("example") is True:
+@@ -898,8 +901,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+         if isinstance(when, str) and when:
+             got = parse_date(when[:40])
+             if got is not None:
+-                today = got[0]
+-                copy.onepager_today = today
++                copy.onepager_today = got[0]
+         if "window" in raw:
+             win = raw.get("window")
+             if win is None:
+@@ -926,6 +928,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+         # pages keys (null at one slide) — the studio previews the page it shows. ``source`` is
+         # the COPY's source line (R-50): a slide printed while it shows a preview says the line
+         # of what it shows, never the committed session's
++        today = _dd_data_date(copy, page, clock)  # DD: after the example and the proposal
+         seam = onepager_compare_deck if compare else onepager_deck
+         deck = seam(copy, today, made)
+         blob = None
+@@ -943,13 +946,25 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+ 
+     def _get(self, path: str) -> _Reply:
+         st = self.server.state
+-        today, made = self._dates()
++        compare_route = path in ("/onepager-compare",) or path.endswith("/onepager-compare")
++        today, made = self._dates("compare" if compare_route else "timeline")
+         _cls, text = marking(st.unclassified)
+         if path == "/launch":
+             # the boot screen the program opens on (ADR-0541) — outside the frame
+             chosen = st.onepager_today is not None
++            pages = tuple(
++                (name, d, data_date_basis(st, page, d))
++                for name, page, held in (
++                    ("Timeline", "timeline", st.onepager is not None),
++                    ("Compare", "compare", st.onepager_current is not None),
++                )
++                if held
++                for d in (self._dates(page)[0],)
++            )
+             return _html(
+-                lodestar_launch_html(st, unclassified=st.unclassified, today=today, chosen=chosen)
++                lodestar_launch_html(
++                    st, unclassified=st.unclassified, today=today, chosen=chosen, pages=pages
++                )
+             )
+         for page, (route, _label, _icon, _eyebrow) in PAGES.items():
+             if path == route:
+diff --git a/src/schedule_forensics/reports/onepager.py b/src/schedule_forensics/reports/onepager.py
+index ebc3173d..02b60190 100644
+--- a/src/schedule_forensics/reports/onepager.py
++++ b/src/schedule_forensics/reports/onepager.py
+@@ -620,6 +620,8 @@ class OnePagerDoc:
+     slack: SlackInfo | None = None
+     schedule: Schedule | None = field(default=None, compare=False, hash=False, repr=False)
+     schedule_digest: str = field(default="", repr=False)
++    #: DD (R-84 (3)): the schedule's own StatusDate, its calendar date; None for every Excel list
++    status_date: dt.date | None = field(default=None, repr=False)
+ 
+     @property
+     def completion(self) -> bool:
+diff --git a/src/schedule_forensics/reports/session_payload.py b/src/schedule_forensics/reports/session_payload.py
+index 7875c2fd..c421c231 100644
+--- a/src/schedule_forensics/reports/session_payload.py
++++ b/src/schedule_forensics/reports/session_payload.py
+@@ -385,6 +385,15 @@ def build_payload(
+         title = st.onepager_title
+         window = st.onepager_window
+         links = st.onepager_links
++    # DD (R-84 (3), R-88 L1): the status date the slide DRAWS, and only that — the drawn slot's
++    # (Compare: CURRENT; the Timeline: its list), only while nothing is typed (``today`` None),
++    # only for a list derived from a schedule. Never the PRIOR's; never under a typed date.
++    drawn_slot = "current" if compare else "list"
++    drawn_item = lists.get(drawn_slot)
++    drawn_doc = getattr(st, "onepager_current" if compare else "onepager", None)
++    drawn_sd = getattr(drawn_doc, "status_date", None)
++    if today is None and drawn_sd is not None and drawn_item and drawn_item.get("derived"):
++        drawn_item["status_date"] = drawn_sd.isoformat()
+     risks = getattr(st, "onepager_risks", None)
+     risk_record: dict[str, Any] | None = None
+     if risks is not None:
+@@ -548,6 +557,12 @@ def schedule_from_record(
+         items.append(
+             replace(it, percent=percent, shape=shape, extras=shown, slack_days=days, done_part=part)
+         )
++    raw_status = item.get("status_date")
++    status_date = None
++    if raw_status is not None:
++        status_date = _iso(raw_status) if isinstance(raw_status, str) else None
++        if status_date is None:
++            raise PayloadError(f"{where} carries a status date that is not a date")
+     mapping = FieldMapping(lane, include, tuple(key for key, _label in extras))
+     problems, notes = sentences(mapping, left_out, len(items))
+     layout = item.get("layout")
+@@ -567,6 +582,7 @@ def schedule_from_record(
+         left_out=left_out,
+         mapping=mapping,
+         slack=state,
++        status_date=status_date,
+     )
+ 
+ 
+@@ -943,6 +959,8 @@ def _schedule_settings(slot: str, item: Mapping[str, Any]) -> list[tuple[Cell, .
+         (f"{slot} lane", item["lane"]),
+         (f"{slot} include", item["include"]),
+     ]
++    if "status_date" in item:
++        rows.append((f"{slot} status date", item["status_date"]))
+     for n, (key, label) in enumerate(item["extras"], start=1):
+         rows.append((f"{slot} extra {n} key", key))
+         rows.append((f"{slot} extra {n} label", label))
+@@ -1102,6 +1120,8 @@ def _schedule_from_sheets(
+             if n != 1  # row 1 is the sheet's header, never a value
+         ],
+     }
++    if f"{slot} status date" in settings:
++        out["status_date"] = settings[f"{slot} status date"]
+     if any(f"{slot} slack {what}" in settings for what in ("target", "show", "change")):
+         target_text = settings.get(f"{slot} slack target", "")
+         target: Any = (
+@@ -1278,6 +1298,17 @@ def restore_payload(
+     counts["not_drawn"] = sum(1 for ln in links if ln.pred not in idents or ln.succ not in idents)
+     st.onepager_today = data_date
+     applied = [f"data date {today}" if st.onepager_today else "the computer's date"]
++    # DD W8 (R-84 (3), R-88 L4): nothing typed in the export and a document of the session carries
++    # a status date -> each page starts at its own; the sentence says so instead of "the computer's
++    # date". Every slot read with getattr: lane S's tests restore onto MINIMAL sessions (F-7).
++    held = [getattr(st, a, None) for a in ("onepager", "onepager_prior", "onepager_current")]
++    status_said = st.onepager_today is None and any(
++        getattr(d, "status_date", None) is not None for d in held if d is not None
++    )
++    landed = getattr(st, "onepager_current" if compare else "onepager", None)
++    landed_sd = getattr(landed, "status_date", None)
++    if status_said:
++        applied = []  # the marking's part (lane S) is appended below, as it always is
+     # THE RECORD'S MARKING — one rule, every door (the workbook, the PowerPoint's record, a deck's
+     # alt text, the PDF's record all reach it here). Only the exact word ``unclassified`` reads as
+     # Unclassified: a marking that is ABSENT, padded, re-cased or anything else is one the reader
+@@ -1308,7 +1339,13 @@ def restore_payload(
+     # the record's data date and marking now stand on BOTH pages — said, never silent; a marking
+     # the file could not lower is said too (R-105)
+     joined = " and ".join(applied)
+-    said = f" {joined[0].upper()}{joined[1:]} applied to both pages."
++    said = f" {joined[0].upper()}{joined[1:]} applied to both pages." if applied else ""
++    if status_said:
++        this = landed_sd.isoformat() if landed_sd is not None else "the computer's date"
++        said = (
++            " No data date was set in the export: each page draws its schedule's status date "
++            f"(this page: {this}), or the computer's date." + said
++        )
+     kept = f" {KEPT_CUI}" if kept_cui else ""
+     return Restored(
+         page,
+diff --git a/src/schedule_forensics/web/lodestar_launch.py b/src/schedule_forensics/web/lodestar_launch.py
+index 8220d059..207ed712 100644
+--- a/src/schedule_forensics/web/lodestar_launch.py
++++ b/src/schedule_forensics/web/lodestar_launch.py
+@@ -117,10 +117,17 @@ def _quick(action: tuple[str, str, str, str]) -> str:
+ 
+ 
+ def lodestar_launch_html(
+-    st: OnePagerSession, *, unclassified: bool, today: dt.date, chosen: bool
++    st: OnePagerSession,
++    *,
++    unclassified: bool,
++    today: dt.date,
++    chosen: bool,
++    pages: tuple[tuple[str, dt.date, str], ...] = (),
+ ) -> str:
+     """The whole launch document. ``today`` is the data date in force (the operator's when
+-    ``chosen``, else the computer's) — the second tile, a real session fact."""
++    ``chosen``, else the Timeline's default) — the second tile, a real session fact; ``pages``
++    (DD) names each LOADED page's data date and its basis, so the tile can say when a page starts
++    at its schedule's status date."""
+     lists, items = facts(st)
+     aboard = (
+         f"{lists} list{'s' if lists != 1 else ''} · {items:,} item{'s' if items != 1 else ''}"
+@@ -128,6 +135,14 @@ def lodestar_launch_html(
+         else f"{_NONE} nothing aboard"
+     )
+     dd = f"{today.isoformat()} · {'set by you' if chosen else 'computer date'}"
++    # DD W9 (R-88 L4): with nothing typed each LOADED page starts at its own schedule's status
++    # date — ``pages`` is (name, data date, basis) per loaded page; the tile says which
++    if not chosen and any(basis == "status" for _n, _d, basis in pages):
++        dates = {d for _n, d, _b in pages}
++        if len(dates) == 1 and all(basis == "status" for _n, _d, basis in pages):
++            dd = f"{next(iter(dates)).isoformat()} · file status date"
++        else:
++            dd = " · ".join(f"{name} {d.isoformat()}" for name, d, _b in pages)
+     welcome = (
+         "Every list you have loaded is parsed and waiting."
+         if lists
+diff --git a/src/schedule_forensics/web/lodestar_schedule.py b/src/schedule_forensics/web/lodestar_schedule.py
+index 5dbaa4ce..8f678c96 100644
+--- a/src/schedule_forensics/web/lodestar_schedule.py
++++ b/src/schedule_forensics/web/lodestar_schedule.py
+@@ -252,6 +252,7 @@ def document(
+         mapping=mapping,
+         schedule=schedule,
+         schedule_digest=digest,
++        status_date=schedule.status_date.date() if schedule.status_date is not None else None,
+     )
+     if pair is None:
+         return doc
+diff --git a/src/schedule_forensics/web/lodestar_studio.py b/src/schedule_forensics/web/lodestar_studio.py
+index 5de2b609..3829efac 100644
+--- a/src/schedule_forensics/web/lodestar_studio.py
++++ b/src/schedule_forensics/web/lodestar_studio.py
+@@ -122,7 +122,10 @@ from schedule_forensics.web.onepager import window_empty_sentences as timeline_w
+ from schedule_forensics.web.onepager_common import (
+     COMPARE_EXPLAINER,
+     OnePagerSession,
++    basis_words,
+     compare_source,
++    data_date_basis,
++    page_status_date,
+     timeline_source,
+     uid_card,
+ )
+@@ -532,7 +535,15 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
+     # the headline counts the DECK: its slides and every swimlane on any of them (ZF-09, R-27)
+     lanes = deck_lanes(deck)
+     head, sub, prov = timeline_sentences(
+-        lay, view, doc, win, today, chosen, slides=len(deck.pages), lanes=lanes
++        lay,
++        view,
++        doc,
++        win,
++        today,
++        chosen,
++        slides=len(deck.pages),
++        lanes=lanes,
++        basis=basis_words(data_date_basis(st, "timeline", today), compare=False),
+     )
+     ms = sum(i.milestone for i in view.items)
+     # nothing is left off for space (ruling 23): the deck's notes, its K-slides sentence first
+@@ -633,7 +644,13 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
+             ),
+         )
+     t = cdoc.totals
+-    head, sub, prov = compare_sentences(cdoc, win, today, chosen)
++    head, sub, prov = compare_sentences(
++        cdoc,
++        win,
++        today,
++        chosen,
++        basis=basis_words(data_date_basis(st, "compare", today), compare=True),
++    )
+     # the notices' headings name the pair as it is: two lists, two schedules, or two files
+     said = cdoc.said
+     files = "schedules" if said.schedule else "files" if said.mixed else "lists"
+@@ -691,6 +708,27 @@ def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) ->
+     model = compare_model(st, today, made) if page == "compare" else timeline_model(st, today, made)
+     model.notices += _unshaded_notices(st, model)
+     model.notices += _restored_notices(st, model)
++    if model.page == "compare":
++        # DD W6 (R-88 L5): the CURRENT schedule's status date earlier than the PRIOR's is said
++        # WHATEVER the data date is — the operator's rule is unconditional ("if it is then alert
++        # the user", R-178 answer 3; R-180 F1): the roles drive every slip on the slide, typed
++        # date or not. Under a typed date the clause about the data date is false, so it goes.
++        # Page-only, never on the slide (R-88 L6).
++        p = getattr(st.onepager_prior, "status_date", None)
++        c = getattr(st.onepager_current, "status_date", None)
++        if p is not None and c is not None and c < p:
++            follows = (
++                " The data date follows the CURRENT schedule —" if st.onepager_today is None else ""
++            )
++            model.notices.append(
++                Notice(
++                    "roles",
++                    "warn",
++                    "Status dates",
++                    f"The CURRENT schedule's status date ({c.isoformat()}) is earlier than the "
++                    f"PRIOR's ({p.isoformat()}).{follows} Swap if the roles are reversed.",
++                )
++            )
+     model.banner, model.links_msg = _consume(st, page)
+     return model
+ 
+@@ -934,10 +972,11 @@ def scrub_range(lay: Layout | CompareLayout, today: dt.date) -> tuple[dt.date, d
+     return first, last, span, min(span, max(0, (today - first).days))
+ 
+ 
+-def _scrubber(model: PageModel, today: dt.date, chosen: bool) -> str:
++def _scrubber(model: PageModel, today: dt.date, chosen: bool, *, model_status: bool = False) -> str:
+     """The DATA DATE row: the date (a real date input — the no-script path), the range the script
+-    walks across the slide, the slide's span and, once one is set, the way back to the computer's
+-    date. ONE data date for both pages (ADR-0541)."""
++    walks across the slide, the slide's span and, once one is set, the way back to the page's own
++    default — the file's status date where the page's document carries one (``model_status``,
++    DD), else the computer's date. ONE data date for both pages (ADR-0541)."""
+     lay = model.layout
+     if lay is None:
+         return ""
+@@ -945,7 +984,7 @@ def _scrubber(model: PageModel, today: dt.date, chosen: bool) -> str:
+     action = PAGES[model.page][0] + "/today"
+     back = (
+         button(
+-            "Computer's date",
++            "File's status date" if model_status else "Computer's date",
+             variant="ghost",
+             size="sm",
+             kind="submit",
+@@ -1642,7 +1681,12 @@ def main_region(st: OnePagerSession, model: PageModel, history: History, today:
+     chosen = st.onepager_today is not None
+     parts = []
+     if model.kind == "slide":
+-        parts += [_hud(model), _scrubber(model, today, chosen)]
++        parts += [
++            _hud(model),
++            _scrubber(
++                model, today, chosen, model_status=page_status_date(st, model.page) is not None
++            ),
++        ]
+     parts.append(_history_panel(history))
+     parts.append(_banner(model))
+     if model.kind in ("empty", "unusable"):
+@@ -2765,8 +2809,9 @@ TOUR: tuple[tuple[str, str, str], ...] = (
+     (
+         "datadate",
+         "Set the data date",
+-        "The red line, its caption and the legend follow this one date on both pages and in every "
+-        "PowerPoint. Leave it blank for the computer's date.",
++        "The red line, its caption and the legend follow the date you set here on both pages and "
++        "in every PowerPoint. Leave it blank and each page starts at its schedule's status date — "
++        "or, for a list or a schedule without one, the computer's date.",
+     ),
+     (
+         "window",
+@@ -2836,6 +2881,11 @@ def source_line(st: OnePagerSession, page: str, deck: Deck | None, made: dt.date
+     return None if view is None else timeline_source(view, made, NAME)
+ 
+ 
++def _status_key(st: OnePagerSession, page: str) -> dict[str, str]:
++    sd = page_status_date(st, page)
++    return {} if sd is None else {"dataDateStatus": sd.isoformat()}
++
++
+ def studio_state(
+     st: OnePagerSession,
+     history: History,
+@@ -2908,6 +2958,9 @@ def studio_state(
+         "marking": marking_info(bool(getattr(st, "unclassified", False))),
+         "dataDate": today.isoformat(),
+         "dataDateChosen": st.onepager_today is not None,
++        # DD: present ONLY while this page's document carries a status date — the date the clear
++        # control returns to; an Excel list's state gains no key (F-4 of ATTACK-DD2)
++        **_status_key(st, page),
+         "window": [model.window[0].isoformat(), model.window[1].isoformat()]
+         if model.window
+         else None,
+diff --git a/src/schedule_forensics/web/onepager.py b/src/schedule_forensics/web/onepager.py
+index 242bfcc3..b6c9995f 100644
+--- a/src/schedule_forensics/web/onepager.py
++++ b/src/schedule_forensics/web/onepager.py
+@@ -226,7 +226,8 @@ def onepager_layout(
+ ) -> Layout | None:
+     """The laid-out slide for the session's list, or ``None`` with nothing (usable) loaded — or
+     nothing inside the date window. The operator's logic links are routed on it (ADR-0539).
+-    ``today`` is the slide's DATA DATE (the operator's, else the computer's — ADR-0541) and
++    ``today`` is the slide's DATA DATE (the operator's, else the computer's — ADR-0541; in
++    LODESTAR, the schedule's status date before the computer's — DD) and
+     ``prepared`` the day the slide is made (``today`` when not given): the subtitle says both
+     when they differ. Laid out once per state (ADR-0540, :func:`cached_layout`): the key is the
+     whole list, the window, the title, both dates and every field of the links — read from ONE
+@@ -522,10 +523,16 @@ def today_form(action: str, today: dt.date, chosen: bool) -> str:
+     )
+ 
+ 
+-def today_words(today: dt.date, chosen: bool) -> str:
+-    """How the takeaway names the data date in force: set by the operator, or the computer's."""
++def today_words(today: dt.date, chosen: bool, *, basis: str = "") -> str:
++    """How the takeaway names the data date in force: set by the operator, else ``basis`` (DD:
++    where the date came from, when it was not the computer's — LODESTAR only), else the
++    computer's."""
+     return f"the data date is {today.isoformat()}" + (
+-        " (set with the Data date control)" if chosen else " (the computer's date)"
++        " (set with the Data date control)"
++        if chosen
++        else f" ({basis})"
++        if basis
++        else " (the computer's date)"
+     )
+ 
+ 
+@@ -760,6 +767,8 @@ def slide_sentences(
+     chosen: bool,
+     slides: int = 1,
+     lanes: int | None = None,
++    *,
++    basis: str = "",
+ ) -> tuple[str, str, str]:
+     """``(takeaway — plain text, its line — HTML, provenance — plain text)`` of a drawn slide:
+     ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543). A DECK
+@@ -789,7 +798,7 @@ def slide_sentences(
+         "with its name and its date"
+     )
+     sub = (
+-        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen)}. {bars}, and every swimlane "
++        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen, basis=basis)}. {bars}, and every swimlane "
+         "name is set whole; ⤓ POWERPOINT exports "
+         + ("the same slide" if slides < 2 else f"the {slides} slides")
+         + " as native, editable shapes."
+diff --git a/src/schedule_forensics/web/onepager_actions.py b/src/schedule_forensics/web/onepager_actions.py
+index 74b9a363..99b1c0a0 100644
+--- a/src/schedule_forensics/web/onepager_actions.py
++++ b/src/schedule_forensics/web/onepager_actions.py
+@@ -106,6 +106,7 @@ from schedule_forensics.web.onepager import (
+ from schedule_forensics.web.onepager_common import (
+     OnePagerSession,
+     compare_source,
++    status_unrecorded,
+     timeline_source,
+ )
+ from schedule_forensics.web.onepager_compare import (
+@@ -365,16 +366,70 @@ def set_window(st: OnePagerSession, start: str, end: str, action: str) -> None:
+     st.onepager_is_error = False
+ 
+ 
++def _cleared_words(st: OnePagerSession, page: str) -> str:
++    """DD (R-84 (3), R-88 L1 / L4): the clear message when a document of the session carries a
++    status date, or the page draws a restored list whose export recorded none; "" keeps today's."""
++    compare = page == "compare"
++    here = st.onepager_current if compare else st.onepager
++    sd = getattr(here, "status_date", None) if here is not None else None
++    if sd is not None:
++        return (
++            "Data date cleared — on this page the red line is drawn at the "
++            + ("CURRENT schedule's" if compare else "file's")
++            + f" status date, {sd.isoformat()}; each page follows its own schedule's status date, "
++            "or the computer's date where it has none."
++        )
++    if status_unrecorded(here):
++        return (
++            "Data date cleared — the red line is drawn at the computer's date: the restored file "
++            "does not record "
++            + ("the CURRENT schedule's" if compare else "this schedule's")
++            + " status date. Load the schedule itself to use it."
++        )
++    docs = (st.onepager, st.onepager_prior, st.onepager_current)
++    if any(getattr(d, "status_date", None) is not None for d in docs if d is not None):
++        return (
++            "Data date cleared — on this page the red line is drawn at the computer's date; each "
++            "page follows its own schedule's status date, or the computer's date where it has none."
++        )
++    return ""
++
++
++def _swapped_words(st: OnePagerSession) -> str:
++    """DD (R-84 (3), R-88 L1): what Swap did to the Compare page's data date, said only when
++    nothing is typed and the date it starts at moved — the new CURRENT's status date, or the
++    computer's date (and, for a restored list whose export recorded none, why)."""
++    if st.onepager_today is not None:
++        return ""
++    prior = st.onepager_prior  # the CURRENT before the swap
++    before = getattr(prior, "status_date", None) if prior is not None else None
++    now = st.onepager_current
++    after = getattr(now, "status_date", None) if now is not None else None
++    if after == before:
++        return ""
++    if after is not None:
++        return f" The data date is now the CURRENT schedule's status date, {after.isoformat()}."
++    if status_unrecorded(now):
++        return (
++            " The data date is now the computer's date: the restored file does not record the "
++            "CURRENT schedule's status date. Load the schedule itself to use it."
++        )
++    return " The data date is now the computer's date."
++
++
+ def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
+     """Set or clear the operator's DATA DATE — the red line both One-Pager slides draw, its
+     caption and its legend entry (ADR-0541). ONE setting for both pages: ``page``
+     (``"onepager"`` or ``"compare"``) only says whose banner carries the one-shot message. A
+     date the One-Pager itself reads (ISO from the date input, ``3/1/27``, ``March 1, 2027``) is
+     taken; anything else is refused by name and the setting stays as it was. ``"clear"`` returns
+-    the slides to the computer's date."""
++    each page to its own default: the status date of the schedule that page draws (Compare: the
++    CURRENT's; DD, R-84 (3)), else the computer's date — an Excel list, a schedule without one,
++    and every POLARIS² page, whose lists never carry one. The message says which."""
+     if action == "clear":
+         st.onepager_today = None
+         msg, error = "Data date cleared — the red line is drawn at the computer's date.", False
++        msg = _cleared_words(st, page) or msg
+     else:
+         got = parse_date(value.strip()[:40])
+         if got is None:
+@@ -463,6 +518,7 @@ def swap_compare(st: OnePagerSession) -> None:
+     )
+     st.onepager_compare_title = ""
+     st.onepager_compare_msg = "Prior and current swapped."
++    st.onepager_compare_msg += _swapped_words(st)
+     st.onepager_compare_is_error = False
+ 
+ 
+@@ -826,6 +882,9 @@ def _payload_from_deck(
+         }
+         if landed == "compare":
+             out["slack"] = {"target": None, "show": False, "change": False}
++        status = settings.get("status")
++        if isinstance(status, dict) and slot in status:
++            out["status_date"] = status[slot]  # validated by schedule_from_record, the one reader
+         return out
+ 
+     raw_sources = settings.get("sources")
+@@ -907,6 +966,13 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
+     }
+     if derived:
+         settings["derived"] = derived
++    # DD (R-88 L2): the Title carries the record's status date of the DRAWN slot — the record's
++    # own key, so the two can never say different dates — so a deck that loses its record
++    # restores the date it drew (ATTACK-DD G-1). Never under a typed date (the record has none).
++    drawn_slot = "current" if rec["page"] == "compare" else "list"
++    status = rec["lists"].get(drawn_slot, {}).get("status_date")
++    if status is not None:
++        settings["status"] = {drawn_slot: status}
+     return raw, settings
+ 
+ 
+diff --git a/src/schedule_forensics/web/onepager_common.py b/src/schedule_forensics/web/onepager_common.py
+index 35a4bd87..98f2d827 100644
+--- a/src/schedule_forensics/web/onepager_common.py
++++ b/src/schedule_forensics/web/onepager_common.py
+@@ -149,8 +149,10 @@ class OnePagerSession(Protocol):
+     onepager_title: str
+     onepager_msg: str | None
+     onepager_is_error: bool
+-    #: the operator's DATA DATE — the red line both slides draw (ADR-0541); ``None`` is the
+-    #: computer's date
++    #: the operator's DATA DATE — the red line both slides draw (ADR-0541); ``None`` is nothing
++    #: typed: each page starts at the status date of the schedule it draws (Compare: the
++    #: CURRENT's; DD, R-84 (3)), else at the computer's date (an Excel list, a schedule without
++    #: one, and every POLARIS² page, whose lists never carry one)
+     onepager_today: dt.date | None
+     onepager_window: tuple[dt.date, dt.date] | None
+     onepager_prior: OnePagerDoc | None
+@@ -244,3 +246,75 @@ def cached_layout(st: OnePagerSession, page: str, key: object, compute: Callable
+     lay = compute()
+     cache[page] = (key, lay)
+     return lay
++
++
++# ── DD (R-84 (3), R-88): the data date starts at the schedule's status date ──
++#: How a page's data date was decided: typed by the analyst; the page's schedule's own status date;
++#: the computer's date; or the computer's date because the RESTORED file the page draws does not
++#: record its schedule's status date (R-88 L1's cost, said where it bites).
++DATA_DATE_CHOSEN, DATA_DATE_STATUS, DATA_DATE_CLOCK, DATA_DATE_UNRECORDED = (
++    "chosen",
++    "status",
++    "clock",
++    "unrecorded",
++)
++
++
++def page_doc(st: Any, page: str) -> Any:
++    """The document whose date ``page`` draws: Compare's CURRENT, else the Timeline's list
++    (``page`` read as ``lodestar_actions.page_of`` reads it)."""
++    v = (page or "").strip().lower()
++    compare = v in ("compare", "onepager-compare", "/onepager-compare")
++    return getattr(st, "onepager_current" if compare else "onepager", None)
++
++
++def page_status_date(st: Any, page: str) -> dt.date | None:
++    """The status date of the document whose date ``page`` draws, or None."""
++    doc = page_doc(st, page)
++    return getattr(doc, "status_date", None) if doc is not None else None
++
++
++def status_unrecorded(doc: Any) -> bool:
++    """A schedule's list RESTORED from an export (it holds no schedule and no digest: the shape
++    ``lodestar_schedule.not_held`` reads) whose export did not record a status date — the file
++    had none, or the export drew another date (R-88 L1: the record carries only the date the
++    slide draws). The page cannot tell those two apart, and says only what is true of both."""
++    return (
++        doc is not None
++        and bool(getattr(doc, "derived", ""))
++        and getattr(doc, "status_date", None) is None
++        and getattr(doc, "schedule", None) is None
++        and not getattr(doc, "schedule_digest", "")
++    )
++
++
++def data_date(st: Any, page: str, clock: dt.date) -> dt.date:
++    """The analyst's typed date, else the page's status date, else the clock."""
++    typed: dt.date | None = st.onepager_today
++    if typed is not None:
++        return typed
++    return page_status_date(st, page) or clock
++
++
++def data_date_basis(st: Any, page: str, today: dt.date) -> str:
++    """``chosen`` / ``status`` (only when ``today`` IS the page's status date) / ``unrecorded``
++    (the computer's date over a restored list with no recorded status date) / ``clock``."""
++    if st.onepager_today is not None:
++        return DATA_DATE_CHOSEN
++    if page_status_date(st, page) == today:
++        return DATA_DATE_STATUS
++    return DATA_DATE_UNRECORDED if status_unrecorded(page_doc(st, page)) else DATA_DATE_CLOCK
++
++
++def basis_words(basis: str, compare: bool) -> str:
++    """The takeaway's bracket for a data date that was not typed ("" keeps today's words)."""
++    whose = "the CURRENT schedule's" if compare else "the file's"
++    if basis == DATA_DATE_STATUS:
++        return f"{whose} status date"
++    if basis == DATA_DATE_UNRECORDED:
++        return (
++            "the computer's date: the restored file does not record "
++            + ("the CURRENT schedule's" if compare else "this schedule's")
++            + " status date"
++        )
++    return ""
+diff --git a/src/schedule_forensics/web/onepager_compare.py b/src/schedule_forensics/web/onepager_compare.py
+index c9853d9a..0984f9b2 100644
+--- a/src/schedule_forensics/web/onepager_compare.py
++++ b/src/schedule_forensics/web/onepager_compare.py
+@@ -841,7 +841,7 @@ def matching_sentence(
+ 
+ 
+ def slide_sentences(
+-    cdoc: CompareDoc, win: Window | None, today: dt.date, chosen: bool
++    cdoc: CompareDoc, win: Window | None, today: dt.date, chosen: bool, *, basis: str = ""
+ ) -> tuple[str, str, str]:
+     """``(takeaway — plain text, its line — HTML, provenance — plain text)`` of a drawn compare
+     slide: ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543)."""
+@@ -893,7 +893,7 @@ def slide_sentences(
+         "ghost is where a moved item was and an arrow shows which way its finish moved — how "
+         "far is in the <b>CHANGE SUMMARY</b> beside its swimlane and in the change log (on this "
+         f"page and in the Excel export). NEW and REMOVED are tagged, and {check}. {followed} "
+-        f"On this slide {today_words(today, chosen)}."
++        f"On this slide {today_words(today, chosen, basis=basis)}."
+     )
+     wtag = f" · WINDOW {win[0].isoformat()} to {win[1].isoformat()}" if win is not None else ""
+     prov = (
+diff --git a/src/schedule_forensics/web/static/lodestar_studio.js b/src/schedule_forensics/web/static/lodestar_studio.js
+index dcd0f0f6..d92b974d 100644
+--- a/src/schedule_forensics/web/static/lodestar_studio.js
++++ b/src/schedule_forensics/web/static/lodestar_studio.js
+@@ -797,7 +797,7 @@
+       { label: "Restore a slide from an export", hint: "restore", run: function () { var i = $("lsFileRestore"); if (i) i.click(); } },
+       { label: "Print every slide as PDF", hint: "print", run: printSlide },
+       { label: "Show all dates", hint: "window", run: function () { act("window", { action: "clear" }); } },
+-      { label: "Use the computer's date", hint: "data date", run: function () { act("today", { action: "clear" }); } },
++      { label: S.dataDateStatus ? "Use the file's status date" : "Use the computer's date", hint: "data date", run: function () { act("today", { action: "clear" }); } },
+       { label: "Remove all logic links", hint: "links", run: function () { act("links", { action: "clear" }); } },
+       { label: "Clear the risks", hint: "risks", run: function () { if (S.loaded.risks) act("risks", { action: "clear" }); else toast("No risk register is loaded.", "info"); } },
+       { label: S.marking.flipLabel, hint: "marking", run: function () { act("marking", { marking: S.marking.flip }); } },
+@@ -993,7 +993,7 @@
+     datadate: function (L, example) {
+       var total = LSSlide.days(L.t0, L.t1), dates = [];
+       for (var i = 1; i <= 5; i++) dates.push(addDays(L.t0, Math.round(total * i / 6)));
+-      later(100, function () { say("The data date is the computer's date until you set one. Watch the red line, its caption and the legend move together."); });
++      later(100, function () { say((S.dataDateStatus ? "The data date is the file's status date until you set one." : "The data date is the computer's date until you set one.") + " Watch the red line, its caption and the legend move together."); });
+       dates.forEach(function (iso, i) {
+         later(900 + i * 700, function () {
+           preview({ today: iso, example: example }).then(function (L2) {
+diff --git a/tests/lodestar/test_lodestar_status_date.py b/tests/lodestar/test_lodestar_status_date.py
+new file mode 100644
+index 00000000..85e57f60
+--- /dev/null
++++ b/tests/lodestar/test_lodestar_status_date.py
+@@ -0,0 +1,924 @@
++"""DD (lead rulings R-84 (3), R-88 L1-L10; DESIGN-DD-v3): the data date starts at the schedule's
++status date; on Compare at the CURRENT schedule's; a typed date wins on both pages; the record and
++the Title carry ONLY the status date the slide draws; where that costs a date the page says so.
++
++The witnesses of DESIGN-DD-v3 §6, as RULED by R-180 (which adds F1: the reversed-roles alert under
++a typed date; F3: a typed date wins everywhere, R-178 answer 2; F6: no alert after a restore, and no
++PRIOR status date in any export byte; T8: the AST census) — each red on f197e16 (LODESTAR 2.5's tree
++before DD). The ORACLES are independent of the code under test: the file's own ``<StatusDate>`` read
++by ``xml.etree`` (its date part, typed here as literals beside it), the export's bytes inflated by
++``zipfile`` / ``zlib``, and dates and words written by hand. A fixed clock (2026-09-01).
++"""
++
++from __future__ import annotations
++
++import contextlib
++import datetime as dt
++import gzip
++import html as H
++import io
++import json
++import re
++import socketserver
++import threading
++import xml.etree.ElementTree as ET
++import zipfile
++import zlib
++from pathlib import Path
++from typing import Any
++
++import pytest
++from lodestar_probe import form, multipart, request
++from schedule_page import LIST_XLSX, without_record
++
++from schedule_forensics.lodestar.server import LodestarServer, LodestarState
++from schedule_forensics.reports import schedule_read as sr
++from schedule_forensics.reports import session_payload as sp
++from schedule_forensics.web import lodestar_schedule as ls
++
++FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
++CLOCK = dt.date(2026, 9, 1)
++LTF_REL = "golden/fuse_ltf/Large_Test_File.mspdi.xml.gz"
++LTF2_REL = "golden/fuse_ltf/Large_Test_File2.mspdi.xml.gz"
++LTF = gzip.decompress((FIXTURES / LTF_REL).read_bytes())
++LTF2 = gzip.decompress((FIXTURES / LTF2_REL).read_bytes())
++#: the files' own StatusDate, date part — typed from ``<StatusDate>2025-02-07T17:00:00`` /
++#: ``2025-03-10T17:00:00`` (and checked against the XML by :func:`_oracle` below)
++LTF_SD, LTF2_SD = "2025-02-07", "2025-03-10"
++LANE, FLAG = "ext:188744015", "ext:188743979"
++UNRECORDED = "the restored file does not record"
++
++
++def _oracle(xml: bytes) -> str | None:
++    """The file's ``<StatusDate>`` date part, by ElementTree alone (never the reader)."""
++    for el in ET.fromstring(xml).iter():
++        if el.tag.rsplit("}", 1)[-1] == "StatusDate" and el.text:
++            return el.text.strip()[:10]
++    return None
++
++
++class _Srv:
++    def __init__(self) -> None:
++        self.st = LodestarState(onepager_today=None)
++        self.srv = LodestarServer(0, self.st, CLOCK)
++        threading.Thread(
++            target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
++        ).start()
++        self.port = self.srv.server_port
++
++    def close(self) -> None:
++        socketserver.BaseServer.shutdown(self.srv)
++        self.srv.server_close()
++
++    def drop(self, name: str, data: bytes, slot: str = "", restore: str = "") -> str:
++        compare = bool(slot) or restore == "compare"
++        route = ("/onepager-compare" if compare else "/onepager") + (
++            "/restore/upload" if restore else "/upload"
++        )
++        body, ct = multipart({"slot": slot} if slot and not restore else {}, name, data)
++        r = request(
++            self.port, "POST", route, body=body, headers=[("Content-Type", ct)], timeout=300
++        )
++        assert r.status == 303, (r.status, r.text[:300])
++        return (self.st.onepager_compare_msg if compare else self.st.onepager_msg) or ""
++
++    def press(self, path: str, body: dict[str, str]) -> str:
++        r = form(self.port, path, body, timeout=60)
++        assert r.status == 303, (path, r.status)
++        compare = path.startswith("/onepager-compare")
++        return (self.st.onepager_compare_msg if compare else self.st.onepager_msg) or ""
++
++    def state(self, page: str) -> dict[str, Any]:
++        return json.loads(request(self.port, "GET", f"/api/state?page={page}", timeout=60).body)
++
++    def export(self, fmt: str, page: str) -> bytes:
++        stem = "onepager-compare" if page == "compare" else "onepager"
++        r = request(self.port, "GET", f"/export/{fmt}/{stem}", timeout=300)
++        assert r.status == 200
++        return r.body
++
++    def api(self, name: str, **body: Any) -> tuple[int, Any]:
++        r = request(
++            self.port,
++            "POST",
++            f"/api/{name}",
++            body=json.dumps(body).encode(),
++            headers=[("Content-Type", "application/json")],
++            timeout=120,
++        )
++        return r.status, (json.loads(r.body) if r.body[:1] == b"{" else r.text[:200])
++
++    def raw(self, path: str) -> str:
++        """A page's HTML as served: scripts kept (the scrubber's buttons), entities decoded."""
++        return H.unescape(request(self.port, "GET", path, timeout=60).text)
++
++    def text(self, path: str) -> str:
++        t = request(self.port, "GET", path, timeout=60).text
++        t = re.sub(r"<script\b.*?</script>", " ", t, flags=re.S)
++        return " ".join(H.unescape(re.sub(r"<[^>]+>", " ", t)).split())
++
++
++@pytest.fixture()
++def srv() -> Any:
++    s = _Srv()
++    yield s
++    s.close()
++
++
++def _record(pptx: bytes) -> dict[str, Any]:
++    z = zipfile.ZipFile(io.BytesIO(pptx))
++    for n in z.namelist():
++        if n.startswith("customXml/item") and "Props" not in n:
++            t = H.unescape(z.read(n).decode("utf-8", "replace"))
++            m = re.search(r"\{.*\}", t, re.S)
++            if m and '"lodestar"' in t:
++                return json.loads(m.group(0))["lodestar"]  # type: ignore[no-any-return]
++    raise AssertionError("no record")
++
++
++def _title(pptx: bytes) -> dict[str, Any]:
++    slide = zipfile.ZipFile(io.BytesIO(pptx)).read("ppt/slides/slide1.xml").decode()
++    d = re.findall(r'descr="(LODESTAR slide: [^"]*)"', slide)
++    return json.loads(H.unescape(d[0])[len("LODESTAR slide: ") :])  # type: ignore[no-any-return]
++
++
++def _inflated(fmt: str, blob: bytes) -> bytes:
++    """Every byte of an export as text can carry it: a zip's members (pptx, xlsx) read, a PDF's
++    streams inflated (and its raw bytes kept) — never the deflated bytes as written."""
++    if fmt in ("pptx", "xlsx"):
++        z = zipfile.ZipFile(io.BytesIO(blob))
++        return b"\n".join(z.read(n) for n in z.namelist())
++    out = [blob]
++    for m in re.finditer(rb"stream\r?\n(.*?)endstream", blob, re.S):
++        with contextlib.suppress(zlib.error):
++            out.append(zlib.decompress(m.group(1)))
++    return b"\n".join(out)
++
++
++def _legend(pptx: bytes) -> list[str]:
++    """The slide's legend date(s) as the slide SHOWS them: the text run ``Data date (m/d/yy)``
++    of the first slide (the legend shape's name repeats it; that copy is not read)."""
++    x = zipfile.ZipFile(io.BytesIO(pptx)).read("ppt/slides/slide1.xml").decode()
++    return re.findall(r"<a:t>Data date \((\d+/\d+/\d+)\)</a:t>", x)
++
++
++def _statuses(rec: dict[str, Any]) -> dict[str, str]:
++    return {k: v["status_date"] for k, v in rec["lists"].items() if "status_date" in v}
++
++
++def _timeline(s: _Srv, data: bytes = LTF) -> None:
++    s.drop("Large_Test_File.xml", data)
++    s.press("/onepager/mapping", {"slot": "list", "lane": LANE, "include": FLAG})
++
++
++def _pair(s: _Srv) -> None:
++    s.drop("Large_Test_File.xml", LTF, "prior")
++    s.drop("Large_Test_File2.xml", LTF2, "current")
++    for slot in ("prior", "current"):
++        s.press("/onepager-compare/mapping", {"slot": slot, "lane": LANE, "include": FLAG})
++
++
++def _edit(xml: bytes, old: bytes, new: bytes) -> bytes:
++    assert xml.count(old) == 1, old  # the one tag the variant changes, found exactly once
++    return xml.replace(old, new)
++
++
++_TAG1, _TAG2 = (
++    b"<StatusDate>2025-02-07T17:00:00</StatusDate>",
++    b"<StatusDate>2025-03-10T17:00:00</StatusDate>",
++)
++LTF_NONE = _edit(LTF, _TAG1, b"")  # the same file with NO status date
++LTF_ALT = _edit(
++    LTF, _TAG1, b"<StatusDate>2024-11-22T17:00:00</StatusDate>"
++)  # only its date differs
++LTF2_ALT = _edit(LTF2, _TAG2, b"<StatusDate>2025-04-18T17:00:00</StatusDate>")
++LTF2_SAME = _edit(LTF2, _TAG2, _TAG1)  # LTF2 carrying LTF's status date: an EQUAL-dates pair
++
++
++def _pair_of(s: _Srv, prior: bytes, current: bytes, *, mapped: bool = True) -> None:
++    s.drop("Large_Test_File.xml", prior, "prior")
++    s.drop("Large_Test_File2.xml", current, "current")
++    for slot in ("prior", "current") if mapped else ():
++        s.press("/onepager-compare/mapping", {"slot": slot, "lane": LANE, "include": FLAG})
++
++
++# ── T1: the document carries the file's own status date (its calendar date, never +1) ──────────
++@pytest.mark.parametrize(
++    ("rel", "want"),
++    [
++        (LTF_REL, LTF_SD),
++        (LTF2_REL, LTF2_SD),
++        ("golden/fuse_hardfile/Hard_File_updated.mspdi.xml.gz", "2026-08-11"),
++        ("test_projects/TP1_Library_Progressed.xml", "2026-03-31"),
++        ("mspdi/jacked_up_schedule_1.xml", None),
++    ],
++)
++def test_a_schedules_document_carries_its_files_status_date(rel: str, want: str | None) -> None:
++    raw = (FIXTURES / rel).read_bytes()
++    xml = gzip.decompress(raw) if rel.endswith(".gz") else raw
++    assert _oracle(xml) == want  # the literal is the file's own (ElementTree, not the reader)
++    sched = sr.read_mspdi(xml, rel)
++    doc = ls.document(sched, sr.FieldMapping("", "", ()), source="x", digest="d")  # unmapped: L7
++    got = doc.status_date
++    assert (got.isoformat() if got is not None else None) == want
++    assert "status_date" not in repr(doc)  # L3: repr=False (G36)
++
++
++# ── T2: the Timeline starts at the status date, says so, and the export draws it ──────────────
++def test_the_timeline_starts_at_the_files_status_date(srv: _Srv) -> None:
++    _timeline(srv)
++    st = srv.state("timeline")
++    assert st["dataDate"] == LTF_SD and st["dataDateChosen"] is False
++    assert st["dataDateStatus"] == LTF_SD
++    assert f"the data date is {LTF_SD} (the file's status date)" in srv.text("/onepager")
++    deck = srv.export("pptx", "timeline")
++    assert _statuses(_record(deck)) == {"list": LTF_SD} and _record(deck)["today"] is None
++    assert _title(deck)["status"] == {"list": LTF_SD}
++    slide = zipfile.ZipFile(io.BytesIO(deck)).read("ppt/slides/slide1.xml").decode()
++    assert "Data date (2/7/25)" in slide  # the legend names the same date the record carries
++
++
++# ── T4: Compare takes the CURRENT's; Swap follows and says so; a typed date is untouched ──────
++def test_compare_starts_at_the_current_schedules_status_date_and_swap_follows(srv: _Srv) -> None:
++    _pair(srv)
++    assert srv.state("compare")["dataDate"] == LTF2_SD
++    assert srv.state("timeline")["dataDate"] == CLOCK.isoformat()  # L4: two dates live
++    assert "(the CURRENT schedule's status date)" in srv.text("/onepager-compare")
++    msg = srv.press("/onepager-compare/swap", {})
++    assert msg == (
++        "Prior and current swapped. The data date is now the CURRENT schedule's status date, "
++        f"{LTF_SD}."
++    )
++    assert srv.state("compare")["dataDate"] == LTF_SD
++    assert "is earlier than the PRIOR's" in srv.text("/onepager-compare")  # W6 (L5)
++    srv.press("/onepager-compare/today", {"today": "2025-01-15"})
++    assert srv.press("/onepager-compare/swap", {}) == "Prior and current swapped."
++    assert srv.state("compare")["dataDate"] == "2025-01-15"
++    rec = _record(srv.export("pptx", "compare"))
++    assert _statuses(rec) == {} and rec["today"] == "2025-01-15"  # L1: nothing under a typed date
++
++
++def test_the_record_carries_only_the_drawn_slots_status_date(srv: _Srv) -> None:
++    _pair(srv)
++    deck = srv.export("pptx", "compare")
++    assert _statuses(_record(deck)) == {"current": LTF2_SD}  # never the PRIOR's (L1)
++    assert _title(deck)["status"] == {"current": LTF2_SD}
++    for fmt in ("pptx", "pdf", "xlsx"):
++        # every byte INFLATED (a zip's members, a PDF's streams): read raw, both are deflated and
++        # a date could never be seen there (R-180: the check must be able to fail)
++        body = _inflated(fmt, srv.export(fmt, "compare"))
++        assert LTF2_SD.encode() in body  # the instrument sees the CURRENT's (drawn) date ...
++        assert LTF_SD.encode() not in body and b"2/7/25" not in body  # ... and never the PRIOR's
++
++
++def test_a_compare_with_an_excel_current_starts_at_the_computers_date(srv: _Srv) -> None:
++    srv.drop("Large_Test_File.xml", LTF, "prior")
++    srv.press("/onepager-compare/mapping", {"slot": "prior", "lane": LANE, "include": FLAG})
++    srv.drop("list.xlsx", LIST_XLSX, "current")
++    st = srv.state("compare")
++    assert st["dataDate"] == CLOCK.isoformat() and "dataDateStatus" not in st
++
++
++# ── F-1 of ATTACK-DD2: where the ruled L1 costs a date, the page says so ─────────────────────
++@pytest.mark.parametrize("fmt", ["pptx", "pdf", "xlsx"])
++def test_a_restored_compare_swapped_says_the_restored_file_does_not_record_it(fmt: str) -> None:
++    a = _Srv()
++    try:
++        _pair(a)
++        blob = a.export(fmt, "compare")
++    finally:
++        a.close()
++    b = _Srv()
++    try:
++        msg = b.drop(f"c.{fmt}", blob, restore="compare")
++        assert f"each page draws its schedule's status date (this page: {LTF2_SD})" in msg
++        assert b.state("compare")["dataDate"] == LTF2_SD
++        msg = b.press("/onepager-compare/swap", {})
++        assert b.state("compare")["dataDate"] == CLOCK.isoformat()
++        assert msg == (
++            "Prior and current swapped. The data date is now the computer's date: the restored "
++            "file does not record the CURRENT schedule's status date. Load the schedule itself "
++            "to use it."
++        )
++        assert UNRECORDED in b.text("/onepager-compare")
++        # DD-FIX1 (DDV1-T6, mutant V41): the takeaway's bracket names the CURRENT, whole
++        assert (
++            "(the computer's date: the restored file does not record the CURRENT schedule's "
++            "status date)"
++        ) in b.text("/onepager-compare")
++    finally:
++        b.close()
++
++
++def test_a_typed_restore_cleared_says_why_it_is_the_computers_date(srv: _Srv) -> None:
++    _timeline(srv)
++    srv.press("/onepager/today", {"today": LTF_SD})
++    deck = srv.export("pptx", "timeline")
++    b = _Srv()
++    try:
++        b.drop("t.pptx", deck, restore="timeline")
++        assert b.state("timeline")["dataDate"] == LTF_SD
++        msg = b.press("/onepager/today", {"action": "clear"})
++        assert b.state("timeline")["dataDate"] == CLOCK.isoformat()
++        assert msg == (
++            "Data date cleared — the red line is drawn at the computer's date: the restored file "
++            "does not record this schedule's status date. Load the schedule itself to use it."
++        )
++        assert UNRECORDED in b.text("/onepager")
++        # DD-FIX1 (DDV1-T6, mutant V41): on the Timeline the bracket says "this schedule's"
++        assert (
++            "(the computer's date: the restored file does not record this schedule's status date)"
++        ) in b.text("/onepager")
++    finally:
++        b.close()
++
++
++# ── T10 / L2: a deck that lost its record restores the date it drew ─────────────────────────
++def test_a_deck_without_its_record_restores_the_drawn_status_date(srv: _Srv) -> None:
++    _timeline(srv)
++    deck = without_record(srv.export("pptx", "timeline"))
++    b = _Srv()
++    try:
++        b.drop("t.pptx", deck, restore="timeline")
++        assert b.state("timeline")["dataDate"] == LTF_SD
++    finally:
++        b.close()
++
++
++# ── T6 / F-5: the record's status date is yyyy-mm-dd or refused by name (R-94's one rule) ────
++@pytest.mark.parametrize(
++    "bad", ["20250207", "2025-W06-5", "2025-02-30", " 2025-02-07", "2025-02-07T17:00:00", 20250207]
++)
++def test_a_records_status_date_is_read_only_as_yyyy_mm_dd(srv: _Srv, bad: object) -> None:
++    _timeline(srv)
++    payload = sp.build_payload(srv.st, "timeline", program="x", today=None)
++    assert payload["lodestar"]["lists"]["list"]["status_date"] == LTF_SD
++    payload["lodestar"]["lists"]["list"]["status_date"] = bad
++    back = LodestarState(onepager_today=None)
++    with pytest.raises(sp.PayloadError, match="carries a status date that is not a date"):
++        sp.restore_payload(back, payload, schedule_sentences=ls.schedule_sentences)
++    for fine in (None, LTF_SD):
++        payload["lodestar"]["lists"]["list"]["status_date"] = fine
++        sp.restore_payload(back, payload, schedule_sentences=ls.schedule_sentences)
++        got = back.onepager.status_date
++        assert (got.isoformat() if got else None) == fine
++
++
++# ── A9 / F-4: an Excel list moves nothing ────────────────────────────────────────────────────
++def test_an_excel_lists_page_gains_no_status_key_and_keeps_todays_words(srv: _Srv) -> None:
++    srv.drop("list.xlsx", LIST_XLSX)
++    st = srv.state("timeline")
++    assert st["dataDate"] == CLOCK.isoformat() and "dataDateStatus" not in st
++    deck = srv.export("pptx", "timeline")
++    assert _statuses(_record(deck)) == {} and "status" not in _title(deck)
++    assert srv.press("/onepager/today", {"action": "clear"}) == (
++        "Data date cleared — the red line is drawn at the computer's date."
++    )
++
++
++# ── W9 / W10: the launch tile says which page; the help card is true ─────────────────────────
++def test_the_launch_tile_names_each_pages_date(srv: _Srv) -> None:
++    _timeline(srv)
++    assert f"{LTF_SD} · file status date" in srv.text("/launch")
++    _pair(srv)
++    assert f"Timeline {LTF_SD} · Compare {LTF2_SD}" in srv.text("/launch")
++    srv.press("/onepager/today", {"today": "2025-01-15"})
++    assert "2025-01-15 · set by you" in srv.text("/launch")
++
++
++def test_the_help_card_names_the_status_date(srv: _Srv) -> None:
++    _timeline(srv)
++    page = request(srv.port, "GET", "/onepager", timeout=60).text
++    assert "Leave it blank and each page starts at its schedule's status date" in H.unescape(page)
++    assert "Leave it blank for the computer's date." not in H.unescape(page)
++
++
++# ── the preview (the scrubber, the demos) decides the date on its COPY, after the proposal ────
++def test_a_preview_starts_at_the_status_date_and_takes_a_proposed_date(srv: _Srv) -> None:
++    def preview(**kw: Any) -> str:
++        r = request(
++            srv.port,
++            "POST",
++            "/api/preview",
++            body=json.dumps(kw).encode(),
++            headers=[("Content-Type", "application/json")],
++            timeout=120,
++        )
++        return str(json.loads(r.body)["dataDate"])
++
++    assert preview(page="timeline", example=True) == CLOCK.isoformat()  # the example: no status
++    _timeline(srv)
++    assert preview(page="timeline", window=["2024-06-01", "2025-06-30"]) == LTF_SD
++    assert preview(page="timeline", today="2025-03-01") == "2025-03-01"
++    assert srv.state("timeline")["dataDate"] == LTF_SD  # the session itself is untouched
++    # DD-FIX1 (DDV1-T4, mutant V19): a COMPARE preview starts at the CURRENT's date, never the
++    # Timeline's (the Timeline above holds LTF, 2025-02-07; the CURRENT below holds LTF2)
++    _pair(srv)
++    assert preview(page="compare") == LTF2_SD
++    assert preview(page="compare", today="2025-06-01") == "2025-06-01"
++    assert preview(page="timeline") == LTF_SD
++    assert srv.state("compare")["dataDate"] == LTF2_SD  # the session itself is untouched
++
++
++# ── F-6 of ATTACK-DD2: W8 keeps lane S's marking part as lane S composes it (R-105's KEPT_CUI) ──
++def test_the_restore_sentence_keeps_lane_s_marking_words(srv: _Srv) -> None:
++    from schedule_forensics.reports.session_payload import KEPT_CUI
++
++    _timeline(srv)
++    r = form(srv.port, "/marking", {"marking": "unclassified", "next": "/onepager"}, timeout=60)
++    assert r.status == 303 and srv.st.unclassified
++    deck = srv.export("pptx", "timeline")
++    b = _Srv()  # a fresh session: CUI
++    try:
++        msg = b.drop("t.pptx", deck, restore="timeline")
++        assert msg.endswith(
++            "No data date was set in the export: each page draws its schedule's status date "
++            f"(this page: {LTF_SD}), or the computer's date. {KEPT_CUI}"
++        ), msg
++        assert not b.st.unclassified
++    finally:
++        b.close()
++    c = _Srv()
++    try:
++        c.press("/marking", {"marking": "unclassified", "next": "/onepager"})
++        msg = c.drop("t.pptx", deck, restore="timeline")
++        assert msg.endswith(
++            f"(this page: {LTF_SD}), or the computer's date. Marking Unclassified applied to both "
++            "pages."
++        ), msg
++    finally:
++        c.close()
++
++
++# ── R-180 F1 (the operator, R-178 answer 3: "if it is then alert the user"): the reversed-roles
++#    alert shows WHATEVER the data date is — a typed date too (its words drop the clause that is
++#    false there) ──────────────────────────────────────────────────────────────────────────────
++ALERT_DEFAULT = (
++    f"The CURRENT schedule's status date ({LTF_SD}) is earlier than the PRIOR's ({LTF2_SD}). The "
++    "data date follows the CURRENT schedule — Swap if the roles are reversed."
++)
++ALERT_TYPED = (
++    f"The CURRENT schedule's status date ({LTF_SD}) is earlier than the PRIOR's ({LTF2_SD}). Swap "
++    "if the roles are reversed."
++)
++
++
++def _reversed(s: _Srv) -> None:
++    """A pair loaded the wrong way round: the PRIOR slot holds the later status date."""
++    s.drop("Large_Test_File2.xml", LTF2, "prior")
++    s.drop("Large_Test_File.xml", LTF, "current")
++    for slot in ("prior", "current"):
++        s.press("/onepager-compare/mapping", {"slot": slot, "lane": LANE, "include": FLAG})
++
++
++def _alerts(s: _Srv) -> list[str]:
++    """The ``roles`` notice's text as the studio's JSON carries it (the page the script draws)."""
++    notices = s.state("compare")["notices"]
++    return [n["text"] for n in notices if n["key"] == "roles"]
++
++
++def test_the_reversed_roles_alert_shows_under_a_typed_date_too(srv: _Srv) -> None:
++    _reversed(srv)
++    assert _alerts(srv) == [ALERT_DEFAULT]
++    assert ALERT_DEFAULT in srv.text("/onepager-compare")  # the no-script page says it too
++    srv.press("/onepager-compare/today", {"today": "2025-01-15"})
++    assert srv.state("compare")["dataDate"] == "2025-01-15"
++    assert _alerts(srv) == [ALERT_TYPED]  # typed: still alerted, without the false clause
++    assert ALERT_TYPED in srv.text("/onepager-compare")
++    assert ALERT_DEFAULT not in srv.text("/onepager-compare")
++    srv.press("/onepager-compare/swap", {})  # the roles now right: no alert, typed or not
++    assert _alerts(srv) == []
++    srv.press("/onepager-compare/swap", {})
++    assert _alerts(srv) == [ALERT_TYPED]
++    srv.press("/onepager-compare/today", {"action": "clear"})
++    assert _alerts(srv) == [ALERT_DEFAULT]
++    assert srv.state("timeline")["notices"] == [] or all(
++        n["key"] != "roles" for n in srv.state("timeline")["notices"]
++    )  # the Timeline never carries it
++
++
++# ── R-180 F6: after ANY restore the alert cannot fire — the ruled L1 records no PRIOR status
++#    date (accepted and disclosed: README, ADR); the PRIOR's date is in no byte of any export ──
++@pytest.mark.parametrize("fmt", ["pptx", "pdf", "xlsx"])
++def test_a_restored_reversed_pair_shows_no_alert_and_no_export_carries_the_priors_date(
++    fmt: str,
++) -> None:
++    a = _Srv()
++    try:
++        _reversed(a)
++        assert _alerts(a) == [ALERT_DEFAULT]  # live, the alert is there
++        blob = a.export(fmt, "compare")
++    finally:
++        a.close()
++    body = _inflated(fmt, blob)
++    assert LTF_SD.encode() in body  # the instrument sees the CURRENT's (drawn) date ...
++    assert LTF2_SD.encode() not in body and b"3/10/25" not in body  # ... never the PRIOR's (LAW 1)
++    b = _Srv()
++    try:
++        b.drop(f"c.{fmt}", blob, restore="compare")
++        assert b.st.onepager_prior is not None and b.st.onepager_prior.status_date is None
++        assert b.st.onepager_current is not None
++        assert b.st.onepager_current.status_date == dt.date.fromisoformat(LTF_SD)
++        assert _alerts(b) == []  # L1's cost: the PRIOR's date is not known after a restore
++        assert "is earlier than the PRIOR's" not in b.text("/onepager-compare")
++    finally:
++        b.close()
++
++
++# ── R-180 F3 (the operator, R-178 answer 2: "leave the ability for the user to adjust it"): a
++#    TYPED date wins over the file's status date AND the clock — on both pages, after Swap, after
++#    a reload, after a restore of every carrier; clearing returns to the page's own default ───────
++TYPED, TYPED_LATE = "2025-01-15", "2026-10-20"  # earlier than both status dates; later than CLOCK
++CLEARED_T = (
++    f"Data date cleared — on this page the red line is drawn at the file's status date, {LTF_SD}; "
++    "each page follows its own schedule's status date, or the computer's date where it has none."
++)
++
++
++def _typed_everywhere(s: _Srv, page: str, typed: str) -> None:
++    """``typed`` is the page's data date in the state, the takeaway (after a reload: a second
++    GET), the slide's legend and the record — and the record names no status date (L1)."""
++    m, d, y = (int(x) for x in typed.split("-"))
++    st = s.state(page)
++    assert st["dataDate"] == typed and st["dataDateChosen"] is True
++    path = "/onepager-compare" if page == "compare" else "/onepager"
++    said = f"the data date is {typed} (set with the Data date control)"
++    assert said in s.text(path)
++    assert said in s.text(path)  # a reload says the same
++    deck = s.export("pptx", page)
++    assert _legend(deck) == [f"{d}/{y}/{m % 100}"]
++    rec = _record(deck)
++    assert rec["today"] == typed and _statuses(rec) == {}
++    assert "status" not in _title(deck)  # DD-FIX1 (DDV1-T2, mutant V8): nor does the Title (L1)
++
++
++def test_a_typed_date_wins_on_the_timeline_over_the_status_date_and_the_clock(srv: _Srv) -> None:
++    _timeline(srv)
++    assert srv.state("timeline")["dataDate"] == LTF_SD  # the default it must beat
++    srv.press("/onepager/today", {"today": TYPED})
++    _typed_everywhere(srv, "timeline", TYPED)
++    assert srv.state("compare")["dataDate"] == TYPED  # one setting for both pages
++    srv.press("/onepager/today", {"today": TYPED_LATE})  # later than the clock: still wins
++    _typed_everywhere(srv, "timeline", TYPED_LATE)
++    assert srv.press("/onepager/today", {"action": "clear"}) == CLEARED_T
++    st = srv.state("timeline")
++    assert st["dataDate"] == LTF_SD and st["dataDateChosen"] is False
++
++
++def test_a_typed_date_wins_on_compare_and_survives_swap(srv: _Srv) -> None:
++    _pair(srv)
++    assert srv.state("compare")["dataDate"] == LTF2_SD
++    srv.press("/onepager-compare/today", {"today": TYPED})
++    _typed_everywhere(srv, "compare", TYPED)
++    assert srv.state("timeline")["dataDate"] == TYPED
++    assert srv.press("/onepager-compare/swap", {}) == "Prior and current swapped."
++    _typed_everywhere(srv, "compare", TYPED)
++    srv.press("/onepager-compare/today", {"today": TYPED_LATE})
++    _typed_everywhere(srv, "compare", TYPED_LATE)
++    assert srv.press("/onepager-compare/today", {"action": "clear"}) == (
++        "Data date cleared — on this page the red line is drawn at the CURRENT schedule's status "
++        f"date, {LTF_SD}; each page follows its own schedule's status date, or the computer's "
++        "date where it has none."
++    )
++    assert srv.state("compare")["dataDate"] == LTF_SD  # Swap made LTF the CURRENT
++
++
++@pytest.fixture(scope="module")
++def nothing_typed_exports() -> dict[str, bytes]:
++    """Each carrier of a nothing-typed export: the Timeline (pptx, pdf, xlsx, a pptx whose record
++    was cut — the Title alone) and Compare (pptx, pdf, xlsx)."""
++    out: dict[str, bytes] = {}
++    s = _Srv()
++    try:
++        _timeline(s)
++        for fmt in ("pptx", "pdf", "xlsx"):
++            out[f"timeline-{fmt}"] = s.export(fmt, "timeline")
++        out["timeline-title"] = without_record(out["timeline-pptx"])
++        _pair(s)
++        for fmt in ("pptx", "pdf", "xlsx"):
++            out[f"compare-{fmt}"] = s.export(fmt, "compare")
++        out["compare-title"] = without_record(out["compare-pptx"])
++    finally:
++        s.close()
++    return out
++
++
++@pytest.mark.parametrize("carrier", ["pptx", "pdf", "xlsx", "title"])
++def test_a_typed_date_wins_after_a_timeline_restore(
++    nothing_typed_exports: dict[str, bytes], carrier: str
++) -> None:
++    b = _Srv()
++    try:
++        name = "t.pptx" if carrier == "title" else f"t.{carrier}"
++        b.drop(name, nothing_typed_exports[f"timeline-{carrier}"], restore="timeline")
++        assert b.state("timeline")["dataDate"] == LTF_SD  # the restored default it must beat
++        b.press("/onepager/today", {"today": TYPED})
++        _typed_everywhere(b, "timeline", TYPED)
++        assert b.press("/onepager/today", {"action": "clear"}) == CLEARED_T
++        assert b.state("timeline")["dataDate"] == LTF_SD
++    finally:
++        b.close()
++
++
++@pytest.mark.parametrize("carrier", ["pptx", "pdf", "xlsx", "title"])
++def test_a_typed_date_wins_after_a_compare_restore_and_its_swap(
++    nothing_typed_exports: dict[str, bytes], carrier: str
++) -> None:
++    b = _Srv()
++    try:
++        name = "c.pptx" if carrier == "title" else f"c.{carrier}"
++        b.drop(name, nothing_typed_exports[f"compare-{carrier}"], restore="compare")
++        assert b.state("compare")["dataDate"] == LTF2_SD
++        # DD-FIX1 (DDV1-T3, mutant V24): every carrier — the Title alone too — gives the CURRENT
++        # the date the slide drew and the PRIOR none (L1)
++        assert b.st.onepager_current is not None and b.st.onepager_prior is not None
++        assert b.st.onepager_current.status_date == dt.date.fromisoformat(LTF2_SD)
++        assert b.st.onepager_prior.status_date is None
++        b.press("/onepager-compare/today", {"today": TYPED})
++        _typed_everywhere(b, "compare", TYPED)
++        assert b.press("/onepager-compare/swap", {}) == "Prior and current swapped."
++        _typed_everywhere(b, "compare", TYPED)
++        # cleared: the new CURRENT is the restored PRIOR, whose date no export records (L1)
++        assert b.press("/onepager-compare/today", {"action": "clear"}) == (
++            "Data date cleared — the red line is drawn at the computer's date: the restored file "
++            "does not record the CURRENT schedule's status date. Load the schedule itself to use "
++            "it."
++        )
++        assert b.state("compare")["dataDate"] == CLOCK.isoformat()
++    finally:
++        b.close()
++
++
++# ═══ DD-FIX1 (session 19 round 2): the teeth DD-V1 found missing — each witness below is red BY
++#     NAME on the one mutant DD-V1 built (DD-FIX1.md), and green on the build ══════════════════
++
++
++def _drawn(fmt: str, deck: bytes) -> set[str]:
++    """The date(s) a Compare/Timeline export DRAWS in its legend, as a reader sees them: the
++    ``Data date (m/d/yy)`` text run of the slide (pptx), or of the page's inflated content stream
++    (pdf; the parentheses are escaped there). Never the record: the record can say one date while
++    the slide draws another (mutant V4)."""
++    if fmt == "pptx":
++        return set(_legend(deck))
++    return {
++        m.decode() for m in re.findall(rb"Data date \\\((\d+/\d+/\d+)\\\)", _inflated("pdf", deck))
++    }
++
++
++# DDV1-T1 (mutant V4: every Compare EXPORT route draws at the Timeline's date) — the xlsx draws no
++# data date at all (its bytes were identical on the mutant: shown in DD-FIX1.md), so pptx and pdf
++@pytest.mark.parametrize("fmt", ["pptx", "pdf"])
++def test_a_compare_export_draws_the_current_schedules_status_date(srv: _Srv, fmt: str) -> None:
++    _pair(srv)  # the Timeline holds nothing: it would draw the clock (9/1/26)
++    assert _drawn(fmt, srv.export(fmt, "compare")) == {"3/10/25"}  # the CURRENT's (LTF2)
++    srv.press("/onepager-compare/swap", {})
++    assert _drawn(fmt, srv.export(fmt, "compare")) == {"2/7/25"}  # Swap moved it: LTF is CURRENT
++    _timeline(srv, LTF2)  # the Timeline now holds ANOTHER date (3/10/25) ...
++    assert _drawn(fmt, srv.export(fmt, "timeline")) == {"3/10/25"}
++    assert _drawn(fmt, srv.export(fmt, "compare")) == {"2/7/25"}  # ... Compare keeps its own
++
++
++# DDV1-T5 (mutants V2, V2b: `status_unrecorded` loses its digest / its schedule conjunct)
++def test_a_schedule_the_session_let_go_is_not_called_a_restored_file(srv: _Srv) -> None:
++    """A schedule WITHOUT a status date that the session log let go past MAX_HELD and Undo brought
++    back holds no schedule but KEEPS its digest: it was never restored from an export, so the
++    page must not say the restored file does not record its status date."""
++    _timeline(srv, LTF_NONE)
++    for i, data in enumerate((LTF, LTF2, LTF_ALT, LTF2_ALT, LTF2_SAME)):
++        srv.drop(f"f{i}.xml", data)
++    doc = None
++    for _ in range(12):
++        code, js = srv.api("undo", page="timeline")
++        assert code == 200
++        doc = srv.st.onepager
++        if (
++            doc is not None
++            and doc.status_date is None
++            and doc.derived
++            and js.get("kind") == "slide"
++        ):
++            break
++    assert doc is not None and doc.status_date is None and doc.derived
++    assert doc.schedule is None and doc.schedule_digest  # let go, its digest kept (G36)
++    assert "the data date is 2026-09-01 (the computer's date)." in srv.text("/onepager")
++    assert UNRECORDED not in srv.text("/onepager")
++    srv.press("/onepager/today", {"today": TYPED})
++    assert srv.press("/onepager/today", {"action": "clear"}) == (
++        "Data date cleared — the red line is drawn at the computer's date."
++    )
++
++
++def test_status_unrecorded_is_true_only_for_a_restored_list_that_recorded_no_status_date() -> None:
++    """The five conjuncts of ``status_unrecorded``, each dropped in turn (the real doors reach the
++    digest one above; the schedule-held-without-digest shape is unreachable through them, so the
++    contract is pinned on the function: DD-V1's mutant V2b)."""
++    import dataclasses
++
++    from schedule_forensics.web.onepager_common import status_unrecorded
++
++    held = ls.document(
++        sr.read_mspdi(LTF_NONE, "x"), sr.FieldMapping("", "", ()), source="x", digest=""
++    )
++    assert held.schedule is not None and held.derived and held.status_date is None
++    restored = dataclasses.replace(held, schedule=None)  # no schedule, no digest: a restored list
++    assert status_unrecorded(restored) is True
++    assert status_unrecorded(None) is False
++    assert status_unrecorded(held) is False  # a HELD schedule with no digest is not restored
++    assert status_unrecorded(dataclasses.replace(restored, schedule_digest="d")) is False  # V2
++    assert status_unrecorded(dataclasses.replace(restored, status_date=CLOCK)) is False
++    assert status_unrecorded(dataclasses.replace(restored, derived="")) is False
++
++
++# DDV1-T6 (mutants V11, V12): the default words of Swap and Clear that no test read
++def test_swap_and_clear_say_the_computers_date_where_the_new_current_has_none(srv: _Srv) -> None:
++    _pair_of(srv, LTF_NONE, LTF2)  # the CURRENT has a status date; the PRIOR has none
++    msg = srv.press("/onepager-compare/swap", {})  # W7c: the new CURRENT is a FILE without one
++    assert msg == "Prior and current swapped. The data date is now the computer's date."  # V12
++    assert srv.state("compare")["dataDate"] == CLOCK.isoformat()
++    page = srv.text("/onepager-compare")
++    assert "(the computer's date)." in page and "does not record" not in page
++    # W4's second form: this page has none, another document of the session has one
++    assert srv.press("/onepager-compare/today", {"action": "clear"}) == (  # V11
++        "Data date cleared — on this page the red line is drawn at the computer's date; each page "
++        "follows its own schedule's status date, or the computer's date where it has none."
++    )
++    assert f"{CLOCK.isoformat()} · computer date" in srv.text("/launch")  # W9e (mutant V40)
++    assert srv.press("/onepager-compare/swap", {}) == (
++        f"Prior and current swapped. The data date is now the CURRENT schedule's status date, "
++        f"{LTF2_SD}."
++    )
++
++
++def test_swap_to_an_excel_list_says_the_computers_date(srv: _Srv) -> None:
++    srv.drop("list.xlsx", LIST_XLSX, "prior")
++    srv.drop("Large_Test_File2.xml", LTF2, "current")
++    srv.press("/onepager-compare/mapping", {"slot": "current", "lane": LANE, "include": FLAG})
++    msg = srv.press("/onepager-compare/swap", {})  # the Excel list is now the CURRENT (V12)
++    assert msg == "Prior and current swapped. The data date is now the computer's date."
++    st = srv.state("compare")
++    assert st["dataDate"] == CLOCK.isoformat() and "dataDateStatus" not in st
++    _timeline(srv)  # W9f: the Timeline at its status date, Compare at the clock
++    assert f"Timeline {LTF_SD} · Compare {CLOCK.isoformat()}" in srv.text("/launch")
++
++
++# DDV1-T6 (mutant V16): the scrubber's clear button names what clearing returns to
++def test_the_scrubbers_button_names_the_date_that_clearing_returns_to(srv: _Srv) -> None:
++    _timeline(srv)
++    nothing_typed = srv.raw("/onepager")
++    assert "File's status date" not in nothing_typed and "Computer's date" not in nothing_typed
++    srv.press("/onepager/today", {"today": TYPED})
++    typed = srv.raw("/onepager")
++    assert "File's status date" in typed and ">Computer's date<" not in typed  # V16
++    other = _Srv()  # an Excel list: clearing returns to the computer's date
++    try:
++        other.drop("list.xlsx", LIST_XLSX)
++        other.press("/onepager/today", {"today": TYPED})
++        page = other.raw("/onepager")
++        assert ">Computer's date<" in page and "File's status date" not in page
++    finally:
++        other.close()
++
++
++# DDV1-T6 (mutant V10): a TYPED export restored into a session that holds a status date
++def test_a_typed_export_restored_over_a_status_date_says_the_date_it_set(srv: _Srv) -> None:
++    a = _Srv()
++    try:
++        _timeline(a)
++        a.press("/onepager/today", {"today": TYPED})
++        typed_deck = a.export("pptx", "timeline")
++    finally:
++        a.close()
++    _pair(srv)  # Compare holds two status-bearing schedules
++    msg = srv.drop("t.pptx", typed_deck, restore="timeline")
++    assert "No data date was set in the export" not in msg, msg  # V10: it WAS set
++    assert msg.endswith(f"Data date {TYPED} and marking CUI applied to both pages."), msg
++    assert srv.state("timeline")["dataDate"] == TYPED and srv.state("compare")["dataDate"] == TYPED
++
++
++# DDV1-T7 (mutants V13, V12b): a pair with EQUAL status dates, and one with none
++def test_equal_status_dates_raise_no_alert_and_swap_moves_nothing(srv: _Srv) -> None:
++    _pair_of(srv, LTF, LTF2_SAME)  # both 2025-02-07
++    assert srv.state("compare")["dataDate"] == LTF_SD
++    assert _alerts(srv) == []  # V13: only a CURRENT strictly EARLIER than the PRIOR is alerted
++    assert srv.press("/onepager-compare/swap", {}) == "Prior and current swapped."  # V12b
++    assert _alerts(srv) == []
++    other = _Srv()
++    try:
++        _pair_of(other, LTF_NONE, LTF_NONE)  # neither has one: the date does not move either
++        assert other.press("/onepager-compare/swap", {}) == "Prior and current swapped."  # V12b
++        assert _alerts(other) == []
++    finally:
++        other.close()
++
++
++# DDV1-T8 (mutant V36: the field `compare=False`) — a list differing ONLY by its status date is a
++# different list; every `==` round trip of the record's tests depends on it (DESIGN §10 Q2)
++def test_the_status_date_field_takes_part_in_a_documents_equality() -> None:
++    import dataclasses
++
++    from schedule_forensics.reports.onepager import OnePagerDoc
++
++    field = next(f for f in dataclasses.fields(OnePagerDoc) if f.name == "status_date")
++    assert field.compare is True and field.repr is False  # compared, never printed (L3)
++    doc = ls.document(sr.read_mspdi(LTF, "x"), sr.FieldMapping("", "", ()), source="x", digest="d")
++    assert dataclasses.replace(doc, status_date=None) != doc
++    assert dataclasses.replace(doc, status_date=CLOCK) != doc
++    assert dataclasses.replace(doc, status_date=doc.status_date) == doc
++
++
++# DD-V1 mutant V3: `page_doc` reads the page as `lodestar_actions.page_of` reads it (the API name,
++# or the v1 path with or without its slash) — no real door passes a path, so the unit pins it
++@pytest.mark.parametrize(
++    "spelling", ["compare", "Compare ", "onepager-compare", "/onepager-compare"]
++)
++def test_page_doc_reads_every_spelling_of_the_compare_page(spelling: str) -> None:
++    from types import SimpleNamespace
++
++    from schedule_forensics.web.lodestar_actions import page_of
++    from schedule_forensics.web.onepager_common import page_doc
++
++    st = SimpleNamespace(onepager="TIMELINE", onepager_current="CURRENT")
++    assert page_of(spelling) == "compare"  # the oracle: the actions' own reading
++    assert page_doc(st, spelling) == "CURRENT"
++    for tl in ("timeline", "onepager", "/onepager", "", None):
++        assert page_doc(st, tl or "") == "TIMELINE"
++
++
++# ── T8 (DESIGN-DD-v3 §6, R-180 Q10): an AST census of src/ — a status date is SET in exactly two
++#    places, and POLARIS² (web/app.py) reaches none of DD's seam (A3: its lists never carry one) ──
++SRC = Path(__file__).resolve().parents[2] / "src" / "schedule_forensics"
++STATUS_SETTERS = {
++    ("web/lodestar_schedule.py", "document"),
++    ("reports/session_payload.py", "schedule_from_record"),
++}
++DD_SEAM = {
++    "page_doc",
++    "page_status_date",
++    "status_unrecorded",
++    "data_date",
++    "data_date_basis",
++    "basis_words",
++    "DATA_DATE_CHOSEN",
++    "DATA_DATE_STATUS",
++    "DATA_DATE_CLOCK",
++    "DATA_DATE_UNRECORDED",
++}
++
++
++def _status_date_setters() -> set[tuple[str, str]]:
++    """Every (module, enclosing function) whose ``OnePagerDoc(...)`` / ``replace(...)`` call
++    names ``status_date=`` — or builds an ``OnePagerDoc`` with enough positional arguments to
++    reach the field (it is the LAST one)."""
++    import ast
++    import dataclasses
++
++    from schedule_forensics.reports.onepager import OnePagerDoc
++
++    reach = [f.name for f in dataclasses.fields(OnePagerDoc)].index("status_date")
++    found: set[tuple[str, str]] = set()
++    for path in sorted(SRC.rglob("*.py")):
++        rel = path.relative_to(SRC).as_posix()
++        tree = ast.parse(path.read_text(encoding="utf-8"))
++        owner: dict[ast.AST, str] = {}
++        for fn in ast.walk(tree):  # outermost first: a nested helper counts as its owner
++            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
++                for inner in ast.walk(fn):
++                    if inner is not fn:
++                        owner.setdefault(inner, fn.name)
++        for node in ast.walk(tree):
++            if not isinstance(node, ast.Call):
++                continue
++            f = node.func
++            name = (
++                f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
++            )
++            if name not in ("OnePagerDoc", "replace"):
++                continue
++            named = any(k.arg == "status_date" for k in node.keywords)
++            positional = name == "OnePagerDoc" and len(node.args) > reach
++            if named or positional:
++                found.add((rel, owner.get(node, "<module>")))
++    return found
++
++
++def test_a_status_date_is_set_only_by_the_schedule_door_and_the_record_reader() -> None:
++    assert _status_date_setters() == STATUS_SETTERS
++
++
++def test_polaris_reaches_none_of_the_data_date_seam() -> None:
++    import ast
++
++    tree = ast.parse((SRC / "web" / "app.py").read_text(encoding="utf-8"))
++    imported: set[str] = set()
++    modules: set[str] = set()
++    for node in ast.walk(tree):
++        if isinstance(node, ast.ImportFrom) and node.module:
++            modules.add(node.module)
++            imported |= {a.name for a in node.names}
++        elif isinstance(node, ast.Import):
++            modules |= {a.name for a in node.names}
++    assert not imported & DD_SEAM, imported & DD_SEAM
++    assert "schedule_forensics.web.lodestar_schedule" not in modules
++    assert "lodestar_schedule" not in imported
++    # the census reads real imports: POLARIS² does reach the shared One-Pager modules
++    assert "schedule_forensics.web.onepager" in modules and "onepager_actions" in imported
+diff --git a/tests/reports/test_onepager_deck_exports.py b/tests/reports/test_onepager_deck_exports.py
+index 080e226f..641a99f8 100644
+--- a/tests/reports/test_onepager_deck_exports.py
++++ b/tests/reports/test_onepager_deck_exports.py
+@@ -15,6 +15,7 @@ from __future__ import annotations
+ import datetime as dt
+ import gzip
+ import hashlib
++import html
+ import io
+ import json
+ import posixpath
+@@ -48,8 +49,10 @@ from schedule_forensics.reports.pptx import (
+     render_onepager_compare_pptx,
+     render_onepager_pptx,
+ )
++from schedule_forensics.reports.session_payload import SETTINGS_SHEET
+ from schedule_forensics.reports.tableset import Table, TableSet
+ from schedule_forensics.reports.xlsx import render_xlsx
++from schedule_forensics.reports.xlsx_read import read_xlsx_numbered
+ from schedule_forensics.web import lodestar_schedule as ls
+ from schedule_forensics.web import onepager as page_timeline
+ from schedule_forensics.web import onepager_actions as act
+@@ -385,6 +388,82 @@ def _part_put_back(st: Any, uid: str, part: float) -> Any:
+     return back
+ 
+ 
++#: DD (lead rulings R-84 (3), R-88 L1 / L2 / L9; DESIGN-DD-v3 §6): the F3 cases whose schedule
++#: carries a status date — both flags of the committed Large Test File (``<StatusDate>2025-02-07``).
++#: Nothing is typed in them, so their export gains EXACTLY the record's ``status_date`` of the drawn
++#: slot and the Title's ``status`` (pptx), the record's key (pdf), the settings row (xlsx) — and is
++#: otherwise the old bytes: the case enters the old digest as the export of the same session with
++#: the status date taken away, which must be the old bytes (as C' puts a done part back).
++#: RE-PINNED BY NAME (DD-v3 §8 P1, ruled R-180 Q4): NO constant changed — F3_DIGESTS and
++#: F3_MOVED_NOW stand byte for byte; the old loop ran ``assert data == _old_export(...)`` and went
++#: on to the C' put-back with ``data`` as exported (it still does, on the status-free session).
++F3_STATUS = {"large-test-file-Plng Pkg": "2025-02-07", "large-test-file-Honeycutt": "2025-02-07"}
++
++
++def _status_taken_away(st: Any) -> Any:
++    """``st``'s Timeline session with its document's status date set to None: nothing else."""
++    from dataclasses import replace
++
++    back = SessionState()
++    back.onepager = replace(st.onepager, status_date=None)
++    return back
++
++
++def _streams(pdf: bytes) -> list[bytes]:
++    out = []
++    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S):
++        try:
++            out.append(zlib.decompress(m.group(1)))
++        except zlib.error:
++            out.append(m.group(1))
++    return out
++
++
++def _dd_delta(new: bytes, old: bytes, kind: str) -> dict[str, Any]:
++    """What ``new`` adds to ``old``, decoded — every other byte equal (else the assert names it)."""
++    if kind == "xlsx":
++        a = read_xlsx_numbered(new, max_columns=act.RESTORE_COLUMNS)
++        b = read_xlsx_numbered(old, max_columns=act.RESTORE_COLUMNS)
++        assert list(a) == list(b)
++        diff = [n for n in a if a[n] != b[n]]
++        assert diff == [SETTINGS_SHEET], diff
++        ca = [cells for _n, cells in a[SETTINGS_SHEET]]
++        cb = [cells for _n, cells in b[SETTINGS_SHEET]]
++        extra = [c for c in ca if c not in cb]
++        assert [c for c in ca if c not in extra] == cb  # the rest in order, cell for cell
++        return {"settings rows": [list(c) for c in extra]}
++    if kind == "pdf":
++        sa, sb = _streams(new), _streams(old)
++        only_a = [x for x in sa if x not in sb]
++        only_b = [x for x in sb if x not in sa]
++        assert len(only_a) == len(only_b) == 1 and len(sa) == len(sb), (len(only_a), len(only_b))
++        ra, rb = json.loads(only_a[0])["lodestar"], json.loads(only_b[0])["lodestar"]
++        added = {k: v.pop("status_date") for k, v in ra["lists"].items() if "status_date" in v}
++        assert ra == rb
++        return {"record": added}
++    za, zb = zipfile.ZipFile(io.BytesIO(new)), zipfile.ZipFile(io.BytesIO(old))
++    assert za.namelist() == zb.namelist()
++    diff = [n for n in za.namelist() if za.read(n) != zb.read(n)]
++    out: dict[str, Any] = {}
++    for n in diff:
++        ta, tb = za.read(n).decode(), zb.read(n).decode()
++        if n.startswith("customXml/item"):
++            ja = json.loads(re.search(r"\{.*\}", html.unescape(ta), re.S).group(0))["lodestar"]
++            jb = json.loads(re.search(r"\{.*\}", html.unescape(tb), re.S).group(0))["lodestar"]
++            out["record"] = {
++                k: v.pop("status_date") for k, v in ja["lists"].items() if "status_date" in v
++            }
++            assert ja == jb, n
++        else:
++            assert n == "ppt/slides/slide1.xml", n
++            pat = r'descr="LODESTAR slide: ([^"]*)"'
++            da = json.loads(html.unescape(re.findall(pat, ta)[0]))
++            db = json.loads(html.unescape(re.findall(pat, tb)[0]))
++            out["title"] = da.pop("status")
++            assert da == db and re.sub(pat, "", ta) == re.sub(pat, "", tb), n
++    return out
++
++
+ @pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])
+ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
+     """F3 (the 2.4 compatibility promise): wherever the deck is ONE page, every export is the
+@@ -400,6 +479,17 @@ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
+             continue
+         data = _export(st, page, kind, today)
+         assert data == _old_export(st, page, kind, today), ident
++        if ident in F3_STATUS:  # DD: exactly the drawn status date added, else the old bytes
++            plain = _status_taken_away(st)
++            old_bytes = _export(plain, page, kind, today)
++            sd = F3_STATUS[ident]
++            want = {
++                "pptx": {"record": {"list": sd}, "title": {"list": sd}},
++                "pdf": {"record": {"list": sd}},
++                "xlsx": {"settings rows": [["list status date", sd]]},
++            }[kind]
++            assert _dd_delta(data, old_bytes, kind) == want, ident
++            st, data = plain, old_bytes
+         if st.onepager is not None and st.onepager.schedule is not None:
+             tasks = {str(t.uid): t for t in st.onepager.schedule.tasks}
+             unshaded = [it.uid for it in st.onepager.items if ls.unshaded_why(tasks[it.uid])]
+@@ -410,6 +500,7 @@ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
+             assert hashlib.sha256(data).hexdigest() != moved[ident], ident
+         digest.update(ident.encode() + b"\0" + hashlib.sha256(data).digest())
+     assert moved == {ident: F3_MOVED_NOW[kind] for ident in F3_MOVED}, moved
++    assert {i for i, _k in seen} >= set(F3_STATUS), seen
+     print("F3 K per case:", seen)
+     print("F3", kind, "digest", digest.hexdigest())
+     # ... and the SAME bytes HEAD's own writer wrote (independent of this tree's package writer,
+diff --git a/tests/reports/test_onepager_schedule_model.py b/tests/reports/test_onepager_schedule_model.py
+index a6dd35d7..d476ccea 100644
+--- a/tests/reports/test_onepager_schedule_model.py
++++ b/tests/reports/test_onepager_schedule_model.py
+@@ -78,6 +78,9 @@ NEW_DOC: dict[str, Any] = {
+     "slack": None,
+     "schedule": None,
+     "schedule_digest": "",
++    # DD (R-84 (3), R-88 L3): the schedule's status date — LAST, None on every Excel list, no repr.
++    # RE-PINNED BY NAME (DD-v3 §8 P3, ruled R-180 Q5): the old dict ended at "schedule_digest"
++    "status_date": None,
+ }
+ 
+ #: Excel lists as LODESTAR has always read them: the current layout with a status column, a
+diff --git a/tests/reports/test_pptx_libreoffice_interop.py b/tests/reports/test_pptx_libreoffice_interop.py
+index 605219b6..f5ddab56 100644
+--- a/tests/reports/test_pptx_libreoffice_interop.py
++++ b/tests/reports/test_pptx_libreoffice_interop.py
+@@ -602,8 +602,11 @@ def _slide_of(st: LodestarState) -> dict[str, object]:
+ 
+     A list derived from a schedule (LODESTAR 2.5) holds two fields no record carries — the
+     schedule itself and its digest, ``None`` and ``""`` after any restore (CONTRACT G24, G36) — and
+-    they are blanked here, on every such document; nothing else is."""
++    they are blanked here, on every such document — and its status date (DD, lead ruling R-88 L1)
++    exactly where the record is ruled NOT to carry it: on the PRIOR, and on every document of a
++    session that TYPED its data date; nothing else is."""
+     out: dict[str, object] = {}
++    typed = st.onepager_today is not None
+     for f in dataclasses.fields(LodestarState):
+         if f.name in _NOT_THE_SLIDE:
+             continue
+@@ -611,7 +614,11 @@ def _slide_of(st: LodestarState) -> dict[str, object]:
+         if isinstance(value, tuple):
+             value = tuple(dataclasses.astuple(v) if isinstance(v, Link) else v for v in value)
+         if isinstance(value, OnePagerDoc):
+-            value = dataclasses.replace(value, schedule=None, schedule_digest="")
++            # RE-PINNED BY NAME (DD-v3 §8 P4, ruled R-180 Q5b); the old line was:
++            #     value = dataclasses.replace(value, schedule=None, schedule_digest="")
++            unrecorded = typed or f.name == "onepager_prior"
++            gone: dict[str, object] = {"status_date": None} if unrecorded else {}
++            value = dataclasses.replace(value, schedule=None, schedule_digest="", **gone)
+         out[f.name] = value
+     return out
+ 
+@@ -863,7 +870,14 @@ def test_mutation_a_schedule_slide_restored_without_its_driving_slack_state_is_c
+     for slot in ("onepager_prior", "onepager_current"):
+         live, again = getattr(st, slot), getattr(back, slot)
+         assert live != again  # the digest: a record never carries it
+-        assert dataclasses.replace(live, schedule=None, schedule_digest="") == again
++        # DD (R-88 L1): this session TYPES its data date, so no status date is recorded either.
++        # RE-PINNED BY NAME (DD-v3 §8 P4, ruled R-180 Q5b); the old line was:
++        #     assert dataclasses.replace(live, schedule=None, schedule_digest="") == again
++        assert st.onepager_today is not None and live.status_date is not None
++        assert again.status_date is None
++        assert (
++            dataclasses.replace(live, schedule=None, schedule_digest="", status_date=None) == again
++        )
+     doc = back.onepager_current
+     assert doc is not None
+     back.onepager_current = dataclasses.replace(doc, left_out=doc.left_out[1:])
+diff --git a/tests/reports/test_session_payload_schedule.py b/tests/reports/test_session_payload_schedule.py
+index 7704618a..6d008803 100644
+--- a/tests/reports/test_session_payload_schedule.py
++++ b/tests/reports/test_session_payload_schedule.py
+@@ -310,10 +310,15 @@ def _record_of(data: bytes, kind: str) -> Any:
+     return {name: sheets[name] for name in names[names.index(sp.SETTINGS_SHEET) :]}
+ 
+ 
+-def _as_restored(doc: OnePagerDoc | None) -> OnePagerDoc | None:
++def _as_restored(doc: OnePagerDoc | None, *, typed: bool = False) -> OnePagerDoc | None:
+     """A live document as a restore must give it back: the schedule it held (``None``) and its
+-    digest (``""``) are the two fields a record does not carry (G24)."""
+-    return None if doc is None else dataclasses.replace(doc, schedule=None, schedule_digest="")
++    digest (``""``) are the two fields a record does not carry (G24) — and, when the session
++    TYPED its data date (``typed``), its status date (DD, lead ruling R-88 L1: the record carries
++    only the date the slide draws, and a slide under a typed date draws the typed one)."""
++    if doc is None:
++        return None
++    gone: dict[str, Any] = {"status_date": None} if typed else {}
++    return dataclasses.replace(doc, schedule=None, schedule_digest="", **gone)
+ 
+ 
+ def _json(st: Session, page: str) -> dict[str, Any]:
+@@ -1462,7 +1467,15 @@ def test_a_values_row_is_eleven_cells_where_its_last_extra_is_blank() -> None:
+     assert all(row[11] == "1.0" for row in values if len(row) == 12)
+     back, got = _restore(first, "xlsx")
+     assert not isinstance(got, str), got
+-    assert back.onepager == _as_restored(live)
++    # DD (R-88 L1): TP1's StatusDate is 2026-03-31, but this session TYPES its data date (TODAY),
++    # so the record carries no status date and the restored document holds none — said here, not
++    # silently dropped by the helper (the nothing-typed round trip of the same file is
++    # tests/lodestar/test_lodestar_status_date.py's). RE-PINNED BY NAME (DD-v3 §8 P2, ruled R-180
++    # Q2: re-pin, not compare=False); the old line was:
++    #     assert back.onepager == _as_restored(live)
++    assert live.status_date == dt.date(2026, 3, 31) and st.onepager_today is not None
++    assert "status_date" not in sp.payload_from_sheets(sheets)[sp.ROOT]["lists"]["list"]
++    assert back.onepager == _as_restored(live, typed=True)
+     assert _export(back, "timeline", "xlsx") == first
+ 
+ 
+@@ -1495,7 +1508,12 @@ def test_a_numbered_settings_series_of_ten_or_more_is_read_in_number_order(case:
+     back, got = _restore(_export(st, "timeline", "xlsx"), "xlsx")
+     assert not isinstance(got, str), got
+     assert back.onepager is not None and back.onepager.left_out == live.left_out
+-    assert back.onepager == _as_restored(live)
++    # DD (R-88 L1): the session TYPES its data date, so no status date is recorded or restored
++    # (Hard_File_updated's own is 2026-08-11; the hand-built twelve carry none). RE-PINNED BY NAME
++    # (DD-v3 §8 P2, ruled R-180 Q2); the old line was:
++    #     assert back.onepager == _as_restored(live)
++    assert back.onepager == _as_restored(live, typed=True)
++    assert back.onepager.status_date is None
+ 
+ 
+ @pytest.mark.parametrize("door", ["json", "xlsx"])

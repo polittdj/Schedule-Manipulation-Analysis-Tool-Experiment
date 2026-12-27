@@ -94,11 +94,12 @@ from schedule_forensics.engine.trend import (
 from schedule_forensics.model.saved_view import SavedFilter, SavedGroup
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.reports.onepager import OnePagerDoc
+from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem
 from schedule_forensics.reports.onepager_links import Link
 
 if TYPE_CHECKING:
     from schedule_forensics.reports.onepager_risks import RiskDoc
+    from schedule_forensics.reports.onepager_tiers import RefusedChoice, Timescale
 
 
 @dataclass(frozen=True)
@@ -806,6 +807,26 @@ class SessionState:
     #: The One-Pager risk register (ADR-0544) — loaded only by LODESTAR; Polaris²'s pages never
     #: set it, and the shared layout code reads it as ``None`` here.
     onepager_risks: RiskDoc | None = None
+    #: The swimlane colours chosen in LODESTAR (2.8, item 11) — Polaris²'s pages never set them;
+    #: a restored LODESTAR export may carry them (``reports.session_payload``, format 6).
+    onepager_lane_colours: tuple[tuple[str, int], ...] = ()
+    #: The swimlane backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1) —
+    #: LODESTAR's only; Polaris²'s pages never set them, so its slides are what they were.
+    onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
+    onepager_compare_push: bool = False
+    #: Items added by hand (LODESTAR 2.8, item 8) — LODESTAR's Timeline only; Polaris²'s pages
+    #: never set them, so its slides draw none, and the mark's switch stays on.
+    onepager_manual: tuple[OnePagerItem, ...] = ()
+    onepager_manual_mark: bool = True
+    #: Each slide's chosen timeline rows (LODESTAR 2.10) — LODESTAR's only; Polaris²'s pages never
+    #: set them, so its slides keep years over months.
+    onepager_timescale: Timescale | None = None
+    onepager_compare_timescale: Timescale | None = None
+    #: Whether each slide shows its schedule's % complete (LODESTAR 2.10): the same; Polaris²'s
+    #: pages take Excel lists, which have none.
+    onepager_percent: bool = True
+    onepager_compare_percent: bool = True
+    onepager_timescale_refused: RefusedChoice | None = None
     # JCL joint cost-&-schedule confidence settings (ADR-0269). Blank targets (None) mean
     # "use the run's deterministic finish / EAC"; td_share is the time-dependent cost share
     # τ; the 1/1/1 multipliers mean cost-estimating uncertainty is OFF (duration-driven

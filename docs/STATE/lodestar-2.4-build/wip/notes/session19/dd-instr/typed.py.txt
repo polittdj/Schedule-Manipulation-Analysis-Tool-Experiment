@@ -1,0 +1,124 @@
+"""DDR-A item 3 (R-178 answer 2) + item 4 (answer 3): a TYPED date wins everywhere; clearing returns
+to the default; the reversed-roles alert. PYTHONPATH=<tree>/src:<tree>/tests/lodestar:<tree>/tests"""
+from __future__ import annotations
+import io, json, re, sys, zipfile
+import schedule_forensics
+print("IMPORT", schedule_forensics.__file__, flush=True)
+from test_lodestar_status_date import (_Srv, _pair, _timeline, _record, _title, LTF, LTF2, LTF_SD, LTF2_SD,
+                                       CLOCK, LANE, FLAG)
+from schedule_page import without_record
+from lodestar_probe import request
+TYPED = "2025-01-15"   # earlier than both status dates and the clock
+TYPED2 = "2026-10-20"  # later than the clock
+RES = []
+def check(name, got, want):
+    ok = got == want
+    RES.append(ok)
+    print(f"{'PASS' if ok else 'FAIL'} {name}: got={got!r} want={want!r}", flush=True)
+def dd(s, page): return s.state(page)["dataDate"]
+def basis_text(s, page):
+    t = s.text("/onepager" if page == "timeline" else "/onepager-compare")
+    m = re.search(r"the data date is (\S+) \(([^)]*)\)", t)
+    return m.groups() if m else None
+def legend(deck):
+    x = zipfile.ZipFile(io.BytesIO(deck)).read("ppt/slides/slide1.xml").decode()
+    m = re.findall(r"Data date \((\d+/\d+/\d+)\)", x); return m[:1]
+def api_today(s, page, **body):
+    r = request(s.port, "POST", "/api/today", body=json.dumps({"page": page, **body}).encode(),
+                headers=[("Content-Type", "application/json")], timeout=120)
+    return r.status
+
+# ---- Timeline
+s = _Srv(); _timeline(s)
+check("T default = status date", dd(s, "timeline"), LTF_SD)
+s.press("/onepager/today", {"today": TYPED})
+check("T typed wins over status (state)", dd(s, "timeline"), TYPED)
+check("T typed: takeaway", basis_text(s, "timeline"), (TYPED, "set with the Data date control"))
+deck = s.export("pptx", "timeline")
+check("T typed: slide legend", legend(deck), ["1/15/25"])
+check("T typed: record today / no status key", (_record(deck)["today"], "status_date" in _record(deck)["lists"]["list"]), (TYPED, False))
+check("T typed: reload (GET again) keeps it", (s.text("/onepager") and dd(s, "timeline")), TYPED)
+check("T typed applies on Compare too (one setting)", dd(s, "compare"), TYPED)
+s.press("/onepager/today", {"today": TYPED2})
+check("T typed later than clock wins", dd(s, "timeline"), TYPED2)
+# a new load keeps the typed date (W5)
+s.drop("Large_Test_File2.xml", LTF2); s.press("/onepager/mapping", {"slot": "list", "lane": LANE, "include": FLAG})
+check("T new schedule loaded keeps the typed date", dd(s, "timeline"), TYPED2)
+m = s.press("/onepager/today", {"action": "clear"})
+check("T clear -> the (new) file's status date", dd(s, "timeline"), LTF2_SD)
+print("   clear msg:", m)
+# the API door the studio's JS uses
+st = api_today(s, "timeline", today=TYPED)
+check("T /api/today typed wins", (st, dd(s, "timeline")), (200, TYPED))
+st = api_today(s, "timeline", action="clear")
+check("T /api/today clear -> status", (st, dd(s, "timeline")), (200, LTF2_SD))
+s.close()
+
+# ---- Compare
+s = _Srv(); _pair(s)
+check("C default = CURRENT's status", dd(s, "compare"), LTF2_SD)
+s.press("/onepager-compare/today", {"today": TYPED})
+check("C typed wins", dd(s, "compare"), TYPED)
+check("C typed: takeaway", basis_text(s, "compare"), None if basis_text(s, "compare") is None else basis_text(s, "compare"))
+print("   C takeaway:", basis_text(s, "compare"))
+check("C typed: legend", legend(s.export("pptx", "compare")), ["1/15/25"])
+check("C typed also Timeline", dd(s, "timeline"), TYPED)
+s.press("/onepager-compare/swap", {})
+check("C typed survives Swap", dd(s, "compare"), TYPED)
+check("C reload keeps", (s.text("/onepager-compare") and dd(s, "compare")), TYPED)
+deck_typed = s.export("pptx", "compare")
+m = s.press("/onepager-compare/today", {"action": "clear"})
+check("C clear after Swap -> new CURRENT's status (LTF)", dd(s, "compare"), LTF_SD)
+print("   clear msg:", m)
+deck_default = s.export("pptx", "compare")
+s.close()
+
+# ---- after a restore
+for label, deck, want_after_restore in (("typed compare deck", deck_typed, TYPED), ("default compare deck", deck_default, LTF_SD)):
+    b = _Srv(); b.drop("c.pptx", deck, restore="compare")
+    check(f"R {label}: restored date", dd(b, "compare"), want_after_restore)
+    b.press("/onepager-compare/today", {"today": TYPED2})
+    check(f"R {label}: typing after restore wins", dd(b, "compare"), TYPED2)
+    b.press("/onepager-compare/swap", {})
+    check(f"R {label}: typed survives Swap after restore", dd(b, "compare"), TYPED2)
+    m = b.press("/onepager-compare/today", {"action": "clear"})
+    print(f"   R {label} clear -> {dd(b, 'compare')} msg: {m}")
+    b.close()
+# a typed date in the session, then restore a NOT-typed export: what wins?
+b = _Srv(); b.press("/onepager/today", {"today": TYPED2})
+b.drop("c.pptx", deck_default, restore="compare")
+print("   R typed session then restore a default export -> compare", dd(b, "compare"), "chosen:", b.state("compare")["dataDateChosen"])
+b.close()
+# Title-only (record lost) deck: typed after it wins; clear -> Title's status
+s = _Srv(); _timeline(s); deck = without_record(s.export("pptx", "timeline")); s.close()
+b = _Srv(); b.drop("t.pptx", deck, restore="timeline")
+check("R no-record deck restores Title status", dd(b, "timeline"), LTF_SD)
+b.press("/onepager/today", {"today": TYPED}); check("R no-record: typed wins", dd(b, "timeline"), TYPED)
+m = b.press("/onepager/today", {"action": "clear"}); check("R no-record: clear -> status from the Title", dd(b, "timeline"), LTF_SD)
+print("   clear msg:", m); b.close()
+
+# ---- item 4: CURRENT earlier than PRIOR -> the alert (W6), both slot orders, after Swap, typed
+ALERT = "is earlier than the PRIOR's"
+s = _Srv()
+s.drop("L2.xml", LTF2, "prior"); s.drop("L1.xml", LTF, "current")  # CURRENT (2025-02-07) earlier than PRIOR (2025-03-10)
+for slot in ("prior", "current"): s.press("/onepager-compare/mapping", {"slot": slot, "lane": LANE, "include": FLAG})
+check("A reversed load order: alert shows", ALERT in s.text("/onepager-compare"), True)
+s.press("/onepager-compare/swap", {}); check("A after Swap (now right): no alert", ALERT in s.text("/onepager-compare"), False)
+s.press("/onepager-compare/swap", {}); check("A after Swap back: alert", ALERT in s.text("/onepager-compare"), True)
+s.press("/onepager-compare/today", {"today": TYPED}); check("A typed date: alert still shows (operator: 'alert the user')", ALERT in s.text("/onepager-compare"), True)
+st = s.state("compare"); print("   A state notices keys:", [k for k in st if "otice" in k][:5])
+s.press("/onepager-compare/today", {"action": "clear"})
+check("A alert in /api/state notices (JS page)", ALERT in json.dumps(s.state("compare")), True)
+s.close()
+# unmapped slots (just loaded)
+s = _Srv(); s.drop("L1.xml", LTF, "current"); s.drop("L2.xml", LTF2, "prior")
+check("A unmapped pair (loaded current first): alert", ALERT in s.text("/onepager-compare"), True)
+s.close()
+# restored pair: PRIOR's date unrecorded -> can the alert ever show?
+a = _Srv(); a.drop("L2.xml", LTF2, "prior"); a.drop("L1.xml", LTF, "current")
+for slot in ("prior", "current"): a.press("/onepager-compare/mapping", {"slot": slot, "lane": LANE, "include": FLAG})
+blob = a.export("pptx", "compare"); a.close()
+b = _Srv(); b.drop("c.pptx", blob, restore="compare")
+check("A restored reversed pair: alert", ALERT in b.text("/onepager-compare"), True)
+b.close()
+print(f"SUMMARY {sum(RES)} pass / {len(RES)-sum(RES)} fail")

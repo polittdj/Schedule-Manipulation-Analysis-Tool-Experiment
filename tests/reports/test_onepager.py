@@ -523,7 +523,8 @@ def test_presets_dashes_and_colours_match_the_one_pager_language(
     lane_fill = (
         by_name[f"Lane: {lay.lanes[0].name}"].find(f".//{_A}solidFill/{_A}srgbClr").get("val")
     )
-    assert lane_fill == pp.tint(pp.LANE_PALETTE[0], 0.07)
+    # was 0.07 until LODESTAR 2.8 (the operator's report of 2026-12-21: the band was too faint)
+    assert lane_fill == pp.tint(pp.LANE_PALETTE[0], 0.16)
 
 
 def test_operator_text_is_escaped_in_the_slide_xml(monkeypatch: pytest.MonkeyPatch) -> None:

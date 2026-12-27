@@ -99,11 +99,21 @@ def _more(box: oc.SummaryBox) -> int:
     return int(m.group(1)) if m else 0
 
 
-def _shown(box: oc.SummaryBox, rows: list[oc.CompareRow]) -> list[str]:
-    """The swimlane's change lines the box shows — a prefix of their order, each one whole."""
+def _named(box: oc.SummaryBox, rows: list[oc.CompareRow]) -> list[str]:
+    """The change line the box shows AS its worst slip (``worst slip: <line>``) — ``[]`` or one.
+    LODESTAR 2.6: that line shows its entry, and the task is not listed again."""
     text = " ".join(box.lines)
-    shown = [line for line in oc.summary_lines(rows) if line in text]
-    assert shown == oc.summary_lines(rows)[: len(shown)], "the lines shown are not a prefix"
+    return [line for line in oc.summary_lines(rows) if f"worst slip: {line}" in text]
+
+
+def _shown(box: oc.SummaryBox, rows: list[oc.CompareRow]) -> list[str]:
+    """The swimlane's OTHER change lines the box shows — a prefix of their order, each one whole
+    (the worst slip's line, :func:`_named`, is the head's and is not among them)."""
+    text = " ".join(box.lines)
+    named = _named(box, rows)
+    entries = [line for line in oc.summary_lines(rows) if line not in named]
+    shown = [line for line in entries if line in text]
+    assert shown == entries[: len(shown)], "the lines shown are not a prefix"
     return shown
 
 
@@ -119,22 +129,28 @@ def _left_off_is_the_worst(pair: oc.CompareDoc, lay: oc.CompareLayout) -> None:
 
 def _states_the_swimlane(pair: oc.CompareDoc, lay: oc.CompareLayout) -> None:
     """The box states the SWIMLANE's counts and its worst slip — the comparison's, not the rows
-    the slide had room for — and names the worst slip in a line of its own."""
+    the slide had room for — and names the worst slip ONCE, as its own change line.
+
+    LODESTAR 2.6 (the operator's request of 2026-12-18): the worst slip was named in the head
+    (``worst slip: X (+403 cal d)``) AND again in a line of its own (``X: finish +403 cal d``);
+    the head now carries that line (``worst slip: X: finish +403 cal d``) and the last assertion
+    is INVERTED — the task is named exactly once."""
     for summary in pair.lanes:
         box = _box(lay, summary.lane)
         text = " ".join(box.lines)
         assert _count(box, "slipped") == summary.slipped == 75, text[:80]
-        assert f"worst slip: {WORST[summary.lane]} (+403 cal d)" in text, text[:120]
-        assert f"{WORST[summary.lane]}: finish +403 cal d" in text, "no line names the worst slip"
+        assert f"worst slip: {WORST[summary.lane]}: finish +403 cal d" in text, text[:120]
+        assert text.count(WORST[summary.lane]) == 1, "the worst slip is named more than once"
 
 
 def _more_agrees_with_the_log(pair: oc.CompareDoc, lay: oc.CompareLayout) -> None:
-    """``+N more in the change log`` = the swimlane's change-log entries minus the lines shown."""
+    """``+N more in the change log`` = the swimlane's change-log entries minus the entries shown
+    (the worst slip's line shows its entry: LODESTAR 2.6)."""
     for lane in LANES:
         box, rows = _box(lay, lane), _lane_rows(pair, lane)
-        shown, more = _shown(box, rows), _more(box)
+        shown, more, named = _shown(box, rows), _more(box), len(_named(box, rows))
         assert 0 < len(shown) < 75 and more > 0, (len(shown), more)
-        assert more + len(shown) == _logged(pair, lane) == 75, (more, len(shown))
+        assert more + len(shown) + named == _logged(pair, lane) == 75, (more, len(shown), named)
 
 
 # ── rows left off at capacity ─────────────────────────────────────────────────────────────────
@@ -307,6 +323,7 @@ def _window_more_agrees(full: oc.CompareDoc, view: oc.CompareDoc, lay: oc.Compar
     box = _box(lay, "Payload")
     shown = _shown(box, _lane_rows(view, "Payload"))
     assert shown == ["Sensor fit: finish +19 cal d"]
+    assert not _named(box, _lane_rows(view, "Payload"))  # one changed task: no worst slip
     assert _logged(full, "Payload") == 3 and _logged(view, "Payload") == 1
     assert _more(box) + len(shown) == _logged(full, "Payload"), f"+{_more(box)} more"
     assert box.lines[-1] == "+2 more in the change log"
@@ -319,7 +336,10 @@ def test_under_a_date_window_plus_n_more_counts_the_whole_change_log() -> None:
     # the COUNTS stay the window's (ADR-0527: the slide, the tables and the takeaway are scoped)
     box = _box(lay, "Payload")
     assert box.lines[0].startswith("slipped 1 · unchanged 1")
-    assert "worst slip: Sensor fit (+19 cal d)" in " ".join(box.lines)
+    # LODESTAR 2.6: the box holds ONE changed task — no "worst slip" (was "worst slip: Sensor fit
+    # (+19 cal d)" beside the task's own line); the task is named once
+    assert "worst slip" not in " ".join(box.lines)
+    assert " ".join(box.lines).count("Sensor fit") == 1
     assert faults(lay) == []
     # a caller that hands over no whole comparison is taken to have given it: no pointer
     alone = oc.build_compare_layout(view, TODAY, "T", window=WIN)

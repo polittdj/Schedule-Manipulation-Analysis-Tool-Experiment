@@ -1,0 +1,23 @@
+# Pj-v2-r1 notes (independent second verify after Pj-fix-v2-r1) start Tue Dec  8 12:24:04 UTC 2026
+- wt/Pj HEAD printed = H5; sha_start in scratch/Pj-v2-r1/out/sha_start.txt
+- 12:27Z read: COMMON-R4, rulings A178/A177/A176, brief, addendum, ATK/ATK2(+AMENDMENTS)/CRITIC/CRITIC2, Ps-RETURN, STAGE-E-G5, Pj-RETURN, v1/v1-r3/v2 RETURNs, fix-v1-r1/fix-v2-r1 RETURNs, v1-r2 DEFECTS. src diff read whole.
+- my sessions: probes/mysess.py + build_sessions.py; out/sessions.out: TA K4 (cont x2, links [1,0,0,1] + 1 across), CA K3 (cont, links [1,1,0] + across), TM K2 marks, TM1 K1 marks, CM K2 marks, T1 K1, C1 K1, TU K2 UNCLASSIFIED
+- NEXT: probes/a1.py screen walk
+- 12:28Z A1 (out/a1.out): 441 ok, 1 bad = my probe's contrast on a hovered translucent jarvis button (rgba bg read as opaque); pager-jarvis.png LOOKED: legible ‹ Slide 2 of 3 ›. Probe artefact, not a defect.
+- 12:29Z A2 (out/a2.out): 370 ok 0 bad (first run's reds were MY probe: emulate_media('screen') before page.pdf forces screen CSS; 'null' is right). Letter+A4 sheets==K landscape, strips==_cui_marking x2 (UNCLASSIFIED TU too), source==oracle, pdftotext LOCAL ONLY marking x2/source/slide k of K/no sentinel; /help / portrait; screen keeps slide K.
+- 12:34Z A3 (out/a3.out): K=1 SCREEN DOM H5-scripts vs build EQUAL (html, element count, 17-prop computed style of every element) on T1, C1, TM1, empty-t, empty-c, window-none (after a warm GET; sysmon meter values blanked). K4: only note removed + pager (5 lines). FULL SCREEN K=1 at 1920x1080: H5 .cf-scroll 2077/1884 (overflows), host max-width 1400px; build 1884/1884, max-width none -> a K=1 screen difference (fix-v1-r1's rule; Pj-v2 FINDING; no ruling names it).
+- 12:34Z LOOKED fs-k1-H5.png vs fs-k1-build.png (T1 K=1, 1920x1080, full screen): H5 slide pushed right and CUT at the frame's right edge ('12/26/26' bar end gone); build: whole, inside the frame. A K=1 SCREEN difference, a cure of an H5 defect; no ruling names it -> defect per my task's rule (or a ruling).
+- 12:35Z A4 (out/a4.out): one-shot on TA K4 / CA K3: title post from slide K -> slide K (store at doc start == one integer K-1; painted keys == oracle w/ new title); reload -> 1; link added on slide 2 -> slide 2, drawn there (+1); window to K=1 -> no pager, store empty: 32 ok 0 bad. NEXT: deck test file, page-space file, gate, must-hold.
+- 12:38Z deck file whole: '57 passed in 121.63s'. page-space started (bg).
+- 12:39Z read the deck test whole (2426 lines) — docstrings checked against behaviour seen in A1-A4; no false sentence found so far. page-space running.
+- 12:41Z page-space diff read whole; _page_expects docstring TRUE (deck_oracle._page_expect reads no old_* field). No new .catch(/setInterval(/innerHTML in src diff; app.css adds tokens only. Mutant copy scratch/Pj-v2-r1/mut (cp -r src tests pyproject); MA (dead-end 'n === at' removed) installed; MB (sheets rotated by the slide shown) ready in out/links.MB.js. fs_scope.py ready (route-served scoped CSS).
+- 12:45Z page-space whole: '44 passed in 430.37s'. Running MA.
+- 12:45Z MA RED: keys x2 + full_screen x7 (out/mut_MA.out). Running MB whole deck file.
+- 12:48Z MB RED: own_forms[compare], marks_as_text[timeline-three-slides|compare-three-slides] (out/mut_MB.out). Copy restored (cmp equal). Running fs_scope.
+- 12:48Z fs_scope (out/fs_scope.out): the build's app.css with ONE selector scoped to ':has(+ .op-pager)' (page.route, no tree written): K=1 T1/C1 native+fallback == H5 (2077/1884 1400px; 2064/1880) ; K>=2 TA/CA == build (no overflow, -> pages). Fixable inside OWNS.
+- 12:49Z GATE: ruff 'All checks passed!'; format '2069 files already formatted'; mypy 'no issues found in 195 source files'; bandit exit 0; node --check x3 ok. Must-hold running.
+- 12:56Z must-hold (out/musthold1.out, musthold2.out): all green except env-only caption [3]/[40]; installer lockstep = REBUILD NEEDED (expected).
+- 12:58Z a5 (out/a5.out): no-slide pages (empty-t, empty-c, window-none) build no sheet and print whole portrait, PDF sheets == H5's (1/2/2): the comment's claim TRUE. Running deck file on H5 copy (h5tree) for the docstring's 'FOUR pass' claim.
+- 13:06Z H5 copy (import under h5tree printed): deck file '53 failed, 4 passed in 449.45s'; PASSED == pdf_reader, census x2, blob — the module docstring's FOUR claim TRUE.
+- 13:07Z a6 (out/a6.out): ENLARGE (panel overlay, fixed) TA/CA: pager inside the panel, below the overlay's fold; -> pages to slide 2 by painted keys; no error. LOOKED enlarge-TA.png. sha end == start. Writing RETURN.
+- 13:08Z DONE: RETURN notes/Pj-v2-r1-RETURN.md, FIX-NEEDED (1 PRODUCT: K=1 full screen).

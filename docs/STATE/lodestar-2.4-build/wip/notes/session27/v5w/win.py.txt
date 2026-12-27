@@ -1,0 +1,13 @@
+from weird import *
+from tags import chk
+W=[("2025-03-01","2025-05-01"),("2025-02-01","2025-02-20"),("2025-10-20","2025-11-30"),("2026-06-01","2026-12-31"),("2025-04-01","2025-04-10")]
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    st=tl(plans(("Gold","Rose")))
+    for i,(a,z) in enumerate(W):
+        assert hand.act(st,"window",start=a,end=z).label
+        run(b,st,"timeline",f"win{i}",("bright","dark"),3200,300,6)
+        with tb.served(b,st,"timeline") as (pg,L): chk(f"win{i}",pg,L[0])
+    # only finished tasks
+    st=tl([("Gold","All done",0,300,100,"full",None)]); d=kit.deck_of(st,"timeline"); print([e.label for e in d.pages[0].legend])
+    st=tl([("Gold","All done",0,300,100,"full",None),("Gold","Not begun",0,300,0,0,None)]); d=kit.deck_of(st,"timeline"); print([e.label for e in d.pages[0].legend],[ (p.progress_x,p.x1) for p in d.pages[0].items])

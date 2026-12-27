@@ -1,0 +1,50 @@
+{
+ "area": "E-07",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "second (v2); own probes under $B/scratch/E-07-v2/, none of v1's re-run",
+ "verdicts": [
+  {
+   "id": "E-07-F1",
+   "verdict": "CONFIRMED",
+   "claim_restated": "A page of another origin, in a current Chromium, makes LODESTAR answer a GET in full (the state, a studio page, an export) and takes a WAITING one-shot sentence, by opening a WebSocket: the handshake carries Origin and Upgrade but no Sec-Fetch-*, and _may_get reads only Sec-Fetch-Site.",
+   "repro": "cd $B/wt/E-07 && PYTHONPATH=$B/wt/E-07/src:$B/wt/E-07/tests python -u $B/scratch/E-07-v2/w1_wire.py   (what Chromium puts on the wire: my own raw socket)  ;  cd $B/wt/E-07 && PYTHONPATH=$B/wt/E-07/src:$B/wt/E-07/tests python -u $B/scratch/E-07-v2/w2_e2e.py   (the BUILT lodestar/LODESTAR.pyz under python3.10 -I; the list pair compare-001 of tests/reports/page_space_population.py loaded through the page's own no-script forms in real Chromium; a refused date window by the form's own POST; then a foreign page in real Chromium)  ;  cd $B/wt/E-07 && PYTHONPATH=$B/wt/E-07/src:$B/wt/E-07/tests python -u $B/scratch/E-07-v2/w3_race.py 30   (the analyst's whole real no-script flow against a looping foreign tab)  ;  w4_lna.py, w5_lna_https.py (a page from a non-loopback address; w5 needs NO_PROXY=192.0.2.2,127.0.0.1,localhost)  ;  w6_fixcheck.py (the fix, in memory only)",
+   "printed": [
+    "w1: browser 158.0.8127.88 | foreign page http://localhost:33405/img.html -> GET /probe-img HTTP/1.1 | Sec-Fetch-* sent: True | [... 'Sec-Fetch-Site: cross-site', 'Sec-Fetch-Mode: no-cors', 'Sec-Fetch-Dest: image' ...]",
+    "w1: foreign page http://localhost:33405/ws.html -> GET /probe-ws HTTP/1.1 | Sec-Fetch-* sent: False | ['Host: 127.0.0.1:39859', 'Connection: Upgrade', 'Upgrade: websocket', 'Origin: http://localhost:33405', 'Sec-WebSocket-Version: 13']   (the same from http://127.0.0.1:33405)",
+    "w2: lists loaded through the page's forms | task names on the analyst's page: 24 of 24",
+    "w2: C0 nothing foreign | refused window -> 303 /onepager-compare | analyst's next page shows the refusal: True",
+    "w2: C1 foreign <img> | foreign script saw 'done: image error' | analyst's next page shows the refusal: True",
+    "w2: C2 foreign fetch no-cors | foreign script saw 'done: fetch opaque status 0' | analyst's next page shows the refusal: True",
+    "w2: T1 foreign WebSocket /api/state | foreign script saw 'done: ws error close code 1006 clean false reason []' | analyst's next page shows the refusal: False",
+    "w2: T2 foreign WebSocket /onepager-compare | foreign script saw 'done: ws error close code 1006 clean false reason []' | analyst's next page shows the refusal: False",
+    "w2: T3 foreign WebSocket /export/pptx/onepager-compare | ... | analyst's next page shows the refusal: True   (an export is answered but renders no banner)",
+    "w2: replay of the captured handshake -> GET /api/state?page=compare HTTP/1.0 200 OK | 108983 bytes | list task names in the answer: 24 of 24 | took the sentence: True || same + Sec-Fetch-Site: cross-site -> HTTP/1.0 403 Forbidden | sentence kept: True   (also 200: /onepager-compare 127020 bytes 24 of 24; /export/xlsx 14770 bytes 24 of 24; /export/pptx 18574 bytes 24 of 24; /export/pdf 13047 bytes)",
+    "w3: control, no foreign tab: the analyst's page came back WITHOUT the refusal in 0 of 30 refused date windows | one foreign tab looping WebSockets (12 handshakes answered in 9.6 s): WITHOUT the refusal in 0 of 30 | one foreign tab, six frames each looping WebSockets: WITHOUT the refusal in 0 of 30",
+    "w4: page http://192.0.2.2:Q/ws.html -> 'WebSocket connection ... failed: ... net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS' ; img and fetch: 'blocked by CORS policy: The request client is not a secure conte...' ; no request reached 127.0.0.1",
+    "w5: permissions [] | https://192.0.2.2:Q secure context True -> img 'Permission was denied', ws ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS, reached 127.0.0.1: []  //  permissions ['local-network-access'] | img reached with ['Sec-Fetch-Dest: image', 'Sec-Fetch-Mode: no-cors', 'Sec-Fetch-Site: cross-site', ...] ; ws reached with [['Origin: https://192.0.2.2:45579']] and no Sec-Fetch-*",
+    "w6: HEAD of the tree | foreign Origin handshake: HTTP/1.0 200 OK | Origin null: 200 | own Origin handshake: 200 | no Origin, no fetch metadata (a program): 200 | cross-site navigate to a page: 200  //  patched in memory | foreign Origin handshake: HTTP/1.0 403 Forbidden | Origin null: 403 | own Origin handshake: 200 | a program: 200 | cross-site navigate to a page: 200"
+   ],
+   "three_questions": {
+    "1_real_route": "YES for the answer and for a waiting sentence: built archive, python3.10 -I, a list of the committed population, real Chromium 158, no stand-in. NOT shown on the analyst's natural flow: with scripting off the sentence waits only between the POST's 303 and the redirect, and a looping foreign tab took it 0 of 60 times (only 12 handshakes were answered in 9.6 s; that Chromium delays failed handshakes is my inference); with scripting on the POST's own answer carries the sentence (READ in server.py :766-768 and lodestar_studio.js :157-168, not run). The deterministic arms leave the sentence by the form's own POST with the 303 not followed.",
+    "2_oracle": "v1's oracle is right and independent: the expected value is the rule's own (server.py :54-60 'every other one ... is refused as a cross-site POST is'; brief D item 1), and the control arms (nothing / img / fetch -> True) show the observation can come out the other way. Recomputed on my own socket and my own probes. One precision: an export answered this way takes no sentence (T3).",
+    "3_ruling": "No ruling makes it intended (see ruling_quoted)."
+   },
+   "reach": "Who can send it (measured, Chromium 158 headless shell): a page on ANY loopback origin (another local server or port) with no prompt; a page from a non-loopback address only when it is https AND the browser's local-network-access permission is granted to it — then its image carries Sec-Fetch-Site (refused) and its WebSocket does not (answered). The foreign script reads nothing (error, close 1006).",
+   "ruling_quoted": [
+    "None covers a WebSocket handshake: grep -i websocket over docs/STATE/lodestar-2.4-build, src, tests, lodestar/README.md finds only net_guard.py's forbidden package names.",
+    "The rule built (wip/notes/session8/plan8/briefs/D.md item 1): \"a page of another origin cannot READ the answer but TAKES the one-shot sentence. Build, in `_gate` ... Every other such request — `/api/*`, `/export/*`, `/static/*`, `/favicon.ico`, any other path — is refused as a cross-site POST is\".",
+    "The named limit's scope (same passage): \"a request with NO `Sec-Fetch-Site` (an old browser; a client that is no browser) are answered as today — the header-less client is the adversary R-L1 (4) names\" — a program on the machine, not a page in a current browser.",
+    "LEAD-RULINGS-A181 R-82: \"E-07-F1 (LAW 1, PRODUCT) ... It reads nothing; it changes state and can time the answer ... both go to the fix round.\""
+   ],
+   "smallest_fix": "In _may_get, when Sec-Fetch-Site is absent, refuse a GET or HEAD whose Origin header is present and is not this server's own (origin_hosts) — the rule the POST door's _same_origin already applies; the header-less program (no Origin) stays answered, so the named limit and its test keep their meaning; add the red-first test with the captured handshake headers, and correct the docstring's '(an old browser, a program)'.",
+   "same_class_sites": [
+    "src/schedule_forensics/lodestar/server.py:558-571 _may_get — THE site; the only foreign-GET rule in the tree. Every GET path passes through it: /api/state and the two studio pages (they consume the sentence: lodestar_studio.py:600 _consume), /launch, every /export/*, /static/*, /favicon.ico.",
+    "src/schedule_forensics/lodestar/server.py:548-554 (_gate, POST) + :1049-1055 _same_origin — NOT affected: a handshake is always a GET, and this door already reads Origin when Sec-Fetch-Site is absent.",
+    "src/schedule_forensics/web/app.py:1569-1575 + web/security.py:73-91 (POLARIS²) — no foreign-GET rule at all (only _UNSAFE_METHODS are gated), so there any foreign GET is answered; outside LODESTAR, frozen, R-L1 (1) names it. Whether its ASGI server answers a handshake to a page route: NOT RUN.",
+    "tests/lodestar/test_lodestar_server.py:960 _FOREIGN_GETS — every case carries Sec-Fetch-Site; none sends an Origin on a GET; :1097 test_a_get_with_no_fetch_metadata_is_answered_as_before pins the header-less 200 with no Origin (stays true under the fix).",
+    "src/schedule_forensics/lodestar/server.py:54-61 and :563-564, tests :1097-1102 — the words '(an old browser, a program)' / 'cannot tell it from the analyst's own tools' (v1's TEXT F3)."
+   ],
+   "not_established": "Edge, Firefox, Safari (only Chromium 158 is on this machine); a headed browser's local-network prompt; the timing signal v1 measured (not re-measured); whether an old browser sends Origin: null on a same-origin GET with no fetch metadata (the fix would refuse it); a sentence left waiting by a route other than a not-followed redirect."
+  }
+ ]
+}

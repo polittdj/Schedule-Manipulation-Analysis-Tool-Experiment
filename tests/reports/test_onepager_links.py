@@ -468,7 +468,13 @@ def _sweep_links(keys: Sequence[str]) -> list[Link]:
 
 
 #: (swimlanes, items per swimlane): 6 items at row 13 down to 196 at the 4.2-pt label floor.
-DENSITIES = ((3, 2), (4, 4), (6, 6), (8, 8), (10, 10), (12, 12), (14, 14))
+#: Lead note (LODESTAR 2.9): one task per row (two on a long list) makes a list taller, so 14 x 14
+#: no longer fits a slide. (8, 10) and (9, 9) are the lists at the first two floors now, (13, 13)
+#: the densest a slide holds whole.
+DENSITIES = (
+    *((3, 2), (4, 4), (6, 6), (8, 8), (8, 10), (9, 9)),
+    *((10, 10), (11, 11), (12, 12), (13, 13)),
+)
 
 
 @pytest.fixture(scope="module")
@@ -518,9 +524,9 @@ def test_the_sweep_spans_the_page_filling_slide_down_to_the_label_floors(
     assert onepager_sweep[0].label_pt == LABEL_MAX
     # Re-derived on purpose (ADR-0545, 2026-11-30): this pinned ``>= {LABEL_MAX, 5.0, 4.2}``.
     # With BOTH dates on every label (D4) the same sweep packs more rows: its densest list
-    # (14 x 14) no longer stops at the last floor (4.2 pt at row 5.5) but passes it — 3.9 pt in
-    # 5.3-pt rows — so the sweep now spans the first two floors AND the stage past the last,
-    # which is wider than before, not narrower.
+    # (14 x 14; 13 x 13 since LODESTAR 2.9) no longer stops at the last floor (4.2 pt at row 5.5)
+    # but passes it — 3.4 pt in 3.7-pt rows — so the sweep now spans the first two floors AND the
+    # stage past the last, which is wider than before, not narrower.
     sizes = {round(lay.label_pt, 2) for lay in onepager_sweep}
     assert sizes >= {LABEL_MAX, 5.0, 4.6} and min(sizes) < 4.2
     assert onepager_sweep[-1].row_h < FLOORS[-1][0] and "Extremely dense" in "".join(
@@ -1313,14 +1319,15 @@ def test_mutation_a_date_run_with_the_wrong_glow_is_named(
     """MUTATION (LODESTAR 2.4): a date run BESIDE its bar painted without the label's glow, or one
     INSIDE its bar painted with it — the same check names each such run by its box, and only
     those."""
-    real = pptx._Slide.text
+    # lead note: a date is painted by ``text_runs`` since LODESTAR 2.10 (WAS ``text``)
+    real = pptx._Slide.text_runs
 
     def text(self: Any, *args: Any, **kw: Any) -> None:
         if str(kw.get("name", "")).startswith(("Start date: ", "Finish date: ")):
             kw["glow"] = wrong == "inside-with"
         real(self, *args, **kw)
 
-    monkeypatch.setattr(pptx._Slide, "text", text)
+    monkeypatch.setattr(pptx._Slide, "text_runs", text)
     doc = _doc(ROUTE_ROWS)
     lay = build_layout(doc.items, TODAY, "T", links=_chain(doc))
     errors = _glow_errors(_slide(_render(lay)), lay)
@@ -1340,14 +1347,15 @@ def test_mutation_an_inside_finish_date_with_the_glow_is_named(
     """MUTATION (LODESTAR 2.4, D1c's re-check, its note N1): a FINISH date run painted with the
     label's glow wherever it stands — so the one that stands INSIDE its bar glows — is named by
     its box, and only that box, on a Timeline and on a Compare slide alike."""
-    real = pptx._Slide.text
+    # lead note: a date is painted by ``text_runs`` since LODESTAR 2.10 (WAS ``text``)
+    real = pptx._Slide.text_runs
 
     def text(self: Any, *args: Any, **kw: Any) -> None:
         if str(kw.get("name", "")).startswith("Finish date: "):
             kw["glow"] = True
         real(self, *args, **kw)
 
-    monkeypatch.setattr(pptx._Slide, "text", text)
+    monkeypatch.setattr(pptx._Slide, "text_runs", text)
     ends, cends = _both_ends_layout(), _both_ends_compare()
     for slide, data in (
         (ends, _render(ends)),
@@ -1417,8 +1425,10 @@ def test_mutation_a_glow_on_the_wrong_runs_is_caught(
     latter glows the legend, the title and the inside label's coloured delta."""
     real = pptx._run
 
-    def every(text: str, size: float, color: str, bold: bool, glow: bool = False) -> str:
-        return real(text, size, color, bold, color != "FFFFFF" if colour_rule else True)
+    def every(
+        text: str, size: float, color: str, bold: bool, glow: bool = False, ground: str = ""
+    ) -> str:
+        return real(text, size, color, bold, color != "FFFFFF" if colour_rule else True, ground)
 
     monkeypatch.setattr(pptx, "_run", every)
     assert _glow_errors(_slide(_render(linked_layout)), linked_layout) != []

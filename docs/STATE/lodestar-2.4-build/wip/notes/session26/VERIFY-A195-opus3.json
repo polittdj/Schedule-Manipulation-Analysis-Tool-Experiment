@@ -1,0 +1,41 @@
+{
+ "done": [
+  "Blind check of bc98710 in /tmp/claude-0/s/136670852619/scratchpad/v3. Scripts, logs and pictures are in /tmp/claude-0/s/136670852619/scratchpad/v3w (NOTES.md first). I read B4-NOTES and FIX-NOTES only after my findings were on disk.",
+  "VERDICT: no PRODUCT finding and no LAW 1 finding. Nothing I found holds the merge.",
+  "Parts A, B and C of the brief were run. Verifier 2's scripts ran again from a copy, and his living mutants too. R-A195-31 was left alone, as told."
+ ],
+ "measured": [
+  "Number against file: every active task of 15 committed conversions and all 29 .mpp files. Slide number equals the raw XML PercentComplete, 0 wrong. The legend key is there only on slides with a number (a1.py).",
+  "MPXJ's own API against that XML: 17,402 tasks, 1,941 in progress (1,215 of them summaries), 0 differences (Dump.java, a5.py).",
+  "Compare: 7 pairs, whole and windowed, on and off. The number is always CURRENT's, and none stands on a REMOVED row or on a bar outside the window (a6.py).",
+  "Slides gained by the number: 0 in 367 Timelines and 60 Compares. 10 Timelines lose type size, as R-A195-25 allows (a4.py).",
+  "Names of 200 letters, 'Phase 2', 'Design 60%', '100%', Hebrew, Arabic, CJK and trailing blanks: the number is always there and never alone on a line. Looked at: LibreOffice, our PDF and the page (b1.py).",
+  "Hide: no number, shading or legend entry is left in the slide's visible text, PDF text, hover or print. The check stays. Undo, Clear, a second tab and the form door work (a2.py, pg2.py). Swap was run in the cache fuzz.",
+  "Restore: 6 sessions x PowerPoint, stripped PowerPoint, PDF and Excel. 2.10 shows the numbers of 2.9.0 files. 2.9.0 opens the shown exports and refuses all 20 hidden schedule ones by name (mk.py, rs.py).",
+  "R-A195-27: every data date of three real lists (the 18 tasks, the pair, the long list), 12 choices of rows, both kinds of year. 0 false names, 0 names without a year standing alone, 0 blanks at the line. In a three-month window week names go blank beside the line; the README says so and the note says it (r27.py).",
+  "R-A195-28 and 29: about 1,200 random choices with a random data date. The row is always drawn at the stated length, and 'Show Years above them' is true (lim3.py). The reasons given are true in 5,000 cases (why.py).",
+  "R-A195-30: 250 random steps on both pages, 0 stale or shared pages (c1.py). On 2,124 tasks a pick takes 0.03 s; the first layout takes 37 s (perf3.py).",
+  "Part C: 300 decks with window, colours, background, and % on or off. Changing only the timescale moves nothing and changes no size or slide count (c2.py).",
+  "Verifier 2's scripts: 360 decks and 5,710 PowerPoint labels true; 8 decks true in LibreOffice, our PDF and the page.",
+  "Mutants: 73 of my own, 10 alive. Verifier 2's 12 living ones that could still be run are all red now."
+ ],
+ "findings": [
+  "TEXT, does not hold, new in 2.10, ALREADY MENDED at bef86f8 (I read the new README words). At bc98710 the README said Hide takes the number off the PowerPoint and PDF, but each bar's PowerPoint alt text and the hidden record still hold it. Show: a2.py.",
+  "TEXT, does not hold, new in 2.10, ALREADY MENDED (run on bff67aa with h1.py). Compare's explanation still said 'a number after a name is the CURRENT schedule's own % complete' while it was hidden.",
+  "TEXT, does not hold, new in 2.10, OPEN. With half years over quarters, a half year cut short by the slide's EDGE has no name, and nor have its quarters, even a whole one. Neither the box nor the README says so. It shows on the long list with no window: December 2017 to March 2018 is blank. The lead's log calls this 'a limit to disclose', but the README names only the red line as a cause. Show: edge.py, v2c/a1.py.",
+  "TEXT, does not hold. An Arabic name with '33%' puts the % sign on the other side of the name in LibreOffice (seen there only). Hebrew is fine. 'Design 60% 58%' is correct but hard to read; the hover makes it clear.",
+  "TEETH, does not hold, worth a witness, alive at bc98710 and at bff67aa (head.py): (a) The legend asks the whole list instead of the page (onepager.py, `map(number_of, shown)` to `items`). Pages 2 and 3 of Hard_File_updated hold no number and would then carry the key. The program is right today (lg.py). (b) Compare's 'Bars drawn without shading' notice asks the Timeline's switch. A hidden Compare would then still say 'The number after its name is the file's own % complete'. (c) The record of a mixed pair (PRIOR an Excel list, CURRENT a schedule) loses 'hidden' (`any` to `all`). Today it works (mix.py).",
+  "TEETH, minor: `percent` taken off the studio script's list of live verbs stays green, also in the menu tests; I expect the form would then post as a plain page load. A single year at the red line written shorter than its row also stays green. The other five living mutants do no harm: the width of the tied blank, an empty percent_label in the JSON, the two one-page trials that only tests use, and the menu's any/all."
+ ],
+ "defaults_taken": [
+  "I ran at most two processes at a time, except for short overlaps when a third was running.",
+  "2.9.0 was run for the restores only. 'New' otherwise means that the code is not in 2.9.0.",
+  "My mutants ran against the % complete, timescale and notice tests. Four living ones also ran against five to nine wider files (wide.py, head.py), not the whole suite.",
+  "One of my 74 mutants changed nothing (it named a field that does not exist) and is not counted.",
+  "A row that stands in the window only by its PRIOR outline has no number. I took this as following R-A195-22.",
+  "The fourth list for R-A195-27 (the long pair) was stopped unfinished; the brief asked for three.",
+  "The longer FORM's limit can fail where the red line is in the way. The row is still drawn, shorter, and the note says why, so I took it as within R-A195-28.",
+  "UNVERIFIED: real PowerPoint and Edge. Commits after bc98710 (the box's Apply button) were not judged beyond the checks named above."
+ ],
+ "lead_ruling_needed": []
+}

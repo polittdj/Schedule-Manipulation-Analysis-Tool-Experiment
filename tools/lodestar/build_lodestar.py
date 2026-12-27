@@ -46,12 +46,20 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/reports/onepager_links.py",
     # ADR-0545: the advance tables both layouts size every string from
     "schedule_forensics/reports/onepager_metrics.py",
+    "schedule_forensics/reports/onepager_splits.py",
+    # LODESTAR 2.10: the rows of a slide's timeline, as the analyst chose them (std-lib)
+    "schedule_forensics/reports/onepager_tiers.py",
     "schedule_forensics/reports/onepager_compare.py",
     "schedule_forensics/reports/onepager_risks.py",
     "schedule_forensics/reports/pdf.py",
     "schedule_forensics/reports/pdf_read.py",
     "schedule_forensics/reports/pptx.py",
     "schedule_forensics/reports/pptx_read.py",
+    # LODESTAR 2.5: the schedule core — the MSPDI reader and the driving-slack replica (std-lib)
+    "schedule_forensics/reports/schedule_read.py",
+    "schedule_forensics/reports/schedule_slack.py",
+    # LODESTAR 2.7: what pushed a slipped task, from the two schedules' logic (std-lib)
+    "schedule_forensics/reports/schedule_push.py",
     "schedule_forensics/reports/session_payload.py",
     "schedule_forensics/reports/xlsx.py",
     "schedule_forensics/reports/xlsx_read.py",
@@ -62,6 +70,8 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/web/onepager_compare.py",
     "schedule_forensics/web/onepager_actions.py",
     "schedule_forensics/web/lodestar_icons.py",
+    # LODESTAR 2.5: a schedule becomes the One-Pager's document (std-lib and the report modules)
+    "schedule_forensics/web/lodestar_schedule.py",
     "schedule_forensics/web/lodestar_history.py",
     "schedule_forensics/web/lodestar_actions.py",
     "schedule_forensics/web/lodestar_shell.py",
@@ -70,6 +80,10 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/desktop_icon.py",
     "schedule_forensics/lodestar/__init__.py",
     "schedule_forensics/lodestar/__main__.py",
+    # LODESTAR 2.5: a dropped file's kind, told by its bytes; a schedule read through the bridge
+    "schedule_forensics/lodestar/intake.py",
+    # LODESTAR 2.5: native .mpp through the vendored Java converter (imports the reader's size cap)
+    "schedule_forensics/lodestar/mpp_bridge.py",
     "schedule_forensics/lodestar/server.py",
     "schedule_forensics/lodestar/shortcut.py",
 )

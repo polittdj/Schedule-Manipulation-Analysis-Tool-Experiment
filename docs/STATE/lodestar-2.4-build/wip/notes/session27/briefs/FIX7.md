@@ -1,0 +1,14 @@
+# Fixer 7: in the PowerPoint and the PDF no letter and no digit is lost at all (COMMON.md; `../VERIFY-A196-fable.json`, B's first finding; R-A196-10)
+Work in the main checkout on `claude/amazing-archimedes-78n7r7`, alone in it. Notes: append to `../B5-NOTES.md`. Commit small. Up to 4 processes.
+"11/6/25" can read "1/6/25" when the first "1" stands on the white end mark (`S/f-b-w/b4.py`, rows 9 to 16; `b3.py` at 14 pt). The proof found a "1" on the mark in the operator's own 18 tasks in a three-month window. A date that reads as another date is not accepted.
+**R-A196-10 (replaces R-A196-6 and 9 in the exports; the page stays as it is: it cuts exactly and loses nothing).**
+1. In the PowerPoint and the PDF the end mark is NOT DRAWN where a letter of a text inside the bar would stand on it: the ink box of any letter of the name, the start or finish date, or a slack or delta run, at any of its possible places, reaches into the mark by more than 0.05 pt. A number's tag does not count (it has its own ground). Everywhere else the mark is drawn as today (R-A196-7's half included). There the black
+   simply meets the bar.
+2. So a letter has two grounds only. It is white where its ink box reaches onto the finished part so far that less than 90 % of it would be readable in the bar's own ink; else it is in the bar's own ink. White is 3 : 1 or better on all ten colours, so every letter is whole. No third ink. Unknown widths: white as a whole, and the mark is left out if the text's cell reaches it.
+3. Take out what this makes dead (`Grounds.mark` in the letter rule, the dark ink on the mark); less code than before, not more.
+4. Red first: the sweep with an oracle of the INK itself, not its box: render each export (PDF by `pdftoppm`, PowerPoint through LibreOffice), and for every letter 90 % or more of its solid pixels at 3 : 1 or better on the ground under it; "11/6/25" with the end on each of its digits, at 5, 6.7, 9 and 14 pt; ten colours; Timeline and Compare; split bars. And from the files: the mark is missing exactly where a letter would stand on it, and nowhere
+   else (count both). Mutants on each clause, red by name. The interop module shows how a LibreOffice test is gated.
+5. README: the limit "a letter has one colour" becomes true again in one short sentence (the white line is left out where a name or a date crosses it, in the PowerPoint and the PDF); the limit about type size also says that on a crowded slide a swimlane can take one more row or a bar can go to the next slide, no slide gained and no date moved (Fable A's TEXT); one line more: the tag in the PowerPoint is a text highlight, and a program that does
+   not draw highlights shows the number without it. DESIGN-SYSTEM §7c, the module docs and the help where they speak of the mark.
+6. Statics, archive, the touched tests and the One-Pager export suites in parts; remake `sheet-pptx*.png` and `sheet-pdf*.png` in `S/b5/shots/` and look.
+Return as B5.md says.

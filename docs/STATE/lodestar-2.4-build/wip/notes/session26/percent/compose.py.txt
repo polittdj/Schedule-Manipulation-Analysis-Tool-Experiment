@@ -1,0 +1,27 @@
+import json
+from pathlib import Path
+from PIL import Image
+S=Path(__file__).resolve().parents[1]; K=6; X0,X1=255,944; G=138; W=1700; IW=W-G
+def crop(im,x0,x1,y0,y1,w): return im.crop([round(v*K) for v in(x0,y0,x1,y1)]).resize((w,round((y1-y0)*w/(x1-x0))),Image.LANCZOS)
+P=[('none','TODAY','#666','Tasks are shaded to their Stop date; a summary bar shows no progress.'),
+('strip','A&nbsp; Strip on summary bars','#0b6b3a','The dark strip covers 58% and 33% of the two summary bars: a share of the bar’s length, not a date, so the second one ends three days after the data date.'),
+('number','B&nbsp; Number on every bar in progress','#0b6b3a','The file’s own % complete stands after the name of every summary and task in progress; a name that no longer fits in its bar moves beside it, like the last one here.'),
+('off','C&nbsp; Everything switched off','#0b6b3a','No strip, no number and no shading, on summaries or on tasks; only the check mark of a finished task stays.')]
+R=[(46,123.7),(216.4,308.9)]; k=IW/(X1-X0); h=''
+for m,t,c,say in P:
+    im=Image.open(S/f'shots/m-{m}-1.png').convert('RGB'); parts=''
+    for n,(a,b) in enumerate(R):
+        f=S/f'shots/c-{m}-{n}.png'; crop(im,X0,X1,a,b,IW).save(f); y=(89.07 if n==0 else 227.9)-a
+        parts+=f'<div class=r><span class=s style="top:{y*k-17:.0f}px">Summary</span><img src="file://{f}"></div>'+('<div class=g>4 rows left out here</div>' if n==0 else '')
+    f=S/f'shots/c-{m}-L.png'; L=json.load(open(S/f'shots/m-{m}.json'))[0]['legend']; end=max(e['x']+e['w'] for e in L if e['x']+e['w']<712)-7; q=crop(im,262,704,504.7,514,IW); q.paste('white',(round((end-262)*IW/442),0,IW,q.height)) if end<704 else 0; q.save(f)
+    h+=f'<div class=t style="background:{c}">{t}</div>{parts}<div class=r><span class=s style="top:-8px;color:#555">Legend</span><img src="file://{f}"></div><p>{say}</p>'
+h='<h1>% complete on your 18 tasks: three ways, beside today</h1>'+h+'''<div class=n><b>Where shading and number differ:</b> MBGoTUikAECGvIHYk1uV says 51%, but its dark part reaches 74% of the way from start to finish. A task’s shading ends at the file’s Stop date (2/7/25), and that way includes the dotted time when work stopped; the percent is the file’s own number.</div>
+<div class=m>Pictures only: nothing works yet. The third summary on your slide is at 0%, so A and B draw nothing on it. In B a finished bar has its check mark and no number.</div>'''
+css='''<!doctype html><meta charset=utf-8><style>body{margin:0;background:#fff;color:#111;font:30px/1.35 "Liberation Sans",Arial,sans-serif}#p{width:1780px;box-sizing:border-box;padding:26px 40px 30px}
+h1{font-size:40px;margin:0 0 6px}p{margin:10px 0 0}.r+p{margin-top:8px}.t{display:inline-block;color:#fff;font-weight:700;padding:4px 18px;border-radius:5px;margin:30px 0 10px}.r{position:relative;padding-left:138px}.r img{display:block;width:1562px}
+.s{position:absolute;left:0;font-size:27px;font-weight:700;color:#0b6b3a}.g{margin-left:138px;color:#666;font-size:22px;text-align:center;padding:3px;border-left:2px dotted #999;border-right:2px dotted #999}.n{margin-top:34px;padding:16px 20px;border:2px solid #b36b00;border-radius:6px}.m{margin-top:14px;color:#555;font-size:26px}</style>'''
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    pg=p.chromium.launch(executable_path='/opt/pw-browsers/chromium').new_page(viewport={'width':1780,'height':1000})
+    q=S/'work/6.html'; q.write_text(css+f'<div id=p>{h}</div>'); pg.goto(f'file://{q}'); pg.wait_for_timeout(400); pg.locator('#p').screenshot(path=str(S/'6-percent.png'))
+print(Image.open(S/'6-percent.png').size)

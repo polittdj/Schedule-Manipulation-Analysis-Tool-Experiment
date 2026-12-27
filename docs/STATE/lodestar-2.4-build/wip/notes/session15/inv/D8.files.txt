@@ -1,0 +1,5 @@
+wip/notes/session5/S5-lead.md | lines read 1-84 | items 11
+wip/notes/session6/S6-lead.md | lines read 1-204 | items 46
+wip/notes/session7/S7-lead.md | lines read 1-142 | items 27
+wip/notes/session7/plan/STAGE-C-PLAN.md | lines read 1-489 | items 88
+wip/notes/session7/plan/attack-law2.md | lines read 1-288 | items 37

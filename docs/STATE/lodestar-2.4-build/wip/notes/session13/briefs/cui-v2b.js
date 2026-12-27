@@ -1,0 +1,40 @@
+export const meta = {
+  name: 'cui-v2b',
+  description: 'PR #756 (ADR-0565, LAW 1): the second independent LAW 1 verify of every-printed-sheet CUI marking on 3d3536c7 (Opus in Fable\'s place), one fix round and one re-verify if needed; lead_ruling_needed stops the chain',
+  phases: [
+    { title: 'Verify-2', detail: 'second independent LAW 1 verify (Opus high)' },
+    { title: 'Fix', detail: 'one fix round: Sonnet for tests/text, Opus for product' },
+    { title: 'Re-verify', detail: 'Opus: the fix diff and every LAW 1 check again' },
+  ],
+}
+const B = '/tmp/claude-0/s/307120090921/scratchpad/build'
+const W = `${B}/wt/cui`
+const FC = `${B}/scratch/PjCI-fix/fc/fonts-ci3.conf`
+const PROBES = '/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/docs/STATE/lodestar-2.4-build/wip/notes/session12/audit/lead-law1'
+const OUT = { type: 'object', properties: { status: { type: 'string', enum: ['FIXED', 'PARTLY', 'STOPPED', 'PASS', 'FIX-NEEDED'] }, defects: { type: 'array', items: { type: 'string' } }, lead_ruling_needed: { type: 'string' }, summary: { type: 'string' } }, required: ['status', 'defects', 'lead_ruling_needed', 'summary'] }
+const BASE = (id) => `You are ${id}. Worktree W = ${W}: branch claude/cui-marking-every-printed-sheet-1796752103 at 3d3536c7 (draft PR #756, ADR-0565, v1.0.317; based on main 231cc3bf). Work ONLY in W and ${B}/scratch/${id}/. NEVER git add/commit/push/stash/reset/checkout — the lead commits. Every python/pytest: cd ${W} && export PYTHONPATH=${W}/src:${W}/tests (in EVERY bash call — a predecessor's trap: without it the tests import /home/user's src and its OLD base.css) && python … (print schedule_forensics.__file__ once). Python Playwright here is 1.63.0 with Chromium 158 (CI runs Chrome 159). pdftotext/pdfinfo (poppler) are on this machine; CI's browser job has none. CI's font set: FONTCONFIG_FILE=${FC}. ONE pytest/browser process at a time; NO tool call over 4.5 minutes (background + check within 4). Notes ${B}/notes/cui/${id}.md (keep them current); RETURN ${B}/notes/cui/${id}-RETURN.md (<= 50 lines) and the same as your summary. CLAUDE.md binds you: LAW 1, QC-1/2/3, docs/DESIGN-SYSTEM.md, the strict CSP, the air-gap. lead_ruling_needed: anything only the lead may decide (empty if none); a behaviour change beyond the task is a STOP, not a RECORD.`
+const TASK = `THE DEFECT (LAW 1; ruling R-56 of PR #738's lead; the lead's reproduction probes: ${PROBES}/noslide.py.txt and otherpages.py.txt): on main a POLARIS page that prints to more than one sheet carries the CUI marking (the .cui-banner top and bottom bars, web/chrome.py, styled in static/base.css) on its FIRST and LAST sheet only (/onepager with an empty window printed 6 sheets [1,0,0,0,0,1]; /help 21 sheets [1, 0 x 19, 1]). THE GOAL of PR #756: EVERY printed sheet of EVERY POLARIS page carries the session's marking (the page banner's own text: _cui_marking — CUI or the UNCLASSIFIED variant; a Spanish session too) at the top and the bottom of the sheet; on screen nothing changes. THE LEAD'S RULINGS (${B}/notes/cui/CUI-lead-ruling.md, read whole): jarvis's scanline overlay hidden in print (ruling 1); the marking strings duplicated in base.css and pinned to htmlkit by test (2); the in-flow bars stay in print, so the first and last sheets may be marked twice — over-marking, never under (3); the sysmon HUD and the installer shallow guard are SEPARATE tasks (4, 5); ADR-0565 / v1.0.317 (6); no typed sheet count (CI prints /help on 22 sheets) (7); the supported print path is a Chromium browser (Edge, Chrome) — a LIMIT stated in ADR-0565 and HANDOFF (8). The One-Pager's slide sheets (PR #738 only) are out of scope.`
+const verify = (id, lens) => agent(`${BASE(id)}
+${TASK}
+YOU ARE AN INDEPENDENT VERIFIER (${id}). Do NOT edit W. Testimony to read (re-run what you rely on): every ${B}/notes/cui/CUI-*.md and -RETURN.md. A previous second verifier (CUI-v2, notes ${B}/notes/cui/CUI-v2.md) was STOPPED mid-run on an older tree (a31525e3 + uncommitted edits) when its session handed off — it wrote no RETURN; its notes are testimony about a different tree. ${lens}
+ALWAYS, on 3d3536c7: git -C ${W} diff 231cc3bf..HEAD — every changed file belongs to this task; read every changed line (src: base.css and pyproject; tests: the new module; docs: ADR-0565, HANDOFF, SESSION-LOG, NEXT-SESSION-PROMPT, LESSONS; the nine installers); the screen unchanged (YOUR OWN screen-media DOM + computed-style diff of at least /help, /onepager and one /analysis page between 231cc3bf's base.css and W's, served by page.route, four themes); YOUR OWN per-sheet oracle of what each sheet must say, built from _cui_marking and the session's classification / language (pdftotext here), on multi-sheet pages the builder and the earlier verifiers did not test, with a schedule population of your own choosing loaded (committed golden / fixture files only — never 00_REFERENCE_INTAKE binaries into a test), Letter AND A4 AND Legal, the four themes, CUI / UNCLASSIFIED / Spanish; the new test module red on 231cc3bf's base.css by name and green on W, under the default fonts AND under CI's; a mutant of your own red by name; nothing of the page hidden under a repeated band (read a text that sits at a sheet's top edge); the gate (ruff check ., ruff format --check ., bandit -q -r src exit 0, node --check on touched js, mypy only if a .py under src changed), the CSP / air-gap tests, tests/test_state_docs.py, tests/test_standing_rules.py, and the installer lockstep test (tests/installer). Docs true: every count, test name and claim in ADR-0565 / HANDOFF / SESSION-LOG / NEXT-SESSION-PROMPT checked against the tree.
+status PASS or FIX-NEEDED; defects "<PRODUCT | TEETH | TEXT>: <what> | <evidence> | <fix>".`, { label: id, phase: id.endsWith('-r1') ? 'Re-verify' : 'Verify-2', model: 'opus', effort: 'high', schema: OUT })
+phase('Verify-2')
+const out = { v2: [] }
+let w = await verify('CUI-v2b', 'THIS IS THE SECOND, INDEPENDENT LAW 1 CHECK (ADR-0564: Fable on a LAW 1 stage; Opus in its place while Fable\'s weekly limit is spent, until 2026-12-10 05:00Z). LENS: LAW 1 first — every sheet of every multi-sheet page you can reach, your own oracle; then the teeth of the new tests; then the documents.')
+out.v2.push(w)
+if (!w) { out.lead_ruling_needed = 'CUI-v2b died'; return out }
+if ((w.lead_ruling_needed || '').trim()) { out.lead_ruling_needed = w.lead_ruling_needed; return out }
+if (w.status !== 'FIX-NEEDED') { out.lead_ruling_needed = ''; return out }
+phase('Fix')
+const product = w.defects.some(d => /^\s*PRODUCT/i.test(d))
+const f = await agent(`${BASE('CUI-fix-v2')}
+${TASK}
+YOU ARE THE FIXER (CUI-fix-v2). Fix EXACTLY these defects in W, or refute one with printed evidence: ${JSON.stringify(w.defects)}. Prove each (red before green, by name). ANTI-WEAKENING (ADR-0564): no existing assert deleted or loosened; a new or changed check must go red on its mutant. If base.css changes, rebuild the wheel and the nine installers (python -m build --wheel --outdir dist/wheel; SF_MPXJ_REF=163d1942030851cae63bbf6cb50e8ed37795bb5a python tools/installer/build_installers.py dist/wheel/schedule_forensics-*.whl after git -C ${W} fetch origin 163d1942030851cae63bbf6cb50e8ed37795bb5a) and run tests/installer. A change beyond the defects is a STOP in lead_ruling_needed. Return FIXED, PARTLY or STOPPED.`, { label: 'CUI-fix-v2', phase: 'Fix', model: product ? 'opus' : 'sonnet', effort: 'high', schema: OUT })
+out.v2.push(f)
+if (!f || f.status !== 'FIXED' || (f.lead_ruling_needed || '').trim()) { out.lead_ruling_needed = (f && f.lead_ruling_needed) || 'fixer did not return FIXED'; return out }
+phase('Re-verify')
+w = await verify('CUI-v2b-r1', 'THE SECOND VERIFIER\'S RE-VERIFY (ADR-0564: one loop): the fix diff (git -C W diff, uncommitted) AND every LAW 1 check again; re-run the module\'s mutants and yours.')
+out.v2.push(w)
+out.lead_ruling_needed = (w && w.lead_ruling_needed) || ''
+return out

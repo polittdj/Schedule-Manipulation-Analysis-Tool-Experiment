@@ -1,0 +1,65 @@
+export const meta = {
+  name: 'lodestar-c-wave2-g3',
+  description: 'LODESTAR 2.5 wave 2, group 3 (Opus agents): build P2 (the schedule card\'s and the driving-slack section\'s rest: take-fields, the picker of selected tasks, help words, untested states, AA and focus) in its worktree; then an independent verifier; then a fixer where the verifier found a blocking defect or a gap',
+  phases: [
+    { title: 'Build', detail: 'one builder, in its own worktree', model: 'opus' },
+    { title: 'Verify', detail: 'one independent verifier (scratch copies, mutants, Law 1 sentinels)', model: 'opus' },
+    { title: 'Fix', detail: 'a fixer where the verifier found a blocking defect or a gap', model: 'opus' },
+  ],
+}
+
+const B = '/tmp/claude-0/s/422178489013/scratchpad/build'
+const REPO = '/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+const H = '2a4c032f'
+const INTRO = `You work on LODESTAR 2.5.0 (the standalone One-Pager program, lodestar/LODESTAR.pyz) in the repo ${REPO} (branch claude/nice-fermi-vwsjau, draft PR #738). The MAIN TREE is READ-ONLY to you; never git add / commit / push / stash / checkout / reset anywhere. The main tree's head, and the head your worktree was cut at, is ${H}: it HOLDS GROUP 1 (D, A, P1 — carried in as 07399267) AND GROUP 2 (S the script, W the reports' words — carried in as 2a174f99), plus documents. Where COMMON-S8.md, the lead's rulings or a brief speak of "the unchanged worktree" or "today", that is ${H}; where a brief names 89e70076 for a RED in a scratch copy made by git archive, that commit stays as written. READ FIRST: ${B}/COMMON-S8.md (the common facts; its last bullets are the newest), then your brief WHOLE — it ends with the block common to every brief, the lead's rulings, and the two newest blocks "GROUP 1 AS THE LEAD CARRIED IT IN" and "GROUP 2 AS THE LEAD CARRIED IT IN" (what the tree now holds, and items 10 and 11 handed to P2: THE TREE WINS over the brief; find every anchor by name) — then ${B}/plan8/LEAD-RULINGS-8.md (the lead's rulings: they bind you). Keep your notes file current AS YOU GO; if it already exists a predecessor was stopped: read it, verify by running, continue. A lesson of groups 1 and 2: a change can break a test file the sub-stage does NOT own. Before you return, run every test file your brief names as "must hold" — and if one you do not own goes red BECAUSE OF your change, do not edit it: finish the rest, say exactly which test, why, and the one-line fix its owner needs. LAW 1 (the repository's first law) is the point of this sub-stage's picker: a response may list ONLY the tasks the CURRENT schedule SELECTS (doc.items) — never the schedule's tasks — and a page-only name (a field's label, a left-out task's name, the picker's labels beyond what the slide carries) enters no export, no record, no log label, no toast and no /api/state. Your final message IS your return: raw facts in the shape your brief names, no pleasantries.`
+
+const S = { id: 'P2', line: 'the schedule card\'s and the driving-slack section\'s rest: "Use the PRIOR schedule\'s fields" in one press, what the tables do with an extra field the other slot lacks, the help\'s words, the PICKER of the tasks the CURRENT schedule selects (Law 1), the target box at 18 digits, "an 8-hour day", "Compared tasks —" and a caption that wraps, every state stage C\'s core left untested, WCAG AA and focus rings' }
+
+const VERDICT = {
+  type: 'object',
+  properties: {
+    verdict: { type: 'string', enum: ['PASS', 'PASS-WITH-ISSUES', 'FAIL'] },
+    defects: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          severity: { type: 'string', enum: ['blocking', 'gap', 'note'] },
+          claim: { type: 'string', description: 'what is wrong, in one or two sentences' },
+          evidence: { type: 'string', description: 'the exact command and the line it printed' },
+          fix: { type: 'string', description: 'the fix you propose' },
+        },
+        required: ['id', 'severity', 'claim', 'evidence', 'fix'],
+      },
+    },
+    executed: { type: 'string', description: 'what you ran and what held, compactly (ownership, red-then-green, mutants killed / survived, Law 1 sentinels, the gate lines)' },
+    not_reached: { type: 'string' },
+  },
+  required: ['verdict', 'defects', 'executed', 'not_reached'],
+}
+
+phase('Build')
+const built = await agent(
+  `${INTRO}\n\nYou are the BUILDER of sub-stage ${S.id} of the rest of stage C: ${S.line}.\nYOUR BRIEF: ${B}/plan8/briefs/${S.id}.md (it stands alone).\nYOUR CHECKOUT: ${B}/wt/${S.id} — a git worktree detached at ${H}, already made. Edit ONLY there, ONLY the files your brief says you OWN. Every python / pytest / mypy command: cd ${B}/wt/${S.id} || exit 1; PYTHONPATH=$PWD/src python ...\nNOTES: ${B}/notes/${S.id}.md. SCRATCH: ${B}/scratch/${S.id}/.\nYou are alone on this machine (4 cores): still ONE heavy process at a time, named test files only.\nThe brief is LARGE (eleven items). Build them in this order so that a stop leaves whole items, each with its red-first test seen to fail and then pass: 4 (the picker — Law 1), 1, 5, 6, 10, 11 (7a), 3, 2, 7, 8, 9. If you cannot finish every item, say exactly which are DONE (tests green), which are PARTLY done and which are NOT started — never leave a half-built item unsaid.\nBuild what the brief's IN list says and nothing from its OUT list. RETURN as your brief says (under 350 words).`,
+  { label: 'P2-build', phase: 'Build', model: 'opus', effort: 'high' }
+)
+if (!built) return [{ id: S.id, built: null, verdict: null, fix: null }]
+
+phase('Verify')
+const verdict = await agent(
+  `${INTRO}\n\nYou are the INDEPENDENT VERIFIER of sub-stage ${S.id} (${S.line}). You did not build it: try to REFUTE it.\nYOUR BRIEF: ${B}/briefs/Sub-verify.md, with <SUB> = ${S.id} and the pristine head = ${H}. The sub-stage's own brief: ${B}/plan8/briefs/${S.id}.md. The built side: the worktree ${B}/wt/${S.id} (READ-ONLY to you: work on scratch copies). Notes: ${B}/notes/${S.id}-verify.md. Scratch: ${B}/scratch/${S.id}-verify/.\nSPEND YOUR FIRST EFFORT ON LAW 1: (a) the picker's options against a schedule that holds an UNFLAGGED task, an INACTIVE task, a summary and the project summary task, each with a sentinel name — no sentinel in the page's picker, in /api/state, in any toast or log label; (b) the picker's labels and the take-fields labels in NO export (pptx, pdf, xlsx of both pages) beyond what the slide itself carries — unzip and search; (c) a mutant that builds the picker from doc.schedule.tasks must go red BY NAME. Then the rest of the brief.\n\nTHE BUILDER'S RETURN (TESTIMONY — re-run what matters):\n${built}\n\nReturn the structured verdict. Every defect carries the exact command and the line it printed; a defect with no executed evidence is dropped by the lead.`,
+  { label: 'P2-verify', phase: 'Verify', model: 'opus', effort: 'high', schema: VERDICT }
+)
+if (!verdict) return [{ id: S.id, built, verdict: null, fix: null }]
+
+const todo = (verdict.defects || []).filter(d => d.severity === 'blocking' || d.severity === 'gap')
+if (!todo.length) return [{ id: S.id, built, verdict, fix: null }]
+log(`P2: ${todo.length} defect(s) to fix (${todo.map(d => d.id + ':' + d.severity).join(', ')})`)
+
+phase('Fix')
+const fix = await agent(
+  `${INTRO}\n\nYou are the FIXER of sub-stage ${S.id} (${S.line}).\nYOUR BRIEF: ${B}/briefs/Sub-fix.md, with <SUB> = ${S.id}. You work IN the worktree ${B}/wt/${S.id} (cut at ${H}; it holds the builder's uncommitted work), under the builder's brief ${B}/plan8/briefs/${S.id}.md. Notes: ${B}/notes/${S.id}-fix.md. Scratch: ${B}/scratch/${S.id}-fix/. If a defect lies in a file the sub-stage does not own, do not edit it: reproduce it and say the exact one-line fix its owner (or the lead) must make.\n\nTHE VERIFIER'S DEFECTS TO FIX (blocking and gap; its notes: ${B}/notes/${S.id}-verify.md):\n${todo.map(d => `- ${d.id} [${d.severity}] ${d.claim}\n  EVIDENCE: ${d.evidence}\n  PROPOSED FIX: ${d.fix}`).join('\n')}\n\nRETURN as the brief says (under 250 words).`,
+  { label: 'P2-fix', phase: 'Fix', model: 'opus', effort: 'high' }
+)
+return [{ id: S.id, built, verdict, fix }]

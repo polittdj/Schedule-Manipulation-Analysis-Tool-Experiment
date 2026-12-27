@@ -1,0 +1,8 @@
+from judge import *
+import percent_kit as pk, urllib.request, threading, pdfplumber
+st=pk.DECKS["the Hard File"].make()
+srv=tb.LodestarServer(0,st,kit.TODAY); threading.Thread(target=srv.serve_forever,daemon=True).start()
+u=f"http://127.0.0.1:{srv.server_port}"
+d=urllib.request.urlopen(u+"/export/pdf/onepager").read()
+print("export pdf pages",len(pdfplumber.open(io.BytesIO(d)).pages))
+s=urllib.request.urlopen(u+"/onepager").read().decode(); print(re.findall(r'"continued": .{200}',s)[:1])

@@ -1,0 +1,71 @@
+"""python mut.py [n ...]: each mutant patched in a COPY, the named tests run against it"""
+import sys,os,subprocess,shutil
+R='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'; C='/tmp/claude-0/s/200256565992/scratchpad/b5/copy'
+PX,PD,OP,OM='src/schedule_forensics/reports/pptx.py','src/schedule_forensics/reports/pdf.py','src/schedule_forensics/reports/onepager.py','src/schedule_forensics/reports/onepager_metrics.py'
+W='src/schedule_forensics/web/static/'; JS,CSS,TK=W+'lodestar_slide.js',W+'lodestar_studio.css',W+'lodestar_tokens.css'
+E='tests/lodestar/test_lodestar_look_exports.py'; B='tests/lodestar/test_lodestar_look_browser.py'; L='tests/lodestar/test_lodestar_lane_tokens.py'; PO='tests/lodestar/test_lodestar_percent_exports.py'
+M=[
+(PX,'left','left',None),
+(PX,'over = any(a < v and b > u for u, v in done)','over = any(a < v and b > u for u, v in done[:1])',E),
+(PX,'over = any(a < v and b > u for u, v in done)','over = any(b <= v and a >= u for u, v in done)',E),
+(PX,'places[n][i] if places is not None else (-math.inf, math.inf)','places[n][i] if places is not None else (math.inf, -math.inf)',E),
+(PX,'(last.color == color or ch.isspace())','last.color == color',E),
+(PX,'last = out[-1] if out and i else None','last = out[-1] if out else None',E),
+(PX,'        return p.shaded\n    return [] if p.progress_x','        return []\n    return [] if p.progress_x',E),
+(PX,'[(p.x0, p.progress_x)]','[(p.x0, p.x1)]',E),
+(PX,'        size = bit.size or pt\n','        size = pt\n',E),
+(PX,'lefts = [[(x + w - high + b, x + w - low + a) for a, b in run] for run in lefts]','lefts = [[(x + a, x + b) for a, b in run] for run in lefts]',E),
+(PX,'low, high = lefts[-1][-1]','low, high = 0.0, 0.0',E),
+(PX,'max(NUMBER_F * pt, min(pt, NUMBER_MIN))','NUMBER_F * pt',E),
+(PX,'{_GLOW if glow else ""}{mark}<a:latin','{mark}{_GLOW if glow else ""}<a:latin',E),
+(PX,'glow and not ground, ground)','glow, "")',E),
+(PX,'        s.polygons(rings, DONE_PART,','        s.polygons(rings, LANE_PALETTE[color % 10],',E),
+(PX,'        s.polygons([mark], DONE_OPPOSITE,','        s.polygons([mark], inside_ink(lay, hue),',E),
+(PX,'return number_bit(text, pt) if kind == "percent" else Bit(text, _MUTED, True), name','return Bit(text, _MUTED, True), name',E),
+(PX,'        if inside:\n            places = _calibri_places(line','        if False:\n            places = _calibri_places(line',E),
+(PD,'        if inside:\n            places = _letter_places(line','        if False:\n            places = _letter_places(line',E),
+(PD,'            out += grounds\n','            pass\n',E),
+(PD,'                pad, top = NUMBER_PAD * size','                pad, top = 0.35 * size',E),
+(PD,'                box = self._path("roundRect", a - pad','                box = self._path("roundRect", a + 4 - pad',E),
+(PD,'wide = [text_width(ch, run.size or size, run.bold)','wide = [text_width(ch, size, False)',E),
+(PD,'        cut(run, DONE_PART, _WHITE,','        cut(run, LANE_PALETTE[color % 10], _WHITE,',E),
+(OP,'            if not left:\n                return (n, i) if line.startswith(number, i) else None','            if line.startswith(number, i):\n                return (n, i)',E),
+(OP,'    left = len("".join(name.split()))','    left = len(name)',E),
+(OM,'low, high = low + min(kern, 0), high + max(kern, 0)','low, high = low, high',E),
+(OM,'if plain not in _CALIBRI or not all(map(unicodedata.combining, split[1:])):','if False:',E),
+(JS,'if (p.pieces) return p.shaded || [];','if (p.pieces) return [];',B),
+(JS,'if (p.pieces) return p.mark ? [p.mark] : [];','if (p.pieces) return [];',B),
+(JS,'[Math.max(q[0], q[1] - 1), q[1]]; });','[q[1] - 3, q[1]]; });',B),
+(JS,'if (g.lastChild === t) return;','return;',B),
+(JS,'if (c[0].hasAttribute(k)) c[1].setAttribute(k, c[0].getAttribute(k)); else c[1].removeAttribute(k);','',B),
+(JS,'refit(svg, function () { settle(svg, fits, copies, tags); });','',B),
+(JS,'Math.min(a.x, b.x) - tag[2], x1 = Math.max(a.x + a.width, b.x + b.width) + tag[2];','a.x - tag[2], x1 = a.x + a.width + tag[2];',B),
+(JS,'if (tag[3]) tag[3][0].setAttribute("clip-path", tag[3][1]);','',B),
+(JS,'if (!left) return lines[n].substr(i, p.percent_label.length) === p.percent_label ? [n, i] : null;','if (lines[n].substr(i, p.percent_label.length) === p.percent_label) return [n, i];',B),
+(JS,'c.setAttribute("aria-hidden", "true");\n      Array','Array',B),
+(CSS,'.lss-number,.lss-over-number{unicode-bidi:isolate;direction:ltr}','',B),
+(CSS,'.lss-label.is-in .lss-slack,.lss-label.is-in .lss-delta{','.lss-label.is-in .lss-slack{',B),
+(CSS,'.lss-over-run{font-family:var(--font-mono);font-weight:600}','',B),
+(CSS,'.lss-over-number{fill:none;font-weight:700}','.lss-over-number{font-weight:700}',B),
+(CSS,';stroke-width:.2em;',';',B),
+(CSS,'.lss-stage{position:fixed;left:-300vw;top:0;width:960px;visibility:hidden;pointer-events:none}','.lss-stage{display:none}',B),
+(TK,'--done-opposite: #02110F;','--done-opposite: #0A0F17;',B),
+(CSS,'.lss-over-number{fill:none;font-weight:700}','.lss-over-number{fill:none}',B),
+(JS,'    if (stage) { home.appendChild(svg); D.body.removeChild(stage); }','    if (stage) { home.appendChild(svg); }',B),
+(PX,'return number_bit(text, pt) if kind == "percent"','return number_bit(text, 2 * pt) if kind == "percent"',E),
+(TK,'--done-part: #FFFFFF;','--done-part: #C05A11;',L),
+]
+def main():
+    if not os.path.exists(C): shutil.copytree(R,C,ignore=shutil.ignore_patterns('.git','00_REFERENCE_INTAKE','__pycache__','docs')); os.symlink(R+'/00_REFERENCE_INTAKE',C+'/00_REFERENCE_INTAKE')
+    picks=[int(a) for a in sys.argv[1:]] or range(1,len(M))
+    env={**os.environ,'PYTHONPATH':C+'/src','PYTHONDONTWRITEBYTECODE':'1'}
+    for n in picks:
+        f,a,b,t=M[n]; p=C+'/'+f; s=open(p).read()
+        if s.count(a)!=1: print(n,'ANCHOR',s.count(a),a[:60],flush=True); continue
+        open(p,'w').write(s.replace(a,b))
+        try:
+            r=subprocess.run([sys.executable,'-m','pytest','-q','-x','--no-header','-p','no:cacheprovider','--tb=line','-k','not test_mutation','--rootdir',C,t],cwd=C,env=env,capture_output=True,text=True,timeout=400)
+            said=[l for l in r.stdout.splitlines() if l.startswith(('FAILED','ERROR'))]
+            print(n,'RED  ' if r.returncode==1 else 'ALIVE' if r.returncode==0 else f'rc{r.returncode}',f.split('/')[-1],a[:50].strip().replace('\n',' '),'|',(said or [''])[0][:170],flush=True)
+        finally: open(p,'w').write(s)
+main()

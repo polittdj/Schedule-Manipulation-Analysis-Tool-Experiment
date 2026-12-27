@@ -1,0 +1,133 @@
+{
+ "research": [
+  {
+   "done": [
+    "Read COMMON.md and the lead's log. Fetched Learn pages. Read support.microsoft.com only through web-search extracts, because the host is blocked here.",
+    "Probed bar styles and dates in 23 committed MSPDI files and 27 distinct .mpp files with MPXJ 16.2.0. Cross-checked the MSPDI in-progress summaries, and the three UIDs, against raw XML.",
+    "Scripts are in /tmp/claude-0/s/136670852619/scratchpad/percent/ (j/Probe.java, ana.py, sp.py, sd.py, raw.py). Main checkout not written to."
+   ],
+   "measured": [
+    "Population: summaries except UID 0. MSPDI: 106, of which 8 in progress. The .mpp files: 3,162, of which 1,186 in progress (heavily repeated: 7 are versions of one schedule). Large_Test_File (LTF): 402, of which 161 in progress. `raw.py` gives the same 8.",
+    "Percent equals ActualDuration / Duration within 1 point on 8/8 and 1186/1186. It equals the leaf tasks' sum of ActualDuration / sum of Duration on 8/8, 1183/1186, and LTF 161/161.",
+    "(a) Stop vs (b) walk, differing by >1 day AND >5 % of the bar: MSPDI 8/8, .mpp 1108/1186, LTF 150/161 (median 294 days). (a) vs (c) plain percent: 8/8, 1106/1186, 148/161. (b) vs (c): 1/8, 5/1186, 0/161 (LTF median 2.1 days, max 19.6).",
+    "LTF UID 6528: 58 %, bar 10/8/24 to 3/31/25. Stop 11/1/24 = 14 % of the bar; walk 1/16/25 = 58 %; plain percent 1/17/25 = 58 %. Child 6530 finished 11/1/24; child 6531 (45 %) ran 12/27/24 to its Stop 2/7/25.",
+    "LTF UID 5570: 33 %, bar 11/18/24 to 7/30/25. Stop 2/7/25 = 32 %; walk 2/12/25 = 34 %; plain percent 2/10/25 = 33 %. Status date is 2/7/25, so walk and plain percent both pass it.",
+    "LTF UID 6446: 0 %, no Stop, no ActualStart. Nothing to shade; the number is 0 %.",
+    "In Large Test File2, 5570 is 35 % and its walk lands on 1/9/2026, ten months after the 3/10/2025 status date.",
+    "Walk later than the status date: LTF 75/161, .mpp 528/1186, MSPDI 6/8. Stop: never.",
+    "In-progress summaries with no Stop: 0. With no ActualStart: 0. At 100 % with an active child not done: 0. At 100 % but Stop is not Finish: MSPDI 18/18, .mpp 694/877, LTF 91/117. At 0 % though a child started: LTF 3, MSPDI 4.",
+    "What a summary's Stop is: the EARLIEST child Stop on 1170/1186. Recorded work lies after it on 934/1186 (LTF 126/161). No unfinished leaf work starts before it (0/1186)."
+   ],
+   "findings": [
+    "PERCENT FORMULA. Learn gives TASK_PCT_COMP = (TASK_ACT_DUR / TASK_DUR) * 100 (https://learn.microsoft.com/dotnet/api/websvcproject.projectdataset.taskrow.task_pct_comp?view=office-project-server). For summaries, a forum answer quoting a volunteer moderator says: \"Summary % complete = (sum of all subtask actual durations) / (sum of all subtask durations) x 100%\" (https://learn.microsoft.com/en-us/answers/questions/5178595/how-to-show-complete-in-the-summary). The files agree. So it is a share of duration, not a date.",
+    "FIELDS. Learn: \"Stop is the date that represents the end of the actual portion of a task\" (.../xml-data-interchange/stop-element); \"Resume is the date the remaining portion of a task is scheduled to resume\" (.../resume-element). I found no Microsoft text on Stop, Resume or Actual Duration for summaries specifically.",
+    "DEFAULT PROGRESS STYLE. Learn's repair steps say \"In the Show For... Tasks column, type Normal\", from Actual Start to Complete Through, for Project 2007 and earlier, 2010 and 2013 (https://learn.microsoft.com/en-us/office/troubleshoot/project/progress-bars-not-drawn-for-tasks).",
+    "RULING 24 HOLDS IN THE FILES. All 19 stored views named Gantt Chart have no progress style for summaries; Progress is [Normal, Not Manually Scheduled]. All 27 .mpp files were saved by application version 16. Older versions rest on the Learn page only. One 2025 forum asker says the opposite, that a summary's bar shows \"summary progress\" by default (https://learn.microsoft.com/en-us/answers/questions/5436310/summary-progress-calculation); the view is not named.",
+    "TRACKING GANTT DOES DRAW IT. In the 6 files that store that view, style 'Summary Progress' runs from Start to a separate field, Summary Progress. It is neither Stop nor Complete Through. LTF stores 15 Gantt views of its own, none called Gantt Chart, and none draws summary progress.",
+    "SUMMARY PROGRESS FIELD. Per search extracts of https://support.microsoft.com/en-us/office/summary-progress-task-field-31a0cb15-f1b3-443d-96e2-da206f62449b (page not opened), it rests on subtasks' progress and where they are scheduled, is offered only in Bar Styles, and marks the date through which the summary is complete. MPXJ returns no value for any summary, and the converted LTF MSPDI has none. LODESTAR therefore cannot copy that bar.",
+    "IF THE OPERATOR TURNS IT ON, the end date is UNVERIFIED. The moderator's emulation of Complete Through on a summary is start plus the average subtask actual duration (same 5436310 page): about 11/8/24 for 6528, not 1/16/25. To settle it, add a Summary Progress bar style in his MS Project and read where 6528 ends. He can also put the % Complete field beside the summary bar as text.",
+    "MPXJ getCompleteThrough (javap, Task.calculateCompleteThrough): 0 % gives null; 100 % gives ActualFinish; otherwise ActualStart plus Duration x whole percent / 100, walked through the effective calendar, then optionally moved to the next work start. It has no special case for summaries, so it is not evidence of what MS Project draws.",
+    "(4a) STOP is the only true date of the three, but it draws 14 % on a 58 % bar. It would need: \"Summary: shaded to the earliest Stop among its tasks; later work may be done\". It does not show % complete, and it leaves many 100 % summaries part-shaded.",
+    "(4b, 4c) WALK AND PLAIN PERCENT show the right share, but their end is not a date on which anything happened. Today's legend, \"Shaded: work done through the Stop date\" (src/schedule_forensics/reports/onepager.py:3892), would be FALSE for both. They would need their own look and words such as \"Summary: shaded share of the bar = % complete, not a date\". On a dated axis a reader may still read a date. If shading is wanted, plain percent is the simpler choice, because it claims no calendar.",
+    "(4) THE NUMBER, \"58 %\" beside the bar, is the only form that needs no disclaimer. It is the file's own field and claims no date. It also answers the operator's words, \"show the % complete for that summary bar\".",
+    "Session 9's JUDGE-D row 4 already noted that Tracking Gantt draws to Summary Progress, not Stop. This run confirms it."
+   ],
+   "defaults_taken": [
+    "Lengths are Start to Finish instants in calendar days; LODESTAR's own bar-end rule was not applied.",
+    "Byte-identical files were counted once. The .mpp files are reported apart from the MSPDI files, because Large_Test_File is committed only as .mpp.",
+    "MPXJ could not read tests/fixtures/mspdi/NEGFLOAT_SubDay_Probe.xml. Raw XML shows it adds one summary, at 0 %.",
+    "Did not fetch support.microsoft.com by another route after the network refused it.",
+    "num.py, probe.py and b.log in the percent folder are not mine; another agent seems to share it. I left them alone."
+   ],
+   "lead_ruling_needed": [
+    "Number, shading, or both on a summary bar? My evidence supports the number alone. If shading is wanted too, it should be plain percent with its own look and legend words, never the Stop legend. The operator should see both pictures first (R-A195-16)."
+   ]
+  },
+  {
+   "done": [
+    "Read-only on `base`. Probes and logs: /tmp/claude-0/s/136670852619/scratchpad/percent/{probe,probe3,cmp,cmp3,num2,c185,mkrec,old}.py. Another agent writes there too.",
+    "PATH. `_shading` (web/lodestar_schedule.py:1355-1410) sets `OnePagerItem.done_part` at :240. `shade_part` (reports/onepager.py:3897), `shade_shows` (:3914) and `progress_x` (:3958) turn it into the drawn span at :5170. Compare shades CURRENT only (onepager_compare.py:1714-1731). Split bars use `split_fields`. The painters only read `progress_x`, `shaded` and `mark`.",
+    "Excel lists and hand items carry no percent, so they shade nothing."
+   ],
+   "measured": [
+    "Summary shading simulated as percent x bar length, in whole days: 5 of 761 deck cases and 16 of the byte check's 24 real-file extras change. Only `progress`, `progress_x` and `done_part` differ; nothing moves. The `|chosen` and `|window` variants of deck cases were not run.",
+    "The 18 flagged tasks hold 3 summaries: 6528 (58 %), 5570 (33 %), 6446 (0 %). The 185-task list holds 8, one above 0 % (UID 3929, 94 %).",
+    "6528 shaded to its Stop is 24 of 174 days, 14 %. By percent, the shading ends 2025-01-17.",
+    "Number written after the name, 18 tasks, every bar: no slide, row, type or x change on Timeline or Compare. Control (+60 characters): type 13.9 to 6.9 pt.",
+    "185 tasks, number on in-progress bars only (10): nothing moves. On every bar, 0 % and 100 % included: 116 rows and 4 slide places change. Its Compare drops from 5.5 to 5.0 pt.",
+    "64 schedule deck cases, every bar: 21 change row counts, 5 shrink type, 0 add slides. In-progress bars only (29 cases have some): none moves.",
+    "Summary shading put into a copy of the tree: 74 test cases in 29 functions go red, across 19 likely test files (not the whole suite). 9 other failures also fail without the change.",
+    "Released 2.9.0 archive: a record with done part 0.58 on summary 6528 OPENS, shades 58 % and says \"Shaded: work done through the Stop date\", which is false. An unknown list key or top key is dropped silently. Format 9 is refused by name.",
+    "Shading off: 2 of 64 schedule decks are laid out again, because the legend loses an entry (t3-ssi-timeline-window, c3-ssi-compare-window). No extra moves a bar.",
+    "A longer combined legend sentence lays out 1 of 64 again (t3-ssi-timeline-window)."
+   ],
+   "findings": [
+    "\"A summary shades nothing\" is decided in one line, lodestar_schedule.py:1381. The oracle repeats it (`summary_shaded`, page_space_oracle.py:1724), and so do the help text (lodestar_studio.py:239-242), its test (test_lodestar_progress_page.py:101) and the README (:517).",
+    "(a) SHADING needs its own legend words: a summary's percent is not a Stop date.",
+    "(b) A NUMBER needs room in the name text. Write it only on bars above 0 and below 100 %; the check already says 100 %.",
+    "(c) BOTH: on tasks the two disagree (6997 is 51 %, shaded 74 %), so the legend must explain the shading.",
+    "RECORD for summaries: never write their done part. Write a per-list key naming the summary Unique IDs, as `unread` does, and work out the share from the percent already in the row. 2.9.0 then opens the slide and draws what it drew before, so no format number is needed. Reading the new Excel restore sheet in 2.9.0 is UNVERIFIED.",
+    "A 2.9.0 record does not name its summaries, so in 2.10.0 those bars stay unshaded. The page should say so.",
+    "SWITCH pattern: Format's \"Pushed by / Why\" (lodestar_studio.py:3609; lodestar_actions.py:1175) and the added-by-hand mark (:3729; :1264). It needs a session field, Undo (`CONTENT`, lodestar_history.py:41) and the layout cache keys.",
+    "Off must remove the span, the end mark, a split bar's `shaded` runs, the legend entry, and the \"no Stop\" and \"Stop not after its Start\" notices (lodestar_studio.py:481-495).",
+    "Off must KEEP the check and its legend entry, and the \"could not be read\" notice, reworded: a solid bar otherwise claims no stop. The help's \"is shaded\" needs \"unless hidden\".",
+    "The hover never shows a percent, only \"complete\" (lodestar_slide.js:216-237), so nothing goes there. PowerPoint alt text carries `percent` as restore data: keep it.",
+    "Excel's visible items sheet has no percent column; only \"Schedule (restore)\" has one. The record and that sheet keep percent and done part whatever the switch says.",
+    "Switched off, the record needs format 9. Otherwise 2.9.0 drops the key silently and shows the shading the operator hid.",
+    "With shading off, nothing drawn becomes false, provided the notices and help change as above.",
+    "Shading only: one Show/Hide entry is enough. If the number is also wanted, one three-position setting is simpler than two switches.",
+    "BYTE CHECK: its ALLOW matches cell names over all cases, so it would hide other changes. Instead: (1) with summary shading turned off in memory, 2.10.0 must equal 2.9.0 everywhere, apart from the new record key; (2) with it on, only a named case list may differ, and only in those three fields on summaries above 0 %, the legend words, and the painted files that follow."
+   ],
+   "defaults_taken": [
+    "Simulated summary share: percent x calendar days, rounded half up. What MS Project itself draws was not checked here.",
+    "\"The 185-task list\" is Large_Test_File flagged by Handoff (Flag9), with Text9 or Text21 as the swimlane."
+   ],
+   "lead_ruling_needed": [
+    "Shading, number or both for summaries. The code favours shading: no layout change and no new format.",
+    "Legend words for a summary's shading. A new entry can re-lay out a full slide.",
+    "Does the switch hide summaries too? The operator wrote \"% complete of tasks\". I suggest one switch for both, said in its label.",
+    "Per slide or shared? Colours are shared; R-A195-4 makes the timescale per slide. I suggest per slide, so a restore touches only its own slide.",
+    "When shading is hidden, may the freed legend room re-lay out a full slide (2 of 64), or is the room kept?",
+    "Should Excel's items sheet gain a \"% complete\" column? It would change every schedule's export."
+   ]
+  }
+ ],
+ "pictures": {
+  "done": [
+   "Sheet: /tmp/claude-0/s/136670852619/scratchpad/percent/6-percent.png (1780 x 2840). It shows TODAY, A, B and C, one sentence under each, then the line on a bar where shading and number differ. I looked at the final version.",
+   "Mock: /tmp/claude-0/s/136670852619/scratchpad/percent/mock. The switch is env LS_PCT = strip | number | off. Scripts are in percent/work/: patch.py, drive.py, check.py, compose.py. The first patch had other legend words for B; the mock tree is current.",
+   "Full slides: /tmp/claude-0/s/136670852619/scratchpad/percent/shots/m-none-1.png, m-strip-1.png, m-number-1.png, m-off-1.png.",
+   "I wrote nothing in the main checkout."
+  ],
+  "measured": [
+   "With LS_PCT unset, the mock's slide equals 2.9.0's pixel for pixel (ImageChops difference: None).",
+   "check.py compares the raw XML with the painted pixels: 18 bars ok, `reds 0`. With three values falsified (`--mut`) it reports RED for 6528, 6998 and 6997, `reds 3`.",
+   "UID 6528: raw 58 %, 10/8/24 to 3/31/25; strip ends 1/17/25. UID 5570: raw 33 %, 11/18/24 to 7/30/25; strip ends 2/10/25, three days after the data date of 2/7/25. UID 6446: raw 0 %, nothing drawn.",
+   "Numbers drawn in B, equal to the raw XML: 6528 58, 5542 90, 5541 95, 5540 88, 5543 90, 5570 33, 6998 79, 6997 51, 6531 45.",
+   "No bar, row or type size changes in A, B or C (label_pt 13.883 in all). The legend stays on one row in all three.",
+   "In B, three names leave their bar and stand beside it: 5541, 5540 and 6531. The earlier \"nothing moves\" covered slide, row, type and bar x, not the name's place."
+  ],
+  "findings": [
+   "A uses plain percent of the bar's length, drawn as a thin strip along the bottom of the bar, not as task shading. In the task look, 5570 would claim work done past the data date under a legend that says \"through the Stop date\". That would be false, so I did not draw it.",
+   "Shading a summary to its own Stop was not drawn either: it would show 14 % of the bar on 6528, which is 58 % complete.",
+   "No two choices are the same. C differs from TODAY because the tasks lose their shading and the legend loses that entry.",
+   "The 6997 example (51 % against 74 %) needs care. The 74 % counts the dotted stop. On the solid pieces alone, the dark part is about 49 % (70.3 of 143.8 pt), so the picture roughly agrees with the number. The sheet's line says the way includes the stopped time. The file's own figures give 200 h / 392 h = 51 %.",
+   "Without stops the gap is small on this slide: 6998 is 79 % with its Stop at 77 % of the bar; 5542 is 90 % against 89 %; 6531 is 45 % against 45 %.",
+   "Nothing on the slide itself says which bars are summaries. The green \"Summary\" tags are on my sheet only, outside the slide. A's strip would tell in-progress summaries apart; B's number does not.",
+   "In A the strip runs behind the lower part of the letters. The names stay readable in Bright; the other three views were not looked at.",
+   "In B the number can straddle the shading's end or the data date line (6998, \"79%\"). It stays readable."
+  ],
+  "defaults_taken": [
+   "The number is drawn only above 0 % and below 100 %, after the name, written \"58%\". The sheet says that 0 % and finished bars get none.",
+   "The strip is the lowest 26 % of the bar in the task-shading tone, with the same 1-pt end mark. Its length is rounded to whole days, half up.",
+   "Mock legend words: \"Strip on a summary bar: % complete, not a date\" and \"58% The file's own % complete\".",
+   "Each crop shows 6 of the 18 rows (6528, 6530, 5570, 6998, 6997, 6531). The four skipped rows between them are marked on the sheet; the eight rows below are not shown and not mentioned, apart from the note on the third summary. The legend is enlarged and cut to the entries that matter.",
+   "In C the check mark stays, as the second researcher advised.",
+   "Timeline only, Bright only. Compare, PowerPoint, PDF and the page's notices were not mocked."
+  ],
+  "lead_ruling_needed": [
+   "Show the sheet to the operator and let him choose A, B, or both together. Both together was not drawn. B alone answers \"show the % complete for that summary bar\" without a drawn end that could be read as a date.",
+   "If B is chosen: should a summary at 0 % (6446 on his slide) say \"0%\"? I drew nothing."
+  ]
+ }
+}

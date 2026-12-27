@@ -1,0 +1,4 @@
+wip/notes/session8/S8-lead.md
+wip/notes/session8/NEXT-LEAD-PROMPT.md
+wip/notes/session8/TEST-BUILD.md
+wip/notes/session8/plan8/REST-OF-C-PLAN.md

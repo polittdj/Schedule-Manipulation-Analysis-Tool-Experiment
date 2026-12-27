@@ -1,0 +1,33 @@
+"""The box, static: the page's own components and CSS, injected into the live mock page (Bright)."""
+import os,sys,html
+from pathlib import Path
+W=Path(__file__).resolve().parent; T=W.parent/'mock'; os.chdir(T); sys.path[:0]=[str(T/'src'),str(T/'tests/lodestar'),str(T/'tests')]
+import schedule_forensics; assert schedule_forensics.__file__.startswith(str(T))
+from schedule_page import Server
+from schedule_forensics.web import lodestar_studio as ls
+from schedule_forensics.reports import onepager_tiers as ot
+import json
+note=[n for n in json.load(open(W.parent/'shots/b-mock.json'))[0]['notes'] if 'months are not shown' in n][0].split(': ',1)[1]; note=note[0].upper()+note[1:]
+FY=10
+def words(u,ex): return f"{ot.UNIT_WORDS[u]}: {'FY'+ex.lstrip(chr(39)) if u=='years' and FY>1 else ex}"
+OPT=[('','Not shown')]+[(f'{u} {f}',words(u,ex)) for u in ot.UNITS for f,ex in ot.FORMS[u]]
+RUN=[('1','January to December (calendar)')]+[(str(m),f'{ot.MONTHS[m-1]} to {ot.MONTHS[m-2]}: FY2027 ends in {ot.MONTHS[m-2]} 2027') for m in range(2,13)]
+sel=lambda n,lab,v:ls.select_html(n,OPT,value=v,label=lab,sid='ls_'+n,attrs=' data-ls-auto data-no-i18n')
+body=('<form class="ls-form" id=lsTimescale><div class=ls-fine>The rows above the swimlanes. The Timeline and the Compare each keep their own. The longest unit is always on top. '
+ 'Months, weeks and days follow the calendar. Weeks start on Sunday.</div>'
+ +sel('top','Top row','years year4')+sel('middle','Middle row','quarters quarter-short')+sel('bottom','Bottom row','months month-short')
+ +f'<div class="ls-fine" role=note style="color:var(--text-primary)">{html.escape(note)}</div>'
+ +ls.select_html('run',RUN,value=str(FY),label='Years run',sid='ls_run',attrs=' data-ls-auto data-no-i18n')
+ +'<div class=ls-row>'+ls.button('Back to the usual timeline',variant='ghost',size='sm',kind='submit',attrs=' name=action value=default')+'</div></form>')
+pane=ls._pane('lsPaneTimescale','Timescale',ls._sec('Timescale',body))
+json.dump({'opt':[w for _,w in OPT],'run':[w for _,w in RUN],'note':note},open(W/'box.json','w'))
+from playwright.sync_api import sync_playwright
+s=Server.start()
+with sync_playwright() as p:
+    pg=p.chromium.launch(executable_path='/opt/pw-browsers/chromium').new_page(viewport={'width':1440,'height':900},device_scale_factor=3,reduced_motion='reduce')
+    pg.goto(f'http://127.0.0.1:{s.port}/onepager',wait_until='load')
+    pg.evaluate("h=>{document.documentElement.setAttribute('data-theme','bright');document.querySelector('.ls-panes').insertAdjacentHTML('beforeend',h);document.getElementById('lsPaneTimescale').classList.add('is-open')}",pane)
+    pg.evaluate("document.fonts.ready"); pg.wait_for_timeout(500)
+    e=pg.locator('#lsPaneTimescale'); print(e.bounding_box(), pg.evaluate("[...document.querySelectorAll('#lsPaneTimescale select')].map(e=>[e.scrollWidth,e.clientWidth])"),pg.evaluate("document.documentElement.dataset.theme"))
+    e.screenshot(path=str(W.parent/'shots/box.png'))
+os._exit(0)
