@@ -51,6 +51,15 @@ At S11 this folder goes into `main` with the rest, as the record of how it was d
 - All eleven together, on the final code: 6,392 tests green in three lanes (engine, AI, model, importers, audit; every page test that needs no browser; the guards). Reports, installers, parity: 5,112 green on the version before the last three small fixes.
 - **Not checked:** those last fixes (S6's heading rows, S7 and S9's unfinished work behind the data date, S8's milestones) were tried with the tester's own scripts, but no fresh tester has seen them. The browser tests run only in CI. No real Primavera file was at hand.
 
+## How the landing went on (the session of 2026-12-27, 20:17 UTC)
+
+S2 to S5: #774 to #777. What changed in the tools and why:
+
+- **`land.py` merges the branch of the item before, not `main`,** when that branch's tree is `main`'s tree. After a squash git no longer knows that S9 holds S8, and the same code on both sides conflicts (S9 did, in `diff.py` and `manipulation.py`). `main` is then recorded as merged with `-s ours`, which drops nothing because the two trees are the same.
+- **`tests/engine/test_manipulation.py`** gets a block from S6, S7, S8, S9 and S11. Each branch took the one before it in; the script takes the branch's version only if no definition of `main`'s is missing from it.
+- S5 to S11 were landed one after another against a copy of the repository before S5 was, and nothing was left to do by hand.
+- **S6's last fix was attacked** and fell (ADR-0591, "the last by the session that landed this").
+
 ## Traps this session paid for
 
 - **Run `tests/guards` before every first push.** #773 went red once over five new `round()` calls that were not in `tests/guards/round_site_ledger.tsv`. `gate.sh` runs the folder, `land.py` writes the ledger.

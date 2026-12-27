@@ -14,11 +14,34 @@ def wr(p, s): pathlib.Path(p).write_text(s, encoding="utf-8")
 def one(s, a, b):
     assert s.count(a) == 1, (s.count(a), a[:90]); return s.replace(a, b)
 sh("git", "fetch", "-q", "origin", "main")
-sh("git", "merge", "--no-edit", "origin/main", ok=False)
+# A squash makes git forget that this branch already holds the items before it, and code that both sides know conflicts.
+# The branch of the item before, as it was tested and landed, is remembered: merge THAT, and then record main as merged,
+# which drops nothing because main's tree is that branch's tree, to the byte (checked here; else main itself is merged).
+before = f"local/s{n - 1}"
+STACKED = sh("git", "rev-parse", f"{before}^{{tree}}") == sh("git", "rev-parse", "origin/main^{tree}")
+print("merging", before if STACKED else "origin/main (main has moved past the item before)")
+sh("git", "merge", "--no-commit", "--no-ff", before if STACKED else "origin/main", ok=False)
 DOCS = ["docs/STATE/HANDOFF.md","docs/STATE/HANDOFF-ARCHIVE.md","docs/STATE/SESSION-LOG.md","docs/STATE/LESSONS-LEARNED.md","docs/STATE/NEXT-SESSION-PROMPT.md","docs/STATE/stress-2026-12-27/README.md","docs/STATE/AUDIT-2026-08-27-REPORT.md","tests/guards/round_site_ledger.tsv","pyproject.toml"] + sorted(glob.glob("installer/install-tier*"))
+# the one test file that S6, S7, S8, S9 and S11 all add a block to: the branch's own version holds every block
+# (each branch took the one before it in); it is taken only if no definition of main's is missing from it
+BLOCKS = "tests/engine/test_manipulation.py"
+if BLOCKS in sh("git", "diff", "--name-only", "--diff-filter=U").split():
+    import ast
+    def defs(src): return {getattr(x, "name", None) or ast.unparse(x)[:60]: ast.dump(x) for x in ast.parse(src).body if not isinstance(x, (ast.Import, ast.ImportFrom, ast.Expr))}
+    mine, main_ = defs(sh("git", "show", f"HEAD:{BLOCKS}")), defs(g(BLOCKS))
+    lost = [k for k in main_ if k not in mine]
+    if lost: sys.exit(f"{BLOCKS}: main has what the branch lacks: {lost}")
+    print(f"{BLOCKS}: the branch's version, {len(mine)} definitions, main's {len(main_)} all in it; reworded: {[k for k in main_ if main_[k] != mine[k]]}")
+    sh("git", "checkout", "HEAD", "--", BLOCKS)
 for c in sh("git", "diff", "--name-only", "--diff-filter=U").split():
     if c not in DOCS and c != "docs/METRIC-DICTIONARY.md": sys.exit(f"conflict to resolve by hand: {c}")
-sh("git", "checkout", "origin/main", "--", *DOCS)
+sh("git", "checkout", "origin/main", "--", *DOCS, "docs/METRIC-DICTIONARY.md")  # the dictionary is written anew below
+if STACKED:
+    left = sh("git", "diff", "--name-only", "--diff-filter=U").split()
+    if left: sys.exit(f"still in conflict: {left}")
+    trailer = (HERE / "trailer.txt").read_text(encoding="utf-8").strip()
+    sh("git", "add", "-A"); sh("git", "commit", "-q", "-m", f"Merge {before}, whose tree is main's, into S{n}\n\n{trailer}")
+    sh("git", "merge", "-s", "ours", "--no-commit", "origin/main")
 assert pathlib.Path(f"docs/adr/{adr}-{slug}.md").exists(), "the write-up is on the item's branch"
 high = max(re.match(r"(\d{4})", pathlib.Path(p).name).group(1) for p in glob.glob("docs/adr/0*.md"))
 base = sh("git", "rev-parse", "--short=8", "origin/main").strip()
