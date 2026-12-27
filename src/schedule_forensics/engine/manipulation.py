@@ -41,6 +41,7 @@ from dataclasses import dataclass
 
 from schedule_forensics.engine.cpm import (
     CPMResult,
+    TaskTiming,
     compute_cpm,
     datetime_to_offset,
     offset_to_datetime,
@@ -504,6 +505,20 @@ def _date_limits(task: Task) -> list[_DateLimit]:
     return out
 
 
+def _dates_of(schedule: Schedule, timing: TaskTiming) -> tuple[dt.date, dt.date]:
+    """The days on which an activity starts and finishes. One on hours of its own can do either on
+    a day that the project's calendar does not work."""
+    # a Must-Finish-On date can put a start before the project's, which has no offset
+    start, calendar = schedule.project_start, schedule.calendar
+    begins = timing.early_start_wall or offset_to_start_datetime(
+        start, max(timing.early_start, 0), calendar
+    )
+    ends = timing.early_finish_wall or offset_to_datetime(
+        start, max(timing.early_finish, 0), calendar
+    )
+    return begins.date(), ends.date()
+
+
 def _loosened_date_limits(
     diff: VersionDiff,
     prior: Schedule,
@@ -519,8 +534,10 @@ def _loosened_date_limits(
     The question is whether the activity is still held to the date by ANY limit it carries: a hard
     constraint traded for a deadline on the same day (the usual advice) loosens nothing, nor does
     "start by the 13th" traded for "finish by the 17th" on five days' work. A limit on the start is
-    spent once the activity has started in time. Dates are compared as days. Deadlines on summary
-    rows count, and where an activity became one, the deadlines of its children do."""
+    spent once the activity has started in time. And where its float still says that it is late
+    against the old date, by a deadline further down its path, nothing went out of sight. Dates are
+    compared as days. Deadlines on summary rows count; the date of a summary, or of an activity
+    that became one, is kept by the child that ends it."""
     # a Primavera file has no deadlines for this tool to read: their absence there says nothing
     unread = (current.source_file or "").lower().endswith(".xer")
     prior_by_id, cur_by_id = prior.tasks_by_id, current.tasks_by_id
@@ -538,6 +555,7 @@ def _loosened_date_limits(
 
     told: list[str] = []
     missed: list[int] = []
+    by_constraint = False
     citations: list[Citation] = []
     for uid, was in prior_by_id.items():
         cur = cur_by_id.get(uid)
@@ -545,13 +563,17 @@ def _loosened_date_limits(
             continue
         rows = below.get(uid, []) if cur.is_summary else [cur]
         spans = [
-            current_cpm.timings[t.unique_id] for t in rows if t.unique_id in current_cpm.timings
+            (current_cpm.timings[t.unique_id], t)
+            for t in rows
+            if t.unique_id in current_cpm.timings
         ]
-        starts = min((t.early_start for t in spans), default=None)
-        ends = max((t.early_finish for t in spans), default=None)
+        starts = min((s.early_start for s, _ in spans), default=None)
+        ends = max((s.early_finish for s, _ in spans), default=None)
         length = ends - starts if starts is not None and ends is not None else 0
         kept = _date_limits(cur)
-        held = kept + [x for t in rows if cur.is_summary for x in _date_limits(t)]
+        held = list(kept)
+        if cur.is_summary:  # the child that ends it can carry its date, no other one
+            held += [x for s, t in spans if s.early_finish == ends for x in _date_limits(t)]
         late = False
         moves: list[str] = []
         for old in _date_limits(was):
@@ -568,17 +590,18 @@ def _loosened_date_limits(
                 for new in held
             ):
                 continue
-            reached: dt.date | None = None
-            if starts is not None and ends is not None:
-                # a Must-Finish-On date can put a start before the project's, which has no offset
-                resolve = offset_to_start_datetime if old.on_start else offset_to_datetime
-                reached = resolve(
-                    current.project_start,
-                    max(starts if old.on_start else ends, 0),
-                    current.calendar,
-                ).date()
+            reached = None
+            if spans:
+                reached = (
+                    min(_dates_of(current, s)[0] for s, _ in spans)
+                    if old.on_start
+                    else max(_dates_of(current, s)[1] for s, _ in spans)
+                )
             passed = reached is not None and reached > old.date.date()
+            if passed and not cur.is_summary and spans[0][0].late_finish <= work_ends(old, length):
+                continue  # still late against that date, say by a deadline further on: it shows
             late = late or passed
+            by_constraint = by_constraint or (passed and old.label != "deadline")
             deadline = old.label == "deadline"
             now = next((x for x in kept if (x.label == "deadline") is deadline), None)
             moves.append(
@@ -611,12 +634,14 @@ def _loosened_date_limits(
     if missed:
         detail += f" {len(missed)} would now miss the date they had (UIDs {missed[:12]})."
     before, after = (sum(t.deadline is not None for t in s.tasks) for s in (prior, current))
-    emptied = before > 1 and after == 0
-    if emptied:
+    if before and not after and any("deadline " in line for line in told):
         detail += (
-            f" All {before} deadlines of the prior version are gone: an export that leaves the "
-            "column out looks the same, so look at the file first."
+            " No deadline is left in the file"
+            + (f", where the prior version had {before}" if before > 1 else "")
+            + ": an export that leaves the column out looks the same, so look at the file first."
         )
+    # a whole column gone is more likely the export's doing; one date, or a constraint, is not
+    emptied = before > 1 and not after and not by_constraint
     return [
         Finding(
             category=Category.CONCERN,
