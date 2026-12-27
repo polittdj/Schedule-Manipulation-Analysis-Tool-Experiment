@@ -3,7 +3,7 @@ import re, subprocess, sys, pathlib, glob
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from data import ITEMS
 n = int(sys.argv[1]); adr, ver, slug, branch, title, what, log, ltitle, lesson = ITEMS[n]
-ROUND2 = pathlib.Path(__file__).parent / f"s{n}.round2"
+HERE = pathlib.Path(__file__).resolve().parent
 def sh(*a, ok=True):
     r = subprocess.run(a, capture_output=True, text=True)
     if ok and r.returncode: sys.exit(f"{a}: {r.stdout}{r.stderr}")
@@ -19,9 +19,7 @@ DOCS = ["docs/STATE/HANDOFF.md","docs/STATE/HANDOFF-ARCHIVE.md","docs/STATE/SESS
 for c in sh("git", "diff", "--name-only", "--diff-filter=U").split():
     if c not in DOCS and c != "docs/METRIC-DICTIONARY.md": sys.exit(f"conflict to resolve by hand: {c}")
 sh("git", "checkout", "origin/main", "--", *DOCS)
-text = rd(pathlib.Path(__file__).parent / f"s{n}.adr")
-if ROUND2.exists(): text = text.replace("\n## How it is held\n", "\n" + rd(ROUND2).strip() + "\n\n## How it is held\n")
-wr(f"docs/adr/{adr}-{slug}.md", text)
+assert pathlib.Path(f"docs/adr/{adr}-{slug}.md").exists(), "the write-up is on the item's branch"
 high = max(re.match(r"(\d{4})", pathlib.Path(p).name).group(1) for p in glob.glob("docs/adr/0*.md"))
 base = sh("git", "rev-parse", "--short=8", "origin/main").strip()
 subject = sh("git", "log", "-1", "--format=%s", "origin/main").strip()
@@ -30,7 +28,7 @@ pr = re.findall(r"\(#(\d+)\)", subject)
 s = rd("docs/STATE/stress-2026-12-27/README.md")
 s = one(s, f"| S{n} |", f"| **S{n} — fixed, ADR-{adr}** |")
 done = sorted({int(x) for x in re.findall(r"\| \*\*S(\d+) — fixed", s)})
-open_ = [i for i in range(2, 12) if i not in done]  # S1 is pull request 773
+open_ = [i for i in range(2, 12) if i not in done]
 said = "S" + ", S".join(map(str, done)) + (" is" if len(done) == 1 else " are") + " fixed (each row names its ADR)" + ("; the rest is open on `main`." if open_ else ".")
 s, c = re.subn(r"\*\*(S1 is fixed|S\d[^*]*fixed \(each|Nothing below is fixed)[^*]*\*\*", f"**{said}**", s); assert c == 1, c
 wr("docs/STATE/stress-2026-12-27/README.md", s)
@@ -41,8 +39,9 @@ h = g("docs/STATE/HANDOFF.md"); k = h.index("# (prior) handoffs"); cur, tail = h
 a = g("docs/STATE/HANDOFF-ARCHIVE.md"); m = a.index("# (prior) Handoff")
 old = re.sub(r"^# Handoff", "# (prior) Handoff", cur.rstrip().removesuffix("---").rstrip(), count=1)
 wr("docs/STATE/HANDOFF-ARCHIVE.md", a[:m] + old + "\n\n---\n\n" + a[m:])
-letters = "cdefghijklmnop"; tag = letters[n - 1]
-sec = f"""# Handoff — 2026-12-27 ({tag}) (POLARIS: {title} · stress item S{n} · ADR-{adr} · v{ver})
+import datetime
+today = datetime.datetime.now(datetime.UTC).date().isoformat(); tag = f"S{n}"
+sec = f"""# Handoff — {today} ({tag}) (POLARIS: {title} · stress item S{n} · ADR-{adr} · v{ver})
 
 > **Next-session card:** {card} → model **Opus 5.6**, effort **extra high**,
 > **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
@@ -71,13 +70,13 @@ STATUS (current) — Highest ADR on disk **ADR-{high}**. Version **{ver}** (pypr
 """
 wr("docs/STATE/HANDOFF.md", sec + tail)
 s = g("docs/STATE/SESSION-LOG.md").rstrip("\n")
-wr("docs/STATE/SESSION-LOG.md", s + f"\n\n## 2026-12-27 ({tag}) — POLARIS: {title} (stress item S{n}, ADR-{adr}) · v{ver}\n\n" + "\n".join(f"- {x}" for x in log) + "\n")
+wr("docs/STATE/SESSION-LOG.md", s + f"\n\n## {today} ({tag}) — POLARIS: {title} (stress item S{n}, ADR-{adr}) · v{ver}\n\n" + "\n".join(f"- {x}" for x in log) + "\n")
 if high != adr:
     wr("docs/STATE/SESSION-LOG.md", rd("docs/STATE/SESSION-LOG.md"))
 s = g("docs/STATE/LESSONS-LEARNED.md"); t = "## Part VIII — Daily update entries (newest first)\n\n"
-wr("docs/STATE/LESSONS-LEARNED.md", one(s, t, t + f"### 2026-12-27 ({tag}) — {ltitle}\n\n" + "\n".join(f"* {x}" for x in lesson) + "\n\n"))
+wr("docs/STATE/LESSONS-LEARNED.md", one(s, t, t + f"### {today} ({tag}) — {ltitle}\n\n" + "\n".join(f"* {x}" for x in lesson) + "\n\n"))
 s = g("docs/STATE/NEXT-SESSION-PROMPT.md"); i = s.index("# Kickoff prompt")
-s = f"""> **Next-session card (ADR-0564), written 2026-12-27 with stress item S{n} (ADR-{adr}):** {card} → model
+s = f"""> **Next-session card (ADR-0564), written {today} with stress item S{n} (ADR-{adr}):** {card} → model
 > **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. LODESTAR 2.11.0 stays queued:
 > `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md (ADR-{adr}) wins over this file.
 
@@ -89,17 +88,16 @@ wr("pyproject.toml", s)
 print(f"S{n}: ADR-{adr}, v{ver}, on main {base}; highest ADR {high}; open {rest_txt or 'none'}")
 # the rounding ledger and its census, the dictionary, then the wheel and the nine installers
 import os
-SCR = pathlib.Path(__file__).resolve().parents[2] / "scr"
 env = os.environ | {"PYTHONPATH": str(pathlib.Path("src").resolve())}
 def run(*a):
     r = subprocess.run(a, capture_output=True, text=True, env=env)
     if r.returncode: sys.exit(f"{a}: {r.stdout[-1500:]}{r.stderr[-1500:]}")
     return r.stdout.strip()
-print(run(sys.executable, str(SCR / "ledger.py"), "fix") or "no new round() site")
-print(run(sys.executable, str(SCR / "census.py"), adr))
+print(run(sys.executable, str(HERE / "ledger.py"), "fix") or "no new round() site")
+print(run(sys.executable, str(HERE / "census.py"), adr))
 run(sys.executable, "-c", "from schedule_forensics.web.help import render_dictionary_markdown as r; open('docs/METRIC-DICTIONARY.md','w',encoding='utf-8').write(r())")
 import tempfile, shutil
-with tempfile.TemporaryDirectory(dir=SCR) as d:
+with tempfile.TemporaryDirectory() as d:
     shutil.rmtree("build", ignore_errors=True)
     run(sys.executable, "-m", "build", "--wheel", "--outdir", d)
     shutil.rmtree("build", ignore_errors=True)

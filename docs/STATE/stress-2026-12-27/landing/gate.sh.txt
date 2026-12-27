@@ -1,0 +1,9 @@
+#!/bin/bash
+# gate.sh N — run inside item N's worktree: statics, guards, documents, installers and the item's tests, in parallel (2 to 6 minutes)
+HERE=$(cd "$(dirname "$0")" && pwd); export PYTHONPATH=$PWD/src; O=$(mktemp -d); T=$(cd $HERE && python -c "from data import TESTS; print(TESTS[$1])")
+( ruff check . | tail -1; ruff format --check . | tail -1; python -m mypy src/ | tail -1; bandit -q -r src >/dev/null 2>&1; echo "bandit exit $?"; for f in src/schedule_forensics/web/static/*.js; do node --check $f || echo "NODE FAIL $f"; done; python -m pytest --collect-only -q 2>&1 | tail -1 ) > $O/statics 2>&1 &
+( python -m pytest tests/guards -q -p no:cacheprovider 2>&1 | grep -E "^E  |^FAILED|^ERROR|passed|failed" | cut -c1-240 | tail -8 ) > $O/guards 2>&1 &
+( python -m pytest tests/test_state_docs.py tests/installer tests/test_packaging.py tests/test_operator_kit.py tests/audit/test_audit_20260923_doc.py tests/web/test_help.py tests/web/test_monolith_split_contract.py -q -p no:cacheprovider 2>&1 | grep -E "^E  |^FAILED|^ERROR|passed|failed" | cut -c1-240 | tail -8 ) > $O/docs 2>&1 &
+( python -m pytest $T -q -p no:cacheprovider 2>&1 | grep -E "^E  |^FAILED|^ERROR|passed|failed" | cut -c1-240 | tail -8 ) > $O/item 2>&1 &
+( python tools/lodestar/build_lodestar.py --check 2>&1 | tail -1 ) > $O/lodestar 2>&1 &
+wait; for f in statics lodestar guards docs item; do echo "== $f"; cat $O/$f; done

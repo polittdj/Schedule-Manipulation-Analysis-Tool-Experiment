@@ -11,9 +11,12 @@ ITEMS = {
  "only baselined work earns its place on the SPI(t) curve",
  ["**S3:** three finished activities that were never baselined turned SPI(t) from 0.25 FAIL into 1.00 PASS. Only work on the baseline curve earns a step of it now. TP4_FX01 0.81 → 0.73; the Large Test Files by one and three activities."],
  ["**S3 re-proved** red; SVt, the forecast and the WBS breakdown share the function and follow.",
-  "**The tester** recounted 358 of 358 groups with its own code."],
+  "**The tester** recounted 358 of 358 groups with its own code.",
+  "**On the way there:** #773 went red once, because five new `round()` calls were not in the rounding ledger (`tests/guards/round_site_ledger.tsv`). The local runs before that push had left `tests/guards` out."],
  "The two counts of a ratio have to come from the same people",
- ["The numerator counted everyone who was finished, the curve only those with a baseline. **Lesson:** write the population once and take both terms from it."]),
+ ["The numerator counted everyone who was finished, the curve only those with a baseline. **Lesson:** write the population once and take both terms from it.",
+  "`tests/guards` belongs in every run before a push: CI needed 49 minutes to say what the folder says in two.",
+  "A suite was running on a tree when fixes were merged into that tree; the run was worth nothing and was thrown away. **Lesson:** a measured tree is a copy of its own (QC-1 says so, and it still happened)."]),
 4: ("0589","1.0.333","margin-that-has-been-used-is-not-margin","claude/stress-s4-margin-left",
  "margin that has been used is not margin",
  ["**S4:** a 20-day margin of which 18 were used counted as 20, total and effective. Both count what is left, on the panel, the dashboard, the risk bounds and the zero-margin curve.",
@@ -74,4 +77,17 @@ ITEMS = {
   "**The stress list S1 to S11 is closed with this.**"],
  "Small statements need twins too",
  ["The quickest way to remove a false alarm is to stop looking. **Lesson:** each of the six has a case that must still fire, and two first attempts failed on it."]),
+}
+
+#: the tests that hold each item, for gate.sh
+TESTS = {
+    3: "tests/engine/metrics",
+    4: "tests/engine tests/web/test_zero_margin_sra.py tests/web/test_margin_dashboard_view.py",
+    5: "tests/engine/metrics tests/web/test_performance_view.py tests/web/test_performance_design_layout.py",
+    6: "tests/engine/test_manipulation.py tests/engine/test_diff.py tests/engine/test_pair_series.py tests/web/test_compare_picker.py",
+    7: "tests/engine/test_manipulation.py tests/engine/test_pair_series.py",
+    8: "tests/engine tests/audit/test_audit_20260923_cpm.py tests/web/test_integrity_target_scope.py",
+    9: "tests/engine tests/web/test_compare_picker.py",
+    10: "tests/engine/test_logic_integrity.py tests/engine/test_scorecards.py tests/web/test_logic_checks.py",
+    11: "tests/engine tests/parity/test_fuse_hardfile_parity.py tests/web/test_logic_checks.py",
 }
