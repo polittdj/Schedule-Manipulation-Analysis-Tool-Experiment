@@ -55,6 +55,9 @@ def _finding(prior: Schedule, current: Schedule, metric_id: str) -> Finding | No
         (ConstraintType.SNLT, 250, False),
         (ConstraintType.FNLT, 11, True),  # three days before it can finish: float is clamped
         (ConstraintType.MFO, 20, True),  # pinned later than its logic puts it
+        (ConstraintType.MFO, 14, True),  # frozen where it is: the next slip will not show
+        (ConstraintType.FNLT, 14, True),  # no room left
+        (ConstraintType.FNLT, 15, False),  # a day of it
     ],
 )
 def test_only_a_constraint_that_changes_something_holds_the_date(

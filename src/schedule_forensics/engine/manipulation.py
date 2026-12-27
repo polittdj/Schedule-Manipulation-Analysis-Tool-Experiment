@@ -39,10 +39,10 @@ import datetime as dt
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from schedule_forensics.engine.cpm import CPMError, CPMResult, compute_cpm, offset_to_datetime
+from schedule_forensics.engine.cpm import CPMResult, TaskTiming, compute_cpm, offset_to_datetime
 from schedule_forensics.engine.dcma_audit import Citation
 from schedule_forensics.engine.diff import LinkKey, VersionDiff, diff_versions
-from schedule_forensics.engine.metrics._common import effective_critical_incomplete
+from schedule_forensics.engine.metrics._common import effective_critical_incomplete, to_offset
 from schedule_forensics.engine.recommendations import (
     SEVERITY_ORDER,
     Category,
@@ -507,43 +507,16 @@ def _progress_rolled_back(
     ]
 
 
-#: constraints tried one by one after the first joint solve; the rest stay told, as before
-_MAX_TRIED_ALONE = 20
-
-
-def _held_by(current: Schedule, current_cpm: CPMResult, uids: Sequence[int]) -> list[int]:
-    """Those of ``uids`` whose own date constraint really holds them: without it the activity's
-    dates or its float are different. One solve without all of the constraints clears the ones that
-    change nothing even then; the others are tried alone, so that one is not blamed for what
-    another constraint further up the chain does."""
-
-    def _moved(without: Sequence[int]) -> set[int]:
-        freed = {"constraint_type": ConstraintType.ASAP, "constraint_date": None}
-        tasks = tuple(
-            t.model_copy(update=freed) if t.unique_id in without else t for t in current.tasks
-        )
-        try:
-            solved = compute_cpm(current.model_copy(update={"tasks": tasks})).timings
-        except CPMError:  # nothing is known of a network that does not solve: keep it told
-            return set(without)
-        return {
-            u
-            for u in without
-            if (solved[u].early_start, solved[u].early_finish, solved[u].total_float)
-            != (
-                current_cpm.timings[u].early_start,
-                current_cpm.timings[u].early_finish,
-                current_cpm.timings[u].total_float,
-            )
-        }
-
-    if not uids:
-        return []
-    moved = _moved(uids)
-    left = [u for u in uids if u in moved]
-    if len(uids) == 1:
-        return left
-    return [u for n, u in enumerate(left) if n >= _MAX_TRIED_ALONE or _moved([u])]
+def _has_room(schedule: Schedule, task: Task, timing: TaskTiming) -> bool:
+    """Is there still working time between the activity and its no-later-than date? Then that date
+    is not where its zero float comes from. A Must-Start-On / Must-Finish-On date never has room:
+    it freezes the activity where it is, so that a later slip will not show in its dates."""
+    if task.has_mandatory_constraint:
+        return False
+    limit = to_offset(schedule, task.constraint_date)
+    starts = task.constraint_type is ConstraintType.SNLT
+    reached = timing.early_start if starts else timing.early_finish
+    return limit is not None and limit > reached
 
 
 def _constraint_tightening(
@@ -561,13 +534,13 @@ def _constraint_tightening(
     constraint coincides with ≤ 0 total float in the current network — i.e. the constraint is
     actually what is holding the date, the masking signature — not on every constraint edit.
 
-    ≤ 0 total float is not proof of that: an activity on the critical path has it anyway, and a
-    finish-no-later-than date a year away holds nothing. So the network is solved without the new
-    constraint, and only one whose activity then moves, or gains or loses float, is told (ADR-0596).
+    ≤ 0 total float alone is not proof of that: an activity on the critical path has it anyway, and
+    a finish-no-later-than date a year away holds nothing. One that still has room is not told
+    (ADR-0596).
     """
     tf = current_cpm.timings
     cur_by_id = current.tasks_by_id
-    suspects: list[int] = []
+    offenders: list[Citation] = []
     for td in diff.changed_tasks:
         if td.changed("constraint_type") is None:
             continue
@@ -579,12 +552,10 @@ def _constraint_tightening(
             and not prior.has_hard_constraint
             and cur.percent_complete < 100.0
             and timing is not None
-            and timing.total_float <= 0  # the constraint may be binding / clamping the date
+            and timing.total_float <= 0  # the constraint is binding / clamping the date
+            and not _has_room(current, cur, timing)
         ):
-            suspects.append(cur.unique_id)
-    offenders = [
-        _cite(current_file, cur_by_id[u]) for u in _held_by(current, current_cpm, suspects)
-    ]
+            offenders.append(_cite(current_file, cur))
     if not offenders:
         return []
     detail = (
