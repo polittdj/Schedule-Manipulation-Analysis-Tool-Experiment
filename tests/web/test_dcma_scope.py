@@ -71,3 +71,18 @@ def test_scope_redirect_is_local_only(loaded: tuple[TestClient, SessionState, st
     )
     assert r.status_code == 303
     assert r.headers["location"] == "/"
+
+
+def test_the_explainer_names_the_real_default_and_the_link_rule(
+    loaded: tuple[TestClient, SessionState, str],
+) -> None:
+    """Parity has been the default since ADR-0287, and the panel still called pure logic the
+    default in three places; it also has to say that Leads and Lags count links there (ADR-0585).
+    """
+    client, st, key = loaded
+    text = client.get(f"/analysis/{key}").text
+    assert st.dcma_acumen_parity is True
+    assert "parity (ON, the default)" in text and "Use Acumen parity (the default)" in text
+    for stale in ("(default, OFF)", "Use pure-logic (default)", "The default is unchanged"):
+        assert stale not in text, stale
+    assert "Leads, Lags (2, 3)" in text and "Counts <b>links</b>" in text
