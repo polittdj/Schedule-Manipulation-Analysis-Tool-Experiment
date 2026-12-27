@@ -344,8 +344,7 @@ def compute_evm_indices(
         tcpi = _index(
             "tcpi",
             "TCPI",
-            # + 0.0: a finished job over nothing left is 0.0, never "-0.0"
-            (total_budget - bcwp) / budget_left + 0.0 if budget_left else None,
+            (total_budget - bcwp) / budget_left if budget_left else None,
             1.0,
             Direction.LE,
             disclosed=actuals_missing,
@@ -355,7 +354,12 @@ def compute_evm_indices(
         # reference library's own figure (-1.21 on the 24-hour Hard_File), and "<= 1.0" is true of
         # every negative number. The bar asks whether the rest can still land on budget, and
         # nothing can: the verdict is FAIL whatever the quotient reads (ADR-0587).
-        out["tcpi"] = tcpi if budget_left >= 0 else replace(tcpi, status=CheckStatus.FAIL)
+        # + 0.0: next to nothing over a negative rest rounds to "-0.0"
+        out["tcpi"] = (
+            tcpi
+            if budget_left >= 0
+            else replace(tcpi, value=tcpi.value + 0.0, status=CheckStatus.FAIL)
+        )
     else:
         out["spi"] = _na_index("spi", "SPI")
         out["cpi"] = _na_index("cpi", "CPI")

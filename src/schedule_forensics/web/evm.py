@@ -199,12 +199,11 @@ def _budget_spent_note(cost_idx: dict[str, MetricResult], *, cost_loaded: bool) 
         return ""
     if tcpi.status is CheckStatus.NOT_APPLICABLE:
         said = "The recorded actual cost <b>equals the whole budget</b>, so TCPI has nothing to divide by"
-    elif tcpi.status is CheckStatus.FAIL and tcpi.value <= 0:
+    elif tcpi.status is CheckStatus.FAIL and tcpi.value < 1.0:  # it fails under its own bar
         said = (
             "The recorded actual cost is <b>already more than the whole budget</b>, so TCPI fails: "
             "no efficiency on the work that is left can bring the total back to the budget. The "
-            "figure is the reference library&rsquo;s own; at or below zero it is not a low, "
-            "comfortable target"
+            "figure is the reference library&rsquo;s own; here it is not a low, comfortable target"
         )
     else:
         return ""

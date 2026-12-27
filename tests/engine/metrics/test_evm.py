@@ -428,6 +428,8 @@ def test_tcpi_passes_low_and_fails_high_as_its_published_definition_states() -> 
         (50.0, 150.0, -1.0, CheckStatus.FAIL),  # 50 to do, 50 already overspent
         (100.0, 150.0, 0.0, CheckStatus.FAIL),  # finished, over budget
         (100.0, 90.0, 0.0, CheckStatus.PASS),  # finished, under budget
+        (99.9, 200.0, 0.0, CheckStatus.FAIL),  # next to nothing left to do: 0.0, not "-0.0"
+        (50.0, 99.99, 5000.0, CheckStatus.FAIL),  # a cent left: tight, not overspent
         (
             50.0,
             100.0,
