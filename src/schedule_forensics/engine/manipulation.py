@@ -259,9 +259,17 @@ def _broken_down_tasks(
             + (f" ({idle} inactive)" if idle else "")
         )
         done = task.is_complete or (active and all(t.is_complete for t in active))
-        # a row without a link, a crew or a place on the critical path was a heading typed before
-        # its tasks: the day that MS Project gives such a row was never work
-        heading = not (uid in linked or task.resource_assignments or uid in prior_critical)
+        # an untouched row without a link, a crew, a budget or a place on the critical path was a
+        # heading typed before its tasks: the ONE day that MS Project gives such a row was never
+        # work. More than that day, or anything reported on it, was
+        heading = before <= per_day and not (
+            uid in linked
+            or task.resource_assignments
+            or uid in prior_critical
+            or task.actual_start
+            or task.percent_complete
+            or task.budgeted_cost
+        )
         if done or heading or not task.is_active:
             continue
         spans = [
