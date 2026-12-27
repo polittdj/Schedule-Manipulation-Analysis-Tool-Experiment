@@ -358,6 +358,9 @@ from schedule_forensics.web.chrome import (
     _OP_TEXT as _OP_TEXT,
 )
 from schedule_forensics.web.chrome import (
+    _PRINT_GUARD_NOTICE as _PRINT_GUARD_NOTICE,
+)
+from schedule_forensics.web.chrome import (
     _SPINE as _SPINE,
 )
 from schedule_forensics.web.chrome import (
@@ -437,6 +440,9 @@ from schedule_forensics.web.chrome import (
 )
 from schedule_forensics.web.chrome import (
     _page_explainer as _page_explainer,
+)
+from schedule_forensics.web.chrome import (
+    _print_guard_html as _print_guard_html,
 )
 from schedule_forensics.web.chrome import (
     _render_nav as _render_nav,
@@ -537,6 +543,7 @@ from schedule_forensics.web.driving import _whole_schedule_data as _whole_schedu
 # header, the EVM page body, the index/days formatters, the explainer and the threshold
 # legend — lives in ``web/evm.py`` now, extracted verbatim. Same ``X as X`` re-export idiom.
 from schedule_forensics.web.evm import _actuals_missing_note as _actuals_missing_note
+from schedule_forensics.web.evm import _budget_spent_note as _budget_spent_note
 from schedule_forensics.web.evm import _evm_body as _evm_body
 from schedule_forensics.web.evm import _evm_days_str as _evm_days_str
 from schedule_forensics.web.evm import _evm_explainer as _evm_explainer
@@ -4297,8 +4304,16 @@ def create_app(
     def _export_response(fmt: str, tableset: TableSet, stem: str) -> Response:
         media, renderer = _EXPORT_MEDIA[fmt]
         safe = "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in stem) or "export"
+        # the workbook's printed header / footer follow the session's marking (R-77 (2), R-92):
+        # the page's own sentence (``_cui_marking``) only when UNCLASSIFIED; None keeps ADR-0113's
+        # CUI words, byte for byte. The .docx is not changed here (recorded for after 2.5.0).
+        if renderer is render_xlsx:
+            cls, text = _cui_marking(session())
+            content = render_xlsx(tableset, marking=text if cls == "unclassified" else None)
+        else:
+            content = renderer(tableset)
         return Response(
-            content=renderer(tableset),
+            content=content,
             media_type=media,
             headers={"Content-Disposition": f'attachment; filename="{safe}.{fmt}"'},
         )

@@ -25,6 +25,7 @@ from __future__ import annotations
 import datetime as dt
 import random
 from itertools import pairwise
+from typing import Any
 
 import pytest
 
@@ -409,6 +410,22 @@ def test_the_summary_strip_shows_every_non_zero_count_without_cutting_one(
         assert box.pt >= 3.6
 
 
+def _counted(moving_prior: list[list[str]], moving_current: list[list[str]]) -> tuple[Any, Any]:
+    """The swimlane "L" on a dense slide — seven filler swimlanes of eight simultaneous
+    activities, 56 rows in all — and its CHANGE SUMMARY box: whole, and inside its band."""
+    filler = [
+        [f"Filler {lane}", f"Long activity {lane}-{k}", "1/1/2027 - 3/1/2027"]
+        for lane in range(7)
+        for k in range(8)
+    ]
+    lay = build_compare_layout(_cmp(moving_prior + filler, moving_current + filler), TODAY, "t")
+    assert lay.row_h < oc.FLOORS[0][0], lay.row_h  # the floors really were stepped down
+    box = next(b for b in lay.summaries if lay.lanes[b.lane].name == "L")
+    assert "…" not in " ".join(box.lines) and box.pt >= oc.SUMMARY_MIN
+    assert len(box.lines) * box.pt * 1.25 <= (box.y1 - box.y0) - 1.5 + 0.01
+    return lay.lanes[box.lane], box
+
+
 def test_a_one_row_lane_on_a_dense_slide_still_shows_every_count() -> None:
     """The case the old three-line strip cut first: a ONE-row lane on a slide dense enough to step
     the rows down to a floor (here 6 pt). The old rule gave the counts one line at 3.8 pt and cut
@@ -417,8 +434,12 @@ def test_a_one_row_lane_on_a_dense_slide_still_shows_every_count() -> None:
     Re-baselined on purpose (ADR-0544): the strip is wrapped for the monospace face LODESTAR paints
     it in (0.6 em per glyph, where the 3.6-pt floor was ruled under Calibri's 0.52), so this strip
     no longer fits two 3.6-pt lines; rather than cut it, the strip steps down — to 3.5 pt here,
-    never below ``SUMMARY_MIN`` — and stays whole (``test_onepager_summary_fit.py``)."""
-    # six milestones two months apart, so the lane packs into ONE row
+    never below ``SUMMARY_MIN`` — and stays whole (``test_onepager_summary_fit.py``).
+
+    Lead note (LODESTAR 2.9): a row holds two items at most, so the six moves below take three rows
+    and are no longer a one-row lane; they stay, every count whole, and the ONE-row lane is the
+    next test's."""
+    # six milestones two months apart: three rows of two
     moving_prior = [["L", f"Item {i}", f"{1 + 2 * i}/1/2027"] for i in range(5)]
     moving_current = [
         ["L", "Item 0", "1/1/2027", "Done"],  # unchanged, complete
@@ -427,22 +448,23 @@ def test_a_one_row_lane_on_a_dense_slide_still_shows_every_count() -> None:
         ["L", "Item 3", "7/1/2027", "Complete"],  # unchanged, complete
         ["L", "Fresh", "11/15/2027"],  # new ("Item 4" removed)
     ]
-    # seven filler swimlanes of eight simultaneous activities: one row each, 56 rows in all
-    filler = [
-        [f"Filler {lane}", f"Long activity {lane}-{k}", "1/1/2027 - 3/1/2027"]
-        for lane in range(7)
-        for k in range(8)
-    ]
-    doc = _cmp(moving_prior + filler, moving_current + filler)
-    lay = build_compare_layout(doc, TODAY, "t")
-    assert lay.row_h < oc.FLOORS[0][0], lay.row_h  # the floors really were stepped down
-    box = next(b for b in lay.summaries if lay.lanes[b.lane].name == "L")
-    assert lay.lanes[box.lane].rows == 1
+    lane, box = _counted(moving_prior, moving_current)
+    assert lane.rows == 3
     text = " ".join(box.lines)
     for part in ("slipped 1", "pulled in 1", "unchanged 2", "new 1", "removed 1", "complete 2"):
         assert part in text, (part, box.lines, box.pt)
-    assert "…" not in text and box.pt >= oc.SUMMARY_MIN
-    assert len(box.lines) * box.pt * 1.25 <= (box.y1 - box.y0) - 1.5 + 0.01
+
+
+def test_a_lane_of_one_row_keeps_every_count_whole(two_per_row: None) -> None:
+    """The ONE-row lane itself since LODESTAR 2.9: two items half a year apart, a change each."""
+    lane, box = _counted(
+        [["L", "Item 1", "3/1/2027"], ["L", "Gone", "9/1/2027"]],
+        [["L", "Item 1", "3/9/2027", "Done"]],
+    )
+    assert lane.rows == 1 and box.pt < oc.SUMMARY_FLOOR  # stepped down to stay whole
+    text = " ".join(box.lines)
+    for part in ("slipped 1", "removed 1", "complete 1"):
+        assert part in text, (part, box.lines, box.pt)
 
 
 # ── "the tasks always stay in the correct swimlanes": a seeded fuzz of the whole pipeline ─────

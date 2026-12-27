@@ -1,0 +1,2 @@
+cases 1267 | cells 69450 | page texts 31558 | put back: {'the Restore box': 1172, 'ft off the slide, the PowerPoint, ▦ DATA and the Excel list:': 68, ' Excel export — the change log keeps every one that changed:': 136, 'he Excel list — the change log keeps every one that changed:': 80, ' off the slide, the PowerPoint, ▦ DATA and the Excel export:': 80}
+VERDICT: EQUAL

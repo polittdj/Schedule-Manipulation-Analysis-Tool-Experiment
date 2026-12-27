@@ -1,0 +1,2244 @@
+diff --git a/src/schedule_forensics/lodestar/intake.py b/src/schedule_forensics/lodestar/intake.py
+index 06789f3..c76284b 100644
+--- a/src/schedule_forensics/lodestar/intake.py
++++ b/src/schedule_forensics/lodestar/intake.py
+@@ -24,9 +24,12 @@ this module, which only LODESTAR's server imports (G31).
+   MS Project XML, read by :func:`~schedule_forensics.reports.schedule_read.read_mspdi`, which reads
+   it or refuses it by its own sentence (a mark, a document type, a root that is not ``Project``).
+ * ``<\\0`` or ``\\0<`` with NO mark — UTF-16 written without its mark — is refused HERE, by name
+-  (G46 a): the reader would read it, and garble every letter outside ASCII without a word ("Café"
+-  comes back as other characters; the product's importer does the same — a product defect,
+-  reported, not fixed in this unit).
++  (G46 a), before the reader is asked. Since R-177 (E-08-F2) the reader alone would refuse it too,
++  by its own sentence, wherever a letter outside ASCII makes the bytes not UTF-8 (the reader decodes
++  strictly and no longer garbles a letter without a word; the product's importer still does — a
++  product defect, reported, not fixed in this unit); an all-ASCII file of this kind the reader
++  alone would still read, its names right, when it declares UTF-8 or no encoding — one that
++  declares UTF-16, as a UTF-16 writer does, the reader alone refuses by its own sentence.
+ * anything else, the empty file included — one sentence naming ``.xlsx``, ``.mpp`` and ``.xml``.
+ 
+ **Reading** (:func:`read`) a schedule kind: a ``.mpp`` through
+diff --git a/src/schedule_forensics/lodestar/server.py b/src/schedule_forensics/lodestar/server.py
+index a7dfb35..b696672 100644
+--- a/src/schedule_forensics/lodestar/server.py
++++ b/src/schedule_forensics/lodestar/server.py
+@@ -99,6 +99,7 @@ from schedule_forensics.reports.onepager_compare import compare_layout_json
+ from schedule_forensics.reports.onepager_links import Link
+ from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
+ from schedule_forensics.reports.schedule_read import MAX_SCHEDULE_BYTES
++from schedule_forensics.reports.session_payload import json_too_deep
+ from schedule_forensics.reports.tableset import TableSet
+ from schedule_forensics.reports.xlsx import render_xlsx
+ from schedule_forensics.web import lodestar_actions as studio_actions
+@@ -823,8 +824,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+             raise _Refused(415, "a studio call must be application/json")
+         raw = self._body(MAX_FORM_BYTES)
+         try:
+-            data = json.loads(raw.decode("utf-8") or "{}", object_pairs_hook=_no_repeat)
+-        except (UnicodeDecodeError, ValueError) as exc:
++            text = raw.decode("utf-8") or "{}"
++            if json_too_deep(text):  # R-110 D2: never a RecursionError (HTTP 500 on 3.10)
++                raise ValueError("nested too deep")
++            data = json.loads(text, object_pairs_hook=_no_repeat)
++        except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+             raise _Refused(400, "the request body is not JSON") from exc
+         if not isinstance(data, dict):
+             raise _Refused(400, "the request body must be a JSON object")
+diff --git a/src/schedule_forensics/reports/pdf_read.py b/src/schedule_forensics/reports/pdf_read.py
+index 58fca05..da97a87 100644
+--- a/src/schedule_forensics/reports/pdf_read.py
++++ b/src/schedule_forensics/reports/pdf_read.py
+@@ -32,6 +32,8 @@ import json
+ import re
+ import zlib
+ 
++from schedule_forensics.reports.session_payload import json_too_deep
++
+ #: An input larger than this is refused unread: a One-Pager PDF is tens of kilobytes.
+ MAX_PDF_BYTES = 64 * 1024 * 1024
+ #: An attachment that inflates past this is not a session payload.
+@@ -151,8 +153,14 @@ def _inflate(raw: bytes) -> bytes | None:
+ 
+ def _is_payload(body: bytes) -> bool:
+     try:
+-        obj = json.loads(body.decode("utf-8"))
+-    except (UnicodeDecodeError, ValueError):
++        text = body.decode("utf-8")
++    except UnicodeDecodeError:
++        return False
++    if json_too_deep(text):  # R-110 D2: never a RecursionError (HTTP 500 on 3.10); one answer
++        return False
++    try:
++        obj = json.loads(text)
++    except (ValueError, RecursionError):
+         return False
+     return isinstance(obj, dict) and PAYLOAD_KEY in obj
+ 
+diff --git a/src/schedule_forensics/reports/pptx_read.py b/src/schedule_forensics/reports/pptx_read.py
+index a12e443..f3b51b8 100644
+--- a/src/schedule_forensics/reports/pptx_read.py
++++ b/src/schedule_forensics/reports/pptx_read.py
+@@ -34,6 +34,7 @@ from typing import Any, NoReturn
+ from xml.parsers import expat
+ 
+ from schedule_forensics.reports.pptx import CUSTOM_XML_NS, ITEM_DESCR, SETTINGS_DESCR
++from schedule_forensics.reports.session_payload import json_too_deep
+ 
+ #: Cap on the TOTAL decompressed bytes read from one deck (the parts this reader opens, summed —
+ #: media and the parts it never opens cost nothing). A LODESTAR deck's parts are tens of
+@@ -139,10 +140,15 @@ class _Budget:
+ 
+ 
+ def _record(text: str, prefix: str) -> dict[str, Any] | None:
+-    """The JSON object after ``prefix`` in one alt text, or ``None`` when it is not one."""
++    """The JSON object after ``prefix`` in one alt text, or ``None`` when it is not one — nested
++    past ``MAX_JSON_DEPTH`` included, judged before the parser (R-110 D2: never a RecursionError
++    out of :func:`read_pptx`, an HTTP 500 on Python 3.10; D1: one answer on every Python)."""
++    body = text[len(prefix) :]
++    if json_too_deep(body):
++        return None
+     try:
+-        got = json.loads(text[len(prefix) :])
+-    except ValueError:
++        got = json.loads(body)
++    except (ValueError, RecursionError):
+         return None
+     return got if isinstance(got, dict) else None
+ 
+diff --git a/src/schedule_forensics/reports/schedule_read.py b/src/schedule_forensics/reports/schedule_read.py
+index 697a423..be66926 100644
+--- a/src/schedule_forensics/reports/schedule_read.py
++++ b/src/schedule_forensics/reports/schedule_read.py
+@@ -65,9 +65,10 @@ not what its field's kind expects.
+   segments is built on (the stoppage rule reads more of a calendar, the last section below).
+ 
+ **What is refused, by name: every file the product refuses** (G14 — LODESTAR reads exactly the
+-files POLARIS² reads). The bytes are read as the product reads them: decoded as UTF-8, a leading
+-mark dropped and a byte that is not UTF-8 replaced, the parser then told the text is UTF-8
+-whatever the file declares (``importers/mspdi.py:138``, ``web/app.py:8046``). Refused: a file
++files POLARIS² reads — save where this module refuses MORE, below). The bytes are read as UTF-8,
++a leading mark dropped, the parser then told the text is UTF-8 (``importers/mspdi.py:138``,
++``web/app.py:8046``); where the product replaces a byte that is not UTF-8 and passes over a
++declared encoding, this module refuses the file (E-08-F2, below). Refused: a file
+ over :data:`MAX_SCHEDULE_BYTES`; one that begins with a UTF-16 or UTF-32 byte-order mark; text
+ that is not well-formed XML; the words of a document type or entity declaration anywhere in the
+ text; a root that is not ``<Project>``; no usable project start; a project calendar whose day
+@@ -99,7 +100,14 @@ text that begins as a date does): a resource's rate below zero in any row of its
+ row's start or the status date is such a text, an unreadable value in a booking's time-phased
+ block dated by one. (A third stood here until ADR-0550: a document type declaration in a UTF-16
+ file without a byte-order mark, which the product read, its entities expanded. The product now
+-refuses it too — the XML guard below.)
++refuses it too — the XML guard below.) And since LODESTAR 2.5 (E-08-F2, lead rulings R-89 and
++R-177) two that overrule G14 for exactly these files: bytes that are not UTF-8 text, which the
++product reads with each such byte REPLACED (a garbled name drawn on the slide), are refused
++(:data:`NOT_UTF8_REFUSED`); and an XML declaration naming an encoding other than UTF-8 (compared
++without regard to case; ``UTF8`` names none), which the product passes over, is refused
++(:data:`OTHER_ENCODING_REFUSED`) — even over bytes that are all ASCII and would read right. The
++product's own twin of this refusal (pull request 748, ADR-0558) is not merged: named, not
++touched.
+ Nothing is defaulted in silence: what the reader did that an operator should know is in
+ :attr:`Schedule.notes`, as sentences with counts and none of the file's content.
+ 
+@@ -675,6 +683,29 @@ def _refuse_declaration(*_args: object) -> None:
+     raise ScheduleError(_DECLARATION_REFUSED)
+ 
+ 
++#: E-08-F2 (lead rulings R-89, R-177): the file's text is UTF-8 or it is not read — never read by
++#: its declaration, never drawn with a replaced letter. Default words, the operator's to change;
++#: fixed words: nothing of the file is in them (LAW 1).
++NOT_UTF8_REFUSED = (
++    "The file's bytes are not UTF-8 text, so its letters cannot be read as written; an MS "
++    "Project XML file is read as UTF-8 only. Save it as XML again from MS Project, which "
++    "writes UTF-8."
++)
++OTHER_ENCODING_REFUSED = (
++    "The file declares a text encoding other than UTF-8; an MS Project XML file is read as "
++    "UTF-8 only. Save it as XML again from MS Project, which writes UTF-8."
++)
++
++
++def _refuse_other_encoding(_version: str, encoding: str | None, _standalone: int) -> None:
++    """expat's own reading of the XML declaration: an ``encoding`` other than UTF-8 (compared
++    as XML 1.0 compares encoding names: without regard to case) refuses the file — even over
++    bytes that are all ASCII (R-177, Q1), and ``UTF8`` too, which names no encoding (Q2).
++    ``None`` — a declaration naming no encoding — is UTF-8 by XML 1.0 section 4.3.3."""
++    if encoding is not None and encoding.upper() != "UTF-8":
++        raise ScheduleError(OTHER_ENCODING_REFUSED)
++
++
+ class _Census:
+     """The parse's element handlers: each element counted as expat reports its START, then handed
+     to the tree builder — so a document past :data:`MAX_SCHEDULE_ELEMENTS` elements, or past
+@@ -723,10 +754,12 @@ class _Census:
+ def _parse_document(data: bytes) -> ET.Element:
+     """The document as an element tree with every namespace dropped from its tags.
+ 
+-    The text is the product's: the bytes decoded as UTF-8 with a leading mark dropped and a byte
+-    that is not UTF-8 replaced, then handed to expat as text, which tells it the text is UTF-8
+-    whatever the file declares — what ``ElementTree.fromstring`` does with the product's string.
+-    So a file is well-formed here exactly when it is there. expat parses and the C
++    The text is the bytes decoded as UTF-8 with a leading mark dropped — STRICTLY: a byte that is
++    not UTF-8 refuses the file (:data:`NOT_UTF8_REFUSED`), where the product replaces it — then
++    handed to expat as text, which tells it the text is UTF-8; an XML declaration naming another
++    encoding refuses the file (:func:`_refuse_other_encoding`, expat's own reading of the
++    declaration), where the product passes over it (E-08-F2). A file that passes both is
++    well-formed here exactly when it is well-formed in the product. expat parses and the C
+     ``TreeBuilder`` builds, so the document-type hook below is expat's own and no parser that
+     lacks it is ever given the text. A hook that raises stops expat at once — which is how the
+     task and element caps refuse a document as its elements ARRIVE (:class:`_Census`), before the
+@@ -744,7 +777,10 @@ def _parse_document(data: bytes) -> ET.Element:
+             "The file begins with a UTF-16 or UTF-32 byte-order mark; an MS Project XML file is "
+             "read as UTF-8, so save it as UTF-8."
+         )
+-    text = data.decode("utf-8-sig", errors="replace")
++    try:
++        text = data.decode("utf-8-sig")  # strict: a byte that is not UTF-8 is never replaced
++    except UnicodeDecodeError:
++        raise ScheduleError(NOT_UTF8_REFUSED) from None
+     if any(word in text for word in _DECLARATION_WORDS):
+         raise ScheduleError(_DECLARATION_REFUSED)
+     builder = ET.TreeBuilder()
+@@ -752,6 +788,8 @@ def _parse_document(data: bytes) -> ET.Element:
+     parser.buffer_text = True
+     # every declaration lives inside a document type, whose START this fires on
+     parser.StartDoctypeDeclHandler = _refuse_declaration
++    # the XML declaration, as expat reads it, fires before the first element (E-08-F2)
++    parser.XmlDeclHandler = _refuse_other_encoding
+     census = _Census(builder)
+     parser.StartElementHandler = census.start
+     parser.EndElementHandler = census.end
+diff --git a/src/schedule_forensics/reports/session_payload.py b/src/schedule_forensics/reports/session_payload.py
+index 7875c2f..581789e 100644
+--- a/src/schedule_forensics/reports/session_payload.py
++++ b/src/schedule_forensics/reports/session_payload.py
+@@ -75,6 +75,7 @@ from schedule_forensics.reports.onepager_links import Link, rebind
+ from schedule_forensics.reports.schedule_read import LEFT_OUT_REASONS, MAX_EXTRAS, FieldMapping
+ from schedule_forensics.reports.schedule_slack import NOTE_KINDS
+ from schedule_forensics.reports.tableset import Cell, Table
++from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADDED_CELLS
+ 
+ #: The record's wire formats. FORMAT 1 is LODESTAR 2.1's (ADR-0544). FORMAT 2 (ADR-0545) has the
+ #: very same keys — what is new is a list whose rows carry the Unique-ID column, six cells wide,
+@@ -151,6 +152,74 @@ SCHEDULE_SHEETS = {
+ #: A cap on what a reader will take as a record (a record of a 144-item list is ~40 KB) — and a
+ #: schedule's record over it is refused at export (:func:`export_refusal`), never written.
+ MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
++#: The deepest nesting a record's JSON may have (R-110 D1 / D2: ONE input, ONE answer on every
++#: interpreter the archive supports). The writer nests a record seven deep (measured over every
++#: page and kind of slide an export writes); Python 3.10's parser raises past about 1,000 levels
++#: and 3.13's only past about 10,000 (MEASURED: the deepest array nesting ``json.loads`` reads is
++#: 9,998 on 3.13 and 9,997 on 3.12 wherever it is called; on 3.11 and 3.10 it is about 1,000 and
++#: moves with the caller's stack — 993 to 995 at a script's top level, 972 or 973 from 20 frames
++#: deeper; by R12-V1, R12-V2 and R12-FIX4), so between them one record was refused on 3.10 ("not
++#: JSON", a false sentence) and restored on 3.13, and a deep alt text, PDF attachment or studio
++#: call body was an HTTP 500 on 3.10 alone. Every JSON a drop or a studio call hands a parser is
++#: measured against this FIRST, with no recursion (:func:`json_too_deep`).
++MAX_JSON_DEPTH = 64
++#: How many escapes of one string one match of :data:`_JSON_TOKEN` takes. ``re`` keeps one frame
++#: per pass of a group's repeat until its match ends: with the repeat unbounded, a string of escape
++#: pairs cost about 60 MB per MiB of text on 3.13 and 77 on 3.10 (R12-V2 F-MEM, measured: a 32 KB
++#: PDF whose attachment is a valid JSON string of ``\\`` pairs took the restore door from about
++#: 0.1 GB to 2 GB; R-190). Bounded, one scan holds at most this many frames, whatever the text.
++_ESCAPES_PER_MATCH = 256
++#: One bracket (group 1 opens, group 2 closes) or a JSON string (escapes included) — what
++#: :func:`json_too_deep` counts. The string's CLOSING quote (group 3) is optional: an
++#: unterminated string then runs to the end of the text in ONE match (it is not JSON, and the
++#: parser refuses it). With the quote required, every opening quote of an unterminated run
++#: re-scanned to the end — quadratic: 32,001 characters took 3.4 s and a 200 KB record held the
++#: session lock past any answer (ATTACK-R A-1, measured). A well-formed string ends at its first
++#: unescaped quote either way, so a JSON text's verdict is unchanged. Group 4 (empty) marks a
++#: string whose match stopped at the bound with another escape next: :data:`_JSON_STRING_REST`
++#: takes it on from there, so the string ends where one unbounded match would have ended it.
++_JSON_TOKEN = re.compile(
++    r'([\[{])|([\]}])|"[^"\\]*(?:\\.[^"\\]*){0,' + str(_ESCAPES_PER_MATCH) + r'}(?:(")|(?=\\.)())?'
++)
++#: The rest of a string after a match of :data:`_JSON_TOKEN` stopped at the bound: the next
++#: escapes (up to the bound again), then the closing quote (group 1) or another stop at the bound
++#: before an escape (group 2).
++_JSON_STRING_REST = re.compile(
++    r'(?:\\.[^"\\]*){1,' + str(_ESCAPES_PER_MATCH) + r'}(?:(")|(?=\\.)())?'
++)
++#: The refusal of a record nested past :data:`MAX_JSON_DEPTH` — default words, the operator's to
++#: change; fixed words: nothing of the record is in them.
++TOO_DEEP = "the record is nested deeper than any LODESTAR record"
++
++
++def json_too_deep(text: str, limit: int = MAX_JSON_DEPTH) -> bool:
++    """Whether ``text`` opens more than ``limit`` arrays and objects inside one another — counted
++    by a flat scan (strings skipped whole, so a bracket inside one is not counted), never by a
++    parser, so the answer is the same on every Python whatever its recursion limit. Linear in the
++    text's length (one match per bracket, per string, and per :data:`_ESCAPES_PER_MATCH` escapes of
++    a string), and flat in memory: no match holds more than that many frames and no string is
++    copied out of the text (R-190)."""
++    depth = 0
++    pos = 0
++    while True:
++        for match in _JSON_TOKEN.finditer(text, pos):
++            kind = match.lastindex
++            if kind == 1:
++                depth += 1
++                if depth > limit:
++                    return True
++            elif kind == 2:
++                depth -= 1
++            elif kind == 4:  # a string whose match stopped at the bound, an escape next
++                break
++        else:
++            return False
++        rest = _JSON_STRING_REST.match(text, match.end())
++        while rest is not None and rest.lastindex == 2:  # ...and stopped at the bound again
++            rest = _JSON_STRING_REST.match(text, rest.end())
++        if rest is None:  # pragma: no cover - group 4 is matched only before an escape
++            return False
++        pos = rest.end()
+ 
+ 
+ class PayloadError(ValueError):
+@@ -440,8 +509,14 @@ def parse_payload(data: bytes) -> dict[str, Any]:
+     if len(data) > MAX_PAYLOAD_BYTES:
+         raise PayloadError("the record is larger than any slide's")
+     try:
+-        got = json.loads(data.decode("utf-8"))
+-    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
++        text = data.decode("utf-8")
++    except UnicodeDecodeError as exc:
++        raise PayloadError("the record is not JSON") from exc
++    if json_too_deep(text):  # R-110 D1: one answer on every Python, judged before any parser
++        raise PayloadError(TOO_DEEP)
++    try:
++        got = json.loads(text)
++    except (ValueError, RecursionError) as exc:
+         raise PayloadError("the record is not JSON") from exc
+     if not isinstance(got, dict) or not isinstance(got.get(ROOT), dict):
+         raise PayloadError("the record carries no LODESTAR slide")
+@@ -466,6 +541,9 @@ def parse_payload(data: bytes) -> dict[str, Any]:
+     return got
+ 
+ 
++# The three sentences R-110 H1 / A-3 added below — "numbered outside a sheet's rows", "wider than a
++# sheet", "make a larger sheet than LODESTAR reads" — are default words, the operator's to change;
++# fixed words: nothing of the record but its slot's name (already checked) is in them.
+ def _check_rows(rows: object, what: str) -> None:
+     if not isinstance(rows, list):
+         raise PayloadError(f"the record's {what} rows are not a list")
+@@ -478,6 +556,21 @@ def _check_rows(rows: object, what: str) -> None:
+             or not all(isinstance(c, str) for c in row[1])
+         ):
+             raise PayloadError(f"the record's {what} rows are not rows")
++        # R-110 H1: a row number is a row of a sheet — 1 to Excel's last row, the workbook door's
++        # own bound — never a count the workbook export would build row by row (a row numbered
++        # 10**400 held the session lock past any answer); ``True`` is no row number
++        if isinstance(row[0], bool) or not 1 <= row[0] <= LAST_ROW:
++            raise PayloadError(f"the record's {what} rows are numbered outside a sheet's rows")
++        if len(row[1]) > LAST_COLUMN:  # ATTACK-R A-3 (R-177 Q15): a row of a sheet, in width too
++            raise PayloadError(f"the record's {what} rows are wider than a sheet")
++    # ...and the sheet the workbook export builds from them (:func:`_rows_table`: every row up to
++    # the last, each padded to the widest, at least five) is held to the workbook door's own cell
++    # budget — a 60 KB record asked for two billion cells and the export ran out of memory (A-3)
++    if rows:
++        last = max(row[0] for row in rows)
++        widest = max(5, max(len(row[1]) for row in rows))
++        if last * widest > MAX_PADDED_CELLS:
++            raise PayloadError(f"the record's {what} rows make a larger sheet than LODESTAR reads")
+ 
+ 
+ # ── the lists back through the parser ─────────────────────────────────────────────────────────
+diff --git a/src/schedule_forensics/reports/xlsx_read.py b/src/schedule_forensics/reports/xlsx_read.py
+index 9f1c674..91d8c42 100644
+--- a/src/schedule_forensics/reports/xlsx_read.py
++++ b/src/schedule_forensics/reports/xlsx_read.py
+@@ -19,8 +19,11 @@ OUT of ``<sheetData>`` (18 of the 51 Excel-authored workbooks under ``00_REFEREN
+ row numbers), so a row's position in the list is not the row the operator sees; the number comes
+ from ``<row r=>``. ECMA-376 makes ``r=`` optional on rows and cells alike — a missing one is the
+ previous row or column plus one — and a present one that cannot be read, or rows that run
+-backwards, are refused by name rather than guessed. ``read_xlsx`` is unchanged (the SRA importers
+-read through it); both readers share one decompression budget and one hardened XML parser.
++backwards, are refused by name rather than guessed; so is a row past Excel's last row, whether its
++``r=`` names it or it is counted on from the row before (R-185 F1). ``read_xlsx`` is unchanged (the
++SRA importers read through it); both readers share one decompression budget and one hardened XML
++parser. A refusal's words are fixed: no text of the file is in them, only a row number the reader
++counted or read as a number (R-185 N3).
+ """
+ 
+ from __future__ import annotations
+@@ -56,11 +59,18 @@ _MAX_XLSX_DECOMPRESSED_BYTES = 500 * 1024 * 1024
+ #: and every row is padded out to its widest cell — so a 773-byte sheet whose one cell sat in
+ #: column ``ZZZZZZZ`` asked this reader for a billions-wide row: a MemoryError from an upload the
+ #: decompression budget never saw, because the XML is tiny (ADR-0539's red team, measured).
+-_MAX_COLUMNS = 16_384
+-_MAX_ROWS = 1_048_576
++#: (Also the width bound of a LODESTAR record's list rows — ``session_payload._check_rows``,
++#: ATTACK-R A-3, lead ruling R-177 Q15: one source.)
++LAST_COLUMN = 16_384
++_MAX_COLUMNS = LAST_COLUMN
++#: Excel's last row: no sheet has a row past it (also the record's row-number bound, R-110 H1).
++LAST_ROW = 1_048_576
++_MAX_ROWS = LAST_ROW
+ #: ...and the padded grid as a whole: 30,000 Excel-valid rows each reaching column XFD is a 148 KB
+-#: upload and ~490 million cells. Twenty million padded cells is far past any real workbook.
+-_MAX_PADDED_CELLS = 20_000_000
++#: upload and ~490 million cells. Twenty million padded cells is far past any real workbook. A
++#: record's restore sheet is held to the same budget, counted as the export pads it (A-3, Q15).
++MAX_PADDED_CELLS = 20_000_000
++_MAX_PADDED_CELLS = MAX_PADDED_CELLS
+ 
+ 
+ def _refuse_doctype(*_args: object) -> NoReturn:
+@@ -93,8 +103,15 @@ def _parse_xml(data: bytes) -> ET.Element:
+         parser.Parse(data, True)
+     except XlsxError:
+         raise  # the document type's refusal — never relabelled "malformed" by the clause below
+-    except (expat.ExpatError, LookupError, ValueError) as exc:
++    except expat.ExpatError as exc:
++        # expat's own words ("<its error string>: line N, column M") carry no byte of the part
+         raise XlsxError(f"malformed xlsx XML part: {exc}") from exc
++    except (LookupError, ValueError) as exc:
++        # ...but a codec's words name the encoding the PART declared ("unknown encoding: <it>"),
++        # so they are not shown (R-185 N3; default words, the operator's to change)
++        raise XlsxError(
++            "malformed xlsx XML part: it declares an encoding this reader cannot use"
++        ) from exc
+     return _clark_names(builder.close())
+ 
+ 
+@@ -115,6 +132,14 @@ def _clark_names(root: ET.Element) -> ET.Element:
+     return root
+ 
+ 
++# The reader's refusals from here on name what is wrong — and, where they can, the row (a number
++# the reader counted, or read as a number; never a row 0, which no sheet has; every number with
++# thousands separators, as 1,048,576 is written) — never the file's own text, which the restore
++# toast and the list and risks slots show (R-185 N3, R12-RV2 X1). Default words, the operator's
++# to change.
++_PAST_LAST_COLUMN = "a cell reference is past Excel's last column (XFD)"
++
++
+ def _col_index(ref: str) -> int:
+     """0-based column index from an A1-style cell ref (``A`` -> 0, ``AA`` -> 26)."""
+     m = _CELL_RE.match(ref)
+@@ -122,12 +147,12 @@ def _col_index(ref: str) -> int:
+         return 0
+     letters = m.group(1)
+     if len(letters) > 3:
+-        raise XlsxError(f"cell reference {ref!r} is past Excel's last column (XFD)")
++        raise XlsxError(_PAST_LAST_COLUMN)
+     idx = 0
+     for ch in letters:
+         idx = idx * 26 + (ord(ch) - ord("A") + 1)
+     if idx > _MAX_COLUMNS:
+-        raise XlsxError(f"cell reference {ref!r} is past Excel's last column (XFD)")
++        raise XlsxError(_PAST_LAST_COLUMN)
+     return idx - 1
+ 
+ 
+@@ -185,7 +210,8 @@ def read_xlsx_numbered(
+     its stored ``1`` / ``0`` (the One-Pager's completion column: a typed TRUE is "done").
+ 
+     Raises :class:`XlsxError` as :func:`read_xlsx` does, and also for a row or cell reference that
+-    cannot be read or rows that are not in ascending order.
++    cannot be read or rows that are not in ascending order, and for a row past Excel's last row
++    (named by ``r=`` or counted on without it, R-185 F1).
+     """
+ 
+     def read(root: ET.Element, shared: list[str]) -> list[tuple[int, list[str]]]:
+@@ -311,20 +337,34 @@ def _read_sheet_numbered(
+     return rows
+ 
+ 
++def _which_row(previous: int) -> str:
++    """The row a refusal is about, by where it sits: a sheet has no row 0, so the row before the
++    first is never named (R12-RV2 X1). Every row number in the reader's words is written as
++    Excel's last row is, with thousands separators — one number format (``,`` is locale-free)."""
++    return "the sheet's first row" if previous == 0 else f"the row after row {previous:,}"
++
++
+ def _row_number(ref: str | None, previous: int) -> int:
+     if not ref:
+-        return previous + 1
+-    if not ref.isdigit() or int(ref) < 1:
+-        raise XlsxError(f"unreadable row number r={ref!r} after row {previous}")
+-    number = int(ref)
++        number = previous + 1
++    else:
++        if not ref.isdigit():
++            raise XlsxError(f"{_which_row(previous)} has a row number that cannot be read")
++        number = int(ref)
++        if number < 1:
++            # read, and 0: a number, not an unreadable one (R12-RV2 X1)
++            raise XlsxError(f"{_which_row(previous)} is numbered 0, and Excel's rows start at 1")
++    # R-185 F1: one bound for every row — a row with no ``r=`` is the previous row plus one, and
++    # that count is held to Excel's last row exactly as a given ``r=`` is (empty rows add no
++    # padded cells, so before this a workbook of empty rows numbered its last row past it)
+     if number > _MAX_ROWS:
+-        raise XlsxError(f"row number r={ref!r} is past Excel's last row (1,048,576)")
++        raise XlsxError(f"{_which_row(previous)} is past Excel's last row (1,048,576)")
+     if number <= previous:
+-        raise XlsxError(f"rows out of order: row {number} follows row {previous}")
++        raise XlsxError(f"rows out of order: row {number:,} follows row {previous:,}")
+     return number
+ 
+ 
+ def _ref_column(ref: str, row: int) -> int:
+     if not _CELL_RE.match(ref):
+-        raise XlsxError(f"unreadable cell reference {ref!r} on row {row}")
++        raise XlsxError(f"a cell reference that cannot be read is on row {row:,}")
+     return _col_index(ref)
+diff --git a/tests/lodestar/test_lodestar_intake.py b/tests/lodestar/test_lodestar_intake.py
+index 5a7f957..d18f573 100644
+--- a/tests/lodestar/test_lodestar_intake.py
++++ b/tests/lodestar/test_lodestar_intake.py
+@@ -23,7 +23,7 @@ from typing import Any
+ import pytest
+ 
+ from schedule_forensics.lodestar import intake, mpp_bridge
+-from schedule_forensics.reports.schedule_read import read_mspdi
++from schedule_forensics.reports.schedule_read import ScheduleError, read_mspdi
+ from schedule_forensics.reports.tableset import Table, TableSet
+ from schedule_forensics.reports.xlsx import render_xlsx
+ from schedule_forensics.web import onepager_actions as actions
+@@ -323,10 +323,20 @@ def test_utf_16_with_no_mark_is_refused_by_name_never_read(
+     order: str, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+     data = wide(accented_mspdi(), order)
+-    # why the sniff must refuse it: the reader READS it and garbles the accented name, silently
+-    garbled = read_mspdi(data)
+-    assert len(garbled.tasks) == 28
+-    assert not any(t.name.endswith("Café") for t in garbled.tasks)
++    # why the sniff must refuse it: the reader alone cannot say what it is. PIN MOVED BY NAME
++    # (E-08-F2, lead rulings R-89 / R-177): the reader no longer READS it and garbles the
++    # accented name — it refuses the bytes as not UTF-8, which is true but does not name UTF-16;
++    # the sniff below still refuses it FIRST, by its own sentence. The old lines, kept:
++    #   garbled = read_mspdi(data)
++    #   assert len(garbled.tasks) == 28
++    #   assert not any(t.name.endswith("Café") for t in garbled.tasks)
++    with pytest.raises(ScheduleError) as alone:
++        read_mspdi(data)
++    assert str(alone.value) == (
++        "The file's bytes are not UTF-8 text, so its letters cannot be read as written; an MS "
++        "Project XML file is read as UTF-8 only. Save it as XML again from MS Project, which "
++        "writes UTF-8."
++    )
+     read: list[int] = []
+     monkeypatch.setattr(intake, "read_mspdi", lambda *a: read.append(1))
+     name = "Projets/Café — révisé.xml"
+diff --git a/tests/lodestar/test_lodestar_py310.py b/tests/lodestar/test_lodestar_py310.py
+index ef1a403..344266e 100644
+--- a/tests/lodestar/test_lodestar_py310.py
++++ b/tests/lodestar/test_lodestar_py310.py
+@@ -37,10 +37,19 @@ and scan pass it — the old blindness, kept visible), ``datetime.UTC`` / ``enum
+ the name check both pass it; only the run on 3.10 fails, while the same archive's run on this
+ interpreter passes).
+ 
++Since LODESTAR 2.5 two more runs take the archive's real doors on both interpreters and require
++the same answer (one input, one answer): a SCHEDULE read, mapped and exported to PowerPoint and
++Excel, and the committed reference conversion of Large Test File 2 read (E-20-F1, lead rulings
++R-89 / R-177; a PowerPoint or workbook compared by its members' bytes, never its zip bytes, which
++two zlib builds may deflate differently); and every record door handed a JSON nested past any
++record or a string that never ends — a restore from a PowerPoint's record and from its alt text, a
++PDF attachment, a studio call (R-110 D1 / D2, ATTACK-R A-1: before, 3.10 answered "not JSON" or
++HTTP 500 where 3.13 restored).
++
+ Out of a Linux 3.10's reach — UNVERIFIED: names only Windows or macOS has (``winreg``,
+ ``subprocess.CREATE_NO_WINDOW``, absent on every Linux Python, so neither side of the comparison
+-can judge them); and behaviour on the paths the end-to-end job does not take (the Compare slide,
+-the PDF and Excel exports, a restore), which are judged here by name and by import only.
++can judge them); and behaviour on the paths none of these runs takes (the Compare slide, the PDF
++export), which are judged here by name and by import only.
+ """
+ 
+ from __future__ import annotations
+@@ -50,6 +59,7 @@ import http.client
+ import importlib.util
+ import json
+ import os
++import re
+ import shutil
+ import subprocess
+ import sys
+@@ -58,8 +68,10 @@ from types import ModuleType
+ 
+ import pytest
+ import test_lodestar_pyz as pyz
++from lodestar_probe import multipart, request
+ 
+ from ast_reach import Names, guarded_nodes, module_path, reaches
++from schedule_forensics.reports.pptx_read import read_pptx
+ 
+ #: The variable CI's ``lodestar-py310`` job sets to ``actions/setup-python``'s ``python-path``
+ #: (the name pull request 738's draft 3.10 replay reads too).
+@@ -342,6 +354,326 @@ def test_mutation_a_3_11_behaviour_on_the_upload_path_fails_only_the_run_on_3_10
+         pyz._end_to_end(py310, mutant, there)
+ 
+ 
++# ── a SCHEDULE on the floor (stage E's E-20-F1, lead ruling R-89) ─────────────────────────────
++
++#: The synthetic schedule of the page tests (``schedule_page.schedule``: calendars, an elapsed
++#: duration, the five marks, a left-out task) with ONE duration on task 1 — so a duration extra
++#: (``std:Duration``) is drawn and exported too.
++_GOLDEN = pyz.ROOT / "tests" / "fixtures" / "golden" / "fuse_ltf" / "Large_Test_File2.mspdi.xml.gz"
++#: What every schedule request carries (the POST gate of ADR-0539 asks for one of the two).
++_SAME = [("Sec-Fetch-Site", "same-origin")]
++
++
++def _schedule_run(python: str, archive: Path, work: Path) -> dict[str, str]:
++    """A SCHEDULE through the real doors of a real LODESTAR started from ``archive`` on
++    ``python``: the synthetic schedule uploaded, its fields chosen by the page's own form (swimlane,
++    include flag, Phase, Duration), then the page's state, the PowerPoint and the workbook; and the
++    committed reference conversion of Large Test File 2 (2,125 task rows) uploaded and read. What it
++    answers, as digests of the bytes — the same requests on two interpreters must give the same
++    bytes (R-94: one input, one answer)."""
++    import gzip
++    import hashlib
++    import io
++    import zipfile
++    from urllib.parse import urlencode
++
++    import schedule_page as sp
++
++    def sha(body: bytes) -> str:
++        # a PowerPoint or a workbook is compared by its MEMBERS — each name and its decompressed
++        # bytes — never by the zip's own bytes: two interpreters may link two zlib builds whose
++        # deflate output differs for the same member (ATTACK-R P9; CI's macOS / Windows runners)
++        if body[:4] == b"PK\x03\x04":
++            with zipfile.ZipFile(io.BytesIO(body)) as z:
++                members = [
++                    [i.filename, hashlib.sha256(z.read(i)).hexdigest()] for i in z.infolist()
++                ]
++            return "zip " + hashlib.sha256(json.dumps(members).encode()).hexdigest()
++        return hashlib.sha256(body).hexdigest()
++
++    def drop(name: str, data: bytes) -> int:
++        body, ctype = multipart({}, name, data)
++        return request(
++            port,
++            "POST",
++            "/onepager/upload",
++            body=body,
++            headers=[("Content-Type", ctype), *_SAME],
++            timeout=120,
++        ).status
++
++    def press(path: str, fields: dict[str, str]) -> int:
++        return request(
++            port,
++            "POST",
++            path,
++            body=urlencode(fields).encode(),
++            headers=[("Content-Type", "application/x-www-form-urlencoded"), *_SAME],
++        ).status
++
++    xml = sp.schedule().replace(
++        b"<Name>Design</Name>", b"<Name>Design</Name><Duration>PT76H0M0S</Duration>", 1
++    )
++    proc, port, _out, err = pyz._launch(
++        [python, str(archive), "--no-browser", "--no-shortcut"], work
++    )
++    got: dict[str, str] = {}
++    try:
++        got["drop"] = str(drop("Schedule.xml", xml))
++        got["map"] = str(
++            press("/onepager/mapping", {"slot": "list", "lane": sp.LANE, "include": sp.FLAG})
++        )
++        for key in (sp.PHASE, "std:Duration"):
++            press("/onepager/mapping", {"slot": "list", "add": key})
++        for path in ("/api/state?page=timeline", "/export/pptx/onepager", "/export/xlsx/onepager"):
++            reply = request(port, "GET", path, timeout=120)
++            got[path] = f"{reply.status} {sha(reply.body)}"
++        got["golden"] = str(drop("Large_Test_File2.xml", gzip.decompress(_GOLDEN.read_bytes())))
++        state = request(port, "GET", "/api/state?page=timeline", timeout=120)
++        said = re.search(r"is a schedule of ([0-9,]+) tasks", state.text)
++        got["golden read"] = said.group(1) if said else state.text[:300]
++        got["golden state"] = f"{state.status} {sha(state.body)}"
++        bye = pyz._quit(port)
++        assert bye is None or bye.status == 200
++        proc.wait(timeout=30)
++    finally:
++        pyz._stop(proc)
++    got["stderr"] = err.read_text(errors="replace")
++    return got
++
++
++def test_a_schedule_is_read_and_exported_alike_on_python_3_10(py310: str, tmp_path: Path) -> None:
++    """E-20-F1: a SCHEDULE — not only an Excel list — through the shipped archive on the 3.10,
++    against the same archive on THIS interpreter (the oracle: the same requests, another Python).
++    Every answer is a success and every byte is the same."""
++    here, there = tmp_path / "here", tmp_path / "there"
++    here.mkdir()
++    there.mkdir()
++    mine = _schedule_run(sys.executable, pyz.PYZ, here)
++    # 2,125 <Task> rows in the file (a byte count of the gz member; Unique ID 0 among them)
++    assert mine["drop"] == "303" and mine["golden read"] == "2,125", mine
++    assert all(v.startswith("200 ") for k, v in mine.items() if k.startswith(("/", "golden s"))), (
++        mine
++    )
++    assert _schedule_run(py310, pyz.PYZ, there) == mine
++
++
++# ── one JSON, one answer: a nesting bound before any parser recurses (R-110 D1 / D2) ──────────
++
++
++def _nested(n: int) -> str:
++    return "[" * n + "]" * n
++
++
++def _pdf_attaching(body: bytes) -> bytes:
++    """The smallest PDF a restore reads an attachment from: one ``/Type /EmbeddedFile`` stream."""
++    return (
++        b"%PDF-1.4\n1 0 obj\n<< /Type /EmbeddedFile /Length "
++        + str(len(body)).encode()
++        + b" >>\nstream\n"
++        + body
++        + b"\nendstream\nendobj\ntrailer\n<< >>\n%%EOF\n"
++    )
++
++
++def _with_alt_text(deck: bytes, extra: bytes) -> bytes:
++    """``deck`` with ``extra`` put at the head of its first item's alt-text record (XML-escaped)."""
++    import io
++    import zipfile
++
++    out = io.BytesIO()
++    with zipfile.ZipFile(io.BytesIO(deck)) as src, zipfile.ZipFile(out, "w") as dst:
++        for info in src.infolist():
++            blob = src.read(info.filename)
++            if info.filename == "ppt/slides/slide1.xml":
++                head = b'descr="LODESTAR item: {'
++                assert head in blob
++                blob = blob.replace(head, head + extra.replace(b'"', b"&quot;") + b",", 1)
++            dst.writestr(info.filename, blob, zipfile.ZIP_DEFLATED)
++    return out.getvalue()
++
++
++def _with_record_text(deck: bytes, text: str) -> bytes:
++    """``deck`` with its custom XML record's text replaced by ``text`` (XML-escaped)."""
++    import io
++    import zipfile
++
++    esc = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").encode()
++    out = io.BytesIO()
++    with zipfile.ZipFile(io.BytesIO(deck)) as src, zipfile.ZipFile(out, "w") as dst:
++        for info in src.infolist():
++            blob = src.read(info.filename)
++            if info.filename.startswith("customXml/item") and b"urn:lodestar:session" in blob:
++                blob = re.sub(
++                    rb"(<lodestar\b[^>]*>).*(</lodestar>)",
++                    lambda m: m.group(1) + esc + m.group(2),
++                    blob,
++                    flags=re.S,
++                )
++            dst.writestr(info.filename, blob, zipfile.ZIP_DEFLATED)
++    return out.getvalue()
++
++
++def _deep_run(python: str, archive: Path, work: Path) -> dict[str, str]:
++    """The record doors of a real LODESTAR started from ``archive`` on ``python``, each handed a
++    JSON nested past any record, or a 200 KB string that never ends: a real Timeline export's
++    record given a 1,100-deep value (W10); the same deck with no record and a 3,000-deep alt text,
++    and with its record kept (W11); a studio call's body 3,000 deep (W12); a PDF attachment 1,100
++    and 3,000 deep (W14); and the unterminated strings at the record, the call and the PDF (W15a,
++    ATTACK-R A-1: each must answer within 20 s — v1's scan held the one lock past any answer).
++    What each answers: its status and the sentence the page is given."""
++    import schedule_page as sp
++    from lodestar_probe import ROWS, twin_xlsx
++
++    def restore(name: str, data: bytes) -> str:
++        body, ctype = multipart({}, name, data)
++        reply = request(
++            port,
++            "POST",
++            "/onepager/restore/upload",
++            body=body,
++            headers=[("Content-Type", ctype), ("Accept", "application/json"), *_SAME],
++            timeout=20,
++        )
++        if reply.status == 200:
++            return f"200 {json.loads(reply.body)['toast']['text']}"
++        return f"{reply.status} {reply.text[:120]}"
++
++    def call(body: bytes) -> str:
++        reply = request(
++            port,
++            "POST",
++            "/api/title",
++            body=body,
++            headers=[("Content-Type", "application/json"), *_SAME],
++            timeout=20,
++        )
++        return f"{reply.status} {reply.text[:120]}"
++
++    proc, port, _out, err = pyz._launch(
++        [python, str(archive), "--no-browser", "--no-shortcut"], work
++    )
++    got: dict[str, str] = {}
++    try:
++        body, ctype = multipart({}, "list.xlsx", twin_xlsx(ROWS, omit_blank=True))
++        loaded = request(
++            port,
++            "POST",
++            "/onepager/upload",
++            body=body,
++            headers=[("Content-Type", ctype), *_SAME],
++        )
++        assert loaded.status == 303
++        deck = request(port, "GET", "/export/pptx/onepager", timeout=60).body
++        record = json.loads(read_pptx(deck).payload or b"{}")
++        assert record["lodestar"]["page"] == "timeline"
++        text = json.dumps(record)
++        deep = text[:-2] + ', "deep": ' + _nested(1100) + "}}"
++        got["W10 record 1,100 deep"] = restore("deep.pptx", _with_record_text(deck, deep))
++        alt = b'"deep": ' + _nested(3000).encode()
++        got["W11 alt text 3,000 deep"] = restore(
++            "alt.pptx", _with_alt_text(sp.without_record(deck), alt)
++        )
++        got["W11 alt text 3,000 deep, record kept"] = restore("alt.pptx", _with_alt_text(deck, alt))
++        got["W12 call 3,000 deep"] = call(
++            ('{"page": "timeline", "title": ' + _nested(3000) + "}").encode()
++        )
++        for n in (1100, 3000):
++            pdf = _pdf_attaching(('{"lodestar": ' + _nested(n) + "}").encode())
++            got[f"W14 PDF attachment {n:,} deep"] = restore("deep.pdf", pdf)
++        endless = '{"lodestar": {"x": "' + '\\"' * 100_000
++        got["W15a record 200 KB unterminated"] = restore("q.pptx", _with_record_text(deck, endless))
++        got["W15a call 60 KB unterminated"] = call(('{"title": "' + '\\"' * 30_000).encode())
++        got["W15a PDF unterminated"] = restore("q.pdf", _pdf_attaching(endless.encode()))
++        bye = pyz._quit(port)
++        assert bye is None or bye.status == 200
++        proc.wait(timeout=30)
++    finally:
++        pyz._stop(proc)
++    got["stderr"] = err.read_text(errors="replace")
++    return got
++
++
++@pytest.fixture(scope="module")
++def deep_runs(py310: str, tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, str], ...]:
++    """:func:`_deep_run` on THIS interpreter and on the 3.10, once for the module."""
++    here, there = tmp_path_factory.mktemp("deep_here"), tmp_path_factory.mktemp("deep_there")
++    return _deep_run(sys.executable, pyz.PYZ, here), _deep_run(py310, pyz.PYZ, there)
++
++
++#: What each door answers — typed from DESIGN-R-v2 §5 and the restore's own sentences (default
++#: words, the operator's to change); measured on f197e16: 3.13 restored W10, W11's deep item and
++#: read W12's call to its end, while 3.10 said "the record is not JSON" (false) and answered W11,
++#: W12 and W14 with HTTP 500.
++_DEEP_ANSWERS = {
++    "W10 record 1,100 deep": (
++        "200 Nothing restored from deep.pptx: the record is nested deeper than any LODESTAR record."
++    ),
++    "W12 call 3,000 deep": '400 {"error": "the request body is not JSON"}',
++    "W15a record 200 KB unterminated": "200 Nothing restored from q.pptx: the record is not JSON.",
++    "W15a call 60 KB unterminated": '400 {"error": "the request body is not JSON"}',
++}
++#: A PDF attachment that is no record is passed over: the file then carries none.
++_NO_RECORD = "200 That file carries no slide record"
++
++
++@pytest.mark.parametrize("door", ["W10 record 1,100 deep", "W12 call 3,000 deep"])
++def test_w10_w12_a_record_or_a_call_nested_past_the_bound_is_one_answer_on_3_10_and_here(
++    deep_runs: tuple[dict[str, str], dict[str, str]], door: str
++) -> None:
++    mine, there = deep_runs
++    assert mine[door] == there[door] == _DEEP_ANSWERS[door], (mine[door], there[door])
++
++
++@pytest.mark.parametrize(
++    "door", ["W11 alt text 3,000 deep", "W11 alt text 3,000 deep, record kept"]
++)
++def test_w11_an_alt_text_nested_past_the_bound_is_skipped_and_counted_on_3_10_and_here(
++    deep_runs: tuple[dict[str, str], dict[str, str]], door: str
++) -> None:
++    """The deep item is not a record: the deck restores the other items (three of four, when the
++    record is gone and the slide is read from its alt text; four, from the record kept) — never an
++    HTTP 500. (``read_pptx`` counts the skipped one in a note the restore's sentence does not
++    carry: so it was before this change, for any alt text that is not a record.)"""
++    mine, there = deep_runs
++    assert mine[door] == there[door], (mine[door], there[door])
++    assert mine[door].startswith("200 Restored the Timeline slide from list.xlsx: "), mine[door]
++    assert ("4 item(s)" if "kept" in door else "3 item(s)") in mine[door], mine[door]
++
++
++@pytest.mark.parametrize("door", ["W14 PDF attachment 1,100 deep", "W14 PDF attachment 3,000 deep"])
++def test_w14_a_pdf_attachment_nested_past_the_bound_is_no_record_on_3_10_and_here(
++    deep_runs: tuple[dict[str, str], dict[str, str]], door: str
++) -> None:
++    mine, there = deep_runs
++    assert mine[door] == there[door], (mine[door], there[door])
++    assert mine[door].startswith(_NO_RECORD), mine[door]
++
++
++@pytest.mark.parametrize(
++    "door",
++    ["W15a record 200 KB unterminated", "W15a call 60 KB unterminated", "W15a PDF unterminated"],
++)
++def test_w15a_a_string_that_never_ends_is_answered_at_every_door_on_3_10_and_here(
++    deep_runs: tuple[dict[str, str], dict[str, str]], door: str
++) -> None:
++    """ATTACK-R A-1: the scan is linear — each door answered within its 20 s timeout (v1's
++    quadratic scan answered none of them, and held the lock)."""
++    mine, there = deep_runs
++    assert mine[door] == there[door], (mine[door], there[door])
++    assert mine[door] == _DEEP_ANSWERS.get(door, mine[door])
++    if "PDF" in door:
++        assert mine[door].startswith(_NO_RECORD), mine[door]
++
++
++def test_the_deep_runs_wrote_nothing_to_stderr(
++    deep_runs: tuple[dict[str, str], dict[str, str]],
++) -> None:
++    """LAW 1 and R-94: no traceback, no echoed input, on either interpreter."""
++    mine, there = deep_runs
++    assert mine["stderr"] == there["stderr"] == "", (mine["stderr"][-500:], there["stderr"][-500:])
++
++
+ #: A member that reaches 3.11+ names only the ways code reaches what may not exist, and its twin
+ #: that reaches the same names bare.
+ _GUARDED = (
+@@ -357,6 +689,34 @@ _BARE = (
+ )
+ 
+ 
++#: E-20's mutant M2, kept: the READER calls ``date.fromisoformat("20270101")`` (3.11+ reads the
++#: basic format; 3.10 raises) — every import and name check passes it; only a schedule read on 3.10
++#: fails.
++_READ_PATH_3_11 = (
++    '\n\n_mutant_read = read_mspdi\n\n\ndef read_mspdi(data, source=""):\n'
++    "    import datetime\n"
++    '    datetime.date.fromisoformat("20270101")\n'
++    "    return _mutant_read(data, source)\n"
++)
++
++
++def test_mutation_a_3_11_behaviour_in_the_reader_fails_the_schedule_run_on_3_10(
++    py310: str, tool: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """MUTATION (E-20's M2, which 50 tests let through): the reader uses a 3.11-only behaviour.
++    The schedule run on this interpreter is untouched; on 3.10 it answers differently — so
++    :func:`test_a_schedule_is_read_and_exported_alike_on_python_3_10` goes red by name."""
++    mutant = _mutant(
++        tool, tmp_path, monkeypatch, "schedule_forensics/reports/schedule_read.py", _READ_PATH_3_11
++    )
++    here, there = tmp_path / "here", tmp_path / "there"
++    here.mkdir()
++    there.mkdir()
++    mine = _schedule_run(sys.executable, mutant, here)
++    assert mine["drop"] == "303" and mine["golden read"] == "2,125", mine
++    assert _schedule_run(py310, mutant, there) != mine
++
++
+ def test_a_guarded_reach_is_not_judged_and_its_bare_twin_is(py310: str) -> None:
+     """The guarded member reaches nothing 3.10 lacks — its later ``UTC`` stands for the fallback,
+     not for ``datetime.UTC``; the bare twin is named three times."""
+diff --git a/tests/lodestar/test_lodestar_restore_api.py b/tests/lodestar/test_lodestar_restore_api.py
+index 526de69..7df64cf 100644
+--- a/tests/lodestar/test_lodestar_restore_api.py
++++ b/tests/lodestar/test_lodestar_restore_api.py
+@@ -16,7 +16,7 @@ import datetime as dt
+ import json
+ import socketserver
+ import threading
+-from collections.abc import Iterator
++from collections.abc import Callable, Iterator
+ from dataclasses import dataclass, replace
+ from pathlib import Path
+ 
+@@ -336,3 +336,272 @@ def test_a_schedules_export_restores_through_lodestars_one_door(live: Live, fmt:
+     said = json.loads(got.body)
+     assert said["label"] == f"Restored from export.{fmt}", said["toast"]["text"]
+     assert live.state.onepager == replace(was, schedule=None, schedule_digest="")
++
++
++# ── a record's rows are rows of a sheet (R-110 H1, ATTACK-R A-3; lead ruling R-177) ───────────
++
++
++def _deck_with_record(deck: bytes, record: dict[str, object]) -> bytes:
++    """``deck`` with its custom XML record replaced by ``record`` (XML-escaped, every other part
++    byte for byte) — a deck edited by hand."""
++    import io
++    import re
++    import zipfile
++
++    text = json.dumps(record).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
++    out = io.BytesIO()
++    with zipfile.ZipFile(io.BytesIO(deck)) as src, zipfile.ZipFile(out, "w") as dst:
++        for info in src.infolist():
++            blob = src.read(info.filename)
++            if info.filename.startswith("customXml/item") and b"urn:lodestar:session" in blob:
++                blob = re.sub(
++                    rb"(<lodestar\b[^>]*>).*(</lodestar>)",
++                    lambda m: m.group(1) + text.encode() + m.group(2),
++                    blob,
++                    flags=re.S,
++                )
++            dst.writestr(info.filename, blob, zipfile.ZIP_DEFLATED)
++    return out.getvalue()
++
++
++def _renumbered(live: Live, number: object) -> bytes:
++    """A real Timeline deck whose record numbers the list's row 2 ``number``."""
++    from schedule_forensics.reports.pptx_read import read_pptx
++
++    _load_timeline(live)
++    deck = _exported(live, "pptx", "onepager")
++    raw = read_pptx(deck).payload
++    assert raw is not None
++    record = json.loads(raw)
++    rows = record["lodestar"]["lists"]["list"]["rows"]
++    assert [row[0] for row in rows] == [1, 2, 3, 4, 5]
++    rows[1][0] = number
++    return _deck_with_record(deck, record)
++
++
++@pytest.mark.parametrize(
++    "number", [10**400, 1_048_577, 0, True], ids=["10**400", "1,048,577", "0", "true"]
++)
++def test_w15_a_deck_whose_record_numbers_a_row_outside_a_sheet_is_refused_and_touches_nothing(
++    live: Live, number: object
++) -> None:
++    """W15 (DESIGN-R-v2 §6): before (f197e16) each was RESTORED, and after ``10**400`` the
++    workbook export never answered and Quit timed out — the one lock held. Now the restore is
++    refused by name, the session is the one it was, and the workbook export answers at once."""
++    data = _renumbered(live, number)
++    before = live.state.onepager
++    assert before is not None
++    got = _drop(live, "/onepager/restore/upload", "rows.pptx", data)
++    assert got.status == 200, got.text[:300]
++    assert json.loads(got.body)["toast"]["text"] == (
++        "Nothing restored from rows.pptx: the record's list rows are numbered outside a "
++        "sheet's rows."
++    )
++    assert live.state.onepager is before
++    book = request(live.port, "GET", "/export/xlsx/onepager", timeout=60)
++    assert book.status == 200
++
++
++@pytest.mark.parametrize("slot", ["prior", "current"])
++def test_t_a_a_compare_deck_whose_record_numbers_a_slot_s_row_outside_a_sheet_is_refused(
++    live: Live, slot: str
++) -> None:
++    """R12-V2 T-A (R-189), through the Compare restore door: a real Compare deck whose record
++    numbers one slot's row 2 ``10**400``. Under H13c (the rows of the ``list`` slot alone checked)
++    it "Restored the Compare slide" and the workbook export then gave no answer in 12.4 s (R-110
++    H1, measured by R12-V2). Now: refused by the slot's own name, the session the one it was,
++    and the Compare workbook export answers at once."""
++    from schedule_forensics.reports.pptx_read import read_pptx
++
++    _load_compare(live)
++    deck = _exported(live, "pptx", "onepager-compare")
++    raw = read_pptx(deck).payload
++    assert raw is not None
++    record = json.loads(raw)
++    rows = record["lodestar"]["lists"][slot]["rows"]
++    assert len(rows) > 2 and rows[1][0] == 2
++    rows[1][0] = 10**400
++    before = (live.state.onepager_prior, live.state.onepager_current)
++    assert None not in before
++    got = _drop(live, "/onepager/restore/upload", "rows.pptx", _deck_with_record(deck, record))
++    assert got.status == 200, got.text[:300]
++    assert json.loads(got.body)["toast"]["text"] == (
++        f"Nothing restored from rows.pptx: the record's {slot} rows are numbered outside a "
++        "sheet's rows."
++    )
++    assert live.state.onepager_prior is before[0] and live.state.onepager_current is before[1]
++    book = request(live.port, "GET", "/export/xlsx/onepager-compare", timeout=60)
++    assert book.status == 200
++
++
++def test_w15_the_edge_a_row_at_excel_s_last_row_is_restored(live: Live) -> None:
++    data = _renumbered(live, 1_048_576)
++    got = _drop(live, "/onepager/restore/upload", "rows.pptx", data)
++    assert json.loads(got.body)["label"] == "Restored from rows.pptx"
++    doc = live.state.onepager
++    assert doc is not None and max(n for n, _cells in doc.rows) == 1_048_576
++
++
++# ── R-185 F1 + N3: the Excel carrier's rows, and its refusal's words (R12-FIX2) ────────────────
++
++
++def _edited_export(live: Live, edit: Callable[[str], str]) -> bytes:
++    """The program's own workbook export of the loaded Timeline, its list restore sheet's XML
++    passed through ``edit`` (every other part byte for byte) — a workbook edited by hand."""
++    import io
++    import re
++    import zipfile
++
++    book = _exported(live, "xlsx", "onepager")
++    with zipfile.ZipFile(io.BytesIO(book)) as src:
++        wb = src.read("xl/workbook.xml").decode()
++        rels = src.read("xl/_rels/workbook.xml.rels").decode()
++        rid = re.findall(
++            rf'<sheet [^>]*name="{re.escape(sp.LIST_SHEETS["list"])}"[^>]*r:id="([^"]+)"', wb
++        )
++        target = re.findall(rf'Id="{rid[0]}"[^>]*Target="([^"]+)"', rels)
++        path = "xl/" + target[0].lstrip("/").removeprefix("xl/")
++        out = io.BytesIO()
++        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
++            for info in src.infolist():
++                blob = src.read(info.filename)
++                if info.filename == path:
++                    edited = edit(blob.decode())
++                    assert edited != blob.decode(), "the edit changed nothing"
++                    blob = edited.encode()
++                dst.writestr(info.filename, blob)
++    return out.getvalue()
++
++
++def _last_row_counted_on_to(number: int) -> Callable[[str], str]:
++    """Move the sheet's last row (row 5) to ``number`` the way ECMA-376 allows: empty ``<row/>``
++    elements with no ``r=``, then the row itself with its ``r=`` dropped — each counted on from
++    the one before. Empty rows add no padded cells, so the reader's cell budget never sees them."""
++    import re
++
++    def edit(xml: str) -> str:
++        rows = re.findall(r"<row\b[^>]*>.*?</row>", xml, re.S)
++        assert [re.search(r'r="(\d+)"', row).group(1) for row in rows] == ["1", "2", "3", "4", "5"]  # type: ignore[union-attr]
++        moved = re.sub(r'^<row r="5"', "<row", rows[-1])
++        return xml.replace(rows[-1], "<row/>" * (number - 5) + moved)
++
++    return edit
++
++
++def test_f1_one_record_whose_last_row_is_past_excel_s_last_row_is_refused_at_every_carrier(
++    live: Live,
++) -> None:
++    """R12-RV1 F1 (R-185): ``xlsx_read`` bounded a row number only where ``r=`` gave it, so this
++    workbook — the program's own export, its last row counted on to 1,048,577 — was RESTORED
++    (200, "Restored from export.xlsx") while the same record in a deck is refused; the workbook
++    export then wrote a sheet past Excel's last row (13.7 MB, 10 s, 1.1 GB, measured). Now the
++    Excel carrier refuses it in its reader's words, the deck in the record's, and the session is
++    the one it was."""
++    _load_timeline(live)
++    before = live.state.onepager
++    assert before is not None
++    book = _edited_export(live, _last_row_counted_on_to(1_048_577))
++    got = _drop(live, "/onepager/restore/upload", "export.xlsx", book)
++    assert got.status == 200, got.text[:300]
++    # R12-RV2 X1 moved this pin: the old words wrote the row two ways in one sentence —
++    #     "Could not read that file: a row past Excel's last row (1,048,576) follows row 1048576"
++    assert json.loads(got.body)["toast"]["text"] == (
++        "Could not read that file: the row after row 1,048,576 is past Excel's last row (1,048,576)"
++    )
++    assert live.state.onepager is before
++    # the same record (row 5 numbered 1,048,577) through the PowerPoint carrier
++    from schedule_forensics.reports.pptx_read import read_pptx
++
++    deck = _exported(live, "pptx", "onepager")
++    raw = read_pptx(deck).payload
++    assert raw is not None
++    record = json.loads(raw)
++    rows = record["lodestar"]["lists"]["list"]["rows"]
++    assert [row[0] for row in rows] == [1, 2, 3, 4, 5]
++    rows[-1][0] = 1_048_577
++    got = _drop(live, "/onepager/restore/upload", "rows.pptx", _deck_with_record(deck, record))
++    assert json.loads(got.body)["toast"]["text"] == (
++        "Nothing restored from rows.pptx: the record's list rows are numbered outside a "
++        "sheet's rows."
++    )
++    assert live.state.onepager is before
++
++
++def test_f1_the_edge_a_last_row_counted_on_to_excel_s_last_row_is_restored(live: Live) -> None:
++    _load_timeline(live)
++    book = _edited_export(live, _last_row_counted_on_to(1_048_576))
++    got = _drop(live, "/onepager/restore/upload", "export.xlsx", book)
++    assert json.loads(got.body)["label"] == "Restored from export.xlsx", got.text[:300]
++    doc = live.state.onepager
++    assert doc is not None and max(n for n, _cells in doc.rows) == 1_048_576
++
++
++#: A string no export writes, put where ``xlsx_read``'s old refusals echoed the file's text.
++_SENTINEL = "ZZSENTINEL"
++
++
++@pytest.mark.parametrize(
++    ("edit", "words"),
++    [
++        (
++            lambda xml: xml.replace('<row r="5"', f'<row r="{_SENTINEL}"', 1),
++            # R12-RV2 X1 moved this pin (the same refusal, the row named first) —
++            #     "a row number that cannot be read follows row 4",
++            "the row after row 4 has a row number that cannot be read",
++        ),
++        (
++            lambda xml: xml.replace('<c r="A5"', f'<c r="{_SENTINEL}5"', 1),
++            "a cell reference is past Excel's last column (XFD)",
++        ),
++        (
++            lambda xml: xml.replace('<c r="A5"', f'<c r="{_SENTINEL.lower()}-5"', 1),
++            "a cell reference that cannot be read is on row 5",
++        ),
++        (
++            lambda xml: f'<?xml version="1.0" encoding="{_SENTINEL}"?>' + xml.split("?>", 1)[-1],
++            "malformed xlsx XML part: it declares an encoding this reader cannot use",
++        ),
++    ],
++    ids=["a row number", "a cell past XFD", "a cell reference", "a declared encoding"],
++)
++def test_n3_the_restore_toast_never_carries_the_file_s_text(
++    live: Live, edit: Callable[[str], str], words: str
++) -> None:
++    """R12-RV1 N3 (R-185): before, each toast here was ``Could not read that file: …`` with the
++    file's own string in it (``r='ZZSENTINEL'``, ``'ZZSENTINEL5'``, ``'zzsentinel-5'``, ``unknown
++    encoding: ZZSENTINEL``). The refusal now names what and where in fixed words."""
++    _load_timeline(live)
++    before = live.state.onepager
++    got = _drop(live, "/onepager/restore/upload", "export.xlsx", _edited_export(live, edit))
++    assert got.status == 200, got.text[:300]
++    assert json.loads(got.body)["toast"]["text"] == f"Could not read that file: {words}"
++    assert _SENTINEL.lower() not in got.body.decode().lower()
++    assert live.state.onepager is before
++
++
++@pytest.mark.parametrize(
++    ("edit", "words"),
++    [
++        (
++            lambda xml: xml.replace('<row r="1"', '<row r="0"', 1),
++            "the sheet's first row is numbered 0, and Excel's rows start at 1",
++        ),
++        (
++            lambda xml: xml.replace('<row r="5"', '<row r="0"', 1),
++            "the row after row 4 is numbered 0, and Excel's rows start at 1",
++        ),
++    ],
++    ids=["the first row numbered 0", "a later row numbered 0"],
++)
++def test_x1_the_restore_toast_names_no_row_0_and_calls_a_read_0_a_0(
++    live: Live, edit: Callable[[str], str], words: str
++) -> None:
++    """R12-RV2 X1: before, both toasts were "Could not read that file: a row number that cannot
++    be read follows row …" — row 0 (a sheet has none) for the first, and "cannot be read" of a
++    number the reader read. Default words, the operator's to change."""
++    _load_timeline(live)
++    before = live.state.onepager
++    got = _drop(live, "/onepager/restore/upload", "export.xlsx", _edited_export(live, edit))
++    assert got.status == 200, got.text[:300]
++    assert json.loads(got.body)["toast"]["text"] == f"Could not read that file: {words}"
++    assert live.state.onepager is before
+diff --git a/tests/lodestar/test_lodestar_schedule_encoding.py b/tests/lodestar/test_lodestar_schedule_encoding.py
+new file mode 100644
+index 0000000..31201a0
+--- /dev/null
++++ b/tests/lodestar/test_lodestar_schedule_encoding.py
+@@ -0,0 +1,212 @@
++"""E-08-F2 (lead rulings R-89, R-177): an MS Project XML file whose text is not UTF-8 — or that
++DECLARES another encoding — is refused by name; it is never read with a replaced letter.
++
++Before (f197e16, measured through the archive's upload door on 3.13 and 3.10): a windows-1252,
++ISO-8859-1, Latin-1-under-a-UTF-8-declaration or undeclared Latin-1 schedule answered "Read
++Schedule.xml: 16 tasks." and drew its accented names with U+FFFD in them — the product's reading
++(``errors="replace"``), silent. Now ``reports/schedule_read._parse_document`` decodes STRICTLY and
++hands expat's own reading of the XML declaration to ``_refuse_other_encoding``.
++
++The fixtures are built here, in code, from ``schedule_page.schedule()`` (its task 1 renamed
++"Café señal") — never a file under ``tests/fixtures``. The sentences are typed here, never read
++off the module. The witnesses:
++
++* W1 — the four garbling forms refused by the exact NOT-UTF-8 sentence; a declaration of any
++  encoding but UTF-8 (ASCII bytes declared US-ASCII or ISO-8859-1 — they would read right, the
++  ruled cost of Q1; ``UTF8`` with no hyphen, Q2; UTF-16 over UTF-8 bytes; a byte-order mark then
++  ISO-8859-1) refused by the exact OTHER-ENCODING sentence — the reader, and the intake (sniff +
++  reader) the upload door calls;
++* W2 — the same through the REAL upload door (an in-process server): the page says the sentence,
++  and the session is untouched;
++* W3 — the over-refusal guard: UTF-8 in any case of its name, no declaration, a declaration with
++  no encoding, spaces round the name, a byte-order mark — each READ, the accented name right
++  (green before the change too);
++* W4 — every tracked MSPDI (``<Project>`` root, under ``tests/fixtures`` and
++  ``00_REFERENCE_INTAKE``) still reads.
++
++Seen red on f197e16: W1 and W2 (each read); mutants (each in a copy, red BY NAME): E8-M1
++``errors="replace"`` back (W1/W2 garbling cases); E8-M2 the declaration handler not set (W1's
++declared cases); E8-M3 a case-sensitive compare (W3's ``utf-8``); E8-M4 ``startswith("UTF")``
++(W1's ``UTF8`` and ``UTF-16``).
++"""
++
++from __future__ import annotations
++
++from pathlib import Path
++
++import pytest
++import schedule_page as sp
++
++from schedule_forensics.lodestar import intake
++from schedule_forensics.reports.schedule_read import ScheduleError, read_mspdi
++from schedule_forensics.web.lodestar_history import capture
++
++#: The two sentences, typed from DESIGN-R-v2 §1 (default words, the operator's to change).
++NOT_UTF8 = (
++    "The file's bytes are not UTF-8 text, so its letters cannot be read as written; an MS "
++    "Project XML file is read as UTF-8 only. Save it as XML again from MS Project, which "
++    "writes UTF-8."
++)
++OTHER_ENCODING = (
++    "The file declares a text encoding other than UTF-8; an MS Project XML file is read as "
++    "UTF-8 only. Save it as XML again from MS Project, which writes UTF-8."
++)
++NAME = "Café señal"
++_DECL = '<?xml version="1.0" encoding="UTF-8"?>'
++_BOM = b"\xef\xbb\xbf"
++
++
++def _body(name: str = NAME) -> str:
++    """The synthetic schedule after its XML declaration, task 1 renamed ``name``."""
++    text = sp.schedule().decode("utf-8")
++    assert text.startswith(_DECL) and text.count("<Name>Design</Name>") == 1
++    return text[len(_DECL) :].replace("<Name>Design</Name>", f"<Name>{name}</Name>")
++
++
++def _declared(encoding: str) -> str:
++    return f'<?xml version="1.0" encoding="{encoding}"?>'
++
++
++#: Bytes that are not UTF-8 text: each the product reads with U+FFFD in its names.
++GARBLING: dict[str, bytes] = {
++    "cp1252 declared windows-1252": (_declared("windows-1252") + _body()).encode("cp1252"),
++    "Latin-1 declared ISO-8859-1": (_declared("ISO-8859-1") + _body()).encode("latin-1"),
++    "Latin-1 bytes declared UTF-8": (_DECL + _body()).encode("latin-1"),
++    "Latin-1 bytes, no declaration": _body().encode("latin-1"),
++}
++#: UTF-8 (or all-ASCII) bytes whose declaration names another encoding.
++DECLARED_OTHER: dict[str, bytes] = {
++    "ASCII declared US-ASCII": (_declared("US-ASCII") + _body("Cafe senal")).encode("ascii"),
++    "ASCII declared ISO-8859-1": (_declared("ISO-8859-1") + _body("Cafe senal")).encode("ascii"),
++    "ASCII declared windows-1252": (_declared("windows-1252") + _body("Cafe")).encode("ascii"),
++    "UTF-8 declared UTF8": (_declared("UTF8") + _body()).encode("utf-8"),
++    "UTF-8 declared utf8": (_declared("utf8") + _body()).encode("utf-8"),
++    "UTF-8 declared UTF-16": (_declared("UTF-16") + _body()).encode("utf-8"),
++    "UTF-8 declared no-such-code": (_declared("no-such-code") + _body()).encode("utf-8"),
++    # R12-V2 T-C (R-189): names that END or START like UTF-8 — the 606-name population has none,
++    # so an "ends with UTF-8" compare (S6c) passed every test; only the name UTF-8 is read
++    "UTF-8 declared xUTF-8": (_declared("xUTF-8") + _body()).encode("utf-8"),
++    "UTF-8 declared UTF-8x": (_declared("UTF-8x") + _body()).encode("utf-8"),
++    "UTF-8 declared UTF-80": (_declared("UTF-80") + _body()).encode("utf-8"),
++    "UTF-8 declared UTF.8": (_declared("UTF.8") + _body()).encode("utf-8"),
++    "a byte-order mark, then ISO-8859-1 declared": _BOM
++    + (_declared("ISO-8859-1") + _body()).encode("utf-8"),
++}
++#: UTF-8 forms that read, the accented name right (the over-refusal guard).
++READ: dict[str, bytes] = {
++    "declared UTF-8": (_DECL + _body()).encode("utf-8"),
++    "declared utf-8": (_declared("utf-8") + _body()).encode("utf-8"),
++    "declared Utf-8": (_declared("Utf-8") + _body()).encode("utf-8"),
++    "no declaration": _body().encode("utf-8"),
++    "a declaration naming no encoding": ('<?xml version="1.0"?>' + _body()).encode("utf-8"),
++    "spaces round the name": ('<?xml version="1.0" encoding = "UTF-8" ?>' + _body()).encode(),
++    "a byte-order mark, declared UTF-8": _BOM + (_DECL + _body()).encode("utf-8"),
++    "a byte-order mark, no declaration": _BOM + _body().encode("utf-8"),
++    "standalone, as the converter writes it": (
++        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + _body()
++    ).encode("utf-8"),
++}
++REFUSED = {**{k: (v, NOT_UTF8) for k, v in GARBLING.items()}}
++REFUSED.update({k: (v, OTHER_ENCODING) for k, v in DECLARED_OTHER.items()})
++
++
++def _clean(sentence: str) -> None:
++    """LAW 1: a refusal quotes nothing of the file."""
++    for piece in ("Caf", "señal", "senal", "Design", "windows-1252", "ISO-8859-1", "no-such-code"):
++        assert piece not in sentence.replace("UTF-8", ""), (piece, sentence)
++
++
++@pytest.mark.parametrize("case", list(REFUSED))
++def test_w1_text_that_is_not_utf_8_is_refused_by_name_by_the_reader_and_the_intake(
++    case: str,
++) -> None:
++    data, sentence = REFUSED[case]
++    with pytest.raises(ScheduleError) as refusal:
++        read_mspdi(data, "Schedule.xml")
++    assert str(refusal.value) == sentence
++    got = intake.take(data, "Schedule.xml")
++    assert got.schedule is None and got.refusal == sentence, got
++    _clean(str(refusal.value))
++
++
++def _codec_names() -> list[str]:
++    """R12-FIX1 T3 (R-184): the POPULATION — every name Python's ``encodings`` package knows a
++    codec by (its alias table's keys and values, its module names), each also spelled with
++    hyphens for underscores, minus the ones spelled UTF-8 in any case (Q2: ``UTF8`` and ``utf_8``
++    are refused; only ``UTF-8`` is the name)."""
++    import encodings
++    import encodings.aliases
++    import pkgutil
++
++    names = set(encodings.aliases.aliases) | set(encodings.aliases.aliases.values())
++    names |= {m.name for m in pkgutil.iter_modules(encodings.__path__)}
++    names |= {n.replace("_", "-") for n in names}
++    names = {n for n in names if n and n.isascii() and n[0].isalpha() and n.upper() != "UTF-8"}
++    return sorted(names)
++
++
++def test_w1_every_codec_name_python_knows_that_is_not_spelled_utf_8_is_refused() -> None:
++    """A mutant that lets one more name through (cp1252, latin-1, iso-8859-15 ...) was never
++    sampled by W1's eight; here the whole alias table is the sample (R12-V1 T3, E13)."""
++    names = _codec_names()
++    assert len(names) > 400, len(names)  # the population is large, not a stray few
++    assert {"cp1252", "latin-1", "iso-8859-15", "utf8", "utf_8", "u8", "utf-8-sig"} <= set(names)
++    body = _body("Cafe senal")
++    let_through = []
++    for name in names:
++        data = (_declared(name) + body).encode("ascii")
++        try:
++            read_mspdi(data, "Schedule.xml")
++        except ScheduleError as refusal:
++            if str(refusal) != OTHER_ENCODING:
++                let_through.append((name, "another sentence"))
++        else:
++            let_through.append((name, "read"))
++    assert not let_through, let_through[:10]
++
++
++@pytest.mark.parametrize("case", list(READ))
++def test_w3_utf_8_in_every_form_is_read_and_its_names_are_right(case: str) -> None:
++    control = read_mspdi(READ["declared UTF-8"], "Schedule.xml")
++    got = read_mspdi(READ[case], "Schedule.xml")
++    assert len(got.tasks) == len(control.tasks) == 16
++    names = [t.name for t in got.tasks]
++    assert NAME in names and names == [t.name for t in control.tasks]
++    assert not any("\ufffd" in (n or "") for n in names)
++    assert intake.take(READ[case], "Schedule.xml").schedule is not None
++
++
++def test_w2_the_upload_door_says_the_sentence_and_leaves_the_session_untouched() -> None:
++    """Through the real route (``/onepager/upload``, in process): a schedule already loaded and
++    mapped, then each refused file dropped on the same slot — the page's banner says the exact
++    sentence, and the session (every slot, the history) is as it was."""
++    s = sp.Server.start()
++    try:
++        s.drop("Good.xml", READ["declared UTF-8"])
++        sp.map_slot(s, "list")
++        before, steps = capture(s.state), s.log()
++        for case, (data, sentence) in REFUSED.items():
++            s.drop("Schedule.xml", data)
++            banner = s.page("timeline").banner()
++            assert sentence in banner, (case, banner)
++            assert capture(s.state) == before and s.log() == steps, case
++            _clean(banner.replace("Schedule.xml", ""))
++        page = s.page("timeline").text
++        assert NAME in page and "\ufffd" not in page
++    finally:
++        s.close()
++
++
++def _tracked_mspdi() -> dict[str, bytes]:
++    """Every MSPDI tracked under ``tests/fixtures`` and ``00_REFERENCE_INTAKE`` — any name, gzip
++    opened — whose root element is ``<Project>`` (test_schedule_read's population)."""
++    from reports.test_schedule_read import _tracked_schedules
++
++    return _tracked_schedules()
++
++
++def test_w4_every_tracked_mspdi_still_reads() -> None:
++    found = _tracked_mspdi()
++    assert len(found) >= 42, len(found)
++    for name, data in found.items():
++        assert read_mspdi(data, Path(name).name).tasks, name
+diff --git a/tests/reports/test_schedule_read.py b/tests/reports/test_schedule_read.py
+index 8a514ed..d1dcd53 100644
+--- a/tests/reports/test_schedule_read.py
++++ b/tests/reports/test_schedule_read.py
+@@ -1676,12 +1676,38 @@ _G14_READ_BY_BOTH: dict[str, str | bytes] = {
+     "a rate below zero from no date at all, and no longer in force": _booked(
+         _resource(1, f"<Rates>{_rate('-0.5', since='TBD')}{_rate('25', since=_S)}</Rates>")
+     ),
+-    "a declared encoding, which the product does not read": _doc(_task(1, _S, _F)).replace(
+-        'encoding="UTF-8"', 'encoding="no-such-code"'
++    # PIN MOVED BY NAME (E-08-F2, lead rulings R-89 / R-177): the two cases below were READ BY
++    # BOTH here; they now stand in :data:`_G14_OVERRULED`, refused by this reader by the exact
++    # sentence while the product still reads them. The old entries, kept:
++    #   "a declared encoding, which the product does not read": _doc(_task(1, _S, _F)).replace(
++    #       'encoding="UTF-8"', 'encoding="no-such-code"'
++    #   ),
++    #   "a byte that is not UTF-8, which the product replaces": _doc(
++    #       _task(1, _S, _F, name="Caf\xe9")
++    #   ).encode("latin-1"),
++}
++
++#: E-08-F2 overrules G14 for exactly these two (lead rulings R-89, R-177): the product reads each
++#: (a declared encoding passed over; a byte that is not UTF-8 replaced) and this reader refuses it
++#: by its sentence — typed here, never read off the module.
++_NOT_UTF8 = (
++    "The file's bytes are not UTF-8 text, so its letters cannot be read as written; an MS "
++    "Project XML file is read as UTF-8 only. Save it as XML again from MS Project, which "
++    "writes UTF-8."
++)
++_OTHER_ENCODING = (
++    "The file declares a text encoding other than UTF-8; an MS Project XML file is read as "
++    "UTF-8 only. Save it as XML again from MS Project, which writes UTF-8."
++)
++_G14_OVERRULED: dict[str, tuple[bytes, str]] = {
++    "a declared encoding, which the product does not read": (
++        _doc(_task(1, _S, _F)).replace('encoding="UTF-8"', 'encoding="no-such-code"').encode(),
++        _OTHER_ENCODING,
++    ),
++    "a byte that is not UTF-8, which the product replaces": (
++        _doc(_task(1, _S, _F, name="Caf\xe9")).encode("latin-1"),
++        _NOT_UTF8,
+     ),
+-    "a byte that is not UTF-8, which the product replaces": _doc(
+-        _task(1, _S, _F, name="Caf\xe9")
+-    ).encode("latin-1"),
+ }
+ 
+ 
+@@ -1693,9 +1719,11 @@ def test_a_bad_value_where_the_product_passes_over_it_refuses_nothing(name: str)
+     product skips: the product reads each file, and so does this reader, value for value.
+ 
+     Seen red: the refusals written too wide, one per case (every baseline read for the primary;
+-    every blank row's Unique ID; the rate of every row, not the one in force; ...); and, against
+-    the reader as stage A left it, the declared encoding (refused as "a text encoding that cannot
+-    be read") and the stray byte (refused as not well-formed)."""
++    every blank row's Unique ID; the rate of every row, not the one in force; ...). (This
++    paragraph once also named the declared encoding and the stray byte, seen red against the reader
++    as stage A left it; those two cases LEFT this population by R-89 / R-177 — the product still
++    reads them, this reader now refuses them by name — and stand in :data:`_G14_OVERRULED`, whose
++    twin below is where they are witnessed.)"""
+     document = _G14_READ_BY_BOTH[name]
+     data = document if isinstance(document, bytes) else document.encode("utf-8")
+     product = _product_reads_bytes(data)
+@@ -1704,6 +1732,23 @@ def test_a_bad_value_where_the_product_passes_over_it_refuses_nothing(name: str)
+     assert not differs and compared >= 9 + 13 * len(product.tasks), differs
+ 
+ 
++@pytest.mark.parametrize("name", list(_G14_OVERRULED))
++def test_a_bad_value_where_the_product_passes_over_it_is_refused_by_name_where_r_89_overrules_g14(
++    name: str,
++) -> None:
++    """The two cases that left :data:`_G14_READ_BY_BOTH` BY NAME (E-08-F2, lead rulings R-89 and
++    R-177): the product still reads each — the contrast, asserted — and this reader refuses it by
++    the exact sentence, which quotes nothing of the file.
++
++    Seen red: on the reader as it stood (f197e16) both were READ (the old twin above passed)."""
++    data, sentence = _G14_OVERRULED[name]
++    product = _product_reads_bytes(data)
++    assert [task.unique_id for task in product.tasks] == [1]
++    with pytest.raises(ScheduleError) as refusal:
++        sr.read_mspdi(data, "synthetic.xml")
++    assert str(refusal.value) == sentence
++
++
+ def test_a_text_the_products_parser_reads_as_a_date_always_begins_as_one() -> None:
+     """Whether the product reads a booking's block or which row of a rate table is in force turns
+     on a date; where that date is in a form this reader does not read, it cannot tell, and refuses
+@@ -2424,8 +2469,12 @@ def test_the_task_cap_counts_the_rows_whatever_namespace_the_tags_carry(
+         (b"<Project><Title>cut off", "not well-formed XML (no element found"),
+         (b"<Project/><Project/>", "not well-formed XML (junk after document element"),
+         (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + bytes(64), "native MS Project file (.mpp)"),
+-        (b'<?xml version="1.0" encoding="no-such-code"?><Project/>', "no usable project start"),
+-        (b'<?xml version="1.0" encoding="utf-7"?><Project/>', "no usable project start"),
++        # PINS MOVED BY NAME (E-08-F2, lead rulings R-89 / R-177): refused earlier, by the true
++        # reason — the declaration. The old lines, kept:
++        #   (b'<?xml version="1.0" encoding="no-such-code"?><Project/>', "no usable project start"),
++        #   (b'<?xml version="1.0" encoding="utf-7"?><Project/>', "no usable project start"),
++        (b'<?xml version="1.0" encoding="no-such-code"?><Project/>', _OTHER_ENCODING),
++        (b'<?xml version="1.0" encoding="utf-7"?><Project/>', _OTHER_ENCODING),
+         (b"\xff\xfe<\x00P\x00/\x00>\x00", "UTF-16 or UTF-32 byte-order mark"),
+         (b"<Project>&undefined;</Project>", "not well-formed XML (undefined entity"),
+         (b"<Tasks/>", "outermost element is not <Project>"),
+@@ -2434,8 +2483,10 @@ def test_the_task_cap_counts_the_rows_whatever_namespace_the_tags_carry(
+ def test_bytes_that_are_not_a_schedule_are_refused_by_name(data: bytes, sentence: str) -> None:
+     """Each refused by the product as well. Two pins MOVED BY NAME (G14): a declared encoding
+     expat has no decoder for was refused as "a text encoding that cannot be read"; the product
+-    reads every file as UTF-8 whatever it declares, and so does this reader now — those two are
+-    refused for what they lack, a project start, as the product refuses them.
++    reads every file as UTF-8 whatever it declares, and so did this reader — those two were
++    refused for what they lack, a project start, as the product refuses them. MOVED AGAIN BY NAME
++    (E-08-F2, lead rulings R-89 / R-177): this reader refuses a declaration of any encoding but
++    UTF-8 first, by its own sentence; the product still refuses both (for the project start).
+ 
+     Seen red: the root check dropped (``<Tasks/>`` is then "no usable project start"); the
+     empty-file, native-file and byte-order-mark sentences dropped (each is then expat's "not
+@@ -2447,18 +2498,26 @@ def test_bytes_that_are_not_a_schedule_are_refused_by_name(data: bytes, sentence
+     assert sentence in str(refusal.value), str(refusal.value)
+ 
+ 
+-def test_a_declared_encoding_is_not_read_and_a_byte_that_is_not_utf_8_is_replaced() -> None:
++def test_a_declared_encoding_is_not_read_and_a_byte_that_is_not_utf_8_is_refused_by_name() -> None:
+     """A PIN MOVED BY NAME (G14). Stage A's reader honoured a declared single-byte encoding and
+     read ``Café façade`` from cp1252 bytes (``a_single_byte_encoding_expat_can_decode_is_read``).
+     The product decodes every file as UTF-8 and replaces a byte that is not UTF-8
+-    (``importers/mspdi.py:138``) — what POLARIS² shows, this reader shows: ``Caf\\ufffd
+-    fa\\ufffdade``, the replacement character where each cp1252 byte stood.
+-
+-    Seen red: against the reader as stage A left it (``Café façade``)."""
++    (``importers/mspdi.py:138``) — what POLARIS² shows: ``Caf\\ufffd fa\\ufffdade``, the
++    replacement character where each cp1252 byte stood. MOVED AGAIN BY NAME (E-08-F2, lead rulings
++    R-89 / R-177; was ``..._is_replaced``): this reader no longer shows that garbling — it refuses
++    the file by name; the product's reading stays here as the stated contrast. The old line, kept:
++    ``assert product.tasks[0].name == sr.read_mspdi(data).tasks[0].name == "Caf� fa�ade"``.
++
++    Seen red: against the reader as stage A left it (``Café façade``); against f197e16's reader
++    (``Caf� fa�ade``, read)."""
+     document = _doc(_task(1, name="Café façade")).replace("UTF-8", "windows-1252")
+     data = document.encode("cp1252")
+     product = _product_reads_bytes(data)
+-    assert product.tasks[0].name == sr.read_mspdi(data).tasks[0].name == "Caf� fa�ade"
++    assert product.tasks[0].name == "Caf� fa�ade"
++    with pytest.raises(ScheduleError) as refusal:
++        sr.read_mspdi(data)
++    assert str(refusal.value) == _NOT_UTF8
++    assert "Caf" not in str(refusal.value)
+ 
+ 
+ # --- what a page asks: the catalogue, display, select, guess_mapping ------------------------
+diff --git a/tests/reports/test_session_payload_bounds.py b/tests/reports/test_session_payload_bounds.py
+new file mode 100644
+index 0000000..8b1c0f2
+--- /dev/null
++++ b/tests/reports/test_session_payload_bounds.py
+@@ -0,0 +1,456 @@
++"""A record's JSON is bounded before any parser recurses, and its rows are rows of a sheet (R-110
++D1 / D2 / H1, ATTACK-R A-1 / A-3; lead ruling R-177).
++
++* **D1 / D2 — one nesting bound** (:data:`session_payload.MAX_JSON_DEPTH`, 64; a real record nests
++  seven deep): :func:`session_payload.json_too_deep` counts arrays and objects by a flat scan, so
++  Python 3.10 (whose parser raises past about 1,000 levels) and 3.13 (about 10,000) give ONE
++  answer (MEASURED deepest nesting ``json.loads`` reads: 3.13 9,998; 3.12 9,997; 3.11 and 3.10
++  about 1,000 — 993 to 995 at a script's top level, 972 or 973 from 20 frames deeper: it moves
++  with the caller's stack; R12-V1, R12-V2 and R12-FIX4, on their machines' interpreters). W13
++  here pins its edges and that the WHOLE text is read; the doors (a record, an alt text, a PDF
++  attachment, a studio call) are run on both interpreters by
++  ``tests/lodestar/test_lodestar_py310.py``.
++* **A-1 — the scan is linear** (W15a): v1's string token, its closing quote required, re-scanned
++  an unterminated run of escaped quotes from every quote — 32,001 characters took 3.4 s and a
++  200 KB record held the session lock past any answer.
++* **F-MEM — the scan is flat in memory** (W15m; R-190): the string token's unbounded escape
++  repeat kept one ``re`` frame per escape — 1 MiB of escape pairs cost 79 MB on 3.13 and 100 MB
++  on 3.10 inside the scan; a match now takes at most ``_ESCAPES_PER_MATCH`` escapes and a longer
++  string is taken on match by match, its end where it was (a character-by-character oracle).
++* **H1 + A-3 — rows of a sheet** (W16, W16b): a row numbered outside 1 .. 1,048,576 (or
++  ``true``), a row wider than 16,384 cells, or a sheet (last row x widest, at least five) over
++  20,000,000 cells — the workbook door's own numbers — is refused by name; the restore door's
++  run (a real deck, then the workbook export) is ``test_lodestar_restore_api.py``'s W15.
++
++Every expected sentence is typed here, never read off the module (default words, the operator's
++to change). Seen red on f197e16 (no bound: every refusal here was PARSED) and on each mutant of
++DESIGN-R-v2 §5-§6 run in a copy (D-M4, D-M5, D-M7, H-M2, H-M3, H-M4, H-M5): see the notes.
++"""
++
++from __future__ import annotations
++
++import json
++import random
++import sys
++import time
++from typing import Any
++
++import pytest
++
++from schedule_forensics.reports import session_payload as spl
++
++TOO_DEEP = "the record is nested deeper than any LODESTAR record"
++NUMBERED_OUTSIDE = "the record's list rows are numbered outside a sheet's rows"
++WIDER = "the record's list rows are wider than a sheet"
++LARGER = "the record's list rows make a larger sheet than LODESTAR reads"
++
++
++def _record(rows: list[list[Any]], **more: Any) -> bytes:
++    """A minimal record the shape check reads: one list slot holding ``rows``."""
++    rec = {"format": 1, "page": "timeline", "lists": {"list": {"rows": rows}}, **more}
++    return json.dumps({"lodestar": rec}).encode()
++
++
++def _nested(n: int) -> str:
++    return "[" * n + "]" * n
++
++
++# ── D1 / D2: the bound's edges (W13) ──────────────────────────────────────────────────────────
++
++
++def test_w13_the_bound_is_64_levels_counted_without_a_parser() -> None:
++    assert spl.MAX_JSON_DEPTH == 64
++    assert not spl.json_too_deep(_nested(64))
++    assert spl.json_too_deep(_nested(65))
++    assert not spl.json_too_deep('{"a": ' * 63 + "1" + "}" * 63 + "")
++    # a bracket inside a string is not counted; an escaped quote does not end the string
++    inside = '["' + "[" * 500 + '", "\\"' + "{" * 500 + '"]'
++    assert json.loads(inside) and not spl.json_too_deep(inside)
++    assert spl.json_too_deep('["\\"", ' + _nested(65) + "]")
++    # a backslash before the closing quote is an escaped backslash: the string ends there
++    assert spl.json_too_deep('["a\\\\", ' + _nested(65) + "]")
++    # brackets closed before they open count downwards: no text that starts so is JSON, and the
++    # parser refuses it at its first character — before it recurses at all
++    assert not spl.json_too_deep("]" * 100 + _nested(65))
++    with pytest.raises(spl.PayloadError, match=r"^the record is not JSON$"):
++        spl.parse_payload(("]" * 100 + _nested(65)).encode())
++
++
++def test_w13_a_record_one_level_too_deep_is_refused_by_name_and_one_level_less_is_not() -> None:
++    """The record's own six levels (root, the record, lists, the slot, rows, a row) plus a value:
++    the bound counts the WHOLE text: ``{"lodestar": {"deep": X}}`` is two levels and X."""
++    rows = [[1, ["Swimlane Name", "Task", "Start", "Finish", "Complete"]]]
++    fits = json.loads(_record(rows))
++    fits["lodestar"]["deep"] = json.loads(_nested(64 - 2))
++    over = json.loads(_record(rows))
++    over["lodestar"]["deep"] = json.loads(_nested(64 - 1))
++    assert spl.parse_payload(json.dumps(fits).encode())["lodestar"]["deep"]
++    with pytest.raises(spl.PayloadError) as refused:
++        spl.parse_payload(json.dumps(over).encode())
++    assert str(refused.value) == TOO_DEEP
++
++
++def test_w13_one_answer_whatever_the_interpreters_recursion_limit() -> None:
++    """The bound is judged before the parser: with the recursion limit lowered past a 1,100-deep
++    record the answer is the SAME sentence — never "not JSON".
++
++    Where this emulation of "a 3.10-like parser" BITES (MEASURED by R12-V1, limit 400, a 1,100-deep
++    text): on 3.11 alone — its ``json.loads`` raises ``RecursionError`` there. On 3.12 and 3.13 the
++    C scanner has its own limit and ignores ``sys.setrecursionlimit``, so on those this is the
++    plain refusal test, and a check moved AFTER the parser would pass it; the rest is held by
++    ``tests/lodestar/test_lodestar_py310.py``'s W10 (the real 3.10 run of the archive)."""
++    text = _record([[1, ["a"]]], deep=None).replace(
++        b'"deep": null', b'"deep": ' + _nested(1100).encode()
++    )
++    with pytest.raises(spl.PayloadError) as here:
++        spl.parse_payload(text)
++    limit = sys.getrecursionlimit()
++    sys.setrecursionlimit(400)
++    try:
++        with pytest.raises(spl.PayloadError) as low:
++            spl.parse_payload(text)
++    finally:
++        sys.setrecursionlimit(limit)
++    assert str(here.value) == str(low.value) == TOO_DEEP
++
++
++def _depth(obj: object) -> int:
++    if isinstance(obj, dict):
++        return 1 + max((_depth(v) for v in obj.values()), default=0)
++    if isinstance(obj, list):
++        return 1 + max((_depth(v) for v in obj), default=0)
++    return 0
++
++
++def _random_json(rng: random.Random, depth: int) -> object:
++    if depth <= 0 or rng.random() < 0.3:
++        return rng.choice([1, -2.5e10, "a[b]{c}", 'q"uo\\te', "", True, None, "\\", "]]]", "{{["])
++    if rng.random() < 0.5:
++        return [_random_json(rng, depth - 1) for _ in range(rng.randint(0, 3))]
++    return {f"k{i}[": _random_json(rng, depth - 1) for i in range(rng.randint(0, 3))}
++
++
++def test_w13_the_scan_agrees_with_a_parser_on_well_formed_json() -> None:
++    """An INDEPENDENT oracle: the parser itself, its recursion limit raised, then the parsed
++    object's depth — on 600 random documents, every third carrying a chain 55 to 75 deep."""
++    limit = sys.getrecursionlimit()
++    sys.setrecursionlimit(max(limit, 20_000))
++    try:
++        rng = random.Random(20261217)
++        sides = set()
++        for i in range(600):
++            obj = _random_json(rng, rng.randint(1, 80))
++            if i % 3 == 0:
++                k = rng.randint(55, 75)
++                obj = {"a": json.loads(_nested(k)), "b": obj}
++            text = json.dumps(obj, indent=rng.choice([None, 1]))
++            oracle = _depth(json.loads(text)) > spl.MAX_JSON_DEPTH
++            sides.add(oracle)
++            assert spl.json_too_deep(text) == oracle, text[:200]
++        assert sides == {True, False}
++    finally:
++        sys.setrecursionlimit(limit)
++
++
++@pytest.mark.parametrize("before", [100_000, 2**20 + 1], ids=["after 100 KB", "after 1 MiB"])
++@pytest.mark.parametrize("pad", ["x", '\\"'], ids=["letters", "escaped quotes"])
++def test_w13_the_scan_reads_the_whole_text_a_deep_value_after_a_long_string_is_counted(
++    before: int, pad: str
++) -> None:
++    """R12-V2 T-B (R-189): nothing held the scan to the WHOLE text — a scan cut to the first
++    64 KiB (D14b) or 1 MiB (D14) passed every test, and under D14b a 1,100-deep value after
++    100 KB was PARSED on 3.13 and "not JSON" on 3.10 (R-110 D1 back). The value here sits after a
++    string ``before`` characters long, of letters or of escaped quotes."""
++    text = '{"pad": "' + pad * (before // len(pad)) + '", "deep": ' + _nested(65) + "}"
++    assert len(text) > before
++    assert spl.json_too_deep(text)
++    with pytest.raises(spl.PayloadError) as refused:
++        spl.parse_payload(text.encode())
++    assert str(refused.value) == TOO_DEEP
++    # one level less, the same place: read
++    fits = text.replace(_nested(65), _nested(64 - 1))
++    assert not spl.json_too_deep(fits)
++
++
++# ── R-190 (R12-V2 F-MEM): the scan is flat in memory (W15m) ───────────────────────────────────
++
++
++@pytest.mark.parametrize(
++    "unit",
++    ["\\\\", '\\"', "\\n", "\\u0022"],
++    ids=["escaped backslashes", "escaped quotes", "escaped newlines", "u-escapes"],
++)
++def test_w15m_a_1_mib_string_of_escapes_is_scanned_in_flat_memory(unit: str) -> None:
++    """R12-V2 F-MEM (R-190): the string token's repeat kept one ``re`` frame per ESCAPE until its
++    match ended — a valid JSON string of 1 MiB of escape pairs took 79 MB (tracemalloc) on 3.13
++    and 100 MB on 3.10 inside the scan, and the restore door's peak went from about 0.1 GB to 2 GB
++    for a 32 KB PDF (MEASURED on T before R12-FIX4: probes/door_mem.py). Now one match takes at
++    most ``_ESCAPES_PER_MATCH`` escapes (measured 36 KB on 3.13, 47 KB on 3.10): the bound below
++    is 256 KiB, a quarter of the text, and constant — never a cost per escape."""
++    import tracemalloc
++
++    text = '{"lodestar": {"x": "' + unit * (2**20 // len(unit)) + '"}}'
++    assert isinstance(json.loads(text), dict)  # a VALID JSON string
++    tracemalloc.start()
++    try:
++        assert not spl.json_too_deep(text)
++        peak = tracemalloc.get_traced_memory()[1]
++    finally:
++        tracemalloc.stop()
++    assert peak < 256 * 1024, f"the scan held {peak:,} bytes for a 1 MiB string of escapes"
++
++
++@pytest.mark.parametrize("count", [255, 256, 257, 511, 512, 513, 1_000])
++@pytest.mark.parametrize("unit", ["\\\\", '\\"', "\\n"], ids=["backslashes", "quotes", "newlines"])
++def test_w15m_a_string_ends_where_it_ends_whatever_its_escapes_count(count: int, unit: str) -> None:
++    """Past ``_ESCAPES_PER_MATCH`` escapes a string is taken on by further matches (R-190): it
++    still ends at its first unescaped quote — brackets inside it are never counted, a deep value
++    after it always is — and a backslash before a newline still ends it (the old token's ``.``
++    matches no newline: a JSON string holds no raw newline, so the text is not JSON). The counts
++    straddle the bound and its double (:func:`test_w15m_the_counts_above_straddle_the_bound`);
++    the same assertions held on T's unbounded token before R-190."""
++    inside = '["' + unit * count + "[{" * 40 + '"]'
++    assert json.loads(inside) and not spl.json_too_deep(inside)
++    after = '["' + unit * count + '", ' + _nested(65) + "]"
++    assert json.loads(after) and spl.json_too_deep(after)
++    assert not spl.json_too_deep(after.replace(_nested(65), _nested(63)))
++    # a backslash before a newline after ``count`` escapes: the string ends; what follows counts
++    assert spl.json_too_deep('"' + unit * count + "\\\n" + "[" * 65)
++    assert not spl.json_too_deep('"' + unit * count + "\\\n" + "[" * 64)
++    # a lone backslash at the very end: the string runs to the end, nothing after it counts
++    assert not spl.json_too_deep('["' + unit * count + "\\")
++
++
++def test_w15m_the_counts_above_straddle_the_bound() -> None:
++    """The pin the test above leans on: a match takes 256 escapes at most, so 255 / 256 / 257
++    and 511 / 512 / 513 escapes are one match, one match and its rest, two rests."""
++    assert spl._ESCAPES_PER_MATCH == 256
++
++
++def _char_by_char(text: str, limit: int) -> bool:
++    """An INDEPENDENT oracle: the scan's rule written one character at a time — in a string, a
++    backslash takes the next character with it unless that is a newline or there is none (then
++    the string ends there), and a quote ends it; outside, only quotes and brackets matter."""
++    depth = 0
++    i, n = 0, len(text)
++    inside = False
++    while i < n:
++        ch = text[i]
++        if inside:
++            if ch == "\\":
++                if i + 1 < n and text[i + 1] != "\n":
++                    i += 2
++                    continue
++                inside = False
++            elif ch == '"':
++                inside = False
++        elif ch == '"':
++            inside = True
++        elif ch in "[{":
++            depth += 1
++            if depth > limit:
++                return True
++        elif ch in "]}":
++            depth -= 1
++        i += 1
++    return False
++
++
++def test_w15m_the_scan_agrees_with_a_character_by_character_oracle_past_the_bound() -> None:
++    """600 texts, JSON or damaged, whose strings carry 200 to 1,100 escapes (the bound's
++    neighbourhood, where a string is taken on match by match): the scan == the oracle, both
++    answers seen."""
++    rng = random.Random(20261218)
++    pieces = ["\\\\", '\\"', "\\n", "\\u0022", "\\", '"', "[", "]", "{", "}", "\n", "a", ", "]
++    sides = set()
++    for _ in range(600):
++        parts = []
++        for _ in range(rng.randint(1, 6)):
++            if rng.random() < 0.5:
++                unit = rng.choice(["\\\\", '\\"', "\\n", "\\u0022"])
++                parts.append('"' + unit * rng.randint(200, 1_100))
++            parts.append("".join(rng.choice(pieces) for _ in range(rng.randint(0, 40))))
++            if rng.random() < 0.4:
++                parts.append("[" * rng.randint(0, 70))
++        text = "".join(parts)
++        for limit in (1, 8, 64):
++            want = _char_by_char(text, limit)
++            sides.add(want)
++            assert spl.json_too_deep(text, limit) == want, (limit, text[:120])
++    assert sides == {True, False}
++
++
++# ── A-1: the scan is linear (W15a) ────────────────────────────────────────────────────────────
++
++
++@pytest.mark.parametrize(
++    "text",
++    [
++        '{"lodestar":{"x":"' + '\\"' * 100_000,  # 200 KB: v1 held the lock past any answer
++        '"' * 200_000,
++        '"a\\\n' * 50_000,
++    ],
++    ids=["unterminated escaped quotes", "quotes only", "a backslash before each newline"],
++)
++def test_w15a_the_scan_of_a_200_kb_text_answers_within_two_seconds(text: str) -> None:
++    started = time.monotonic()
++    spl.json_too_deep(text)
++    assert time.monotonic() - started < 2.0
++    with pytest.raises(spl.PayloadError) as refused:
++        spl.parse_payload(text.encode())
++    assert str(refused.value) == "the record is not JSON"
++    assert time.monotonic() - started < 2.0
++
++
++# ── H1 + A-3: rows of a sheet (W16, W16b) ──────────────────────────────────────────────────────
++
++
++@pytest.mark.parametrize(
++    "number",
++    [1_048_577, 0, -1, True, False, 10**400],
++    ids=["past Excel's last row", "0", "-1", "true", "false", "10**400"],
++)
++def test_w16_a_row_numbered_outside_a_sheet_is_refused_by_name(number: object) -> None:
++    rows = [[1, ["Swimlane Name", "Task"]], [number, ["Alpha", "Build"]]]
++    with pytest.raises(spl.PayloadError) as refused:
++        spl.parse_payload(_record(rows))
++    assert str(refused.value) == NUMBERED_OUTSIDE
++
++
++def test_w16_the_edges_excel_s_first_and_last_rows_are_read() -> None:
++    for number in (1, 2, 1_048_576):
++        rows = [[1, ["Swimlane Name", "Task"]], [number, ["Alpha", "Build"]]]
++        assert spl.parse_payload(_record(rows))["lodestar"]["lists"]["list"]["rows"][1][0] == number
++    # the risk register's rows are held to the same rule, by its own name
++    risks = {"rows": [[1, ["Swimlane"]], [1_048_577, ["Alpha"]]]}
++    with pytest.raises(spl.PayloadError) as refused:
++        spl.parse_payload(_record([[1, ["a"]]], risks=risks))
++    assert str(refused.value) == "the record's risks rows are numbered outside a sheet's rows"
++
++
++@pytest.mark.parametrize(
++    ("rows", "sentence"),
++    [
++        ([[1, ["a"] * 16_385]], WIDER),
++        ([[1, ["a"] * 20], [1_048_576, ["b"]]], LARGER),  # 20,971,520 cells
++        ([[1, ["a"] * 16_379], [1_222, ["b"]]], LARGER),  # 20,015,138
++        ([[1, ["a"] * 20], [1_000_001, ["b"]]], LARGER),  # 20,000,020: one row past
++        # R12-V2 T-D (R-189): one CELL past the budget — the nearest case above was 20 cells
++        # past, so a budget of 20,000,001 (H12e) passed every test
++        ([[1, ["a"] * 21], [952_381, ["b"]]], LARGER),  # 21 x 952,381 = 20,000,001
++        # R12-FIX1 T1 (R-184): the two shapes that separate "the widest row" from "the first
++        # row's width" and "the largest row number" from "the last row's number"
++        ([[1, ["h"] * 5], [2, ["a"] * 300], [100_000, ["b"]]], LARGER),  # wide row SECOND
++        ([[1_048_576, ["b"]], [1, ["a"] * 20]], LARGER),  # the largest row number FIRST
++    ],
++    ids=[
++        "16,385 wide",
++        "20 x 1,048,576",
++        "16,379 x 1,222",
++        "20 x 1,000,001",
++        "21 x 952,381",
++        "the wide row second",
++        "the largest row number first",
++    ],
++)
++def test_w16b_a_row_wider_than_a_sheet_or_a_sheet_over_the_budget_is_refused(
++    rows: list[list[Any]], sentence: str
++) -> None:
++    started = time.monotonic()
++    with pytest.raises(spl.PayloadError) as refused:
++        spl.parse_payload(_record(rows))
++    assert str(refused.value) == sentence
++    assert time.monotonic() - started < 5.0  # judged, never built
++
++
++@pytest.mark.parametrize(
++    "rows",
++    [
++        [[1, ["a"] * 16_384]],
++        [[1, ["a"] * 19], [1_048_576, ["b"]]],  # 19,922,944
++        [[1, ["a"] * 16_379], [1_221, ["b"]]],  # 19,998,759
++        [[1, ["a"] * 20], [1_000_000, ["b"]]],  # 20,000,000 exactly: AT the budget
++    ],
++    ids=["16,384 wide", "19 x 1,048,576", "16,379 x 1,221", "20 x 1,000,000"],
++)
++def test_w16b_the_edges_inside_the_budget_are_read(rows: list[list[Any]]) -> None:
++    assert spl.parse_payload(_record(rows))["lodestar"]["lists"]["list"]["rows"] == rows
++
++
++# ── R12-FIX1 T2 (R-184): the risk register's width and grid refusals, by its own name ──────────
++
++
++@pytest.mark.parametrize(
++    ("rows", "sentence"),
++    [
++        ([[1, ["a"] * 16_385]], "the record's risks rows are wider than a sheet"),
++        (
++            [[1, ["a"] * 20], [1_048_576, ["b"]]],
++            "the record's risks rows make a larger sheet than LODESTAR reads",
++        ),
++    ],
++    ids=["16,385 wide", "20 x 1,048,576"],
++)
++def test_w16b_the_risk_register_s_width_and_grid_are_refused_by_its_own_name(
++    rows: list[list[Any]], sentence: str
++) -> None:
++    with pytest.raises(spl.PayloadError) as refused:
++        spl.parse_payload(_record([[1, ["a"]]], risks={"rows": rows}))
++    assert str(refused.value) == sentence
++
++
++#: (rows, the sentence's tail after "the record's <slot> ") — the three refusals of a row set
++_ROW_REFUSALS = {
++    "numbered outside": (
++        [[1, ["a"]], [1_048_577, ["b"]]],
++        "rows are numbered outside a sheet's rows",
++    ),
++    "wider": ([[1, ["a"] * 16_385]], "rows are wider than a sheet"),
++    "larger": (
++        [[1, ["a"] * 21], [952_381, ["b"]]],
++        "rows make a larger sheet than LODESTAR reads",
++    ),
++}
++
++
++@pytest.mark.parametrize("refusal", list(_ROW_REFUSALS))
++@pytest.mark.parametrize("slot", ["list", "prior", "current"])
++def test_t_a_every_list_slot_s_rows_are_held_to_a_sheet_by_the_slot_s_own_name(
++    slot: str, refusal: str
++) -> None:
++    """R12-V2 T-A (R-189): only the ``list`` slot's rows had a witness — a ``_check_rows`` run for
++    that slot alone (H13c) passed the whole record set, and a Compare deck whose prior row was
++    numbered 10**400 restored and then held the one lock past any answer (R-110 H1 itself). Each
++    Compare slot is checked here beside a well-formed other slot, before and after it."""
++    rows, tail = _ROW_REFUSALS[refusal]
++    good = [[1, ["Swimlane Name", "Task"]], [2, ["Alpha", "Build"]]]
++    other = {"list": None, "prior": "current", "current": "prior"}[slot]
++    for lists in ({slot: {"rows": rows}}, {slot: {"rows": rows}, other: {"rows": good}}):
++        if None in lists:
++            continue
++        for order in (lists, dict(reversed(list(lists.items())))):
++            page = "timeline" if slot == "list" else "compare"
++            data = json.dumps({"lodestar": {"format": 1, "page": page, "lists": order}}).encode()
++            with pytest.raises(spl.PayloadError) as refused:
++                spl.parse_payload(data)
++            assert str(refused.value) == f"the record's {slot} {tail}"
++
++
++def test_n4_the_restore_workbook_s_widest_sheet_stays_under_the_grid_budget() -> None:
++    """R12-FIX1 N4 (R-184); its first words over-said (R12-RV1 F2) until R12-FIX2 F1 (R-185)
++    bounded the row a workbook counts on. What holds now: the Excel carrier's record does not pass
++    ``_check_rows``; instead the workbook reader refuses every row past Excel's last row
++    (``LAST_ROW``), whether ``r=`` names it or it is counted on with no ``r=``
++    (``test_xlsx_read_numbered.py``'s F1 test), takes rows in strictly ascending order, and reads a
++    restore sheet only ``RESTORE_COLUMNS`` wide. So the sheet the workbook export builds from one
++    of the record's row sets (``_rows_table``: rows 1 to the last, each padded to the widest, at
++    least five) is at most max(5, RESTORE_COLUMNS) x LAST_ROW = 13,631,488 cells — under
++    MAX_PADDED_CELLS, by arithmetic. Per row set: a Compare record carries three (R-184 N3,
++    accepted and disclosed). A wider restore sheet would reopen A-3 (a grid built past the
++    budget) in silence; this is the pin."""
++    from schedule_forensics.reports.xlsx_read import LAST_ROW, MAX_PADDED_CELLS
++    from schedule_forensics.web.onepager_actions import RESTORE_COLUMNS
++
++    assert RESTORE_COLUMNS * LAST_ROW <= MAX_PADDED_CELLS, (RESTORE_COLUMNS, MAX_PADDED_CELLS)
++    # R12-FIX2 (R-185): the export pads every row to at least five, so the arithmetic is this
++    assert max(5, RESTORE_COLUMNS) * LAST_ROW <= MAX_PADDED_CELLS
+diff --git a/tests/reports/test_xlsx_read_numbered.py b/tests/reports/test_xlsx_read_numbered.py
+index fd10668..8bc937e 100644
+--- a/tests/reports/test_xlsx_read_numbered.py
++++ b/tests/reports/test_xlsx_read_numbered.py
+@@ -19,6 +19,7 @@ import.
+ from __future__ import annotations
+ 
+ import io
++import re
+ import xml.etree.ElementTree as ET
+ import zipfile
+ from collections.abc import Callable
+@@ -123,7 +124,10 @@ def test_rows_out_of_order_or_an_unreadable_reference_are_refused_by_name() -> N
+     with pytest.raises(XlsxError, match="row 3"):
+         read_xlsx_numbered(_book(backwards))
+     bad_ref = f'<row r="1"><c r="$A$1" t="inlineStr">{_is("x")}</c></row>'
+-    with pytest.raises(XlsxError, match=r"\$A\$1"):
++    # R-185 N3 moved this pin: the old words echoed the file's own reference into the toast —
++    #   with pytest.raises(XlsxError, match=r"\$A\$1"):
++    # — and the refusal now names WHERE in fixed words (default words, the operator's to change)
++    with pytest.raises(XlsxError, match=r"^a cell reference that cannot be read is on row 1$"):
+         read_xlsx_numbered(_book(bad_ref))
+ 
+ 
+@@ -281,3 +285,175 @@ def test_mutation_without_the_doctype_hook_a_utf16_dtd_part_is_read_and_expanded
+     monkeypatch.setattr(xlsx_read, "_refuse_doctype", lambda *_args: None)
+     part = FORMS["utf-16-le with BOM"](_workbook("&e;", dtd("workbook")))
+     assert list(read_xlsx(_with_part(_book(_ROW), "xl/workbook.xml", part))) == [EXPANDED]
++
++
++# ── R-185 F1: one row bound, with or without r= (R12-FIX2) ─────────────────────────────────────
++
++
++@pytest.mark.parametrize("max_columns", [None, 13], ids=["every column", "the restore door's 13"])
++def test_f1_a_row_counted_on_past_excel_s_last_row_is_refused_like_a_named_one(
++    max_columns: int | None,
++) -> None:
++    """A ``<row>`` with no ``r=`` is the previous row plus one (ECMA-376), and that count is held
++    to Excel's last row exactly as a given ``r=`` is. Before (R12-RV1 F1, R-185) only a given
++    ``r=`` was bounded: rows counted on ran past 1,048,576 — the restore door took a record the
++    PowerPoint door refuses, and the workbook export then wrote past Excel's last row."""
++    cell = f'<c t="inlineStr">{_is("x")}</c>'
++    with pytest.raises(XlsxError) as refused:
++        read_xlsx_numbered(_book(f'<row r="1048576">{cell}</row><row>{cell}</row>'), max_columns)
++    # R12-RV2 X1 moved this pin: the old words wrote the row two ways in one sentence —
++    #   assert str(refused.value) == "a row past Excel's last row (1,048,576) follows row 1048576"
++    # — and now write every row number as Excel's last row is (default words, the operator's)
++    assert str(refused.value) == "the row after row 1,048,576 is past Excel's last row (1,048,576)"
++    # the edge: counted on TO Excel's last row is a row of a sheet, and is read
++    edge = read_xlsx_numbered(_book(f'<row r="1048575">{cell}</row><row>{cell}</row>'), max_columns)
++    assert [n for n, _cells in edge["List"]] == [1_048_575, 1_048_576]
++    # ...and a given r= past it keeps its refusal, in the same words
++    with pytest.raises(XlsxError) as named:
++        read_xlsx_numbered(_book(f'<row r="1">{cell}</row><row r="1048577">{cell}</row>'))
++    # R12-RV2 X1 moved this pin with the one above (the same sentence, the row named first) —
++    #   assert str(named.value) == "a row past Excel's last row (1,048,576) follows row 1"
++    assert str(named.value) == "the row after row 1 is past Excel's last row (1,048,576)"
++
++
++# ── R-185 N3: a refusal's words are fixed — never the file's text (R12-FIX2) ───────────────────
++
++#: A string no reader would write; each case below puts it where the old words echoed it.
++_SENTINEL = "ZZSENTINEL"
++
++
++def _encoded_book(encoding: str) -> bytes:
++    part = (declaration(encoding) + _workbook("Plain")).encode()
++    return _with_part(
++        _book(f'<row r="1"><c r="A1" t="inlineStr">{_is("x")}</c></row>'), "xl/workbook.xml", part
++    )
++
++
++_ECHOES = {
++    # (the workbook, the fixed words it is refused in)
++    "a row number that is a word": (
++        lambda: _book(
++            f'<row r="2"><c t="inlineStr">{_is("a")}</c></row>'
++            f'<row r="{_SENTINEL}"><c t="inlineStr">{_is("b")}</c></row>'
++        ),
++        # R12-RV2 X1 moved this pin (same refusal, the row named first) —
++        #   "a row number that cannot be read follows row 2",
++        "the row after row 2 has a row number that cannot be read",
++    ),
++    "a row number past the last row": (
++        lambda: _book(f'<row r="98765432101"><c t="inlineStr">{_is("a")}</c></row>'),
++        # R12-RV2 X1 moved this pin: a sheet has no row 0, and the old words named it —
++        #   "a row past Excel's last row (1,048,576) follows row 0",
++        "the sheet's first row is past Excel's last row (1,048,576)",
++    ),
++    "a cell reference that cannot be read": (
++        lambda: _book(
++            f'<row r="3"><c r="{_SENTINEL.lower()}-1" t="inlineStr">{_is("a")}</c></row>'
++        ),
++        "a cell reference that cannot be read is on row 3",
++    ),
++    "a cell reference of more than three letters": (
++        lambda: _book(f'<row r="1"><c r="{_SENTINEL}1" t="inlineStr">{_is("a")}</c></row>'),
++        "a cell reference is past Excel's last column (XFD)",
++    ),
++    "a cell reference of three letters past XFD": (
++        lambda: _book(f'<row r="1"><c r="ZZZ98765432101" t="inlineStr">{_is("a")}</c></row>'),
++        "a cell reference is past Excel's last column (XFD)",
++    ),
++    "a part declaring an encoding no codec has": (
++        lambda: _encoded_book(_SENTINEL),
++        "malformed xlsx XML part: it declares an encoding this reader cannot use",
++    ),
++    "a part declaring a codec that is no text encoding": (
++        lambda: _encoded_book("rot13"),
++        "malformed xlsx XML part: it declares an encoding this reader cannot use",
++    ),
++}
++
++
++@pytest.mark.parametrize("case", list(_ECHOES))
++def test_n3_a_refusal_is_said_in_fixed_words_never_the_file_s_text(case: str) -> None:
++    """The restore toast, the list slot and the risks slot each show ``Could not read that file:
++    <these words>`` (R12-RV1 N3, R-185): before, each case here put the file's own string in them
++    (``r='ZZSENTINEL'``, ``'ZZSENTINEL1'``, ``unknown encoding: ZZSENTINEL``, ``'rot13' is not a
++    text encoding``, ``r='98765432101'``). A row number the reader COUNTED may stay."""
++    build, words = _ECHOES[case]
++    with pytest.raises(XlsxError) as refused:
++        read_xlsx_numbered(build())
++    said = str(refused.value)
++    assert said == words
++    for echoed in (_SENTINEL, _SENTINEL.lower(), "rot13", "98765432101"):
++        assert echoed not in said, echoed
++
++
++def test_n3_the_plain_reader_names_no_cell_reference_either() -> None:
++    """``read_xlsx`` (the SRA importers' reader) shares ``_col_index``, and its routes show the
++    same ``Could not read that file: …``."""
++    with pytest.raises(XlsxError) as refused:
++        read_xlsx(_book(f'<row r="1"><c r="{_SENTINEL}1" t="inlineStr">{_is("a")}</c></row>'))
++    assert str(refused.value) == "a cell reference is past Excel's last column (XFD)"
++
++
++# ── R12-RV2 X1: the row words name no row 0, call no read number unreadable, write one format ───
++
++_C = f'<c t="inlineStr">{_is("x")}</c>'
++
++#: (the sheet's rows, the fixed words) — every row-placing refusal of ``_row_number`` and
++#: ``_ref_column``, at the sheet's first row and after a row of four or more digits.
++_X1 = {
++    "a first row whose number cannot be read": (
++        f'<row r="Q">{_C}</row>',
++        "the sheet's first row has a row number that cannot be read",
++    ),
++    "a row number that cannot be read after row 12,345": (
++        f'<row r="12345">{_C}</row><row r="Q">{_C}</row>',
++        "the row after row 12,345 has a row number that cannot be read",
++    ),
++    "a first row past Excel's last row": (
++        f'<row r="1048577">{_C}</row>',
++        "the sheet's first row is past Excel's last row (1,048,576)",
++    ),
++    "a first row numbered 0": (
++        f'<row r="0">{_C}</row>',
++        "the sheet's first row is numbered 0, and Excel's rows start at 1",
++    ),
++    "a row numbered 000 after row 2,000": (
++        f'<row r="2000">{_C}</row><row r="000">{_C}</row>',
++        "the row after row 2,000 is numbered 0, and Excel's rows start at 1",
++    ),
++    "rows out of order past 1,000": (
++        f'<row r="12000">{_C}</row><row r="5000">{_C}</row>',
++        "rows out of order: row 5,000 follows row 12,000",
++    ),
++    # R12-V2 T-E (R-189): a REPEATED row number — every out-of-order witness ran backwards, so
++    # ``number < previous`` (X7: a row read twice) passed every test of the reader
++    "a row number repeated past 1,000": (
++        f'<row r="7000">{_C}</row><row r="7000">{_C}</row>',
++        "rows out of order: row 7,000 follows row 7,000",
++    ),
++    "a row with no r= after a row, then that row's number again": (
++        f'<row r="7">{_C}</row><row>{_C}</row><row r="8">{_C}</row>',
++        "rows out of order: row 8 follows row 8",
++    ),
++    "a cell reference that cannot be read on row 70,000": (
++        f'<row r="70000"><c r="a-1" t="inlineStr">{_is("x")}</c></row>',
++        "a cell reference that cannot be read is on row 70,000",
++    ),
++}
++
++
++@pytest.mark.parametrize("case", list(_X1))
++def test_x1_the_row_words_name_no_row_0_and_write_one_number_format(case: str) -> None:
++    """R12-RV2 X1: the old words said "follows row 0" of a sheet's first row (a sheet has no row
++    0), called a row numbered 0 — a number the reader READ — one that "cannot be read", and wrote
++    "row 1048576" beside "(1,048,576)". Each refusal now names the first row as the first row,
++    says 0 is 0, and writes every number as Excel's last row is. Default words, the operator's."""
++    rows, words = _X1[case]
++    with pytest.raises(XlsxError) as refused:
++        read_xlsx_numbered(_book(rows), 13)
++    said = str(refused.value)
++    assert said == words
++    assert not re.search(r"\brow 0\b", said), said
++    assert not re.search(r"\d{4}", said), said
++    if "numbered 0" in said:
++        assert "cannot be read" not in said, said

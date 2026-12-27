@@ -1,0 +1,56 @@
+from judge import *
+import json,hashlib,dataclasses,random,sys
+from lxml import etree
+import percent_kit as pk, look_kit as lk
+from reports import deck_population as dp, split_paint as sp
+from schedule_forensics.lodestar.server import LodestarState
+A="{http://schemas.openxmlformats.org/drawingml/2006/main}";PN="{http://schemas.openxmlformats.org/presentationml/2006/main}"
+H=lambda s:hashlib.sha256(s if isinstance(s,bytes) else s.encode()).hexdigest()[:16]
+SK=("Label: ","Start date: ","Finish date: ")
+def px(data):
+    out=[];z=zipfile.ZipFile(io.BytesIO(data))
+    parts={n:H(z.read(n)) for n in z.namelist() if not re.fullmatch(r"ppt/slides/slide\d+\.xml",n)}
+    for n in sorted(x for x in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml",x)):
+        t=etree.fromstring(z.read(n))
+        for s in t.iter(PN+"sp",PN+"cxnSp"):
+            nm=s.find(".//"+PN+"cNvPr").get("name"); raw=etree.tostring(s).decode()
+            txt=["".join(r.text or "" for r in p.iter(A+"t")) for p in s.iter(A+"p")]
+            if nm.startswith("CUI marking"): out.append((nm,"MARK",raw))
+            elif nm.startswith(SK) or nm=="Legend: % complete":
+                sz=sorted({r.get("sz") for r in s.iter(A+"rPr") if r.find(A+"highlight") is None}); 
+                out.append((nm,H(etree.tostring(s.find(PN+"spPr"))),txt,sz if nm!="Legend: % complete" else 0))
+            elif nm.startswith(("Done part","Done mark")) or "Shaded" in nm: out.append((nm,re.sub(r'srgbClr val="\w+"',"",raw)))
+            else: out.append((nm,H(raw)))
+    return out,parts
+def pd(data):
+    out=[]
+    for pg in sp.pages(data):
+        for nm,ops in pg:
+            if nm.startswith("CUI marking"): out.append((nm,ops))
+            elif nm.startswith(SK) or nm=="Legend: % complete" :
+                L=[o for o in ops.split("\n") if "BT " in o and " 1 Tr " not in o]
+                out.append((nm,["".join(re.findall(r"\(((?:\\.|[^\\)])*)\) Tj",o)) for o in L],[re.search(r"Tz (.*?) Tm",o).group(1) for o in L] if nm.startswith("Finish")==False or 1 else 0))
+            elif nm.startswith(("Done part","Done mark")) or "Shaded" in nm: out.append((nm,re.sub(r"[\d.]+ [\d.]+ [\d.]+ rg","",ops)))
+            else: out.append((nm,H(ops)))
+    return out
+def cases():
+    for n in pk.DECKS: yield "pk:"+n,pk.DECKS[n].page,pk.deck_of(n)
+    for n in lk.MAKERS: yield "lk:"+n,n.rsplit(" ",1)[1],kit.deck_of(lk.MAKERS[n][0](),n.rsplit(" ",1)[1])
+    cs=dp.deck_cases(); r=random.Random(77); by={}
+    for c in cs: by.setdefault((c.family,c.kind),[]).append(c)
+    pick=[]
+    ks=sorted(by); i=0
+    for k in ks: r.shuffle(by[k])
+    while len(pick)<60:
+        k=ks[i%len(ks)]; i+=1
+        if by[k]: pick.append(by[k].pop())
+    for c in pick:
+        got=[]; dp.build_deck(c,got.append); yield f"{c.family}:{c.ident}",c.kind,got[0]
+o={}
+for n,page,d in cases():
+    page="compare" if "ompare" in page else "timeline"
+    a=R[page,"pptx"](d,marking="CUI TEST",source="t"); b=R[page,"pdf"](d,marking="CUI TEST",source="t")
+    s,parts=px(a)
+    o[n]={"layout":[H(repr(dataclasses.asdict(q))) for q in d.pages],"pptx":s,"parts":parts,"pdf":pd(b)}
+json.dump(o,open("out/dump-"+("base" if "base" in T else "head")+".json","w"))
+print(len(o))

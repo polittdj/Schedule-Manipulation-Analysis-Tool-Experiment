@@ -1,0 +1,42 @@
+"""Shared comparison: tool vs blind oracle.  Returns {check: (tool, oracle)} for disagreements."""
+import datetime as dt
+import oracle14
+from schedule_forensics.engine.metrics import compute_dcma14
+from schedule_forensics.engine.cpm import compute_cpm, offset_to_datetime, offset_to_start_datetime
+
+KEY = {"1":"DCMA01","2":"DCMA02","3":"DCMA03","4ssff":"DCMA04_SSFF","4sf":"DCMA04_SF","5":"DCMA05",
+       "6":"DCMA06","7":"DCMA07","8":"DCMA08","9f":"DCMA09","9a":"DCMA09_ACTUAL","10":"DCMA10",
+       "11":"DCMA11","14":"DCMA14"}
+
+def run_oracle(s, cpm):
+    tf = {u: x.total_float for u, x in cpm.timings.items()}
+    early = {}
+    for u, x in cpm.timings.items():
+        # a lead can pull an activity before the project start: any instant before it compares alike
+        before = s.project_start - dt.timedelta(minutes=1)
+        es = x.early_start_wall or (before if x.early_start < 0 else
+             offset_to_start_datetime(s.project_start, x.early_start, s.calendar))
+        ef = x.early_finish_wall or (before if x.early_finish < 0 else
+             offset_to_datetime(s.project_start, x.early_finish, s.calendar))
+        early[u] = (es, ef)
+    return oracle14.oracle(s, tf, early)
+
+def diff(s, oracle=None):
+    cpm = compute_cpm(s)
+    tool = compute_dcma14(s, cpm, acumen_parity=True)
+    mine = oracle or run_oracle(s, cpm)
+    bad = {}
+    for k, tk in KEY.items():
+        r = tool.get(tk)
+        o = mine[k]
+        if o is None or (k == "14" and o[2] is None):
+            if r is not None and r.status.value != "NA":
+                bad[k] = ((r.count, r.population, r.value, r.status.value), o)
+            continue
+        want = (o[0], o[1], float(o[0]) if k == "2" else o[2])
+        if r is None:
+            bad[k] = (None, want); continue
+        got = (r.count, r.population, r.value)
+        if got[0] != want[0] or got[1] != want[1] or abs(got[2] - want[2]) > 1e-9:
+            bad[k] = (got + (r.status.value,), want)
+    return bad, tool, mine

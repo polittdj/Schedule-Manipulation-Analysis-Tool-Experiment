@@ -1,0 +1,4 @@
+exec(open('pair.py').read().split("for n in (")[0])
+op.PERCENT_NUMBERS=False; L=tk.deck_of(tk.DECKS["operator's pair, two months by day"][1](),'compare').pages[0]
+i=next(i for i in L.items if i.uid=='5540'); print(i.label,'|',i.start_label,i.finish_label,'pieces',i.pieces,'x',i.label_x,i.label_w, 'pt',L.label_pt)
+new=i.label.replace(' (',' 85% (',1); print(new, op.label_width(new,L.label_pt), 'rows', sum(l.rows for l in L.lanes), 'row_h',L.row_h)

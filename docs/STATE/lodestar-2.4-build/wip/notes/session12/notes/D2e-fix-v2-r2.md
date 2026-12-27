@@ -1,0 +1,17 @@
+# D2e-fix-v2-r2 notes
+- 10:52Z start; HEAD=H5 confirmed; no predecessor notes
+- 11:05Z read all inputs. import prints worktree path. Mutant MD copy made: scratch/D2e-fix-v2-r2/mutMD (cp -r wt src/tests/pyproject + 3-line js change; identical to v2-r1's mut js)
+- PLAN D1: new browser test in progress_page (D2e-owned): runDemo('window'), wait for 2 window previews, then wait (JS) for view.demo set AND view.slide.L === committed page AND say-text "Show all dates..."; freeze (clear view.timers) in that same JS turn; print via _printed; assert ONE line == typed state source; premise: last preview's source != state line. Cases: list all dates, list window, schedule window, deck.
+- MD on my copy: progress_page -k ... '47 passed, 32 deselected'; studio_browser -k ... (see next)
+- studio_browser -k on MD: '7 passed, 73 deselected' (=> 47+7 = 54 survive: defect confirmed)
+- premise fell: SOURCES 4th field = MIN slides (deck 137 shows 3); boot has no 'pages' (state.get). 'schedule, window': both demo previews draw no slide (source None) -> no teeth -> replaced by 'schedule, all dates' (previews '1 items', None).
+- NEW test test_a_slide_printed_after_the_demo_restored_it_says_the_states_line[4] in progress_page: BUILD '4 passed, 79 deselected in 30.66s'
+- MD copy: '3 failed, 1 passed' — red BY NAME [list, all dates] reads '2 items'; [list, window] '1 items'; [schedule, all dates] '1 items'; deck green (MD keeps S.source at K>=2 — the deck case holds twins)
+- NEXT: twins (no-L-check variant; 'any preview ever' variant; demoPaint-registers variant), D2 text fix
+- TWINS: T1 (no L check: view.demo && lastPreview) -> '4 failed' (deck case red too); T2 (sticky, no demo check: L && lastPreview) -> '3 failed, 1 passed' (also the existing post-stop print). Scrubber mutants: equivalent (scrub previews today only; line = window count + clock) per v2.
+- D2: probes/p_share.py (served pair counts, docstring claim) RED before: "whole 121 kept 65 left off 56 (46%) ... says 'leaves most of it off' ... RESULT RED" exit 1; edited docstring -> "leaves 56 of its 121 rows off"; GREEN exit 0. grep 'most of it off' tests/ src/: none left.
+- ruff format applied to progress_page (only my lambda reflowed)
+- 11:02Z final test file: MD red BY NAME 3 failed/1 passed (lines '2 items','1 items','1 items'); copied to mutT1/T2 too. Running progress_page WHOLE on wt.
+- progress_page WHOLE on wt: '83 passed in 124.39s' (79 + 4 new)
+- GATE: ruff 'All checks passed!'; format '2069 files already formatted'; mypy 'Success: no issues found in 195 source files'; bandit exit 0. md5 vs v2-r1 start: only progress_page differs (src untouched).
+- RETURN written.

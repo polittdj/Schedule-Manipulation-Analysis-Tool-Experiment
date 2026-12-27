@@ -257,7 +257,8 @@ def test_mutation_a_reader_that_takes_any_text_for_an_id_fuses_the_two_tasks(
     )
     assert [e.text for e in oc.change_log(doc)] == [
         "renamed (was “Suit fit check (added in May)”); swimlane was “Crew Life”; "
-        "finish +203 cal d (5/1/27 to 11/20/27); start +184 cal d (5/1/27 to 11/1/27)"
+        # LODESTAR 2.6: the START first (the operator's request of 2026-12-18)
+        "start +184 cal d (5/1/27 to 11/1/27); finish +203 cal d (5/1/27 to 11/20/27)"
     ]
     with pytest.raises(AssertionError):
         test_two_unrelated_tasks_with_a_failed_lookup_are_one_new_and_one_removed()

@@ -1,0 +1,41 @@
+"""The 2.10.1 proof's second half: put 2.10.0's words back into the NEW side's text cells, then every cell of every case must be equal.  undo.py [plant]"""
+import gzip, json, sys, collections, html
+from pathlib import Path
+O, N = Path("out/old"), Path("out/new"); PLANT = sys.argv[1:] == ["plant"]
+HELD = " An exported file still holds them, with their names and dates:"
+W = "wholly outside it are left off the slide"
+LISTS = [(f"{W} and ▦ DATA.{HELD}", (f"{W}, the PowerPoint, ▦ DATA and the Excel list:", f"{W}, the PowerPoint, ▦ DATA and the Excel export:")),
+  (f"{W} and the compared rows of ▦ DATA — the change log keeps every one that changed.{HELD}", (f"{W}, the PowerPoint, the compared rows of ▦ DATA and the Excel list — the change log keeps every one that changed:",)),
+  (f"{W} and the compared tasks of ▦ DATA — the change log keeps every one that changed.{HELD}", (f"{W}, the PowerPoint, the compared tasks of ▦ DATA and the Excel export — the change log keeps every one that changed:",))]
+BOX = ("the data date you set, logic links and risks — and lands on the page it came from. A file marked CUI marks both pages CUI; a file marked Unclassified leaves a page marked CUI as it is. An export",
+       "data date, marking, logic links and risks — and lands on the page it came from. An export")
+used = collections.Counter(); bad = []; cells = texts = 0
+def back(old, new):
+    for now, was in LISTS:
+        if now in new:
+            hit = [w for w in was if w in old]; assert len(hit) == 1, hit; new = new.replace(now, hit[0]); used[hit[0][-60:]] += 1
+    if BOX[0] in new: new = new.replace(*BOX); used["the Restore box"] += 1
+    return new
+names = sorted(p.name for p in O.glob("*.json.gz")); assert names == sorted(p.name for p in N.glob("*.json.gz")) and len(names) == 1267
+for i, n in enumerate(names):
+    a, b = (json.loads(gzip.decompress((d / n).read_bytes())) for d in (O, N)); a.pop("tree"); b.pop("tree")
+    if PLANT:  # one digit of a slide's XML, one layout number, one record's hash, one letter of a page: each in a case of its own
+        if b["pptx"] and "pptx" not in used: b["pptx"][0] = b["pptx"][0].replace("2", "3", 1); used["pptx"] += 1
+        elif b["layouts"] and "layout" not in used: b["layouts"][0] = [b["layouts"][0], 1]; used["layout"] += 1
+        elif "record" in b["hash"] and "record" not in used: b["hash"]["record"] = "0"; used["record"] += 1
+        elif b["text"] and "text" not in used: b["text"][sorted(b["text"])[0]] += "x"; used["text"] += 1
+    assert a.keys() == b.keys()
+    for k in a:
+        if k == "text":
+            assert a[k].keys() == b[k].keys(), n
+            for c in a[k]:
+                texts += 1
+                if a[k][c] != b[k][c] and a[k][c] != back(a[k][c], b[k][c]): bad.append((n, k, c))
+        elif isinstance(a[k], dict):
+            for c in a[k].keys() | b[k].keys():
+                cells += 1
+                if a[k].get(c) != b[k].get(c): bad.append((n, k, c))
+        else:
+            cells += 1
+            if a[k] != b[k]: bad.append((n, k, ""))
+print("cases", len(names), "| cells", cells, "| page texts", texts, "| put back:", dict(used)); print("VERDICT:", "EQUAL" if not bad else f"NOT EQUAL {len(bad)} {bad[:5]}")

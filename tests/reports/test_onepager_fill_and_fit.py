@@ -173,8 +173,9 @@ def test_mutation_the_fill_check_goes_red_under_the_old_row_cap(
 ) -> None:
     real = op.fit_rows
 
-    def capped(pack: Any, avail: float) -> tuple[float, float, float, bool]:
-        row_h, glyph_h, label_pt, fits = real(pack, avail)
+    def capped(pack: Any, avail: float, **sizes: Any) -> tuple[float, float, float, bool]:
+        # (the deck's own one-page question is asked first since LODESTAR 2.9: it passes a floor)
+        row_h, glyph_h, label_pt, fits = real(pack, avail, **sizes)
         return min(row_h, 13.0), min(glyph_h, 13.0), min(label_pt, 8.0), fits
 
     monkeypatch.setattr(op, "fit_rows", capped)
@@ -183,9 +184,11 @@ def test_mutation_the_fill_check_goes_red_under_the_old_row_cap(
 
 
 def test_a_dense_list_still_steps_the_floors_down_and_fills_the_slide() -> None:
-    """The floors are untouched: 144 items land at the 5-pt label floor and the slide is still
-    exactly one slide — filled to the bottom of the lane area."""
-    lay = build_layout(_items(144), TODAY, "T")
+    """The floors are untouched: 100 items land at the 5-pt label floor and the slide is still
+    exactly one slide — filled to the bottom of the lane area. (Lead note: 144 until LODESTAR 2.9,
+    whose rows hold two items at most; they land under the floors now, at 3.9 pt.)"""
+    lay = build_layout(_items(100), TODAY, "T")
+    assert not lay.left_off
     assert lay.label_pt == pytest.approx(5.0) and lay.lanes_y1 == pytest.approx(LANES_Y1, abs=0.01)
 
 
@@ -338,6 +341,23 @@ def test_the_layout_is_laid_out_once_per_state_and_again_when_the_state_changes(
     third = onepager_layout(st, TODAY)
     assert third is not second and third.title == "Renamed"
     assert onepager_layout(st, D(2027, 1, 1)) is not third  # today is part of the key
+
+
+def test_a_hit_serves_the_same_slide_and_keeps_the_state_it_was_asked_for() -> None:
+    """POLARIS²'s side of LODESTAR 2.5's cache change (stage B10; CONTRACT G36, M2's S11): the
+    same list loaded again is an EQUAL document — a new object — and the page asked for again
+    gets the SAME slide (a hit: the same slide for the same state, as before), while the cache's
+    key now holds the document the session holds, not the first one, which it no longer keeps
+    alive. Seen red on the unchanged code: after the hit the key still held the first document."""
+    st = SessionState()
+    workbook = twin_xlsx((HEAD, *_rows(_items(6))))
+    act.load_list(st, "list.xlsx", workbook, max_bytes=MB)
+    first_doc = st.onepager
+    first = onepager_layout(st, TODAY)
+    act.load_list(st, "list.xlsx", workbook, max_bytes=MB)
+    assert st.onepager == first_doc and st.onepager is not first_doc
+    assert onepager_layout(st, TODAY) is first
+    assert st.onepager_cache["onepager"][0][0] is st.onepager
 
 
 def test_mutation_a_cache_that_ignores_its_key_serves_a_stale_slide(

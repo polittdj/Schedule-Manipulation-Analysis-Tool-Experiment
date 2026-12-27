@@ -1,0 +1,18 @@
+import sys; sys.path[:0]=['tests/lodestar','tests']
+import timescale_kit as kit, test_lodestar_hand_items as hand
+from test_lodestar_timescale_browser import served
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for i,w in enumerate([None,('2025-03-17','2028-04-15')]):
+        st=kit._long_one()
+        if w: hand.act(st,'window',start=w[0],end=w[1])
+        r=hand.act(st,'timescale',row1='halves:short',row2='quarters:short',row3='',years='fiscal'); print(r.toast)
+        with served(b,st,'timeline') as (page,_):
+            page.set_viewport_size({'width':1500,'height':900})
+            page.click("#lsMenuFormat > summary"); page.click('#lsMenuFormat :text("Timescale")'); page.wait_for_timeout(400)
+            page.screenshot(path=f'/tmp/claude-0/s/136670852619/scratchpad/f3/s{i}.png')
+            if i==0:
+                page.click("#lsMenuFormat > summary"); page.click('#lsMenuFormat button:has-text("Hide % complete")'); page.wait_for_timeout(700)
+                page.set_viewport_size({'width':360,'height':800}); page.wait_for_timeout(300)
+                page.screenshot(path=f'/tmp/claude-0/s/136670852619/scratchpad/f3/t.png')

@@ -31,14 +31,17 @@ import io
 import re
 import zipfile
 
+import pytest
 from fastapi.testclient import TestClient
 
 from schedule_forensics.engine.change_effects import compute_change_effects
 from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.engine.manipulation import detect_manipulation
 from schedule_forensics.engine.path_trace import subschedule_to_target
+from schedule_forensics.model.assignment import Assignment
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship, RelationshipType
+from schedule_forensics.model.resource import Resource
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
 from schedule_forensics.web.app import SessionState, create_app
@@ -262,3 +265,95 @@ def test_integrity_export_without_pair_keeps_the_findings_only_shape() -> None:
     assert r.status_code == 200
     workbook = zipfile.ZipFile(io.BytesIO(r.content)).read("xl/workbook.xml").decode()
     assert "Change ledger" not in workbook and "Logic changes" not in workbook
+
+
+# ── ADR-0586 (S1): a cut on a crew-driven or started activity is not "no effect" ──────────
+
+
+@pytest.mark.parametrize("started", [False, True])
+@pytest.mark.parametrize(("roof_waits_for_dig", "effect"), [(True, "+5 wd"), (False, "no effect")])
+def test_a_crew_driven_or_started_cut_prints_the_days_it_hid(
+    roof_waits_for_dig: bool, effect: str, started: bool
+) -> None:
+    """Dig is cut from 12 days to 6 on a six-day crew. Where Roof waits for Dig the row prints the
+    working days that hid; where it does not, the same row still prints "no effect"."""
+
+    def version(days: int, name: str, status: dt.datetime) -> Schedule:
+        progress: dict[str, object] = {}
+        if started:
+            progress = {
+                "actual_start": START,
+                "stop": START + dt.timedelta(days=3, hours=9),
+                "resume": START + dt.timedelta(days=4),
+                "remaining_duration_minutes": (days - 4) * 480,
+                "percent_complete": round(400 / days, 2),
+            }
+        crew = Assignment(resource_id=1, work_minutes=days * 480)
+        dig = Task(
+            unique_id=1,
+            name="Dig",
+            duration_minutes=days * 480,
+            resource_assignments=(crew,),
+            **progress,
+        )
+        return Schedule(
+            name="Job",
+            source_file=name,
+            project_start=START,
+            status_date=status,
+            calendars=(Calendar(uid=2, name="Six-day", work_weekdays=(0, 1, 2, 3, 4, 5)),),
+            resources=(Resource(unique_id=1, name="Crew", calendar_uid=2),),
+            tasks=(
+                dig,
+                Task(unique_id=2, name="Pour", duration_minutes=480),
+                Task(unique_id=3, name="Roof", duration_minutes=960),
+            ),
+            relationships=(_rel(1 if roof_waits_for_dig else 2, 3),),
+        )
+
+    c = TestClient(create_app(SessionState()), raise_server_exceptions=True)
+    st = c.app.state.session  # type: ignore[attr-defined]
+    st.schedules["A.mpp"] = version(12, "A.mpp", dt.datetime(2026, 1, 8, 17))
+    st.schedules["B.mpp"] = version(6, "B.mpp", dt.datetime(2026, 1, 9, 17))
+    c.post("/target", data={"uid": "3", "next_url": "/integrity"}, follow_redirects=False)
+    page = c.get("/integrity?a=0&b=1").text
+    row = page.split("restore UID 1 duration (cut 6→12 wd)")[1].split("</tr>")[0]
+    assert effect in row, row
+    assert ("no effect" in row) is (effect == "no effect"), row
+
+
+def test_the_counterfactual_panel_says_what_was_already_worked() -> None:
+    """Dig was planned at 5 days, has worked 8 of 12, and is no longer critical: the panel reverts
+    "exactly those changes" only down to the 8 days, and says so (ADR-0586)."""
+
+    def version(name: str, status: dt.datetime, dig: Task, pour_days: int) -> Schedule:
+        return Schedule(
+            name="Job",
+            source_file=name,
+            project_start=START,
+            status_date=status,
+            tasks=(
+                dig,
+                Task(unique_id=2, name="Pour", duration_minutes=pour_days * 480),
+                Task(unique_id=3, name="Roof", duration_minutes=960),
+            ),
+            relationships=(_rel(1, 3), _rel(2, 3)),
+        )
+
+    planned = Task(unique_id=1, name="Dig", duration_minutes=5 * 480)
+    worked = planned.model_copy(
+        update={
+            "duration_minutes": 12 * 480,
+            "actual_start": START,
+            "stop": dt.datetime(2026, 1, 16, 17),
+            "resume": dt.datetime(2026, 1, 19, 8),
+            "remaining_duration_minutes": 4 * 480,
+            "percent_complete": 66.0,
+        }
+    )
+    c = TestClient(create_app(SessionState()), raise_server_exceptions=True)
+    st = c.app.state.session  # type: ignore[attr-defined]
+    st.schedules["A.mpp"] = version("A.mpp", dt.datetime(2026, 1, 8, 17), planned, 1)
+    st.schedules["B.mpp"] = version("B.mpp", dt.datetime(2026, 1, 16, 17), worked, 30)
+    panel = c.get("/integrity?a=0&b=1").text.split("panel counterfactual")[1].split("</div>")
+    assert "UID 1: 8 wd already worked are kept." in "".join(panel[:6])

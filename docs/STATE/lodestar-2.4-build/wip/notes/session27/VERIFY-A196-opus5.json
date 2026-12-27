@@ -1,0 +1,59 @@
+{
+ "verdict": "PASS on 3e8ff90: nothing I found holds the merge. In every output I read, the % complete is the same in all ten swimlane colours and nothing moved against d97671d. Open: 2 small PRODUCT findings (rare or already known) and 2 TEETH. I left out letters on or just past the white end mark in the PowerPoint and PDF (R-A196-6).",
+ "measured": [
+  "Uniformity, by pixels: 10 colours x tint/White/Grey x Bright, Dark, High contrast, Console, PowerPoint (LibreOffice), PDF. The finished part, a complete bar and the end mark have one colour in all ten lanes (36 of 36). I looked at slides in Bright, Dark, High contrast full screen, print from Dark, PowerPoint and PDF.",
+  "Letters: my own judge renders each slide with, without and with marked text, then measures each glyph's contrast. Decks: finished part ending at about every tenth of a name in all ten colours; bars a few points long, split bars, five windows, accents, Japanese, Arabic, a name '58%', a 198-letter name, delta and slack runs inside bars (put on by hand), a finish date cut at its digits; the 11 percent_kit decks and the three ten-colour decks (5 to 14 pt). No unreadable letter outside R-A196-6. The remaining alarms were specks of 1 to 9 pixels or my method's own; the ones I opened were readable.",
+  "Tag, on 27 slides: right number, whole, over no letter, date, check, NEW tag or other item. It also held after five widths, a CSS zoom, four views, full screen, Hide and Show, Undo, next slide and a dragged date. Print from Dark and Bright: no letter unreadable.",
+  "LAW 1: 572 marking strips (PowerPoint and PDF, 74 decks) are byte-equal to d97671d's. The new messages hold no task name.",
+  "LAW 2: 74 decks (14 kit decks, 60 seeded deck_population cases): 143 layouts equal, about 45,000 shapes each in PowerPoint and PDF equal. The only position changes are the smaller '%' or number centred or right-aligned again in the PDF. With % complete hidden, PowerPoint parts and PDF are byte-identical to d97671d on 14 decks.",
+  "Restore: PowerPoint, PDF and Excel, new and made by d97671d, give the same slide on 8 of 9 decks. The ninth ('a pair with its reasons') differs only in its change summary, and does so in d97671d too.",
+  "Leftovers: with scripting off, both pages say in a visible banner that an exported file still holds the numbers. Compare's toast is right. The palette's reset has a test; I read it and did not run it separately."
+ ],
+ "findings": [
+  {
+   "class": "PRODUCT",
+   "holds_the_merge": false,
+   "what": "A finished part about as short as its 1-pt end mark cannot be seen: the mark covers it. A 3-day bar with 1 day done shows no dark part, and on a White swimlane or in a dark view the bar seems to start a day late.",
+   "reproduce": "cd /tmp/claude-0/s/200256565992/scratchpad/v5w && python sl.py (d97671d: TREE=$PWD/../base python sl.py)",
+   "why": "On Orange in the PDF about 1 pt at the bar's start is now near-white where d97671d drew black. d97671d already did this in white-ink colours; it is new for Orange in Bright and the exports (Gold and Teal by the same rule) and for Blue in Dark. The number is still there, and none of the 11 percent_kit decks has such a bar. Possible cure: a mark never wider than half of the part."
+  },
+  {
+   "class": "PRODUCT",
+   "holds_the_merge": false,
+   "what": "In the PowerPoint an Arabic name tears the number into two tags: '33' left of the name, '%' right of it. Hebrew, the page and print keep it whole.",
+   "reproduce": "cd /tmp/claude-0/s/200256565992/scratchpad/v5w && python ar.py, then open out/ar-head.png (d97671d: TREE=$PWD/../base python ar.py, out/ar-base.png)",
+   "why": "It breaks 'one tag' (R-A196-3). The order is old and on A195's backlog; new is that it shows as two white boxes. The README does not say it. Seen in LibreOffice only; real PowerPoint is UNVERIFIED."
+  },
+  {
+   "class": "TEETH",
+   "holds_the_merge": false,
+   "what": "No guard I ran sees the height or place of the number's ground in the PDF. With NUMBER_H = 0.5 or NUMBER_UP = 0.35 the number is partly dark on dark or on the bar.",
+   "reproduce": "In reports/pdf.py set NUMBER_H to 0.5, then: python -m pytest -q tests/lodestar/test_lodestar_look_exports.py (79 pass). What it does to the slide: python /tmp/claude-0/s/200256565992/scratchpad/v5w/h.py",
+   "why": "The reader checks only the ground's left and right edges. The page's twin is guarded."
+  },
+  {
+   "class": "TEETH",
+   "holds_the_merge": false,
+   "what": "No deck in the guards I ran has a finished part that ends under a FINISH date set inside its bar. Placing that date's letters from the wrong end passes in both exports.",
+   "reproduce": "In _dates, reports/pptx.py: pass False for align == \"r\"; reports/pdf.py: pass 'l' for align. test_lodestar_look_exports.py stays green. A deck that has the case: v5w/fin.py (22 bars)",
+   "why": "The product is right there today. By my reading a break would give extra white letters on Gold, Orange or Teal: poor, still readable."
+  }
+ ],
+ "mutants": "52 mutants, 38 dead, 14 alive. Alive and mattering, 4: the PDF tag ground's height and its place; the finish date's alignment in the PowerPoint and in the PDF. Alive and minor, 3: _NEAR at 2.5 pt; the span of a right-aligned line swapped; the glow left on the tag. Judged equivalent or unreachable by reading, 7: number_at's startswith check; combining marks in calibri_bold_edges; a label on own rows inside a bar; min/max for right-to-left; the measuring stage's CSS; 'beside' in onepager_tiers; the span mutant's left-aligned case is not counted here. Correction to that count: 6 are equivalent and one survivor, a wrongly coloured finished part in the exports' legend, was counted twice by the first pass and is dead. The raw list is v5w/mut.log, mut1.log and combo.log.",
+ "not_checked": [
+  "Real PowerPoint: highlight, kerning and right-to-left order were seen in LibreOffice only",
+  "The whole deck population (the lead runs it) and the full test suite",
+  "Arrival of late web fonts: only the repository's own test, which passed",
+  "The opening animation: my browser runs asked for reduced motion",
+  "Python 3.10, the archive LODESTAR.pyz, and POLARIS's own page",
+  "The marking on the browser's printed page, compared byte for byte",
+  "The surviving mutants against guards outside the look, percent, progress, split, painter, ink and deck-render tests"
+ ],
+ "defaults_taken": [
+  "A letter counts as readable when at least 60 % of its solid pixels have 3:1 or more against the ground under them",
+  "Letters on or just past the white end mark in the PowerPoint and PDF were left out, as the brief says",
+  "The 60 deck cases were drawn with a fixed seed, evenly over the families of deck_population",
+  "Delta and slack runs were put on the bars by hand, because the shipped slide writes no delta there"
+ ],
+ "lead_ruling_needed": []
+}

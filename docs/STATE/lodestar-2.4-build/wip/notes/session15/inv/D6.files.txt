@@ -1,0 +1,6 @@
+wip/notes/session10/LEAD-RULINGS-A176.md | lines read 1-114 | items 28
+wip/notes/session10/S10-lead.md | lines read 1-61 | items 11
+wip/notes/session11/LEAD-RULINGS-A177.md | lines read 1-220 | items 41
+wip/notes/session11/S11-lead.md | lines read 1-41 | items 19
+wip/notes/session11/NEXT-LEAD-PROMPT.md | lines read 1-57 | items 15
+wip/notes/session10/NEXT-LEAD-PROMPT.md | lines read 1-47 | items 13

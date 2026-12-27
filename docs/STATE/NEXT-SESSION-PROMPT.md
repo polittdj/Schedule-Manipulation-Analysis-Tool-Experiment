@@ -1,4 +1,12 @@
+> **Next-session card (ADR-0564), written 2026-12-27 with stress item S2 (ADR-0587):** the rest of the stress test (S3, S4, S5, S6, S7, S8, S9, S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model
+> **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. LODESTAR 2.11.0 stays queued:
+> `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md (ADR-0587) wins over this file.
+
 # Kickoff prompt — next session (handed over 2026-09-30, after AUDIT-2026-09-23 session 8 — WP-CPM round 4: the scheduling options a file declares are never read; 5 classes confirmed, WP-CPM CLOSED on the evidence, the next lane is MET, ADR-0542)
+
+**Which document wins (ADR-0564).** On `main`, `docs/STATE/HANDOFF.md`'s STATUS section (auto-injected at
+session start) is the live truth; this file is a pointer to it and never wins over it. A build branch's own
+lead prompt governs only that branch's build.
 
 ## ⚠ FIRST, BEFORE ANYTHING: verify this prompt is about THIS repository
 
@@ -26,18 +34,63 @@ tree agreed on every point — that is what a passing §0 looks like. AUDIT-2026
 its numbers. Session 7's pull request #726 merged as `5c6622fd` (2026-09-30): `main` carries ADR-0538 — continue from `main`,
 as the resume line says.
 
-## An eighteenth pull request beside the campaign (2026-12-04 (c), ADR-0562 — the upload page names the settings the Java lookup passed over; v1.0.314) — #746 merged; READY when green
+## A pull request beside the campaign (2026-12-09, ADR-0566 — LAW 1, R-69: a browser that cannot mark every sheet prints ONE sheet that says so; v1.0.318)
 
-`claude/upbeat-darwin-7d69b9` (from `main` @ `5b907599`), draft pull request #751 — **session A172 merges** (the
-operator's "YES", 2026-12-04), after #746, which merged at 17:38:05Z as `34fdf5a4`; this branch merged `main` there
-(numbers assigned by A172: ADR-0562, v1.0.314). When CI is green on its head, the description opens with
-`READY FOR A172 TO MERGE` and nothing more is pushed. The upload page's refusal row keeps the reason's first
-160 characters and marks a cut `…`; ADR-0556's naming is shown whole, once per upload, in its own `.notice.err` row; each
-row that shows less than its reason carries the whole of it behind a closed "Show the full reason" (the house
-`.explainer`); `.notice` wraps a word wider than the row. **Do NOT re-open:** the measured reason (686 characters,
-naming at 445), the fallen premises (the naming in each row; nothing clips a notice; "closed means no box"), the
-red-first runs, the 22 mutants, the four-theme and 90/125 % renders, the operator's three rulings (A172 merges; the
-disclosure; no grouping). **Open for the OPERATOR:** the fixed HUD's overlap (pre-existing).
+`claude/polaris-print-guard-non-chromium` from `main` @ `59ca3053`. **Why:** ADR-0565's margin-box marking is
+Chromium-only; Firefox / Safari printed sheets 2..n-1 unmarked, and `launcher.py` opens the OS default browser.
+**What:** `static/printguard.js` (first in both heads) sets `html.sf-print-marks` only for a `Chromium` brand >= 131 in
+`navigator.userAgentData.brands`; otherwise `base.css` prints ONE sheet — the two bars and the notice
+(`chrome._print_guard_html`, the session's language, `data-no-i18n`). Fail closed: Chromium with scripting OFF prints
+the notice. **Amended R-70:** the guard FORCES the two bars and the notice (`display:block!important`, an unlayered
+rule with an id in `:not()` plus the same in `@layer sf-print-guard`) — #738's deck rule
+`body.op-paged>:not(.op-print-pages){display:none!important}` had printed the notice alone, unmarked, on a trial
+merge. **Amended R-71:** the guard's HIDE rule is held the same two ways (an unlayered copy with the id, 1,3,2, and
+the hide rule inside `@layer sf-print-guard`), so a page print rule FORCING a body child displayed above the old hide
+rule (0,3,2, measured) cannot print the page — it had printed `/help` as 21 sheets; none ships.
+`tests/web/test_print_guard_non_chromium_browser.py` (113) simulates the other browser by deleting `userAgentData` in
+an init script, and adds page print rules — four hiding shapes, four force-show shapes — to `/help`, `/launch`,
+`/onepager`. **Outside the class, disclosed, not fixed:** `visibility`, `opacity`, an inline `style="…!important"`, an
+`!important` rule in an earlier-declared page cascade layer; in a browser without `@layer`, a two-id force-show beats
+the id copy. **Do NOT re-open:** a print in Firefox / Safari / Edge / Chrome was never run, nor `@layer` there
+(UNVERIFIED, stated). **Amended R-72 (tests and docs only):** the unlayered force rule's id is measured by a 0,5,1 class-only hide shape
+(`classes-out-rank-the-force`) and an id-removed twin; `/onepager` in the class tests no longer depends on test order
+(the session's date window is cleared by `POST /onepager/window`, `action=clear`, and the slide asserted). **Backlog:** a
+locator helper failing inside a route handler surfaces as a `Page.goto` timeout (HANDOFF, "Deliberately NOT done").
+**Traps paid:** a playwright route handler with a defaulted second parameter is CALLED with
+`(route, request)`; the sysmon HUD makes two prints of one page differ (freeze `/api/system`); `/` has an animated
+shape that differs between two prints of the SAME tree.
+
+## A pull request beside the campaign (2026-12-08, ADR-0565 — LAW 1, R-56: every printed sheet carries the marking; v1.0.317)
+
+`claude/cui-marking-every-printed-sheet-1796752103` from `main` @ `c04193ae`. **Why:** the CUI bars are in the page's
+flow, so a page that printed to several sheets was marked on its first and last sheet only (`/help` 21 sheets
+`[1, 0 x 19, 1]`). **What:** `@page` margin boxes in `@page cui` / `@page unclassified`, chosen by the bar's own class;
+the in-flow bars print their ground and sit above jarvis's scanline. `tests/web/test_cui_marking_every_sheet_browser.py`
+reads the paper (std-lib PDF reader). **Do NOT re-open:** fixed-position bars (overlap), table header groups (no
+repeat), `string-set` (unsupported in Chromium 158) — each measured. **Separate tasks (not this PR; jarvis's
+scanline IS fixed in it):** the sysmon HUD prints on sheets; `build_installers.py`'s shallow guard is blind in a
+linked worktree. **Limit:** the supported print path is Chromium (Edge, Chrome); Firefox / Safari mark the first and
+last sheet only. **Traps paid:** `pdftotext` text is uppercase (the bar's `text-transform`); `emulate_media("screen")`
+before `page.pdf()` prints screen media; a cross-load screen diff is noise — diff inside one page.
+
+## An eighteenth pull request beside the campaign (2026-12-04 (c), ADR-0563 — HOTFIX: fastapi bounded `<0.142`, a fresh install answered HTTP 500; v1.0.313)
+
+`claude/hotfix-fastapi-otel-bound` from `main` @ `34fdf5a4` (#746's squash), a draft pull request found by its branch
+name — the merge coordinator (session A173) merges it after CI is green, at the operator's standing request. **Why:**
+`opentelemetry-api` 1.46.0 (PyPI, 2026-12-04 17:20:17Z) made `get_logger` keyword-only; fastapi 0.165.1's request
+telemetry calls it positionally, so every request of a FRESH install answered HTTP 500 (`main`'s installer-smoke #891,
+`linux`). Every fastapi from 0.142.0 (2026-09-29) on lists `opentelemetry-api` in its base requirements — 55 of 55 —
+and `net_guard` forbids it but reads only the declared requirements, so it rode in every fresh closure unseen.
+**Do NOT re-open:** the RED / GREEN fresh installs, the mutation (fastapi 0.165.1 + otel 1.46.0 RED, + otel 1.45.3
+GREEN, bounded GREEN), the census of fastapi releases, the ceiling test's red on `main`'s `<1`, the real installer's
+end-to-end run (200 / 200, no `opentelemetry*`). **Next, its own pull request:** `net_guard` walks the RESOLVED closure,
+so a forbidden distribution arriving transitively fails closed at startup — only then can the ceiling be argued.
+**After this merges:** every open pull request merges `main` (its fresh-install jobs are red until it does) and takes
+the next version — #748 1.0.314, #751 1.0.315, #753 1.0.316. **For the operator:** installers at v1.0.312 or earlier
+break on a fresh install or a re-run today; the v1.0.313 installers are the fix. **Traps paid:** `pip install
+<directory>` builds in-tree — install from a scratch copy; bounding fastapi does not bound starlette (0.141.1 leaves it
+open; 1.10.0 resolved); a Law-1 hole held "for its own pull request" became an outage — ship the containment the day
+it is found. **Measured-false, do NOT re-chase:** "`fastapi<1` gates the starlette that carries the fallback".
 
 ## A sixteenth pull request beside the campaign (2026-12-04 (b), ADR-0559 — the XER path after its adversarial pass; v1.0.311) — MERGED as `5b907599`
 
@@ -376,7 +429,7 @@ SESSION: NEW. Resume the POLARIS² audit campaign AUDIT-2026-09-23 (AUDIT + PLAN
 - **T1 (latent — no committed file exercises them) — A0923-CPM-043 / 044 / 046 / 047:** CPM dates and floats are wrong on an operator file that carries a task on a calendar with non-working weekdays (e.g. a 24-hour Monday–Friday crew calendar) whose late finish falls at its week's end — negative total float and a late start before the project start (CPM-043); a lagged FF or SF link from a 24-hour-calendar or elapsed activity — that activity shown with negative float, critical (CPM-044); a lagged SS or SF link into an activity on its own calendar — that activity and the project finish up to 15 hours later than the equivalent FS / FF link (CPM-046); or a lag-0 SS / SF link from a project-calendar task that starts after a mid-day break into a 24-hour or elapsed activity — scheduled up to an hour before its predecessor starts, float an hour high (CPM-047). Since afb8e729 (#497, v1.0.140, 2026-07-31). Check an operator file for these shapes before citing its CPM figures.
 - **T1 (data-gated) — A0923-IMP-011:** a hand-written or third-party `.json` schedule whose calendar repeats a holiday, lists its day blocks out of order, or declares blocks that contradict its day length is accepted with no error and no note and computed wrong (a repeated holiday costs one working day per extra listing: a 3-day task finishes 01/09/2026 for 01/08). Since e5a67518 (#70, v1.0.0, 2026-06-11). Only the tool's own JSON format reaches it (0 committed files); check such a calendar before citing the file's dates.
 - **T1 — A0923-CPM-016 / 017 / 018 / 019 / 021 (drag and Path Analysis days; in committed corpus):** the Path Analysis "Drag (d)" figure (the /path grid after "Run Drag Analysis", /api/driving?drag=1, /export/{fmt}/path?drag=1) is not the target-finish pull-in of removing the activity's remaining work that `engine/drag.py:3-4` defines and that SSI's exports and a removal on the engine's own CPM give: it is capped by any overlapping traced activity's driving slack (CPM-016 — Large_Test_File focus 152: UID 6513 36.0 d for SSI's 0.5 d; an SS- or lead-linked activity 0.0 d for 10 d), counts an elapsed or 24-hour-calendar duration in its own unit (CPM-017 — Hard_File UID 146 6.0 d for SSI's 2 d, beside its own Duration 2.0), changes with the Dependency Range filter (CPM-019 — Large_Test_File focus 152 at SSI's own "≤ 0 d": 10 of 76 rows inflated, UIDs 7442 / 7443 1.0 → 15.0 d) and gives the target's own descendants a drag under Path Direction Successors / Both (CPM-021 — Project5 target 67: UID 82 25.0 d for 0); and on a schedule whose working day is not 480 minutes every Path Analysis day figure divides by a fixed 480 (CPM-018 — the committed TP2_Bridge_4x10_Calendar.xml, a 600-minute day: Drag 25.0 for 20 file-days, "longest single activity … at 56.25 working days" for 45, and with one added FNLT a path float of −2.5 d for −2). Since 140aed3a (#292, v1.0.4, 2026-07-08, ADR-0155), where drag and the range filter were born (CPM-018's /path header since 6d71f813, v1.0.9; CPM-017's 24-hour leg from afb8e729, v1.0.140). Until fixed, read drag from SSI's own Directional Path export, not from the tool, and on a file whose day is not 480 minutes read Path Analysis days as working minutes ÷ the file's MinutesPerDay.
-- **T1 — A0923-CPM-010:** the what-if counterfactual and the per-change effect (/integrity, /evolution, the Ask-the-AI counterfactual fact) restore a STARTED activity's duration but not its remaining duration — the field the CPM schedules a started activity from (ADR-0517) — so a duration cut on in-progress work reads as 0 working days of recovery (the hand pair: +0 for +2; Large_Test_File2 → Large_Test_File: the target line for UID 5539 reads 0 where its restored remaining alone moves it ≥ 623 working days). Since 601be5d3 (#706, v1.0.281, 2026-09-20, ADR-0517). Until fixed, do not cite a counterfactual or a per-change effect that restores the duration of an activity that had started; unstarted reverts are right (214 of 214 constructed cuts).
+- **FIXED by ADR-0586 (v1.0.330), no longer a disclosure — A0923-CPM-010:** the what-if counterfactual and the per-change effect (/integrity, /evolution, the Ask-the-AI counterfactual fact) restore a STARTED activity's duration but not its remaining duration — the field the CPM schedules a started activity from (ADR-0517) — so a duration cut on in-progress work reads as 0 working days of recovery (the hand pair: +0 for +2; Large_Test_File2 → Large_Test_File: the target line for UID 5539 reads 0 where its restored remaining alone moves it ≥ 623 working days). Since 601be5d3 (#706, v1.0.281, 2026-09-20, ADR-0517). Until fixed, do not cite a counterfactual or a per-change effect that restores the duration of an activity that had started; unstarted reverts are right (214 of 214 constructed cuts).
 - **T1 — A0923-CPM-022 (option-gated):** with either SSI-parity option ticked on /path ("Ignore constraints" / "Ignore leveling delay"; the same flags on /api/driving and /export/{fmt}/path) the driving-slack trace of a fully-dated multi-calendar schedule changes, although the page's tooltip says it is unchanged: Hard_File target 155 moves 13 of 96 served rows (12 activities 1 → 0 d join DRIVING, tier 10 → 22); on Large_Test_File_Leveled the options-ON trace matches SSI's options-ON export on 777 of 783 rows where the un-flagged trace matches 783 of 783. The mechanism since 140aed3a (v1.0.4, 2026-07-08); the tooltip's promise since d1980d31 (v1.0.60, 2026-07-17, ADR-0251). Until fixed, leave both options OFF on a fully-dated file — the un-flagged trace is the one that matches SSI.
 - **T1 — A0923-IMP-010:** on the Large Test File family the importer holds Thu 2019-11-28 as a holiday on the project calendar — a ninth Thanksgiving from a recurrence the file itself limits to eight occurrences — so stored durations spanning that day measure 480 working minutes short (UIDs 6102 / 7377), 56 total floats and 21 free floats carry the extra day (the fix moves the 56 from −960 to −480 minutes against MS Project), and driving slack for LTF2 UID 6123 is one day low (458,769 vs SSI's 459,249 min). Since e5a67518 (#70, v1.0.0, 2026-06-11; the current shape since e709862a, #72). Until fixed, treat float and driving-slack figures on Large Test File-family activities whose windows span 2019-11-28 as one working day low.
 - **T1 — A0923-CPM-029:** on Large_Test_File2 (the committed golden and its four intake conversions) UID 5307 — a fixed-work task whose crew 76 carries its own leveling delay, longer than the task's legs — finishes 2026-05-21 14:18 with total float −16,669 min where MS Project stores 2026-05-22 15:08:12 and −17,199.1 (530 working minutes early), and its float cone moves with it (UID 5306 −16,669 for −17,199.1; 162 activities per input). Wrong at every commit since c18dcd24 (#55, v0.0.0, 2026-06-09); codified as a documented decision at 2c549d8d (v1.0.268, ADR-0502). Until fixed, read UID 5307's cone from the file's own stored Finish / TotalSlack.
@@ -800,7 +853,8 @@ them with a mutant.
 
 ## Steward posture
 
-Draft PRs the OPERATOR merges — never mark ready, never merge, never approve. ELEVEN checks when `installer/**`
+Draft PRs the LODESTAR lead session squash-merges once each PR's gates hold (ADR-0564); any other session never marks
+ready, never merges, never approves. ELEVEN checks when `installer/**`
 changes, NINE otherwise (CI's nine jobs — `check` among them — and installer-smoke's `linux` + `windows`, read off
 `main`'s runs #2082 and #869). `main`'s own run for a squash is read from its JOBS, **to conclusion**.
 `pull_request_read get_status` returns pending / 0 on a fully green PR — use `get_check_runs`. After a squash-merge
@@ -811,6 +865,6 @@ true.) An audit session opens or updates exactly one campaign draft PR and
 runs the charter §3 pre-push checks (the fast guard set and the allowlist gate) before every push.
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
-Run the session-token-guardian's `scripts/token_audit.py` as the FIRST action (copy it to the scratchpad) and before
-each operator prompt. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0562. Version
-1.0.314. Schema 2.17.0.
+Context (ADR-0564 decision 6): in a CLOUD session read `get_session` at the start and after long waits — used tokens against the smaller of `max_tokens` and the autocompact threshold; the token guardian's
+`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0587. Version
+1.0.331. Schema 2.17.0.

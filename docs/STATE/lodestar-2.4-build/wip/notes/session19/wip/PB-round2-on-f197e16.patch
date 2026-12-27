@@ -1,0 +1,2020 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 9f8afb58..7fa5f730 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -135,6 +135,12 @@ jobs:
+           python -m pip install -e '.[dev,browser]'
+           python -m playwright install --with-deps chromium
+ 
++      - name: A JDK only root can change (ADR-0550's amendment, C5)
++        # The tool judges the Java it runs, and this image ships its JDKs world-writable (measured on
++        # #741: temurin-25's bin/java -rwxrwxrwx) - on a machine with more than one account that is
++        # exactly what the guard refuses. Give the real-converter tests the JDK an operator has.
++        run: sudo chmod -R go-w /usr/lib/jvm
++
+       # BROWSER-ORPHAN-01: this step used to name ONE module by hand. A computed census found the
+       # same hardcoded-chromium pattern in 23 MORE, holding 94 tests that neither CI path ever
+       # executed — five of them failing the whole time, under a green badge. Measured by
+@@ -199,13 +205,16 @@ jobs:
+ 
+   # LAW 1 on paper (R-104 / ADR-0568): every printed sheet of a POLARIS page carries the session's
+   # marking at the print dialog's margins, and a browser that cannot mark every sheet prints ONE
+-  # marked sheet (ADR-0566). These two modules are the witness: the paper itself read sheet by
++  # marked sheet (ADR-0566). LODESTAR 2.5's two print modules (lane P: its deck's sheets and its
++  # guard) run here too, 397 PASSED in all (P-FIX4): without them lane P's witnesses SKIP in
++  # `test` and `floor` (no playwright) and ran only in `browser`, outside `needs`. The first two
++  # modules are the witness: the paper itself read sheet by
+   # sheet (a std-lib PDF reader, no poppler), the dialog's "Margins: None" simulated by an injected
+   # @page margin (measured faithful to the real dialog, sheet for sheet, in Chromium 158, for a page
+   # printed from its top — NOT for one printed while scrolled, which only the dialog clips: R-122),
+   # and each check's twin red by name. Main printed the middle sheets of every multi-sheet page UNMARKED at
+   # "None" and nothing in `check`'s needs could see it: the `browser` job above runs these modules
+-  # too, but it is outside `needs` for its render flakes. So this job runs ONLY these two modules
++  # too, but it is outside `needs` for its render flakes. So this job runs ONLY these four modules
+   # (no render-flake module) and IS in `check`'s `needs`: a red one leaves `check` SKIPPED, never
+   # green. That alone does not make GitHub refuse the merge — its documentation says a skipped job
+   # "will not prevent a pull request from merging, even if it is a required check" (HOT-V2 N-ci1,
+@@ -231,13 +240,19 @@ jobs:
+           python -m pip install -e '.[dev,browser]'
+           python -m playwright install --with-deps chromium
+ 
++      # LODESTAR's sheets module loads its committed .mpp twin through the real converter (Java-
++      # gated, a skip is a FAILURE below), and the tool refuses a JDK anyone can write: the same
++      # step as the `browser` job's (ADR-0550's amendment, C5).
++      - name: A JDK only root can change (ADR-0550's amendment, C5)
++        run: sudo chmod -R go-w /usr/lib/jvm
++
+       # `set -o pipefail` is load-bearing (GitHub's shell is `bash -e {0}`, no pipefail: `pytest |
+       # tee` would yield TEE's exit code). A skip is a FAILURE: both modules skip without
+       # playwright, and a witness that skipped measured nothing.
+       - name: Every sheet carries the marking, and a skip is a FAILURE
+         run: |
+           set -o pipefail
+-          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py -p no:cacheprovider -rs 2>&1 | tee print.txt
++          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py tests/lodestar/test_lodestar_print_sheets_browser.py tests/lodestar/test_lodestar_print_guard_browser.py -p no:cacheprovider -rs 2>&1 | tee print.txt
+           if grep -qE "^SKIPPED|[0-9]+ skipped" print.txt; then
+             echo "::error::the print-marking witness SKIPPED — no sheet was read"
+             grep -E "^SKIPPED" print.txt || true
+@@ -248,8 +263,8 @@ jobs:
+           # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
+           # least the tests the two modules hold (R-122). Raise the floor with the modules.
+           passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
+-          if [ "${passed:-0}" -lt 211 ]; then
+-            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 211"
++          if [ "${passed:-0}" -lt 397 ]; then
++            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 397"
+             exit 1
+           fi
+ 
+diff --git a/lodestar/README.md b/lodestar/README.md
+index ac3bd087..8e801605 100644
+--- a/lodestar/README.md
++++ b/lodestar/README.md
+@@ -103,8 +103,18 @@ Every change redraws the slide at once — no page reload.
+   and the **change log** — **Excel** downloads it (the change log is a sheet of its own), and the
+   full-screen button shows the slide on its own.
+ * **PowerPoint**, **Excel** and **PDF** export the slide — each file carries the slide's record, so
+-  it can be dropped back on **Restore a slide**. **Print** prints the slide alone, with its marking,
+-  for paper.
++  it can be dropped back on **Restore a slide**. **Print** prints each slide on a sheet of its own,
++  between its two marking strips, on any paper and at any scale in Microsoft Edge or Google Chrome;
++  another browser — or a browser with scripting switched off — prints ONE sheet with the marking and
++  a note that it cannot mark every page. Just before it prints, the page clears any text you have
++  selected, so the print box does not offer "Selection only" (that option printed a sheet without
++  the marking); text selected inside a slide-title box can still be selected after the print, and the
++  box is not offered then either.
++  With scripting switched off nothing can clear a selection: part of the page selected and printed
++  with "Selection only" still comes out as one blank sheet without the marking (nothing of the
++  slide is on it) — do not use that option. Measured in Chromium only, with Save as PDF: a
++  printer's own margins, and Firefox and Safari, were not tried; on the smallest paper at the
++  largest scale (A6 at 200 %) a very long Compare source line can cut the bottom strip.
+ * The view menu at the top switches between four views — **Dark**, **Bright**, **High contrast**
+   and **Console**; the browser remembers your choice.
+ 
+diff --git a/src/schedule_forensics/lodestar/server.py b/src/schedule_forensics/lodestar/server.py
+index a7dfb353..41f39405 100644
+--- a/src/schedule_forensics/lodestar/server.py
++++ b/src/schedule_forensics/lodestar/server.py
+@@ -201,12 +201,14 @@ _SLOT_MOVED = (
+ #: The documents a slot generation counts: the Timeline's list and Compare's PRIOR and CURRENT.
+ SLOTS: tuple[str, ...] = ("onepager", "prior", "current")
+ 
+-#: The ONLY static files LODESTAR serves (ADR-0543, LODESTAR 2.0 — none of Polaris²'s): the view
++#: The ONLY static files LODESTAR serves (ADR-0543, LODESTAR 2.0 — none of Polaris²'s but ONE:
++#: ``printguard.js``, ADR-0566's print guard, shared so both programs keep one rule): the view
+ #: switch (pre-paint), the A1 design tokens and the studio's styles, the slide's painter, the
+ #: studio's controller, the launch page's script and styles, the vendored fonts and their licence,
+ #: and the icon. Loaded once, at start, from the package (inside the .pyz or on disk alike); a name
+ #: is looked up EXACTLY — never joined onto a path — and anything else under /static/ is a 404.
+ STATIC_ASSETS: dict[str, str] = {
++    "printguard.js": "text/javascript; charset=utf-8",
+     "lodestar_view.js": "text/javascript; charset=utf-8",
+     "lodestar_slide.js": "text/javascript; charset=utf-8",
+     "lodestar_studio.js": "text/javascript; charset=utf-8",
+diff --git a/src/schedule_forensics/web/lodestar_launch.py b/src/schedule_forensics/web/lodestar_launch.py
+index 8220d059..1f9f74b0 100644
+--- a/src/schedule_forensics/web/lodestar_launch.py
++++ b/src/schedule_forensics/web/lodestar_launch.py
+@@ -10,8 +10,10 @@ stages, and the sentence that matters most — nothing leaves this computer, and
+ 
+ The v1 page borrowed Polaris²'s boot screen (its particle field and its Boot Audio Hum); the
+ design replaces that column with the teaching animation and has no sound, so LODESTAR 2.0 loads
+-nothing of Polaris²'s here. The opt-out keeps v1's storage key (``sf-boot-skip``, read by
+-``static/lodestar_launch.js`` before the page paints) so an operator who chose it keeps it.
++nothing of Polaris²'s here but ONE file, ``/static/printguard.js`` (lane P, R-100 Q3: the rule
++that says whether a browser can mark every printed sheet, served unchanged). The opt-out keeps
++v1's storage key (``sf-boot-skip``, read by ``static/lodestar_launch.js`` before the page paints)
++so an operator who chose it keeps it.
+ 
+ §7a's rules hold: the compliance chrome is not optional off the shell (the marking bars top and
+ bottom, the handling drawer, the credit); no invented number (an empty studio shows an em dash);
+@@ -32,6 +34,7 @@ from schedule_forensics.web.lodestar_shell import (
+     credit_html,
+     json_block,
+     mark_bar,
++    print_guard,
+ )
+ from schedule_forensics.web.lodestar_studio import list_to_slide
+ from schedule_forensics.web.onepager_common import OnePagerSession
+@@ -158,6 +161,7 @@ def lodestar_launch_html(
+ <meta name="google" content="notranslate"><meta name=viewport content="width=device-width,initial-scale=1">
+ <title>Launch — {NAME}</title>
+ <link rel=icon href="/static/lodestar.ico">
++<script src="/static/printguard.js"></script>
+ <script src="/static/lodestar_view.js"></script>
+ {boot}
+ <script src="/static/lodestar_launch.js"></script>
+@@ -216,4 +220,5 @@ def lodestar_launch_html(
+ </div>
+ {mark_bar(unclassified, "bottom")}
+ </div>
++{print_guard(unclassified)}
+ </body></html>"""
+diff --git a/src/schedule_forensics/web/lodestar_shell.py b/src/schedule_forensics/web/lodestar_shell.py
+index 055e4eeb..064fa9a6 100644
+--- a/src/schedule_forensics/web/lodestar_shell.py
++++ b/src/schedule_forensics/web/lodestar_shell.py
+@@ -50,7 +50,9 @@ TABS: tuple[tuple[str, str, str, str], ...] = (
+     ("/onepager", "timeline", "Timeline", "rows-3"),
+     ("/onepager-compare", "compare", "Compare", "git-compare-arrows"),
+ )
+-#: Head assets: the view switch FIRST (pre-paint, synchronous), then the two style sheets.
++#: Head assets: the print guard's script FIRST (POLARIS's ``printguard.js``, lane P — its class
++#: is on ``<html>`` and its print listeners run before anything can print), then the view switch
++#: (pre-paint, synchronous), then the two style sheets.
+ #: R-L1 (5): what a page shows can leave by the BROWSER's own translation, which sends it to a
+ #: service of its own. Every page LODESTAR serves opts out where the web has an opt-out:
+ #: ``translate="no"`` on ``<html>`` (the standard) and this meta in ``<head>`` (Google's, which
+@@ -60,6 +62,7 @@ NO_TRANSLATE = '<meta name="google" content="notranslate">'
+ 
+ _HEAD = (
+     '<link rel=icon href="/static/lodestar.ico">'
++    '<script src="/static/printguard.js"></script>'
+     '<script src="/static/lodestar_view.js"></script>'
+     '<link rel=stylesheet href="/static/lodestar_tokens.css">'
+     '<link rel=stylesheet href="/static/lodestar_studio.css">'
+@@ -101,6 +104,32 @@ def mark_bar(unclassified: bool, where: str) -> str:
+     )
+ 
+ 
++#: The print guard's notice — ``chrome._PRINT_GUARD_NOTICE`` word for word (a test holds the two
++#: equal), and the sentence the guard's sheet says where there is nothing to print.
++PRINT_GUARD_NOTICE = (
++    "This browser cannot mark every printed sheet. Print this page from Microsoft Edge or "
++    "Google Chrome."
++)
++PRINT_NOTHING = "Nothing on this page prints. Load a list or a schedule, then print its slides."
++
++
++def print_guard(unclassified: bool) -> str:
++    """The print guard (R-77 answer 1): a BODY child shown only in print — the session's marking,
++    the notice (or the "nothing prints" sentence), the marking. ``data-ls-mark`` so the in-page
++    switch repaints its bars as it repaints the frame's."""
++    cls, text = marking(unclassified)
++    ground, ink = _MARKING_COLOURS[cls]
++    bar = (
++        f'<div class="ls-mark-bar ls-guard-mark" data-ls-mark '
++        f'style="background:{ground};color:{ink}">{_e(text)}</div>'
++    )
++    return (
++        f"<div class=ls-print-guard data-no-i18n>{bar}"
++        f"<p class=ls-guard-notice>{_e(PRINT_GUARD_NOTICE)}</p>"
++        f"<p class=ls-guard-empty>{_e(PRINT_NOTHING)}</p>{bar}</div>"
++    )
++
++
+ #: The drawer's locality sentence — LODESTAR has no AI and no network code, so it is always the
+ #: local-only one — and where its marking is set (the switch in its own header).
+ _LOCALITY = (
+@@ -296,7 +325,7 @@ def frame(
+         f"<div class=ls-work>{work}</div>"
+         f"{status_bar()}"
+         f"{mark_bar(unclassified, 'bottom')}"
+-        f"{overlays()}</div>{data}{tail}</body></html>"
++        f"{overlays()}</div>{print_guard(unclassified)}{data}{tail}</body></html>"
+     )
+ 
+ 
+diff --git a/src/schedule_forensics/web/lodestar_studio.py b/src/schedule_forensics/web/lodestar_studio.py
+index 5de2b609..fcf2592d 100644
+--- a/src/schedule_forensics/web/lodestar_studio.py
++++ b/src/schedule_forensics/web/lodestar_studio.py
+@@ -2059,7 +2059,9 @@ def _export_section(model: PageModel) -> str:
+         )
+         + "<div class=ls-fine>Every export carries every slide — their lists, dates, logic links "
+         "and risks — so dropping it on “Restore a slide” brings the slides back. Print makes a "
+-        "page for each slide; a PDF saved from the Print dialog cannot be restored.</div>"
++        "page for each slide in Microsoft Edge or Google Chrome (another browser prints one "
++        "page that says it cannot mark every page); a PDF saved from the Print dialog cannot "
++        "be restored.</div>"
+     )
+     return _sec("4 · Take it with you", body, tour="export")
+ 
+diff --git a/src/schedule_forensics/web/static/lodestar_studio.css b/src/schedule_forensics/web/static/lodestar_studio.css
+index cfcda4de..ad9d00f9 100644
+--- a/src/schedule_forensics/web/static/lodestar_studio.css
++++ b/src/schedule_forensics/web/static/lodestar_studio.css
+@@ -516,13 +516,58 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
+   .ls-print-zone .lss-rings,.ls-print-zone .lss-drag,.ls-print-zone .ls-demo-note{display:none!important}
+   .ls-noscript-slide{display:none!important}
+   /* a deck: the studio leaves the print; each slide prints on a sheet of its own, between its
+-     two marking strips (one landscape sheet on Letter and on A4: 7.3in fits both) */
++     two marking strips: the sheet is the page area's height after the dialog's paper, margins
++     and scale (100vh in print), so one slide is one sheet on any paper (E-04-F1, lane P) */
+   body.ls-app.ls-paged .ls-root{display:none!important}
+   body.ls-app #lsPrintPages,body.ls-app #lsPrintPages *{visibility:visible}
+   #lsPrintPages{position:static;width:auto}
+-  .ls-print-page{height:7.3in;display:grid;grid-template-rows:auto minmax(0,1fr) auto;break-after:page;break-inside:avoid;background:var(--bg-panel)}
++  .ls-print-page{height:100vh;box-sizing:border-box;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;break-after:page;break-inside:avoid;background:var(--bg-panel)}
+   .ls-print-page:last-child{break-after:auto}
+   .ls-print-page .ls-print-mark{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+   .ls-print-host{min-height:0}
+   .ls-print-host svg{display:block;width:100%;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ }
++
++/* the print guard (lane P, R-77 answer 1; R-100 Q2-Q5): LODESTAR marks every sheet IN THE FLOW,
++   so a print is marked on every sheet only where the browser lays it out as Chromium does.
++   printguard.js (POLARIS's, ADR-0566, served unchanged) sets html.sf-print-marks only where the
++   browser shows it is Chromium 131+; otherwise — another browser, scripting off, the file not
++   loaded — the print is ONE sheet: the marking, a notice, the marking (.ls-print-guard, a body
++   child the frame renders, never on screen). The hide rule and the force rule are held three ways
++   (unlayered; id-boosted, for a browser without @layer; inside @layer, which out-ranks a page
++   rule of any specificity), as R-70 / R-71 hold POLARIS's; the visibility force answers
++   LODESTAR's own body.ls-app *{visibility:hidden}. The force reaches the guard's CHILDREN too
++   (its bars and its notice, never .ls-guard-empty), in the same three copies: a page rule on the
++   body's descendants (body *) hid or moved them otherwise (P-FIX3, R-182). Of the three, only the
++   plain copies (the guard's, its children's) carry position:static. Lifted, a page with nothing to print (the launch page, an empty studio)
++   prints the same sheet with "Nothing on this page prints" in place of the notice, its guard and
++   children forced by ONE unlayered copy. Colours from tokens only (print switches them to the
++   Bright values). */
++.ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}
++@media print{
++  .ls-print-guard .ls-mark-bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}
++  .ls-print-guard .ls-guard-notice,.ls-print-guard .ls-guard-empty{margin:10mm 0;padding:4mm;
++    font:700 12pt/1.4 var(--font-sans);text-align:center;color:var(--text-primary);
++    background:var(--bg-panel);-webkit-print-color-adjust:exact;print-color-adjust:exact}
++  html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}
++  html:not(.sf-print-marks) body>.ls-print-guard{display:block!important;visibility:visible!important;
++    position:static!important}
++  html:not(.sf-print-marks) body>.ls-print-guard *{visibility:visible!important}
++  html:not(.sf-print-marks) body>.ls-print-guard>:not(.ls-guard-empty){display:block!important;position:static!important}
++  html:not(.sf-print-marks):not(#ls-print-guard) body>*:not(.ls-print-guard){display:none!important}
++  html:not(.sf-print-marks):not(#ls-print-guard) body>.ls-print-guard{display:block!important}
++  html:not(.sf-print-marks):not(#ls-print-guard) body>.ls-print-guard>:not(.ls-guard-empty){display:block!important}
++  @layer ls-print-guard{
++    html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}
++    html:not(.sf-print-marks) body>.ls-print-guard{display:block!important}
++    html:not(.sf-print-marks) body>.ls-print-guard>:not(.ls-guard-empty){display:block!important}
++  }
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone)) .ls-root{display:none!important}
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard{
++    display:block!important;visibility:visible!important;position:static!important}
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard *{
++    visibility:visible!important}
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard .ls-guard-notice{display:none}
++  html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))>.ls-print-guard>:not(.ls-guard-notice){
++    display:block!important;position:static!important}
++}
+diff --git a/src/schedule_forensics/web/static/lodestar_studio.js b/src/schedule_forensics/web/static/lodestar_studio.js
+index dcd0f0f6..ca3bfd55 100644
+--- a/src/schedule_forensics/web/static/lodestar_studio.js
++++ b/src/schedule_forensics/web/static/lodestar_studio.js
+@@ -795,7 +795,7 @@
+       { label: "Export PDF", hint: "⤓ .pdf", run: function () { exportLink("lsPdf"); } },
+       { label: S.loaded.risks ? "Replace the risk register" : "Load a risk register", hint: "risks", run: function () { var i = $("lsFileRisks"); if (i) i.click(); } },
+       { label: "Restore a slide from an export", hint: "restore", run: function () { var i = $("lsFileRestore"); if (i) i.click(); } },
+-      { label: "Print every slide as PDF", hint: "print", run: printSlide },
++      { label: "Print every slide (Edge or Chrome)", hint: "print", run: printSlide },
+       { label: "Show all dates", hint: "window", run: function () { act("window", { action: "clear" }); } },
+       { label: "Use the computer's date", hint: "data date", run: function () { act("today", { action: "clear" }); } },
+       { label: "Remove all logic links", hint: "links", run: function () { act("links", { action: "clear" }); } },
+diff --git a/tests/guards/test_print_marking_ci_wiring.py b/tests/guards/test_print_marking_ci_wiring.py
+index dff06dba..23dbec03 100644
+--- a/tests/guards/test_print_marking_ci_wiring.py
++++ b/tests/guards/test_print_marking_ci_wiring.py
+@@ -45,13 +45,17 @@ WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+ 
+ #: the job, and the two modules it must run — named here, not read from the workflow
+ JOB = "print-marking"
+-#: the fewest tests the job must see PASSED: what the two modules hold (cui 89 + guard 122,
+-#: measured on this tree: 83 + 122 = 205 at R-122, + 6 at R-128). Named here, not read from the
+-#: workflow.
+-MIN_PASSED = 211
++#: the fewest tests the job must see PASSED: what the four modules hold, measured by one run of
++#: them on this tree (2026-12-17, P-FIX4): 397 passed. POLARIS's two held 211 (cui 89 + guard 122:
++#: 83 + 122 = 205 at R-122, + 6 at R-128) and LODESTAR's two (lane P, R-186) the rest. Named
++#: here, not read from the workflow. Was (MOVED BY NAME, P-FIX4, with the two LODESTAR modules
++#: below): ``MIN_PASSED = 211``.
++MIN_PASSED = 397
+ MODULES = (
+     "tests/web/test_cui_marking_every_sheet_browser.py",
+     "tests/web/test_print_guard_non_chromium_browser.py",
++    "tests/lodestar/test_lodestar_print_sheets_browser.py",
++    "tests/lodestar/test_lodestar_print_guard_browser.py",
+ )
+ 
+ 
+diff --git a/tests/lodestar/test_lodestar_deck_browser.py b/tests/lodestar/test_lodestar_deck_browser.py
+index 409673c5..02e1f04b 100644
+--- a/tests/lodestar/test_lodestar_deck_browser.py
++++ b/tests/lodestar/test_lodestar_deck_browser.py
+@@ -38,8 +38,13 @@ from web.browser_chrome import chrome_kwargs
+ #: H's one-slide census (P10, d20f393d): elements outside the slide and the toasts, ids, the
+ #: sorted ids' sha256 (16 hex) and the slide svg's elements — the example list / pair loaded.
+ H_CENSUS = {
+-    "/onepager": (594, 92, "769628da7e5ba64a", 143),
+-    "/onepager-compare": (878, 99, "ccbc287568f5ab48", 194),
++    # MOVED BY NAME 594 -> 599 and 878 -> 883 (lane P, R-169; R-100 Q7): the print guard's five
++    # elements (a body child: itself, its two bars, the notice, the "nothing prints" sentence);
++    # no id, so the ids, their sha and the svg's count stay. Was:
++    #     "/onepager": (594, 92, "769628da7e5ba64a", 143),
++    #     "/onepager-compare": (878, 99, "ccbc287568f5ab48", 194),
++    "/onepager": (599, 92, "769628da7e5ba64a", 143),
++    "/onepager-compare": (883, 99, "ccbc287568f5ab48", 194),
+ }
+ CENSUS = """() => {
+   const all = [...document.querySelectorAll('body *')]
+diff --git a/tests/lodestar/test_lodestar_deck_studio.py b/tests/lodestar/test_lodestar_deck_studio.py
+index 598048ef..93ba5622 100644
+--- a/tests/lodestar/test_lodestar_deck_studio.py
++++ b/tests/lodestar/test_lodestar_deck_studio.py
+@@ -190,9 +190,14 @@ H_FINE = (
+ )
+ NEW_FINE = (
+     "Every export carries every slide — their lists, dates, logic links and risks — so dropping it "
+-    "on “Restore a slide” brings the slides back. Print makes a page for each slide; a PDF saved "
+-    "from the Print dialog cannot be restored."
++    "on “Restore a slide” brings the slides back. Print makes a page for each slide in Microsoft "
++    "Edge or Google Chrome (another browser prints one page that says it cannot mark every page); "
++    "a PDF saved from the Print dialog cannot be restored."
+ )
++# MOVED BY NAME (lane P, R-169; R-100 Q6 — a sentence the guard makes false is corrected in the
++# change, R-97): "a page for each slide" is true only where the guard lifts. Was:
++#     "… brings the slides back. Print makes a page for each slide; a PDF saved "
++#     "from the Print dialog cannot be restored."
+ #: The driving-slack section's last sentence (a pair of schedules' rail): H's, which said the
+ #: slide draws no driving slack, and stage D2e's (ruling 15; the operator may reword).
+ H_SLACK = (
+diff --git a/tests/lodestar/test_lodestar_launch.py b/tests/lodestar/test_lodestar_launch.py
+index 59ecf73c..ba44e32d 100644
+--- a/tests/lodestar/test_lodestar_launch.py
++++ b/tests/lodestar/test_lodestar_launch.py
+@@ -8,9 +8,11 @@ test.
+ 
+ Re-aimed by ADR-0543: v1 borrowed Polaris²'s boot screen (``launch.js`` / ``launch_audio.js`` /
+ ``launch.css`` / ``theme.js``, the ``sfBoot*`` ids, a particle canvas and the Boot Audio Hum);
+-LODESTAR 2.0 loads NONE of Polaris²'s files — its boot data is ``script#lsBoot`` and its script
+-``lodestar_launch.js``. The canvas and the hum were retired by the design (no sound, no canvas:
+-pinned absent here and in the browser module); their remaining intent — brand, copy, facts,
++LODESTAR 2.0 loads NONE of Polaris²'s boot files — its boot data is ``script#lsBoot`` and its
++script ``lodestar_launch.js`` (it loads ONE other file of Polaris²'s, ``printguard.js``, on lane P's
++R-100 Q3; the text said "NONE of Polaris²'s files" until R-173). The canvas and the hum were
++retired by the design (no sound, no canvas: pinned absent here and in the browser module); their
++remaining intent — brand, copy, facts,
+ chrome, assets served from the package — is carried by the tests below.
+ """
+ 
+@@ -64,6 +66,8 @@ def _tiles(page: str) -> list[str]:
+ #: What LODESTAR 2.0's launch page loads (ADR-0543) — and the Polaris² files v1 borrowed, which
+ #: it must not.
+ _LAUNCH_ASSETS = {
++    # ADDED BY NAME (lane P, R-169; R-100 Q3 / Q7): POLARIS's print guard, the ONE shared file
++    "/static/printguard.js",
+     "/static/lodestar.ico",
+     "/static/lodestar_view.js",
+     "/static/lodestar_launch.js",
+@@ -138,7 +142,11 @@ def test_the_compliance_chrome_and_the_drawer_are_the_frames_own(
+ ) -> None:
+     port = live[0].server_port
+     page = request(port, "GET", "/launch").text
+-    assert page.count(CUI_MARKING) == 2 and UNCLASSIFIED_MARKING not in page
++    # MOVED BY NAME 2 -> 4 (lane P, R-169; R-100 Q7): the print guard's own two bars carry the
++    # marking text in the HTML (a print with scripting off is marked); the frame's own bars are
++    # still exactly two (the regex below, unmoved). Was:
++    #     assert page.count(CUI_MARKING) == 2 and UNCLASSIFIED_MARKING not in page
++    assert page.count(CUI_MARKING) == 4 and UNCLASSIFIED_MARKING not in page
+     # the frame's own bars (lodestar_shell.mark_bar), in their fixed colours (ADR-0543)
+     bars = re.findall(r'<div class="ls-mark-bar cui-banner (\w+) (\w+)"[^>]*style="([^"]*)"', page)
+     assert bars == [
+@@ -151,7 +159,9 @@ def test_the_compliance_chrome_and_the_drawer_are_the_frames_own(
+     # the marking switch reaches this page too
+     assert form(port, "/marking", {"marking": "unclassified", "next": "/onepager"}).status == 303
+     page = request(port, "GET", "/launch").text
+-    assert page.count(UNCLASSIFIED_MARKING) == 2 and CUI_MARKING not in page
++    # MOVED BY NAME 2 -> 4, as above. Was:
++    #     assert page.count(UNCLASSIFIED_MARKING) == 2 and CUI_MARKING not in page
++    assert page.count(UNCLASSIFIED_MARKING) == 4 and CUI_MARKING not in page
+     assert re.findall(r'<div class="ls-mark-bar cui-banner (\w+) (\w+)"', page) == [
+         ("unclassified", "top"),
+         ("unclassified", "bottom"),
+diff --git a/tests/lodestar/test_lodestar_page_hygiene.py b/tests/lodestar/test_lodestar_page_hygiene.py
+index 6db0d21e..e509c8de 100644
+--- a/tests/lodestar/test_lodestar_page_hygiene.py
++++ b/tests/lodestar/test_lodestar_page_hygiene.py
+@@ -200,8 +200,10 @@ def served(live: cc.Live, which: str) -> str:
+ def test_every_page_opts_out_of_the_browsers_translation(live: cc.Live, which: str) -> None:
+     """R-L1 (5): a browser's translation sends what a page shows to a service of its own. Every
+     page LODESTAR serves asks it not to — ``translate="no"`` on ``<html>`` (the web's standard
+-    opt-out) and Google's ``notranslate`` meta in ``<head>`` (Chrome's and Edge's own). Seen red
+-    on the tree before P1: no page carried either."""
++    opt-out) and Google's ``notranslate`` meta in ``<head>`` (Chrome's and Edge's own: the one
++    Chromium 158 honours for its offer — ``translate="no"`` alone did NOT stop it, measured in a
++    headed Chromium by lane P's attack, ATTACK-P P8). Seen red on the tree before P1: no page
++    carried either."""
+     page = served(live, which)
+     read = tags(page)
+     (root,) = [a for tag, a in read.tags if tag == "html"]
+diff --git a/tests/lodestar/test_lodestar_print_guard_browser.py b/tests/lodestar/test_lodestar_print_guard_browser.py
+new file mode 100644
+index 00000000..ee286f9b
+--- /dev/null
++++ b/tests/lodestar/test_lodestar_print_guard_browser.py
+@@ -0,0 +1,942 @@
++"""LODESTAR's print guard: a print that cannot be marked on every sheet is ONE marked sheet, a
++print with nothing to print is marked too, and a selection never prints alone (LODESTAR 2.5,
++lane P, P2 — the operator's answer 1 of 2026-12-10, R-77; R-100 Q3-Q5; R-168; R-169).
++
++LODESTAR marks every sheet IN THE FLOW (its deck's strips, the one-slide zone's): a browser that
++paginates differently would print sheets the flow does not mark. So LODESTAR loads POLARIS's
++``printguard.js`` (ADR-0566's rule, served UNCHANGED — the one file of POLARIS's it serves): only a
++browser that shows it is Chromium 131 or later gets ``html.sf-print-marks``; every other print —
++another browser, scripting off, the file not loaded — is the guard's ONE sheet: the session's
++marking, a notice to print from Edge or Chrome, the marking. Its file also clears any text
++selection on ``beforeprint``, so the print dialog does not offer "Selection only" (which printed a
++sheet with no marking — R-168, ATTACK-P2 N4). Its "print from the top" block is a no-op here:
++LODESTAR's document never scrolls (R-169 Q-a). What is held, on the printed PDF (``_Paper``):
++
++* **W6** — a browser with no Chromium brand (simulated: ``navigator.userAgentData`` deleted before
++  any script) prints ONE sheet for a deck of three, one slide, a Compare deck, an empty studio and
++  the launch page: the marking, the notice, the marking and NOTHING else — CUI and Unclassified;
++  after the page's own marking switch, the NEW marking. A page print rule that forces a body child
++  displayed cannot show what the guard hides (the hide rule is held three ways: unlayered,
++  id-boosted, and in a cascade layer — R-71's shape for POLARIS).
++* **W7** — scripting off (no script runs, so no class): the studio and the launch page print the
++  guard's sheet — CUI, and (R-173, P-FIX1) an UNCLASSIFIED session's own marking.
++* **R-70's class** (P-FIX1, R-173) — a page print rule that HIDES the guard (``body>*``, a body
++  class, and the two shapes that out-rank the guard's force rules) cannot hide it: the guard's FORCE
++  copies (plain, id-boosted, in a cascade layer) are held as POLARIS holds its own
++  (``test_print_guard_non_chromium_browser.py``).
++* **R-70's class, position** (P-FIX2, R-181) — a page print rule that MOVES the guard (``body>*``
++  absolute or fixed 300 inches up, and a body-class version) cannot move it off the sheet: the plain
++  FORCE copy holds the guard ELEMENT's only ``position:static!important``.
++* **R-70's class, the guard's children** (P-FIX3, R-182 PRODUCT-1) — a page print rule on the
++  body's DESCENDANTS (``body *`` hiding or moving them, and its body-class, five-class and two-id
++  versions) reaches the guard's bars and notice, which the element's force rules do not: the guard
++  forces its children too, in the same three copies, without showing "Nothing on this page
++  prints…" where the notice belongs; and the nothing-to-print sheet (W8) holds them as well.
++* **W8** — lifted, and nothing to print (the launch page, an empty studio, an empty Compare): ONE
++  sheet, the marking twice and "Nothing on this page prints…" — before lane P, ONE sheet with
++  nothing on it at all, unmarked.
++* **W9** — the notice and that sentence legible: at least 4.5 : 1 as printed with background
++  graphics off, in the four views.
++* **W10** — LODESTAR's notice is POLARIS's word for word.
++* **W11** — ``/static/printguard.js`` is served, byte for byte the package's file.
++* **W12** (N4, R-168) — the EVENT CI can run: after a real Ctrl+A (and in the slide-title box),
++  the selection read INSIDE the same evaluate that dispatches ``beforeprint`` is empty. CI cannot
++  open the dialog's "Selection only"; lane P's verifiers run that headed.
++
++Each load-bearing check has a ``test_mutation_*`` twin (a served asset rewritten in memory, the
++same check red by name). The words are TYPED here, never read from the module under test.
++"""
++
++from __future__ import annotations
++
++import hashlib
++from collections.abc import Iterator
++from pathlib import Path
++from typing import Any
++
++import pytest
++import test_lodestar_print_sheets_browser as ps
++from lodestar_probe import request
++
++from schedule_forensics.lodestar.server import LodestarState
++from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
++from web.browser_chrome import chrome_kwargs
++from web.test_cui_marking_every_sheet_browser import _composite, _contrast, _norm, _Paper
++
++ROOT = Path(__file__).resolve().parents[2]
++PRINTGUARD = ROOT / "src" / "schedule_forensics" / "web" / "static" / "printguard.js"
++#: The guard's two sentences — TYPED (R-100 Q4: POLARIS's notice; Q5: the operator's words).
++NOTICE = (
++    "This browser cannot mark every printed sheet. Print this page from Microsoft Edge or "
++    "Google Chrome."
++)
++NOTHING = "Nothing on this page prints. Load a list or a schedule, then print its slides."
++#: A browser with no ``navigator.userAgentData`` (Firefox, Safari): run before any page script.
++NOT_CHROMIUM = "delete Navigator.prototype.userAgentData;"
++CSS = "lodestar_studio.css"
++
++
++@pytest.fixture(scope="module")
++def browser() -> Iterator[Any]:
++    pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
++    from playwright.sync_api import sync_playwright
++
++    pw = sync_playwright().start()
++    b = pw.chromium.launch(**chrome_kwargs())
++    yield b
++    b.close()
++    pw.stop()
++
++
++#: The pages a print can start from: ``name -> (held session, path, load the example)``.
++def _page_case(name: str, unclassified: bool = False) -> tuple[LodestarState, str, bool]:
++    if name == "deck":
++        st, path, _k = ps._deck_state("k3")
++    elif name == "pair":
++        st, path, _k = ps._deck_state("pair")
++    else:
++        st = LodestarState()
++        path = {"one": "/onepager", "empty": "/onepager", "compare-empty": "/onepager-compare"}.get(
++            name, "/launch"
++        )
++    st.unclassified = unclassified
++    return st, path, name == "one"
++
++
++def _lifted(page: Any) -> bool:
++    return bool(page.evaluate("document.documentElement.classList.contains('sf-print-marks')"))
++
++
++def guard_faults(pdf: bytes, marking: str, middle: str) -> list[str]:
++    """The guard's sheet, read: ONE sheet whose whole text is the marking, ``middle``, the
++    marking — nothing of the page — and whose two strips each read the marking (joined)."""
++    sheets = _Paper(pdf).sheets
++    faults = [] if len(sheets) == 1 else [f"prints {len(sheets)} sheets, not one"]
++    sheet = sheets[0]
++    want = _norm(marking + middle + marking)
++    if ps.sheet_text(sheet) != want:
++        faults.append(f"the sheet reads {ps.sheet_text(sheet)[:120]!r}")
++    whole = [t for _a, _b, t in ps.strips(sheet, marking) if _norm(t) == _norm(marking)]
++    if len(whole) != 2:
++        faults.append(f"{len(whole)} strips read the marking, not 2")
++    return faults
++
++
++def _opened(
++    browser: Any, base: str, path: str, *, example: bool, init: str = "", view: str = "dark"
++) -> Any:
++    page = ps.open_page(browser, base + path, init=init, example=example, view=view)
++    if path != "/launch" and not example:
++        page.wait_for_timeout(200)
++    return page
++
++
++# ── W6: a browser that cannot mark every sheet prints ONE marked sheet ──────────────────────
++
++
++@pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
++@pytest.mark.parametrize("name", ["deck", "one", "pair", "empty", "launch"])
++def test_a_browser_that_cannot_mark_every_sheet_prints_one_marked_sheet(
++    browser: Any, name: str, unclassified: bool
++) -> None:
++    """W6: no Chromium brand — the guard stays: ONE sheet, the marking, the notice, the marking,
++    and nothing of the page (no slide, no task word, no source line). Red before lane P: the
++    deck printed its three sheets and no notice; the launch page one sheet with nothing on it."""
++    marking = UNCLASSIFIED_MARKING if unclassified else CUI_MARKING
++    st, path, example = _page_case(name, unclassified)
++    with ps.serving(st) as base:
++        page = _opened(browser, base, path, example=example, init=NOT_CHROMIUM)
++        assert not _lifted(page), "the simulation left the guard lifted"
++        faults = guard_faults(ps.printed(page, "Letter"), marking, NOTICE)
++        page.context.close()
++    assert faults == []
++
++
++def test_the_guard_follows_the_pages_own_marking_switch(browser: Any) -> None:
++    """W6: the guard's bars are repainted by the in-page switch with the frame's (``data-ls-mark``)
++    — after "Mark Unclassified" the guard's sheet reads Unclassified twice, never a stale CUI."""
++    st, path, _example = _page_case("deck")
++    with ps.serving(st) as base:
++        page = _opened(browser, base, path, example=False, init=NOT_CHROMIUM)
++        page.click("#lsMarking")
++        page.wait_for_function("() => LSStudio.state().marking.cls === 'unclassified'")
++        faults = guard_faults(ps.printed(page, "Letter"), UNCLASSIFIED_MARKING, NOTICE)
++        page.context.close()
++    assert faults == []
++
++
++#: A page print rule that FORCES a body child displayed (R-71's class, for LODESTAR): one made of
++#: classes that out-ranks the unlayered hide rule (0,5,1 against 0,2,2) but not its id-boosted copy
++#: (1,2,2); and one with two ids (2,2,1), which only the cascade layer out-ranks. Added AFTER every
++#: page stylesheet (adopted), under print media.
++FORCE_SHOW = {
++    "classes": ":root:not(.ls-a):not(.ls-b):not(.ls-c) body>:not(.ls-print-guard)"
++    "{display:block!important}",
++    "two-ids": ":root:not(#ls-a):not(#ls-b) body>:not(.ls-print-guard){display:block!important}",
++}
++_ADD_RULE = """(rule) => {
++  const s = new CSSStyleSheet();
++  s.replaceSync('@media print{' + rule + '}');
++  document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
++}"""
++#: The guard's three copies of its hide rule, as the stylesheet holds them (each a patch anchor).
++HIDE_PLAIN = "\n  html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}"
++HIDE_ID = (
++    "\n  html:not(.sf-print-marks):not(#ls-print-guard) body>*:not(.ls-print-guard)"
++    "{display:none!important}"
++)
++#: The whole layer block (a pin MOVED by P-FIX3, R-182: the block now also holds the layered copy
++#: of the children's force, so a browser without ``@layer`` drops that copy too). It was:
++#:   "\n  @layer ls-print-guard{"
++#:   "\n    html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}"
++#:   "\n    html:not(.sf-print-marks) body>.ls-print-guard{display:block!important}"
++#:   "\n  }"
++LAYER = (
++    "\n  @layer ls-print-guard{"
++    "\n    html:not(.sf-print-marks) body>*:not(.ls-print-guard){display:none!important}"
++    "\n    html:not(.sf-print-marks) body>.ls-print-guard{display:block!important}"
++    "\n    html:not(.sf-print-marks) body>.ls-print-guard>:not(.ls-guard-empty)"
++    "{display:block!important}"
++    "\n  }"
++)
++#: A browser that does not parse ``@layer`` drops the whole block.
++NO_LAYER: ps.Patch = ((CSS, LAYER, ""),)
++
++
++def _forced_guard_faults(browser: Any, shape: str, patch: ps.Patch) -> list[str]:
++    st, path, _example = _page_case("deck")
++    with ps.serving(st, patch) as base:
++        page = _opened(browser, base, path, example=False, init=NOT_CHROMIUM)
++        page.evaluate(_ADD_RULE, FORCE_SHOW[shape])
++        faults = guard_faults(ps.printed(page, "Letter"), CUI_MARKING, NOTICE)
++        page.context.close()
++    return faults
++
++
++@pytest.mark.parametrize("shape", list(FORCE_SHOW))
++def test_a_page_print_rule_cannot_show_what_the_guard_hides(browser: Any, shape: str) -> None:
++    """W6 (R-71's class): under a page rule that forces every body child displayed, the guarded
++    deck still prints the guard's one sheet."""
++    assert _forced_guard_faults(browser, shape, ()) == []
++
++
++def test_without_the_layer_the_id_boosted_hide_copy_still_holds(browser: Any) -> None:
++    """A browser that does not parse ``@layer``: the id-boosted copy out-ranks every class-only
++    force-show (an id beats any number of classes)."""
++    assert _forced_guard_faults(browser, "classes", NO_LAYER) == []
++
++
++@pytest.mark.parametrize("shape", list(FORCE_SHOW))
++def test_the_layered_hide_alone_holds_against_every_force_show(browser: Any, shape: str) -> None:
++    """The cascade layer out-ranks a force-show of ANY specificity: with both unlayered copies
++    taken out, every shape still prints the one sheet."""
++    patch = ((CSS, HIDE_PLAIN, ""), (CSS, HIDE_ID, ""))
++    assert _forced_guard_faults(browser, shape, patch) == []
++
++
++# ── R-70's class: a page print rule cannot HIDE the guard (P-FIX1, R-173) ──────────────────
++
++#: A page print rule that hides the body's children, the guard included — POLARIS's four shapes
++#: (``test_print_guard_non_chromium_browser.py``'s ``HOSTILE``), each added AFTER every page
++#: stylesheet (adopted), the page's worst case for a tie. Against LODESTAR's guard the force rules
++#: stand at (0,2,2) plain and (1,2,2) id-boosted; the layer out-ranks every unlayered rule. The
++#: shapes: every body child (0,0,1); a body class keeping one child (0,2,1, #738's own shape); one
++#: that out-ranks every unlayered selector of the guard's (two ids, 2,3,1), which only the layer
++#: can beat; and one made of classes that out-ranks the PLAIN force (0,5,1 against 0,2,2) but not
++#: the id-boosted (1,2,2) — the shape that measures the id.
++HOSTILE = {
++    "body-children": "body>*{display:none!important}",
++    "body-class-keeps-one": "body.sf-hostile>:not(.sf-hostile-keep){display:none!important}",
++    "out-ranks-the-guard": (
++        ":root:not(#sf-a):not(#sf-b) body.sf-hostile>:not(.sf-hostile-keep){display:none!important}"
++    ),
++    "classes-out-rank-the-force": (
++        ":root:not(.sf-a):not(.sf-b) body.sf-hostile>:not(.sf-hostile-keep){display:none!important}"
++    ),
++}
++#: Adds the rule as a page print stylesheet through the CSSOM and gives the body the class it keys
++#: on; returns whether the rule's selector matches the guard (the shape is MEASURED to target it).
++_ADD_HOSTILE = """(rule) => {
++  const s = new CSSStyleSheet();
++  s.replaceSync('@media print{' + rule + '}');
++  document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
++  document.body.classList.add('sf-hostile');
++  return document.querySelector('.ls-print-guard').matches(rule.split('{')[0]);
++}"""
++#: The guard's three FORCE copies, each a patch anchor (each must be in the stylesheet ONCE: a
++#: patch replaces every occurrence).
++FORCE_PLAIN = (
++    "\n  html:not(.sf-print-marks) body>.ls-print-guard{display:block!important;"
++    "visibility:visible!important;\n    position:static!important}"
++)
++FORCE_ID = (
++    "\n  html:not(.sf-print-marks):not(#ls-print-guard) "
++    "body>.ls-print-guard{display:block!important}"
++)
++FORCE_LAYER = "\n    html:not(.sf-print-marks) body>.ls-print-guard{display:block!important}"
++
++
++def test_the_force_anchors_are_each_in_the_stylesheet_once() -> None:
++    """The mutation twins below rewrite a served stylesheet by anchor; an anchor present twice
++    would be removed twice (a mutant of a different size than the one the twin names)."""
++    css = (ROOT / "src" / "schedule_forensics" / "web" / "static" / CSS).read_text("utf-8")
++    assert [css.count(a) for a in (FORCE_PLAIN, FORCE_ID, FORCE_LAYER)] == [1, 1, 1]
++
++
++def _hostile_faults(
++    browser: Any, name: str, shape: str, patch: ps.Patch = (), unclassified: bool = False
++) -> list[str]:
++    """The guard's one sheet read after the hostile rule ``shape`` was added to a non-Chromium
++    page ``name`` (the rule is first measured to match the guard)."""
++    marking = UNCLASSIFIED_MARKING if unclassified else CUI_MARKING
++    st, path, example = _page_case(name, unclassified)
++    with ps.serving(st, patch) as base:
++        page = _opened(browser, base, path, example=example, init=NOT_CHROMIUM)
++        assert page.evaluate(_ADD_HOSTILE, HOSTILE[shape]), (shape, "the rule does not match")
++        faults = guard_faults(ps.printed(page, "Letter"), marking, NOTICE)
++        page.context.close()
++    return faults
++
++
++@pytest.mark.parametrize("shape", list(HOSTILE))
++@pytest.mark.parametrize("name", ["deck", "one", "launch"])
++def test_a_page_print_rule_cannot_hide_the_guard(browser: Any, name: str, shape: str) -> None:
++    """R-70's class: in guard mode the sheet reads the marking, the notice and the marking
++    whatever the page's own print CSS says — the guard FORCES itself displayed, it does not merely
++    leave itself out of its own hide rule. Red by name on ``vForceLayer`` (shape
++    ``out-ranks-the-guard``); ``vForceId`` goes red in the no-layer twin below."""
++    assert _hostile_faults(browser, name, shape) == []
++
++
++@pytest.mark.parametrize(
++    "shape", ["body-children", "body-class-keeps-one", "classes-out-rank-the-force"]
++)
++def test_without_the_layer_the_forced_guard_still_holds(browser: Any, shape: str) -> None:
++    """A browser that does not parse ``@layer``: the plain and the id-boosted force rules hold the
++    guard against every class-only page rule (an id beats any number of classes)."""
++    assert _hostile_faults(browser, "deck", shape, NO_LAYER) == []
++
++
++@pytest.mark.parametrize("shape", list(HOSTILE))
++def test_the_layer_alone_holds_the_guard_against_every_shape(browser: Any, shape: str) -> None:
++    """The cascade layer out-ranks a page rule of ANY specificity: with the plain and the
++    id-boosted force rules taken out, every shape still prints the guard's one sheet."""
++    patch = ((CSS, FORCE_PLAIN, ""), (CSS, FORCE_ID, ""))
++    assert _hostile_faults(browser, "deck", shape, patch) == []
++
++
++#: What a hidden guard prints: ONE sheet with no text and no marking strip.
++HIDDEN_GUARD = ["the sheet reads ''", "0 strips read the marking, not 2"]
++
++
++# ── R-70's class, the POSITION force (P-FIX2, R-181 TEETH-A) ───────────────────────────────
++
++#: A page print rule that does not hide the guard but MOVES it: absolutely or fixed-positioned
++#: 300 inches above the sheet, it prints nothing on the sheet — one blank, unmarked page. Of the
++#: guard ELEMENT's three force copies only the plain one carries ``position:static!important``, so
++#: the display shapes above cannot see it (P-RV1 measured ``vForcePlain`` and ``vPos`` surviving
++#: every display shape; P-FIX1 called the plain copy equivalent on that matrix only). Shapes: every
++#: body child (0,0,1), its fixed twin, and a body class keeping one child (0,2,1) — each below the
++#: plain copy's (0,2,2), so each is held (and their ``body *`` versions: the section below).
++#: NOT held — named limits, each measured by P-FIX3 (R-182) on the fixed tree: a page rule that
++#: forces ``position`` on the guard at or above (0,2,2) (a tie loses to the later page rule; one
++#: id is enough: ``:root:not(#x) body>*``) moves it off the sheet; one at or above (0,2,2) that
++#: forces ``visibility:hidden`` on the guard's CHILDREN blanks it (R-181 NOTE-B; on the guard
++#: ELEMENT alone it does not — its children's own visibility force shows them, measured P-V2 g6b);
++#: and the nothing-to-print sheet (W8) is held by ONE unlayered copy — (0,5,2) on the guard and on
++#: its children's visibility, (0,6,2) on their display and position — so a page rule above that
++#: hides or moves it (six classes are enough: no id is needed, P-RV3 TEXT-B). POLARIS holds less,
++#: not the same: its guard has no position force at all (P-RV2 NOTE-1, R-182: the POLARIS backlog).
++POSITIONING = {
++    "absolute-off-the-sheet": "body>*{position:absolute!important;top:-300in!important}",
++    "fixed-off-the-sheet": "body>*{position:fixed!important;top:-300in!important}",
++    "body-class-absolute": (
++        "body.sf-hostile>:not(.sf-hostile-keep){position:absolute!important;top:-300in!important}"
++    ),
++}
++#: The plain force copy without its ``position`` declaration (``vPos``).
++FORCE_PLAIN_NO_POSITION = (
++    "\n  html:not(.sf-print-marks) body>.ls-print-guard{display:block!important;"
++    "visibility:visible!important}"
++)
++
++
++def _positioned_faults(browser: Any, name: str, shape: str, patch: ps.Patch = ()) -> list[str]:
++    """The guard's one sheet read after the positioning rule ``shape`` was added to a non-Chromium
++    page ``name`` (the rule is first measured to match the guard)."""
++    st, path, example = _page_case(name)
++    with ps.serving(st, patch) as base:
++        page = _opened(browser, base, path, example=example, init=NOT_CHROMIUM)
++        assert page.evaluate(_ADD_HOSTILE, POSITIONING[shape]), (shape, "the rule does not match")
++        faults = guard_faults(ps.printed(page, "Letter"), CUI_MARKING, NOTICE)
++        page.context.close()
++    return faults
++
++
++@pytest.mark.parametrize("shape", list(POSITIONING))
++@pytest.mark.parametrize("name", ["deck", "one", "launch"])
++def test_a_page_print_rule_cannot_move_the_guard_off_the_sheet(
++    browser: Any, name: str, shape: str
++) -> None:
++    """R-70's class, position: in guard mode the sheet reads the marking, the notice and the
++    marking whatever positioning the page's own print CSS asks for — the guard FORCES itself back
++    into the flow (``position:static``). Red by name on ``vForcePlain`` and ``vPos``."""
++    assert _positioned_faults(browser, name, shape) == []
++
++
++@pytest.mark.parametrize("shape", list(POSITIONING))
++def test_without_the_layer_the_position_force_still_holds(browser: Any, shape: str) -> None:
++    """A browser that does not parse ``@layer``: the plain force rule alone holds the guard in the
++    flow (the layer carries no ``position`` — only the plain copy does)."""
++    assert _positioned_faults(browser, "deck", shape, NO_LAYER) == []
++
++
++@pytest.mark.parametrize("shape", list(POSITIONING))
++@pytest.mark.parametrize(
++    "patch",
++    [((CSS, FORCE_PLAIN, ""),), ((CSS, FORCE_PLAIN, FORCE_PLAIN_NO_POSITION),)],
++    ids=["plain-force-removed", "position-declaration-removed"],
++)
++def test_mutation_the_position_force_removed_prints_a_blank_unmarked_sheet_by_name(
++    browser: Any, shape: str, patch: ps.Patch
++) -> None:
++    """The position force has teeth: without the plain copy (``vForcePlain``), or without just its
++    ``position:static!important`` (``vPos``), a page rule that moves every body child off the sheet
++    moves the guard too — ONE blank, unmarked sheet, named."""
++    assert _positioned_faults(browser, "deck", shape, patch) == HIDDEN_GUARD
++
++
++@pytest.mark.parametrize(
++    ("shape", "patch"),
++    [
++        ("out-ranks-the-guard", ((CSS, FORCE_LAYER, ""),)),
++        ("classes-out-rank-the-force", ((CSS, LAYER, ""), (CSS, FORCE_ID, ""))),
++    ],
++    ids=["layered-force-removed/out-ranks", "no-layer-and-id-force-removed/classes"],
++)
++def test_mutation_a_force_copy_removed_prints_a_blank_unmarked_sheet_by_name(
++    browser: Any, shape: str, patch: ps.Patch
++) -> None:
++    """The force copies have teeth (R-70 for LODESTAR): without the layered one a two-id page rule
++    out-ranks the id-boosted copy, and without the layer AND the id-boosted copy a five-class one
++    out-ranks the plain copy — the guard's sheet prints BLANK and UNMARKED, named. (On every
++    DISPLAY shape the PLAIN copy is equivalent to the other two, with and without the layer:
++    removed, the same sheets print. It is NOT equivalent on a POSITIONING shape: it holds the
++    guard ELEMENT's only ``position:static`` — witnessed by the position section above.)"""
++    assert _hostile_faults(browser, "deck", shape, patch) == HIDDEN_GUARD
++
++
++# ── R-70's class, the guard's CHILDREN (P-FIX3, R-182 PRODUCT-1) ────────────────────────────
++
++#: A page print rule on the body's DESCENDANTS reaches the guard's own children — its two bars
++#: and its notice — which the guard ELEMENT's force rules do not: before P-FIX3 only their
++#: ``visibility`` was forced, and ``body *{display:none!important}`` (0,0,1) printed ONE blank,
++#: unmarked sheet (P-RV2 measured it; POLARIS's bars and notice are text in body children, held
++#: by its element force). The guard now forces every child but ``.ls-guard-empty`` displayed, in
++#: the element's three copies — plain (0,3,2, the one with ``position:static``), id-boosted
++#: (1,3,2), and in the layer — so these shapes stand where the body-child shapes do: every
++#: descendant (0,0,1); a body class keeping one (0,2,1); five classes that out-rank the plain copy
++#: (0,5,1) but not the id-boosted one; two ids (2,3,1), which only the layer beats; and every
++#: descendant moved 300 inches up, absolutely or fixed, and its body-class version (0,2,1).
++DESCENDANTS = {
++    "descendants": "body *{display:none!important}",
++    "body-class-descendants": "body.sf-hostile :not(.sf-hostile-keep){display:none!important}",
++    "classes-out-rank-the-child-force": (
++        ":root:not(.sf-a):not(.sf-b) body.sf-hostile :not(.sf-hostile-keep){display:none!important}"
++    ),
++    "descendants-out-rank-the-guard": (
++        ":root:not(#sf-a):not(#sf-b) body.sf-hostile :not(.sf-hostile-keep){display:none!important}"
++    ),
++    "descendants-absolute-off-the-sheet": (
++        "body *{position:absolute!important;top:-300in!important}"
++    ),
++    "descendants-fixed-off-the-sheet": "body *{position:fixed!important;top:-300in!important}",
++    "body-class-descendants-absolute": (
++        "body.sf-hostile :not(.sf-hostile-keep){position:absolute!important;top:-300in!important}"
++    ),
++}
++#: The shapes a browser without ``@layer`` must still hold (every shape but the two-id one).
++CLASS_ONLY_DESCENDANTS = [s for s in DESCENDANTS if s != "descendants-out-rank-the-guard"]
++#: Adds the rule as a page print stylesheet (adopted, after every page sheet) with the body class
++#: it keys on; returns whether it matches the guard and whether it matches each of its children
++#: (a bar, the notice, the sentence) — the shape is MEASURED to reach what it names.
++_ADD_DESCENDANT_RULE = """(rule) => {
++  const s = new CSSStyleSheet();
++  s.replaceSync('@media print{' + rule + '}');
++  document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
++  document.body.classList.add('sf-hostile');
++  const sel = rule.split('{')[0];
++  return [document.querySelector('.ls-print-guard').matches(sel),
++    ['.ls-guard-mark', '.ls-guard-notice', '.ls-guard-empty'].every(
++      (c) => document.querySelector('.ls-print-guard>' + c).matches(sel))];
++}"""
++#: The children's three FORCE copies (guard mode), each a patch anchor in the stylesheet ONCE.
++CHILD_PLAIN = (
++    "\n  html:not(.sf-print-marks) body>.ls-print-guard>:not(.ls-guard-empty)"
++    "{display:block!important;position:static!important}"
++)
++CHILD_ID = (
++    "\n  html:not(.sf-print-marks):not(#ls-print-guard) body>.ls-print-guard>:not(.ls-guard-empty)"
++    "{display:block!important}"
++)
++CHILD_LAYER = (
++    "\n    html:not(.sf-print-marks) body>.ls-print-guard>:not(.ls-guard-empty)"
++    "{display:block!important}"
++)
++#: The nothing-to-print sheet's force (lifted): the guard's position and its children's.
++_EMPTY_PAGE = "html.sf-print-marks body.ls-app:not(.ls-paged):not(:has(.ls-print-zone))"
++LIFTED_POSITION = (
++    f"\n  {_EMPTY_PAGE}>.ls-print-guard{{"
++    "\n    display:block!important;visibility:visible!important;position:static!important}"
++)
++LIFTED_CHILDREN = (
++    f"\n  {_EMPTY_PAGE}>.ls-print-guard>:not(.ls-guard-notice){{"
++    "\n    display:block!important;position:static!important}"
++)
++
++
++def test_the_child_force_anchors_are_each_in_the_stylesheet_once() -> None:
++    """The twins below rewrite the served stylesheet by these anchors (as the force anchors')."""
++    css = (ROOT / "src" / "schedule_forensics" / "web" / "static" / CSS).read_text("utf-8")
++    anchors = (CHILD_PLAIN, CHILD_ID, CHILD_LAYER, LIFTED_POSITION, LIFTED_CHILDREN)
++    assert [css.count(a) for a in anchors] == [1, 1, 1, 1, 1]
++
++
++def _descendant_faults(
++    browser: Any, name: str, shape: str, patch: ps.Patch = (), *, lifted: bool = False
++) -> list[str]:
++    """The guard's one sheet read after the descendant rule ``shape`` was added: on a non-Chromium
++    page (the notice between the bars) or, ``lifted``, on a page with nothing to print in Chromium
++    (the "Nothing on this page prints…" sentence between them)."""
++    st, path, example = _page_case(name)
++    with ps.serving(st, patch) as base:
++        page = _opened(browser, base, path, example=example, init="" if lifted else NOT_CHROMIUM)
++        assert _lifted(page) is lifted, "the page is not in the mode the case names"
++        rule = DESCENDANTS[shape] if shape in DESCENDANTS else POSITIONING[shape]
++        guard, children = page.evaluate(_ADD_DESCENDANT_RULE, rule)
++        assert guard and (children or shape in POSITIONING), (shape, guard, children)
++        middle = NOTHING if lifted else NOTICE
++        faults = guard_faults(ps.printed(page, "Letter"), CUI_MARKING, middle)
++        page.context.close()
++    return faults
++
++
++@pytest.mark.parametrize("shape", list(DESCENDANTS))
++@pytest.mark.parametrize("name", ["deck", "one", "launch", "empty"])
++def test_a_descendant_print_rule_cannot_hide_or_move_the_guards_bars_and_notice(
++    browser: Any, name: str, shape: str
++) -> None:
++    """R-70's class, descendants (PRODUCT-1): in guard mode the sheet reads the marking, the
++    notice and the marking — the bars and the notice FORCED displayed and in the flow — and never
++    "Nothing on this page prints…", not even on a page with nothing to print (the guard's toggle:
++    that sentence belongs to the lifted sheet only). Red on P-FIX2's tree: one blank sheet."""
++    assert _descendant_faults(browser, name, shape) == []
++
++
++@pytest.mark.parametrize("shape", CLASS_ONLY_DESCENDANTS)
++@pytest.mark.parametrize("name", ["deck", "one", "launch"])
++def test_without_the_layer_the_guards_children_still_hold(
++    browser: Any, name: str, shape: str
++) -> None:
++    """A browser that does not parse ``@layer``: the plain and id-boosted child forces hold the bars
++    and the notice against every class-only descendant rule."""
++    assert _descendant_faults(browser, name, shape, NO_LAYER) == []
++
++
++#: The shapes the nothing-to-print sheet holds (its one copy stands at 0,5,2 / 0,6,2): every shape
++#: but the two-id one, and the body-child move (the lifted guard had no position force at all).
++LIFTED_SHAPES = [*CLASS_ONLY_DESCENDANTS, "absolute-off-the-sheet"]
++
++
++@pytest.mark.parametrize("shape", LIFTED_SHAPES)
++@pytest.mark.parametrize("name", ["launch", "empty", "compare-empty"])
++def test_a_descendant_print_rule_cannot_blank_the_nothing_to_print_sheet(
++    browser: Any, name: str, shape: str
++) -> None:
++    """W8 under R-70's class: in Chromium a page with nothing to print still prints the marking,
++    "Nothing on this page prints…" and the marking — ``.ls-guard-empty`` shown there, the notice
++    not. Red on P-FIX2's tree: one blank, unmarked sheet (the body-child move included)."""
++    assert _descendant_faults(browser, name, shape, lifted=True) == []
++
++
++@pytest.mark.parametrize(
++    ("shape", "patch"),
++    [
++        ("descendants-out-rank-the-guard", ((CSS, CHILD_LAYER, ""),)),
++        ("classes-out-rank-the-child-force", ((CSS, LAYER, ""), (CSS, CHILD_ID, ""))),
++        ("descendants-absolute-off-the-sheet", ((CSS, CHILD_PLAIN, ""),)),
++        (
++            "descendants-absolute-off-the-sheet",
++            ((CSS, CHILD_PLAIN, CHILD_PLAIN.replace(";position:static!important", "")),),
++        ),
++    ],
++    ids=[
++        "layered-child-force-removed/two-ids",
++        "no-layer-and-id-child-force-removed/classes",
++        "plain-child-force-removed/absolute",
++        "child-position-removed/absolute",
++    ],
++)
++def test_mutation_a_child_force_copy_removed_prints_a_blank_unmarked_sheet_by_name(
++    browser: Any, shape: str, patch: ps.Patch
++) -> None:
++    """Each child force copy has teeth: without the layered one a two-id descendant rule out-ranks
++    the id-boosted copy; without the layer AND the id-boosted copy a five-class one out-ranks the
++    plain copy; without the plain copy, or only its ``position:static``, every descendant moves
++    off the sheet — the guard's sheet prints BLANK and UNMARKED, named."""
++    assert _descendant_faults(browser, "deck", shape, patch) == HIDDEN_GUARD
++
++
++def test_mutation_the_toggle_dropped_prints_the_nothing_sentence_on_a_guarded_deck(
++    browser: Any,
++) -> None:
++    """The children's force keeps the toggle: with ``:not(.ls-guard-empty)`` dropped from the plain
++    copy, a guarded DECK (a page with slides) prints "Nothing on this page prints…" under the
++    notice — named, by reading the whole sheet."""
++    st, path, _example = _page_case("deck")
++    patch = ((CSS, CHILD_PLAIN, CHILD_PLAIN.replace(":not(.ls-guard-empty)", "*")),)
++    with ps.serving(st, patch) as base:
++        page = _opened(browser, base, path, example=False, init=NOT_CHROMIUM)
++        pdf = ps.printed(page, "Letter")
++        page.context.close()
++    assert guard_faults(pdf, CUI_MARKING, NOTICE + NOTHING) == []
++
++
++@pytest.mark.parametrize(
++    ("shape", "patch"),
++    [
++        (
++            "descendants",
++            (
++                (
++                    CSS,
++                    LIFTED_CHILDREN,
++                    f"\n  {_EMPTY_PAGE}>.ls-print-guard .ls-guard-empty{{display:block}}",
++                ),
++            ),
++        ),
++        (
++            "descendants-absolute-off-the-sheet",
++            (
++                (
++                    CSS,
++                    LIFTED_POSITION,
++                    LIFTED_POSITION.replace(";position:static!important", ""),
++                ),
++            ),
++        ),
++    ],
++    ids=["children-force-reverted/descendants", "guard-position-removed/absolute"],
++)
++def test_mutation_the_nothing_to_print_force_removed_blanks_its_sheet_by_name(
++    browser: Any, shape: str, patch: ps.Patch
++) -> None:
++    """The lifted force has teeth: with the children's force put back as it was (``.ls-guard-empty``
++    shown without ``!important``, the bars not forced), or without the guard's own
++    ``position:static``, the nothing-to-print sheet prints BLANK and UNMARKED, named."""
++    assert _descendant_faults(browser, "empty", shape, patch, lifted=True) == HIDDEN_GUARD
++
++
++# ── W7: scripting off — no script, no class: the guard's sheet ──────────────────────────────
++
++
++@pytest.mark.parametrize("name", ["deck", "launch"])
++def test_with_scripting_off_the_print_is_the_guards_one_marked_sheet(
++    browser: Any, name: str
++) -> None:
++    """W7: scripting off, ``printguard.js`` never runs, so the guard stays: the studio holding a
++    deck and the launch page each print the guard's one sheet."""
++    st, path, _example = _page_case(name)
++    with ps.serving(st) as base:
++        page = ps.open_page(browser, base + path, scripts=False)
++        page.emulate_media(media="print")
++        pdf = page.pdf(width="11in", height="8.5in", print_background=False)
++        page.context.close()
++    assert guard_faults(bytes(pdf), CUI_MARKING, NOTICE) == []
++
++
++@pytest.mark.parametrize("name", ["deck", "launch"])
++def test_with_scripting_off_an_unclassified_session_prints_the_unclassified_marking(
++    browser: Any, name: str
++) -> None:
++    """W7 (P-FIX1, R-173; the safe direction): scripting off, the guard's bars are the server's —
++    an UNCLASSIFIED session prints Unclassified twice, never CUI. Red by name on ``vFrameAlwaysCui``
++    (the frame renders ``print_guard(False)``) and ``vLaunchAlwaysCui`` (the launch page does)."""
++    st, path, _example = _page_case(name, unclassified=True)
++    with ps.serving(st) as base:
++        page = ps.open_page(browser, base + path, scripts=False)
++        page.emulate_media(media="print")
++        pdf = page.pdf(width="11in", height="8.5in", print_background=False)
++        page.context.close()
++    assert guard_faults(bytes(pdf), UNCLASSIFIED_MARKING, NOTICE) == []
++
++
++# ── W8: lifted, and nothing to print — the marking and the sentence ─────────────────────────
++
++
++@pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
++@pytest.mark.parametrize("name", ["launch", "empty", "compare-empty"])
++def test_a_page_with_nothing_to_print_prints_its_marking_and_says_so(
++    browser: Any, name: str, unclassified: bool
++) -> None:
++    """W8 (R-100 Q5): in Chromium (lifted) a page with no slide prints ONE sheet — the marking,
++    "Nothing on this page prints…", the marking. Red before lane P: one sheet, nothing on it."""
++    marking = UNCLASSIFIED_MARKING if unclassified else CUI_MARKING
++    st, path, _example = _page_case(name, unclassified)
++    with ps.serving(st) as base:
++        page = _opened(browser, base, path, example=False)
++        assert _lifted(page), "Chromium did not lift the guard"
++        faults = guard_faults(ps.printed(page, "Letter"), marking, NOTHING)
++        page.context.close()
++    assert faults == []
++
++
++# ── W9: the notice and the sentence legible as printed ──────────────────────────────────────
++
++
++def _line_inks(pdf: bytes) -> list[tuple[str, float]]:
++    """Every line of the one sheet with its ink's contrast as printed (its alpha over the last
++    fill under it, else the white sheet)."""
++    sheet = _Paper(pdf).sheets[0]
++    out = []
++    for y, (text, ink) in sorted(sheet.lines.items()):
++        grounds = [rgb for top, bottom, rgb in sheet.fills if top <= y <= bottom]
++        ground = grounds[-1] if grounds else (1.0, 1.0, 1.0)
++        out.append((text, round(_contrast(_composite(ink, sheet.alphas[y], ground), ground), 2)))
++    return out
++
++
++@pytest.mark.parametrize("view", ps.VIEWS)
++@pytest.mark.parametrize("case", ["guarded", "nothing"])
++def test_the_guards_words_and_bars_are_legible_with_background_graphics_off(
++    browser: Any, case: str, view: str
++) -> None:
++    """W9: every line of the guard's sheet — both bars and the notice (guarded) or the sentence
++    (nothing to print) — at least 4.5 : 1 as printed with background graphics off, in every view
++    (the print tokens are Bright in every view). Measured: 18.48 : 1 and 10.37 : 1."""
++    st, path, _example = _page_case("deck" if case == "guarded" else "empty")
++    init = NOT_CHROMIUM if case == "guarded" else ""
++    with ps.serving(st) as base:
++        page = _opened(browser, base, path, example=False, init=init, view=view)
++        inks = _line_inks(ps.printed(page, "Letter", background=False))
++        page.context.close()
++    assert len(inks) >= 3, inks
++    assert [(t, r) for t, r in inks if r < ps.AA] == []
++
++
++# ── W10, W11: the words are POLARIS's; the file is POLARIS's, served as it is ───────────────
++
++
++def test_lodestars_notice_is_polariss_word_for_word() -> None:
++    """W10 (R-100 Q4): one notice for both programs, typed here as the oracle."""
++    from schedule_forensics.web import lodestar_shell
++    from schedule_forensics.web.chrome import _PRINT_GUARD_NOTICE
++
++    assert lodestar_shell.PRINT_GUARD_NOTICE == _PRINT_GUARD_NOTICE == NOTICE
++    assert lodestar_shell.PRINT_NOTHING == NOTHING
++
++
++def test_printguard_is_served_byte_for_byte_the_packages_file() -> None:
++    """W11 (R-100 Q3): ``/static/printguard.js`` answers 200 with the package's file, unchanged
++    (the archive's member is held to the file by ``test_lodestar_pyz.py``). Red before lane P:
++    404 — no LODESTAR page could load it."""
++    with ps.serving(LodestarState()) as base:
++        port = int(base.rsplit(":", 1)[1])
++        reply = request(port, "GET", "/static/printguard.js")
++    assert reply.status == 200
++    served, packaged = (
++        hashlib.sha256(b).hexdigest() for b in (reply.body, PRINTGUARD.read_bytes())
++    )
++    assert served == packaged
++    assert reply.headers["content-type"].startswith("text/javascript")
++
++
++# ── W12 (N4): the selection is gone before the print is laid out ────────────────────────────
++
++#: Read in ONE evaluate: the selection's length, ``beforeprint`` dispatched, the length again —
++#: the print is laid out after the event's listeners, so "inside" is what the print sees.
++_SELECTION_AT_PRINT = """() => {
++  const before = String(getSelection()).length;
++  dispatchEvent(new Event('beforeprint'));
++  const inside = String(getSelection()).length, ranges = getSelection().rangeCount;
++  dispatchEvent(new Event('afterprint'));
++  return [before, inside, ranges];
++}"""
++_TITLE_AT_PRINT = """() => {
++  const n = document.getElementById('lsTitle');
++  n.focus(); n.select();
++  const before = [n.selectionStart, n.selectionEnd];
++  dispatchEvent(new Event('beforeprint'));
++  const inside = [n.selectionStart, n.selectionEnd];
++  dispatchEvent(new Event('afterprint'));
++  return [before, inside];
++}"""
++
++
++def _selection_at_print(browser: Any, name: str, patch: ps.Patch = ()) -> dict[str, Any]:
++    st, path, example = _page_case(name)
++    with ps.serving(st, patch) as base:
++        page = _opened(browser, base, path, example=example)
++        page.keyboard.press("Control+A")
++        got: dict[str, Any] = {"ctrl_a": page.evaluate(_SELECTION_AT_PRINT)}
++        if page.query_selector("#lsTitle"):
++            page.fill("#lsTitle", "a typed slide title")
++            got["title"] = page.evaluate(_TITLE_AT_PRINT)
++        page.context.close()
++    return got
++
++
++@pytest.mark.parametrize("name", ["one", "deck", "launch", "pair"])
++def test_a_selection_is_cleared_before_the_print_is_laid_out(browser: Any, name: str) -> None:
++    """W12 (N4, R-168): after a real Ctrl+A the selection is EMPTY inside ``beforeprint`` (so the
++    dialog does not offer "Selection only"); in the slide-title box the selection collapses too.
++    Red before lane P on all four pages: the selection kept whole (4297, 4408, 2197, 11392)."""
++    got = _selection_at_print(browser, name)
++    before, inside, ranges = got["ctrl_a"]
++    assert before > 0, "Ctrl+A selected nothing: the check is not measured"
++    assert (inside, ranges) == (0, 0), got
++    if "title" in got:
++        (start, end), (in_start, in_end) = got["title"]
++        assert end > start, "the title box's text was not selected: not measured"
++        assert in_start == in_end, got
++
++
++# ── the mutation twins ──────────────────────────────────────────────────────────────────────
++
++
++def test_mutation_a_guard_file_that_keeps_the_selection_is_named(browser: Any) -> None:
++    """``mSel``: ``printguard.js`` without its ``removeAllRanges()`` — W12 reads the selection
++    whole inside ``beforeprint``."""
++    patch = (("printguard.js", "if (selection) selection.removeAllRanges();", ";"),)
++    got = _selection_at_print(browser, "one", patch)
++    before, inside, _ranges = got["ctrl_a"]
++    assert before > 0 and inside == before, got
++
++
++@pytest.mark.parametrize(
++    ("shape", "patch"),
++    [
++        ("two-ids", ((CSS, LAYER, LAYER.replace("{display:none!important}", "{}")),)),
++        ("classes", ((CSS, LAYER, ""), (CSS, HIDE_ID, ""))),
++    ],
++    ids=["layered-hide-removed/two-ids", "no-layer-and-id-copy-removed/classes"],
++)
++def test_mutation_a_hide_copy_removed_prints_the_deck_by_name(
++    browser: Any, shape: str, patch: ps.Patch
++) -> None:
++    """The hide copies have teeth (ADR-0566's twins): without the layered one a two-id force-show
++    out-ranks the id-boosted copy, and without the layer AND the id-boosted copy a class-only one
++    out-ranks the plain copy — the deck prints beside the guard's sheet, named."""
++    faults = _forced_guard_faults(browser, shape, patch)
++    assert faults and faults[0].startswith("prints ") and faults[0] != "prints 1 sheets, not one"
++
++
++# ── TEETH-2 (P-V2, P-FIX4): the guard is PRINT-ONLY — on the screen the app stays usable ─────
++
++#: Read on the SCREEN (no print emulation), in ONE evaluate: the guard's computed display and box,
++#: and whether the first control of the app is shown AND is what a click at its centre would reach
++#: (``elementFromPoint`` — a behaviour read, not a click that waits 30 seconds to time out).
++_SCREEN_READ = """() => {
++  const guard = document.querySelector('.ls-print-guard');
++  const root = document.querySelector('.ls-root');
++  const control = root && root.querySelector('button, a[href]');
++  let reached = false, box = null;
++  if (control) {
++    control.scrollIntoView({block: 'center'});
++    const r = control.getBoundingClientRect();
++    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
++    reached = !!hit && (hit === control || control.contains(hit));
++    box = [r.width, r.height];
++  }
++  const g = guard ? guard.getBoundingClientRect() : null;
++  return {
++    guardDisplay: guard ? getComputedStyle(guard).display : 'missing',
++    guardBox: g ? [g.width, g.height] : null,
++    rootDisplay: root ? getComputedStyle(root).display : 'missing',
++    rootVisibility: root ? getComputedStyle(root).visibility : 'missing',
++    control: !!control, controlBox: box, reached: reached,
++  };
++}"""
++
++
++def screen_faults(page: Any) -> list[str]:
++    """What is wrong on the SCREEN: the guard shown, or the app hidden / unreachable."""
++    got = page.evaluate(_SCREEN_READ)
++    faults = []
++    if got["guardDisplay"] != "none" or got["guardBox"] != [0, 0]:
++        faults.append(f"the guard is shown on the screen: {got['guardDisplay']} {got['guardBox']}")
++    if got["rootDisplay"] == "none" or got["rootVisibility"] != "visible":
++        faults.append(
++            f"the app is hidden on the screen: {got['rootDisplay']} {got['rootVisibility']}"
++        )
++    if not got["control"] or not got["controlBox"] or not all(got["controlBox"]):
++        faults.append(f"the app's first control has no box on the screen: {got['controlBox']}")
++    elif not got["reached"]:
++        faults.append("a click on the app's first control does not reach it on the screen")
++    return faults
++
++
++def _screen_case(
++    browser: Any, name: str, *, init: str = "", scripts: bool = True, patch: ps.Patch = ()
++) -> list[str]:
++    st, path, _example = _page_case(name)
++    with ps.serving(st, patch) as base:
++        page = ps.open_page(browser, base + path, init=init, scripts=scripts)
++        faults = screen_faults(page)
++        page.context.close()
++    return faults
++
++
++#: the guard block's print gate, and the guard's own screen rule, as the stylesheet holds them
++GUARD_GATE = (
++    ".ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}\n@media print{\n"
++    "  .ls-print-guard .ls-mark-bar{"
++)
++GUARD_HIDDEN_ON_SCREEN = (
++    ".ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}\n@media print{"
++)
++
++
++@pytest.mark.parametrize("name", ["deck", "launch"])
++@pytest.mark.parametrize(
++    ("init", "scripts"),
++    [("", True), (NOT_CHROMIUM, True), ("", False)],
++    ids=["chromium", "not-chromium", "scripting-off"],
++)
++def test_on_the_screen_the_guard_is_never_shown_and_the_app_stays_usable(
++    browser: Any, name: str, init: str, scripts: bool
++) -> None:
++    """TEETH-2: the guard is print-only. On the screen — in Chromium, in a browser with no Chromium
++    brand, and with scripting off — the guard is ``display:none`` (a 0 x 0 box) and the app is
++    shown, with its first control reached by a click at its centre."""
++    assert _screen_case(browser, name, init=init, scripts=scripts) == []
++
++
++@pytest.mark.parametrize("name", ["deck", "launch"])
++def test_mutation_the_guards_print_gate_open_hides_the_app_on_the_screen_by_name(
++    browser: Any, name: str
++) -> None:
++    """``g9b``: the guard block's ``@media print`` served as ``@media all`` — in a browser with no
++    Chromium brand (and with scripting off) the hide rule applies on the screen: the app is hidden,
++    NAMED (a fault read, not a click timing out)."""
++    patch = ((CSS, GUARD_GATE, GUARD_GATE.replace("@media print{", "@media all{")),)
++    for init, scripts in ((NOT_CHROMIUM, True), ("", False)):
++        faults = _screen_case(browser, name, init=init, scripts=scripts, patch=patch)
++        assert any(f.startswith("the app is hidden on the screen") for f in faults), faults
++
++
++@pytest.mark.parametrize("name", ["deck", "launch"])
++def test_mutation_the_guard_not_hidden_on_the_screen_is_named(browser: Any, name: str) -> None:
++    """``g1``: the guard's own ``display:none`` dropped — in Chromium the guard (its bars and its
++    words) shows on the screen, NAMED (before, only a lifted deck's extra sheet saw it)."""
++    patch = (
++        (
++            CSS,
++            GUARD_HIDDEN_ON_SCREEN,
++            GUARD_HIDDEN_ON_SCREEN.replace(
++                ".ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}", ".x{}"
++            ),
++        ),
++    )
++    faults = _screen_case(browser, name, patch=patch)
++    assert any(f.startswith("the guard is shown on the screen") for f in faults), faults
+diff --git a/tests/lodestar/test_lodestar_print_sheets_browser.py b/tests/lodestar/test_lodestar_print_sheets_browser.py
+new file mode 100644
+index 00000000..90102771
+--- /dev/null
++++ b/tests/lodestar/test_lodestar_print_sheets_browser.py
+@@ -0,0 +1,483 @@
++"""Every sheet a LODESTAR deck prints carries the session's marking — on any paper, at any scale
++(LODESTAR 2.5, lane P, P1: E-04-F1 and E-02-F1; LEAD-RULINGS R-79, R-89, R-100 Q2, R-169).
++
++Before lane P a deck of K slides (K >= 2) printed each slide on a sheet 7.3 in high whatever the
++paper — one landscape sheet on Letter and on A4 at 100 %, and on anything shorter or larger in
++scale the slide ran over two sheets: A5, Executive, B5, Statement, Letter at 120 / 130 % and A4 at
++110 % printed 7 sheets for 3 slides, two of them with NO marking strip; Letter at 106 / 110 % and
++A4 at 103 % printed 6, each with ONE strip; A6 at 200 % printed 14 (E-04-F1, confirmed by two
++verifiers; measured again here, red on the tree before the change). Now a deck's sheet is the
++page area's height after the paper, the margins and the scale (``100vh`` in print), so ONE slide
++is ONE sheet. What is held, on the PRINTED PDF read by the repo's std-lib reader (``_Paper``; CI
++has no poppler):
++
++* **W1** — a deck of three slides (the 130-row list) and a SCHEDULE's deck of two (the committed
++  twin ``00_REFERENCE_INTAKE/mpp/Large_Test_File.mpp`` through the page's own upload door and
++  fields form; Java-gated like ``test_lodestar_server.py``'s ``_needs_java``: a skip of it on CI
++  is a finding, R-85's rule) print EXACTLY K sheets on every paper and scale of :data:`CASES`, and
++  every sheet carries two strips that READ the marking and ONE source line — the page's own line
++  (``LSStudio.state().source``), not a prefix.
++* **W2** — the same on an UNCLASSIFIED session, on a Compare deck of three, and in the four views.
++* **W3** — ONE slide (the fixed print zone, untouched by lane P) prints one marked sheet on every
++  case of W1 (a regression guard: green before the change and after).
++* **W4** — on Letter and A4 at 100 % (where the old 7.3 in sheet fitted) the deck prints the same
++  words, in the same order, on the same K sheets as the old rule — served IN MEMORY as the oracle
++  (not the geometry: every line of a deck sheet moves by design, R-169 Q-d).
++* **W5** (E-02-F1) — each strip's ink is READ on the paper against its own ground AS PRINTED with
++  "Background graphics" OFF (``print_background=False``): at least 4.5 : 1, on a deck and on one
++  slide, CUI and Unclassified. Before this module no test read it: a deck strip that lost its
++  ``print-color-adjust`` passed every print test.
++
++A strip is read by JOINING the lines that lie inside its own colour band: at A6 150 / 200 % and
++A5 200 % a strip's text wraps onto two lines and is whole on the sheet (a one-line reader reads
++it as unmarked there; R-169 Q-e keeps A6 200 % in the matrix). The marking strings come from
++``htmlkit``; the strip colours (the design handoff's purple and green) are TYPED here.
++
++The print route is CI's: the headless shell (``chrome_kwargs()``), ``beforeprint`` dispatched
++under print media, ``page.pdf()`` at an explicit landscape size and scale. The real print dialog
++(Margins None / Minimum, "Selection only") cannot run on CI; lane P's verifiers run it headed.
++Each load-bearing check has a ``test_mutation_*`` twin: the served stylesheet rewritten IN MEMORY
++(the server's asset table, never the file on disk) and the same check red by name.
++"""
++
++from __future__ import annotations
++
++import contextlib
++import datetime as dt
++import re
++import shutil
++import socketserver
++import sys
++import threading
++from collections.abc import Iterator
++from pathlib import Path
++from typing import Any
++
++import pytest
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reports"))
++import test_onepager_deck_exports as dx
++
++from schedule_forensics.lodestar.server import LodestarServer, LodestarState
++from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
++from web.browser_chrome import chrome_kwargs
++from web.test_cui_marking_every_sheet_browser import _composite, _contrast, _norm, _Paper
++
++TODAY = dt.date(2026, 9, 30)
++VIEWS = ("dark", "bright", "contrast", "console")
++ROOT = Path(__file__).resolve().parents[2]
++#: The committed twin of the operator's reference schedule (non-CUI, ADR-0152).
++TWIN = ROOT / "00_REFERENCE_INTAKE" / "mpp" / "Large_Test_File.mpp"
++#: The twin's fields the page's form maps (read off its own lists): swimlane Text9 ("IPT/ SUB"),
++#: include Flag9 ("Handoff") — two slides.
++TWIN_LANE, TWIN_INCLUDE = "ext:188743749", "ext:188743760"
++
++#: Landscape papers, (width, height) in inches.
++PAPERS = {
++    "Letter": (11.0, 8.5),
++    "A4": (11.69, 8.27),
++    "A5": (8.27, 5.83),
++    "Executive": (10.5, 7.25),
++    "B5": (9.84, 6.93),
++    "Statement": (8.5, 5.5),
++    "A6": (5.83, 4.13),
++}
++#: E-04-F1's matrix: every paper and scale its verifiers printed (and A6 at 100 / 200 %).
++CASES = (
++    ("Letter", 1.0),
++    ("A4", 1.0),
++    ("A5", 1.0),
++    ("Executive", 1.0),
++    ("B5", 1.0),
++    ("Statement", 1.0),
++    ("Letter", 1.2),
++    ("Letter", 1.3),
++    ("A4", 1.1),
++    ("Letter", 1.06),
++    ("Letter", 1.1),
++    ("A4", 1.03),
++    ("A6", 1.0),
++    ("A6", 2.0),
++)
++#: The strips' grounds — TYPED (``lodestar_shell._MARKING_COLOURS``: #502b85 / #007a33).
++GROUND = {
++    CUI_MARKING: (0x50 / 255, 0x2B / 255, 0x85 / 255),
++    UNCLASSIFIED_MARKING: (0x00 / 255, 0x7A / 255, 0x33 / 255),
++}
++#: WCAG AA for the strip's text (9 pt bold is not "large").
++AA = 4.5
++CSS = "lodestar_studio.css"
++#: The deck sheet's rule before lane P — the oracle of W4 and the ``m7in`` twin.
++NEW_SHEET = ".ls-print-page{height:100vh;box-sizing:border-box;overflow:hidden;"
++OLD_SHEET = ".ls-print-page{height:7.3in;"
++
++
++# ── the server, the page, the print ─────────────────────────────────────────────────────────
++
++
++@pytest.fixture(scope="module")
++def browser() -> Iterator[Any]:
++    pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
++    from playwright.sync_api import sync_playwright
++
++    pw = sync_playwright().start()
++    b = pw.chromium.launch(**chrome_kwargs())
++    yield b
++    b.close()
++    pw.stop()
++
++
++Patch = tuple[tuple[str, str, str], ...]
++
++
++@contextlib.contextmanager
++def serving(state: LodestarState, patch: Patch = ()) -> Iterator[str]:
++    """A LODESTAR server holding ``state``; ``patch`` rewrites a served asset IN MEMORY
++    (``(name, old, new)``, each anchor asserted present) — a mutation of what the browser runs,
++    never of the file on disk."""
++    srv = LodestarServer(0, state, TODAY)
++    for name, old, new in patch:
++        data, ct = srv.assets[name]
++        assert old.encode() in data, f"the mutation's anchor moved in {name}: {old!r}"
++        srv.assets[name] = (data.replace(old.encode(), new.encode()), ct)
++    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
++    thread.start()
++    try:
++        yield f"http://127.0.0.1:{srv.server_port}"
++    finally:
++        socketserver.BaseServer.shutdown(srv)
++        srv.server_close()
++        thread.join(timeout=10)
++
++
++def open_page(
++    browser: Any,
++    url: str,
++    *,
++    view: str = "dark",
++    init: str = "",
++    scripts: bool = True,
++    example: bool = False,
++) -> Any:
++    """A fresh context and page on ``url`` in ``view`` (the tour marked seen); ``init`` runs
++    before any of the page's scripts; ``example`` loads the page's own example by its button."""
++    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, java_script_enabled=scripts)
++    seed = (
++        f"try {{ localStorage.setItem('lodestar-view', '{view}');"
++        " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
++    )
++    ctx.add_init_script(init + "\n" + seed)
++    page = ctx.new_page()
++    page.goto(url)
++    if example:
++        page.click("main [data-ls-example]")
++        page.wait_for_function("() => window.LSStudio && LSStudio.state().layout !== null")
++    elif scripts and "/launch" not in url:
++        page.wait_for_function("() => !!window.LSStudio")
++    return page
++
++
++def load_twin(page: Any) -> None:
++    """The committed twin through the REAL upload door (``#lsFile``), then the page's own fields
++    form: swimlane Text9, include Flag9 — a schedule's deck of two slides."""
++    page.set_input_files("#lsFile", str(TWIN))
++    page.wait_for_function("() => !!document.getElementById('lsInclude')", timeout=180_000)
++    page.evaluate(
++        """([lane, flag]) => { document.getElementById('lsLane').value = lane;
++        document.getElementById('lsInclude').value = flag;
++        document.getElementById('lsFieldsForm').requestSubmit(); }""",
++        [TWIN_LANE, TWIN_INCLUDE],
++    )
++    page.wait_for_function(
++        "() => window.LSStudio && (LSStudio.state().pages || []).length === 2", timeout=60_000
++    )
++
++
++def printed(page: Any, paper: str, scale: float = 1.0, *, background: bool = False) -> bytes:
++    """The page printed as CI can print it: ``beforeprint`` under print media (the studio builds
++    its sheets on it), ``page.pdf()`` at the landscape ``paper`` and ``scale``, ``afterprint``."""
++    width, height = PAPERS[paper]
++    page.emulate_media(media="print")
++    page.evaluate("() => dispatchEvent(new Event('beforeprint'))")
++    pdf = page.pdf(
++        width=f"{width}in", height=f"{height}in", scale=scale, print_background=background
++    )
++    page.evaluate("() => dispatchEvent(new Event('afterprint'))")
++    page.emulate_media(media=None)
++    return bytes(pdf)
++
++
++# ── the reader ──────────────────────────────────────────────────────────────────────────────
++
++
++def _near(a: tuple[float, ...], b: tuple[float, ...], tol: float = 0.03) -> bool:
++    return all(abs(x - y) <= tol for x, y in zip(a, b, strict=True))
++
++
++def strips(sheet: Any, marking: str) -> list[tuple[float, float, str]]:
++    """Each band of the marking's ground on ``sheet``, top first, with the text of every line
++    whose baseline lies inside it JOINED (a strip wrapped onto two lines reads whole)."""
++    bands = sorted(
++        {(round(a, 1), round(b, 1)) for a, b, rgb in sheet.fills if _near(rgb, GROUND[marking])}
++    )
++    lines = sorted(sheet.lines.items())
++    return [
++        (a, b, "".join(text for y, (text, _ink) in lines if a - 0.5 <= y <= b + 0.5))
++        for a, b in bands
++    ]
++
++
++def sheet_text(sheet: Any) -> str:
++    """Every line of ``sheet``, top to bottom, joined and normalised (``_norm``)."""
++    return _norm("".join(text for _y, (text, _ink) in sorted(sheet.lines.items())))
++
++
++def sheet_faults(pdf: bytes, marking: str, source: str, k: int) -> list[str]:
++    """What is wrong with a deck's print of K slides: the sheet count, and on every sheet two
++    strips that read ``marking`` (joined) and ONE ``source`` line — each fault by name."""
++    sheets = _Paper(pdf).sheets
++    faults = [] if len(sheets) == k else [f"prints {len(sheets)} sheets, not {k}"]
++    for n, sheet in enumerate(sheets, 1):
++        read = strips(sheet, marking)
++        whole = [text for _a, _b, text in read if _norm(text) == _norm(marking)]
++        if len(whole) != 2:
++            faults.append(f"sheet {n}: {len(whole)} strips read the marking, not 2")
++        found = sheet_text(sheet).count(_norm(source))
++        if found != 1:
++            faults.append(f"sheet {n}: {found} source lines, not 1")
++    return faults
++
++
++def strip_inks(pdf: bytes, marking: str) -> list[tuple[int, float]]:
++    """``(sheet, contrast)`` of every line inside a strip band: its ink as printed (its fill
++    alpha laid over the ground) against the LAST fill under its baseline — the ground the sheet
++    shows there, or white where nothing is filled."""
++    out: list[tuple[int, float]] = []
++    for n, sheet in enumerate(_Paper(pdf).sheets, 1):
++        for a, b, _text in strips(sheet, marking):
++            for y, (_line, ink) in sorted(sheet.lines.items()):
++                if not a - 0.5 <= y <= b + 0.5:
++                    continue
++                grounds = [rgb for top, bottom, rgb in sheet.fills if top <= y <= bottom]
++                ground = grounds[-1] if grounds else (1.0, 1.0, 1.0)
++                printed_ink = _composite(ink, sheet.alphas[y], ground)
++                out.append((n, round(_contrast(printed_ink, ground), 2)))
++    return out
++
++
++def ink_faults(pdf: bytes, marking: str, k: int) -> list[str]:
++    """Every sheet's two strips READ on the paper, their ink at least :data:`AA` on its own
++    ground as printed — each fault by name."""
++    faults = []
++    inks = strip_inks(pdf, marking)
++    for n in range(1, k + 1):
++        mine = [ratio for sheet, ratio in inks if sheet == n]
++        if not mine:
++            faults.append(f"sheet {n}: no strip line on the paper")
++        faults += [f"sheet {n}: strip ink {r} : 1" for r in mine if r < AA]
++    return faults
++
++
++def _state(page: Any) -> dict[str, Any]:
++    return dict(page.evaluate("() => LSStudio.state()"))
++
++
++def _deck_state(which: str, unclassified: bool = False) -> tuple[LodestarState, str, int]:
++    """A held session, the page that shows it and the K it must print (TYPED: the 130-row list
++    lays out on three slides, its pair too — E-12, ZF-09)."""
++    st, path = (dx._cap(), "/onepager") if which == "k3" else (dx._cap_pair(), "/onepager-compare")
++    st.unclassified = unclassified
++    return st, path, 3
++
++
++def _deck_faults(page: Any, marking: str, k: int, cases: tuple[tuple[str, float], ...]) -> list:
++    got = _state(page)
++    assert len(got.get("pages") or []) == k, ("the deck is not the one measured", got.get("pages"))
++    source = str(got["source"])
++    assert source, "the studio has no source line to print"
++    faults = []
++    for paper, scale in cases:
++        for fault in sheet_faults(printed(page, paper, scale), marking, source, k):
++            faults.append(f"{paper} {round(scale * 100)} %: {fault}")
++    return faults
++
++
++# ── W1: a deck prints K sheets, each marked twice and sourced once ─────────────────────────
++
++
++def test_a_deck_of_three_prints_three_marked_sheets_on_every_paper_and_scale(
++    browser: Any,
++) -> None:
++    """W1 (E-04-F1): the 130-row list's three slides print EXACTLY three sheets on every paper
++    and scale of :data:`CASES`, each with its two strips and its one source line. Red on the
++    tree before lane P: 7, 6, 8 and 14 sheets, half of them unmarked."""
++    st, path, k = _deck_state("k3")
++    with serving(st) as base:
++        page = open_page(browser, base + path)
++        page.wait_for_selector("#lsPager", state="attached")
++        assert _deck_faults(page, CUI_MARKING, k, CASES) == []
++        page.context.close()
++
++
++_needs_java = pytest.mark.skipif(shutil.which("java") is None, reason="no Java runtime here")
++
++
++@_needs_java
++def test_a_schedules_deck_prints_one_marked_sheet_a_slide_on_every_paper_and_scale(
++    browser: Any,
++) -> None:
++    """W1, a SCHEDULE (R-169 Q-f): the committed twin, read through the page's upload door and
++    mapped by its fields form to two slides, prints two marked sheets on every case. Red before
++    lane P (5 sheets [1, 0, 2, 0, 1] on A5; 4 sheets of one strip at Letter 106 %). Java-gated:
++    a skip on CI is a finding."""
++    with serving(LodestarState()) as base:
++        page = open_page(browser, base + "/onepager")
++        load_twin(page)
++        assert _deck_faults(page, CUI_MARKING, 2, CASES) == []
++        page.context.close()
++
++
++# ── W2: the same, Unclassified, on Compare, in the four views ──────────────────────────────
++
++
++@pytest.mark.parametrize("which", ["k3", "pair"])
++def test_an_unclassified_deck_and_a_compare_deck_print_k_marked_sheets(
++    browser: Any, which: str
++) -> None:
++    """W2: an UNCLASSIFIED session's deck (its strips read "Unclassified") and a Compare deck of
++    three (its line starts "Prior:" — the page's own line is what is counted) print K sheets on
++    every case."""
++    unclassified = which == "k3"
++    st, path, k = _deck_state(which, unclassified=unclassified)
++    marking = UNCLASSIFIED_MARKING if unclassified else CUI_MARKING
++    with serving(st) as base:
++        page = open_page(browser, base + path)
++        page.wait_for_selector("#lsPager", state="attached")
++        assert _deck_faults(page, marking, k, CASES) == []
++        page.context.close()
++
++
++@pytest.mark.parametrize("view", VIEWS)
++def test_the_deck_prints_k_marked_sheets_in_every_view(browser: Any, view: str) -> None:
++    """W2: the view on screen does not move the paper — every view prints the deck of three on
++    three marked sheets on the papers that broke it (A5, Letter 106 %, A6 200 %)."""
++    st, path, k = _deck_state("k3")
++    cases = (("A5", 1.0), ("Letter", 1.06), ("A6", 2.0))
++    with serving(st) as base:
++        page = open_page(browser, base + path, view=view)
++        page.wait_for_selector("#lsPager", state="attached")
++        assert _deck_faults(page, CUI_MARKING, k, cases) == []
++        page.context.close()
++
++
++# ── W3: one slide (the fixed zone) is still one marked sheet everywhere ─────────────────────
++
++
++def test_one_slide_prints_one_marked_sheet_on_every_paper_and_scale(browser: Any) -> None:
++    """W3: ONE slide prints in the fixed print zone (lane P does not touch it): one sheet, two
++    strips, one source line, on every case of W1 — green before lane P and after."""
++    with serving(LodestarState()) as base:
++        page = open_page(browser, base + "/onepager", example=True)
++        source = str(_state(page)["source"])
++        assert not _state(page).get("pages") and source
++        faults = []
++        for paper, scale in CASES:
++            for fault in sheet_faults(printed(page, paper, scale), CUI_MARKING, source, 1):
++                faults.append(f"{paper} {round(scale * 100)} %: {fault}")
++        assert faults == []
++        page.context.close()
++
++
++# ── W4: where the old sheet fitted, the same words in the same order ───────────────────────
++
++
++def _words(pdf: bytes) -> list[list[str]]:
++    return [
++        [w for _y, (text, _ink) in sorted(sheet.lines.items()) for w in text.split()]
++        for sheet in _Paper(pdf).sheets
++    ]
++
++
++@pytest.mark.parametrize("paper", ["Letter", "A4"])
++def test_where_the_old_sheet_fitted_the_deck_prints_the_same_words_in_the_same_order(
++    browser: Any, paper: str
++) -> None:
++    """W4 (R-169 Q-d): at 100 % on Letter and A4 — where the 7.3 in sheet fitted — the deck
++    prints the same words, in the same order, on the same three sheets as the OLD rule, served
++    in memory as the oracle. Not the geometry: every line of a deck sheet moves by design."""
++    st, path, _k = _deck_state("k3")
++    got: dict[str, list[list[str]]] = {}
++    for rule, patch in (("new", ()), ("old", ((CSS, NEW_SHEET, OLD_SHEET),))):
++        with serving(st, patch) as base:
++            page = open_page(browser, base + path)
++            page.wait_for_selector("#lsPager", state="attached")
++            got[rule] = _words(printed(page, paper))
++            page.context.close()
++    assert len(got["old"]) == 3, "the oracle is not the three sheets the old rule printed"
++    assert got["new"] == got["old"]
++
++
++# ── W5 (E-02-F1): each strip READ on the paper, its ink legible as printed ──────────────────
++
++
++@pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
++@pytest.mark.parametrize("slides", ["deck", "one"])
++def test_every_strip_is_legible_on_the_paper_with_background_graphics_off(
++    browser: Any, slides: str, unclassified: bool
++) -> None:
++    """W5 (E-02-F1): with "Background graphics" off every strip of a deck (three sheets) and of
++    one slide still prints its ground and its marking, the ink at least 4.5 : 1 on it as
++    printed. Measured: 10.37 : 1 (CUI), 5.48 : 1 (Unclassified)."""
++    marking = UNCLASSIFIED_MARKING if unclassified else CUI_MARKING
++    if slides == "deck":
++        st, path, k = _deck_state("k3", unclassified=unclassified)
++    else:
++        st, path, k = LodestarState(unclassified=unclassified), "/onepager", 1
++    with serving(st) as base:
++        page = open_page(browser, base + path, example=slides == "one")
++        assert ink_faults(printed(page, "Letter"), marking, k) == []
++        page.context.close()
++
++
++# ── the mutation twins: the served stylesheet rewritten in memory, the same check red ───────
++
++
++def test_mutation_the_old_7_3_in_sheet_prints_unmarked_sheets_by_name(browser: Any) -> None:
++    """``m7in``: the deck's sheet put back at 7.3 in — A5 prints seven sheets, the second,
++    fourth and sixth without a strip, named by W1's reader."""
++    st, path, k = _deck_state("k3")
++    with serving(st, ((CSS, NEW_SHEET, OLD_SHEET),)) as base:
++        page = open_page(browser, base + path)
++        page.wait_for_selector("#lsPager", state="attached")
++        faults = _deck_faults(page, CUI_MARKING, k, (("A5", 1.0),))
++        page.context.close()
++    assert faults[0] == "A5 100 %: prints 7 sheets, not 3", faults
++    assert "A5 100 %: sheet 2: 0 strips read the marking, not 2" in faults, faults
++
++
++#: The two print rules that keep a strip's ground on the paper with background graphics off:
++#: the deck's sheets' (``mInk``) and the one-slide zone's (``mInkZone``).
++_INK_RULES = {
++    "deck": ".ls-print-page .ls-print-mark{display:block;"
++    "-webkit-print-color-adjust:exact;print-color-adjust:exact}",
++    "one": ".ls-print-zone .ls-print-mark{display:block;"
++    "-webkit-print-color-adjust:exact;print-color-adjust:exact}",
++}
++
++
++@pytest.mark.parametrize("slides", ["deck", "one"])
++def test_mutation_a_strip_without_its_print_colour_rule_is_named(browser: Any, slides: str) -> None:
++    """``mInk`` / ``mInkZone``: a strip without ``print-color-adjust`` loses its ground with
++    background graphics off — its white text is then unreadable on the white sheet, named by
++    W5's reader on every sheet."""
++    rule = _INK_RULES[slides]
++    patch = ((CSS, rule, re.sub(r"-webkit-print.*\}", "}", rule)),)
++    if slides == "deck":
++        st, path, k = _deck_state("k3")
++    else:
++        st, path, k = LodestarState(), "/onepager", 1
++    with serving(st, patch) as base:
++        page = open_page(browser, base + path, example=slides == "one")
++        faults = ink_faults(printed(page, "Letter"), CUI_MARKING, k)
++        page.context.close()
++    assert [f.split(":")[0] for f in faults] == [f"sheet {n}" for n in range(1, k + 1)], faults
+diff --git a/tests/lodestar/test_lodestar_progress_page.py b/tests/lodestar/test_lodestar_progress_page.py
+index be8c7cdf..b82b2c97 100644
+--- a/tests/lodestar/test_lodestar_progress_page.py
++++ b/tests/lodestar/test_lodestar_progress_page.py
+@@ -1657,9 +1657,9 @@ def test_a_source_line_longer_than_one_line_of_type_is_whole_on_every_sheet(
+     half of type high), and where it does not, in one; nothing of it is clipped (its text is no
+     wider and no taller than the box that shows it); the box lies inside the sheet, under the
+     slide and over the second strip; and every character shows ink where it stands. The real
+-    ``page.pdf()`` holds one page a slide on Letter, on A4 and on Legal — and on the narrow
+-    sheet for ONE slide (a deck's sheet is 7.3 in high whatever the paper — stage Pb's — so on a
+-    sheet that short it runs over pages: there only the layout is held).
++    ``page.pdf()`` holds one page a slide on Letter, on A4, on Legal and on the narrow sheet,
++    for ONE slide and for a deck alike (a deck's sheet is the page area's height after the
++    paper, the margins and the scale — lane P, E-04-F1 — so a deck prints K sheets on A6 too).
+ 
+     The paper is a STAND-IN here — print media in a viewport of the paper's printable box,
+     worked by hand from the stylesheet's ``@page`` rule (which is asserted): CI's workflow
+@@ -1693,8 +1693,11 @@ def test_a_source_line_longer_than_one_line_of_type_is_whole_on_every_sheet(
+                 assert (whole["rows"] >= 2, tall) == (needs, needs), (paper, n, whole)
+             page.evaluate(_AFTER_PRINT)
+             assert page.evaluate(_LINES_LEFT) == 0
+-            if k == 1 or paper != "A6":
+-                assert _pdf_pages(page, paper) == k, paper
++            # TIGHTENED BY NAME (lane P, R-169; E-04-F1): a deck too prints one sheet a slide on
++            # every paper, A6 included. Was:
++            #     if k == 1 or paper != "A6":
++            #         assert _pdf_pages(page, paper) == k, paper
++            assert _pdf_pages(page, paper) == k, paper
+ 
+ 
+ #: The print rule's ink AND its wrapping, and the sheets' grid rows (the slide box's and a deck
+@@ -1729,7 +1732,8 @@ CUTS = {
+     # kept on one line and NOT clipped: the box itself runs off the sheet's edge
+     "one-line": (PRINT_WRAP, PRINT_INK + ";white-space:nowrap", "A4", f"not {sb._PLACED}"),
+     # whole, under its slide and over its strip — and both pushed past the sheet's foot by a
+-    # slide that takes 7.3 in of a sheet 7.7 in (the slide box) or 7.3 in (a deck's sheet) high
++    # slide that takes 7.3 in of a sheet 7.7 in high (the slide box and, since lane P, a deck's
++    # sheet: both are the page area on Letter at the .4in margins)
+     "under-the-foot": (
+         SHEET_ROWS,
+         "grid-template-rows:auto 7.3in auto",
+diff --git a/tests/lodestar/test_lodestar_pyz.py b/tests/lodestar/test_lodestar_pyz.py
+index f69ddeef..bb1de4ef 100644
+--- a/tests/lodestar/test_lodestar_pyz.py
++++ b/tests/lodestar/test_lodestar_pyz.py
+@@ -507,7 +507,10 @@ def test_members_are_exactly_the_allowlist_and_each_is_its_source_verbatim(
+ #: derivation (58, 2026-12-04: ``web/lodestar_schedule``, which turns a schedule into the
+ #: One-Pager's document — std-lib and the report modules only), and LODESTAR 2.5's intake (59,
+ #: 2026-12-04: ``lodestar/intake``, which tells a dropped file's kind by its bytes and reads a
+-#: schedule through the bridge and the reader — std-lib and those two modules only).
++#: schedule through the bridge and the reader — std-lib and those two modules only), and
++#: LODESTAR 2.5's print guard (60, 2026-12-17, lane P: ``web/static/printguard.js`` — POLARIS's
++#: ADR-0566 file, served UNCHANGED, the ONE static file of POLARIS's that LODESTAR carries; so
++#: "none of Polaris²'s static files any more" above holds as of v2, and v2.5 has this one).
+ #: An INDEPENDENT oracle: the lockstep and the test above both judge
+ #: the archive against the builder's own list, so a module added to ``MODULES`` and rebuilt would
+ #: pass them both (SLA-7). Changing what LODESTAR ships means changing this list, on purpose.
+@@ -571,6 +574,7 @@ MEMBERS = (
+     "schedule_forensics/web/static/lodestar_studio.js",
+     "schedule_forensics/web/static/lodestar_tokens.css",
+     "schedule_forensics/web/static/lodestar_view.js",
++    "schedule_forensics/web/static/printguard.js",
+ )
+ #: The members git treats as BINARY (a NUL in the first 8000 bytes): the icon and the eleven
+ #: WOFF2 fonts (ADR-0543). Every other member — the font licence ``.txt`` included — is text, and
+@@ -587,7 +591,9 @@ def _member_list_problem(names: list[str]) -> str | None:
+     return f"archive members: extra {extra}, missing {missing}, a Word writer {docx}"
+ 
+ 
+-def test_the_archive_holds_exactly_59_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5(
++# RENAMED BY NAME (lane P, R-169; R-100 Q7): was
++# ``test_the_archive_holds_exactly_59_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5``
++def test_the_archive_holds_exactly_60_members_adr_0539_0541_0543_0544_0545_and_lodestar_2_5(
+     tool: ModuleType,
+ ) -> None:
+     # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
+@@ -595,10 +601,17 @@ def test_the_archive_holds_exactly_59_members_adr_0539_0541_0543_0544_0545_and_l
+     # ``schedule_slack`` and ``lodestar/mpp_bridge`` joined — three TEXT members, so
+     # ``BINARY_MEMBERS`` stands at twelve; 57 -> 58 (LODESTAR 2.5, 2026-12-04):
+     # ``web/lodestar_schedule`` joined — a TEXT member, ``BINARY_MEMBERS`` unchanged;
+-    # 58 -> 59 (LODESTAR 2.5, 2026-12-04): ``lodestar/intake`` joined — a TEXT member too
+-    assert len(MEMBERS) == 59
++    # 58 -> 59 (LODESTAR 2.5, 2026-12-04): ``lodestar/intake`` joined — a TEXT member too;
++    # 59 -> 60 (LODESTAR 2.5, lane P, R-100 Q3 / Q7): ``web/static/printguard.js`` joined — a
++    # TEXT member, ``BINARY_MEMBERS`` unchanged — POLARIS's print guard, served as it is. Was:
++    #     assert len(MEMBERS) == 59
++    assert len(MEMBERS) == 60
+     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
+-    assert all("/lodestar" in m or "/fonts/" in m for m in static), static  # LODESTAR's own
++    shared = [m for m in static if not ("/lodestar" in m or "/fonts/" in m)]
++    # MOVED BY NAME (lane P, R-169 Q-h, pin 8b): LODESTAR's own — but for exactly ONE file of
++    # POLARIS's, by name (ADR-0543 amended, R-100 Q3) — an exact list, not a looser predicate. Was:
++    #     assert all("/lodestar" in m or "/fonts/" in m for m in static), static  # LODESTAR's own
++    assert shared == ["schedule_forensics/web/static/printguard.js"], static
+     with zipfile.ZipFile(PYZ) as zf:
+         problem = _member_list_problem(zf.namelist())
+     assert problem is None, problem
+diff --git a/tests/lodestar/test_lodestar_server.py b/tests/lodestar/test_lodestar_server.py
+index 1d14cbab..c1f37651 100644
+--- a/tests/lodestar/test_lodestar_server.py
++++ b/tests/lodestar/test_lodestar_server.py
+@@ -460,7 +460,8 @@ def test_every_asset_the_pages_load_is_served_and_there_is_no_ai(
+     tags = _Tags(page).tags
+     srcs = [str(a["src"]) for t, a in tags if t == "script" and a.get("src")]
+     hrefs = [str(a["href"]) for t, a in tags if t == "link" and a.get("href")]
+-    # LODESTAR 2.0 loads its OWN files and none of Polaris²'s (ADR-0543): re-aimed from v1's
++    # LODESTAR 2.0 loads its OWN files and, of Polaris²'s, ONE: printguard.js (ADR-0543, lane P /
++    # R-100 Q3 — the text said "none of Polaris²'s" until R-173): re-aimed from v1's
+     # gantt.js / chartframe.js / theme.js, which the studio no longer needs
+     assert srcs == _STUDIO_SCRIPTS, srcs
+     assert sorted(hrefs) == sorted(_STUDIO_LINKS), hrefs
+@@ -472,9 +473,13 @@ def test_every_asset_the_pages_load_is_served_and_there_is_no_ai(
+     assert [(t, k) for t, a in tags for k in a if k.startswith("on")] == []
+ 
+ 
+-#: What a studio page loads, in order — the view switch in the head (pre-paint), the painter and
+-#: the controller at the end of the body — and its icon and two style sheets (typed here).
++#: What a studio page loads, in order — the print guard and the view switch in the head (the
++#: guard first, lane P), the painter and the controller at the end of the body — and its icon and
++#: two style sheets (typed here).
+ _STUDIO_SCRIPTS = [
++    # ADDED BY NAME, FIRST (lane P, R-169; R-100 Q3 / Q7): POLARIS's print guard — the list was
++    # ["/static/lodestar_view.js", "/static/lodestar_slide.js", "/static/lodestar_studio.js"]
++    "/static/printguard.js",
+     "/static/lodestar_view.js",
+     "/static/lodestar_slide.js",
+     "/static/lodestar_studio.js",
+@@ -1437,6 +1442,9 @@ _STATIC_PROBES = {
+     "/static/fonts/LICENSE-fonts.txt": 200,
+     "/favicon.ico": 200,
+     "/static/lodestar.ico": 200,
++    # POLARIS's print guard — the ONE file of Polaris²'s LODESTAR serves (lane P, R-100 Q3; a new
++    # probe, W11 — not a moved pin)
++    "/static/printguard.js": 200,
+     # none of Polaris²'s, though they sit in the same directory (v1 served these four)
+     "/static/onepager.js": 404,
+     "/static/launch.js": 404,

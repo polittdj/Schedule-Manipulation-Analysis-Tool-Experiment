@@ -1,8 +1,8 @@
 /* LODESTAR — the A1 "Command Deck" design tokens (ADR-0543), copied VERBATIM from the design
    handoff's tokens/ (colors, themes, typography, spacing, radii, elevation, motion) — the ONE
    place a colour value is written; every other LODESTAR rule reads these names. Four views on
-   <html data-theme>: dark (default) · bright · contrast · console (opt-in; never in exports or
-   print). The handoff's fonts.css loaded Google Fonts — forbidden here (Law 1, the air-gap): the
+   <html data-theme>: bright (the default view since LODESTAR 2.6) · dark · contrast · console
+   (opt-in; never in exports or print). The handoff's fonts.css loaded Google Fonts — forbidden here (Law 1, the air-gap): the
    three faces are vendored woff2 under /static/fonts/ (SIL OFL 1.1, fonts/LICENSE-fonts.txt).
    Polaris² does not load this file; LODESTAR loads nothing of Polaris²'s styles. */
 
@@ -79,7 +79,7 @@
   --violet-400: #A98BFF;
   --violet-500: #8A66F0;
 
-  /* ================= SEMANTIC ALIASES — DARK (default) ================= */
+  /* ========= SEMANTIC ALIASES — DARK (the token base; the default VIEW is bright) ========= */
   /* Backgrounds & surfaces */
   --bg-void: var(--deck-950);
   --bg-app: var(--deck-900);
@@ -161,6 +161,59 @@
   --viz-4-contrast: var(--accent-contrast);
   --viz-5-contrast: var(--accent-contrast);
   --viz-6-contrast: var(--accent-contrast);
+
+  /* THE SWIMLANE COLOURS (LODESTAR 2.8, item 11): --lane-N is the colour a swimlane of colour
+     index N - 1 is drawn in — the SAME family as the exporters' LANE_PALETTE[N - 1]
+     (reports/pptx.py: Blue, Orange, Green, Purple, Gold, Teal, Rose, Olive, Steel, Brown), so the
+     page paints what the PowerPoint and the PDF paint. Bright and print carry the palette's
+     exact hex. The dark views (this one, High contrast and Console) carry a LIGHTER SHADE of the
+     same hue — the hue mixed toward white by the least whole percent k (0 where the hue already
+     does) that reaches 3:1 (WCAG 2.1 1.4.11) against the view's slide ground, its 16 % lane band
+     and its void, with an inside ink of 4.5:1: per channel (c * (100 - k) + 255 * k + 50) // 100.
+     A mix toward white keeps the hue's HSV hue. --lane-N-contrast is G19's highest-contrast ink
+     of the three candidates. Recomputed per hue and view by tests/lodestar/test_lodestar_lane_tokens.py. */
+  --lane-1: #456EA5;
+  --lane-2: #C55A11;
+  --lane-3: #3A7D44;
+  --lane-4: #8B56AA;
+  --lane-5: #B8860B;
+  --lane-6: #1F8A8A;
+  --lane-7: #AB4B64;
+  --lane-8: #5F743B;
+  --lane-9: #4A6FA5;
+  --lane-10: #8C6D46;
+  --lane-1-contrast: #FFFFFF;
+  --lane-2-contrast: var(--accent-contrast);
+  --lane-3-contrast: #FFFFFF;
+  --lane-4-contrast: #FFFFFF;
+  --lane-5-contrast: var(--accent-contrast);
+  --lane-6-contrast: var(--accent-contrast);
+  --lane-7-contrast: #FFFFFF;
+  --lane-8-contrast: #FFFFFF;
+  --lane-9-contrast: #FFFFFF;
+  --lane-10-contrast: #FFFFFF;
+
+  /* THE FINISHED PART OF A BAR (LODESTAR 2.10, the operator's test 1: "uniformly shown the same way
+     in all swimlanes in the same color"): --done-part, one colour in every swimlane, and
+     --done-opposite, its opposite: the 1-pt mark at the part's end, every letter that stands over
+     it, and the ground of the % complete, which is written in --done-part. In Bright and print
+     they are the exports' DONE_PART and DONE_OPPOSITE (reports/pptx.py); in a dark view a light
+     neutral and that view's darkest ground. Held per view and colour by
+     tests/lodestar/test_lodestar_lane_tokens.py. */
+  --done-part: #E9EDF3;
+  --done-opposite: #0A0F17;
+
+  /* A CHOSEN SWIMLANE BACKGROUND (LODESTAR 2.8.1): White or Grey over the whole swimlane, in place
+     of the tint of its colour. White paints nothing: it is the slide's own ground, white in Bright
+     and in print. --lane-ground-grey is an ALPHA over that ground, so the month and year lines
+     under it still show: in Bright and print it is seen as #E2E2E2, the exports' grey exactly
+     (reports/pptx.py LANE_GROUND); in the dark views as #181E29 (this one), #121212 (High
+     contrast) and #101B1D (Console), the strongest that keeps every --lane-N at 3:1 on it.
+     --lane-divider is the line between two swimlanes (LODESTAR 2.9): in Bright and print the
+     exports' own grey (reports/pptx.py LANE_DIVIDER), in the dark views the muted ink. Held by
+     tests/lodestar/test_lodestar_lane_tokens.py. */
+  --lane-ground-grey: rgba(212, 212, 212, 0.051);
+  --lane-divider: var(--text-muted);
 
   /* Chart chrome */
   --grid-line: rgba(124, 144, 172, 0.14);
@@ -256,6 +309,36 @@
   --viz-5-contrast: var(--ink-darkest);
   --viz-6-contrast: var(--ink-darkest);
 
+  /* the swimlane colours (2.8, item 11): the exporters' LANE_PALETTE exactly */
+  --lane-1: #2E5C9A;
+  --lane-2: #C55A11;
+  --lane-3: #3A7D44;
+  --lane-4: #7B3F9E;
+  --lane-5: #B8860B;
+  --lane-6: #1F8A8A;
+  --lane-7: #A0334F;
+  --lane-8: #556B2F;
+  --lane-9: #4A6FA5;
+  --lane-10: #8C6D46;
+  --lane-1-contrast: #FFFFFF;
+  --lane-2-contrast: var(--ink-darkest);
+  --lane-3-contrast: #FFFFFF;
+  --lane-4-contrast: #FFFFFF;
+  --lane-5-contrast: var(--ink-darkest);
+  --lane-6-contrast: var(--ink-darkest);
+  --lane-7-contrast: #FFFFFF;
+  --lane-8-contrast: #FFFFFF;
+  --lane-9-contrast: #FFFFFF;
+  --lane-10-contrast: #FFFFFF;
+
+  /* the finished part and its opposite (2.10) */
+  --done-part: #1A1A1A;
+  --done-opposite: #FFFFFF;
+
+  /* a chosen swimlane background (2.8.1) and the line between swimlanes (2.9) */
+  --lane-ground-grey: rgba(0, 0, 0, 0.1137);
+  --lane-divider: #5B6675;
+
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;
   --baseline-line: #8A98AC;
@@ -323,6 +406,36 @@
   --viz-4: #C9B6FF;
   --viz-5: #5BFF9E;
   --viz-6: #FF7B7B;
+
+  /* the swimlane colours (2.8, item 11): the palette's lighter shades for this ground */
+  --lane-1: #38649F;
+  --lane-2: #C55A11;
+  --lane-3: #3A7D44;
+  --lane-4: #834BA4;
+  --lane-5: #B8860B;
+  --lane-6: #1F8A8A;
+  --lane-7: #A63F5A;
+  --lane-8: #556B2F;
+  --lane-9: #4A6FA5;
+  --lane-10: #8C6D46;
+  --lane-1-contrast: #FFFFFF;
+  --lane-2-contrast: var(--accent-contrast);
+  --lane-3-contrast: #FFFFFF;
+  --lane-4-contrast: #FFFFFF;
+  --lane-5-contrast: var(--accent-contrast);
+  --lane-6-contrast: var(--accent-contrast);
+  --lane-7-contrast: #FFFFFF;
+  --lane-8-contrast: #FFFFFF;
+  --lane-9-contrast: #FFFFFF;
+  --lane-10-contrast: #FFFFFF;
+
+  /* the finished part and its opposite (2.10) */
+  --done-part: #FFFFFF;
+  --done-opposite: #000000;
+
+  /* a chosen swimlane background (2.8.1) and the line between swimlanes (2.9) */
+  --lane-ground-grey: rgba(212, 212, 212, 0.051);
+  --lane-divider: var(--text-muted);
 
   --grid-line: rgba(255, 255, 255, 0.22);
   --axis-line: #FFFFFF;
@@ -392,6 +505,36 @@
   --viz-4: #C9B6FF;
   --viz-5: #4DE89A;
   --viz-6: #FF6E6E;
+
+  /* the swimlane colours (2.8, item 11): the palette's lighter shades for this ground */
+  --lane-1: #416BA3;
+  --lane-2: #C65C13;
+  --lane-3: #3A7D44;
+  --lane-4: #8750A7;
+  --lane-5: #B8860B;
+  --lane-6: #1F8A8A;
+  --lane-7: #A9455F;
+  --lane-8: #5A6F35;
+  --lane-9: #4A6FA5;
+  --lane-10: #8C6D46;
+  --lane-1-contrast: #FFFFFF;
+  --lane-2-contrast: var(--accent-contrast);
+  --lane-3-contrast: #FFFFFF;
+  --lane-4-contrast: #FFFFFF;
+  --lane-5-contrast: var(--accent-contrast);
+  --lane-6-contrast: var(--accent-contrast);
+  --lane-7-contrast: #FFFFFF;
+  --lane-8-contrast: #FFFFFF;
+  --lane-9-contrast: #FFFFFF;
+  --lane-10-contrast: #FFFFFF;
+
+  /* the finished part and its opposite (2.10) */
+  --done-part: #E9EDF3;
+  --done-opposite: #02110F;
+
+  /* a chosen swimlane background (2.8.1) and the line between swimlanes (2.9) */
+  --lane-ground-grey: rgba(212, 212, 212, 0.051);
+  --lane-divider: var(--text-muted);
 
   --grid-line: rgba(62, 232, 214, 0.10);
   --axis-line: rgba(62, 232, 214, 0.28);
@@ -674,6 +817,36 @@
   --viz-4-contrast: var(--ink-darkest);
   --viz-5-contrast: var(--ink-darkest);
   --viz-6-contrast: var(--ink-darkest);
+
+  /* the swimlane colours in print: Bright's, the exporters' LANE_PALETTE */
+  --lane-1: #2E5C9A;
+  --lane-2: #C55A11;
+  --lane-3: #3A7D44;
+  --lane-4: #7B3F9E;
+  --lane-5: #B8860B;
+  --lane-6: #1F8A8A;
+  --lane-7: #A0334F;
+  --lane-8: #556B2F;
+  --lane-9: #4A6FA5;
+  --lane-10: #8C6D46;
+  --lane-1-contrast: #FFFFFF;
+  --lane-2-contrast: var(--ink-darkest);
+  --lane-3-contrast: #FFFFFF;
+  --lane-4-contrast: #FFFFFF;
+  --lane-5-contrast: var(--ink-darkest);
+  --lane-6-contrast: var(--ink-darkest);
+  --lane-7-contrast: #FFFFFF;
+  --lane-8-contrast: #FFFFFF;
+  --lane-9-contrast: #FFFFFF;
+  --lane-10-contrast: #FFFFFF;
+
+  /* the finished part and its opposite (2.10) */
+  --done-part: #1A1A1A;
+  --done-opposite: #FFFFFF;
+
+  /* a chosen swimlane background (2.8.1) and the line between swimlanes (2.9) */
+  --lane-ground-grey: rgba(0, 0, 0, 0.1137);
+  --lane-divider: #5B6675;
 
   --grid-line: rgba(20, 40, 70, 0.08);
   --axis-line: #B4C0D0;

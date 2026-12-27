@@ -138,9 +138,11 @@ def test_under_a_date_window_the_drawer_lists_every_change() -> None:
     assert SCOPE in tables["Change log"][0]
     assert "showing 2 of 5 item(s); 3 wholly outside it are left off the slide" in _text(main)
     # ... and the notice no longer says ▦ DATA leaves them off: the drawer's change log has them
+    # (re-pinned, lead note R-A197-1, LAW 1; LODESTAR 2.10.1: nor that an exported file does)
     assert (
-        "3 wholly outside it are left off the slide, the PowerPoint, the compared rows of ▦ DATA "
-        "and the Excel list — the change log keeps every one that changed:"
+        "3 wholly outside it are left off the slide and the compared rows of ▦ DATA — the change "
+        "log keeps every one that changed. An exported file still holds them, with their names and "
+        "dates:"
     ) in _text(main)
 
 

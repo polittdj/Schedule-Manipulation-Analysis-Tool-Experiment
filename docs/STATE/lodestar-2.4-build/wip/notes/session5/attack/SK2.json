@@ -1,0 +1,114 @@
+[
+ {
+  "id": "SK2-01",
+  "severity": "blocker",
+  "claim": "The amended text sends a LEFT-OUT task's NAME out of the program whenever it is the target, against ruling 11 ('Slack data only' ... 'left-out tasks by count and Unique ID (G35)'). G38 + G23 + the record section put the target's name in every record (PowerPoint custom part, PDF attachment, Excel restore/settings sheets) whenever a target is set, switch off included; D6 paints it in the slide's legend while the switch is on. B9 task 3 takes ANY typed Unique ID, and a task select() left out (e.g. flagged, no swimlane value) is a valid driving-slack target. B5's grep test does not require a session whose target is left out, so this ships green.",
+  "evidence": "EXECUTED on the current tree: /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_target_left_out.py -> select() leaves out UID 2, driving_slack(schedule, 2) ACCEPTED, value(task,'std:Name') = its name; VERDICT CONFIRMED (exit 0). Teeth: the same probe with UID 2 given a lane -> REFUTED (exit 1). BY READING (plan code not yet written): docs/STATE/lodestar-2.4-build/CONTRACT.md:705-711 'the target's name ... whenever a target is set, whether or not \"show driving slack\" is on (G38) (amended 2026-12-04, rulings 8 and 11)'; G38 docs/STATE/lodestar-2.4-build/CONTRACT.md:494-503 'the target — its Unique ID AND its name in that file, a task that need not be on the slide'; G23 docs/STATE/lodestar-2.4-build/CONTRACT.md:193-194 target_name = value(task,'std:Name'); D6 docs/STATE/lodestar-2.4-build/CONTRACT.md:740 'a legend entry names the target'; /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B2.md:48-50 (task 5), /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B4.md:40-41 ('name ... WHENEVER a target is set'), /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B9.md:33-38 (any typed Unique ID), /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B5.md:54-57 (mutant only writes left-out names into doc.problems). Ruling 11 (docs/STATE/lodestar-2.4-build/CONTRACT.md:84-86): exports carry 'the slack values, the target and both switches' — a name is not slack data; the ask calls it 'a target UID'.",
+  "reproducer": "/tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_target_left_out.py (output /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_target_left_out.out)",
+  "change": "Before B2/B4/B9 start: amend G38/G23/the record section so the target leaves by Unique ID; its name leaves (record, legend) only when the target is a DRAWN row of that document, never when select() left it out (print 'Unique ID N', G35's form) — the safe direction. Put G38's wider reading (an undrawn, unflagged target's name leaving with the switch off; G38's own alternative 'the NAME leaves only while shown') to the operator as one line. Add to B5's census a Compare session whose target is a left-out task with a sentinel name (red under G38 as written), and to B2 a pin that target_name is not carried for a left-out target."
+ },
+ {
+  "id": "SK2-02",
+  "severity": "major",
+  "claim": "The operator ruled on a misdescribed status quo. Ruling 8 records the question put back as 'the names of flagged tasks LEFT OFF the slide (G35 exports counts and Unique IDs only)', but G35 defines 'left off' (by capacity or the window) as 'named in exports today, rightly' — only 'left out' (by select()) is counts and Unique IDs. So for a schedule, flagged tasks that are kept but do not fit leave by NAME (lane, name, dates) in the deck's speaker notes, the PDF's page after the slide, the record's rows and the Excel export, and the operator answered ('Slack data only') believing they leave by count and Unique ID. The same left-off lines also say 'row N', which G48 forbids in a schedule's sentences.",
+  "evidence": "BY READING: docs/STATE/lodestar-2.4-build/CONTRACT.md:73-77 (ruling 8's question text) against G35 docs/STATE/lodestar-2.4-build/CONTRACT.md:455-457 ('\"Left out\" (by select()) and \"left off\" (by capacity or the window, named in exports today, rightly) stay distinct'); src/schedule_forensics/reports/pptx.py:1121-1137 left_off_text ('every row left off by name' -> speaker notes and the PDF page, wired at :1506 and :1862); src/schedule_forensics/reports/onepager.py:3354-3365 builds f\"{i.lane} · {i.name} ({item_when(i)}, row {i.row})\"; onepager.py:1727-1735 left_off_note ('still in the data and the Excel export'). G48 docs/STATE/lodestar-2.4-build/CONTRACT.md:563-565. B11's census (/tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B11.md:25-34) reads the exports inside their containers but does not require a session whose slide leaves rows off.",
+  "reproducer": "quoted lines above (not executed: no schedule document exists before B2)",
+  "change": "Raise G49 and put one line to the operator: 'flagged tasks that do not fit the slide leave by name, lane and dates in the deck's notes, the PDF's extra page, the Excel export and the record — keep?'. Whatever the answer, B11's census session must include a schedule slide that leaves rows off (deck notes + PDF page) so 'row N' and the names are seen, and the left-off line says 'Unique ID N' for a schedule (G48)."
+ },
+ {
+  "id": "SK2-03",
+  "severity": "major",
+  "claim": "On the Ctrl+C / SIGTERM way out, a private folder holding a copy of the schedule that could not be removed is kept quiet: main() discards what the bridge could not remove and prints only 'LODESTAR stopped.'. B7 makes stop() return the folders and makes only Quit's page name them (G33, G47 — whose 'main()'s own clean-up ... finds nothing left to do' is true only after Quit); no task makes main() say them, and __main__'s docstring ('...press Ctrl+C, or press Quit on the page, and LODESTAR stops — everything it held was in memory and is gone') stays false on that path, against _discard's rule 'a copy of the schedule left on disk is said, never kept quiet'.",
+  "evidence": "EXECUTED on the current tree (in-memory patches only): /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_ctrl_c_leftover.py — main(['--no-browser','--no-shortcut']) with a fake server raising KeyboardInterrupt, one live folder holding input.mpp, rmtree a no-op -> returned 0, printed '...LODESTAR stopped.', copy on disk True, folder named False: CONFIRMED. Control (removal works) -> copy gone, REFUTED (exit 1). BY READING: src/schedule_forensics/lodestar/__main__.py:162-173 (finally: mpp_bridge.stop() — return discarded); :5-6 (docstring); /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B7.md:43-50 (tasks 3-4: Quit's page only), :58-60 (task 6 rewords the signal sentence only); docs/STATE/lodestar-2.4-build/CONTRACT.md:557-562 (G47).",
+  "reproducer": "/tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_ctrl_c_leftover.py (output /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_ctrl_c_leftover.out)",
+  "change": "Add to B7: main() prints each folder stop() returns, in _discard's sentence (the folder's path and 'delete that folder by hand'), red first on the Ctrl+C path with rmtree a no-op; the docstring says 'is gone — unless a folder is named on the way out'. Say in the README that a closed console window (SIGHUP / CTRL_CLOSE) cannot print, and the next start's sweep() is then the remedy. Windows removal failure (a file still held open) is UNVERIFIED (Linux only here)."
+ },
+ {
+  "id": "SK2-04",
+  "severity": "minor",
+  "claim": "G45(b) keeps the sheet door's int(float()) reading, so with FORMATS=(1,2,4) a record whose sheet says '4.9' is ACCEPTED as format 4 (and '2.5' as 2, today already), while the JSON door refuses 4.9 and 2.5 — against ruling 9's 'refuse every other number'. The two doors disagree on the same number.",
+  "evidence": "EXECUTED: /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_g45b.py on the pristine tree and with FORMATS patched in memory to (1,2,4): sheet '4.9' -> read as 4 -> ACCEPTED; sheet '2.5' -> read as 2 -> ACCEPTED (pristine too); json 4.9 / 2.5 -> refused; json 4.0 / sheet '4.0' -> ACCEPTED. G45(b) docs/STATE/lodestar-2.4-build/CONTRACT.md:536-537 'pinned as found, not changed here'. (The patched sentence reads 'formats 1 and 2 and 4' — today's join, which B4 task 1 already fixes.)",
+  "reproducer": "/tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_g45b.py (output /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_g45b.out)",
+  "change": "In B4: refuse a format that is not a whole number at both doors (float(x).is_integer(), so '4.0' still reads as 4); or, if released-reader parity is wanted, put that exception to ruling 9 to the operator as one line rather than build it silently."
+ },
+ {
+  "id": "SK2-05",
+  "severity": "minor",
+  "claim": "G35 forbids the schedule's Title, Subject, Author, Company and Manager in every carrier, but B2's and B5's red tests grep for the title only. Real converted files carry the others at project level, so a later reader change that holds one would ship green.",
+  "evidence": "EXECUTED (tag presence and value LENGTHS only, no values printed): of 29 tracked MSPDI fixtures, Author is non-empty in EVM1/EVM2 and jacked_up_schedule_1/2/2_with_deadline; Company and Manager in Large_Test_File(2).mspdi.xml.gz and Hard_File_updated3(_24hr)/Hard_File_updated4_24h; Category in the same; every file has a project-level <Name>. The .mpp's \\x05SummaryInformation / \\x05DocumentSummaryInformation streams (present in all 29 tracked .mpp: p_ole2_dirs.out) are where MPXJ takes them from. schedule_read.Schedule holds only `title` today (by reading).",
+  "reproducer": "/tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_ole2_dirs.out; the tag census command is in this session's transcript (python over git ls-files 'tests/fixtures/*.xml*')",
+  "change": "B2's `test_no_left_out_name_and_no_title_of_the_file_enters_the_document` and B5's census use a fixture with sentinel values in Title, Subject, Author, Company, Manager, Category and the project <Name>, each grepped in every carrier."
+ },
+ {
+  "id": "SK2-06",
+  "severity": "minor",
+  "claim": "G36 says the digest is 'never in a record, export or sentence', but no planned test greps the carriers for it, and `schedule_digest` keeps the default repr (only `schedule` is repr=False).",
+  "evidence": "BY READING: docs/STATE/lodestar-2.4-build/CONTRACT.md:468-473 (G36); /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B5.md:35 (only the LibreOffice witness blanks it); /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B5.md:54-57 (census greps names and the title). No generic serializer exists today (grep for asdict/vars/__dict__ over lodestar/, web/lodestar*, web/onepager*, session_payload.py, pptx.py: none), so this is insurance, not a live leak.",
+  "reproducer": "quoted lines",
+  "change": "Add the session's digests to B5's census (red under a mutant that writes the digest into the record); field(repr=False) on schedule_digest too."
+ },
+ {
+  "id": "SK2-07",
+  "severity": "minor",
+  "claim": "In a mixed pair (an Excel list beside a schedule that holds a target), B9 refuses the `target` action WITH THE REASON — including the empty value that clears it — while G39 keeps the state, so the schedule side's slack values, the target (and, per SK2-01, its name) leave in every export from a section the page shows disabled, and the operator cannot remove them without reloading a schedule.",
+  "evidence": "BY READING: /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B9.md:33-38 (task 3); G39 docs/STATE/lodestar-2.4-build/CONTRACT.md:504-509 ('keeps the state in the remaining schedule document ... with that side's own values in its column and its record').",
+  "reproducer": "quoted lines",
+  "change": "Let an EMPTY target clear the state in any pair (refuse only a set), or adopt G39's own alternative (the target is cleared when a slot stops being a schedule)."
+ },
+ {
+  "id": "SK2-08",
+  "severity": "minor",
+  "claim": "G46(e) sends every OLE2 file that is not Workbook/Book/EncryptedPackage to the bridge, which writes it to disk as input.mpp and starts a JVM before anything refuses it. The safe direction is available and concrete: an allow-list on the root \\x01CompObj ProgID — the MSProject.MPP8/9/12/14, MPT8/9/12/14 and GLOBAL9/12/14 strings that the vendored MPXJ MPPReader itself accepts; every tracked .mpp carries MSProject.MPP14.",
+  "evidence": "EXECUTED: a LibreOffice-made .doc (/tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/neg/note.doc: OLE2, root WordDocument/1Table, CompObj 'Word.Document.8') through today's mpp_bridge.convert with TMPDIR in scratch -> written as input.mpp (9,216 bytes) in lodestar-mpp-ka3xzps7, JVM ran, refused 'did not recognise note.doc as an MS Project schedule', folder removed (/tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_doc_to_bridge.out). /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_ole2_dirs.py: all 29 tracked OLE2 .mpp have root entries '   114','   214','Props14',CompObj,summary streams and CompObj ProgIDs ['MSProject.MPP14','MSProject.Project.9','Microsoft.Project 16.0']; the .xls made here has 'Workbook'. The accepted ProgIDs were read out of tools/mpxj/lib's MPPReader.class. G46(e) docs/STATE/lodestar-2.4-build/CONTRACT.md:549-550.",
+  "reproducer": "/tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_doc_to_bridge.py, /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_ole2_dirs.py (outputs .out beside them)",
+  "change": "B8: route an OLE2 file to the bridge only when its root CompObj names an MS Project ProgID; refuse any other OLE2 by name with nothing written ('a Word document, not a schedule' where the ProgID says so). B8's UNVERIFIED '.doc/.ppt/.msg: none here' can be settled with soffice on this machine (.msg excepted)."
+ },
+ {
+  "id": "SK2-09",
+  "severity": "minor",
+  "claim": "G46(g)/B8 task 5 takes the non-blocking gate before ANY list-route body is read, so while one schedule upload converts (up to CONVERT_TIMEOUT_S = 180 s) every other list upload is refused unread — including the ask's own mixed case (an Excel list dropped on CURRENT while PRIOR's .mpp converts); the studio does not serialise drops (upload() has no in-flight guard). A client trickling its body holds the gate up to BODY_DEADLINE_S = 60 s, where server.py's docstring promises such a client 'holds up only itself'.",
+  "evidence": "BY READING: /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B8.md:60-64 (task 5; it asks only to 'say what it costs'); G46(g) docs/STATE/lodestar-2.4-build/CONTRACT.md:554-556; src/schedule_forensics/web/static/lodestar_studio.js:70-84 (upload) and :342-356 (drop handler); src/schedule_forensics/lodestar/server.py:15-18. Tested and DROPPED: the hypothesis that a refusal sent unread is lost to a client still sending its body (Linux RST) — /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_unread_refusal.py got the 413 in 10 of 10 runs on loopback (REFUTED); a real browser remains UNVERIFIED.",
+  "reproducer": "quoted lines; /tmp/claude-0/s/681654402863/scratchpad/attack/sk2/mine/p_unread_refusal.py (refuted sub-claim)",
+  "change": "Cheaper reading: take the gate before the body only when Content-Length exceeds today's UPLOAD_BODY_CAP (only a schedule, or an over-size workbook about to be refused, can be that large); a smaller body is read as today and takes the gate only once the sniff says schedule — today's memory bound for small bodies, one large body at a time. Or make the studio queue a second drop while one is busy."
+ },
+ {
+  "id": "SK2-10",
+  "severity": "minor",
+  "claim": "G46(a) calls the product importer's silent garbling of a mark-less UTF-16 file a PRODUCT defect 'reported to the operator separately', but no stage (B0-B11, C, D2, E, F) owns that report, so a Law-2 defect in the product can go unreported.",
+  "evidence": "BY READING: docs/STATE/lodestar-2.4-build/CONTRACT.md:543-545; grep for 'utf-16' / 'reported to the operator' over the contract, STAGE-B-PLAN.md, PLAN-COMMON.md and every brief finds only G46(a), G31's history lines and B8's probe reference; the stage-F list (docs/STATE/lodestar-2.4-build/CONTRACT.md:768 ff.) does not carry it.",
+  "reproducer": "quoted lines",
+  "change": "Give the report an owner (stage F's close-out list, or the lead now as one line to the operator, citing M2's probe_s19.py)."
+ },
+ {
+  "id": "SK2-11",
+  "severity": "minor",
+  "claim": "The G38-G48 header says each reading is 'the operator's to rule on', but G43, G44 and G47 say 'the lead's to confirm'; and most of the eleven are technical (G40 zero sign, G42, G44 widths, G46 intake edges, G48 wording) — sending them all to the operator spends his attention where only G38 (what leaves), G39 (what leaves from a mixed pair) and G45(b) (an exception to ruling 9) are his.",
+  "evidence": "BY READING: docs/STATE/lodestar-2.4-build/CONTRACT.md:491-493 (header) against :525 (G43), :530 (G44), :557 (G47).",
+  "reproducer": "quoted lines",
+  "change": "Mark each G38-G48 'operator' or 'lead' explicitly; send the operator G38's name question (SK2-01), G39 (SK2-07), G45(b) (SK2-04) and G49 (SK2-02) only."
+ },
+ {
+  "id": "SK2-12",
+  "severity": "minor",
+  "claim": "One stale version name is left in the plan set: STAGE-RULES.md line 1 says 'LODESTAR 2.4' for the 2.5.0 unit (the folder name lodestar-2.4-build is the same staleness, a path). No other stale '2.3' / 'format 3' / '2.4': the contract's 2.4.0 mentions are the released reader and #744 (correct), web/lodestar_shell.py::VERSION '2.4.0' is stage F's (named in the contract), and the tree's 'format 3; this program reads formats 1 and 2' pins are released sentences B4 moves by name (B4.md:84-89).",
+  "evidence": "EXECUTED grep over docs/STATE/lodestar-2.4-build/CONTRACT.md, STAGE-RULES.md, STAGE-B-PLAN.md, PLAN-COMMON.md, every brief, and src/ + tests/reports + tests/lodestar for 'LODESTAR 2.4', '2.4.0', 'format 3', '2.3 unit', 'LODESTAR 2.3', 'formats 1 and 2'.",
+  "reproducer": "head -1 docs/STATE/lodestar-2.4-build/STAGE-RULES.md",
+  "change": "Retitle STAGE-RULES.md 'LODESTAR 2.5'; leave the folder name (a working folder deleted at close-out) and say so."
+ },
+ {
+  "id": "SK2-13",
+  "severity": "minor",
+  "claim": "B7's output watch (task 2) does not forbid a watcher thread — G31's 'no worker thread, so no default threading.excepthook traceback quoting content' — and its red test need not assert that the private folder is removed (or remembered, G47) after the watch stops the converter.",
+  "evidence": "BY READING: /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B7.md:40-42 (task 2), :66-67 (the red test's name only); G31 docs/STATE/lodestar-2.4-build/CONTRACT.md:376-381; mpp_bridge._run_converter uses proc.communicate(timeout=CONVERT_TIMEOUT_S) today.",
+  "reproducer": "quoted lines",
+  "change": "B7: poll on the calling thread (communicate() with a short timeout in a loop, checking converted.xml's size), and assert in the red test that the folder is gone after the watch-stop (and named by stop() under a no-op rmtree)."
+ },
+ {
+  "id": "SK2-14",
+  "severity": "minor",
+  "claim": "Memory still UNVERIFIED, and who measures it: B8 measures peak RSS of a 64 MB upload and what 64 MiB of .mpp costs on disk and in the JVM heap; B10 measures 60 re-uploads of the 23 MB MSPDI (2 alive), one crafted file at each cap, the caps' values and Quit's wait. NOBODY measures (a) the four-schedule bound in BYTES at the caps (four schedules each at the task/element cap alive at once), or (b) the risks and restore routes, which B8 leaves ungated: concurrent 20 MiB bodies, each about 13x in the email parser (server.py's own comment), read and parsed outside the lock (pre-existing in 2.4.0).",
+  "evidence": "BY READING: /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B8.md:60-64 ('The risks and restore routes never take it'); /tmp/claude-0/s/681654402863/scratchpad/plan/briefs/B10.md:24-46, :66-72; docs/STATE/lodestar-2.4-build/CONTRACT.md:468-480 (G36 'Stage B measures (UNVERIFIED)'); server.py MAX_UPLOAD_BYTES comment.",
+  "reproducer": "quoted lines",
+  "change": "Add to B10's Part 3: RSS with four distinct schedules alive at the proposed caps; and either bound concurrent risks/restore bodies (the same gate, blocking) or measure N concurrent 20 MiB restores and state the figure."
+ }
+]

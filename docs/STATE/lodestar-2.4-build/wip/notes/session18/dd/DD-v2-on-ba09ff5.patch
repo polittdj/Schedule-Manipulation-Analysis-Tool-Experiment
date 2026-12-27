@@ -1,0 +1,427 @@
+# DD-A2 prototype of DESIGN-DD-v2 §2 (L1 AS RULED by R-88: drawn slot only; env DDA2_L1=v2 = v2's every-derived-list wording;
+# env DDA2_NOKEYS=1 drops the two new studio-state keys, for F-4's control). Applies to ba09ff5. A DESIGN prototype: NOT for commit.
+# Words NOT prototyped: W9 launch tile, W10 help/tour, the JS palette/tour. Includes the F-7 fix (getattr in restore_payload).
+diff --git a/src/schedule_forensics/reports/onepager.py b/src/schedule_forensics/reports/onepager.py
+index ebc3173..02b6019 100644
+--- a/src/schedule_forensics/reports/onepager.py
++++ b/src/schedule_forensics/reports/onepager.py
+@@ -620,6 +620,8 @@ class OnePagerDoc:
+     slack: SlackInfo | None = None
+     schedule: Schedule | None = field(default=None, compare=False, hash=False, repr=False)
+     schedule_digest: str = field(default="", repr=False)
++    #: DD (R-84 (3)): the schedule's own StatusDate, its calendar date; None for every Excel list
++    status_date: dt.date | None = field(default=None, repr=False)
+ 
+     @property
+     def completion(self) -> bool:
+diff --git a/src/schedule_forensics/reports/session_payload.py b/src/schedule_forensics/reports/session_payload.py
+index 7875c2f..acf2537 100644
+--- a/src/schedule_forensics/reports/session_payload.py
++++ b/src/schedule_forensics/reports/session_payload.py
+@@ -385,6 +385,17 @@ def build_payload(
+         title = st.onepager_title
+         window = st.onepager_window
+         links = st.onepager_links
++    # DD (R-84 (3)): the status date of a schedule's list. v2 §2 wrote it for EVERY derived list;
++    # R-88 L1 RULED: only the date the slide DRAWS — the drawn slot's, and only while nothing is typed
++    import os as _os  # DD-A2 PROTOTYPE switch
++    drawn_slot = "current" if compare else "list"
++    for slot, item in lists.items():
++        sdoc = {"list": st.onepager, "prior": st.onepager_prior, "current": st.onepager_current}[slot]
++        sd = getattr(sdoc, "status_date", None)
++        if sd is None or not item.get("derived"):
++            continue
++        if _os.environ.get("DDA2_L1") == "v2" or (slot == drawn_slot and today is None):
++            item["status_date"] = sd.isoformat()
+     risks = getattr(st, "onepager_risks", None)
+     risk_record: dict[str, Any] | None = None
+     if risks is not None:
+@@ -548,6 +559,12 @@ def schedule_from_record(
+         items.append(
+             replace(it, percent=percent, shape=shape, extras=shown, slack_days=days, done_part=part)
+         )
++    raw_status = item.get("status_date")
++    status_date = None
++    if raw_status is not None:
++        status_date = _iso(raw_status) if isinstance(raw_status, str) else None
++        if status_date is None:
++            raise PayloadError(f"{where} carries a status date that is not a date")
+     mapping = FieldMapping(lane, include, tuple(key for key, _label in extras))
+     problems, notes = sentences(mapping, left_out, len(items))
+     layout = item.get("layout")
+@@ -567,6 +584,7 @@ def schedule_from_record(
+         left_out=left_out,
+         mapping=mapping,
+         slack=state,
++        status_date=status_date,
+     )
+ 
+ 
+@@ -943,6 +961,8 @@ def _schedule_settings(slot: str, item: Mapping[str, Any]) -> list[tuple[Cell, .
+         (f"{slot} lane", item["lane"]),
+         (f"{slot} include", item["include"]),
+     ]
++    if "status_date" in item:
++        rows.append((f"{slot} status date", item["status_date"]))
+     for n, (key, label) in enumerate(item["extras"], start=1):
+         rows.append((f"{slot} extra {n} key", key))
+         rows.append((f"{slot} extra {n} label", label))
+@@ -1102,6 +1122,8 @@ def _schedule_from_sheets(
+             if n != 1  # row 1 is the sheet's header, never a value
+         ],
+     }
++    if f"{slot} status date" in settings:
++        out["status_date"] = settings[f"{slot} status date"]
+     if any(f"{slot} slack {what}" in settings for what in ("target", "show", "change")):
+         target_text = settings.get(f"{slot} slack target", "")
+         target: Any = (
+@@ -1278,6 +1300,12 @@ def restore_payload(
+     counts["not_drawn"] = sum(1 for ln in links if ln.pred not in idents or ln.succ not in idents)
+     st.onepager_today = data_date
+     applied = [f"data date {today}" if st.onepager_today else "the computer's date"]
++    # DD W8: nothing typed in the export, and a document of the session carries a status date
++    held = [d for d in (getattr(st, a, None) for a in ("onepager", "onepager_prior", "onepager_current")) if d is not None]
++    page_sd = getattr(getattr(st, "onepager_current" if compare else "onepager", None), "status_date", None)
++    status_said = st.onepager_today is None and any(getattr(d, "status_date", None) for d in held)
++    if status_said:
++        applied = []
+     # THE RECORD'S MARKING — one rule, every door (the workbook, the PowerPoint's record, a deck's
+     # alt text, the PDF's record all reach it here). Only the exact word ``unclassified`` reads as
+     # Unclassified: a marking that is ABSENT, padded, re-cased or anything else is one the reader
+@@ -1308,7 +1336,13 @@ def restore_payload(
+     # the record's data date and marking now stand on BOTH pages — said, never silent; a marking
+     # the file could not lower is said too (R-105)
+     joined = " and ".join(applied)
+-    said = f" {joined[0].upper()}{joined[1:]} applied to both pages."
++    said = f" {joined[0].upper()}{joined[1:]} applied to both pages." if applied else ""
++    if status_said:
++        this = page_sd.isoformat() if page_sd is not None else "the computer's date"
++        said = (
++            " No data date was set in the export: each page draws its schedule's status date "
++            f"(this page {this}), or the computer's date." + said
++        )
+     kept = f" {KEPT_CUI}" if kept_cui else ""
+     return Restored(
+         page,
+diff --git a/src/schedule_forensics/web/lodestar_schedule.py b/src/schedule_forensics/web/lodestar_schedule.py
+index 5dbaa4c..8f678c9 100644
+--- a/src/schedule_forensics/web/lodestar_schedule.py
++++ b/src/schedule_forensics/web/lodestar_schedule.py
+@@ -252,6 +252,7 @@ def document(
+         mapping=mapping,
+         schedule=schedule,
+         schedule_digest=digest,
++        status_date=schedule.status_date.date() if schedule.status_date is not None else None,
+     )
+     if pair is None:
+         return doc
+diff --git a/src/schedule_forensics/web/lodestar_studio.py b/src/schedule_forensics/web/lodestar_studio.py
+index 5de2b60..6971f86 100644
+--- a/src/schedule_forensics/web/lodestar_studio.py
++++ b/src/schedule_forensics/web/lodestar_studio.py
+@@ -119,6 +119,7 @@ from schedule_forensics.web.onepager import (
+ )
+ from schedule_forensics.web.onepager import slide_sentences as timeline_sentences
+ from schedule_forensics.web.onepager import window_empty_sentences as timeline_window_empty
++from schedule_forensics.web.onepager_common import page_status_date, data_date_basis
+ from schedule_forensics.web.onepager_common import (
+     COMPARE_EXPLAINER,
+     OnePagerSession,
+@@ -532,7 +533,8 @@ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMo
+     # the headline counts the DECK: its slides and every swimlane on any of them (ZF-09, R-27)
+     lanes = deck_lanes(deck)
+     head, sub, prov = timeline_sentences(
+-        lay, view, doc, win, today, chosen, slides=len(deck.pages), lanes=lanes
++        lay, view, doc, win, today, chosen, slides=len(deck.pages), lanes=lanes,
++        basis="the file's status date" if data_date_basis(st, "timeline", today) == "status" else "",
+     )
+     ms = sum(i.milestone for i in view.items)
+     # nothing is left off for space (ruling 23): the deck's notes, its K-slides sentence first
+@@ -633,7 +635,10 @@ def compare_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageMod
+             ),
+         )
+     t = cdoc.totals
+-    head, sub, prov = compare_sentences(cdoc, win, today, chosen)
++    head, sub, prov = compare_sentences(
++        cdoc, win, today, chosen,
++        basis="the CURRENT schedule's status date" if data_date_basis(st, "compare", today) == "status" else "",
++    )
+     # the notices' headings name the pair as it is: two lists, two schedules, or two files
+     said = cdoc.said
+     files = "schedules" if said.schedule else "files" if said.mixed else "lists"
+@@ -691,6 +696,13 @@ def page_model(st: OnePagerSession, page: str, today: dt.date, made: dt.date) ->
+     model = compare_model(st, today, made) if page == "compare" else timeline_model(st, today, made)
+     model.notices += _unshaded_notices(st, model)
+     model.notices += _restored_notices(st, model)
++    if model.page == "compare" and st.onepager_today is None:
++        p = getattr(st.onepager_prior, "status_date", None) if st.onepager_prior is not None else None
++        c = getattr(st.onepager_current, "status_date", None) if st.onepager_current is not None else None
++        if p is not None and c is not None and c < p:
++            model.notices.append(Notice("roles", "warn", "Status dates", (
++                f"The CURRENT schedule's status date ({c.isoformat()}) is earlier than the PRIOR's "
++                f"({p.isoformat()}). The data date follows the CURRENT schedule — Swap if the roles are reversed.")))
+     model.banner, model.links_msg = _consume(st, page)
+     return model
+ 
+@@ -934,7 +946,7 @@ def scrub_range(lay: Layout | CompareLayout, today: dt.date) -> tuple[dt.date, d
+     return first, last, span, min(span, max(0, (today - first).days))
+ 
+ 
+-def _scrubber(model: PageModel, today: dt.date, chosen: bool) -> str:
++def _scrubber(model: PageModel, today: dt.date, chosen: bool, model_status: bool = False) -> str:
+     """The DATA DATE row: the date (a real date input — the no-script path), the range the script
+     walks across the slide, the slide's span and, once one is set, the way back to the computer's
+     date. ONE data date for both pages (ADR-0541)."""
+@@ -945,7 +957,7 @@ def _scrubber(model: PageModel, today: dt.date, chosen: bool) -> str:
+     action = PAGES[model.page][0] + "/today"
+     back = (
+         button(
+-            "Computer's date",
++            "File's status date" if model_status else "Computer's date",
+             variant="ghost",
+             size="sm",
+             kind="submit",
+@@ -1642,7 +1654,7 @@ def main_region(st: OnePagerSession, model: PageModel, history: History, today:
+     chosen = st.onepager_today is not None
+     parts = []
+     if model.kind == "slide":
+-        parts += [_hud(model), _scrubber(model, today, chosen)]
++        parts += [_hud(model), _scrubber(model, today, chosen, page_status_date(st, model.page) is not None)]
+     parts.append(_history_panel(history))
+     parts.append(_banner(model))
+     if model.kind in ("empty", "unusable"):
+@@ -2908,6 +2920,9 @@ def studio_state(
+         "marking": marking_info(bool(getattr(st, "unclassified", False))),
+         "dataDate": today.isoformat(),
+         "dataDateChosen": st.onepager_today is not None,
++        **({} if __import__("os").environ.get("DDA2_NOKEYS") else {
++        "dataDateBasis": data_date_basis(st, page, today),
++        "dataDateDefault": "status" if page_status_date(st, page) is not None else "clock"}),
+         "window": [model.window[0].isoformat(), model.window[1].isoformat()]
+         if model.window
+         else None,
+diff --git a/src/schedule_forensics/web/onepager.py b/src/schedule_forensics/web/onepager.py
+index 242bfcc..fde8d12 100644
+--- a/src/schedule_forensics/web/onepager.py
++++ b/src/schedule_forensics/web/onepager.py
+@@ -522,10 +522,10 @@ def today_form(action: str, today: dt.date, chosen: bool) -> str:
+     )
+ 
+ 
+-def today_words(today: dt.date, chosen: bool) -> str:
++def today_words(today: dt.date, chosen: bool, *, basis: str = "") -> str:
+     """How the takeaway names the data date in force: set by the operator, or the computer's."""
+     return f"the data date is {today.isoformat()}" + (
+-        " (set with the Data date control)" if chosen else " (the computer's date)"
++        " (set with the Data date control)" if chosen else f" ({basis})" if basis else " (the computer's date)"
+     )
+ 
+ 
+@@ -760,6 +760,8 @@ def slide_sentences(
+     chosen: bool,
+     slides: int = 1,
+     lanes: int | None = None,
++    *,
++    basis: str = "",
+ ) -> tuple[str, str, str]:
+     """``(takeaway — plain text, its line — HTML, provenance — plain text)`` of a drawn slide:
+     ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543). A DECK
+@@ -789,7 +791,7 @@ def slide_sentences(
+         "with its name and its date"
+     )
+     sub = (
+-        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen)}. {bars}, and every swimlane "
++        f"From <b>{_e(doc.source)}</b>; {today_words(today, chosen, basis=basis)}. {bars}, and every swimlane "
+         "name is set whole; ⤓ POWERPOINT exports "
+         + ("the same slide" if slides < 2 else f"the {slides} slides")
+         + " as native, editable shapes."
+diff --git a/src/schedule_forensics/web/onepager_actions.py b/src/schedule_forensics/web/onepager_actions.py
+index 74b9a36..250c6f4 100644
+--- a/src/schedule_forensics/web/onepager_actions.py
++++ b/src/schedule_forensics/web/onepager_actions.py
+@@ -375,6 +375,13 @@ def set_today(st: OnePagerSession, page: str, value: str, action: str) -> None:
+     if action == "clear":
+         st.onepager_today = None
+         msg, error = "Data date cleared — the red line is drawn at the computer's date.", False
++        docs = [getattr(st, a, None) for a in ("onepager", "onepager_prior", "onepager_current")]
++        if any(getattr(d, "status_date", None) for d in docs if d is not None):
++            here = (st.onepager_current if page == "compare" else st.onepager)
++            sd = getattr(here, "status_date", None) if here is not None else None
++            where = f"the file's status date, {sd.isoformat()}" if sd else "the computer's date"
++            msg = (f"Data date cleared — on this page the red line is drawn at {where}; each page follows "
++                   "its own schedule's status date, or the computer's date where it has none.")
+     else:
+         got = parse_date(value.strip()[:40])
+         if got is None:
+@@ -463,6 +470,10 @@ def swap_compare(st: OnePagerSession) -> None:
+     )
+     st.onepager_compare_title = ""
+     st.onepager_compare_msg = "Prior and current swapped."
++    before = getattr(st.onepager_prior, "status_date", None) if st.onepager_prior is not None else None
++    after = getattr(st.onepager_current, "status_date", None) if st.onepager_current is not None else None
++    if st.onepager_today is None and after is not None and after != before:
++        st.onepager_compare_msg += f" The data date is now the CURRENT schedule's status date, {after.isoformat()}."
+     st.onepager_compare_is_error = False
+ 
+ 
+@@ -826,6 +837,9 @@ def _payload_from_deck(
+         }
+         if landed == "compare":
+             out["slack"] = {"target": None, "show": False, "change": False}
++        status = settings.get("status")
++        if isinstance(status, dict) and slot in status:
++            out["status_date"] = status[slot]  # validated by schedule_from_record, the one reader
+         return out
+ 
+     raw_sources = settings.get("sources")
+@@ -907,6 +921,13 @@ def _record(st: OnePagerSession, page: str, generator: str) -> tuple[bytes, dict
+     }
+     if derived:
+         settings["derived"] = derived
++    # DD L2: the DRAWN status date only — the drawn slot's, only while nothing is typed — so a deck
++    # that loses its record restores the date it drew (ATTACK-DD G-1)
++    drawn_slot = "current" if rec["page"] == "compare" else "list"
++    drawn = st.onepager_current if rec["page"] == "compare" else st.onepager
++    sd = getattr(drawn, "status_date", None)
++    if st.onepager_today is None and sd is not None and derived.get(drawn_slot):
++        settings["status"] = {drawn_slot: sd.isoformat()}
+     return raw, settings
+ 
+ 
+diff --git a/src/schedule_forensics/web/onepager_common.py b/src/schedule_forensics/web/onepager_common.py
+index 35a4bd8..c209a0a 100644
+--- a/src/schedule_forensics/web/onepager_common.py
++++ b/src/schedule_forensics/web/onepager_common.py
+@@ -244,3 +244,30 @@ def cached_layout(st: OnePagerSession, page: str, key: object, compute: Callable
+     lay = compute()
+     cache[page] = (key, lay)
+     return lay
++
++
++# ── DD (R-84 (3)): the data date starts at the schedule's status date — DD-A2 PROTOTYPE of v2 §2 ──
++DATA_DATE_CHOSEN, DATA_DATE_STATUS, DATA_DATE_CLOCK = "chosen", "status", "clock"
++
++
++def page_status_date(st: Any, page: str) -> dt.date | None:
++    """The status date of the document whose date ``page`` draws: Compare's CURRENT, else the
++    Timeline's list (``page`` read as ``lodestar_actions.page_of`` reads it)."""
++    v = (page or "").strip().lower()
++    compare = v in ("compare", "onepager-compare", "/onepager-compare")
++    doc = st.onepager_current if compare else st.onepager
++    return getattr(doc, "status_date", None) if doc is not None else None
++
++
++def data_date(st: Any, page: str, clock: dt.date) -> dt.date:
++    """The analyst's typed date, else the page's status date, else the clock."""
++    if st.onepager_today is not None:
++        return st.onepager_today  # type: ignore[no-any-return]
++    return page_status_date(st, page) or clock
++
++
++def data_date_basis(st: Any, page: str, today: dt.date) -> str:
++    """``chosen`` / ``status`` (only when ``today`` IS the page's status date) / ``clock``."""
++    if st.onepager_today is not None:
++        return DATA_DATE_CHOSEN
++    return DATA_DATE_STATUS if page_status_date(st, page) == today else DATA_DATE_CLOCK
+diff --git a/src/schedule_forensics/web/onepager_compare.py b/src/schedule_forensics/web/onepager_compare.py
+index c9853d9..0984f9b 100644
+--- a/src/schedule_forensics/web/onepager_compare.py
++++ b/src/schedule_forensics/web/onepager_compare.py
+@@ -841,7 +841,7 @@ def matching_sentence(
+ 
+ 
+ def slide_sentences(
+-    cdoc: CompareDoc, win: Window | None, today: dt.date, chosen: bool
++    cdoc: CompareDoc, win: Window | None, today: dt.date, chosen: bool, *, basis: str = ""
+ ) -> tuple[str, str, str]:
+     """``(takeaway — plain text, its line — HTML, provenance — plain text)`` of a drawn compare
+     slide: ONE copy of the sentences, read by this page and by LODESTAR's studio (ADR-0543)."""
+@@ -893,7 +893,7 @@ def slide_sentences(
+         "ghost is where a moved item was and an arrow shows which way its finish moved — how "
+         "far is in the <b>CHANGE SUMMARY</b> beside its swimlane and in the change log (on this "
+         f"page and in the Excel export). NEW and REMOVED are tagged, and {check}. {followed} "
+-        f"On this slide {today_words(today, chosen)}."
++        f"On this slide {today_words(today, chosen, basis=basis)}."
+     )
+     wtag = f" · WINDOW {win[0].isoformat()} to {win[1].isoformat()}" if win is not None else ""
+     prov = (
+diff --git a/src/schedule_forensics/lodestar/server.py b/src/schedule_forensics/lodestar/server.py
+index a7dfb35..57924dd 100644
+--- a/src/schedule_forensics/lodestar/server.py
++++ b/src/schedule_forensics/lodestar/server.py
+@@ -101,6 +101,7 @@ from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
+ from schedule_forensics.reports.schedule_read import MAX_SCHEDULE_BYTES
+ from schedule_forensics.reports.tableset import TableSet
+ from schedule_forensics.reports.xlsx import render_xlsx
++from schedule_forensics.web.onepager_common import data_date as _dd_data_date
+ from schedule_forensics.web import lodestar_actions as studio_actions
+ from schedule_forensics.web import onepager_actions as actions
+ from schedule_forensics.web.lodestar_history import History
+@@ -654,13 +655,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+             raise _Refused(400, "the upload carried no file")
+         return fields, name, data
+ 
+-    def _dates(self) -> tuple[dt.date, dt.date]:
++    def _dates(self, page: str = "timeline") -> tuple[dt.date, dt.date]:
+         """``(data date, prepared)`` as Polaris²'s routes derive them (ADR-0541): the data date
+         is the operator's when set, else the clock; ``prepared`` is the clock — the server's
+         fixed one when a test gave it one, else the computer's date."""
+         st = self.server.state
+         clock = self.server.today or dt.date.today()
+-        return st.onepager_today or clock, clock
++        return _dd_data_date(st, page, clock), clock
+ 
+     def _route(self, method: str) -> _Reply:
+         path = urlsplit(self.path).path
+@@ -846,7 +847,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+     def _studio(self, page: str, *, reveal: bool = False, outcome: Any = None) -> _Reply:
+         """The page's state as JSON (the regions included) — what every studio call answers."""
+         st = self.server.state
+-        today, made = self._dates()
++        today, made = self._dates(page)
+         state = studio_state(st, st.history, page, today, made, reveal=reveal)
+         if outcome is not None:
+             state["label"] = outcome.label
+@@ -887,7 +888,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+         (two ISO dates, or null for all dates), ``link`` (``pred`` / ``succ`` / ``kind``) and
+         ``example`` (the example list or pair, when the page has none)."""
+         st = self.server.state
+-        today, made = self._dates()
++        clock = self.server.today or dt.date.today()
++        made = clock
+         copy = replace(st, onepager_cache={}, history=History(), lock=threading.RLock())
+         compare = page == "compare"
+         if raw.get("example") is True:
+@@ -898,8 +900,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+         if isinstance(when, str) and when:
+             got = parse_date(when[:40])
+             if got is not None:
+-                today = got[0]
+-                copy.onepager_today = today
++                copy.onepager_today = got[0]
+         if "window" in raw:
+             win = raw.get("window")
+             if win is None:
+@@ -926,6 +927,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+         # pages keys (null at one slide) — the studio previews the page it shows. ``source`` is
+         # the COPY's source line (R-50): a slide printed while it shows a preview says the line
+         # of what it shows, never the committed session's
++        today = _dd_data_date(copy, page, clock)  # DD: after the example and the proposal
+         seam = onepager_compare_deck if compare else onepager_deck
+         deck = seam(copy, today, made)
+         blob = None
+@@ -943,11 +945,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
+ 
+     def _get(self, path: str) -> _Reply:
+         st = self.server.state
+-        today, made = self._dates()
++        compare_route = path in ("/onepager-compare",) or path.endswith("/onepager-compare")
++        today, made = self._dates("compare" if compare_route else "timeline")
+         _cls, text = marking(st.unclassified)
+         if path == "/launch":
+             # the boot screen the program opens on (ADR-0541) — outside the frame
+             chosen = st.onepager_today is not None
++            # DD W9 is NOT prototyped (the tile's words): the tile is handed the Timeline's date
+             return _html(
+                 lodestar_launch_html(st, unclassified=st.unclassified, today=today, chosen=chosen)
+             )

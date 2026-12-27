@@ -1,0 +1,5 @@
+[pytest]
+markers =
+    finding: fails on HEAD, passes with the proven fix
+    open: fix specified but not built; strict xfail
+    coverage: a scheduling case the provided files lack; passes on HEAD

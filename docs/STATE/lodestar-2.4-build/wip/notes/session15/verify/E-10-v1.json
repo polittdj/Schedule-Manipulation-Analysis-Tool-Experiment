@@ -1,0 +1,270 @@
+{
+ "area": "E-10",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "E-10-v1 (Fable 5.2)",
+ "started": "2026-12-10T16:01Z",
+ "ended": "2026-12-10T16:36Z",
+ "baseline": {
+  "tests/reports/test_onepager_progress_layout.py + _oracle.py + _exports.py + tests/parity/test_r57_assignment_leveling_delay_oracle.py": "308 passed",
+  "tests/lodestar/test_lodestar_progress_browser.py": "45 passed"
+ },
+ "entries": [
+  {
+   "id": "NUM-170",
+   "verdict": "HOLDS",
+   "oracle": "Hand arithmetic on printed dates (bar 3/2..3/12, Stop 3/6 17:00: 105 h / 249 h x 10 = 4.217 -> k 4 -> 0.4; x = x0 + days/(t1-t0) x (x1-x0)) against the live server's /api/state, the PPTX freeform extents (zipfile), the PDF clip rects and the browser DOM clip rects, K = 1 and K = 2 / 3, six windows, Timeline and Compare.",
+   "evidence": "p1.py: CHECKS 208 + 2448, FAILS 0 (window Wb: uid 1 cut 3 days, progress_x 142.8148 = x(3/6); Wa: done point ON the first day -> None; Wc right cut -> progress_x == drawn x1 944.0). p4.py browser DOM, screen + every printed sheet: CHECKS 2653 FAILS 0. Clamp: mutant m4 killed by test_the_window_decides_in_days[past-the-window-timeline]. Corner RA-07 (0.9 of ONE day, cut 1): shade_shows False (p2 c); hand-built test test_a_floored_bar_cut_at_the_window_s_left_edge_is_decided_in_days exists and kills m1. Restated NUM-207 (28 of 454,032): count UNVERIFIED (population not stated exactly); on mine (LTF + LTF2 + 24 h file, month-start windows 90/180/365/730 d, x0 112) 16 of 253,446 windowed bars are floored and cut, 4 with a part, days vs points disagree 0 (p6.log)."
+  },
+  {
+   "id": "NUM-248",
+   "verdict": "HOLDS",
+   "oracle": "Truth table worked by hand from A176 L-1 (13 rows); the Excel reader and the live server on a list with every Complete value; grep of every `shape=` setter.",
+   "evidence": "p2 (d): 13 of 13. p5 (2): Excel reader shapes [''] percents ['None'] for Yes / 100% / 50% / Complete / 1 / 0.5; Excel Timeline, Excel Compare, schedule PRIOR + Excel CURRENT: progress_x ['None'], no progress legend; Excel PRIOR + schedule CURRENT: spans on uids 1, 2, 3 (hand); live server with an Excel list: no span. Setters of shape: web/lodestar_schedule.py:219 and reports/session_payload.py:513 (behind derived == DERIVED) only. p1: a summary at 50 % with a Stop, a task in progress with no Stop, a milestone at 100 %: nothing on every painter. Mutants m3 (summary) and m14 (bool(it.shape)) killed by name. In today's terms: Timeline passes bool(it.shape); Compare passes bool(doc.current_derived) (onepager_compare.py:1752) — equivalent on real inputs (m13). The 12th record cell on complete rows: restore round trip p7, 1536 compared, 0 differ."
+  },
+  {
+   "id": "NUM-260",
+   "verdict": "HOLDS",
+   "oracle": "Exact integers: for a part on the k/days grid the decision is k > cut; for an off-grid part Decimal(repr(part)) x days rounded half up. Real files: k from the reader's instants in exact microseconds.",
+   "evidence": "p2 (a): 1,500,897 grid decisions (days 1..1200 full, samples to 999,999 days): 0 differ; p3: 0 of 400,000 at 999,999 days, 1 of 399,999 at 1,000,001, 121,994 of 400,000 at 2,560,350 (the docstring's own UNVERIFIED limit, measured). p6: LTF 107 and LTF2 91 partial parts, part*days below k on 58 / 39 (NUM-203's numbers exactly), L-16 decisions differing 0. p1 through the live server: Wa (uid 1) and We (uid 9, the only item: no legend entry) draw nothing at K = 1 and K >= 2. m1 ('>=') and m2 (truncation) killed by name. Pointer 'round(k / days, 6)' found: web/lodestar_schedule.py:833. BUT off the grid the stated rule fails at ties: finding E-10-F1 (hand-made record only)."
+  },
+  {
+   "id": "NUM-325",
+   "verdict": "HOLDS",
+   "oracle": "Hand: a = 112 + 1/31 x 832 = 138.838710, b - a = 7/31 x 832 = 187.870968, x 0.428571 = 80.516048, sum 219.354758 (exact inputs); twins of a clean hand layout judged by the tests' oracle.",
+   "evidence": "p2 (e): progress_x(0.428571, a, b) on the note's six-place inputs = 219.354759 (the inputs' own rounding; exact inputs give 219.354758). p5 (1): progress_x +/- 0.5e-6 -> no fault; +/- 2e-6 -> ['progress_x']; a whole part 1e-9 under x1 -> ['progress_x']; op.progress_x(1.0, ...) returns drawn[1] itself; m5 killed by test_complete_is_the_whole_bar_exactly[complete-relocated]."
+  },
+  {
+   "id": "NUM-356",
+   "verdict": "HOLDS",
+   "oracle": "Twins of a clean hand layout (uid 1 part 0.4, hand x 246.19354838709677 == layout) through tests/reports/page_space_oracle.faults.",
+   "evidence": "p5 (1): done_part 0.0 with its span at x0 -> ['progress_field']; 1.000001 at x1 -> ['progress_field']; 1.0 at x1 -> []; 1e-6 at its own x -> []. The restore door holds the same bounds (session_payload.py: 'not a number between 0 and 1')."
+  },
+  {
+   "id": "NUM-148",
+   "verdict": "HOLDS",
+   "oracle": "The operator's answer as recorded (LEAD-RULINGS-A176.md:56: 'Through the Stop date (Recommended)' -> \"Shaded: work done through the Stop date\") against the constant and every painter's legend, read back.",
+   "evidence": "reports/onepager.py:3295 PROGRESS_LEGEND == the ruled words; /api/state legend label (p1, every page), browser DOM text (p4), PPTX <a:t> run and pdftotext line (p8) all read 'Shaded: work done through the Stop date', present exactly when a span shows on that page. The second half of the claim (CONTRACT D6 amended by the lead) is NOT done: finding E-10-F4. The words are pinned by no test: finding E-10-F3."
+  },
+  {
+   "id": "NUM-150",
+   "verdict": "HOLDS",
+   "oracle": "A schedule with a 50 % task and no Stop through the reader; the SSI pair counted by this probe.",
+   "evidence": "p5 (3): notes () problems (), done_part None, progress_x None. schedule_sentences (web/lodestar_schedule.py:248) writes from the mapping, the left-out pairs and the drawn count only. p8: each SSI file draws 2125 rows, 162 in progress with no done part = 161 summaries + 1 task (the claim's 161 = the summaries)."
+  },
+  {
+   "id": "NUM-194",
+   "verdict": "MOOT",
+   "oracle": "The RECHECK file's own table and header; the one live row (67) run at the head.",
+   "evidence": "A plan-stage tally on head 1807d003: the file's header reads HOLDS 54, CHANGED 6, FALSE 7, NOT RUN 3 = 70 (arithmetic right). Row 67 (a one-day task: 'Stop == Finish -> whole bar' fails) was about a Stop-DATE mapping that A176 L-15 replaced ('a same-day bar is whole or nothing', web/lodestar_schedule.py:826-827). At the head: a one-day complete task is the whole 3-pt bar (p5 (4): width 3.0, progress_x == x1 True; p1 uid 6, Stop 13:00 of an 08:00-17:00 day -> whole, uid 7, Stop 12:00 -> nothing). The other 69 lines are not this area's and were not re-run."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-10-F1",
+   "class": "TEETH",
+   "law": "2",
+   "title": "L-16's 'half up' is a float product: an off-grid done part at an exact tie whose float product falls under .5 is decided a day low (0.58 of 25 days = 14.5 -> day 14), where the ruling, the docstring and the tests' own oracle say day 15; the tie the test names (0.5 of 5 days) and the two the work-list names (0.625 of 4, 0.7 of 15) are float-exact, so nothing sees it",
+   "repro": "cd wt/E-10 && PYTHONPATH=src:tests python scratch/E-10/p2.py ; python scratch/E-10/p3.py ; python scratch/E-10/p9.py wt/E-10",
+   "printed": "(b1) exact .5 ties (terminating decimals, days 1..4000): 148024 decisions, 1728 differ from half-up [(25, 0.58, 14, 15), (45, 0.7, 31, 32), ...] | (b) part 0.58, window from 3/16 (cut 14 days): progress_x None, legend progress False; the tests' oracle says: [('progress_x', \"'Tie' (UID 7): progress_x None where done_part 0.58 gives a span to x 121.043478\")] | p9: xlsx / pptx record edited 0.56 -> 0.58, restored by the real route: window from 2026-03-16: progress_x None, legend progress False",
+   "files": [
+    "src/schedule_forensics/reports/onepager.py:3339 (and its docstring :3327-3329)",
+    "tests/reports/page_space_oracle.py (_expected_x: Decimal half up)",
+    "tests/reports/test_onepager_progress_layout.py::test_a_part_off_the_day_grid_is_decided_at_its_nearest_whole_day"
+   ],
+   "not_established": "Reach beyond a hand-edited record: none found — every part the reader writes is on the grid (0 of 1.5M grid decisions and 0 of 198 real partial parts differ). Which of the two is the rule at a tie is the lead's."
+  },
+  {
+   "id": "E-10-F2",
+   "class": "TEETH",
+   "law": "2",
+   "title": "A Compare slide that works the shaded span from the PRIOR start (mutant m7) passes every test run: no test, no population case and no row of the SSI pair is a shaded Compare row whose START moved",
+   "repro": "scratch/E-10/mutants.py m7 ; cd scratch/E-10/mut (mutant applied) && python scratch/E-10/m7pop.py ; python scratch/E-10/m7ssi.py",
+   "printed": "m7 | SURVIVED | 300 passed in 14.16s ; 173 passed in 114.99s | schedule cases 33; shaded Compare rows whose start moved 0 | SSI pair, window none: K=71; shaded rows whose start moved 0 | hand pair, start moved 3/2 -> 3/4, Stop 3/8 17:00: progress_x 244.6516129032258 | hand x(3/8) on CURRENT dates 272.0967741935484 | oracle: ['progress_x']  (head: 272.0967741935484, oracle [])",
+   "files": [
+    "src/schedule_forensics/reports/onepager_compare.py:2251",
+    "tests/reports/test_onepager_progress_layout.py::_shaded_pair (task 1 moves its FINISH only)",
+    "tests/reports/page_space_population.py"
+   ],
+   "not_established": "The whole suite under m7: six report files of the first wide run were stopped after 8 minutes. The tests' oracle WOULD name it — only the case is missing."
+  },
+  {
+   "id": "E-10-F3",
+   "class": "TEETH",
+   "law": "2",
+   "title": "The legend's words the operator settled (\"Shaded: work done through the Stop date\") are pinned by no test: PROGRESS_LEGEND = \"Shaded: % complete\" — the wording PLAN-R rejects — passes 345 tests",
+   "repro": "scratch/E-10/mutants.py m15 ; grep -rn 'work done through' tests",
+   "printed": "m15 | SURVIVED | 345 passed in 34.67s ; grep: 0 hits",
+   "files": [
+    "src/schedule_forensics/reports/onepager.py:3292-3295 ('ONE constant, which no test repeats')",
+    "tests/reports/page_space_oracle.py:164 ('Its WORDS are not checked')"
+   ],
+   "not_established": "Whether the lead wants a settled operator sentence pinned (the comment calls it the operator's to change)."
+  },
+  {
+   "id": "E-10-F4",
+   "class": "TEXT",
+   "law": "2",
+   "title": "CONTRACT.md D6 still states the rule the build replaced: a legend entry \"Shaded: % complete\" when any item carries a percent (NUM-148 / L-3: 'CONTRACT D6 amended by the lead' — not done)",
+   "repro": "sed -n 1006,1008p docs/STATE/lodestar-2.4-build/CONTRACT.md",
+   "printed": "clipped to the bar's shape; a legend entry \"Shaded: % complete\" when any item carries a percent.",
+   "files": [
+    "docs/STATE/lodestar-2.4-build/CONTRACT.md:1006-1008"
+   ],
+   "not_established": "Whether CONTRACT.md is deleted at close-out with the working files (then stage F's ADR must carry the built rule instead)."
+  },
+  {
+   "id": "E-10-N1",
+   "class": "NOTE",
+   "law": "2",
+   "title": "R-78's question answered for what the head draws: on the operator's real file each Done part is ONE shape from the bar's left edge to x(Stop) — its END equals the hand k/days and MS Project's screen, but it (and the solid bar) runs straight through the split gaps MS Project draws dotted and unshaded",
+   "repro": "my own zipfile reader on scratch/operator/out/check/mine/deck.pptx (the lead's probe's deck of the head's archive); crop-bars.png looked at",
+   "printed": "MBGoTUikAECGvI bar (4704388, 8253204) done end 7319305 ratio 0.736842 left diff 0 (hand 98/133) ; ratios 0.446809 (42/94) 0.767857 x2 (172/224) 0.771429 (81/105) 0.892857 x2 (200/224) 1.0 ; 'Done part': 8 shapes for 8 bars",
+   "files": [
+    "scratch/operator/out/CHECK.md (carried: the instants, the pixel reading of msproject.png, the split segments — NOT re-run by me)"
+   ],
+   "not_established": "The class (LAW 2 or a new ask) and when it ships: the lead's and the operator's (R-78). The .mpp was not re-read by me."
+  },
+  {
+   "id": "E-10-N2",
+   "class": "NOTE",
+   "law": "2",
+   "title": "The worklist's oracle line 'an Excel-list item shades whole at 100 % only' (and shade_part's last branch) is unreachable in the program: every Excel item's percent is None, so an Excel list shades nothing, complete rows included",
+   "repro": "python scratch/E-10/p5.py wt/E-10",
+   "printed": "(2) Excel reader: shapes [''] percents ['None'] done parts ['None'] complete [True, True, False, True, False, False] ; Excel Timeline: progress_x ['None']",
+   "files": [
+    "src/schedule_forensics/reports/onepager.py:3307,3312"
+   ],
+   "not_established": "-"
+  }
+ ],
+ "mutants": [
+  {
+   "id": "m1",
+   "what": "shade_shows: '>' -> '>=' (a done point ON the window's first day shows)",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_a_floored_bar_cut_at_the_window_s_left_edge_is_decided_in_days",
+   "summary": "1 failed, 41 passed in 7.33s"
+  },
+  {
+   "id": "m2",
+   "what": "shade_shows: truncation instead of half up",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_a_done_point_on_the_window_s_first_day_shows_nothing[k-2-of-6-rounds-down-a-day-past-the-first-day-timeline]",
+   "summary": "1 failed, 91 passed in 8.32s"
+  },
+  {
+   "id": "m3",
+   "what": "shade_part: a COMPLETE schedule item with no done part (a summary) is shaded whole",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_only_non_summary_tasks_with_a_done_day_carry_a_done_part",
+   "summary": "1 failed, 25 passed in 7.40s"
+  },
+  {
+   "id": "m4",
+   "what": "progress_x: no clamp to the drawn bar",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_the_window_decides_in_days[past-the-window-timeline]",
+   "summary": "1 failed, 39 passed in 7.30s"
+  },
+  {
+   "id": "m5",
+   "what": "progress_x: a whole part re-derived instead of drawn[1]",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_complete_is_the_whole_bar_exactly[complete-relocated]",
+   "summary": "1 failed, 34 passed in 6.99s"
+  },
+  {
+   "id": "m6",
+   "what": "timeline draw: the 3-pt floor dropped from the uncut bar",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_progress_oracle.py::test_progress_x_a_span_ignoring_the_floor_is_named",
+   "summary": "1 failed, 104 passed in 8.04s"
+  },
+  {
+   "id": "m7",
+   "what": "compare draw: the span worked on the PRIOR start",
+   "file": "src/schedule_forensics/reports/onepager_compare.py",
+   "killed_by": "SURVIVED",
+   "summary": "300 passed in 14.16s",
+   "note": "SURVIVED also tests/reports/test_session_payload_done_part.py, test_deck_fallback_schedule.py, tests/lodestar/test_lodestar_progress_page.py (173 passed, mutants-m7-wide2.log). Behaviour changed: hand pair start 3/2 -> 3/4, Stop 3/8 17:00: mutant progress_x 244.6516, head 272.0968 == hand (m7ssi.py). NOT run under m7: the other six report files of the first wide run (killed after 8 min) and the rest of the suite."
+  },
+  {
+   "id": "m8",
+   "what": "pptx painter: the span runs the whole bar",
+   "file": "src/schedule_forensics/reports/pptx.py",
+   "killed_by": "tests/reports/test_onepager_progress_exports.py::test_each_exporter_paints_one_done_span_per_shaded_item[pptx-TL]",
+   "summary": "1 failed, 233 passed in 8.72s"
+  },
+  {
+   "id": "m9",
+   "what": "pdf painter: the span's clip runs the whole bar",
+   "file": "src/schedule_forensics/reports/pdf.py",
+   "killed_by": "tests/reports/test_onepager_progress_exports.py::test_each_exporter_paints_one_done_span_per_shaded_item[pdf-TL]",
+   "summary": "1 failed, 240 passed in 11.71s"
+  },
+  {
+   "id": "m10",
+   "what": "browser painter: the span's clip runs the whole bar",
+   "file": "src/schedule_forensics/web/static/lodestar_slide.js",
+   "killed_by": "tests/lodestar/test_lodestar_progress_browser.py::test_the_slide_paints_one_done_span_per_shaded_item_inside_its_bar[timeline]",
+   "summary": "1 failed in 1.92s"
+  },
+  {
+   "id": "m11",
+   "what": "timeline legend: an entry whenever an item carries a part (a window may hide every span)",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_the_window_decides_in_days[before-the-window-timeline]",
+   "summary": "1 failed, 35 passed in 6.95s"
+  },
+  {
+   "id": "m12",
+   "what": "compare legend: an entry whenever a row carries a part",
+   "file": "src/schedule_forensics/reports/onepager_compare.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_the_window_decides_in_days[before-the-window-compare]",
+   "summary": "1 failed, 36 passed in 7.39s"
+  },
+  {
+   "id": "m13",
+   "what": "compare: an Excel CURRENT list is taken for a schedule",
+   "file": "src/schedule_forensics/reports/onepager_compare.py",
+   "killed_by": "SURVIVED",
+   "summary": "300 passed in 14.00s",
+   "note": "EQUIVALENT on real inputs: every Excel item has percent None (p5: Yes / 100% / 1 / 0.5 -> percent None, shape ''), so shade_part returns None before it reads `schedule`. Only a hand-built CompareDoc differs."
+  },
+  {
+   "id": "m14",
+   "what": "timeline: every item is taken for a schedule item (an Excel-shaped item at 100 % no longer whole)",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_an_item_built_by_hand_with_a_percent_but_no_shape_is_shaded_whole_only_when_complete",
+   "summary": "1 failed, 73 passed in 7.25s"
+  },
+  {
+   "id": "m15",
+   "what": "the legend's words say '% complete' (the operator ruled 'through the Stop date')",
+   "file": "src/schedule_forensics/reports/onepager.py",
+   "killed_by": "SURVIVED",
+   "summary": "345 passed in 34.67s",
+   "note": "345 passed (three report files + the browser file). No test repeats the words (grep 'work done through' tests: 0 hits); the tests' oracle says 'Its WORDS are not checked'."
+  }
+ ],
+ "unverified": [
+  "NUM-207's count '28 of 454,032 windowed bars, 8 with a done part' and NUM-143's '0 of 29,376 on the SSI pair': the populations are not stated exactly; not reproduced (my own population: 16 of 253,446, 4 with a part, 0 disagreements).",
+  "'Right against MS Project' beyond the eight shaded bars of the operator's screenshot (the lead's probe; its pixel reading carried from CHECK.md, not re-run).",
+  "A real Firefox / Safari render or print (Chromium only, R-76).",
+  "Mutant m7 against the whole suite (stopped after 8 minutes on six report files).",
+  "Bars over 1,000,000 days: measured NOT exact (declared in the docstring; absurd for a schedule).",
+  "The colours of the span and mark (tone rule, contrast): not this area's numbers; only 'the span's fill differs from the bar's' was read in the browser.",
+  "The done part's own derivation (_done_part) beyond the 12 hand cases and the real files' re-computation by the same ruled formula: E-09's."
+ ],
+ "probes": {
+  "p1.py": "hand cases through the live server: JSON + PPTX + PDF, 2656 checks",
+  "p2.py / p3.py": "L-16 against exact arithmetic",
+  "p4.py": "browser DOM on the live page, 2653 checks",
+  "p5.py": "oracle bounds, Excel proof, no-Stop sentence, start-moved pair",
+  "p6.py": "the committed real files",
+  "p7.py": "restore round trip",
+  "p8.py": "SSI counts, legend words in PPTX / PDF",
+  "p9.py": "a hand-edited record through the restore door",
+  "mutants.py / m7pop.py / m7ssi.py": "15 mutants in scratch/E-10/mut"
+ }
+}

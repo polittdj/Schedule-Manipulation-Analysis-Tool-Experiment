@@ -182,8 +182,20 @@ COMPARE_LAYOUT_2_2 = (
 
 def test_added_2_4_is_exactly_what_both_placed_items_gained_after_their_last_field() -> None:
     assert len(PLACED_2_2) == 25 and len(PLACED_COMPARE_2_2) == 43
-    assert set(added_fields(op.Placed, PLACED_2_2)) == set(op.ADDED_2_4_ITEMS)
-    assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == set(op.ADDED_2_4_ITEMS)
+    # LODESTAR 2.5 (D2a) adds its own four after 2.4's, named by ``ADDED_2_5_ITEMS``
+    after_2_2 = set(op.ADDED_2_4_ITEMS) | set(op.ADDED_2_5_ITEMS)
+    # MOVED BY NAME (LODESTAR 2.8, build 3, item 8): the Timeline's item gained ``manual`` and
+    # ``dashed`` (``ADDED_2_8_ITEMS``) too; the compared row did not. Was: ``== after_2_2``
+    # lead note: LODESTAR 2.9 adds a split bar's five to both, and the ghost's two to the compared
+    # row (``ADDED_2_9_ITEMS``, ``ADDED_2_9_GHOST``). Was: each without them
+    split, ghost = set(op.ADDED_2_9_ITEMS), set(op.ADDED_2_9_GHOST)
+    assert split == {"pieces", "dots", "shaded", "mark", "worked"}
+    assert ghost == {"ghost_pieces", "ghost_worked"}
+    # lead note: LODESTAR 2.10 adds the % complete after a name to both (``ADDED_2_10_ITEMS``)
+    assert op.ADDED_2_10_ITEMS == ("percent_label",)
+    now = after_2_2 | split | set(op.ADDED_2_10_ITEMS)
+    assert set(added_fields(op.Placed, PLACED_2_2)) == now | set(op.ADDED_2_8_ITEMS)
+    assert set(added_fields(oc.PlacedCompare, PLACED_COMPARE_2_2)) == now | ghost
     assert len(set(op.ADDED_2_4)) == len(op.ADDED_2_4)
     # the contract's eight lead the items' tuple, in its order; the two reserved widths follow
     assert op.ADDED_2_4_ITEMS[:8] == CONTRACT_EIGHT
@@ -196,8 +208,15 @@ def test_added_2_4_is_exactly_what_both_placed_items_gained_after_their_last_fie
 def test_the_slide_itself_gained_exactly_the_one_field_that_says_where_its_dates_are() -> None:
     """Flag G20: what the browser painters read to know whether the dates are at the bar."""
     assert len(LAYOUT_2_2) == 47 and len(COMPARE_LAYOUT_2_2) == 53
-    assert added_fields(op.Layout, LAYOUT_2_2) == op.ADDED_2_4_SLIDE
-    assert added_fields(oc.CompareLayout, COMPARE_LAYOUT_2_2) == op.ADDED_2_4_SLIDE
+    # lead note: ``== op.ADDED_2_4_SLIDE`` until LODESTAR 2.9, which adds ``dividers`` after it (the
+    # lines between the swimlanes, ``ADDED_2_9_SLIDE``) to both slides and nothing else
+    assert op.ADDED_2_9_SLIDE == ("dividers",)
+    # lead note: LODESTAR 2.10 adds ``tiers`` after it (the chosen timeline rows,
+    # ``ADDED_2_10_SLIDE``) to both slides, in no JSON where nothing is chosen, and nothing else
+    assert op.ADDED_2_10_SLIDE == ("tiers",)
+    want = (*op.ADDED_2_4_SLIDE, *op.ADDED_2_9_SLIDE, *op.ADDED_2_10_SLIDE)
+    assert added_fields(op.Layout, LAYOUT_2_2) == want
+    assert added_fields(oc.CompareLayout, COMPARE_LAYOUT_2_2) == want
 
 
 def test_the_slide_says_whether_its_dates_are_at_the_bar_as_the_switch_says(
@@ -881,7 +900,9 @@ def test_the_layout_json_carries_the_new_keys_on_every_item() -> None:
     lay = timeline([item("Mid", 300, 400, 2), item("Gate", 600, 600, 3)])
     as_json = op.layout_json(lay)
     assert all(set(op.ADDED_2_4_ITEMS) <= set(p) for p in as_json["items"])
-    assert len(as_json["items"][0]) == len(PLACED_2_2) + len(op.ADDED_2_4_ITEMS)
+    assert len(as_json["items"][0]) == (
+        len(PLACED_2_2) + len(op.ADDED_2_4_ITEMS) + len(op.ADDED_2_5_ITEMS)  # 2.5's too (D2a)
+    )
     # ... and the slide's own one (flag G20)
     assert as_json["date_runs"] is True
     json.dumps(as_json)  # and it is JSON
@@ -1378,7 +1399,9 @@ def _mdy(iso: str | None) -> str | None:
     if iso is None:
         return None
     d = dt.date.fromisoformat(iso)
-    return f"{d.month}/{d.day}/{d.year % 100:02d}"
+    # two digits for 2000-2099, four otherwise (LODESTAR 2.7, debt B — the operator's rule)
+    year = f"{d.year % 100:02d}" if 2000 <= d.year <= 2099 else f"{d.year:04d}"
+    return f"{d.month}/{d.day}/{year}"
 
 
 def _under_connector(lay: dict[str, Any], p: dict[str, Any], span: tuple[float, float]) -> bool:
@@ -1530,10 +1553,30 @@ def date_run_problems(lay: dict[str, Any]) -> list[str]:
 
 def strip_added(as_json: dict[str, Any]) -> dict[str, Any]:
     """A layout's JSON without the keys 2.4 added — to its items and to the slide itself
-    (``ADDED_2_4``)."""
-    drop = set(op.ADDED_2_4)
-    items = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
-    return {**{k: v for k, v in as_json.items() if k not in drop}, "items": items}
+    (``ADDED_2_4``) — and the four 2.5 added to its items (``ADDED_2_5``, D2a) — and the two 2.8
+    added to the Timeline's (``ADDED_2_8_ITEMS``, item 8: taken off BY NAME, the pinned digest
+    unchanged) — and the one 2.8.1 added to both slides' lanes (``ADDED_2_8_1_LANES``, a chosen
+    background: taken off BY NAME, the pinned digest unchanged; a lane that HAS one keeps it, and
+    so moves the digest) — and the one 2.9 added to both slides (``ADDED_2_9_SLIDE``, the lines
+    between the swimlanes: 2.8.1's painters worked theirs out) — and the five of a split bar
+    (``ADDED_2_9_ITEMS``, ``ADDED_2_9_GHOST``: only where not set, so a slide that draws a stop
+    moves its digest) — and the one 2.10 added to both slides (``ADDED_2_10_SLIDE``, the chosen
+    timeline rows: only where none is drawn, so a slide with one moves its digest) — and the one it
+    added to both items (``ADDED_2_10_ITEMS``, the % complete: only where a name has none)."""
+    drop = {*op.ADDED_2_4, *op.ADDED_2_5, *op.ADDED_2_8_ITEMS, *op.ADDED_2_9_SLIDE}
+    unset = {*op.ADDED_2_9_ITEMS, *op.ADDED_2_9_GHOST, *op.ADDED_2_10_ITEMS}
+    items = [
+        {k: v for k, v in p.items() if k not in drop and (k not in unset or v)}
+        for p in as_json["items"]
+    ]
+    lanes = [
+        {k: v for k, v in ln.items() if k not in op.ADDED_2_8_1_LANES or v}
+        for ln in as_json["lanes"]
+    ]
+    kept = {
+        k: v for k, v in as_json.items() if k not in drop and (k not in op.ADDED_2_10_SLIDE or v)
+    }
+    return {**kept, "items": items, "lanes": lanes}
 
 
 def digest(as_json: dict[str, Any]) -> str:
@@ -1553,7 +1596,8 @@ def clean() -> dict[str, Any]:
     """A slide the checker passes: a bar with both dates beside it and a neighbour on its row, a
     bar at each edge with a date inside, a milestone, a bar with no place for its date (drawn as
     2.2 drew it), a bar across the whole chart with BOTH dates inside — and the data date through
-    a date run."""
+    a date run. (Lead note, LODESTAR 2.9: so small a list draws one task per row, so a test of what
+    stands BESIDE what on a row asks for ``two_per_row``; the slide is then the one it was.)"""
     lay = timeline(
         [
             item("Mid", 300, 400, 2),
@@ -1580,7 +1624,7 @@ def broken(change: dict[str, Any]) -> list[str]:
     return date_run_problems(lay)
 
 
-def test_the_clean_slide_is_clean_and_holds_every_case_the_breaks_need() -> None:
+def test_the_clean_slide_is_clean_and_holds_every_case_the_breaks_need(two_per_row: None) -> None:
     lay = clean()
     assert date_run_problems(lay) == []
     cases = {p["name"]: p for p in lay["items"]}
@@ -1643,13 +1687,15 @@ BREAKS: list[tuple[dict[str, Any], str]] = [
 
 @pytest.mark.parametrize(("change", "said"), BREAKS, ids=[said for _change, said in BREAKS])
 def test_mutation_each_way_of_breaking_a_date_run_is_named(
-    change: dict[str, Any], said: str
+    change: dict[str, Any], said: str, two_per_row: None
 ) -> None:
     found = broken(change)
     assert any(said in problem for problem in found), (said, found)
 
 
-def test_with_the_switch_off_a_label_inside_its_bar_is_2_2s_and_no_break() -> None:
+def test_with_the_switch_off_a_label_inside_its_bar_is_2_2s_and_no_break(
+    two_per_row: None,
+) -> None:
     """Ruling 5's rule reads the slide's own ``date_runs``: with the switch off a bar's one label
     inside it is 2.2's slide, not a fault — and the whose-name rule is held to IBM Plex Sans too
     (the same break, set where Plex's own margin is not met)."""
@@ -1727,26 +1773,80 @@ def test_mutation_a_date_under_its_own_connector_or_on_its_ghost_is_named(
 #: sha256 over the lines ``"<case> <sha256 of its layout JSON, ADDED_2_4 stripped>"`` of the 648
 #: slides laid out with the switch OFF — the list that was compared, line for line, with the one
 #: a PRISTINE checkout of 2.2.1 (main @ 78685917) produced on 2026-12-01. It moves only when
-#: 2.2's own layout moves; the comparison itself is ``test_switch_off_is_the_pristine_checkout``.
-SWITCH_OFF_POPULATION_SHA256 = "e20e78d622b7104c267a5158a81ad0d40f66dfa8b60ce5e0ecc6115910a01681"
+#: 2.2's own layout moves; the comparison itself is ``test_switch_off_is_the_pristine_checkout``
+#: (re-run 2026-12-18 against ``git archive 78685917 src``: 648 of 648 equal, this digest).
+#: RE-PINNED for LODESTAR 2.6 (the operator's request of 2026-12-18: the CHANGE SUMMARY names each
+#: task once, its start before its finish): was ``e20e78d6…a01681``. Measured 2026-12-19 by laying
+#: the population out on origin/main 4dc85376 and on this tree, each slide's digest taken with and
+#: without its ``summaries``: 302 of the 324 Compare slides differ, NONE of the 648 differs with
+#: the summaries taken off — the boxes' text is the only thing that moved. Against 2.2.1 the
+#: pristine-checkout comparison below now differs on those 302 slides' boxes, by design.
+SWITCH_OFF_POPULATION_SHA256 = "a4b991684d59eb0529eff5cad9335fd78c009fa7ff356a83bcb2631089943152"
+#: The same list with each slide's ``summaries`` (the CHANGE SUMMARY boxes) left out — what
+#: ``test_switch_off_is_the_pristine_checkout`` compares since LODESTAR 2.6 (lead ruling, build 1).
+#: Printed 2026-12-19 by 2.2.1's OWN code (``git archive 78685917 src``, run by this test's worker
+#: with ``summaries`` left out): 648 slides, each equal to this tree's. Red first: the comparison
+#: WITH the boxes reported "302 of 648 slides differ from 2.2" against the same archive.
+SWITCH_OFF_NO_SUMMARIES_SHA256 = "70ff1c04112a667e107d8d8b98e430e62b27edbf488879d75d2631d8155cb1db"
 PRISTINE_ENV = "LODESTAR_PRISTINE_SRC"
 
 #: Run by a process whose ``schedule_forensics`` is the PRISTINE checkout's: the same population
 #: (this tree's instrument, ``argv[1]``), laid out by that code, digested as ``digest`` does.
 _WORKER = r"""
-import dataclasses, hashlib, json, sys
+import dataclasses, hashlib, importlib.abc, importlib.machinery, json, sys, types
 sys.path.insert(0, sys.argv[1])
 import schedule_forensics
+
+
+# The population's helper module imports three modules of THIS tree that 2.2.1 does not have
+# (``reports.schedule_read``, ``reports.schedule_slack``, ``web.lodestar_schedule`` — E-17-F1,
+# E-18-F1: the comparison below failed with an ImportError against ``main @ 78685917`` for
+# that alone). The 648 cases are Excel lists and use none of them: a finder placed LAST in
+# ``sys.meta_path`` gives only a name the real code cannot find an empty module.
+class _Empty(types.ModuleType):
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return type(name, (), {})
+
+
+class _Missing(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    def find_spec(self, name, path, target=None):
+        if name.startswith("schedule_forensics."):
+            return importlib.machinery.ModuleSpec(name, self)
+
+    def create_module(self, spec):
+        return _Empty(spec.name)
+
+    def exec_module(self, module):
+        module.__path__ = []
+
+
+sys.meta_path.append(_Missing())
 from reports import page_space_population as pop
 from schedule_forensics.reports import onepager as op
-drop = set(getattr(op, "ADDED_2_4", ()))
+drop = set(getattr(op, "ADDED_2_4", ())) | set(getattr(op, "ADDED_2_5", ()))
+drop |= set(getattr(op, "ADDED_2_8_ITEMS", ()))  # LODESTAR 2.8 (item 8), by name
+drop |= set(getattr(op, "ADDED_2_9_SLIDE", ()))  # LODESTAR 2.9 (the lines), by name
+unset = {*getattr(op, "ADDED_2_9_ITEMS", ()), *getattr(op, "ADDED_2_9_GHOST", ())}  # a split bar's
+unset |= set(getattr(op, "ADDED_2_10_ITEMS", ()))  # LODESTAR 2.10 (the % complete), by name
+drop |= set(sys.argv[2].split(",")) if len(sys.argv) > 2 else set()  # the slide keys left out
 if hasattr(op, "DATE_RUNS"):
     op.DATE_RUNS = False
 out = {"__file__": schedule_forensics.__file__}
 for case in (*pop.timeline_cases(), *pop.compare_cases()):
     lay, _expect = pop.build(case)
-    as_json = {k: v for k, v in dataclasses.asdict(lay).items() if k not in drop}
-    as_json["items"] = [{k: v for k, v in p.items() if k not in drop} for p in as_json["items"]]
+    rows = getattr(op, "ADDED_2_10_SLIDE", ())  # LODESTAR 2.10, by name, where not set
+    whole = dataclasses.asdict(lay).items()
+    as_json = {k: v for k, v in whole if k not in drop and (k not in rows or v)}
+    as_json["items"] = [
+        {k: v for k, v in p.items() if k not in drop and (k not in unset or v)}
+        for p in as_json["items"]
+    ]
+    lane_drop = getattr(op, "ADDED_2_8_1_LANES", ())  # LODESTAR 2.8.1, by name, where not set
+    as_json["lanes"] = [
+        {k: v for k, v in ln.items() if k not in lane_drop or v} for ln in as_json["lanes"]
+    ]
     text = json.dumps(as_json, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
     out[case.ident] = hashlib.sha256(text.encode("ascii")).hexdigest()
 json.dump(out, sys.stdout)
@@ -1774,9 +1874,9 @@ def switched_on() -> dict[str, dict[str, Any]]:
 
 
 @pytest.fixture(scope="module")
-def switched_off() -> dict[str, str]:
+def switched_off(old_rules: Callable[..., Any]) -> dict[str, str]:
     """``{case: digest}`` of the population laid out with the switch OFF, the new keys stripped."""
-    with pytest.MonkeyPatch.context() as patched:
+    with old_rules() as patched:  # 2.2's order and packing too (LODESTAR 2.9 changed both)
         patched.setattr(op, "DATE_RUNS", False)
         return {ident: digest(strip_added(lay)) for ident, lay in _layouts()}
 
@@ -1789,7 +1889,16 @@ def test_switch_off_is_the_pinned_2_2_population(switched_off: dict[str, str]) -
 def test_switch_off_is_the_pristine_checkout(switched_off: dict[str, str]) -> None:
     """THE comparison: every slide of the population, laid out here with the switch off and the
     new keys taken off, against the SAME population laid out by a pristine checkout's code in a
-    process of its own. Set ``LODESTAR_PRISTINE_SRC`` to that checkout's ``src`` directory."""
+    process of its own. Set ``LODESTAR_PRISTINE_SRC`` to that checkout's ``src`` directory — e.g.
+    ``git archive 78685917 src | tar -x -C <folder>`` (2.2.1's ``main``).
+
+    E-17-F1 / E-18-F1 (WP-3): this test could not run any more — against 2.2.1's ``src`` the
+    worker died on an ImportError (the population's helpers import three modules 2.2.1 lacks;
+    red first, measured), and unset it skips. The worker now lays the population out with those
+    three stood in by empty modules (they are used by no Excel case), and it PASSED on 2026-12-18
+    against a ``git archive`` of 78685917: 648 slides, every digest equal, the list digest equal
+    to :data:`SWITCH_OFF_POPULATION_SHA256` — so that pin is what 2.2.1's own code writes, not a
+    figure this tree made of itself. It still SKIPS where no pristine ``src`` is given (CI)."""
     src = os.environ.get(PRISTINE_ENV)
     if not src:
         pytest.skip(
@@ -1801,8 +1910,14 @@ def test_switch_off_is_the_pristine_checkout(switched_off: dict[str, str]) -> No
     here = Path(op.__file__).resolve()
     assert pristine not in here.parents, "the pristine checkout would be compared with itself"
     env = {**os.environ, "PYTHONPATH": str(pristine), "PYTHONDONTWRITEBYTECODE": "1"}
+    # LODESTAR 2.6 (lead ruling, build 1): the comparison leaves out each slide's CHANGE SUMMARY
+    # boxes (``summaries``) on BOTH sides. 2.6 changed only the boxes' text, by design (the
+    # operator's request of 2026-12-18, item 1: each task named once, its start before its
+    # finish), so against 2.2.1 the 302 Compare slides whose boxes changed differ there and
+    # nowhere else; everything else on every slide must still be 2.2's.
+    left_out = ("summaries",)
     done = subprocess.run(
-        [sys.executable, "-c", _WORKER, str(TESTS)],
+        [sys.executable, "-c", _WORKER, str(TESTS), ",".join(left_out)],
         capture_output=True,
         text=True,
         env=env,
@@ -1814,9 +1929,16 @@ def test_switch_off_is_the_pristine_checkout(switched_off: dict[str, str]) -> No
     ran = Path(theirs.pop("__file__")).resolve()
     assert pristine in ran.parents, f"the worker imported {ran}, not the pristine checkout"
     assert set(theirs) == set(switched_off)
-    differ = sorted(ident for ident in theirs if theirs[ident] != switched_off[ident])
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(op, "DATE_RUNS", False)
+        ours = {
+            ident: digest({k: v for k, v in strip_added(lay).items() if k not in left_out})
+            for ident, lay in _layouts()
+        }
+    differ = sorted(ident for ident in theirs if theirs[ident] != ours[ident])
     assert not differ, f"{len(differ)} of {len(theirs)} slides differ from 2.2: {differ[:8]}"
-    assert list_digest(theirs) == SWITCH_OFF_POPULATION_SHA256
+    # was: assert list_digest(theirs) == SWITCH_OFF_POPULATION_SHA256 (that pin holds the boxes)
+    assert list_digest(theirs) == SWITCH_OFF_NO_SUMMARIES_SHA256
 
 
 def test_switch_on_no_date_run_breaks_the_ruling_anywhere(
@@ -1828,18 +1950,21 @@ def test_switch_on_no_date_run_breaks_the_ruling_anywhere(
 
 
 #: What the population must HOLD for the proof above to say anything: at least this many of each.
+#: LEAD NOTE (LODESTAR 2.9): four floors came down with the packing: with at most two bars on a row,
+#: fewer dates and names have to stand inside a bar (found 788, 1,688 and 1,510 of the 800, 1,700
+#: and 1,900 wanted), and 134 bars, not 150, are a ghost alone with its dates beside it.
 AT_LEAST = {
     "bars with three runs": 12000,
     "start beside": 11000,
-    "start inside": 800,
+    "start inside": 750,
     "finish beside": 10000,
-    "finish inside": 1700,
+    "finish inside": 1600,
     "both inside": 190,
-    "name inside": 1900,
+    "name inside": 1450,
     "name on rows of its own": 250,
     "name left": 2800,
     "complete with an inside date": 400,
-    "ghost-only bar with runs": 150,
+    "ghost-only bar with runs": 125,
     "bar with runs beside its ghost": 1500,
     "tagged": 600,
     "under a data-date line": 600,

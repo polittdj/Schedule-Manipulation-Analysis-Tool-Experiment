@@ -1,0 +1,384 @@
+[
+ {
+  "premises": [
+   {
+    "premise": "A4: ONE setting for both slides, as the colours, marking and data date are.",
+    "result": "FELL",
+    "evidence": "Whole-unit widths. Timeline, 11 years (730 to 832 pt): month 5.1 to 5.8 pt, week 1.3 to 1.5. Compare, 3 months (607 to 709 pt): week 46 to 54, day 6.6 to 7.7. So Years+Months+Weeks, chosen for Compare, leaves the Timeline with years alone under the 6.5 floor, less than 2.9.0 shows. Months+Weeks leaves it with neither row, so the usual timeline comes back. Mending one slide spoils the other. The date window, which decides the right units, is per slide.",
+    "repair": "Hold one whole value per slide (rows, forms, calendar or fiscal, first month): `onepager_timescale` and `onepager_compare_timescale`. Cost: one more attribute in LodestarState, SessionState, the protocol, the snapshot and CONTENT. The same four cache keys change, each reading its own page's value. The operator chooses fiscal once per slide. Clear should drop it with that page's window; Swap keeps it."
+   },
+   {
+    "premise": "D: a restore without the key goes back to the usual timeline and says so.",
+    "result": "FELL",
+    "evidence": "With one setting, restoring a Timeline would wipe the choice Compare is showing. Today a restore leaves the other page's choices alone. Probe: Compare had a window and a White swimlane; a Timeline export was restored; both were kept, by `_restore_choices`' own rule. Only the data date and the marking go to both pages.",
+    "repair": "The per-slide value repairs this too: a restore touches only its own page. Use a small function like `_restore_push`. `_restore_choices` is for per-swimlane pairs and cannot hold this value."
+   },
+   {
+    "premise": "D: format 9, in the order 9 > 8 > 7 > 6, works through every door.",
+    "result": "HELD",
+    "evidence": "In-memory prototype, eight sessions (one schedule, several, Compare, colours, hand items, unread work). PowerPoint, PDF and Excel each came back as 9 with an equal record. The stripped deck came back as 9 with the choice.",
+    "repair": "None. The builder must make all of these say '8 or 9': `_check_pieces` (twice), the 7/8-only key check, `restore_payload`'s re-check, `_record`'s Title test, and the 'formats 6, 7 and 8' sentences."
+   },
+   {
+    "premise": "D: older releases refuse format 9 by name.",
+    "result": "FELL",
+    "evidence": "Six released archives run, 2.5.0 to 2.9.0. All six refuse 9 in PowerPoint, PDF and Excel. 2.9.0 and 2.8.1 also refuse the stripped deck. 2.8.0, 2.7.0, 2.6.0 and 2.5.0 OPEN a stripped 9 deck without a word about the timescale, because they do not read the Title's format.",
+    "repair": "Only the words change: disclose it in the README, as 2.8.1 did for its own format."
+   },
+   {
+    "premise": "D: the Title needs its own 'had split tasks' mark.",
+    "result": "HELD",
+    "evidence": "Prototype without the mark: no stripped 9 deck gave the 'Where work stopped' sentence. One schedule or Compare still gets the page's 'may not say' notice. A deck of several schedules gets neither: its list comes back unmarked.",
+    "repair": "None. Write the mark only in a 9, so a stripped 8 keeps its bytes."
+   },
+   {
+    "premise": "E: the amended V3-1 mark, as the plan words it.",
+    "result": "FELL",
+    "evidence": "The plan contradicts itself. 'An export marks a schedule list that has no stops and is KNOWN to have none' covers every stop-free format-4 export, yet 'only such mixed exports change their bytes'.",
+    "repair": "Write: 'only in a record that is format 8 or 9'. Known means the schedule is held, or its digest is, or the list was restored marked. Say that a stop-free slide exported alone, and a mixed file written by 2.9.0, still get the sentence."
+   },
+   {
+    "premise": "E: with that repair, V3-1 is right on every path.",
+    "result": "HELD",
+    "evidence": "Mixed Compare through PowerPoint, PDF and Excel: silent after one restore and after two. Several schedules with stops in the second only (Excel): silent. A stop-free format-4 pair restored, CURRENT replaced by a split schedule, exported and restored: PRIOR is still doubted, as it should be. Stripped deck: still doubted. 2.9.0 opens a marked format 8 on all four carriers; 2.8.1 refuses it by name.",
+    "repair": "None. The mark also needs its own Excel settings line, and a rule in `_check_pieces` (only on a schedule's list, only in 8 or 9, never beside `pieces`, only `true`)."
+   },
+   {
+    "premise": "A4: choosing exactly today's rows is no choice.",
+    "result": "HELD",
+    "evidence": "By rule, not by run: `history.changed` compares values, so choosing it from None is no step, and from a choice it is one undoable step; the record falls to its base format. One jump to disclose: below 6.5 pt a month, no choice still draws every month line (`timescale()` has no floor), while a choice drops the row. So at 11 years, going from 2027 to '27 removes the month lines.",
+    "repair": "Normalise first: with Calendar the first month is stored as none, else two values that draw the same differ in Undo and in the record. Refuse a format 9 that holds the usual choice."
+   },
+   {
+    "premise": "Existing checker patterns cover hostile input.",
+    "result": "FELL",
+    "evidence": "Covered: four rows (`colours_of`'s count limit); no rows (`hand_of`'s 'empty list', NOT `colours_of`: `colours: []` is accepted); unknown unit or form (`colours_of`: 'does not know'); true for a month (`_check_parts`' ordinal test). Not covered: month 0 or 13; a JSON key given twice (accepted, last wins); an Excel label given twice (accepted, last wins); in a numbered Excel series, the LAST row deleted (reads as a shorter list) or both lines of a pair deleted (restored without a word).",
+    "repair": "In Excel write six fixed lines, one per unit ('not shown' or the form), plus 'years are' and 'fiscal year starts in'. Any missing line refuses by name, so no count is needed. Check 1 to 12 as a whole number. Leave duplicates last-wins, as for every other setting."
+   },
+   {
+    "premise": "Version 2.10.0 breaks no parsing, sorting, file name, installer or test.",
+    "result": "HELD",
+    "evidence": "Set in memory: `--version` prints LODESTAR 2.10.0; the record's program text comes back whole. No code found that parses, sorts or compares the LODESTAR version, or puts it in a file name; the installers carry the package version. The README's forbidden old numbers do not match inside '2.10.0'. The browser layout with one more character was not run.",
+    "repair": "None."
+   }
+  ],
+  "missing": [
+   "The stored name of each form. Store a fixed word ('year4', 'month-short'), never the example text. By general knowledge of Excel (not run here), a retyped 1/4 becomes a date and '27 loses its apostrophe. LODESTAR's own writer and reader keep both.",
+   "The record key's exact shape: rows as [unit, form] pairs in unit order, and the first month as 1 to 12 or none.",
+   "What Fiscal means when only months, weeks or days are shown: it changes nothing drawn. Keep it in the value, or refuse it?",
+   "What the pane shows when a chosen row is not drawn: it must still show the choice.",
+   "The restore's words: one sentence for 'the file's timescale was applied', one for 'back to the usual timeline', each naming the page.",
+   "The new key joins the Title before `_record`'s early return for several schedules, or that stripped deck loses it.",
+   "Sessions without the attribute: `restore_payload` guards 2.8 to 2.9 settings with `hasattr`, because tests restore onto minimal sessions.",
+   "The new document field for V3-1 goes LAST, with a default. It becomes part of document equality and so of the cache keys.",
+   "Close-out, version: `web/lodestar_shell.py:36`; `test_lodestar_surface_uid.py:744` and the README pin after it; `test_lodestar_launch.py:102`; `lodestar/README.md` lines 127, 273, 278, 579 to 600, 698 and 706; `docs/USER-GUIDE.md:431`; `docs/DESIGN-SYSTEM.md`; `pyproject.toml` 1.0.326; the nine installers; `LODESTAR.pyz`; HANDOFF, SESSION-LOG, NEXT-SESSION-PROMPT.",
+   "Close-out, format numbers: `test_lodestar_lane_grounds.py:813, 956-974, 1111`; `test_lodestar_lane_colours.py:414`; `test_lodestar_lane_s_fail_closed.py:297, 333`; `test_lodestar_restore_api.py:303`.",
+   "Close-out, new module `onepager_tiers`: `tools/lodestar/build_lodestar.py`'s member list and `test_lodestar_pyz.py:533, 602, 619` (62 to 63 members)."
+  ],
+  "simplify": [
+   "One value per slide removes the shared-restore rule and its 'the other slide changed too' sentence.",
+   "Six fixed Excel lines replace a numbered series and a count check.",
+   "V3-1 is the least useful part: a sentence that says 'may', draws nothing wrong and is already in the README's limits. It costs a document field, a list key, an Excel line, a checker rule and tests. V3-5 is two lines. Ship V3-5 now and leave V3-1 disclosed, unless the lead wants it.",
+   "If V3-1 stays, keep the known-lists-marked direction. The opposite (mark the doubtful ones) would silence true warnings in files 2.9.0 already wrote."
+  ],
+  "lead_ruling_needed": [
+   "Per slide (my advice) or one for both? If one, a restore without the key must leave the setting alone when the other slide is loaded, and then the restored slide is not drawn as it was exported.",
+   "Clear: drop the slide's timescale with its window (my advice), or keep it as the plan says?",
+   "V3-1: build it with the 'format 8 or 9 only' wording, or drop it from 2.10.0?"
+  ]
+ },
+ {
+  "premises": [
+   {
+    "premise": "A8: with 'x from the bars' own formula' and labels mid-band, a Days row tells the truth.",
+    "result": "FELL",
+    "evidence": "I laid out three items in 2.9.0 (window 3-16 Jan 2027, 59.4 pt a day). A task 1/4 to 1/8 is drawn 171.4 to 409.1. The band for the 8th runs 409.1 to 468.6, so the bar fills bands 4, 5, 6 and 7 and stops where '8' begins: a reader sees a finish of 7 January. A one-day task is a 3-pt stub. A milestone and the data date stand on the line before their own day's label.",
+    "repair": "Days row only: put each label ON its day's line (label_x = x of the day), not in the middle of the band. '8' then stands where the bar ends. Bars do not move. Put week labels just right of their line too. Add a test: each bar's end is under its own date's label."
+   },
+   {
+    "premise": "A5/B9: the feature is useful on the operator's real files.",
+    "result": "FELL",
+    "evidence": "HELD for years, halves and quarters; FELL for months, weeks and days on long files (832 pt, fiscal October).\nLTF2, 143 months: FY2025 / H1 / Q1 written; Months, Weeks, Days not drawn. LTF, 136 months: the same.\nHard_File, 5 months: Y, H, Q, Jan, 'Jan 4' written; Days not drawn.\n3 mo: all but Days (lines only). 6 mo: weeks 'Jan 4', no Days. 1 y and 2 y: 'Jan', weeks lines only. 3 y: 'Jan', no weeks. 5 y and 8 y: 'J'. 9 y: month lines only. 10 y: no months.\nLongest written spans: weeks 'Jan 4' 229 days, '1/4' 270; days '4' 84, 'Mon' 54, '1/4' 38.",
+    "repair": "Keep the units. Show these limits in the pictures, and have the pane say under each unit whether it fits THIS slide. Point to 'Date window' for finer rows."
+   },
+   {
+    "premise": "B9 last sentence: if no row can be drawn, the usual timeline is, so the axis is never blank.",
+    "result": "FELL",
+    "evidence": "On LTF and LTF2, fiscal Quarters + Months gives Quarters 'lines only' 0/49 and Months not drawn. Half years + Quarters + Months gives 0/25 and 0/49. A row counts as drawn, so the usual timeline does not return, and the axis has no word on it. 'Q1 FY27' needs about 37 pt; a quarter there is 17.4.",
+    "repair": "Remove 'lines without labels'. A row that cannot be written is not drawn, and that is said. If no row can be written, the usual timeline is drawn and the page says 'show Years as well'. This also ends 53 or 105 unlabelled week lines on one- and two-year slides."
+   },
+   {
+    "premise": "B9: one form per row; the widest member must fit every whole band.",
+    "result": "FELL",
+    "evidence": "It blanks readable rows, because the widest member (May, M, September) is tested against February. Longest span with month letters: usual header 128 months; plan 103 at 6.5 pt; each letter against its own band 114 at 6.5 pt, 128 at 5.5 pt. 'Jan' 53 against 55 months; 'January' 20 against 22. So lists of 8.7 to 10.7 years lose letters the usual header shows. Mixing never arises, and 1- against 2-digit days behaves.",
+    "repair": "Say 'each label fits its OWN whole band'. Set the single letter at 5.5 pt, as today. Then nothing the usual month row writes is lost up to 128 months."
+   },
+   {
+    "premise": "B10: a half year or quarter needs no year when a Years row is on the slide.",
+    "result": "FELL",
+    "evidence": "The row can be there with this band's label missing. (1) LTF2, fiscal October: FY2017 shows 23.3 pt and needs 32, so it is blank, while the quarter below (17.6 pt, needs 10.7) says a bare 'Q4'. (2) The data-date rule drops 'FY2027' on 0-3% of the days of the year at 832 pt, 12-18% at 730 and 34-42% at 607. On LTF2 with its real status date 2025-03-10 at 730 pt, FY2025, the current year, loses its name.",
+    "repair": "Judge the data-date marker inside the fit test: if it would drop a whole band's name, the row takes FY27 (0% dropped at 832 and 730; needs a band of 52 pt, so 607 stays at risk). And: a bare Q or H is written only under a year band that shows its name; else it is blank."
+   },
+   {
+    "premise": "B10: a bare day number is safe with a Months or Weeks row on the slide.",
+    "result": "FELL",
+    "evidence": "Window Mon 4 to Fri 8 Jan 2027, Weeks + Days: the only week is cut at the left, so it has no label (B11). The days say 4 5 6 7 8, with no month anywhere. Window 30 Dec to 8 Jan: 30 31 1 2 before the first week label. Months or Weeks alone, or Months under a wordless row, also carry no year. 'Mon' has no rule at all.",
+    "repair": "Bare day numbers only with a Months row; else 1/4. 'Mon' only with a Weeks row. One general rule replaces B10's list: the TOP drawn row always writes its year (\"Jan '27\", \"Jan 4, '27\")."
+   },
+   {
+    "premise": "A5: '27 and FY27 name one year.",
+    "result": "FELL",
+    "evidence": "The layout accepts years 2 to 9998 (run; year 1 and year 9999 already raise OverflowError in 2.9.0). '27 would stand for 27, 1927, 2027 or 2127. The slide's own dates refuse this: mdy gives 1/4/27, 1/4/1927, 1/4/2127.",
+    "repair": "Two-digit years only when every year on the slide is 2000-2068, as mdy does; else four digits."
+   },
+   {
+    "premise": "A2: a fiscal year is named for the year it ends in, for all twelve starts; January fiscal is allowed.",
+    "result": "HELD",
+    "evidence": "157,788 days, starts 1-12, walked day by day: 0 wrong when January is a case of its own. The common formula, year + (month >= start), names all 13,149 January-start days a year late (FY2028 for 2027). With January, FY2027 = calendar 2027, which is true.",
+    "repair": "Allow January. Write the January case into the plan and pin it."
+   },
+   {
+    "premise": "B9: against the usual header, no label disappears when the same units are chosen.",
+    "result": "FELL",
+    "evidence": "171 of 761 deck cases, 175 headers: month labels 4,070 against 4,070. Year labels 496 against 491: five headers lose a one-month end year (18 to 22 pt wide), for example Jan 2029 on June 2026 to Jan 2029. The deck cases never reach 104 to 128 months, where month letters go (above).",
+    "repair": "Accept the year loss (2.9.0 spills 2 pt there) and say so in the ADR. Add test spans of 104 to 143 months: the population cannot see them."
+   },
+   {
+    "premise": "B12: the foot sentence fits beside the source line in both exporters.",
+    "result": "HELD",
+    "evidence": "Measured with fit_footer, which both exporters call. Longest wording ('fiscal years (from September), half years and quarters'), risks clause on: read-me 405 pt, source cell 517, long two-file source on one line at 5.5 pt. On Compare the same source falls to 4.25 pt, one line, cell 367.",
+    "repair": "No change for the Timeline."
+   },
+   {
+    "premise": "B12: the slide's foot says what is there, on both slides and on the page.",
+    "result": "FELL",
+    "evidence": "Only the PowerPoint and PDF Timeline have the sentence. compare_read_me names no timeline, and lodestar_slide.js has no such line (grep: no hit).",
+    "repair": "Say 'the exported slide's foot', add the clause to Compare, and put the same words in the page's own timeline sentence."
+   },
+   {
+    "premise": "A3: weeks start on Sunday.",
+    "result": "UNVERIFIED",
+    "evidence": "The 24 files' settings are a reader's measurement; I did not repeat it. The label prints the date, so a Sunday week cannot say a wrong date.",
+    "repair": "None; the pane says 'weeks start on Sunday'."
+   }
+  ],
+  "missing": [
+   "Label size for one- and two-row timelines, and which size each row uses when it is the top one. Fit depends on it: the top row is 7 pt mono on the page and 8 pt bold in the exports; lower rows 6.5 or 5.5.",
+   "What 'every whole band' means when there is none (a window inside one fiscal year, or one day). Suggest: judge the visible part.",
+   "Whether the 6.5-pt floor is on whole bands only or on cut ones too. Whole only: a cut sliver must not remove a row.",
+   "Whether the 'widest member' is taken from the labels on the slide or from all twelve months. A January to May slide has no September.",
+   "Where the order of shorter forms runs for H, Q, Weeks, Days and \"Jan '27\". Only months and years are given. \"Jan '27\" must not fall to a bare 'Jan' when it is the top row.",
+   "One answer per deck or per page for the forms: pages of one deck can have different chart widths (names column 108 to 210).",
+   "Where the data-date triangle stands when there is one row (60 to 72): painters draw it at year_y0 = 48, above the only row.",
+   "Compare's chart can be about 607 pt wide (a reader's figure): weeks are then written up to 167 days ('Jan 4') and days up to 61.",
+   "Weekend and weekday marks: a day row is written only for windows up to 84 days, and 'Mon' is offered. That is enough; say they are left out."
+  ],
+  "simplify": [
+   "Drop the state 'lines without labels': a row is written or it is not drawn. This removes a rule, a message and the blank-axis fault.",
+   "Replace B10's three special cases with two: the top drawn row carries its year; a bare form needs its parent's name showing above it.",
+   "Drop the month form 'J' as a choice. Keep it only as the automatic short form of 'Jan'.",
+   "Drop \"Jan 4, '27\" as a choice. Use it only when Weeks is the top row."
+  ],
+  "lead_ruling_needed": [
+   "Days row: labels on the day's line (my repair), or leave Days out of 2.10.0? The operator named days, so I advise the repair. Mid-band labels must not ship.",
+   "Months on an 11 to 12-year list: today's header draws month lines there without letters; the plan draws no month row. Fiscal years + months, a likely first choice, then shows years only. Accept and say so, or suggest quarters in the message? I advise the message."
+  ]
+ },
+ {
+  "premises": [
+   {
+    "premise": "A1: one select per unit is simpler for this operator than top, middle and bottom rows.",
+    "result": "FELL",
+    "evidence": "I searched every single-select path in memory (plan / three row selects that the server sorts). Fiscal Y-Q-M from usual: 2/2. Y-H-M: 1/1. Months-weeks-days from usual: 3/2. Quarters only: 3/2. Months only, or month wording: 1/1. Quarters to half years with three shown: 2/1. Y-Q-M to M-W-D: 4/2. Y-Q-M to Y-M-W: 2/1. The plan is never shorter. Adding first, as people do, it refuses 1, 1, 2 and 1 times in the swap tasks; row selects cannot reach a fourth row. The operator asked for 'three tiers' and 'what I want to show in each tier'. POLARIS2's own dialog (static/timescale.js:57) already has top, middle and bottom.",
+    "repair": "Use three selects: Top, Middle and Bottom row. Each option holds unit and wording together ('Quarters: Q1', 'Months: January', 'Not shown'). The server puts the longest unit on top. The same unit twice is refused by name. Four controls replace eight."
+   },
+   {
+    "premise": "A1: no list depends on another.",
+    "result": "FELL",
+    "evidence": "Patched pane in Chromium: Half years set to '1st Half' (third wording), then Years set to Fiscal. The fiscal list has only 'H1 FY27', so the select showed 'Not shown' while the session still held the row. The next change to Months then dropped the row for good. A5 gives three calendar wordings against one fiscal. A10 also prints 'Q1 '27' where the pane says 'Q1'.",
+    "repair": "Give every unit the same wordings by id in both calendars. Drop '1st Half' and the separate 'H1 '27' and 'Q1 '27' entries; A10 adds the year when no Years row is shown, and the option says so."
+   },
+   {
+    "premise": "A refused fourth unit leaves the select on a value that was not taken.",
+    "result": "HELD",
+    "evidence": "The feared fault does not occur. Scripting on: one post, a refusal toast, Half years back on 'Not shown', focus kept, pane open. The same choice again posts and refuses again. Scripting off: the reloaded form shows the held values, but all three choices made before Apply were lost, a valid Fiscal included.",
+    "repair": "None with row selects."
+   },
+   {
+    "premise": "With scripting off, the operator can read why a choice was refused.",
+    "result": "FELL",
+    "evidence": "At 1440x900 the banner is at y 300-354 and starts at x 22. The open pane covers x 16-456, y 113-542, so it covers the start of the sentence.",
+    "repair": "Print the refusal inside the pane as well, or remove the usual refusal by using row selects."
+   },
+   {
+    "premise": "Commits at once are safe when two choices are made quickly.",
+    "result": "FELL",
+    "evidence": "Weeks (a fourth unit), then a month wording before the answer: two posts, both refused, and the valid month change was lost, because the whole form is sent each time.",
+    "repair": "Row selects remove the fourth-unit case. Test the duplicate-unit case."
+   },
+   {
+    "premise": "The fiscal start-month select is a live control at all times.",
+    "result": "FELL",
+    "evidence": "Under Calendar, choosing July changed no row but added an Undo step and stored (years, months, calendar, 7). That is a 'choice', so it would write format 9. Fiscal is just as dead when no Years, Half years or Quarters row is shown.",
+    "repair": "Use one select, 'Years run': January to December (calendar), February to January (fiscal) ... October to September (fiscal). This also removes the January fiscal year."
+   },
+   {
+    "premise": "With no choice the pane shows the timeline as drawn, and a first change brings no surprise.",
+    "result": "FELL",
+    "evidence": "The pane shows '2027' and 'Jan'. On 191 of the 761 deck cases, 10 decks draw letters (J) and 2 draw blanks. With rule 9, any other choice (Years '27, say) turns all 10 to 'Jan' and removes the month row from the 2. Example: compare-052, 16.7 pt a month. Adding a row and taking it off does return to no choice.",
+    "repair": "With no choice, say in the pane 'Usual timeline: months shorten by themselves'. Otherwise let the wording 'Jan' keep today's thresholds (20 and 6.5 pt)."
+   },
+   {
+    "premise": "The pane fits the frame's rules.",
+    "result": "HELD",
+    "evidence": "The eight-select pane is 440 x 429 px. It does not scroll sideways at 1440, 1366 or 360 px. At 1440x600 it scrolls and the reset is below the fold. Focus stays by id after a swap. Keyboard: one post on Tab. Contrast in the four views was not measured (UNVERIFIED).",
+    "repair": "None. Add the pane to the contrast sweep (test_lodestar_studio_browser.py:1493)."
+   },
+   {
+    "premise": "Step 5: the byte check sees that 2.10.0 with no choice equals 2.9.0.",
+    "result": "FELL",
+    "evidence": "Session 24's script sees a month label moved 0.05 pt, an empty 'tiers' key, a changed foot line and an empty record key. It is blind to the page: a WRONG headline and a WRONG menu bar were both UNSEEN, and an open() audit shows it reads no .js or .css. All 191 sampled sessions are POLARIS2's SessionState, never LodestarState. So the changed lodestar_slide.js is outside it.",
+    "repair": "Claim equality for the exports, record and layout only. Add a LodestarState leg that hashes studio_state (minus the bar), and hash the painted slide's SVG for a few cases, old script against new."
+   },
+   {
+    "premise": "Step 5 can demand no difference after every stage while E changes some exports.",
+    "result": "FELL",
+    "evidence": "The plan contradicts itself: E says marked mixed exports change their bytes, and step 0 adds splits and several schedules to the baseline. Read, not run.",
+    "repair": "Take V3-1 out of this build: ADR-0582's backlog has it, the operator did not ask for it, and it is only a sentence. Keep V3-5."
+   },
+   {
+    "premise": "The builders' order works.",
+    "result": "UNVERIFIED",
+    "evidence": "By reading. Stage 1 turns red: snapshot against protocol (test_onepager_fill_and_fit.py:431), the LibreOffice interop census, and the two walks compared with ACTIONS (test_lodestar_hand_items.py:170, test_lodestar_progress_page.py:965). Stage 2: the archive member list. Stage 3: ENTRIES, PANES, LANDINGS and H_CENSUS. Version and README tests: whenever the version is raised. Until stage 3 no real form drives the action.",
+    "repair": "Keep the order. Name these tests in each builder's brief."
+   }
+  ],
+  "missing": [
+   "Whether the pane is in step 1's pictures. It should be: the operator must see the control as well as the slide.",
+   "Whether days or weeks too fine for the slide are refused in the pane or accepted and then not drawn (A9), and what the select shows afterwards.",
+   "Where 'each of these is said on the page' appears: the pane, the banner or the headline.",
+   "The page headline reads years[0].label (web/onepager.py slide_sentences). The plan does not say what it uses with a fiscal choice.",
+   "The wiring list: ACTIONS, _FORM_ROUTES for both pages, _LANDING, the script's API table, palette entries, CONTENT and four layout cache keys. Without the API entry the form navigates; without the landing the pane closes with scripting off.",
+   "The words for the refusals, the toast, the Undo label and the reset.",
+   "In which step the version and README number are raised. The byte check needs one fixed program name.",
+   "The month held when the operator switches back to Calendar.",
+   "The foot line when a row was asked for but not drawn."
+  ],
+  "simplify": [
+   "Three row selects and one 'Years run' select instead of eight controls. The fourth-unit refusal and the out-of-order case go.",
+   "Two wordings for most units: long and short. Drop '1st Half', the separate with-year entries and 'Jan 4, '27'.",
+   "Drop January as a fiscal start: it draws calendar years with FY in front.",
+   "Move V3-1 out of this build.",
+   "Say a shortened or missing row once, in the pane or banner. Notes on every slide are more than was asked."
+  ],
+  "lead_ruling_needed": [
+   "Pane shape: three row selects that sort themselves (recommended) or one select per unit?",
+   "Months 'Jan' in a chosen timeline: keep today's thresholds, or accept that about 5% of decks change from J to Jan at the first unrelated choice?",
+   "V3-1: out of 2.10.0 (recommended), or in, with a byte check that names exactly the cells allowed to change?"
+  ]
+ },
+ {
+  "premises": [
+   {
+    "premise": "B6: the tiers can be added after the deck is laid out, on both slides, with nothing below y = 75 changing.",
+    "result": "HELD",
+    "evidence": "203 decks / 277 pages (Timeline and Compare, all families; synthetic decks, not real files). In 25 multi-page decks every page shared t0, t1, x0, x1, today_x and title. I painted one Timeline and one Compare deck in Chromium with released lodestar_slide.js and the row fields replaced: the lane and item markup was the same for 1, 2, 3-tall and 3-compact rows. Tier bands were not drawn.",
+    "repair": "None for the body. The exports' foot (y about 526) does change, so say 'no bar, row or swimlane' and not 'nothing below 75'."
+   },
+   {
+    "premise": "B6: the data-date line's gaps can be refitted without the body's label boxes.",
+    "result": "HELD",
+    "evidence": "Keeping stored gaps that end below y = 72 and rebuilding only the header gaps gave the original today_gaps on 270 of 270 pages with a data date. No gap crossed 72. The highest body gap starts at 78.28.",
+    "repair": "State the rule: new gaps = line_gaps(today_x, tier label boxes) + stored gaps with y1 > 72. Do not use header_boxes, which has the constants 48/60/72 built in."
+   },
+   {
+    "premise": "B6: the pass must refit the title zone.",
+    "result": "FELL",
+    "evidence": "On 277 of 277 pages, 'the finished subtitle ends at or above 38.5' gave the same answer as 'refitting to 38.5 changes nothing'. One row, two rows and compact rows leave the 47.5 title zone alone.",
+    "repair": "Delete the refit. If tall rows stay, only read where the finished subtitle ends."
+   },
+   {
+    "premise": "B7: tall rows with a compact fallback, one answer per deck, is a sound rule.",
+    "result": "FELL",
+    "evidence": "Pages of one deck never disagreed (0 of 60 multi-page decks), but the answer changes for one pair of files. Subtitles rebuilt from committed file names: Large Test File to Large Test File2 is tall until a date window, another data date and a second slide are all on (255 characters), then compact. A 36-character file name flips with a window alone. The limit was about 250 characters in my probe. Over 870 ordered pairs of 30 committed files, tall fits 870 plain, 856 with a data date, 506 with a window too, 12 with risks and a slide mark too. Population: Timeline 109 of 109 tall, Compare 83 of 94. Dragging the data date or setting a window would resize the header.",
+    "repair": "Use only 48/56/64/72 for three rows. Delete 39/50/61/72, the 38.5 test and the per-deck answer."
+   },
+   {
+    "premise": "The tall version is worth having.",
+    "result": "FELL",
+    "evidence": "It is seen often: all plain Compare pairs and every single-file Timeline I tried. But its bigger type holds fewer labels. With 1 pt of air each side, 'Jan' needs 12.8 pt at 6 pt and 16.4 at 8 pt; a five-year month is 13.9 wide, so compact writes Jan and tall only J. Today's months are 5.5 or 6.5 pt, so 6 pt is not a new small size.",
+    "repair": "Compact only. 'Only tall' is not possible, because long Compare subtitles reach 45.5. Show both in step 1 if the operator should judge size."
+   },
+   {
+    "premise": "6-pt labels fit 8-pt rows and 8-pt labels fit 11-pt rows.",
+    "result": "HELD",
+    "evidence": "Chromium ink at 8x, Plex Mono, baseline at row centre + 0.35 em: 6 in 8 leaves 1.50 above and 0.63 below; 6.5 in 8 leaves 1.25 and 0.38; 8 in 11 leaves 2.13 and 1.13. Font measurement: Liberation Sans Bold (Helvetica stand-in) 0.63 below at 6 pt, Carlito (Calibri stand-in) 0.87. Not rendered in PowerPoint or a PDF viewer.",
+    "repair": "Write 'baseline = row centre + 0.35 em' into C. The old literals (+8.5, -3.5) are wrong for 8-pt rows."
+   },
+   {
+    "premise": "The data-date triangle and line start at the top row without more change.",
+    "result": "FELL",
+    "evidence": "With the layout's fields as they are, the page's triangle and line, and the exports' today_segments, start at 48 whatever the rows: 9 pt low for a top at 39, and 12 pt above a single row at 60. With year_y0 replaced they start at 39 and 60 correctly.",
+    "repair": "The pass must also set year_y0 = top of the first row and year_y1 = top of the last row. mon_y1 stays 72. The painters' marker code then needs no change."
+   },
+   {
+    "premise": "The data-date caption is unaffected by the top row.",
+    "result": "HELD",
+    "evidence": "Its y is lanes_y1 plus a constant (onepager.py:5281 on), and the body's geometry does not move.",
+    "repair": "None."
+   },
+   {
+    "premise": "CHANGE SUMMARY and the header line at 72 keep their place on Compare.",
+    "result": "HELD",
+    "evidence": "Chromium: CHANGE SUMMARY's baseline is 68.5 in every row case. The header line reads mon_y1. The exports centre CHANGE SUMMARY between year_y1 and mon_y1, so without year_y1 = 64 it would sit 2 pt above the compact bottom row.",
+    "repair": "Covered by setting year_y1."
+   },
+   {
+    "premise": "LAW 1: the marking strips and the title at the top are not touched or covered.",
+    "result": "HELD",
+    "evidence": "The export strips are fixed at y = 1 to 9 from slide width, height and marking only; the title zone starts at 11. No row starts above 39 (48 if compact only). lodestar_slide.js draws no marking inside the slide.",
+    "repair": "None. Keep one check that the marking shapes are byte-equal with and without a choice."
+   },
+   {
+    "premise": "Nothing else that reads the year or month fields after layout breaks.",
+    "result": "HELD",
+    "evidence": "A search of all shipped Python and JavaScript finds only the painters and the headline at web/onepager.py:819, which reads years[0] and years[-1]. The data-date scrubber redraws from year_y0. Deck continuation, alt text and the page trial do not read them. This is from code reading.",
+    "repair": "With fiscal years on the slide, the headline still says calendar years. Say so or reword it."
+   },
+   {
+    "premise": "B9: what a row could not show is said 'on the page and in the slide's notes'.",
+    "result": "FELL",
+    "evidence": "I added a sentence to layout.notes and rendered a PowerPoint: the sentence is nowhere in the file and no notes part exists. Speaker notes come only from left_off_text (rows left off, legend note).",
+    "repair": "Drop speaker notes. Say it in the page's notes list and in the exports' foot. Extending left_off_text would also add a page to the PDF."
+   },
+   {
+    "premise": "B12: the slide's foot says what is there.",
+    "result": "FELL",
+    "evidence": "Only the PowerPoint and PDF have this line; the page's painter draws none. Compare's line has no timeline words today. Adding them takes it from 168 to 229 characters and the source cell from 527 to 380 pt; sources up to 96 characters still fit one line at 5.5 pt.",
+    "repair": "Say 'the exports' foot'. On the page put it in the notes. Name Compare's new wording."
+   }
+  ],
+  "missing": [
+   "Which layout fields the pass changes: year_y0, year_y1, tiers, today_gaps and notes, and nothing else.",
+   "Label sizes for one-row and two-row choices. Today's rows use 7 pt (8 in the exports) for years and 5.5 or 6.5 for months; the plan gives sizes only for three rows. One size for the page and the exports would keep 'the same label in all three' true.",
+   "Where the pass runs relative to the cache. cached_layout must be keyed on everything the layout is computed from, so either the choice goes into both deck keys (onepager-deck and onepager-compare-deck) or the pass runs after the cache.",
+   "The page's JSON is asdict(layout), so an empty tiers field would add a key to every slide. It must be left out when empty, in layout_json and in compare_layout_json, or the byte check fails.",
+   "Which label form is chosen once per deck. It can be, because all pages share one axis.",
+   "How a top-row label gives way to the triangle: move aside, then drop, as year_labels does today, but with the tier's own label width.",
+   "What fills 48 to 60 when only one row is shown (blank?).",
+   "How far the year shade and the solid, middle and dotted lines run on the page, where the lanes are see-through. In the exports the lanes hide them.",
+   "Where the 'could not be drawn' sentences appear on the page (deck_notes feeds the 'read with an assumption' list)."
+  ],
+  "simplify": [
+   "Three rows are always 48/56/64/72. This removes the tall geometry, the 38.5 test, the per-deck answer, the title refit and a header that changes size when the data date is dragged.",
+   "Delete 'refits the title zone' from B6 in any case.",
+   "Move year_y0 and year_y1 to the chosen rows, so the triangle, line, scrubber, CHANGE SUMMARY and header line work with today's painter code.",
+   "Keep the stored body gaps; recompute only the header's.",
+   "Say missing labels in the page's notes and the exports' foot only, not in speaker notes."
+  ],
+  "lead_ruling_needed": [
+   "Three rows: compact only (my recommendation), or keep the tall rows and accept that the header changes size when a window, data date, risks or a second slide lengthens a Compare subtitle?",
+   "With fiscal years on the slide, may the page's headline keep saying calendar years ('2026 to 2029')?"
+  ]
+ }
+]

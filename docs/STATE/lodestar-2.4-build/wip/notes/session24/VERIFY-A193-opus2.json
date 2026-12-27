@@ -1,0 +1,88 @@
+{
+ "verifier": "opus2",
+ "commit": "158f1101",
+ "findings": [
+  {
+   "id": "V2-1",
+   "law": "LAW 2; README 5 (\"the page names it\")",
+   "what": "On Compare a PRIOR schedule loaded LIVE whose task's work records cannot be read is drawn as one whole outline and the page says nothing. Beside a current bar in pieces it reads as a NEW stop; the notice asks only CURRENT (_unshaded_notices). R-A193-25 covers a RESTORED prior only.",
+   "evidence": "Real files, wp.py: PRIOR Hard_File_updated2, CURRENT Hard_File_updated, UIDs 187 and 210. 210 is withheld in PRIOR (\"a block of its recorded work ends before it starts\"), its outline is drawn whole (ghost_pieces None), the page holds no notice at all. Swapped (updated -> updated2) the page names 210.",
+   "fix": "Also ask PRIOR for its withheld tasks that have an outline on the slide (or a REMOVED row), in words of its own; the same list R-A193-24 will carry.",
+   "class": "PRODUCT"
+  },
+  {
+   "id": "V2-2",
+   "law": "R-A193-7, README 5 (\"shaded ... up to the file's Stop date, as MS Project does\")",
+   "what": "A first piece that is finished is drawn unfinished when the whole done part rounds to 0 days (_shading: k = 0 -> None). On a solid bar that lost half a day of tone; on a split bar a whole separate piece, worked and over, looks not started.",
+   "evidence": "Large_Test_File2 UID 4593: Start 2025-02-07 08:00, Stop 2025-02-07 17:00, resumes 2025-03-11, 1 %. Its first piece (one day, 3 pt) is in the full tone in page, pptx and pdf (p4593.png). The only one of 92 part-done split tasks of that file; 0 of 21 in each other Large file. split_paint.truth copies the same rounding, so no test can see it.",
+   "fix": "Ruling: shade a piece whose recorded end is on or before the Stop's own instant, whatever the day rounding says; or say it in the README.",
+   "class": "PRODUCT"
+  },
+  {
+   "id": "V2-3",
+   "law": "LAW 2; the ruling \"never at another piece's end\" (log, stage 3)",
+   "what": "When a date window opens on the very day work RESUMED, the task's true start date stands at the head of the piece that begins there, and where no later stop is in view the bar is solid: it reads as worked from that start date. One day earlier the same bar shows the stop with the date in it.",
+   "evidence": "twin UID 6997, window 2025-01-06 to 2025-03-27: a solid bar with 11/1/24 at its left end (pres.png); no work is recorded 2024-11-02 to 2025-01-05. Judge t1/tl2: only windows whose first day is a resume day do it (for example LTF2 from 2025-03-11, 14 bars or more). Nothing drawn is false by date.",
+   "fix": "Lead ruling: accept and add it to the limits, or let such a bar carry one label with both dates (SplitRow.dates' rule) and count the stop that ends at the window's first day as in view.",
+   "class": "PRODUCT"
+  },
+  {
+   "id": "V2-4",
+   "law": "LAW 2, R-A193-9",
+   "what": "No test opens a window on the day work resumes, exactly at a stop's end. Mutant s10 lives.",
+   "evidence": "s10 (stretches: s.finish >= lo for a stop) passes splits, split_exports, progress_layout, progress_exports, date_run_rules. On 6997 from 2025-01-06 it draws 286 pt of dots over nothing-in-view, pushes work to the right and adds the legend entry; page_space_oracle names it (1 fault), but no case asks.",
+   "fix": "That window as a case of test_a_piece_is_in_view_when_a_day_of_it_is; it also pins the answer to V2-3.",
+   "class": "TEETH"
+  },
+  {
+   "id": "V2-5",
+   "law": "R-A193-18",
+   "what": "The dots under a check and under a NEW tag that stand in a stop: no witness.",
+   "evidence": "o12 (check) and o13 / c14 (tag) live in the same five modules. Both are reachable and the oracle names them: o12 on 3 of 11 slides of LTF2 -> Leveled, 40 tasks (hunt.py, window 2025-01-10 to 01-30); o13 on 2 of 1,614 made-up Compares (hunt2.py seed 1).",
+   "fix": "One hand case each.",
+   "class": "TEETH"
+  },
+  {
+   "id": "V2-6",
+   "law": "R-A193-6; the lost-record restore",
+   "what": "A split PRIOR outline in the painters: its alt text, its dash and its emptiness are asked by nobody.",
+   "evidence": "x8 (no alt text on a split outline): 236 tests green; a deck that lost its record then comes back with NO prior rows (5 items -> 2, conf.py). x7 / f5 (solid line instead of dashed, PowerPoint / PDF) and j11 (outline FILLED on the page) live too: a prior outline would then look like a bar.",
+   "fix": "In test_compare_draws_... ask dash, no fill and the descr of each Prior activity shape; on the page its fill and dash.",
+   "class": "TEETH"
+  },
+  {
+   "id": "V2-7",
+   "law": "smaller",
+   "what": "Other survivors.",
+   "evidence": "o9: a name in a stop stands at its left, not in the middle. j9: .lss-stop takes the pointer. j10: the page's corner arcs turned the wrong way (concave), called witnessed in B3-NOTES 3b for the pptx only. u5: the \"N bars ... could not be read\" count wrong when bars of two reasons are named. u6: the 0 % notice cut at its cap without \"And N more\".",
+   "fix": "Stage E backlog, one assert each.",
+   "class": "TEETH"
+  },
+  {
+   "id": "V2-8",
+   "law": "README, What changed, item 5",
+   "what": "\"A date window that lies wholly inside a stop shows the dotted line with the task's name and dates\" is not true of a REMOVED task: name, dates and REMOVED stand alone, no dots, no outline (prem.png). And \"the page names it\" is untrue of a PRIOR outline (V2-1).",
+   "evidence": "twin -> LTF2, 6997 removed, window 2024-11-06 to 2025-01-01.",
+   "fix": "Add \"(a REMOVED task: its name and dates alone)\".",
+   "class": "TEXT"
+  }
+ ],
+ "mutants": "96 planted (22 onepager_splits.py, 21 onepager.py, 14 onepager_compare.py, 11 pptx, 8 pdf, 11 page script and css, 7 notices, 2 done part). 77 red by name (x11 only in the hand-item module, f3 and f3b only in progress_exports). ALIVE 19. Material: s10, o12, o13, c14 (= o13 on Compare), x7, x8, f5, j11. Small: o9, j9, j10, u5, u6. Dismissed: s11, s14, s20 equivalent (a cut end, a share of 0, an edge already inside the bar); o1 equivalent (a widened piece is 3 pt at most); o7 unreachable (both dates share one stretch only when the window is inside one stop, a full chart wide); o3 not reached (0 of 69 real and 2,951 made-up Compare slides differ): UNVERIFIED as equivalent.",
+ "test_diff": "94698a7d..158f1101: no loosened assert found. Every changed answer has its lead note; the sentence of 2.5 was replaced, its door tests kept. split_paint allows 3 pt of slack for shading inside a piece of 3 pt or less, and its truth uses the product's own whole-day rounding (V2-2).",
+ "held": [
+  "My own judge (axis read from year bands and lines, truth from the raw XML and MPXJ_W): Timeline 7 files' lists, about 950 windows (many shared between runs); Compare 10 pairs, about 420 (inside stops, at piece ends, a day either side); about 24,000 split bars and 680 split outlines read out of the pptx: every piece, stop, shading end right. Its only other complaints were its own: Hard_File_updated3's MPP table is of another save than the golden XML (UID 403; the drawing follows the XML).",
+  "Raw TimephasedData, 9 files: no recorded work in a stop, no gap over 5 days undrawn; the drawn done day is the Stop's own date in every part-done split task but 4593.",
+  "Text: about 17,000 words on split rows from pdftotext, 2,160 texts in Chromium: none across a piece's edge, none on dots, no foreign date but V2-3.",
+  "Page (DOM) = pptx = pdf on 89 slides with links, hand items, White, Grey and tint, REMOVED and NEW rows; one Activity shape a task; one and two a row.",
+  "page_space_oracle: 0 faults on all of these and on 2,951 made-up Compare slides.",
+  "LAW 1: CUI and UNCLASSIFIED twice on every slide of a two-slide deck with splits in pptx and pdf, header on all 8 sheets, bars on both printed pages. New in the files: dates of pieces, done part, shapes named by a name already on the slide. No other name.",
+  "Looked at: page in four views, print, PDF, PowerPoint through LibreOffice. A stop under about 1.5 pt shows as a white notch without dots (UID 7113, 2-day stops at 0.46 pt with 60 to 100 tasks): disclosed in the README."
+ ],
+ "not_checked": [
+  "PowerPoint itself, Edge, Python 3.10.",
+  "Full suite; the survivors j9 to j11 and u5, u6 against wider browser and studio modules.",
+  "README items 1 to 4 and 6 beyond the first verifier's work, except that each quoted sentence is in the source.",
+  "Exact wording of the restore paths V1-1 and V1-7 (being fixed)."
+ ],
+ "scripts": "/tmp/claude-0/s/111675134855/scratchpad/v3w (lib.py, tl1.py, tl2.py, pg.py, r.py, wp.py, pic.py, hunt.py, hunt2.py, mut3.py, mw.py, conf.py)"
+}

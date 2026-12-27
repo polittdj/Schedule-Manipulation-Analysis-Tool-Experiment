@@ -1,0 +1,21 @@
+"""mut.py SHARD N FILE-OF-MUTANTS [names]: each mutant in a copy of the checkout; prints what went red."""
+import subprocess,sys,os,runpy
+V="/home/user/Schedule-Manipulation-Analysis-Tool-Experiment"; S="/tmp/claude-0/s/136670852619/scratchpad/b4"
+k,n=int(sys.argv[1]),int(sys.argv[2]); M=runpy.run_path(sys.argv[3])["M"]; only=sys.argv[4:]
+w=f"{S}/mt{k}"; os.makedirs(w,exist_ok=True)
+subprocess.run(f"cd {V} && for d in src tests lodestar tools docs; do rm -rf {w}/$d; done; tar cf - --exclude=__pycache__ --exclude=docs/STATE src tests lodestar tools docs packaging pyproject.toml *.md | tar xf - -C {w}; ln -sfn {V}/00_REFERENCE_INTAKE {w}/00_REFERENCE_INTAKE",shell=True,check=True)
+env={**os.environ,"PYTHONPATH":w+"/src","PYTHONDONTWRITEBYTECODE":"1"}
+def run(files):
+    try: r=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","--tb=no",*(["-x"] if os.environ.get("FIRST") else []),*files],cwd=w,env=env,capture_output=True,text=True,timeout=900)
+    except subprocess.TimeoutExpired: return "TIMEOUT"
+    f=[l.split(" - ")[0].split("::",1)[-1] for l in r.stdout.splitlines() if l.startswith(("FAILED","ERROR"))]
+    return "RED "+" | ".join(f[:4])+(f" (+{len(f)-4})" if len(f)>4 else "") if f else ("*** ALIVE" if r.returncode==0 else "??? "+r.stdout[-300:]+r.stderr[-300:])
+if "base" in only: print("base =>",run(sorted({t for m in M for t in m[4]})),flush=True)
+for i,(name,f,a,b,tests) in enumerate(M):
+    if i%n!=k or (only and name not in only): continue
+    p=w+"/"+f; o=open(p,encoding="utf-8").read()
+    if o.count(a)!=1: print("BADPATCH",name,o.count(a),flush=True); continue
+    open(p,"w",encoding="utf-8").write(o.replace(a,b))
+    try: print(name,"=>",run(tests),flush=True)
+    finally: open(p,"w",encoding="utf-8").write(o)
+print("DONE",flush=True)

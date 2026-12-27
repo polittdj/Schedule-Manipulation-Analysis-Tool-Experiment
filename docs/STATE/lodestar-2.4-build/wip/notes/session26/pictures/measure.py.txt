@@ -1,0 +1,40 @@
+import json
+from PIL import Image
+import numpy as np
+from pathlib import Path
+S=Path(__file__).resolve().parents[1]/'shots'
+HEAD={'tiers','year_y0','year_y1','today_gaps','notes'}
+for j in 'abcd':
+    B,M=(json.load(open(S/f'{j}-{t}.json')) for t in('base','mock')); assert len(B)==len(M)
+    for n,(b,m) in enumerate(zip(B,M),1):
+        diff={k for k in b.keys()|m.keys() if b.get(k)!=m.get(k)}
+        gaps=[g for g in b['today_gaps'] if g[1]>72]==[g for g in m['today_gaps'] if g[1]>72]
+        sb,sm=(json.load(open(S/f'{j}-{t}-{n}.svg.json')) for t in('base','mock'))
+        print(f'== {j} slide {n}/{len(B)}: layout keys that differ {sorted(diff)}; outside the five: {sorted(diff-HEAD)}; body gaps equal {gaps}; painted lanes/links/items/summaries/legend equal {sb["body"]==sm["body"]} ({len(m["items"])} items)')
+        if n==1:
+            for cls in ('lss-year-label','lss-month-label'):
+                r=[x for x in sb['rows'] if x[0]==cls]; print('   today',cls,len(r),r[0][3] if r else '-',[x[1] for x in r][:4])
+        bad=[]
+        if len(sm['rules'])!=len(m['tiers'])-1 or [q[2] for q in sm['rules']]!=[t['y0'] for t in m['tiers'][1:]]: print('   RED hairlines',sm['rules'])
+        if sb.get('rules'): print('   RED a hairline on the usual timeline')
+        A=np.asarray(Image.open(S/f'{j}-mock-{n}.png').convert('RGB')).astype(int); k=A.shape[1]/960
+        def ink(q,t):
+            """(points from the row's top edge to the label's ink, and from the ink to its bottom edge), read off the pixels"""
+            x0,x1=q[2][0]+.3,q[2][2]-.3; a,z=t['y0'],t['y1']
+            c=A[round(a*k):round(z*k),round(x0*k):round(x1*k)]; dark=np.where((c.sum(2)<480).any(1))[0]
+            return (dark[0]/k-.25,(len(c)-1-dark[-1])/k-(.3 if t['y1']==72 else .25)) if len(dark) else None
+        for t in m['tiers']:
+            whole=[x for x in t['bands'][1:-1]] or t['bands']; lab=[x for x in t['bands'] if x['label_x'] is not None]
+            tight=min(lab,key=lambda x:x['x1']-x['x0']-x['label_w'])
+            r=[x for x in sm['rows'] if x[0]==t['unit']]
+            if len(r)!=len(lab): bad.append('count')
+            r.sort(key=lambda x:x[2][0])
+            over=[(p[1],q[1]) for p,q in zip(r,r[1:]) if p[2][2]>q[2][0]]
+            hit=[x[1] for x in r if sm['mark'] and x[2][0]<sm['mark'][2] and x[2][2]>sm['mark'][0] and t is m['tiers'][0]]
+            strk=[(x[1],l) for x in r for l in sm['lines'] if x[2][0]<l[0]<x[2][2] and l[1]<t['y1'] and l[2]>t['y0']]
+            edge=[x[1] for x,bnd in zip(r,sorted(lab,key=lambda q:q['label_x'])) if t['unit']!='days' and (x[2][0]<bnd['x0'] or x[2][2]>bnd['x1'])]
+            wide=max(x[2][2]-x[2][0]-bnd['label_w'] for x,bnd in zip(r,sorted(lab,key=lambda q:q['label_x'])))
+            got=[g for g in (ink(q,t) for q in r if not(sm['mark'] and abs((q[2][0]+q[2][2])/2-(sm['mark'][0]+sm['mark'][2])/2)<30)) if g]
+            print(f"   weight {r[0][4]}; painted label wider than the rule's width by at most {wide:.2f}; clear air from the ink to the line's edge above {min(g[0] for g in got):.2f}, below {min(g[1] for g in got):.2f}")
+            gap=min((q[2][0]-p[2][2] for p,q in zip(r,r[1:])),default=None)
+            print(f"   {t['unit']:9}{t['form']:15}page {t['pt']} pt (export {t['export_pt']}) painted {r[0][3]} bands {len(t['bands'])} labels {len(lab)}; tightest {tight['label']!r} band {tight['x1']-tight['x0']:.2f} label {tight['label_w']:.2f}; narrowest inner band {min(x['x1']-x['x0'] for x in whole):.2f}; least gap between labels {gap}; overlap {over} marker {hit} struck {strk} out of own band {edge}",bad or '')

@@ -1,0 +1,19 @@
+export const meta = {
+  name: 'lodestar-d3-maps',
+  description: 'LODESTAR 2.5: MAPS ONLY, on Opus, for two rulings of the operator (2026-12-05) — where MS Project ends the finished part of a bar (ruling 24) and "no task dropped: extra fields give way, then a second page" (ruling 23). Two mappers in parallel. Builds nothing; edits nothing of the repository.',
+  phases: [
+    { title: 'Map', detail: 'two mappers: MS Project\'s progress bar; more than one slide', model: 'opus' },
+  ],
+}
+
+const B = '/tmp/claude-0/s/422178489013/scratchpad/build'
+const REPO = '/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+const H = 'e9b7dca7'
+const INTRO = `You work on LODESTAR 2.5.0 (the standalone One-Pager program, lodestar/LODESTAR.pyz) in the repo ${REPO} (branch claude/nice-fermi-vwsjau, draft PR #738). This is MAPPING: nobody builds, nobody edits the repository, nobody runs git add / commit / push / stash / checkout / reset. The main tree is READ-ONLY, at ${H}: stages A and B and all of stage C but ruling 16. READ FIRST: ${B}/COMMON-S8.md (the common facts; its last bullets are the newest; where it names an older head, ${H} is today's), then your brief ${B}/briefs/D3-map.md WHOLE. You run on a model that is not the lead's: the lead re-runs every claim before it is used, so give each fact its exact command and the line it printed, and say UNVERIFIED where you did not run it. Never state a guess as a fact; never invent a field name, a function or a page — quote what you found and where. Keep your notes file current AS YOU GO; if it already exists a predecessor was stopped: read it, verify by running, continue. You are one of two mappers on a 4-core machine: ONE python (or java) process at a time, no whole test directory, nothing left running in the background when you return. Your final message IS your return: raw facts in the shape your brief names, no pleasantries — and never "waiting for a run": finish the run or say it did not finish.`
+
+phase('Map')
+const maps = await parallel([
+  () => agent(`${INTRO}\n\nYour id: D3-map-msp. Your PART: \`msp\`. Your map file: ${B}/maps10/D3-map-msp.md. Notes: ${B}/notes/D3-map-msp.md. Scratch: ${B}/scratch/D3-map-msp/. For Microsoft's documentation use the Microsoft Learn tools (find them with ToolSearch: "microsoft docs search", "microsoft docs fetch") and, where they do not hold a page, a web fetch of support.microsoft.com; send nothing of the schedule files to any outside service — only public documentation is fetched.`, { label: 'D3-map-msp', phase: 'Map', model: 'opus', effort: 'high' }),
+  () => agent(`${INTRO}\n\nYour id: D3-map-pages. Your PART: \`pages\`. Your map file: ${B}/maps10/D3-map-pages.md. Notes: ${B}/notes/D3-map-pages.md. Scratch: ${B}/scratch/D3-map-pages/.`, { label: 'D3-map-pages', phase: 'Map', model: 'opus', effort: 'high' }),
+])
+return { msp: maps[0], pages: maps[1] }

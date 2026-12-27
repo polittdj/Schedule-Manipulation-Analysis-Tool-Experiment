@@ -1,0 +1,29 @@
+# a start date 11/6/25 inside its bar, the finished part ending on its first "1": small type
+from fb import *
+N=36
+P=[(("Blue","Green","Gold")[k%3],f"T{k:02d}",304,600,10,60,None) for k in range(N)]
+
+st=tl(P); deck0=kit.deck_of(st,"timeline"); lay0=deck0.pages[0]; its=list(lay0.items)
+print("pages",len(deck0.pages),"label_pt",round(lay0.label_pt,2),"start labels",sorted({p.start_label for p in its if p.name.startswith("T")}),"inside",{p.start_inside for p in its if p.name.startswith("T")})
+ts=[i for i,p in enumerate(its) if p.name.startswith("T")]
+def end(n):
+    p=its[n]
+    if n not in ts: return p.progress_x
+    b=[(a,x,w) for wh,_t,a,x,_y,w,_h,ins in pp.date_run_blocks(lay0,p) if wh=="Start date"][0]
+    x=b[1] if b[0]=="l" else b[1]+b[2]
+    return x+0.3+0.07*ts.index(n)
+deck=lk.swept(deck0,end); lay=deck.pages[0]
+out={}
+for kind,data in (("pptx",lo(R["timeline","pptx"](deck,marking="CUI TEST",source="t"),"b4")),("pdf",R["timeline","pdf"](deck,marking="CUI TEST",source="t"))):
+    f=f"out/b4-{kind}.pdf"; open(f,"wb").write(data); K=1200/72; ims=[]
+    for n in ts:
+        p=lay.items[n]
+        subprocess.run(["pdftoppm","-r","1200","-png","-f","1","-l","1","-x",str(int((p.x0-2)*K)),"-y",str(int((p.y-lay.bar_h/2-0.5)*K)),"-W",str(int(34*K)),"-H",str(int((lay.bar_h+1)*K)),"-singlefile",f,"out/x/b4c"],check=True)
+        ims.append(Image.open("out/x/b4c.png").convert("RGB"))
+    out[kind]=ims
+w,h=out["pdf"][0].size
+o=Image.new("RGB",(2*w+20,N*(h+4)),(255,0,255))
+for c,kind in enumerate(("pptx","pdf")):
+    for i,im in enumerate(out[kind]): o.paste(im,(c*(w+20),i*(h+4)))
+o.save("out/b4.png"); print(o.size)
+o.crop((0,4*(h+4),2*w+20,26*(h+4))).save("out/b4-mid.png")

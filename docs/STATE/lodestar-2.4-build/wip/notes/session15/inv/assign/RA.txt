@@ -1,0 +1,14 @@
+wip/notes/session10/notes/D2a-builder-RETURN.md
+wip/notes/session10/notes/D2a-fix2-r1-RETURN.md
+wip/notes/session10/notes/D2a-fix2-r2-RETURN.md
+wip/notes/session10/notes/D2a-fix2-v1-RETURN.md
+wip/notes/session10/notes/D2a-fix2-v2-RETURN.md
+wip/notes/session10/notes/D2a-fixer-RETURN.md
+wip/notes/session10/notes/D2a-v2-A-RETURN.md
+wip/notes/session10/notes/D2a-v2-B-RETURN.md
+wip/notes/session10/notes/D2a-verifier-RETURN.md
+wip/notes/session10/notes/D2t-builder-RETURN.md
+wip/notes/session10/notes/D2t-verifier-RETURN.md
+wip/notes/session10/notes/P0-builder-RETURN.md
+wip/notes/session10/notes/P0-fixer-RETURN.md
+wip/notes/session10/notes/P0-verifier-RETURN.md

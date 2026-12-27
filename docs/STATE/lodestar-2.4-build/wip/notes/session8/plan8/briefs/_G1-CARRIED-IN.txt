@@ -1,0 +1,35 @@
+
+---
+## GROUP 1 AS THE LEAD CARRIED IT IN (your worktree's head holds it — read this before your QC-3)
+
+Your worktree is detached at the head the lead names in your prompt: group 1 (D, A, P1) is IN it. Where this block and the brief above
+disagree about what the tree holds, THE TREE WINS — find every anchor by name, and say in your return what moved.
+
+- **D (`lodestar/server.py`)**: a GET or HEAD whose `Sec-Fetch-Site` is `cross-site` or `same-site` is answered ONLY as a navigation
+  (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`) to a path of `PAGE_PATHS` (`/`, `/launch`, `/onepager`, `/onepager-compare`);
+  anything else is 403 "cross-site request refused". A studio call whose JSON names a field twice is 400 "a request field is repeated".
+  `_bind_options(os_name)`; `LodestarServer.allow_reuse_address = False`. The page's OWN requests (same-origin) are untouched.
+- **A (`web/lodestar_actions.py`)**: a schedule dropped on a slot that holds a schedule document KEEPS that document's fields where the
+  new file carries them (A1) — the sentence: "Read <file>: N tasks. It keeps the replaced schedule's swimlane field and include flag and
+  its 2 extra fields."; so a `mapping` call after such a drop that names the same fields changes nothing and logs NO step. The log label
+  of a mapping change that changes ONE part is its kind: "Swimlane field chosen" / "Include flag chosen" / "A field added" / "A field
+  removed" (Compare: "CURRENT: a field added" …); several parts, a field cleared or the extras re-ordered: "Schedule fields changed" /
+  "CURRENT schedule fields changed". The mapping toast says "N tasks selected" (not "drawn"). A target takes 1-18 digits; its toast adds
+  each refusing side's sentence. "Show the change" ON is refused while the pair counts a working day differently (`_DAY_LENGTHS`).
+  `clear`: "Schedule cleared"; Compare: "Both schedules cleared" (two schedules), "Both slots cleared" (a schedule beside an Excel list
+  or an empty slot); with no schedule on the page an Excel list keeps "List cleared" / "Both lists cleared" (a list beside an empty slot too).
+- **P1 (`web/lodestar_shell.py`, `lodestar_launch.py`, `lodestar_studio.py`, `static/lodestar_studio.css`)**: `translate="no"` and
+  `NO_TRANSLATE` on every page; `spellcheck=false writingsuggestions=false` on `lsPaletteQ` and `lsTitle`; `data-ls-jsonly` on the five
+  script-only controls (Dismiss, explain, data, full, `#lsPrint`) — hidden by `.no-js [data-ls-jsonly]`; `.no-js #lsData[hidden]
+  {display:block!important}`; the upload forms' layout select is labelled "Excel layout"; `_SCHEDULE_LEAVES_OFF`, `window_head(…, said=)`,
+  `_panel(model, said)`, `_left_off_titled(found, said)` ("Tasks left off the slide — N" for schedules), the Timeline drawer's caption
+  "Selected tasks — …" for a schedule; `main_region` hands `_panel` the page's words. NEW test files: `tests/lodestar/
+  test_lodestar_page_hygiene.py`, `tests/lodestar/test_lodestar_page_hygiene_browser.py` (they assert the five `data-ls-jsonly` controls
+  and that no control is dead with scripting off — a control you add or change must keep them green).
+- **The census file (`tests/lodestar/test_lodestar_schedule_words.py`)**: `TABLE` types `web.lodestar_studio._panel` as HELPER; the
+  sentence test gained the case `window-empty`; NEW `test_each_pages_toolbar_speaks_of_its_own_document[schedule|excel]` and
+  `test_a_mixed_pair_keeps_the_excel_words_of_the_studios_own_sentences[…]`; `_let_go_session` now undoes UNTIL the first schedule is back
+  (not a counted eight) because of A1.
+- **Still said of a pair of schedules, and NOT yours unless your brief names it** (P2 owns them in G3): the Compare drawer's caption
+  opens "Compared rows —" (and is cut off by `nowrap`); the slot heading "1 · The two lists".
+- The group head's archive is `lodestar/LODESTAR.pyz` as committed; the regression set is green on it.

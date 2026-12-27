@@ -1,0 +1,16 @@
+# a program that does not draw text highlight: what is left of the number?
+from fb import *
+x=open("out/d1-ten_T.pptx","rb").read(); z=zipfile.ZipFile(io.BytesIO(x)); o=io.BytesIO(); n=0
+with zipfile.ZipFile(o,"w",zipfile.ZIP_DEFLATED) as zo:
+    for name in z.namelist():
+        d=z.read(name)
+        if name.startswith("ppt/slides/slide"):
+            s=d.decode(); n+=s.count("<a:highlight>"); d=re.sub(r"<a:highlight>.*?</a:highlight>","",s).encode()
+        zo.writestr(name,d)
+print("highlights removed",n)
+a=png_pptx(o.getvalue(),"e1",200)[0]; b=png_pptx(x,"e1b",200)[0]
+h,w=a.shape[:2]
+Image.fromarray(np.vstack([b[int(h*.13):int(h*.42)],a[int(h*.13):int(h*.42)]]).astype("uint8")).save("out/e1.png")
+import pptx as PX
+for f in ("out/d1-ten_T.pptx","out/d1-rtl.pptx","out/d1-ten_C_hid.pptx","out/d1-long_pair.pptx"):
+    pr=PX.Presentation(f); print(f,"python-pptx opens it:",len(pr.slides),"slides",sum(len(s.shapes) for s in pr.slides),"shapes")

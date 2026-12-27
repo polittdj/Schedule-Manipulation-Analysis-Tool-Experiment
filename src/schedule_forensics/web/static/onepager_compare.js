@@ -48,8 +48,8 @@
       if (p.prior_start) parts.push("prior " + span(p.prior_start, p.prior_finish));
       if (p.current_start) parts.push("current " + span(p.current_start, p.current_finish));
     }
-    if (p.finish_delta_days) parts.push("finish " + (p.finish_delta_days >= 0 ? "+" : "−") + Math.abs(p.finish_delta_days) + " cal d");
     if (p.start_delta_days) parts.push("start " + (p.start_delta_days >= 0 ? "+" : "−") + Math.abs(p.start_delta_days) + " cal d");
+    if (p.finish_delta_days) parts.push("finish " + (p.finish_delta_days >= 0 ? "+" : "−") + Math.abs(p.finish_delta_days) + " cal d");
     parts.push(p.status);
     if (p.done) parts.push("complete (" + (tip.label || "status column") + ")");
     return parts.join(" · ");
@@ -162,6 +162,10 @@
         fits.push([svg.appendChild(el("text", { x: L.lane_col_x0 + 7, y: top + i * lh + ln.name_pt * 0.35, class: "op-lane-name", style: "font-size:" + ln.name_pt + "px" }, line)), L.lane_col_x1 - L.lane_col_x0 - 8]);
       });
     });
+    // the lines between the swimlanes, where the LAYOUT put them (reports/onepager.py lane_dividers)
+    (L.dividers || []).forEach(function (d) {
+      svg.appendChild(el("line", { x1: L.lane_col_x0, y1: d[1], x2: L.summary_x1, y2: d[1], class: "op-lane-divider" }));
+    });
     L.summaries.forEach(function (s) {
       var fill = laneVar(L.lanes[s.lane].color), g = el("g", { class: "opc-summary" });
       g.appendChild(el("rect", { x: s.x0, y: s.y0, width: s.x1 - s.x0, height: s.y1 - s.y0, fill: fill, class: "opc-sum-bg" }));
@@ -229,6 +233,9 @@
     host.appendChild(svg);
     fitAll(fits);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (svg.isConnected) fitAll(fits); });
+    // R-57 (A178): a text the page translator rewrites has a new length, so fit it to its cell
+    // again (fitting sets attributes only, which this does not observe: it cannot re-trigger)
+    if (window.MutationObserver) new MutationObserver(function () { if (svg.isConnected) fitAll(fits); }).observe(svg, { childList: true, subtree: true, characterData: true });
     return svg;
   }
 
@@ -253,16 +260,30 @@
     });
   }
 
+  // LODESTAR 2.5 (stage Pj): a comparison that needs two or more slides arrives as a DECK
+  // (#opcPages: every slide's layout; #opcData is slide 1) and is shown a slide at a time — the
+  // pager, the keys and the print's one marked sheet per slide are onepager_links.js's (its
+  // section 4), which this page hands its painter. One slide: the screen is what it was.
   function boot() {
+    var D = window.SFOnePagerLinks;
+    var was = D ? D.arrival() : 0; // the slide kept across ONE form post: read and removed FIRST, on every arrival
     var host = document.getElementById("opcHost"), data = document.getElementById("opcData");
     if (!host || !data) return;
     var L;
     try { L = JSON.parse(data.textContent || "null"); } catch (e) { L = null; }
     if (!L) return;
-    tip.label = L.status_label; // the status column the lists used (ADR-0539), for the tooltip
-    var svg = paint(host, L);
-    // the operator's logic links (ADR-0539): shafts under the items, heads over them (ADR-0543)
-    if (window.SFOnePagerLinks) { SFOnePagerLinks.paint(svg, L); SFOnePagerLinks.wire(host, "opc"); }
+    function show(where, one) {
+      tip.label = one.status_label; // the status column the lists used (ADR-0539), for the tooltip
+      var svg = paint(where, one);
+      // the operator's logic links (ADR-0539): shafts under the items, heads over them (ADR-0543)
+      if (D) D.paint(svg, one);
+      return svg;
+    }
+    if (!D) { show(host, L); return; }
+    var P = D.pages("opcPages"), at = P ? Math.min(was, P.length - 1) : 0;
+    show(host, P ? P[at] : L);
+    D.wire(host, "opc"); // ONCE: a page change re-marks the picks (D.mark), it never wires again
+    D.deck({ host: host, prefix: "opc", pages: P, first: L, at: at, show: show });
   }
   // ── intake: two slots, each the home.js idiom (a dropped workbook is handed to the SAME form the
   // picker submits, so there is one upload path per slot and it works without fetch) ──

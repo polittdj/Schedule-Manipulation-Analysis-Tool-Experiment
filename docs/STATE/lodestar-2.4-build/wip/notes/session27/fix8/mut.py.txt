@@ -1,0 +1,49 @@
+"""Mutants of fixer 8's lines, each in a copy: python mut.py <k> <n> [ids]"""
+import sys,os,subprocess
+S='/tmp/claude-0/s/200256565992/scratchpad/f8'; k,n=int(sys.argv[1]),int(sys.argv[2]); C=f'{S}/copy{k}'
+R='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+PX='src/schedule_forensics/reports/pptx.py'
+E='tests/lodestar/test_lodestar_look_exports.py'; I='tests/lodestar/test_lodestar_letter_ink.py'
+M=[
+('_ON_MARK, _OFF_MARK = 0.05, 0.5','_ON_MARK, _OFF_MARK = 0.05, 0.05'),
+('_ON_MARK, _OFF_MARK = 0.05, 0.5','_ON_MARK, _OFF_MARK = 0.05, 0.45'),
+('_ON_MARK, _OFF_MARK = 0.05, 0.5','_ON_MARK, _OFF_MARK = 0.05, 0.55'),
+('_ON_MARK, _OFF_MARK = 0.05, 0.5','_ON_MARK, _OFF_MARK = 0.0, 0.5'),
+('_ON_MARK, _OFF_MARK = 0.05, 0.5','_ON_MARK, _OFF_MARK = 0.3, 0.5'),
+('b + off > mark[0]','b - _ON_MARK > mark[0]'),
+('a - off < mark[1]','a + _ON_MARK < mark[1]'),
+('light = white or any(_on_part(place, done) for place in at)','light = True'),
+('light = white or any(_on_part(place, done) for place in at)','light = white'),
+('light = white or any(_on_part(place, done) for place in at)','light = any(_on_part(place, done) for place in at)'),
+('light = white or any(_on_part(place, done) for place in at)','light = white or all(_on_part(place, done) for place in at)'),
+('inked = [(x, x + w, True)] if placed is None else []','inked = [(x, x + w, white)] if placed is None else []'),
+('inked = [(x, x + w, True)] if placed is None else []','inked = []'),
+('white = inside_ink(lay, hue) == DONE_OPPOSITE','white = contrast_ink(hue) == DONE_OPPOSITE'),
+('hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]\n    white','hue = LANE_PALETTE[p.lane % len(LANE_PALETTE)]\n    white'),
+('hue = LANE_PALETTE[lay.lanes[p.lane].color % len(LANE_PALETTE)]\n    white','hue = LANE_PALETTE[lay.lanes[0].color % len(LANE_PALETTE)]\n    white'),
+('for ch, at in [] if bit.ground else zip(bit.text, spots, strict=True):','for ch, at in zip(bit.text, spots, strict=True):'),
+('                if not ch.isspace():\n                    light','                if True:\n                    light'),
+('inked.append((min(at)[0], max(at)[1], light))','inked.append((*min(at), light))'),
+('inked.append((min(at)[0], max(at)[1], light))','inked.append((*max(at), light))'),
+('any(_on_part(place, done) for place in places[n][i])','all(_on_part(place, done) for place in places[n][i])'),
+('over = places is None or any','over = places is not None and any'),
+]
+env={**os.environ,'PYTHONPATH':C+'/src','PYTHONDONTWRITEBYTECODE':'1'}
+if not os.path.isdir(C): subprocess.run(['git','clone','-q',R,C],check=True)
+subprocess.run(f"cd {R} && cp -r src tests {C}/",shell=True,check=True)
+p=subprocess.run([sys.executable,'-c','import schedule_forensics;print(schedule_forensics.__file__)'],cwd=C,env=env,capture_output=True,text=True).stdout; assert p.startswith(C),p
+only=[int(x) for x in sys.argv[3:]]
+for i,(a,b) in enumerate(M):
+    if (only and i not in only) or (not only and i%n!=k): continue
+    q=C+'/'+PX; s=open(q,encoding='utf-8').read()
+    if s.count(a)!=1: print(i,'NOT FOUND',s.count(a),repr(a[:60]),flush=True); continue
+    open(q,'w',encoding='utf-8').write(s.replace(a,b))
+    try:
+        by=[]
+        for what,args in (('files',[E,'-k','not mutation and not hand and not letter_for']),('pixels',[I,'-k','melts and 7.0'])):
+            r=subprocess.run([sys.executable,'-m','pytest','-q','-p','no:cacheprovider','--tb=no',*args],cwd=C,env=env,capture_output=True,text=True)
+            hit=[l.split(' - ')[0].split('::')[-1] for l in r.stdout.split('\n') if l.startswith('FAILED')]
+            if 'ERROR' in r.stdout: print(i,'BROKEN RUN',r.stdout[-300:]); break
+            by.append(f"{what} {len(hit)}: {sorted({h.split('[')[0] for h in hit})[:4]}")
+        print(i,'red' if any(not x.split()[1].startswith('0') for x in by) else 'ALIVE',repr(b[:80]),'|',' | '.join(by),flush=True)
+    finally: open(q,'w',encoding='utf-8').write(s)

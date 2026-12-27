@@ -1,0 +1,48 @@
+import sys,re,io,zipfile,os
+T='/tmp/claude-0/s/200256565992/scratchpad/base'; sys.path[:0]=[T+'/src',T+'/tests',T+'/tests/lodestar']
+import percent_kit as pk
+from schedule_forensics.reports import pptx, pdf, onepager as op
+F=float(os.environ.get('F','.85')); deck=sys.argv[1]; out=sys.argv[2]
+from PIL import ImageFont
+C=ImageFont.truetype('/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf',1000)
+def cw(s,pt): return C.getlength(s,features=['-kern'])*pt/1000
+def hrun(t,pt,b): return f'<a:r><a:rPr lang="en-US" sz="{round(pt*100)}"{" b=\"1\"" if b else ""} dirty="0">{pptx._fill("1A1A1A")}<a:highlight><a:srgbClr val="FFFFFF"/></a:highlight><a:latin typeface="Calibri"/></a:rPr><a:t>{t}</a:t></a:r>'
+old_run=pptx._run
+def run(text,size,color,bold,glow=False):
+    if isinstance(text,tuple): return hrun(text[0],max(F*size,min(size,5)),text[1])
+    return old_run(text,size,color,bold,glow)
+pptx._run=run
+def spans(p): return p.shaded if p.pieces is not None else ([(p.x0,p.progress_x)] if p.progress_x is not None else [])
+def inked(text,x,pt,ink,sp):
+    o=[]
+    for i,ch in enumerate(text):
+        a=x+cw(text[:i],pt); b=a+cw(ch,pt); c='FFFFFF' if any(a<v and b>u for u,v in sp) else ink
+        if o and o[-1][1]==c: o[-1][0]+=ch
+        else: o.append([ch,c])
+    return [(t,c,True) for t,c in o]
+def label(s,lay,p,runs,hue):
+    lines,al,x,y,w,h=pptx.label_block(lay,p); ink=pptx.inside_ink(lay,hue) if p.inside else pptx._INK; n=p.percent_label; paras=[]
+    at=len(p.name.rstrip())+1; k=0
+    for line in lines:
+        i=at-k if n and 0<=at-k<len(line) else None; k+=len(line)+1
+        parts=[line] if i is None else [line[:i],(n,bool(p.inside)),line[i+len(n):]]
+        r=[]; pos=x
+        for q in parts:
+            if isinstance(q,tuple): r.append((q,'',False)); pos+=cw(n,pptx_pt(lay)*F)
+            elif q: r+= inked(q,pos,lay.label_pt,ink,spans(p)) if p.inside else [(q,ink,False)]; pos+=cw(q,lay.label_pt)
+        paras.append(r)
+    for t,c in runs: paras[-1].append((' '+t,c,True))
+    s.paragraphs(x,y,w,h,paras,lay.label_pt,align=al,glow=not p.inside,name=f'Label: {p.name}')
+def pptx_pt(lay): return lay.label_pt
+pptx._label=label; pptx.LANE_TONE=('1A1A1A',)*10
+old_ink=pptx.inside_ink
+ff=pptx._finished_part
+def fin(s,lay,p,c):
+    pptx.inside_ink=lambda *_:'FFFFFF'; ff(s,lay,p,c); pptx.inside_ink=old_ink
+pptx._finished_part=fin
+st=pk.made(deck)
+d=pk.deck_of(deck,st); comp=pk.DECKS[deck].page!='timeline'
+b=(pptx.render_onepager_compare_deck_pptx if comp else pptx.render_onepager_deck_pptx)(d,marking='CUI TEST',source='x')
+open(out+'.pptx','wb').write(b)
+L=d.layouts[0] if hasattr(d,'layouts') else d.pages[0]
+L=getattr(L,'layout',L); print('label_pt',L.label_pt,'bar_h',round(L.bar_h,2),[ (p.name[:20],p.percent_label,p.inside) for p in L.items if p.percent_label][:12])

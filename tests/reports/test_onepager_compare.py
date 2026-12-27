@@ -401,7 +401,13 @@ def test_a_type_change_draws_a_diamond_ghost_under_a_bar(
         "",
         "",
     )
-    assert "Was a milestone: finish +21 cal d, start \u22128 cal d" in _box_text(lay, p.lane)
+    # LODESTAR 2.6 (the operator's request of 2026-12-18): the START first, and the worst slip
+    # named ONCE — its own line after ``worst slip:``, not again below (was: "Was a milestone:
+    # finish +21 cal d, start -8 cal d" among the lines, after "worst slip: Was a milestone
+    # (+21 cal d)")
+    text = _box_text(lay, p.lane)
+    assert "worst slip: Was a milestone: start \u22128 cal d, finish +21 cal d" in text
+    assert text.count("Was a milestone") == 1, text
 
 
 def test_mutation_the_variance_flag_puts_the_run_back_on_the_labels(
@@ -465,7 +471,11 @@ def _summary_figures(lay: CompareLayout, doc: CompareDoc) -> list[tuple[str, str
                 else:
                     assert any(n == name and f == figure for n, f, _s in cells), line
                 found.append((name, what, figure))
-        worst = re.search(r"worst slip: (.+?) \(([+\u2212]\d+) cal d\)", text)
+        # LODESTAR 2.6: the worst slip is its own change line after "worst slip:" (its finish
+        # the slip; was "worst slip: Slips (+30 cal d)") — its figure is still checked here
+        worst = re.search(
+            r"worst slip: (.+?): (?:start [+\u2212]\d+ cal d, )?finish ([+\u2212]\d+) cal d", text
+        )
         if worst:
             figure = int(worst.group(2).replace("\u2212", "-"))
             assert any(n == worst.group(1) and f == figure for n, f, _s in cells), text
@@ -528,7 +538,9 @@ def test_the_summary_column_has_one_box_per_lane_naming_the_worst_slip(
     a = lay.summaries[0].lines
     joined = " ".join(a)
     assert "slipped 1" in joined and "pulled in 1" in joined and "new 2" in joined
-    assert any("Slips" in line and "+30 cal d" in line for line in a)
+    # LODESTAR 2.6: the worst slip named once, as its own line (it may wrap); was a line holding
+    # both "Slips" and "+30 cal d" (the task's own line, beside "worst slip: Slips (+30 cal d)")
+    assert "worst slip: Slips: finish +30 cal d" in joined and joined.count("Slips") == 1
     c = lay.summaries[2].lines
     assert any("new 1" in line for line in c) and any("no slip" in line for line in c)
 

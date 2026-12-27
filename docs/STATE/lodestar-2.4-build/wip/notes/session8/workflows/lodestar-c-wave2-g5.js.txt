@@ -1,0 +1,65 @@
+export const meta = {
+  name: 'lodestar-c-wave2-g5',
+  description: 'LODESTAR 2.5 wave 2, group 5 (Opus agents): F — the fixer of the whole-page findings (six small product fixes, the lead\'s rulings typed into the census, three tests Z could not write) in its worktree; then an independent verifier; then a fixer where the verifier found a blocking defect or a gap',
+  phases: [
+    { title: 'Build', detail: 'one builder, in its own worktree', model: 'opus' },
+    { title: 'Verify', detail: 'one independent verifier (scratch copies, mutants, Law 1, Excel bytes)', model: 'opus' },
+    { title: 'Fix', detail: 'a fixer where the verifier found a blocking defect or a gap', model: 'opus' },
+  ],
+}
+
+const B = '/tmp/claude-0/s/422178489013/scratchpad/build'
+const REPO = '/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+const H = '254ea1f9'
+const INTRO = `You work on LODESTAR 2.5.0 (the standalone One-Pager program, lodestar/LODESTAR.pyz) in the repo ${REPO} (branch claude/nice-fermi-vwsjau, draft PR #738). The MAIN TREE is READ-ONLY to you; never git add / commit / push / stash / checkout / reset anywhere. The main tree's head, and the head your worktree was cut at, is ${H}: it HOLDS GROUPS 1, 2 AND 3 of the rest of stage C (carried in as 07399267, 2a174f99, 4425f07f + 3f5f64ff) AND group 4's three new test files (Z: tests/lodestar/schedule_page.py, test_lodestar_schedule_page.py, test_lodestar_schedule_page_browser.py). Where COMMON-S8.md, the lead's rulings or a brief speak of "the unchanged worktree" or "today", that is ${H}. READ FIRST: ${B}/COMMON-S8.md (the common facts; its last bullets are the newest), then the brief ${B}/plan8/briefs/F.md WHOLE and what it tells you to read in ${B}/plan8/briefs/Z.md, then ${B}/plan8/LEAD-RULINGS-8.md (the lead's rulings: they bind you). THE TREE WINS over any brief: find every anchor by name, never by line number. Keep your notes file current AS YOU GO; if it already exists a predecessor was stopped: read it, verify by running, continue. A lesson of every earlier group: a change can break a test file the sub-stage does not own — run every "must hold" file before you return. TWO LAWS bind this sub-stage: LAW 1 — a page-only name (a field's key, label or alias; a left-out task's name; a picker's label) enters no export, no record, no log label, no toast, no header and no /api/state; AN EXCEL LIST'S WORLD DOES NOT MOVE — not one byte of what an Excel list or a mixed pair exports or records. And NO NUMBER moves in this sub-stage: words only. Your final message IS your return: raw facts in the shape your brief names, no pleasantries.`
+
+const S = { id: 'F', line: 'the fixer of the whole-page findings: the two-day-lengths line while the change is ON (F1), a schedule\'s count words in the singular (F2, words only), the dead "Choose a file" buttons with scripting off (F3), one plain line in the empty slide frame with scripting off (F4), "a schedule in both slots" (F5), the weight test with the lead\'s bound (F6), the walk reads what every press SAID for page-only names (F7, Law 1), the lead\'s ruling on a switch with no target typed into the census (F8)' }
+
+const VERDICT = {
+  type: 'object',
+  properties: {
+    verdict: { type: 'string', enum: ['PASS', 'PASS-WITH-ISSUES', 'FAIL'] },
+    defects: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          severity: { type: 'string', enum: ['blocking', 'gap', 'note'] },
+          claim: { type: 'string', description: 'what is wrong, in one or two sentences' },
+          evidence: { type: 'string', description: 'the exact command and the line it printed' },
+          fix: { type: 'string', description: 'the fix you propose' },
+        },
+        required: ['id', 'severity', 'claim', 'evidence', 'fix'],
+      },
+    },
+    executed: { type: 'string', description: 'what you ran and what held, compactly (ownership, red-then-green per item F1-F8, mutants killed / survived, Law 1, the Excel world\'s bytes, the gate lines)' },
+    not_reached: { type: 'string' },
+  },
+  required: ['verdict', 'defects', 'executed', 'not_reached'],
+}
+
+phase('Build')
+const built = await agent(
+  `${INTRO}\n\nYou are the BUILDER of sub-stage ${S.id}: ${S.line}.\nYOUR BRIEF: ${B}/plan8/briefs/${S.id}.md (it stands alone).\nYOUR CHECKOUT: ${B}/wt/${S.id} — a git worktree detached at ${H}, already made. Edit ONLY there, ONLY the files your brief says you OWN. Every python / pytest / mypy command: cd ${B}/wt/${S.id} || exit 1; PYTHONPATH=$PWD/src python ...\nNOTES: ${B}/notes/${S.id}.md. SCRATCH: ${B}/scratch/${S.id}/.\nLOAD: the lead's own regression run is using this machine (4 cores) in the MAIN tree until about 12:15Z (run \`date -u\`). Until then: read, and run only light single commands (a reproducer, one small test file) — NO browser test file and nothing in the background. After that you are alone: still ONE heavy process at a time, named test files only.\nBuild the eight items in this order so that a stop leaves whole items, each with its red seen and then its green: F7 (Law 1), F1, F5, F8, F2, F3, F4, F6. If you cannot finish every item, say exactly which are DONE (tests green), which are PARTLY done and which are NOT started — never leave a half-built item unsaid.\nBuild what the brief's IN list says and nothing it puts OUT (above all: not the takeaway headline's count, ZF-09). RETURN as your brief says (under 350 words).`,
+  { label: 'F-build', phase: 'Build', model: 'opus', effort: 'high' }
+)
+if (!built) return [{ id: S.id, built: null, verdict: null, fix: null }]
+
+phase('Verify')
+const verdict = await agent(
+  `${INTRO}\n\nYou are the INDEPENDENT VERIFIER of sub-stage ${S.id} (${S.line}). You did not build it: try to REFUTE it.\nYOUR BRIEF: ${B}/briefs/Sub-verify.md, with <SUB> = ${S.id} and the pristine head = ${H}. The sub-stage's own brief: ${B}/plan8/briefs/${S.id}.md. The built side: the worktree ${B}/wt/${S.id} (READ-ONLY to you: work on scratch copies). Notes: ${B}/notes/${S.id}-verify.md. Scratch: ${B}/scratch/${S.id}-verify/.\nSPEND YOUR FIRST EFFORT, IN THIS ORDER, ON: (a) THE EXCEL WORLD'S BYTES — for an Excel list with ONE swimlane, an Excel pair, and a mixed pair (one Excel list, one schedule), export pptx / pdf / xlsx of both pages and the record from the pristine head and from the built side with the same clock and compare what the files SAY (unzip; the slide's subtitle, the size sentences, the record) — any difference is BLOCKING; and run tests/reports/test_record_2_2.py and the eleven non-browser tests/web/test_onepager_*.py on the built side. (b) NO NUMBER MOVED — diff every changed source line: a changed count, sum, date or comparison is BLOCKING; the takeaway headline of web/onepager.py must be untouched. (c) LAW 1, item F7 — make three mutants of your OWN (not the builder's): a field's alias in a log label, a left-out task's name in a refusal sentence, a field's key in the 303's Location; each must go red BY NAME in the new check; then look for a press the new check does not read (a 4xx answer's body, the JSON door's answer, /api/state after the press) and say what you find. (d) F1's sentence is TRUE of the state it shows in (compute: is a change painted or exported anywhere in that state?). (e) F3 and F4 in a real browser with scripting off: a file can still be chosen and uploaded; the new line shows only with scripting off, in the four views, not in print; with scripting ON nothing new is visible. Then the rest of the brief, item by item, red-then-green.\n\nTHE BUILDER'S RETURN (TESTIMONY — re-run what matters):\n${built}\n\nReturn the structured verdict. Every defect carries the exact command and the line it printed; a defect with no executed evidence is dropped by the lead.`,
+  { label: 'F-verify', phase: 'Verify', model: 'opus', effort: 'high', schema: VERDICT }
+)
+if (!verdict) return [{ id: S.id, built, verdict: null, fix: null }]
+
+const todo = (verdict.defects || []).filter(d => d.severity === 'blocking' || d.severity === 'gap')
+if (!todo.length) return [{ id: S.id, built, verdict, fix: null }]
+log(`F: ${todo.length} defect(s) to fix (${todo.map(d => d.id + ':' + d.severity).join(', ')})`)
+
+phase('Fix')
+const fix = await agent(
+  `${INTRO}\n\nYou are the FIXER of sub-stage ${S.id} (${S.line}).\nYOUR BRIEF: ${B}/briefs/Sub-fix.md, with <SUB> = ${S.id}. You work IN the worktree ${B}/wt/${S.id} (cut at ${H}; it holds the builder's uncommitted work), under the builder's brief ${B}/plan8/briefs/${S.id}.md. Notes: ${B}/notes/${S.id}-fix.md. Scratch: ${B}/scratch/${S.id}-fix/. If a defect lies in a file the sub-stage does not own, do not edit it: reproduce it and say the exact one-line fix its owner (or the lead) must make.\n\nTHE VERIFIER'S DEFECTS TO FIX (blocking and gap; its notes: ${B}/notes/${S.id}-verify.md):\n${todo.map(d => `- ${d.id} [${d.severity}] ${d.claim}\n  EVIDENCE: ${d.evidence}\n  PROPOSED FIX: ${d.fix}`).join('\n')}\n\nRETURN as the brief says (under 250 words).`,
+  { label: 'F-fix', phase: 'Fix', model: 'opus', effort: 'high' }
+)
+return [{ id: S.id, built, verdict, fix }]

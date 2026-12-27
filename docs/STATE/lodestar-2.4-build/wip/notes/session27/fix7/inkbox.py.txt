@@ -1,0 +1,13 @@
+from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+for nm,f in (("Carlito","/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf"),("Liberation","/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf")):
+    font=ImageFont.truetype(f,1000); rows=[]
+    for c in range(33,127):
+        im=Image.new("L",(1600,1700)); ImageDraw.Draw(im).text((300,200),chr(c),font=font,fill=255)
+        a=np.asarray(im)>127; col=a.sum(0); xs=np.nonzero(col)[0]; col=col[xs[0]:xs[-1]+1]; w=len(col); cs=np.cumsum(col)/col.sum()
+        lost={t:cs[max(0,int(w*t)-1)] for t in (.03,.04,.05,.06,.08,.1)}
+        tmax=np.searchsorted(cs,.1)/w
+        rows.append((tmax,chr(c),w/1000,lost[.05],lost[.1]))
+    rows.sort()
+    print(nm,"smallest box share that loses 10% of ink:",[(r[1],round(r[0],3),round(r[3],2),round(r[4],2)) for r in rows[:30]])
+    print(" letters losing >10% at box share .1:",len([r for r in rows if r[4]>.1]))

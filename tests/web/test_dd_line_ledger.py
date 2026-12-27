@@ -73,8 +73,10 @@ TIME_AXIS = {
     # both lines refreshed again by ADR-0545 (2026-11-30: the page scripts gained the fitted
     # title, the labels' own rows, the broken data-date line and the cell backstop above this
     # call; the caption bytes are intact) — 95 -> 162 and 152 -> 220
-    ("onepager.js", 162),  # was 83 -> 95 by ADR-0526
-    ("onepager_compare.js", 220),  # was 131 -> 152 by ADR-0524
+    # both lines refreshed by LODESTAR 2.9 (2026-12-23: the lines between the swimlanes are drawn
+    # above this call; the caption bytes are intact) — 162 -> 166 and 220 -> 224
+    ("onepager.js", 166),  # was 83 -> 95 by ADR-0526
+    ("onepager_compare.js", 224),  # was 131 -> 152 by ADR-0524
     ("resources.js", 243),
     ("scurve.js", 168),
 }
