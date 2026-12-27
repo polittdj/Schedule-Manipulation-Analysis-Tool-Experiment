@@ -684,11 +684,25 @@ def _critical_path_test(schedule: Schedule, result: CPMResult) -> MetricResult:
     # calendar; a multi-calendar network re-quantizes it at every calendar boundary, and there the
     # instants are exact instead (two chained elapsed tasks: the downstream weekend collapse shifts
     # a day).
-    moved = (own > 0 or own_wall > dt.timedelta(0)) and (
-        slipped.project_finish - result.project_finish == own
-        or _wall(slipped.project_finish, slipped.project_finish_wall)
-        - _wall(result.project_finish, result.project_finish_wall)
-        == own_wall
+    # An activity with no successor drives nothing: the "project finish" follows it only because it
+    # is itself the last to finish. That is the project's end when it is the ONLY unfinished open
+    # end, and cut logic when there is another (Project5 FX05: the links into the completion chain
+    # were deleted, and the check read PASS where Fuse reads x).
+    network = {t.unique_id for t in non_summary(schedule)}
+    drivers = {r.predecessor_id for r in schedule.relationships if r.successor_id in network}
+    cut_loose = uid not in drivers and any(
+        t.unique_id != uid and t.unique_id not in drivers and is_incomplete(t)
+        for t in non_summary(schedule)
+    )
+    moved = (
+        (own > 0 or own_wall > dt.timedelta(0))
+        and not cut_loose
+        and (
+            slipped.project_finish - result.project_finish == own
+            or _wall(slipped.project_finish, slipped.project_finish_wall)
+            - _wall(result.project_finish, result.project_finish_wall)
+            == own_wall
+        )
     )
     measured = 0.0 if moved else 1.0
     return MetricResult(

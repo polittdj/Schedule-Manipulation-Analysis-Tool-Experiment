@@ -809,3 +809,87 @@ def test_critical_path_test_fails_when_a_finish_pin_swallows_the_delay() -> None
     )
     d = compute_dcma14(_sched([pinned]))
     assert (d["DCMA12"].status, d["DCMA12"].offender_uids) == (CheckStatus.FAIL, (1,))
+
+
+def test_critical_path_test_fails_an_open_end_that_is_the_finish_only_because_logic_was_cut() -> (
+    None
+):
+    """Project5 FX05: the links out of the last work activity were deleted, so that activity became
+    the last to finish and "the finish moved" whenever IT moved, while the completion chain it used
+    to drive fell back to the project start. Nothing flowed anywhere, and it read PASS (Fuse: x)."""
+    tasks = [
+        Task(unique_id=1, name="last work", duration_minutes=20 * DAY),
+        Task(unique_id=2, name="punch list", duration_minutes=5 * DAY),
+        Task(unique_id=3, name="complete", duration_minutes=0, is_milestone=True),
+    ]
+    whole = compute_dcma14(_sched(tasks, [_link(1, 2), _link(2, 3)]))["DCMA12"]
+    cut = compute_dcma14(_sched(tasks, [_link(2, 3)]))["DCMA12"]
+    assert whole.status is CheckStatus.PASS
+    assert (cut.status, cut.offender_uids) == (CheckStatus.FAIL, (1,))
+
+
+def test_critical_path_test_passes_the_one_activity_a_project_ends_on() -> None:
+    """The control: with no other unfinished open end, an activity without a successor IS the end."""
+    done = Task(
+        unique_id=1,
+        name="done",
+        duration_minutes=DAY,
+        percent_complete=100.0,
+        actual_start=MON,
+        actual_finish=MON + dt.timedelta(hours=9),
+    )
+    last = Task(unique_id=2, name="last", duration_minutes=5 * DAY)
+    assert compute_dcma14(_sched([done, last]))["DCMA12"].status is CheckStatus.PASS
+
+
+@pytest.mark.parametrize(
+    ("key", "good", "bad"),
+    [
+        # (check, a schedule that must PASS, the same schedule with one thing wrong that must FAIL)
+        ("DCMA02", [_link(1, 2)], [_link(1, 2, lag=-1)]),
+        ("DCMA03", [_link(1, 2)], [_link(1, 2, lag=1)]),
+        ("DCMA04_FS", [_link(1, 2)], [_link(1, 2, RelationshipType.SS)]),
+    ],
+)
+@pytest.mark.parametrize("parity", [False, True])
+def test_each_link_check_passes_the_clean_file_and_fails_the_spoiled_one(
+    key: str, good: list[Relationship], bad: list[Relationship], parity: bool
+) -> None:
+    tasks = [_based(1), _based(2)]
+    ok = compute_dcma14(_sched(tasks, good, status_date=MON), acumen_parity=parity)[key]
+    ko = compute_dcma14(_sched(tasks, bad, status_date=MON), acumen_parity=parity)[key]
+    assert (ok.status, ko.status) == (CheckStatus.PASS, CheckStatus.FAIL)
+
+
+def test_lags_turn_at_exactly_five_percent_of_the_links_into_the_population() -> None:
+    """1 lag in 20 links (5 %) PASSES, 1 in 19 FAILS; links into finished work do not dilute."""
+    tasks = [_based(u) for u in range(1, 22)] + [
+        _based(99, percent_complete=100.0, actual_start=MON, actual_finish=MON)
+    ]
+    chain = [_link(u, u + 1, lag=DAY if u == 1 else 0) for u in range(1, 21)]
+    padding = [_link(u, 99) for u in range(1, 15)]
+    for links, want in ((chain, CheckStatus.PASS), (chain[:-1], CheckStatus.FAIL)):
+        d = compute_dcma14(_sched(tasks, links + padding, status_date=MON), acumen_parity=True)
+        assert (d["DCMA03"].population, d["DCMA03"].status) == (len(links), want)
+
+
+def test_cpli_and_bei_turn_at_their_thresholds() -> None:
+    """CPLI over 100 remaining days: 5 days behind is 0.95 (PASS), 6 is 0.94 (FAIL). BEI: 19 of 20
+    due is 0.95 (PASS), 18 is 0.90 (FAIL)."""
+    finish = MON + dt.timedelta(days=137, hours=9)  # 100 working days on
+    for behind, want in ((5, CheckStatus.PASS), (6, CheckStatus.FAIL)):
+        t = _based(1, finish=finish, stored_total_float_minutes=-behind * DAY)
+        r = compute_dcma14(_sched([t], status_date=MON), acumen_parity=True)["DCMA13"]
+        assert r.status is want, (behind, r.value)
+    for done, want in ((19, CheckStatus.PASS), (18, CheckStatus.FAIL)):
+        tasks = [
+            _based(
+                u,
+                baseline_start=MON,
+                baseline_finish=MON,
+                percent_complete=100.0 if u <= done else 0.0,
+            )
+            for u in range(1, 21)
+        ]
+        r = compute_dcma14(_sched(tasks, status_date=MON), acumen_parity=True)["DCMA14"]
+        assert (r.count, r.population, r.status) == (done, 20, want)
