@@ -90,7 +90,7 @@ def detect_manipulation(
     findings.extend(_deleted_tasks(diff, prior_by_id, prior_critical, prior.source_file))
     findings.extend(
         _broken_down_tasks(
-            diff, prior_by_id, current, cpm_prior, cpm_current, prior_critical, per_day=per_day
+            diff, prior, current, cpm_prior, cpm_current, prior_critical, per_day=per_day
         )
     )
     findings.extend(_deactivated_tasks(diff, cur_by_id, prior_critical, current.source_file))
@@ -200,7 +200,7 @@ def _time_covered(spans: list[tuple[int, int]]) -> int:
 
 def _broken_down_tasks(
     diff: VersionDiff,
-    prior_by_id: dict[int, Task],
+    prior: Schedule,
     current: Schedule,
     prior_cpm: CPMResult,
     current_cpm: CPMResult,
@@ -223,6 +223,8 @@ def _broken_down_tasks(
     if not diff.became_summary:
         return []
 
+    prior_by_id = prior.tasks_by_id
+
     def held(task: Task, cpm: CPMResult) -> int:
         """Its duration; for an elapsed one the working time it occupies, to compare like units."""
         timing = cpm.timings.get(task.unique_id)
@@ -233,6 +235,7 @@ def _broken_down_tasks(
         return timing.early_finish - timing.early_start
 
     children = _leaves_below(current, diff.became_summary)
+    linked = {uid for r in prior.relationships for uid in (r.predecessor_id, r.successor_id)}
     timings = current_cpm.timings
     told: list[str] = []
     shorter: list[int] = []
@@ -262,7 +265,10 @@ def _broken_down_tasks(
             + (f" ({idle} inactive)" if idle else "")
         )
         done = task.is_complete or (active and all(t.is_complete for t in active))
-        if done or not task.is_active:
+        # a row without a link, a crew or a place on the critical path was a heading typed before
+        # its tasks: the day that MS Project gives such a row was never work
+        heading = not (uid in linked or task.resource_assignments or uid in prior_critical)
+        if done or heading or not task.is_active:
             continue
         spans = [
             (timings[t.unique_id].early_start, timings[t.unique_id].early_finish)
@@ -516,7 +522,8 @@ def _date_limits(task: Task) -> list[_DateLimit]:
 
 def _dates_of(schedule: Schedule, timing: TaskTiming) -> tuple[dt.date, dt.date]:
     """The days on which an activity starts and finishes. One on hours of its own can do either on
-    a day that the project's calendar does not work."""
+    a day that the project's calendar does not work; one without a duration does both at once, on
+    the evening of the work before it and not on the next morning."""
     # a Must-Finish-On date can put a start before the project's, which has no offset
     start, calendar = schedule.project_start, schedule.calendar
     begins = timing.early_start_wall or offset_to_start_datetime(
@@ -525,6 +532,8 @@ def _dates_of(schedule: Schedule, timing: TaskTiming) -> tuple[dt.date, dt.date]
     ends = timing.early_finish_wall or offset_to_datetime(
         start, max(timing.early_finish, 0), calendar
     )
+    if timing.early_start == timing.early_finish and timing.early_start_wall is None:
+        begins = ends
     return begins.date(), ends.date()
 
 
@@ -557,7 +566,7 @@ def _loosened_date_limits(
     def work_ends(limit: _DateLimit, length: int) -> int:
         """Where ``length`` of work ends if it keeps the limit, on the project's axis: a start by
         a day may be any time of it, so may a finish."""
-        time = dt.time(0, 0) if limit.on_start else dt.time(23, 59)
+        time = dt.time(0, 0) if limit.on_start and length else dt.time(23, 59)
         when = dt.datetime.combine(limit.date.date(), time)
         at = datetime_to_offset(current.project_start, when, current.calendar)
         return at + length if limit.on_start else at

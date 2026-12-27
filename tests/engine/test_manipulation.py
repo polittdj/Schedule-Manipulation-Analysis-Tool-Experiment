@@ -630,6 +630,33 @@ def test_work_that_a_child_brought_along_is_not_the_parents() -> None:
     assert _broken_down(prior, grown).severity is Severity.LOW
 
 
+def test_a_heading_typed_before_its_tasks_was_no_work() -> None:
+    """A one-day row "Phase 1" without a link or a crew; then the activities are put under it."""
+    base = _dig_pour_roof()
+    heading = Task(unique_id=9, name="Phase 1", duration_minutes=DAY, wbs="9")
+    prior = base.model_copy(update={"tasks": (heading, *base.tasks)})
+    under = {f"u{n}": {"wbs": f"9.{n}"} for n in (1, 2, 3)}
+    current = _with(prior, u9={"is_summary": True}, **under)
+    finding = _broken_down(prior, current)
+    assert finding.severity is Severity.LOW and "less working time" not in finding.detail
+    # the same row with a crew on it was work
+    crew = {"resource_assignments": (Assignment(resource_id=1, work_minutes=DAY),)}
+    booked = _broken_down(_with(prior, u9=crew), current)
+    assert booked.severity is Severity.MEDIUM
+
+
+def test_a_child_that_grew_carries_the_growth_and_one_cut_short_carries_nothing_more() -> None:
+    """Roof had 5 days. Under Pour it has 2: it brought two of its own and none of Pour's ten."""
+    prior = _dig_pour_roof()
+    current = _with(prior, u2={"is_summary": True}, u3={"wbs": "2.1", "duration_minutes": 2 * DAY})
+    finding = _broken_down(prior, current)
+    assert "holds 2 wd, 2 of them their own before" in finding.detail
+    # one that was inactive before held nothing of its own
+    idle = _with(prior, u3={"is_active": False, "duration_minutes": 10 * DAY})
+    woken = _with(idle, u2={"is_summary": True}, u3={"wbs": "2.1", "is_active": True})
+    assert _broken_down(idle, woken).severity is Severity.LOW
+
+
 @pytest.mark.parametrize(
     ("parts", "severity"),
     [
@@ -824,6 +851,61 @@ def test_a_lost_column_explains_no_lost_constraint() -> None:
         "MANIP_DATE_LIMIT_LOOSENED",
     )
     assert soft is not None and soft.severity is Severity.MEDIUM
+
+
+@pytest.mark.parametrize("kind", [_MSO, _SNLT, _MFO, _FNLT])
+@pytest.mark.parametrize("due", [9, 10, 13])  # the day before, that day, the next working day
+def test_a_milestone_is_reached_on_the_evening_of_the_work_before_it(
+    kind: ConstraintType, due: int
+) -> None:
+    """Five days end on Friday the 10th at 17:00, and the milestone behind them falls then. With
+    its must date traded for a deadline on the same day it read HIGH, "now reached 2025-01-13"."""
+    before = Task(unique_id=9, name="Before", duration_minutes=5 * DAY)
+    link = Relationship(predecessor_id=9, successor_id=1)
+
+    def version(**fields: Any) -> Schedule:
+        gate = Task(unique_id=1, name="Gate", duration_minutes=0, is_milestone=True, **fields)
+        return _s([before, gate], [link])
+
+    held, traded = version(**_hard(kind, due)), version(deadline=dt.datetime(2025, 1, due, 17, 0))
+    assert _found(held, traded, "MANIP_DATE_LIMIT_LOOSENED") is None
+    assert _found(traded, held, "MANIP_DATE_LIMIT_LOOSENED") is None
+    gone = _found(held, version(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert gone is not None
+    assert gone.severity is (Severity.HIGH if due == 9 else Severity.MEDIUM)
+    assert ("now reached 2025-01-10" in gone.detail) is (due == 9)
+
+
+def test_only_a_missed_constraint_outweighs_a_lost_column() -> None:
+    """Two deadlines gone, one of them missed, and a constraint gone that was kept with room."""
+    prior = _with(_dig_pour_roof(), u1=_ON_THE_31ST, u2=_ON_THE_15TH, u3=_hard(_FNLT, 31))
+    prior = _with(prior, u3={"constraint_date": dt.datetime(2025, 3, 31, 17, 0)})
+    finding = _found(prior, _dig_pour_roof(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.MEDIUM
+    # a constraint alone, in a file whose deadlines were gone or kept before: no word of a column
+    only = _found(_one(**_hard(_FNLT, 15)), _one(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert only is not None and "No deadline is left" not in only.detail
+
+
+def test_a_lateness_that_shrank_with_the_date_is_not_still_showing() -> None:
+    """Pour is late by seven days against the 15th; with the milestone's date on the 22nd it is
+    late by two. Its float is negative still, and five days of it went out of sight."""
+    gate = Task(unique_id=4, name="Poured", duration_minutes=0, is_milestone=True, wbs="4")
+    base = _dig_pour_roof()
+    base = base.model_copy(
+        update={
+            "tasks": (*base.tasks, gate),
+            "relationships": (
+                *base.relationships,
+                Relationship(predecessor_id=2, successor_id=4),
+            ),
+        }
+    )
+    prior = _with(base, u2=_ON_THE_15TH)
+    softer = _with(base, u4={"deadline": dt.datetime(2025, 1, 22, 17, 0)})
+    assert compute_cpm(softer).timings[2].total_float < 0
+    finding = _found(prior, softer, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
 
 
 def test_a_date_that_moved_down_the_path_still_shows_the_activity_late() -> None:
