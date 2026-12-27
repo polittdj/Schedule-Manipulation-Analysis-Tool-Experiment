@@ -21816,3 +21816,12 @@ commit, not a rebase. The resolution:
   Found on the way, in the README only: it puts the side panel at the left (the page has it at the right) and writes "Add task or milestone…" where the menu says "Add a task or milestone…".
   Two checkers then went through the kit (one the install, one the manual); each fault was run again before it was mended in the guides or the builder, and one picture was added (12 now). What the program itself says wrongly is NOT mended, only told in the manual: the Timeline's note says that tasks outside the date window are left off "the PowerPoint … and the Excel export", but both files still hold them in the restore record, the Excel file on an open sheet.
 - **The merge:** #769 squash-merged as `0d1d7895`, its tree equal to the green head `2681ab0`; one CI job had lost its runner and passed on its one re-run. `main`'s own runs: 27 of 27 green.
+
+## 2026-12-27 — lead A197: LODESTAR 2.10.1, three untrue or useless sentences corrected (ADR-0584, PR #771) · v1.0.328
+
+- **`main` first:** its own run on d5f9e4a9 (#770, the release kit): 25 of 25 jobs green.
+- **The date window's note** said that the tasks outside the window are left off the PowerPoint and the Excel export. Opened and read: every exported file of both programs holds them, names and dates, Polaris²'s Word file too. It says so now, on both pages of both programs.
+- **The Restore box** promised the marking and the data date. An Unclassified file never lowers a CUI page (R-105); a list exported with no data date set comes back at the computer's date of the new day. The box says exactly that. The rules did not change.
+- **`LODESTAR.bat`** handed itself to the Microsoft Store's stand-in. It now asks `py -3`, then `python`, to end with code 10, and says what to do in three steps where neither can. CI's Windows job runs it on nine kinds of computer, its own real stand-in among them; the old file failed there first.
+- **The proof that no slide, date or number changed:** 1,267 cases against `main`; only the two sentences differ, and with the old words put back every cell is equal. 43 of 43 exported files equal byte for byte with the real version numbers.
+- **Close-out:** README, USER-GUIDE, INSTALL.md, MANUAL.md (chapters 7, 18, 19, 25), the archive, the wheel and nine installers, the release kit. Records: `session28/`.

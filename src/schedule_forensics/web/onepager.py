@@ -584,33 +584,34 @@ def today_words(today: dt.date, chosen: bool, *, basis: str = "") -> str:
     )
 
 
-#: What a date window leaves its omitted items off, after "the slide, the PowerPoint, " — by
-#: whether the page has a CHANGE LOG (Compare, ADR-0545). The log is the complete record and no
-#: window narrows it, so on Compare the notice may not say the items are off "▦ DATA and the
-#: Excel list": LODESTAR's DATA drawer and the workbook's "Change log" sheet hold every one of
-#: them that changed (the review of 2026-12-01).
+#: What a date window leaves its omitted items off, after "the slide and " — by whether the page has
+#: a CHANGE LOG (Compare, ADR-0545). The log is the complete record and no window narrows it, so on
+#: Compare the notice says which rows of "▦ DATA" are the window's (the review of 2026-12-01).
 WINDOW_LEAVES_OFF = {
-    False: "▦ DATA and the Excel list:",
-    True: (
-        "the compared rows of ▦ DATA and the Excel list — the change log keeps every one that "
-        "changed:"
-    ),
+    False: "▦ DATA.",
+    True: "the compared rows of ▦ DATA — the change log keeps every one that changed.",
 }
+#: ... and what it does NOT leave them off, said right after (LAW 1; LODESTAR 2.10.1, ADR-0584).
+#: Until then the notice named the PowerPoint and the Excel list among the things they are off,
+#: and every file either program exports holds them: in its record, and in a workbook (or its Word
+#: twin) in plain view too. "File" and no list of formats: true of each one, today's and the next.
+WINDOW_STILL_HELD = "An exported file still holds them, with their names and dates:"
 
 
 def window_notice(
     window: Window | None, shown: int, total: int, omitted: list[str], log: bool = False
 ) -> str:
-    """The window, stated: how many items it shows and every item it left off, by name. ``log``:
-    the page has a change log the window does not narrow (:data:`WINDOW_LEAVES_OFF`)."""
+    """The window, stated: how many items it shows, that an exported file still holds the others,
+    and every one it left off, by name. ``log``: the page has a change log the window does not
+    narrow (:data:`WINDOW_LEAVES_OFF`)."""
     if window is None:
         return ""
     head = (
         f"Date window {window[0].isoformat()} to {window[1].isoformat()}: showing {shown} of "
         f"{total} item(s)"
         + (
-            f"; {len(omitted)} wholly outside it are left off the slide, the PowerPoint, "
-            f"{WINDOW_LEAVES_OFF[log]}"
+            f"; {len(omitted)} wholly outside it are left off the slide and "
+            f"{WINDOW_LEAVES_OFF[log]} {WINDOW_STILL_HELD}"
             if omitted
             else " — none lies wholly outside it."
         )

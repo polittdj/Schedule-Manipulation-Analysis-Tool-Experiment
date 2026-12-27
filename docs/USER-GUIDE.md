@@ -314,7 +314,8 @@ dashboard. Stop it with `Ctrl-C`.
     runs on to the next slide is named again with "(continued)", the page draws one slide at a time,
     and ⤓ POWERPOINT holds every slide. A link whose two items stand on different slides is not
     drawn, and the page says which slide each is on. A **date window** leaves the items wholly
-    outside it off the slide, the PowerPoint, ▦ DATA and the Excel list, and names each one.
+    outside it off the slide, ▦ DATA and the Excel export's own list, and names each one; an exported
+    file still holds them, with their names and dates (ADR-0584).
     **Compare matches by Unique ID** (ADR-0545): when both lists carry the column a task is matched
     by its id — whatever row it sits on, whatever it is called, whatever swimlane it is under now
     — drawn once under its **current** name, and the rename or the swimlane change is written in

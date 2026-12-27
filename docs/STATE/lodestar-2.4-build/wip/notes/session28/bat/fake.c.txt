@@ -1,0 +1,12 @@
+/* one program, played as python.exe or py.exe by the variable LS_<NAME>: store | store0 | nopy | works */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+int main(int c,char**v){char me[MAX_PATH];GetModuleFileNameA(0,me,MAX_PATH);int py=strstr(me,"py.exe")&&!strstr(me,"python.exe");const char*m=getenv(py?"LS_PY":"LS_PYTHON");int i=1;
+ if(!m)m="works"; FILE*l=fopen("Z:\\tmp\\claude-0\\s\\043786701126\\scratchpad\\bat\\calls.txt","a");fprintf(l,"%s",py?"py":"python");for(int k=1;k<c;k++)fprintf(l," [%s]",v[k]);fprintf(l,"\n");fclose(l);
+ if(!strncmp(m,"store",5)){fprintf(stderr,"Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Apps > Advanced app settings > App execution aliases.\n");return m[5]?0:9009;}
+ if(!strcmp(m,"nopy")){fprintf(stderr,"No suitable Python runtime found\n");return 103;}
+ if(i<c&&!strcmp(v[i],"-3"))i++;
+ if(i<c&&!strcmp(v[i],"-c")){if(i+1<c&&!strcmp(v[i+1],"raise SystemExit(10)"))return 10;fprintf(stderr,"SyntaxError\n");return 1;}
+ printf("STARTED by %s:",py?"py":"python");for(;i<c;i++)printf(" %s",v[i]);printf("\n");return 0;}

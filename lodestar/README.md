@@ -63,10 +63,13 @@ for a task or a milestone; it is never a link's end and never counted in the Com
 serves both pages; **Clear risks** removes it.
 
 **Restore a slide.** Every PowerPoint, Excel and PDF LODESTAR exports carries the slide — its lists,
-title, dates, data date, marking, logic links and risks — and every slide of a deck. Drop any of them
+title, dates, the data date you set, marking, logic links and risks — and every slide of a deck. Drop any of them
 on **Restore a slide** (**File ▸ Restore a slide…**, either page) and the slide comes back as it was exported, on the page it came
 from; the logic links are
-recreated, so nothing starts from scratch. An export opened and re-saved by **PowerPoint** restores
+recreated, so nothing starts from scratch. **The marking can only go up:** a file marked CUI marks both
+pages CUI, and a file marked Unclassified leaves a page marked CUI as it is. **A data date** comes back
+only if you had set one: an Excel list exported without one is drawn at the computer's date of the day
+you restore it. An export opened and re-saved by **PowerPoint** restores
 (verified by the operator in PowerPoint on 2026-10-02). A PowerPoint re-saved by another program
 restores only if that program kept the slide's record (the custom XML part) or the alt text on its
 shapes — LibreOffice's export, measured in versions 24.2 and 26.2, kept the record in both; 24.2
@@ -137,8 +140,9 @@ is drawn over anything else**: a label that fits neither beside nor inside its b
 of its own under it (a label that still carries both dates goes beside its bar or under it, never
 inside it), a long title or subtitle steps down in size and wraps, and the red data-date line is
 broken wherever it would cross a label or a date. A **date window** (**From** and **To** in **Format ▸
-Date window…**; **Show all dates** clears it) leaves the items wholly outside it off the slide, the PowerPoint, the
-DATA drawer and the Excel list, and the page names each one. Every link takes the shortest
+Date window…**; **Show all dates** clears it) leaves the items wholly outside it off the slide, the
+DATA drawer and the Excel export's own list, and the page names each one. **Left off is not removed:** an
+exported PowerPoint, PDF or Excel file still holds them, with their names and dates, and the page says so. Every link takes the shortest
 square-cornered route from the predecessor to the successor and is drawn **behind** the bars,
 diamonds, names and dates it passes — so every item stays readable — with its arrowhead and type
 tag drawn on top. Adding a link never moves an item. A link whose two items stand on different
@@ -216,6 +220,22 @@ dates, data date, links, swap, undo/redo, marking and the exports — and the pa
 each one, showing the pane the form was in; a menu opens and closes by a click on its name, and a
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
+
+## What changed in 2.10.1
+
+A small correction of what LODESTAR **says**. No slide, date or number changes: from the same list and the
+same choices every export is, byte for byte, what 2.10.0 writes.
+
+1. **The note of the date window tells the truth about a file.** It said that the tasks outside the window
+   are left off the PowerPoint and the Excel export. They are off the slides and off the list, but every
+   exported file still holds them, with their names and dates. The note now says that, on both pages.
+   To keep a task from the person you send the file to, take it out of the list, or clear its include
+   flag, load the file again, and export.
+2. **The Restore box promises only what comes back.** A file marked Unclassified never takes the CUI
+   marking off a page, and a data date comes back only if you had set one.
+3. **`LODESTAR.bat` starts only a Python that runs.** Windows ships a stand-in named `python.exe` that is no
+   Python and only names the Microsoft Store. Until now LODESTAR handed itself to it, and nothing started.
+   Now the small window says that no working Python was found, and what to do, step by step.
 
 ## What changed in 2.10.0
 
@@ -841,4 +861,4 @@ Known, and left for a later version:
 
 LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.10.0.
+carried inside the program under their own open licences — nothing is fetched. Version 2.10.1.

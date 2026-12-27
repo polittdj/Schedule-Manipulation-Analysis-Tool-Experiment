@@ -1,0 +1,12 @@
+# The last check of LODESTAR 2.10.1 (Fable 5.2, effort high): one agent, short
+R = your own clone, `/tmp/claude-0/s/043786701126/scratchpad/fv` (branch claude/upbeat-cori-q5zp6f, frozen; note its commit). OLD = `/tmp/claude-0/s/043786701126/scratchpad/old`, `main` d5f9e4a9, LODESTAR 2.10.0. Write only under `/tmp/claude-0/s/043786701126/scratchpad/fv-w/`. Never touch the main checkout, never push, never commit.
+Read `git diff d5f9e4a9 -- src lodestar/*.md lodestar/LODESTAR.bat docs/USER-GUIDE.md` whole, and docs/adr/0584-*.md. A document, a test's name and the lead's figures are testimony: run your own checks, do not repeat the lead's scripts.
+
+Try to refute these four, in this order:
+1. **LAW 1, the date window.** "… left off the slide and ▦ DATA. An exported file still holds them, with their names and dates:" on both pages of both programs (LODESTAR `python -m schedule_forensics.lodestar`, and Polaris² `/onepager`, `/onepager-compare`). Find an export, a kind of list (Excel list, schedule, several schedules, hand items, a mixed pair, one task outside, a deck of several slides) or a window for which a word of it is untrue: a task named there that IS on the slide or in ▦ DATA, or is NOT in an exported file. Is there another sentence, in either program, that still tells a person that something is not in a file when it is?
+2. **The Restore box.** Every word of its first two sentences, against real restores through the doors (PowerPoint, PDF, Excel; Timeline, Compare; a schedule and a list; CUI and Unclassified both ways; a data date set and not).
+3. **LODESTAR.bat**, by reading cmd's rules and by running it if you can (`session28/bat/try.sh.txt` and LEAD-A197-LOG.md say how, and where Wine lies): is there a computer on which 2.10.0's file started LODESTAR and this one does not? Is what it tells a person to do right?
+4. **No slide, date or number changed.** Your own sample, your own way.
+Then read every sentence that this diff adds to INSTALL.md, MANUAL.md, README.md and USER-GUIDE.md against the program as it runs.
+
+Return: PASS or FAIL for the merge; each finding with its class (PRODUCT, LAW 1, LAW 2, TEETH, TEXT), one command that shows it, and whether it holds the merge; what you did not check. At most 400 words. At most 2 processes at once, no command over 4 minutes in the foreground. Aim for 30 minutes. A change of behaviour you would like is a `lead_ruling_needed`, not a finding.

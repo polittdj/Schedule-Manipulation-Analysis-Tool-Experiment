@@ -39,7 +39,7 @@ STATIC = ROOT / "src" / "schedule_forensics" / "web" / "static"
 SHELL = ROOT / "src" / "schedule_forensics" / "web" / "lodestar_shell.py"
 #: The day each release was made: the zip members' date and the PDFs' stamp. A new version has to
 #: be named here, so that a kit is never stamped with the day of the one before.
-DAYS: dict[str, tuple[int, int, int]] = {"2.10.0": (2026, 12, 26)}
+DAYS: dict[str, tuple[int, int, int]] = {"2.10.0": (2026, 12, 26), "2.10.1": (2026, 12, 27)}
 #: What the zip's top folder holds beside the PDFs and ``mpxj/``, and whether it can be run.
 FILES: tuple[tuple[str, bool], ...] = (
     ("LODESTAR.pyz", False),
