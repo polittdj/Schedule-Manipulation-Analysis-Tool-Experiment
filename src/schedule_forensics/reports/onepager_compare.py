@@ -61,7 +61,8 @@ Round three (operator, 2026-11-30; ADR-0545) — the list may now carry each tas
   (:func:`change_log_scope` says how many entries a window keeps off the slide).
 
 Layering: ``reports.onepager_compare`` -> ``reports.onepager`` (the item and document types, the
-lane key, the date form). Nothing here draws; :func:`build_compare_layout` places the result on
+lane key, the date form) and ``reports.schedule_slack`` (the one subtraction of two shown slack
+values, ``delta_days``). Nothing here draws; :func:`build_compare_layout` places the result on
 the ADR-0446 slide in logical points, and the two painters (``static/onepager_compare.js`` and
 :func:`schedule_forensics.reports.pptx.render_onepager_compare_pptx`) paint those numbers.
 """
@@ -70,9 +71,11 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
-from typing import Any
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any
 
 from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.reports.onepager import (
@@ -80,6 +83,8 @@ from schedule_forensics.reports.onepager import (
     BAR_F,
     CAPTION_ZONE,
     CHART_GAP,
+    CONTINUED,
+    FROM_SCHEDULE,
     GLYPH_MAX,
     LABEL_HALO,
     LABEL_PITCH,
@@ -89,11 +94,17 @@ from schedule_forensics.reports.onepager import (
     LANE_PAD,
     LANES_Y0,
     LEFT_OFF_REASON,
+    LEFT_OFF_TASKS_REASON,
+    LEGEND_SIZES,
+    LEGEND_X0,
     MON_Y1,
     MONO_CHAR_W,
     MS_F,
+    PERCENT_LEGEND,
+    PROGRESS_LEGEND,
     RISK_LEGEND,
     RISK_PROBS,
+    SPLIT_LEGEND,
     SUB_PT,
     TEXT_UP,
     TITLE_PT,
@@ -101,6 +112,7 @@ from schedule_forensics.reports.onepager import (
     YEAR_Y0,
     YEAR_Y1,
     Band,
+    Deck,
     Frame,
     H,
     LabelSpot,
@@ -110,10 +122,18 @@ from schedule_forensics.reports.onepager import (
     OnePagerItem,
     RiskLike,
     RowsAt,
+    SlackInfo,
+    SplitRow,
     Tick,
+    Turn,
     W,
     Window,
+    Words,
+    _Engine,
+    _Pick,
+    _Unit,
     _window_notes,
+    colour_key,
     complete_legend,
     date_fields,
     date_runs_on,
@@ -122,9 +142,14 @@ from schedule_forensics.reports.onepager import (
     diamond_reserve,
     fit_header,
     header_boxes,
+    item_done,
     keyed,
     label_box,
     label_drop,
+    label_width,
+    lane_colour,
+    lane_dividers,
+    lane_ground,
     layout_notes,
     left_off_note,
     left_off_subtitle,
@@ -134,19 +159,32 @@ from schedule_forensics.reports.onepager import (
     link_legend,
     mdy,
     mono_width,
+    one_slide,
+    over_all,
     overlaps,
+    pager_trial,
+    paginate,
+    percent_text,
     place_label,
     place_legend,
     place_runs,
+    plain_items,
+    plain_lanes,
+    plain_slide,
     plot_window,
+    progress_x,
     risk_label,
     risk_prob,
     row_ink,
     row_reach,
     settle_capacity,
+    shade_part,
+    shade_shows,
     size_notes,
     slide_label,
+    split_fields,
     status_label,
+    summaries_over,
     take_row,
     text_w,
     timescale,
@@ -154,7 +192,12 @@ from schedule_forensics.reports.onepager import (
     twin_name_key,
     uid_key,
     usable_uids,
+    waterfall,
+    when_drawn,
     window_text,
+    with_percent,
+    words,
+    worked_dates,
     wrap_lines,
     year_labels,
 )
@@ -170,7 +213,29 @@ from schedule_forensics.reports.onepager_links import (
     PlacedLink,
     route_links,
 )
+from schedule_forensics.reports.onepager_splits import (
+    Pieces,
+    Run,
+    SplitBar,
+    done_day,
+    opens_on_resumed_work,
+    split_x,
+    stretches,
+)
+from schedule_forensics.reports.schedule_push import NOT_HELD, Push, pushes
+from schedule_forensics.reports.schedule_read import Schedule
+from schedule_forensics.reports.schedule_slack import (
+    delta_days,
+    format_signed_days,
+    format_value_days,
+)
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
+
+if TYPE_CHECKING:  # for the checker only: no run-time import of it
+    from schedule_forensics.reports.onepager_tiers import Tier
+
+#: A driving slack that rounds to zero, as every table writes it (CONTRACT G40).
+_ZERO = Decimal("0.00")
 
 # ── the statuses ──────────────────────────────────────────────────────────────────────────────
 
@@ -248,6 +313,35 @@ class CompareRow:
     #: DIFFERENT swimlane (:func:`lane_key`) — ``lane`` is always the CURRENT one, where the row
     #: is drawn and counted
     prior_lane: str = ""
+    #: What a SCHEDULE's task adds to its row (LODESTAR 2.5, CONTRACT G34; each default says
+    #: nothing, so an Excel list's row is what it was): each side's driving slack AS SHOWN — its
+    #: item's ``slack_days``, two decimals, ``None`` where that side has no row, is no schedule
+    #: or is off the trace — and the CHANGE, the difference of those two SHOWN values (so prior
+    #: + change = current wherever both are written), ``None`` unless both sides carry one in
+    #: working days of the same length (:func:`slack_day_note`)
+    prior_slack_days: Decimal | None = None
+    current_slack_days: Decimal | None = None
+    slack_change_days: Decimal | None = None
+    #: each side's selected fields as its item carries them — ``(field KEY, shown value)``; a
+    #: table pairs them by KEY under the CURRENT document's selection
+    #: (:attr:`CompareDoc.extra_fields`)
+    prior_extras: tuple[tuple[str, str], ...] = ()
+    current_extras: tuple[tuple[str, str], ...] = ()
+    #: the CURRENT item's percent complete and done part (``OnePagerItem.percent`` /
+    #: ``done_part``) — what the slide shades on the CURRENT bar (:func:`current_shade`), the only
+    #: bar a Compare slide shades; ``None`` with no current side. Never read for a status.
+    current_percent: float | None = None
+    current_done_part: float | None = None
+    #: the flagged summaries this row stands under (LODESTAR 2.9, R-A193-22; schedules only), each
+    #: as ``(0, its current row)`` or, a REMOVED one, ``(1, its prior row)``: those of the side
+    #: whose dates order the row, and each summary only PRIOR still has that it stood under there.
+    #: Never shown: the slide's order reads it (:func:`~.onepager.waterfall`)
+    under: tuple[tuple[int, int], ...] = ()
+    #: where each side's work was done, as its item has it (``OnePagerItem.pieces``; LODESTAR 2.9,
+    #: R-A193-6): what the slide draws the current bar and the prior ghost in. Never read for a
+    #: status: a stop that moved while the two dates did not leaves the row "unchanged" (R-A193-11)
+    prior_pieces: Pieces = ()
+    current_pieces: Pieces = ()
 
     @property
     def renamed(self) -> bool:
@@ -275,6 +369,17 @@ class CompareRow:
     @property
     def matched(self) -> bool:
         return self.prior_row is not None and self.current_row is not None
+
+    @property
+    def in_prior(self) -> bool:
+        """The row has a PRIOR side: its type is set from the prior item, ``None`` without one
+        (:attr:`matched` asks the same of the row numbers)."""
+        return self.prior_milestone is not None
+
+    @property
+    def in_current(self) -> bool:
+        """The row has a CURRENT side (as :attr:`in_prior`)."""
+        return self.current_milestone is not None
 
 
 @dataclass(frozen=True)
@@ -324,18 +429,110 @@ class CompareDoc:
     #: how many rows were paired by their Unique ID (ADR-0545; 0 when either list has no ids —
     #: every pair is then a swimlane-and-name pair, as in LODESTAR 2.1)
     uid_pairs: int = 0
+    #: What two SCHEDULE documents add (LODESTAR 2.5, CONTRACT G34; each default says nothing,
+    #: so an Excel pair's comparison is what it was): each side's ``OnePagerDoc.derived``
+    #: (``"schedule"``: that side has no sheet the operator saw, so no table shows its row
+    #: column); the CURRENT document's selected fields, ``(key, label)`` in selection order —
+    #: the extras' column pairs; and each side's driving-slack state (``OnePagerDoc.slack``)
+    prior_derived: str = ""
+    current_derived: str = ""
+    extra_fields: tuple[tuple[str, str], ...] = ()
+    prior_slack: SlackInfo | None = None
+    current_slack: SlackInfo | None = None
+    #: the PRIOR document's selected fields, ``(key, label)`` — the heading of each "Prior
+    #: <label>" column is the PRIOR file's own label for that key (E-11-F1, lead ruling R-91)
+    prior_extra_fields: tuple[tuple[str, str], ...] = ()
+    #: LODESTAR 2.7 (item 2): the schedule each side was derived from, while its document holds
+    #: it — what :func:`push_cells` traces a slipped task's predecessors in. Held, never compared,
+    #: printed or written (``OnePagerDoc.schedule``'s rule): ``None`` for an Excel list and for a
+    #: schedule's document that no longer holds its file (restored, rebuilt, let go)
+    prior_schedule: Schedule | None = field(default=None, compare=False, repr=False)
+    current_schedule: Schedule | None = field(default=None, compare=False, repr=False)
+
+    @property
+    def said(self) -> Words:
+        """The words for a sentence about the PAIR (:func:`~.onepager.words`): two Excel lists,
+        two schedules, or one of each."""
+        return words(self.prior_derived, self.current_derived)
 
     @property
     def status_label(self) -> str:
+        """The column the lists' completions were read from — ``""`` when none says, and for a
+        pair with a schedule in it: a schedule's check is its task's own 100 %, so no one
+        column is where "complete" was read, and the legend and the read-me say "Complete"."""
+        if self.said.mixed:
+            return ""
         return status_label([self.prior_status_column, self.current_status_column])
 
 
-def _status(start_delta: int, finish_delta: int) -> str:
+def complete_count(doc: CompareDoc, *, marked: bool = False) -> str:
+    """How many of the pair's items are complete, and by what — the clause the subtitle
+    (``4 complete (column F)``) and, with ``marked``, the takeaway (``4 marked complete in
+    column F``) carry. An Excel pair names the status column its lists used (``the status
+    column`` when they differ or none says); a schedule's task is complete at 100 %, so a pair
+    of schedules says ``4 at 100 % complete`` and a mixed pair names both (CONTRACT G30)."""
+    done, said = doc.totals.complete, doc.said
+    column = status_label([doc.prior_status_column, doc.current_status_column])
+    if said.schedule or (said.mixed and not column):
+        return f"{done} at 100 % complete"
+    if said.mixed:
+        return (
+            f"{done} marked complete in {column} or at 100 %"
+            if marked
+            else f"{done} complete ({column} or 100 %)"
+        )
+    if marked:
+        return f"{done} marked complete in {column or 'the status column'}"
+    return f"{done} complete ({column or 'status column'})"
+
+
+def has_slack(doc: CompareDoc) -> bool:
+    """Whether a driving-slack target is set — in either document: a pair that is one schedule
+    and one Excel list keeps the state in its schedule (CONTRACT G39). Then the tables carry the
+    three slack columns, filled, whether or not "show driving slack" is on (G38: the switch
+    governs the painting alone); with no target, none (G39)."""
+    return any(s is not None and s.target is not None for s in (doc.prior_slack, doc.current_slack))
+
+
+def same_slack_day(prior: SlackInfo | None, current: SlackInfo | None) -> bool:
+    """Whether both sides count driving slack in working days of ONE length — the only case a
+    change between them is a number (CONTRACT G35: two units are never subtracted)."""
+    return prior is not None and current is not None and prior.per_day == current.per_day
+
+
+def slack_day_note(doc: CompareDoc) -> str:
+    """The sentence saying that the slack change is not computed because the two schedules'
+    project calendars count a day differently — naming both day lengths — or ``""``."""
+    p, c = doc.prior_slack, doc.current_slack
+    if not has_slack(doc) or p is None or c is None or not p.per_day or not c.per_day:
+        return ""
+    if same_slack_day(p, c):
+        return ""
+    return (
+        "Driving slack change not computed: the prior schedule's project calendar works "
+        f"{p.per_day} minutes a day and the current schedule's {c.per_day} minutes — a working "
+        "day is not one length in the two files, so each side's slack is shown in its own days."
+    )
+
+
+def _slack_change(pri: OnePagerItem, cur: OnePagerItem, same_day: bool) -> Decimal | None:
+    """``current - prior`` of the two SHOWN values (CONTRACT G34: was + change = now on the
+    page), ``None`` unless both are there in days of one length; a zero is ``0.00``, never
+    ``-0.00`` (G40)."""
+    if not same_day:
+        return None
+    change = delta_days(cur.slack_days, pri.slack_days)
+    return None if change is None else (_ZERO if change == 0 else change)
+
+
+def _status(start_delta: int | None, finish_delta: int) -> str:
+    """``start_delta`` ``None``: the row has no start to move — a file-marked milestone on
+    either side is its finish (CONTRACT G42) — so it is never START_MOVED."""
     if finish_delta > 0:
         return SLIPPED
     if finish_delta < 0:
         return PULLED_IN
-    return START_MOVED if start_delta != 0 else UNCHANGED
+    return START_MOVED if start_delta else UNCHANGED
 
 
 def _summary(lane: str, rows: list[CompareRow]) -> LaneSummary:
@@ -368,9 +565,9 @@ def _when(it: OnePagerItem) -> str:
     return mdy(it.finish) if it.milestone else f"{mdy(it.start)} to {mdy(it.finish)}"
 
 
-def _rows_of(source: str, items: list[OnePagerItem]) -> str:
-    rows = ", ".join(str(i.row) for i in items)
-    return f"{source} row{'s' if len(items) > 1 else ''} {rows}"
+def _rows_of(doc: OnePagerDoc, items: list[OnePagerItem]) -> str:
+    """``list.xlsx rows 4, 9`` — a schedule's tasks by their Unique IDs (:func:`words`)."""
+    return f"{doc.source} {words(doc.derived).ats(items)}"
 
 
 def _collapse(doc: OnePagerDoc, notes: list[str]) -> list[OnePagerItem]:
@@ -406,7 +603,7 @@ def _collapse(doc: OnePagerDoc, notes: list[str]) -> list[OnePagerItem]:
                 col = status_label([doc.status_column]) or "the status column"
                 extra = f" — {col} disagrees between them, so it is not marked complete"
             notes.append(
-                f"{_rows_of(doc.source, group)} ({it.lane} · {it.name} · {_when(it)}): the same "
+                f"{_rows_of(doc, group)} ({it.lane} · {it.name} · {_when(it)}): the same "
                 f"swimlane, item and date {len(group)} times — drawn once{extra}"
             )
         kept.append(it)
@@ -458,7 +655,7 @@ def _own_ids(doc: OnePagerDoc, items: list[OnePagerItem], problems: list[str]) -
             repeated.setdefault(u, []).append(it)
     for group in repeated.values():
         problems.append(
-            f"{_rows_of(doc.source, group)}: the Unique ID “{group[0].uid}” is on {len(group)} "
+            f"{_rows_of(doc, group)}: the Unique ID “{group[0].uid}” is on {len(group)} "
             f"{UID_PROBLEM_END}"
         )
     return own
@@ -493,6 +690,28 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
     problems: list[str] = []
     notes: list[str] = []
     flags: list[str] = []
+    # each side in its own words (LODESTAR 2.5, CONTRACT G30, G48): an Excel list's item stands on
+    # a row of its sheet; a schedule's task has no row the operator ever saw — its Unique ID
+    said_p, said_c = words(prior.derived), words(current.derived)
+    both = words(prior.derived, current.derived)
+
+    def here(it: OnePagerItem, *, uid: bool = False) -> str:
+        """A CURRENT item, placed: ``row 5 (lane · name)`` — ``Unique ID 152 (lane · name)``."""
+        also = f", Unique ID {it.uid}" if uid and not said_c.schedule else ""
+        return f"{said_c.at(it.row, it.uid)} ({it.lane} · {it.name}{also})"
+
+    def there(it: OnePagerItem, *, uid: bool = False) -> str:
+        """A PRIOR item, placed: ``prior row 9`` — ``prior Unique ID 140``."""
+        also = f" (Unique ID {it.uid})" if uid and not said_p.schedule else ""
+        return f"prior {said_p.at(it.row, it.uid)}{also}"
+
+    def was(it: OnePagerItem, cur: OnePagerItem) -> tuple[str, str]:
+        """``(who, where)`` of a pair matched by Unique ID, for "<who> was … in the prior
+        <where>": a list's row cites its id and the prior row; a schedule's place IS its id."""
+        who = "it" if said_c.schedule else f"Unique ID {cur.uid}"
+        where = said_p.list if said_p.schedule else f"list (row {it.row})"
+        return who, where
+
     # every item keyed over its own WHOLE sheet (a parsed doc already is; a hand-built one is not)
     prior = replace(prior, items=tuple(keyed(prior.items)))
     current = replace(current, items=tuple(keyed(current.items)))
@@ -590,7 +809,7 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             parts.append(
                 f"{by_uid_c} matched by Unique ID"
                 if by_uid_p == by_uid_c
-                else f"{by_uid_p} prior and {by_uid_c} current row(s) matched by Unique ID"
+                else f"{by_uid_p} prior and {by_uid_c} current {both.row}(s) matched by Unique ID"
             )
         if paired:
             parts.append(f"{paired} paired on an identical date (unchanged)")
@@ -607,16 +826,16 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             for tie_p, tie_c in ties:
                 one = tie_c[0]
                 problems.append(
-                    f"{_rows_of(prior.source, tie_p)} and {_rows_of(current.source, tie_c)} "
+                    f"{_rows_of(prior, tie_p)} and {_rows_of(current, tie_c)} "
                     f"({one.lane} · {one.name} · {_when(one)}): {len(tie_p)} prior and "
                     f"{len(tie_c)} current row(s) carry this swimlane, name and date, and no "
                     f"Unique ID says which is which — {TIE_PROBLEM_END}"
                 )
             rest = [
-                _rows_of(source, loose)
-                for source, loose in (
-                    (prior.source, [p for p in amb_p if id(p) not in tied]),
-                    (current.source, [c for c in amb_c if id(c) not in tied]),
+                _rows_of(doc, loose)
+                for doc, loose in (
+                    (prior, [p for p in amb_p if id(p) not in tied]),
+                    (current, [c for c in amb_c if id(c) not in tied]),
                 )
                 if loose
             ]
@@ -637,34 +856,53 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         if gone_p:
             parts.append(f"{len(gone_p)} removed")
         notes.append(
-            f"“{first.name}” ({first.lane}) appears {n_prior} time(s) in the prior list and "
+            f"“{first.name}” ({first.lane}) appears {n_prior} time(s) in the prior "
+            f"{said_p.list} and "
             f"{n_current} in the current: " + ", ".join(parts)
         )
 
     if len(apart) == 1:
         gone, came = apart[0]
         notes.append(
-            f"row {came.row} ({came.lane} · {came.name}, Unique ID {came.uid}) and prior row "
-            f"{gone.row} (Unique ID {gone.uid}) share a swimlane and a name but not a Unique ID "
+            f"{here(came, uid=True)} and {there(gone, uid=True)} share a swimlane and a name "
+            "but not a Unique ID "
             "— two tasks: one new, one removed, never matched by name"
         )
     elif apart:
         pairs = "; ".join(
-            f"row {came.row} ({came.lane} · {came.name}, Unique ID {came.uid}) and prior row "
-            f"{gone.row} (Unique ID {gone.uid})"
-            for gone, came in apart
+            f"{here(came, uid=True)} and {there(gone, uid=True)}" for gone, came in apart
         )
         # when it is most of the rows that carry an id, the two lists number their tasks apart
-        hint = (
-            " If the two lists number the same tasks differently, the ids cannot be followed: "
-            "correct them, or remove the column from both lists to match by swimlane and name."
-            if len(apart) * 2 > len(own_c)
-            else ""
+        # — two schedules have no column to remove: they are not versions of one project
+        remedy = (
+            " If the two schedules number the same tasks differently they are not versions of "
+            "one project, and the Unique IDs cannot be followed."
+            if both.schedule
+            else " If the two lists number the same tasks differently, the ids cannot be "
+            "followed: correct them, or remove the column from both lists to match by swimlane "
+            "and name."
         )
+        hint = remedy if len(apart) * 2 > len(own_c) else ""
         notes.append(
-            f"{len(apart)} rows share a swimlane and a name with a prior row but not a Unique ID "
+            f"{len(apart)} {said_c.row}s share a swimlane and a name with a prior {said_p.row} "
+            "but not a Unique ID "
             f"— two tasks each: one new, one removed, never matched by name: {pairs}.{hint}"
         )
+
+    # the flagged summaries over each row (R-A193-22): a prior summary the current list matched is
+    # that current row, one it did not is a REMOVED row of its own
+    kept_as = {id(pri): cur for cur in current_items if (pri := partner.get(id(cur))) is not None}
+    over_now = {
+        id(it): tuple((0, current_items[p].row) for p in over)
+        for it, over in zip(current_items, summaries_over(current_items), strict=True)
+    }
+    over_then = {
+        id(it): tuple(
+            (0, kept_as[id(up)].row) if id(up) in kept_as else (1, up.row)
+            for up in (prior_items[p] for p in over)
+        )
+        for it, over in zip(prior_items, summaries_over(prior_items), strict=True)
+    }
 
     def from_current(it: OnePagerItem, status: str) -> CompareRow:
         return CompareRow(
@@ -682,9 +920,15 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             None,
             it.milestone,
             None,
-            it.complete,
+            item_done(it),
             it.key,
             it.uid,
+            current_slack_days=it.slack_days,
+            current_extras=it.extras,
+            current_percent=it.percent,
+            current_done_part=it.done_part,
+            under=over_now[id(it)],
+            current_pieces=it.pieces,
         )
 
     def from_prior(it: OnePagerItem, status: str) -> CompareRow:
@@ -702,20 +946,30 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
             None,
             it.milestone,
             None,
-            it.complete,
+            item_done(it),
             None,
             "",
             it.uid,
+            prior_slack_days=it.slack_days,
+            prior_extras=it.extras,
+            under=over_then[id(it)],
+            prior_pieces=it.pieces,
         )
 
+    # the slack change is a number only between two sides counted in days of one length
+    same_day = same_slack_day(prior.slack, current.slack)
     rows: list[CompareRow] = []
     for cur in current_items:
         pri = partner.get(id(cur))
         if pri is None:
             rows.append(from_current(cur, unpaired[id(cur)]))
             continue
-        start_delta = (cur.start - pri.start).days
+        # a task the file marks Milestone, on EITHER side, is its finish: the row has no start
+        # delta — finish only, missing in every table (CONTRACT G42)
+        marked = "milestone" in (pri.shape, cur.shape)
+        start_delta = None if marked else (cur.start - pri.start).days
         finish_delta = (cur.finish - pri.finish).days
+        pri_done, cur_done = item_done(pri), item_done(cur)
         same_task = id(cur) in by_id
         was_name = pri.name if same_task and pri.name != cur.name else ""
         was_lane = pri.lane if same_task and lane_key(pri.lane) != lane_key(cur.lane) else ""
@@ -734,55 +988,66 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
                 cur.row,
                 pri.milestone,
                 cur.milestone,
-                pri.complete,
-                cur.complete,
+                pri_done,
+                cur_done,
                 cur.key,
                 cur.uid,
                 was_name,
                 was_lane,
+                pri.slack_days,
+                cur.slack_days,
+                _slack_change(pri, cur, same_day),
+                pri.extras,
+                cur.extras,
+                current_percent=cur.percent,
+                current_done_part=cur.done_part,
+                under=(*over_now[id(cur)], *(up for up in over_then[id(pri)] if up[0])),
+                prior_pieces=pri.pieces,
+                current_pieces=cur.pieces,
             )
         )
-        here = f"row {cur.row} ({cur.lane} · {cur.name})"
+        placed = here(cur)
         if same_task:
+            who, prior_where = was(pri, cur)
             # one task by its Unique ID: a different name is a RENAME, never a spelling twin
             if was_name and _name_key(pri.name) != _name_key(cur.name):
                 notes.append(
-                    f"{here}: Unique ID {cur.uid} was named “{pri.name}” in the prior list (row "
-                    f"{pri.row}) — one item, drawn under its current name"
+                    f"{placed}: {who} was named “{pri.name}” in the prior {prior_where} "
+                    "— one item, drawn under its current name"
                 )
             elif was_name:
                 notes.append(
-                    f"{here}: Unique ID {cur.uid} was spelled “{pri.name}” in the prior list "
-                    f"(row {pri.row}) — same name, different spacing, case or punctuation"
+                    f"{placed}: {who} was spelled “{pri.name}” in the prior {prior_where} "
+                    "— same name, different spacing, case or punctuation"
                 )
             if was_lane:
                 notes.append(
-                    f"{here}: Unique ID {cur.uid} was under the swimlane “{pri.lane}” in the "
-                    f"prior list (row {pri.row}) — one item, drawn in its current swimlane"
+                    f"{placed}: {who} was under the swimlane “{pri.lane}” in the "
+                    f"prior {prior_where} — one item, drawn in its current swimlane"
                 )
             elif pri.lane != cur.lane:
                 notes.append(
-                    f"{here} matched prior row {pri.row} ({pri.lane} · {pri.name}) by Unique ID "
+                    f"{placed} matched {there(pri)} ({pri.lane} · {pri.name}) by Unique ID "
                     f"{cur.uid} — the swimlane is spelled differently (spacing, case or "
                     "punctuation)"
                 )
         elif (pri.lane, pri.name) != (cur.lane, cur.name):
             notes.append(
-                f"row {cur.row} ({cur.lane} · {cur.name}) matched prior row {pri.row} "
+                f"{placed} matched {there(pri)} "
                 f"({pri.lane} · {pri.name}) on spelling — same name, different spacing, case or "
                 "punctuation"
             )
         if pri.milestone != cur.milestone:
-            was, now = ("milestone", "activity") if pri.milestone else ("activity", "milestone")
+            once, now = ("milestone", "activity") if pri.milestone else ("activity", "milestone")
             notes.append(
-                f"row {cur.row} ({cur.lane} · {cur.name}): a {was} in the prior sheet, an {now} "
+                f"{placed}: a {once} in the prior {said_p.sheet}, an {now} "
                 f"in the current — compared on its finish ({finish_delta:+d} calendar days)"
             )
-        where = f"row {cur.row} ({cur.lane} · {cur.name}): marked complete in the prior list"
-        if pri.complete and cur.complete is False:
+        where = f"{placed}: {said_p.marked} in the prior {said_p.list}"
+        if pri_done and cur_done is False:
             flags.append(f"{where}, not complete in the current")
-        if pri.complete and (start_delta or finish_delta):
-            what, days = ("finish", finish_delta) if finish_delta else ("start", start_delta)
+        if pri_done and (start_delta or finish_delta):
+            what, days = ("finish", finish_delta) if finish_delta else ("start", start_delta or 0)
             flags.append(f"{where}, yet its {what} moved {delta_text(days)} in the current")
     for pri in prior_items:
         if id(pri) in unpaired:
@@ -807,31 +1072,49 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
     )
     if moved:
         names = ", ".join(f"“{n}”" for n in moved)
+        sheets = "schedules" if both.schedule else "lists" if both.mixed else "sheets"
         notes.append(
-            f"{len(moved)} item name(s) appear in both sheets under different swimlanes ({names}) "
+            f"{len(moved)} item name(s) appear in both {sheets} under different swimlanes "
+            f"({names}) "
             "— counted as one removed and one new each; a swimlane move is not inferred"
         )
     done_gone = [r.name for r in rows if r.status == REMOVED and r.prior_complete]
     if done_gone:
         names = ", ".join(f"“{n}”" for n in done_gone)
         notes.append(
-            f"{len(done_gone)} item(s) marked complete in the prior list are not in the current "
-            f"list: {names}"
+            f"{len(done_gone)} item(s) {said_p.marked} in the prior {said_p.list} are not in the "
+            f"current {said_c.list}: {names}"
         )
     has_ids = [any(it.uid for it in doc.items) for doc in (prior, current)]
     if has_ids[0] != has_ids[1]:
         which, other = ("PRIOR", "current") if has_ids[0] else ("CURRENT", "prior")
-        notes.append(
-            f"only the {which} list carries Unique IDs (the {other} list has none) — every row "
-            "was matched by its swimlane and name"
-        )
+        with_ids, without = (said_p, said_c) if has_ids[0] else (said_c, said_p)
+        if without.schedule:
+            # a schedule always carries its Unique IDs: with none read, it draws no task at all
+            reads = "REMOVED" if has_ids[0] else "NEW"
+            notes.append(
+                f"the {other.upper()} schedule draws no task, so nothing of the {which} "
+                f"{with_ids.list} could be matched — every one of its items reads {reads}"
+            )
+        else:
+            notes.append(
+                f"only the {which} {with_ids.list} carries Unique IDs (the {other} list has "
+                "none) — every row "
+                "was matched by its swimlane and name"
+            )
     renames = sum(1 for r in rows if r.renamed)
     if renames >= 2 and renames * 2 > len(by_id):
-        notes.append(
-            f"{renames} of the {len(by_id)} items matched by Unique ID changed their name — if "
-            "that is not what happened, column B holds something that does not stay with its "
+        doubt = (
+            "the two files are not versions of one schedule: a Unique ID follows its task only "
+            "within one project"
+            if both.schedule
+            else "column B holds something that does not stay with its "
             "task (a row number moves when a row is inserted): use the schedule's own Unique "
             "ID, or remove the column to match by swimlane and name"
+        )
+        notes.append(
+            f"{renames} of the {len(by_id)} items matched by Unique ID changed their name — if "
+            f"that is not what happened, {doubt}"
         )
 
     lane_order: list[str] = []
@@ -859,17 +1142,31 @@ def compare_onepager_docs(prior: OnePagerDoc, current: OnePagerDoc) -> CompareDo
         tuple(notes),
         tuple(flags),
         sheet_notes,
-        prior.completion or current.completion,
+        # whether either list carries a completion: a status column, or a schedule's percent
+        any(item_done(it) is not None for doc in (prior, current) for it in doc.items),
         prior.status_column,
         current.status_column,
         len(by_id),
+        prior.derived,
+        current.derived,
+        current.extra_fields,
+        prior.slack,
+        current.slack,
+        prior.extra_fields,
+        prior.schedule if prior.derived == FROM_SCHEDULE else None,
+        current.schedule if current.derived == FROM_SCHEDULE else None,
     )
 
 
 def _row_spans(r: CompareRow) -> list[tuple[dt.date, dt.date]]:
+    """Each side's dates as the layout reads them — a milestone is its finish
+    (:func:`~.onepager.when_drawn`): the prior's, then the current's."""
     return [
-        (a, b)
-        for a, b in ((r.prior_start, r.prior_finish), (r.current_start, r.current_finish))
+        when_drawn(a, b, ms)
+        for a, b, ms in (
+            (r.prior_start, r.prior_finish, r.prior_milestone),
+            (r.current_start, r.current_finish, r.current_milestone),
+        )
         if a is not None and b is not None
     ]
 
@@ -924,6 +1221,11 @@ class ChangeEntry:
     finish_delta_days: int | None = None
     prior_row: int | None = None
     current_row: int | None = None
+    #: whether the row has a prior / a current side (:attr:`CompareRow.in_prior`) — which of the
+    #: two files the entry's task is in (LODESTAR 2.6: the "Prior schedule" / "Current schedule"
+    #: columns)
+    in_prior: bool = False
+    in_current: bool = False
 
     @property
     def text(self) -> str:
@@ -940,9 +1242,10 @@ def row_changes(r: CompareRow) -> tuple[str, ...]:
     plainly unchanged. In this order: a rename (``renamed (was “Old name”)``; ``respelled`` when
     only case, spacing or dash/quote style differs), a swimlane change (``swimlane was “Old”``),
     then the dates in calendar days with both dates written out — ``moved +46 cal d (9/25/27 to
-    11/10/27)`` for a milestone (its one date), ``finish …`` and ``start …`` for an activity —
-    or the row's one word: ``new``, ``removed``, ``duplicate name — compared with nothing``.
-    No arrow glyph: the summary strip's monospace face carries none."""
+    11/10/27)`` for a milestone (its one date), ``start …`` then ``finish …`` for an activity
+    (the START first, as a task's dates read: the operator's request of 2026-12-18) — or the
+    row's one word: ``new``, ``removed``, ``duplicate name — compared with nothing``. No arrow
+    glyph: the summary strip's monospace face carries none."""
     if r.status == ADDED:
         return ("new",)
     if r.status == REMOVED:
@@ -964,10 +1267,10 @@ def row_changes(r: CompareRow) -> tuple[str, ...]:
         if finish:
             out.append(_moved("moved", finish, pf, cf))
     else:
-        if finish:
-            out.append(_moved("finish", finish, pf, cf))
         if start:
             out.append(_moved("start", start, ps, cs))
+        if finish:
+            out.append(_moved("finish", finish, pf, cf))
     return tuple(out)
 
 
@@ -1002,6 +1305,8 @@ def change_log(doc: CompareDoc) -> tuple[ChangeEntry, ...]:
                 r.finish_delta_days,
                 r.prior_row,
                 r.current_row,
+                r.in_prior,
+                r.in_current,
             )
         )
     return tuple(out)
@@ -1026,11 +1331,19 @@ def change_log_scope(full: CompareDoc, view: CompareDoc) -> str:
 
 
 def compare_json(doc: CompareDoc) -> dict[str, Any]:
-    """The comparison as plain data (dates ISO) — for the page's non-executable JSON block."""
-    out = asdict(doc)
+    """The comparison as plain data (dates ISO; each driving slack a float as its Excel cell
+    holds it, :func:`slack_cell`) — for the page's non-executable JSON block."""
+    out = asdict(replace(doc, prior_schedule=None, current_schedule=None))
+    del out["prior_schedule"], out["current_schedule"]  # held, never written (LODESTAR 2.7)
     for row in out["rows"]:
         for k in ("prior_start", "prior_finish", "current_start", "current_finish"):
             row[k] = row[k].isoformat() if row[k] else None
+        for k in ("prior_slack_days", "current_slack_days", "slack_change_days"):
+            row[k] = slack_cell(row[k])
+        for k in ("prior_pieces", "current_pieces"):  # only on a split task's row
+            pieces = [[a.isoformat(), b.isoformat()] for a, b in row.pop(k)]
+            if pieces:
+                row[k] = pieces
     return out
 
 
@@ -1191,6 +1504,32 @@ class PlacedCompare:
     finish_inside: bool = False
     start_w: float = 0.0
     finish_w: float = 0.0
+    #: LODESTAR 2.5 (:data:`~.onepager.ADDED_2_5_ITEMS`), as :class:`~.onepager.Placed` carries
+    #: them, for the CURRENT bar only (a ghost is never shaded): ``progress`` / ``progress_x`` the
+    #: shaded finished part (``None``: none drawn); ``slack`` the row's driving-slack run
+    #: (:func:`slack_run`; ``""`` none — it follows the label after ``delta``, in the run's face);
+    #: ``done_part`` the share of the current bar :func:`~.onepager.shade_part` gave, whether or
+    #: not a window hides it (``None``: a milestone, a risk, a row with no current bar, none).
+    progress: float | None = None
+    progress_x: float | None = None
+    slack: str = ""
+    done_part: float | None = None
+    #: LODESTAR 2.9 (:data:`~.onepager.ADDED_2_9_ITEMS`), as :class:`~.onepager.Placed` carries
+    #: them, for the CURRENT bar; and ``ghost_pieces`` (:data:`~.onepager.ADDED_2_9_GHOST`), the
+    #: PRIOR ghost's pieces, each an outline like the ghost's own, with nothing over its stops:
+    #: ``None`` for a ghost that shows no stop (one outline, ``ghost_x0`` .. ``ghost_x1``), EMPTY
+    #: where a date window lies wholly inside one (no outline). ``ghost_worked`` is its pieces'
+    #: own dates, as ``worked`` is the current bar's.
+    pieces: list[Run] | None = None
+    dots: list[Run] = field(default_factory=list)
+    shaded: list[Run] = field(default_factory=list)
+    mark: Run | None = None
+    worked: list[tuple[str, str]] = field(default_factory=list)
+    ghost_pieces: list[Run] | None = None
+    ghost_worked: list[tuple[str, str]] = field(default_factory=list)
+    #: LODESTAR 2.10 (:data:`~.onepager.ADDED_2_10_ITEMS`): the CURRENT file's % complete, as
+    #: ``label`` writes it after the name; ``""``: none (:func:`current_number`)
+    percent_label: str = ""
 
 
 @dataclass(frozen=True)
@@ -1271,6 +1610,12 @@ class CompareLayout:
     #: LODESTAR 2.4 — as :class:`~.onepager.Layout`: whether the slide was laid out with its
     #: dates at the bar (:data:`~.onepager.DATE_RUNS`, :data:`~.onepager.ADDED_2_4_SLIDE`)
     date_runs: bool = False
+    #: LODESTAR 2.9 — as :class:`~.onepager.Layout`: the lines between the swimlanes
+    #: (:func:`~.onepager.lane_dividers`), here drawn on to ``summary_x1``
+    dividers: list[tuple[int, float]] = field(default_factory=list)
+    #: LODESTAR 2.10 — as :class:`~.onepager.Layout`: the chosen timeline rows
+    #: (:func:`~.onepager_tiers.timescaled`); empty: nothing chosen
+    tiers: list[Tier] = field(default_factory=list)
 
 
 def _first_of_month(d: dt.date) -> dt.date:
@@ -1283,15 +1628,19 @@ def _next_month(d: dt.date) -> dt.date:
 
 def _shown_dates(r: CompareRow) -> tuple[dt.date | None, dt.date | None]:
     """``(start, finish)`` as a row's label states them: the CURRENT dates — the PRIOR ones for
-    a row with no current side (REMOVED, a duplicate name's prior copy)."""
-    start, finish = r.current_start, r.current_finish
+    a row with no current side (REMOVED, a duplicate name's prior copy) — a milestone's being
+    its finish alone (:func:`~.onepager.when_drawn`)."""
+    start, finish, milestone = r.current_start, r.current_finish, r.current_milestone
     if finish is None:
-        start, finish = r.prior_start, r.prior_finish
+        start, finish, milestone = r.prior_start, r.prior_finish, r.prior_milestone
+    if start is not None and finish is not None:
+        start, finish = when_drawn(start, finish, milestone)
     return start or finish, finish
 
 
-def _label_for(r: CompareRow) -> tuple[str, str, str]:
-    """``(label, delta text, badge)`` — the name and the CURRENT dates, both of them for an
+def _label_for(r: CompareRow, name: str) -> tuple[str, str, str]:
+    """``(label, delta text, badge)`` — ``name`` (the row's, with its % complete where it has one:
+    :func:`current_number`) and the CURRENT dates, both of them for an
     activity (the prior's for a removed row; :func:`~.onepager.slide_label`), and a NEW /
     REMOVED / DUPLICATE tag. The delta text — the signed calendar-day move of a moved finish, a
     start-only move spelled out — is BLANK unless :data:`LABEL_VARIANCE`: the variance is written
@@ -1299,7 +1648,7 @@ def _label_for(r: CompareRow) -> tuple[str, str, str]:
     :func:`~.onepager.place_runs` — is labelled with its name alone: the pack asks
     :func:`~.onepager.slide_label` for that.)"""
     start, finish = _shown_dates(r)
-    label = slide_label(r.name, start or finish, finish) if finish else r.name
+    label = slide_label(name, start or finish, finish) if finish else name
     delta = ""
     badge = ""
     if r.status in (SLIPPED, PULLED_IN) and r.finish_delta_days:
@@ -1316,14 +1665,16 @@ def _label_for(r: CompareRow) -> tuple[str, str, str]:
 
 
 def _row_when(r: CompareRow) -> str:
-    """``prior 3/1/27 to 4/1/27, current 4/15/27`` — the dates a row carries, by side."""
+    """``prior 3/1/27 to 4/1/27, current 4/15/27`` — the dates a row carries, by side (a
+    milestone's its finish: :func:`~.onepager.when_drawn`)."""
     parts = []
-    for side, a, b in (
-        ("prior", r.prior_start, r.prior_finish),
-        ("current", r.current_start, r.current_finish),
+    for side, a, b, ms in (
+        ("prior", r.prior_start, r.prior_finish, r.prior_milestone),
+        ("current", r.current_start, r.current_finish, r.current_milestone),
     ):
         if a is not None and b is not None:
-            parts.append(f"{side} {mdy(b) if a == b else f'{mdy(a)} to {mdy(b)}'}")
+            s, f = when_drawn(a, b, ms)
+            parts.append(f"{side} {mdy(f) if s == f else f'{mdy(s)} to {mdy(f)}'}")
     return ", ".join(parts)
 
 
@@ -1341,6 +1692,8 @@ class _Packed:
     badge: str
     bw: float
     done_r: float
+    split: SplitBar | None = None
+    was: SplitBar | None = None
 
 
 @dataclass(frozen=True)
@@ -1353,15 +1706,91 @@ class _Scene:
     seq: list[CompareRow]
     lane_names: list[str]
     merged: dict[int, list[str]]
-    by_lane: dict[int, list[CompareRow]]
+    by_lane: dict[int, list[int]]
     notes: list[str]
     head: list[tuple[str, str, int]]
     chips: list[tuple[str, str, int]]
     legend_pt: float
     legend_y0: float
     avail: float
-    pack: Callable[[list[CompareRow], float, float, float], tuple[list[_Packed], int]]
+    pack: Callable[[Sequence[int], float, float, float], tuple[list[_Packed], int]]
     rows_at: RowsAt
+    #: the deck's explicit selection (``None``: the old seam's "first k"), and each lane
+    #: position's DECK swimlane (its first-seen index over the whole comparison)
+    pick: _Pick | None = None
+    index: list[int] = field(default_factory=list)
+    #: each lane position's COLOUR (LODESTAR 2.8, item 11), as the Timeline's
+    colours: list[int] = field(default_factory=list)
+    #: each lane position's BACKGROUND (LODESTAR 2.8.1), as the Timeline's
+    grounds: list[str] = field(default_factory=list)
+
+
+def current_part(r: CompareRow, schedule: bool) -> float | None:
+    """The share of ``r``'s CURRENT bar the slide shades (:func:`~.onepager.shade_part`), or
+    ``None``: a row with no current side, a current milestone, none. ``schedule``: the CURRENT
+    list is a schedule (its items carry the file's shape — ``CompareDoc.current_derived``)."""
+    if r.current_start is None or r.current_finish is None:
+        return None
+    return shade_part(bool(r.current_milestone), r.current_percent, r.current_done_part, schedule)
+
+
+def current_shade(r: CompareRow, window: Window | None, schedule: bool) -> float | None:
+    """The CURRENT bar's shaded share when the slide shows any of it
+    (:func:`~.onepager.shade_shows`, in DAYS, on the current dates), else ``None`` — the ONE
+    computation the legend (in ``scene``) and the span (in ``draw``) share."""
+    part = current_part(r, schedule)
+    if part is None or r.current_start is None or r.current_finish is None:
+        return None
+    start, finish = when_drawn(r.current_start, r.current_finish, r.current_milestone)
+    return part if shade_shows(start, finish, part, window, r.current_pieces) else None
+
+
+def current_number(r: CompareRow, window: Window | None, schedule: bool) -> str:
+    """The % complete ``r``'s name is written with (:func:`~.onepager.percent_text`; LODESTAR 2.10,
+    R-A195-22): its CURRENT bar's, so ``""`` where the slide draws none — a REMOVED row, a
+    duplicate name's prior copy, a current bar wholly outside the date window, whose prior outline
+    would seem to have it — and for a current milestone and a CURRENT Excel list."""
+    if r.current_start is None or r.current_finish is None:
+        return ""
+    if window is not None and not overlaps(r.current_start, r.current_finish, window):
+        return ""
+    return percent_text(bool(r.current_milestone), r.current_percent, schedule)
+
+
+def slack_run(r: CompareRow, doc: CompareDoc) -> str:
+    """The row's DRIVING-SLACK run on the slide (CONTRACT G34, G38), ``""`` for none: only
+    between two schedules, with CURRENT's target set and "show driving slack" on, on a row with a
+    current side that carries a slack and is not a risk. The target's own row reads
+    ``DS v (target)``; with "show the change" on and both sides' values and the change known,
+    ``DS v (was p, ±c)``; otherwise ``DS v`` (an ADDED row, a prior refusal or off the prior's
+    trace, two day lengths — no "was" in another day length is set beside it). A negative value
+    is written with U+2212 (:func:`~.schedule_slack.format_value_days`)."""
+    p, c = doc.prior_slack, doc.current_slack
+    if p is None or c is None or c.target is None or not c.show_slack:
+        return ""
+    if r.status == RISK or r.current_finish is None or r.current_slack_days is None:
+        return ""
+    v = format_value_days(r.current_slack_days)
+    if r.uid == str(c.target):
+        return f"DS {v} (target)"
+    if c.show_change and r.prior_slack_days is not None and r.slack_change_days is not None:
+        was = format_value_days(r.prior_slack_days)
+        return f"DS {v} (was {was}, {format_signed_days(r.slack_change_days)})"
+    return f"DS {v}"
+
+
+def slack_legend(doc: CompareDoc, x_right: float) -> str:
+    """The legend's words for the slack run: ``DS: driving slack to <name> (working days)`` while
+    CURRENT's target is a DRAWN row (its ``target_name`` non-empty — an undrawn target's name never
+    leaves, G49) and the entry fits one legend row at the smallest normal size; otherwise
+    ``DS: driving slack to Unique ID <n> (working days)`` — nothing cut. ``""`` with no target."""
+    c = doc.current_slack
+    if c is None or c.target is None:
+        return ""
+    entry = f"DS: driving slack to {c.target_name} (working days)"
+    if c.target_name and 22 + label_width(entry, 1.0) * LEGEND_SIZES[-1] <= x_right - LEGEND_X0:
+        return entry
+    return f"DS: driving slack to Unique ID {c.target} (working days)"
 
 
 def build_compare_layout(
@@ -1375,6 +1804,10 @@ def build_compare_layout(
     risks: Sequence[RiskLike] = (),
     risk_impacts: Mapping[str, str] | None = None,
     full: CompareDoc | None = None,
+    lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
+    show_percent: bool = True,
 ) -> CompareLayout:
     """Place every compared row on the slide. Raises ``ValueError`` with nothing to place.
 
@@ -1404,7 +1837,57 @@ def build_compare_layout(
     (``left_off``). The CHANGE SUMMARY boxes are NOT recounted over the rows drawn: each states
     its swimlane's counts, worst slip and changes for the comparison given, the rows left off
     included (they are left off in sheet order, so the worst slip can be one of them), and the
-    note that counts the rows left off says so (:data:`SUMMARY_COUNTS_ALL`)."""
+    note that counts the rows left off says so (:data:`SUMMARY_COUNTS_ALL`).
+
+    ``pushed`` (LODESTAR 2.8.1, :func:`push_words`) is "Pushed by / Why": what each SLIPPED row's
+    own line in its CHANGE SUMMARY box ends with, by Unique ID. ``None`` — the switch is off, or
+    the comparison cannot be traced — leaves every box as it was, byte for byte; nothing else on
+    the slide reads it.
+
+    ``show_percent`` (LODESTAR 2.10): the analyst's switch of the % complete, as
+    :func:`~.onepager.build_layout`'s, of the CURRENT bars (:func:`current_number`)."""
+    e = _compare(
+        doc,
+        today,
+        title,
+        subtitle,
+        window,
+        links,
+        absent,
+        risks,
+        risk_impacts,
+        full,
+        lane_colours,
+        lane_grounds,
+        pushed,
+        show_percent,
+    )
+    e = one_slide(e)
+    # the whole list when the slide holds it; else the legend's swimlane chips give way before
+    # a row does; else the last rows are left off, by name — the Timeline's own decision
+    return settle_capacity(e.total, e.scene, e.draw)
+
+
+def _compare(
+    doc: CompareDoc,
+    today: dt.date,
+    title: str,
+    subtitle: str = "",
+    window: Window | None = None,
+    links: Sequence[Link] = (),
+    absent: Mapping[str, str] | None = None,
+    risks: Sequence[RiskLike] = (),
+    risk_impacts: Mapping[str, str] | None = None,
+    full: CompareDoc | None = None,
+    lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
+    show_percent: bool = True,
+) -> _Engine[_Scene, CompareLayout]:
+    """:func:`build_compare_layout`'s comparison made ready to lay out — its ``scene`` and
+    ``draw`` (the old seam's two, byte for byte on ``scene(k, …)``) and the DECK's units
+    (:func:`build_compare_deck`): a compared row is ONE unit (its ghost, shape, arrow, label and
+    slack run), a REMOVED row and a risk units of their swimlane."""
     if not doc.rows and not risks:
         raise ValueError("nothing to lay out")
     if window is not None and not all(row_in_window(r, window) for r in doc.rows):
@@ -1415,14 +1898,10 @@ def build_compare_layout(
     all_risks = list(risks)
     total = len(all_rows) + len(all_risks)
     impacts = {f"risk:{k}": v for k, v in (risk_impacts or {}).items()}
-    # the timescale is the WHOLE comparison's (a row left off at capacity moves no other)
+    # the timescale is the WHOLE comparison's (a row left off at capacity moves no other) — over
+    # each side's dates as drawn: a milestone is its finish (:func:`_row_spans`)
     dates = [
-        *(
-            d
-            for r in all_rows
-            for d in (r.prior_start, r.prior_finish, r.current_start, r.current_finish)
-            if d is not None
-        ),
+        *(d for r in all_rows for span in _row_spans(r) for d in span),
         *(r.date for r in all_risks),
     ]
     lo, hi = min(dates), max(dates)
@@ -1431,11 +1910,12 @@ def build_compare_layout(
     names = {r.key: row_label(r) for r in all_rows if r.key}
     x1 = X1
 
-    def sort_key(r: CompareRow) -> tuple[dt.date, dt.date, int, int]:
+    def turn_of(r: CompareRow) -> Turn:
         # the tiebreak is sheet-aware: a current row's number and a prior-only row's number come
-        # from different sheets and are never compared with each other
-        s = r.current_start or r.prior_start or t0
-        f = r.current_finish or r.prior_finish or t0
+        # from different sheets and are never compared with each other. A row sorts by the side
+        # it is labelled by, as drawn — a milestone by its finish (:func:`_shown_dates`)
+        shown_start, shown_finish = _shown_dates(r)
+        s, f = shown_start or t0, shown_finish or t0
         if r.current_row is not None:
             return (s, f, 0, r.current_row)
         return (s, f, 1, r.prior_row or 0)
@@ -1443,11 +1923,25 @@ def build_compare_layout(
     def x_of(d: dt.date, x0: float) -> float:
         return x0 + (d - t0).days / days * (x1 - x0)
 
+    # the CURRENT list is a schedule: its items carry the file's shape (:func:`current_part`)
+    schedule = bool(doc.current_derived)
+
+    def shows_part(r: CompareRow) -> bool:
+        return show_percent and current_shade(r, window, schedule) is not None
+
+    def number_of(r: CompareRow) -> str:
+        return current_number(r, window, schedule) if show_percent else ""
+
+    def slacked(rows: Sequence[CompareRow]) -> bool:
+        return any(slack_run(r, doc) for r in rows)
+
     def shape(
         start: dt.date, finish: dt.date, milestone: bool | None, x0: float
     ) -> tuple[float, float] | None:
-        """One side's shape in x: a milestone ``(x, x)``, a bar at least 3 pt wide — with a
-        window, cut at its edges, and ``None`` when that side lies wholly outside it."""
+        """One side's shape in x: a milestone ``(x, x)`` at its FINISH (whatever its stored
+        start: :func:`~.onepager.when_drawn`), a bar at least 3 pt wide — with a window, cut at
+        its edges, and ``None`` when that side lies wholly outside it."""
+        start, finish = when_drawn(start, finish, milestone)
         xs, xe = x_of(start, x0), x_of(finish, x0)
         if milestone:
             if window is not None and not overlaps(start, finish, window):
@@ -1472,45 +1966,117 @@ def build_compare_layout(
             a, b = min(max(a, x0), x1), min(max(b, x0), x1)
         return None if window is not None and abs(b - a) < 0.5 else (a, b)
 
-    def scene(k: int, with_chips: bool) -> _Scene:
-        """The first ``k`` rows — the compared rows, then the risks — ready to lay out;
-        ``with_chips`` puts one colour chip per swimlane in the legend
-        (:data:`~.onepager.LEGEND_CHIPS_YIELD`)."""
-        rows = all_rows[: min(k, len(all_rows))]
-        risks_in = all_risks[: max(0, k - len(all_rows))]
-        notes: list[str] = []
+    def risk_row(r: RiskLike) -> CompareRow:
         # a risk packs as a current-side milestone of its lane: a synthetic row keyed by the
         # register's own key (prefixed, so it can never collide with a compared row's)
+        return CompareRow(
+            r.lane,
+            r.name,
+            RISK,
+            None,
+            None,
+            r.date,
+            r.date,
+            None,
+            None,
+            None,
+            None,
+            None,
+            True,
+            None,
+            None,
+            f"risk:{r.key}",
+        )
+
+    # THE DECK's view of the WHOLE comparison (stage P): its swimlanes first-seen over the rows,
+    # then the risks (Compare's own merge key, :func:`lane_key`), each named by its FIRST
+    # spelling; its units in that order, inside a swimlane the waterfall's
+    # (:func:`~.onepager.waterfall`), decided HERE for the whole swimlane
+    whole = [*all_rows, *(risk_row(r) for r in all_risks)]
+    deck_of: dict[str, int] = {}
+    deck_names: list[str] = []
+    deck_merged: dict[int, list[str]] = {}
+    for r in whole:
+        key = lane_key(r.lane)
+        if key not in deck_of:
+            deck_of[key] = len(deck_names)
+            deck_names.append(r.lane)
+        elif r.lane != deck_names[deck_of[key]] and r.lane not in deck_merged.setdefault(
+            deck_of[key], []
+        ):
+            deck_merged[deck_of[key]].append(r.lane)
+    compared_all = {lane_key(r.lane) for r in all_rows}
+    n_rows = len(all_rows)
+    at_row: dict[tuple[int, int], int] = {}
+    for n, r in enumerate(all_rows):
+        if r.current_row is not None:
+            at_row.setdefault((0, r.current_row), n)
+        elif r.prior_row is not None:
+            at_row.setdefault((1, r.prior_row), n)
+    over = over_all([[at_row[up] for up in r.under if up in at_row] for r in whole])
+    turns = [turn_of(r) for r in whole]
+    members: list[list[int]] = [[] for _ in deck_names]
+    for n, r in enumerate(whole):
+        members[deck_of[lane_key(r.lane)]].append(n)
+    order = [s for lane in members for s in waterfall(lane, turns, over)]
+    rank = {s: n for n, s in enumerate(order)}
+    units = tuple(
+        _Unit(deck_of[lane_key(whole[s].lane)], "item", s, whole[s].key)
+        if s < n_rows
+        else _Unit(deck_of[lane_key(whole[s].lane)], "risk", s - n_rows, "")
+        for s in order
+    )
+    lane_cache: dict[tuple[tuple[int, ...], float, float, float, int], int] = {}
+
+    def packed(per_row: int) -> Callable[[int | _Pick, bool], _Scene]:
+        return lambda k, with_chips: scene(k, with_chips, per_row)
+
+    def scene(k: int | _Pick, with_chips: bool, per_row: int) -> _Scene:
+        """The first ``k`` rows — the compared rows, then the risks — ready to lay out;
+        ``with_chips`` puts one colour chip per swimlane in the legend
+        (:data:`~.onepager.LEGEND_CHIPS_YIELD`), ``per_row`` is the most rows of the comparison
+        one row of the slide holds. A DECK's page passes its explicit selection (a
+        :class:`~.onepager._Pick`): its swimlanes in deck order under the deck's names (a later
+        part's with :data:`~.onepager.CONTINUED`) and colours, a swimlane named only in the risk
+        register and a merge judged over the WHOLE comparison and said once, on its first part."""
+        pick: _Pick | None = None
+        if isinstance(k, _Pick):
+            pick = k
+            on = [units[u] for u in pick.units]
+            places = [u.at for u in on if u.kind == "item"]
+            places += [n_rows + u.at for u in on if u.kind == "risk"]
+        else:  # the old seam: the first ``k``
+            places = list(range(k))
+        rows = [all_rows[s] for s in places if s < n_rows]
+        risks_in = [all_risks[s - n_rows] for s in places if s >= n_rows]
+        notes: list[str] = []
         risk_of: dict[str, RiskLike] = {f"risk:{r.key}": r for r in risks_in}
-        seq: list[CompareRow] = [
-            *rows,
-            *(
-                CompareRow(
-                    r.lane,
-                    r.name,
-                    RISK,
-                    None,
-                    None,
-                    r.date,
-                    r.date,
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    True,
-                    None,
-                    None,
-                    f"risk:{r.key}",
-                )
-                for r in risks_in
-            ),
-        ]
+        seq: list[CompareRow] = [whole[s] for s in places]
         compared_lanes = {lane_key(r.lane) for r in rows}
         lane_of: dict[str, int] = {}
         lane_names: list[str] = []
         merged: dict[int, list[str]] = {}
-        for r in seq:
+        index: list[int] = []
+        if pick is not None:
+            index = sorted({units[u].lane for u in pick.units})
+            for li, d in enumerate(index):
+                lane_of[lane_key(deck_names[d])] = li
+                lane_names.append(deck_names[d] + (CONTINUED if d in pick.continued else ""))
+                if deck_merged.get(d):
+                    merged[li] = list(deck_merged[d])
+                if d in pick.continued:
+                    continue
+                if lane_key(deck_names[d]) not in compared_all:
+                    notes.append(
+                        f"swimlane “{deck_names[d]}” is named only in the risk register — drawn "
+                        "as a band of its own, holding its risks alone"
+                    )
+                notes += [
+                    f"swimlane “{v}” merged into “{deck_names[d]}” "
+                    "(same name, different spacing, case or punctuation)"
+                    for v in deck_merged.get(d, [])
+                ]
+        for r in seq if pick is None else ():
             key = lane_key(r.lane)
             if key not in lane_of:
                 lane_of[key] = len(lane_names)
@@ -1528,18 +2094,29 @@ def build_compare_layout(
                     f"swimlane “{r.lane}” merged into “{lane_names[lane_of[key]]}” "
                     "(same name, different spacing, case or punctuation)"
                 )
+        if pick is None:
+            index = list(range(len(lane_names)))
+        # each lane's colour: the analyst's choice for its name (item 11), else its index's
+        keys = [
+            colour_key(deck_names[d]) if pick is not None else colour_key(lane_names[li])
+            for li, d in enumerate(index)
+        ]
+        colours = [
+            lane_colour(lane_colours, key, index[li] % LANE_COLORS) for li, key in enumerate(keys)
+        ]
+        grounds = [lane_ground(lane_grounds, key) for key in keys]
         if window is not None:
             cut = [r for r in rows if any(a < window[0] or b > window[1] for a, b in _row_spans(r))]
             if cut:
                 notes.append(
-                    f"{len(cut)} row(s) run past the date window's edge — a shape is cut at the "
-                    "edge, one wholly outside is not drawn and its arrow runs to the edge; every "
-                    "label and move keeps its true dates: "
+                    f"{len(cut)} {doc.said.row}(s) run past the date window's edge — a shape is "
+                    "cut at the edge, one wholly outside is not drawn and its arrow runs to the "
+                    "edge; every label and move keeps its true dates: "
                     + "; ".join(f"{r.name} ({r.status})" for r in cut)
                 )
-        by_lane: dict[int, list[CompareRow]] = {}
-        for r in seq:
-            by_lane.setdefault(lane_of[lane_key(r.lane)], []).append(r)
+        by_lane: dict[int, list[int]] = {}
+        for s in sorted(places, key=rank.__getitem__):
+            by_lane.setdefault(lane_of[lane_key(whole[s].lane)], []).append(s)
         n_lanes = len(lane_names)
         # the legend first: its rows are part of what the slide must hold (capacity). The
         # encoding leads: a solid shape is the current list (an UNCHANGED item is ONLY that — it
@@ -1553,27 +2130,41 @@ def build_compare_layout(
             ("new", "NEW", -1),
             ("removed", "REMOVED (ghost only)", -1),
             *([("done", complete_legend(doc.status_label), -1)] if doc.completion else []),
+            # the CURRENT bars' finished part, decided in DAYS as ``draw`` decides each span
+            *([("progress", PROGRESS_LEGEND, -1)] if any(shows_part(r) for r in seq) else []),
+            # the % complete after a name: a CURRENT bar's, in view
+            *([("percent", PERCENT_LEGEND, -1)] if any(number_of(r) for r in seq) else []),
+            *([("slack", slack_legend(doc, SUMMARY_X1), -1)] if slacked(seq) else []),
+            # a stop of a CURRENT bar, in view: a prior outline has nothing over its stops
+            *(
+                [("split", SPLIT_LEGEND, -1)]
+                if any(stretches(r.current_pieces, window) for r in seq)
+                else []
+            ),
             ("today", f"Data date ({mdy(today)})", -1),
             *((f"risk-{p}", RISK_LEGEND[p], -1) for p in RISK_PROBS if p in probs),
         ]
-        chips = [
-            ("lane", name, li % LANE_COLORS) for li, name in enumerate(lane_names) if with_chips
-        ]
-        reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if links else []), *chips]
+        chips = [("lane", name, colours[li]) for li, name in enumerate(lane_names) if with_chips]
+        handed = links if pick is None else pick.links
+        reserve = [*head, *([("link", _LINK_LEGEND_MAX, -1)] if handed else []), *chips]
         legend_pt, legend_y0 = legend_zone(reserve, SUMMARY_X1)
         lanes_max = legend_y0 - CAPTION_ZONE
         avail = (lanes_max - LANES_Y0) - n_lanes * 2 * LANE_PAD - (n_lanes - 1) * LANE_GAP
 
         def pack(
-            lane_rows: list[CompareRow], label_pt: float, row_h: float, x0: float
+            lane_rows: Sequence[int], label_pt: float, row_h: float, x0: float
         ) -> tuple[list[_Packed], int]:
-            """First-fit rows over each item's FULL extent — ghost, solid shape, check, arrow,
-            label and tag, and a bar's two date runs; the label goes where
+            """One swimlane's rows, its items taken in the order given: each on the row
+            :func:`~.onepager.take_row` finds for its FULL extent — ghost, solid shape, check,
+            arrow, label and tag, and a bar's two date runs — under every summary bar of this
+            page that sums it; the label goes where
             :func:`~.onepager.place_label` puts it, a bar's dates and name where
             :func:`~.onepager.place_runs` does."""
             out: list[_Packed] = []
             row_end: list[float] = []
             label_rows: set[int] = set()
+            held: dict[int, int] = {}
+            row_of: dict[int, int] = {}
             g = min(row_h, GLYPH_MAX)
             ms_w, bar_h = g * MS_F, g * BAR_F
             done_r = min(label_pt * DONE_F, row_reach(row_h, label_pt))
@@ -1583,7 +2174,11 @@ def build_compare_layout(
             head, lift = arrow_fit(row_h, bar_h, label_pt)
             shaft_clear = lift - MOVE_W / 2 >= (TEXT_UP + LABEL_HALO) * label_pt
             bar_clear = lift - max(head, MOVE_W) / 2 >= TEXT_UP * label_pt
-            for r in sorted(lane_rows, key=sort_key):
+            # ... and in a STOP of a split bar (R-A193-19) where the halo leaves at least half the
+            # connector's line: it runs above the text there, not beside it
+            stop_clear = lift >= (TEXT_UP + LABEL_HALO) * label_pt
+            for s in lane_rows:
+                r = whole[s]
                 cur: tuple[float, float] | None = None
                 ghost: tuple[float, float] | None = None
                 if r.current_start and r.current_finish:
@@ -1630,14 +2225,38 @@ def build_compare_layout(
                         shaft = (min(arrow_ends), max(arrow_ends))
                 left = min(e[0] for e in ext)
                 right = max(e[1] for e in ext)
+                # each side in its own pieces; a text in a stop of the current bar keeps clear of
+                # what the ghost draws there, and of a connector too low for it
+                split = was_split = None
+                if cur is not None and cur[0] != cur[1]:
+                    split = split_x(r.current_pieces, cur, lambda d: x_of(d, x0), window)
+                if ghost is not None and ghost[0] != ghost[1]:
+                    was_split = split_x(r.prior_pieces, ghost, lambda d: x_of(d, x0), window)
+                on_split: SplitRow | None = None
+                if split is not None:
+                    seen = [] if ghost is None else [ext[1]]
+                    on_split = SplitRow(
+                        split,
+                        label_pt,
+                        tuple(seen if was_split is None else was_split.pieces),
+                        shaft,
+                        None
+                        if stop_clear or arrow_ends is None
+                        else (min(arrow_ends), max(arrow_ends)),
+                    )
                 risk = risk_of.get(r.key)
+                named, tied = with_percent(r.name, number_of(r))
                 if risk is not None:
                     label, delta, badge = risk_label(risk), impacts.get(r.key, ""), ""
                 else:
-                    label, delta, badge = _label_for(r)
-                # the run after the label and the tag are set in a monospace face on the page
-                # (ADR-0544); the label is sized glyph by glyph (ADR-0545)
-                extra_w = text_w(f" {delta}", label_pt, MONO_CHAR_W) if delta else 0.0
+                    label, delta, badge = _label_for(r, named)
+                # the run after the label — the delta, then the driving-slack run — and the tag
+                # are set in a monospace face on the page (ADR-0544); the label is sized glyph by
+                # glyph (ADR-0545)
+                run = " ".join(
+                    x for x in (delta, "" if risk is not None else slack_run(r, doc)) if x
+                )
+                extra_w = text_w(f" {run}", label_pt, MONO_CHAR_W) if run else 0.0
                 if risk is not None and extra_w > (x1 - x0) / 2:
                     label, delta, extra_w = f"{label} {delta}", "", 0.0  # no row ends with it
                 bw = tag_width(badge, label_pt) if badge else 0.0
@@ -1662,8 +2281,9 @@ def build_compare_layout(
                     at, solid = (ghost, False) if ghost[0] != ghost[1] else (None, True)
                 starts, ends = _shown_dates(r)
                 spot: LabelSpot | None = None
-                if at is not None and starts is not None and ends is not None:
-                    name = slide_label(r.name, starts, ends, runs=True)
+                mid_task = at is bar and opens_on_resumed_work(r.current_pieces, window)
+                if at is not None and starts is not None and ends is not None and not mid_task:
+                    name = slide_label(named, starts, ends, runs=True)
                     spot = place_runs(
                         name,
                         mdy(starts),
@@ -1680,6 +2300,8 @@ def build_compare_layout(
                         inside_first=inside_first,
                         gap=gap,
                         shaft=shaft,
+                        split=on_split,
+                        tied=tied,
                     )
                     if spot is not None:
                         label = name
@@ -1692,7 +2314,7 @@ def build_compare_layout(
                         label,
                         left,
                         right,
-                        bar,
+                        bar if on_split is None else None,
                         (x0, x1),
                         label_pt,
                         extra_w=extra_w,
@@ -1702,19 +2324,53 @@ def build_compare_layout(
                         own=own,
                         gap=gap,
                         shaft=shaft,
+                        # a REMOVED row's label stands under an outline, never under a stop
+                        # before the first: nothing is drawn there
+                        under=was_split.pieces[0][0]
+                        if cur is None and own is None and was_split and was_split.pieces
+                        else None,
                         inside=not (date_runs_on() and bar is not None),
+                        tied=tied,
                     )
-                row = take_row(row_end, label_rows, spot, label_pt, row_h)
-                out.append(_Packed(r, row, cur, ghost, spot, label, delta, badge, bw, done_r))
+                    if on_split is not None:
+                        spot = on_split.settle(
+                            spot,
+                            label,
+                            left,
+                            right,
+                            (left, right) if own is None else own,
+                            (x0, x1),
+                            extra_w=extra_w,
+                            tag_w=bw,
+                            done_r=check_r,
+                            gap=gap,
+                            pieces=not date_runs_on(),
+                        )
+                floor = max((row_of[p] + 1 for p in over[s] if p in row_of), default=0)
+                row = take_row(row_end, label_rows, spot, label_pt, row_h, held, per_row, floor)
+                row_of[s] = row
+                out.append(
+                    _Packed(
+                        r, row, cur, ghost, spot, label, delta, badge, bw, done_r, split, was_split
+                    )
+                )
             return out, len(row_end)
 
         cache: dict[tuple[float, float, float], dict[int, int]] = {}
+        # each swimlane part's rows kept across the trials (the same items pack the same rows at
+        # the same sizes, whatever else the page holds)
+        parts = {li: tuple(by_lane[li]) for li in range(n_lanes)}
 
         def rows_at(gutter: float, label_pt: float, row_h: float) -> dict[int, int]:
             at = (gutter, label_pt, row_h)
             if at not in cache:
-                x0 = gutter + CHART_GAP
-                cache[at] = {li: pack(by_lane[li], label_pt, row_h, x0)[1] for li in range(n_lanes)}
+                got: dict[int, int] = {}
+                for li, items in parts.items():
+                    part = (items, gutter, label_pt, row_h, per_row)
+                    if part not in lane_cache:
+                        lane_cache[part] = pack(items, label_pt, row_h, gutter + CHART_GAP)[1]
+                    got[li] = lane_cache[part]
+                cache[at] = got
             return cache[at]
 
         return _Scene(
@@ -1733,11 +2389,15 @@ def build_compare_layout(
             avail,
             pack,
             rows_at,
+            pick,
+            index,
+            colours,
+            grounds,
         )
 
     def draw(sc: _Scene, frame: Frame, chips_saved: int) -> CompareLayout:
         row_h, label_pt, x0 = frame.row_h, frame.label_pt, frame.gutter + CHART_GAP
-        legend_note = legend_chips_note(chips_saved) if chips_saved else ""
+        legend_note = legend_chips_note(chips_saved, doc.said) if chips_saved else ""
         glyph = min(frame.glyph_h, GLYPH_MAX)
         bar_h, ms_w = glyph * BAR_F, glyph * MS_F
         # a diamond is drawn no larger than it was PACKED (the size the rows were packed at)
@@ -1750,23 +2410,37 @@ def build_compare_layout(
         # the move arrow stays inside its own row: on a small row a shorter head, set lower
         head_len, lift = arrow_fit(row_h, bar_h, label_pt)
         n_lanes = len(sc.lane_names)
-        late = all_rows[len(sc.rows) :]
+        pick = sc.pick
+        # on a deck's page nothing is "left off": a row not on it is on another page
+        late = all_rows[len(sc.rows) :] if pick is None else []
         gone = [
             *(f"{r.lane} · {r.name} — {r.status} ({_row_when(r)})" for r in late),
             *(
                 f"risk: {r.lane} · {r.name} ({mdy(r.date)}, row {r.row})"
-                for r in all_risks[len(sc.risks) :]
+                for r in (all_risks[len(sc.risks) :] if pick is None else [])
             ),
         ]
         rows_total = sum(frame.rows.values())
         size = size_notes(
-            len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "comparison"
+            len(gone), row_h, label_pt, len(sc.seq), rows_total, n_lanes, "comparison", doc.said
         )
         if late and size:
             # said WITH the omission (the left-off notice's own sentence, the workbook's Notes),
             # never filed under "Read with an assumption"
-            size = [f"{size[0]} {SUMMARY_COUNTS_ALL}", *size[1:]]
-        notes = [*sc.notes, *size, *left_off_note(gone), *([legend_note] if legend_note else [])]
+            counts = SUMMARY_COUNTS_ALL_TASKS if doc.said.schedule else SUMMARY_COUNTS_ALL
+            size = [f"{size[0]} {counts}", *size[1:]]
+        notes = [
+            *(pick.lead if pick is not None else ()),
+            *sc.notes,
+            *size,
+            *left_off_note(gone, doc.said),
+            *([legend_note] if legend_note else []),
+        ]
+        # a slack run drawn while the two files count a day differently: the sentence that says
+        # why no change is set beside it goes with the slide (the page shows it beside the slide)
+        day_note = slack_day_note(doc) if slacked(sc.seq) else ""
+        if day_note:
+            notes.append(day_note)
         # the CHANGE SUMMARY is the SWIMLANE's, for the comparison the slide was given: its
         # counts, its worst slip and its change lines, whether or not the slide had the room to
         # DRAW the row. (It was recounted over the rows drawn — and rows are left off in sheet
@@ -1791,12 +2465,13 @@ def build_compare_layout(
                     sc.lane_names[li],
                     lines,
                     pt,
-                    li,
+                    sc.index[li],
                     y,
                     y + h,
                     frame.rows[li],
-                    li % LANE_COLORS,
+                    sc.colours[li],
                     sc.merged.get(li, []),
+                    sc.grounds[li],
                 )
             )
             for pk in sc.pack(sc.by_lane[li], label_pt, frame.glyph_h, x0)[0]:
@@ -1810,6 +2485,23 @@ def build_compare_layout(
                 elif r.matched and r.finish_delta_days and gx1 is not None and px1 is not None:
                     arrow = (gx1, px1)
                 risky = r.key in sc.risk_of
+                # the CURRENT bar's finished part: the legend's decision, then its x on the
+                # UNCUT current bar, held to the bar as drawn
+                part = current_part(r, schedule)
+                shows = pk.cur is not None and shows_part(r)
+                shaded: float | None = None
+                done: int | None = None
+                if (
+                    pk.cur is not None
+                    and r.current_start is not None
+                    and r.current_finish is not None
+                    and shows
+                    and part is not None
+                ):
+                    done = done_day(part, r.current_start, r.current_finish)
+                    a = x_of(r.current_start, x0)
+                    b = max(x_of(r.current_finish, x0), a + 3)
+                    shaded = progress_x(part, a, b, pk.cur) if pk.split is None else None
                 placed.append(
                     PlacedCompare(
                         r.name,
@@ -1862,19 +2554,48 @@ def build_compare_layout(
                         prior_name="" if risky else r.prior_name,
                         prior_lane="" if risky else r.prior_lane,
                         **date_fields(spot),
+                        progress=(
+                            min(100.0, r.current_percent)
+                            if shows and r.current_percent is not None
+                            else None
+                        ),
+                        progress_x=shaded,
+                        slack="" if risky else slack_run(r, doc),
+                        done_part=part,
+                        **split_fields(
+                            pk.split,
+                            r.current_pieces,
+                            spot,
+                            label_pt,
+                            done,
+                            tag_w=pk.bw,
+                            done_r=pk.done_r,
+                        ),
+                        ghost_pieces=None if pk.was is None else pk.was.pieces,
+                        ghost_worked=[] if pk.was is None else worked_dates(r.prior_pieces),
+                        percent_label=number_of(r),
                     )
                 )
-            lane = lane_key(sc.lane_names[li])
+            # the SWIMLANE's box on every part of it: a deck's page names it by its bare name
+            bare = sc.lane_names[li] if pick is None else deck_names[sc.index[li]]
+            lane = lane_key(bare)
             if lane in lane_rows:
                 counted = by_summary.get(lane)
                 if counted is None:  # a comparison handed over without its summaries
-                    counted = _summary(sc.lane_names[li], lane_rows[lane])
+                    counted = _summary(bare, lane_rows[lane])
                 summaries.append(
-                    _summary_box(counted, lane_rows[lane], li, y, y + h, logged.get(lane, 0))
+                    _summary_box(
+                        counted, lane_rows[lane], li, y, y + h, logged.get(lane, 0), pushed
+                    )
                 )
             y += h + LANE_GAP
         lanes_y1 = y - LANE_GAP
-        missing = {**{r.key: LEFT_OFF_REASON for r in late if r.key}, **(absent or {})}
+        reason = LEFT_OFF_TASKS_REASON if doc.said.schedule else LEFT_OFF_REASON
+        missing = {
+            **{r.key: reason for r in late if r.key},
+            **(pick.elsewhere if pick is not None else {}),
+            **(absent or {}),
+        }
         drawn, link_notes = _compare_logic(
             sc.rows,
             placed,
@@ -1883,7 +2604,7 @@ def build_compare_layout(
             label_pt,
             sc.legend_y0 - CAPTION_ZONE,
             window,
-            links,
+            links if pick is None else pick.links,
             names,
             missing,
         )
@@ -1908,7 +2629,7 @@ def build_compare_layout(
         gaps = line_gaps(today_x, [*boxes, *header_boxes(months, years, month_pt)])
         link_entry: list[tuple[str, str, int]] = [("link", link_legend(drawn), -1)] if drawn else []
         entries = [*sc.head, *link_entry, *sc.chips]
-        said = left_off_subtitle(subtitle, len(gone))
+        said = left_off_subtitle(subtitle if pick is None else pick.subtitle, len(gone), doc.said)
         head = fit_header(title, said)
         return CompareLayout(
             W,
@@ -1965,18 +2686,121 @@ def build_compare_layout(
             left_off=gone,
             legend_note=legend_note,
             date_runs=date_runs_on(),
+            dividers=lane_dividers(lanes),
         )
 
-    # the whole list when the slide holds it; else the legend's swimlane chips give way before
-    # a row does; else the last rows are left off, by name — the Timeline's own decision
-    return settle_capacity(total, scene, draw)
+    return _Engine(
+        total,
+        packed(1),
+        draw,
+        units,
+        tuple(deck_names),
+        tuple(links),
+        subtitle,
+        doc.said,
+        True,
+        window is not None,
+        packed,
+    )
+
+
+def build_compare_deck(
+    doc: CompareDoc,
+    today: dt.date,
+    title: str,
+    subtitle: str = "",
+    window: Window | None = None,
+    links: Sequence[Link] = (),
+    absent: Mapping[str, str] | None = None,
+    risks: Sequence[RiskLike] = (),
+    risk_impacts: Mapping[str, str] | None = None,
+    full: CompareDoc | None = None,
+    lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
+    show_percent: bool = True,
+) -> Deck:
+    """THE PAGES of a comparison (LODESTAR 2.5, stage P): :func:`build_compare_layout`'s
+    parameters exactly, laid out as :func:`~.onepager.build_deck` lays a list — one page first
+    (the old slide wherever it fits at 5.0 pt or more), else the fewest slides at the largest
+    size that keeps them, every compared row drawn ONCE, every part of a split swimlane with
+    the SWIMLANE's change summary. Raises ``ValueError`` with nothing to place."""
+    return paginate(
+        _compare(
+            doc,
+            today,
+            title,
+            subtitle,
+            window,
+            links,
+            absent,
+            risks,
+            risk_impacts,
+            full,
+            lane_colours,
+            lane_grounds,
+            pushed,
+            show_percent,
+        )
+    )
+
+
+def compare_deck_trial(
+    deck: Deck,
+    doc: CompareDoc,
+    today: dt.date,
+    title: str,
+    subtitle: str = "",
+    window: Window | None = None,
+    links: Sequence[Link] = (),
+    absent: Mapping[str, str] | None = None,
+    risks: Sequence[RiskLike] = (),
+    risk_impacts: Mapping[str, str] | None = None,
+    full: CompareDoc | None = None,
+    lane_colours: Mapping[str, int] | None = None,
+    lane_grounds: Mapping[str, str] | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
+    show_percent: bool = True,
+) -> Callable[[Sequence[str]], bool]:
+    """``deck``'s OWN one-page trial (:func:`~.onepager.pager_trial`) — ``deck`` built by
+    :func:`build_compare_deck` from these same parameters."""
+    return pager_trial(
+        _compare(
+            doc,
+            today,
+            title,
+            subtitle,
+            window,
+            links,
+            absent,
+            risks,
+            risk_impacts,
+            full,
+            lane_colours,
+            lane_grounds,
+            pushed,
+            show_percent,
+        ),
+        deck,
+    )
+
+
+def compare_deck_json(deck: Deck) -> dict[str, Any]:
+    """A comparison's deck as plain JSON values: ``{"pages": [compare_layout_json…], "size",
+    "continued", "more"}``."""
+    return {
+        "pages": [compare_layout_json(p) for p in deck.pages],
+        "size": list(deck.size),
+        "continued": [list(c) for c in deck.continued],
+        "more": [list(m) for m in deck.more],
+    }
 
 
 def row_label(r: CompareRow) -> str:
     """``swimlane · item (current dates)`` — how a logic link names a compared row."""
-    s, f = r.current_start, r.current_finish
-    if s is None or f is None:
+    if r.current_start is None or r.current_finish is None:
         return f"{r.lane} · {r.name}"
+    s, f = when_drawn(r.current_start, r.current_finish, r.current_milestone)
     return f"{r.lane} · {r.name} ({mdy(f) if s == f else f'{mdy(s)} to {mdy(f)}'})"
 
 
@@ -2026,7 +2850,9 @@ def _compare_logic(
             if p.label_anchor == "end"
             else (p.label_x, p.label_x + p.label_w)
         )
-        tags = ((p.badge_x, p.badge_x + p.badge_w),) if p.badge else ()
+        tags: tuple[tuple[float, float], ...] = (
+            ((p.badge_x, p.badge_x + p.badge_w),) if p.badge else ()
+        )
         # a bar's two date runs stand on its own row whichever rows its label takes
         tags = (*tags, *date_spans(p))
         x0 = min((a for a, _b in spans), default=math.inf)
@@ -2046,7 +2872,9 @@ def _compare_logic(
             and row.current_start is not None
             and row.current_finish is not None
         ):
-            anchors[p.key] = Anchor(cur[0], cur[1], p.y, row.current_start, row.current_finish)
+            # the dates its current shape is DRAWN at decide whether a link's end is on the slide
+            drawn = when_drawn(row.current_start, row.current_finish, row.current_milestone)
+            anchors[p.key] = Anchor(cur[0], cur[1], p.y, *drawn)
     grid = Grid(row_h, tuple(obstacles), limit, window)
     missing = dict(absent or {})
     for r in rows:
@@ -2063,14 +2891,21 @@ SUMMARY_COUNTS_ALL = (
     "The CHANGE SUMMARY beside each swimlane counts every row of its swimlane and lists its "
     "largest changes — the rows left off the slide included."
 )
+#: ... said of a pair of schedules, whose tasks are no rows (the lead's ruling on B11's V3).
+SUMMARY_COUNTS_ALL_TASKS = (
+    "The CHANGE SUMMARY beside each swimlane counts every task of its swimlane and lists its "
+    "largest changes — the tasks left off the slide included."
+)
 
 
-def summary_line(r: CompareRow) -> str:
+def summary_line(r: CompareRow, pushed: Mapping[str, str] | None = None) -> str:
     """One changed row as its line in the swimlane's CHANGE SUMMARY box — the change log's own
     sentences (:func:`row_changes`) without the dates, which the row's label and the Excel
     export's "Change log" table carry: ``Boots 2: finish +48 cal d``, ``CDR: moved +46 cal d``,
     ``New name (was “Old”)``, ``Fit check: swimlane was “Dallas”``, ``Hot fire: new``. ``""`` for
-    a row with nothing to log."""
+    a row with nothing to log. ``pushed`` (LODESTAR 2.8.1): what a SLIPPED row's line ends with
+    after ``"; "``, by its Unique ID — ``CDR: moved +21 cal d; pushed by UID 22, 23`` — the ONE
+    place it is joined on, so the worst slip's line is always one of :func:`summary_lines`."""
     head, facts = r.name, []
     for said in row_changes(r):
         if said.startswith(("renamed (was ", "respelled (was ")):
@@ -2083,13 +2918,16 @@ def summary_line(r: CompareRow) -> str:
             facts.append(said)
     if not facts:
         return head if head != r.name else ""
-    return f"{head}: {', '.join(facts)}"
+    said = f"{head}: {', '.join(facts)}"
+    why = pushed.get(r.uid, "") if pushed and r.status == SLIPPED else ""
+    return f"{said}; {why}" if why else said
 
 
-def summary_lines(rows: Sequence[CompareRow]) -> list[str]:
+def summary_lines(rows: Sequence[CompareRow], pushed: Mapping[str, str] | None = None) -> list[str]:
     """A swimlane's change lines in the order the box shows them: RENAMES first (the one change
     a reader cannot recover from the bars), then rows that came from another swimlane, then the
-    rest — each group by its largest finish move, rows that tie in sheet order."""
+    rest — each group by its largest finish move, rows that tie in sheet order. ``pushed`` as
+    :func:`summary_line`'s."""
 
     def rank(at: tuple[int, CompareRow]) -> tuple[int, int, int]:
         i, r = at
@@ -2097,7 +2935,15 @@ def summary_lines(rows: Sequence[CompareRow]) -> list[str]:
         return (group, -abs(r.finish_delta_days or 0), i)
 
     ranked = sorted(((i, r) for i, r in enumerate(rows) if row_changes(r)), key=rank)
-    return [summary_line(r) for _i, r in ranked]
+    return [summary_line(r, pushed) for _i, r in ranked]
+
+
+#: "Pushed by / Why" (LODESTAR 2.8.1, ruling R-A192-4): the smallest type at which a CHANGE
+#: SUMMARY box gives the reasons' whole sentences; a box that would need smaller — or would leave
+#: a change to the log — gives their short forms (:func:`~.schedule_push.reason_short`).
+PUSH_FULL_PT = 4.5
+#: What stands for a space a line may not break at while a box's words are wrapped.
+_HOLD = "\ue000"
 
 
 def _summary_box(
@@ -2107,10 +2953,13 @@ def _summary_box(
     y0: float,
     y1: float,
     logged: int | None = None,
+    pushed: Mapping[str, tuple[str, str]] | None = None,
 ) -> SummaryBox:
     """The swimlane's CHANGE SUMMARY box (ADR-0545, D3): the COUNTS — every non-zero count, what
-    did NOT slip and what column D marks complete included, and the worst slip named — then one
-    line per changed row of the swimlane (:func:`summary_lines`), at the LARGEST size from 6 pt
+    did NOT slip and what column D marks complete included, and the worst slip as its own change
+    line (``worst slip: Boots 2: start +3 cal d, finish +48 cal d``; none when the box holds one
+    changed row) — then one line per OTHER changed row of the swimlane (:func:`summary_lines`):
+    each row is named once (the operator's request of 2026-12-18), at the LARGEST size from 6 pt
     down to :data:`SUMMARY_MIN` at which all of it fits the box. Lines wrap at the box's width
     for a MONOSPACE face (:data:`MONO_CHAR_W` — LODESTAR sets the strip in IBM Plex Mono,
     ADR-0544); a token longer than a line breaks. NOTHING is cut with an ellipsis: when not
@@ -2121,9 +2970,43 @@ def _summary_box(
     ``rows`` are the SWIMLANE's rows in the comparison the slide was given — drawn or left off
     it — and ``s`` their summary. ``logged`` is how many entries the complete change log holds
     for this swimlane (``None``: exactly these rows' — the comparison given is the whole one):
-    ``N`` is always ``logged`` minus the entries the box shows, so the pointer agrees with the
+    ``N`` is always ``logged`` minus the entries the box shows (the worst slip's line shows its
+    entry), so the pointer agrees with the
     log when a date window keeps a changed row of the swimlane off the slide, and a box that
-    shows every line it was given still ends ``+N more in the change log`` then."""
+    shows every line it was given still ends ``+N more in the change log`` then.
+
+    ``pushed`` (LODESTAR 2.8.1, "Pushed by / Why"; :func:`push_words`): every slipped line the box
+    shows ends with what pushed its task. The box gives the reasons' whole sentences when ALL its
+    lines then fit at :data:`PUSH_FULL_PT` or more with nothing left to the log; else their short
+    forms, fitted as any other box is — so another change may move into ``+N more``, whose count
+    stays exact. A box with no such line is the box it was."""
+    given = pushed or {}
+    mine = {r.uid: given[r.uid] for r in rows if r.uid in given}
+    if not mine:
+        return _fit_summary(s, rows, lane, y0, y1, logged)[0]
+
+    def form(at: int) -> dict[str, str]:
+        # "UID" and the first number never part at a line's end
+        hold = PUSHED_BY.rstrip() + _HOLD
+        return {uid: words[at].replace(PUSHED_BY, hold, 1) for uid, words in mine.items()}
+
+    box, left = _fit_summary(s, rows, lane, y0, y1, logged, form(0))
+    if left or box.pt < PUSH_FULL_PT:
+        box, _left = _fit_summary(s, rows, lane, y0, y1, logged, form(1))
+    return box
+
+
+def _fit_summary(
+    s: LaneSummary,
+    rows: Sequence[CompareRow],
+    lane: int,
+    y0: float,
+    y1: float,
+    logged: int | None = None,
+    pushed: Mapping[str, str] | None = None,
+) -> tuple[SummaryBox, int]:
+    """:func:`_summary_box`'s fitting for ONE wording of its lines (``pushed`` as
+    :func:`summary_line`'s) — the box, and how many log entries it leaves to the change log."""
     parts = [
         f"{label} {n}"
         for label, n in (
@@ -2141,16 +3024,44 @@ def _summary_box(
         if n
     ]
     counts = " · ".join(parts) if parts else "no change"
-    worst = (
-        f"worst slip: {s.worst_slip_name} ({delta_text(s.worst_slip_days)})"
+    entries = summary_lines(rows, pushed)
+    # Each task is named ONCE (the operator's request of 2026-12-18). The worst slip's line is
+    # its own change line — its name, then its start and finish moves — after ``worst slip:``,
+    # and it is not listed again below; a box of ONE changed task says no ``worst slip`` at
+    # all: its one line is the whole story. ``named`` is the entries the head line shows.
+    hit = (
+        next(
+            (
+                r
+                for r in rows
+                if r.status == SLIPPED
+                and r.name == s.worst_slip_name
+                and r.finish_delta_days == s.worst_slip_days
+            ),
+            None,
+        )
         if s.worst_slip_name and s.worst_slip_days
-        else "no slip"
+        else None
     )
-    strip = f"{counts} · {worst}"
-    entries = summary_lines(rows)
+    named = 0
+    if hit is None:
+        # a summary of other rows than these (none the layout builds): the name, as before
+        worst = (
+            f"worst slip: {s.worst_slip_name} ({delta_text(s.worst_slip_days)})"
+            if s.worst_slip_name and s.worst_slip_days
+            else "no slip"
+        )
+    elif len(entries) == 1:
+        worst = ""
+    else:
+        line = summary_line(hit, pushed)
+        entries.remove(line)
+        worst, named = f"worst slip: {line}", 1
+    strip = f"{counts} · {worst}" if worst else counts
     # the log holds at least the box's own entries; ``beyond`` are the ones it was not given
-    total = len(entries) if logged is None else max(logged, len(entries))
-    beyond = total - len(entries)
+    shown_all = len(entries) + named
+    total = shown_all if logged is None else max(logged, shown_all)
+    beyond = total - shown_all
     width = SUMMARY_W - 5
     h = y1 - y0 - 1.5
 
@@ -2160,7 +3071,7 @@ def _summary_box(
     def cut(text: str, pt: float) -> list[str]:
         # a figure stays whole — ``+30 cal d`` is never left with its ``d`` on the next line:
         # its two spaces are held by a placeholder while the words are wrapped
-        mono, hold = MONO_CHAR_W, "\ue000"
+        mono, hold = MONO_CHAR_W, _HOLD
         glued = text.replace(f" {DELTA_UNIT}", hold + DELTA_UNIT.replace(" ", hold))
         lines = wrap_lines(glued, width, lambda t: mono_width(t.replace(hold, " "), pt, mono))
         return [line.replace(hold, " ") for line in lines or []]
@@ -2172,7 +3083,7 @@ def _summary_box(
         body = [line for text in entries for line in cut(text, pt)]
         if beyond:
             body += cut(more(beyond), pt)
-        split = [*cut(counts, pt), *cut(worst, pt)]
+        split = [*cut(counts, pt), *(cut(worst, pt) if worst else [])]
         head = split if len(split) + len(body) <= room else cut(strip, pt)
         return [*head, *body] if len(head) + len(body) <= room else None
 
@@ -2191,10 +3102,10 @@ def _summary_box(
             else:
                 lo = mid + 1
         pt = min(6.0, h / (lo * SUMMARY_PITCH))
-        return box(whole(pt, lo) or [], pt)
+        return box(whole(pt, lo) or [], pt), beyond
     pt = SUMMARY_MIN
     if (fitted := whole(pt, most)) is not None:
-        return box(fitted, pt)
+        return box(fitted, pt), beyond
     # not all of it, even at the smallest size: the counts, the change lines that fit (in
     # their order — renames first), and how many more the change log holds
     head = cut(strip, pt)
@@ -2207,20 +3118,25 @@ def _summary_box(
                 break
             shown += lines
             n += 1
-        if n < total:
-            return box([*head, *shown, more(total - n)], pt)
+        if n + named < total:
+            left = total - n - named
+            return box([*head, *shown, more(left)], pt), left
     # the one-line forms: the counts and the pointer on the same line(s), shortest last
     tail = f" · +{total} in the change log" if total else ""
     items = f"{len(rows)} item{'s' if len(rows) != 1 else ''}"
     for text in (f"{strip}{tail}", f"{counts}{tail}", f"{items}{tail}"):
         lines = cut(text, pt)
         if len(lines) <= most:
-            return box(lines, pt)
-    return box(cut(items, pt), pt)
+            return box(lines, pt), total
+    return box(cut(items, pt), pt), total
 
 
 def compare_layout_json(layout: CompareLayout) -> dict[str, Any]:
-    return asdict(layout)
+    """The comparison's layout as the JSON a page is handed — a lane's background written only
+    where one is chosen (:func:`~.onepager.plain_lanes`), a split bar's fields only where a stop
+    shows (:func:`~.onepager.plain_items`), the chosen timeline rows only where one is drawn
+    (:func:`~.onepager.plain_slide`)."""
+    return plain_slide(plain_lanes(plain_items(asdict(layout))))
 
 
 def compare_subtitle(
@@ -2241,17 +3157,127 @@ def compare_subtitle(
         + (f"window {window_text(window)} · " if window is not None else "")
         + f"{t.slipped} slipped · {t.pulled_in} pulled in · {t.new} new · {t.removed} removed · "
         f"{t.unchanged} unchanged · "
-        + (
-            f"{t.complete} complete ({doc.status_label or 'status column'}) · "
-            if doc.completion
-            else ""
-        )
+        + (f"{complete_count(doc)} · " if doc.completion else "")
         + (f"{risks} risk{'s' if risks != 1 else ''} · " if risks else "")
         + "moves in calendar days"
     )
 
 
 # ── the ⤓ EXCEL side ──────────────────────────────────────────────────────────────────────────
+
+#: The three driving-slack columns of a compared table, in CONTRACT G34's order and words —
+#: every table that carries them (the Excel export, LODESTAR's DATA drawer) heads them so.
+SLACK_HEADERS = (
+    "Prior driving slack (working days)",
+    "Current driving slack (working days)",
+    "Driving slack change (working days)",
+)
+
+
+#: The two FILE columns a compared table ends with (LODESTAR 2.6, the operator's request of
+#: 2026-12-18): the file each side of a row is in — its file name, never a title inside it —
+#: empty where the row has no such side. Every table that carries them heads them so.
+SCHEDULE_HEADERS = ("Prior schedule", "Current schedule")
+
+
+#: The two columns a pair of SCHEDULES' "Compared items" and "Change log" end with, after
+#: :data:`SCHEDULE_HEADERS` (LODESTAR 2.7, item 2; appended, so no older column moves): the Unique
+#: IDs of the predecessors that pushed a SLIPPED task, and — where none did — why
+#: (:mod:`~.schedule_push`). Unique IDs only (G49). The slide, the PowerPoint and the PDF carry the
+#: same answer in the CHANGE SUMMARY only while "Pushed by / Why" is on (LODESTAR 2.8.1; off by
+#: default: :func:`push_words`).
+PUSH_HEADERS = ("Pushed by (Unique ID)", "Why")
+
+
+def traces_pushes(doc: CompareDoc) -> bool:
+    """Whether the comparison's tables carry :data:`PUSH_HEADERS`: both sides are SCHEDULES'
+    documents (an Excel list carries no logic — :data:`~.schedule_push.NOT_SCHEDULES`)."""
+    return doc.said.schedule
+
+
+def push_cells(doc: CompareDoc, *more: CompareDoc) -> dict[str, tuple[str, str]]:
+    """``{Unique ID: (pushed by, why)}`` of every SLIPPED row of ``doc`` and ``more`` (the change
+    log's whole comparison beside a window's part) — ``{}`` unless :func:`traces_pushes`. With both
+    schedules held, each row's predecessors traced (:func:`~.schedule_push.pushes`); else every
+    slipped row says the files are needed again (:data:`~.schedule_push.NOT_HELD`)."""
+    if not traces_pushes(doc):
+        return {}
+    traced = _traced(doc, *more)
+    if traced is None:
+        return dict.fromkeys(_slipped(doc, *more), ("", NOT_HELD))
+    return {uid: (push.text, push.why) for uid, push in traced.items()}
+
+
+def _slipped(*docs: CompareDoc) -> list[str]:
+    """The Unique IDs of every SLIPPED row of ``docs``, once each, in order."""
+    return list(dict.fromkeys(r.uid for d in docs for r in d.rows if r.status == SLIPPED and r.uid))
+
+
+def _traced(doc: CompareDoc, *more: CompareDoc) -> dict[str, Push] | None:
+    """What pushed every slipped row of ``doc`` and ``more``, by Unique ID — ``None`` when the
+    comparison does not hold both schedules."""
+    prior, current = doc.prior_schedule, doc.current_schedule
+    if prior is None or current is None:
+        return None
+    slipped = [uid for uid in _slipped(doc, *more) if uid.isdigit()]
+    traced = pushes(prior, current, (int(uid) for uid in slipped))
+    return {uid: push for uid in slipped if (push := traced.get(int(uid))) is not None}
+
+
+#: How the slide's CHANGE SUMMARY names a pushing predecessor: never a bare number, which would
+#: read as days (ruling R-A192-5).
+PUSHED_BY = "pushed by UID "
+
+
+def push_words(doc: CompareDoc) -> dict[str, tuple[str, str]]:
+    """``{Unique ID: (in full, in short)}`` — what each SLIPPED row's own line in the slide's
+    CHANGE SUMMARY ends with while "Pushed by / Why" is on (LODESTAR 2.8.1): ``pushed by UID 22,
+    23``, spelled as :func:`push_cells` spells it; or the reason, its sentence with a small first
+    letter and no final stop, and its short form (:func:`~.schedule_push.reason_short`). ``{}``
+    for a comparison that cannot be traced — a list on a side, or schedules it does not hold: its
+    boxes are the ones it has with the switch off, and the page says why ONCE. Unique IDs only —
+    no predecessor's name (LAW 1, G49)."""
+    if not traces_pushes(doc):
+        return {}
+    out: dict[str, tuple[str, str]] = {}
+    for uid, push in (_traced(doc) or {}).items():
+        by = PUSHED_BY + push.text
+        why = push.why.removesuffix(".")
+        out[uid] = (by, by) if push.text else (why[:1].lower() + why[1:], push.short)
+    return out
+
+
+#: The day LODESTAR adds to a duration's heading (``web.lodestar_schedule._headed``: `` (d = 8
+#: h)``) — the words ``web.lodestar_schedule._DAY_SUFFIX`` takes off there, taken off here from a
+#: heading the PRIOR side borrows from the CURRENT (R34-V2 X2).
+_DAY_SUFFIX = re.compile(r" \(d = [0-9]+(?:\.[0-9]+)? h\)$")
+
+
+def extras_headers(
+    fields: Sequence[tuple[str, str]], prior_fields: Sequence[tuple[str, str]] = ()
+) -> tuple[str, ...]:
+    """A "Prior <label>" / "Current <label>" column pair per selected field of the CURRENT
+    document, in order — each side headed by ITS OWN file's label for the field (E-11-F1, lead
+    ruling R-91): the PRIOR's from ``prior_fields`` where the prior selects the same key. Where it
+    does not, the PRIOR's column holds no value and is headed by the CURRENT's label WITHOUT the
+    day LODESTAR names beside a duration — that day is the CURRENT file's, never the PRIOR's
+    (R34-V2 X2, lead ruling R-195): ``Prior Duration`` over ``Current Duration (d = 10 h)``. A
+    custom field's label there is still the CURRENT file's own (its alias)."""
+    theirs = dict(prior_fields)
+    return tuple(
+        h
+        for key, label in fields
+        for h in (f"Prior {theirs.get(key, _DAY_SUFFIX.sub('', label))}", f"Current {label}")
+    )
+
+
+def slack_cell(value: Decimal | None) -> Cell:
+    """A slack value or change as an Excel cell: a plain number under the workbook's one body
+    style (General — ``12.0`` shows "12"), never a number format; a zero ``0.0``, never
+    ``-0.0`` (G40); ``None`` — an EMPTY cell — where the value is missing (CONTRACT G34)."""
+    if value is None:
+        return None
+    return 0.0 if value == 0 else float(value)
 
 
 def compare_tableset(
@@ -2272,7 +3298,25 @@ def compare_tableset(
     table is read from it — the Notes then say what the window narrows in this workbook and
     what it does not (:func:`change_log_scope`). ``None``: ``doc`` is taken for the whole
     comparison (and under a window the workbook, its log included, is then the window's — which
-    is what its note says)."""
+    is what its note says).
+
+    What two SCHEDULE documents add (LODESTAR 2.5, CONTRACT G34; an Excel pair's workbook is
+    what it was, column for column): a side derived from a schedule has no "Prior row" /
+    "Current row" column — here or in the change log — for it has no sheet the operator saw;
+    with a driving-slack target set (on or off the slide: G38) three slack columns follow the
+    existing ones, as plain numbers in working days, empty where a value is missing; then a
+    "Prior <label>" / "Current <label>" pair per field the CURRENT document selects, the prior's
+    value only where the prior selects the same field KEY.
+
+    LODESTAR 2.6: the "Compared items" and "Change log" tables END with "Prior schedule" and
+    "Current schedule" (:data:`SCHEDULE_HEADERS`) — the file each side of the row is in, empty
+    where it has no such side — so every column an older export had keeps its letter.
+
+    LODESTAR 2.7 (item 2): a pair of SCHEDULES' two tables then END with :data:`PUSH_HEADERS` —
+    for a SLIPPED row the Unique IDs of the predecessors that pushed it, or why none did
+    (:func:`push_cells`), empty on every other row; a pair with a list in it has no such column.
+    Unique IDs only. These columns never depend on the slide's "Pushed by / Why" switch (LODESTAR
+    2.8.1), which only decides whether the slide's CHANGE SUMMARY says it too."""
 
     def d(value: dt.date | None) -> Cell:
         return value.isoformat() if value else None
@@ -2282,6 +3326,40 @@ def compare_tableset(
 
     def yes(done: bool | None) -> Cell:
         return None if done is None else ("yes" if done else "no")
+
+    def files(prior: bool, current: bool) -> tuple[Cell, Cell]:
+        # LODESTAR 2.6: the FILE each side of the row is in (never a title inside it); empty
+        # where the row has no such side
+        return (doc.prior_source if prior else None, doc.current_source if current else None)
+
+    keep_prior = words(doc.prior_derived).row_column
+    keep_current = words(doc.current_derived).row_column
+    slack = has_slack(doc)
+    # LODESTAR 2.7 (item 2): a pair of schedules' rows end with what pushed each slipped task
+    traced = traces_pushes(doc)
+    whole = doc if full is None else full
+    pushed = push_cells(doc, whole) if traced else {}
+
+    def why(status: str, uid: str) -> tuple[Cell, ...]:
+        if not traced:
+            return ()
+        cells = pushed.get(uid, ("", "")) if status == SLIPPED else ("", "")
+        return tuple(cell or None for cell in cells)
+
+    def tail(r: CompareRow) -> tuple[Cell, ...]:
+        """The slack cells (with a target set) and the extras' pairs of one row."""
+        cells: tuple[Cell, ...] = ()
+        if slack:
+            cells = tuple(
+                slack_cell(v)
+                for v in (r.prior_slack_days, r.current_slack_days, r.slack_change_days)
+            )
+        was, now = dict(r.prior_extras), dict(r.current_extras)
+        return cells + tuple(
+            cell
+            for key, _label in doc.extra_fields
+            for cell in (was.get(key) or None, now.get(key) or None)
+        )
 
     rows: tuple[tuple[Cell, ...], ...] = tuple(
         (
@@ -2296,20 +3374,43 @@ def compare_tableset(
             d(r.current_finish),
             r.start_delta_days,
             r.finish_delta_days,
-            r.prior_row,
-            r.current_row,
+            *((r.prior_row,) if keep_prior else ()),
+            *((r.current_row,) if keep_current else ()),
             yes(r.prior_complete),
             yes(r.current_complete),
             r.uid or None,
             r.prior_name or None,
             r.prior_lane or None,
+            *tail(r),
+            *files(r.in_prior, r.in_current),
+            *why(r.status, r.uid),
         )
         for r in doc.rows
     )
-    log = change_log(doc if full is None else full)
+    log = change_log(whole)
     log_rows: tuple[tuple[Cell, ...], ...] = tuple(
-        (e.uid or None, e.lane, e.name, e.status, e.text, e.prior_row, e.current_row) for e in log
-    ) or ((None, None, None, None, "none", None, None),)
+        (
+            e.uid or None,
+            e.lane,
+            e.name,
+            e.status,
+            e.text,
+            *((e.prior_row,) if keep_prior else ()),
+            *((e.current_row,) if keep_current else ()),
+            *files(e.in_prior, e.in_current),
+            *why(e.status, e.uid),
+        )
+        for e in log
+    ) or (
+        (
+            None,
+            None,
+            None,
+            None,
+            "none",
+            *((None,) * (keep_prior + keep_current + 2 + len(PUSH_HEADERS) * traced)),
+        ),
+    )
     windowed = _window_notes(window, omitted)
     if window is not None and full is not None:
         # the first sentence said "left off the slide and this workbook" — the Change log table
@@ -2341,6 +3442,10 @@ def compare_tableset(
         )
         for s in (*doc.lanes, doc.totals)
     )
+    row_heads = (
+        *(("Prior row",) if keep_prior else ()),
+        *(("Current row",) if keep_current else ()),
+    )
     tables = [
         Table(
             f"Compared items — {doc.prior_source} → {doc.current_source}",
@@ -2356,20 +3461,35 @@ def compare_tableset(
                 "Current finish",
                 "Start delta (calendar days)",
                 "Finish delta (calendar days)",
-                "Prior row",
-                "Current row",
+                *row_heads,
                 "Prior complete",
                 "Current complete",
                 # ADR-0545 — appended, so every column an older export had keeps its letter
                 "Unique ID",
                 "Prior name",
                 "Prior swimlane",
+                # LODESTAR 2.5 (CONTRACT G34) — appended after them, the same way
+                *(SLACK_HEADERS if slack else ()),
+                *extras_headers(doc.extra_fields, doc.prior_extra_fields),
+                # LODESTAR 2.6 (the operator's request of 2026-12-18) — then, the same way
+                *SCHEDULE_HEADERS,
+                # LODESTAR 2.7 (item 2) — last, a pair of schedules' only
+                *(PUSH_HEADERS if traced else ()),
             ),
             rows,
         ),
         Table(
             "Change log",
-            ("Unique ID", "Swimlane", "Item", "Status", "Change", "Prior row", "Current row"),
+            (
+                "Unique ID",
+                "Swimlane",
+                "Item",
+                "Status",
+                "Change",
+                *row_heads,
+                *SCHEDULE_HEADERS,
+                *(PUSH_HEADERS if traced else ()),
+            ),
             log_rows,
         ),
         Table(
@@ -2396,10 +3516,19 @@ def compare_tableset(
         Table(
             "Notes",
             ("Note",),
-            tuple((n,) for n in (*extra_notes, *doc.notes, *windowed)) or (("none",),),
+            tuple(
+                (n,)
+                for n in (*extra_notes, *doc.notes, *filter(None, [slack_day_note(doc)]), *windowed)
+            )
+            or (("none",),),
         ),
         Table(
-            "How each list was read",
+            # the pair named as it is: two lists — two schedules, or one file of each kind
+            "How each schedule was read"
+            if doc.said.schedule
+            else "How each file was read"
+            if doc.said.mixed
+            else "How each list was read",
             ("Note",),
             tuple((n,) for n in doc.sheet_notes) or (("none",),),
         ),

@@ -1,0 +1,23 @@
+from judge import *
+from playwright.sync_api import sync_playwright
+NAME="Integration of the flight hardware will be"
+def deck(step0):
+    P=[]
+    for i,l in enumerate(C):
+        for k in range(7):
+            s=step0+k*24+i*2
+            P.append((l,NAME,30,520,5+k,max(1,s),None))
+    return P
+if __name__=="__main__":
+  with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for g,off in ((None,2),("White",10),("Grey",18)):
+        st=tl(deck(off),g); d=kit.deck_of(st,"timeline"); print(g,"pages",len(d.pages),"pt",d.pages[0].label_pt, {(p.inside,p.start_inside) for q in d.pages for p in q.items})
+        for nm,f in (("pdf",three_pdf),("pptx",three_pptx)):
+            for pn,t in enumerate(f(d,"timeline",f"cr{g}{nm}",300)):
+                n,bad=judge(*t); print(nm,pn,"glyphs",n,"bad",len(bad),bad[:12])
+        for v in ("bright","dark","contrast","console"):
+            with tb.served(b,st,"timeline",view=v) as (pg,L):
+                pg.set_viewport_size({"width":3000,"height":1900}); pg.wait_for_timeout(150)
+                t=shots(pg); Image.fromarray(t[0].astype("uint8")).save(f"out/cr-{g}-{v}.png")
+                n,bad=judge(*t); print(v,"glyphs",n,"bad",len(bad),bad[:12])

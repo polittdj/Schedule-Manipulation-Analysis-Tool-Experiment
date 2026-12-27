@@ -35,6 +35,12 @@ go red BY NAME.
   4.5:1 against the bar on every lane — and, with the switch off (flag G20), main's ink:
   no item group carries ``--bar-ink`` and every text inside a bar is in 2.2's ``--panel``.
 
+* **Every slide of a deck, through the page's pager** (LODESTAR 2.5, stage Pj): a list that
+  needs two or more slides is shown one at a time, and each slide is measured and judged as it is
+  painted — the dense pair of the four subjects on both pages, the lower-ink twin on the slide
+  that draws its lane, and EVERY deck of the seeded population (44 Timeline lists, 64 pairs),
+  each served by its own app and walked with the pager's own button.
+
 The only skip is the suite's own module gate (no Python ``playwright``: the non-browser test
 matrix); CI's browser job installs it and fails on any skip.
 """
@@ -45,14 +51,17 @@ import json
 import socket
 import threading
 import time
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from reports import deck_oracle, deck_population
 from reports import page_space_oracle as oracle
 from reports import page_space_painters as painters
 from reports import page_space_population as pop
@@ -63,7 +72,7 @@ from schedule_forensics.reports.onepager_compare import compare_layout_json
 from schedule_forensics.reports.pdf import text_width as helvetica_width
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_compare as page_compare
-from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.app import SessionState, _onepager_dates, create_app
 from web.browser_chrome import chrome_kwargs
 
 #: The subjects, by their place in the seeded population — ``(Compare pair, Timeline list)``.
@@ -200,6 +209,94 @@ def _measure(page: Any, layout: dict[str, Any]) -> painters.Painted:
     return painters.dom_scene(layout, texts, painters.POLARIS_ROLES)
 
 
+def _pages(page: Any, compare: bool) -> dict[str, Any] | None:
+    """The page's ``#opPages`` / ``#opcPages`` blob — every slide of a deck of two or more
+    (LODESTAR 2.5, stage Pq) — or ``None`` (one slide)."""
+    found = page.evaluate(
+        "(id) => { const e = document.getElementById(id); return e ? JSON.parse(e.textContent)"
+        " : null; }",
+        "opcPages" if compare else "opPages",
+    )
+    return None if found is None else dict(found)
+
+
+def _union(pages: dict[str, Any]) -> Counter[tuple[str, str]]:
+    """Every drawn row of every page as ``(swimlane identity, name)``, a continued part's lane
+    read bare by the deck's own ``continued`` positions (a risk is not a row)."""
+    got: Counter[tuple[str, str]] = Counter()
+    for k, one in enumerate(pages["pages"]):
+        for item in one["items"]:
+            if item.get("kind") == "risk":
+                continue
+            name = one["lanes"][item["lane"]]["name"]
+            if item["lane"] in pages["continued"][k] and name.endswith(op.CONTINUED):
+                name = name[: -len(op.CONTINUED)]
+            got[(oracle._fold(name), item["name"])] += 1
+    return got
+
+
+def _page_one(full: oracle.Expect, layout: dict[str, Any]) -> oracle.Expect:
+    """Page 1's Expect: one ``(swimlane, name)`` per row it DRAWS, spelled as the case spells
+    it (page 1 continues no swimlane); whether every row is drawn is the union's to judge."""
+    spelled: dict[tuple[str, str], str] = {}
+    for lane, name in full.items:
+        spelled.setdefault((oracle._fold(lane), name), lane)
+    names = [str(ln["name"]) for ln in layout["lanes"]]
+    items = tuple(
+        (spelled[(oracle._fold(names[it["lane"]]), it["name"])], it["name"])
+        for it in layout["items"]
+        if it.get("kind") != "risk"
+    )
+    return replace(full, lanes=tuple(dict.fromkeys(lane for lane, _n in items)), items=items)
+
+
+def _page_expects(case: pop.Case, pages: dict[str, Any], title: str) -> list[oracle.Expect]:
+    """Each page's Expect as the deck oracle builds it (``deck_oracle._page_expect`` — a continued
+    swimlane's name as the page PAINTS it, one ``(swimlane, name)`` per row the page draws), from
+    the case's own rows. ``title``: the title the session asks for. The OLD seam's fields of the
+    deck expectation are not read by that rule and are left empty."""
+    dc = deck_population.DeckCase(case.ident, case.kind, "population", case=case)
+    items = deck_population._items(dc)
+    asked = deck_oracle.DeckExpect(
+        items=items,
+        lanes=tuple(dict.fromkeys(lane for lane, *_rest in items)),
+        title=title,
+        extras=deck_population._extras(dc),
+        unselected=(),
+        links=(),
+        old_left_off=(),
+        old_layout_json=None,
+        old_label_pt=0.0,
+        at_the_floor=False,
+    )
+    deck = deck_oracle._Deck(pages, asked)
+    return [deck_oracle._page_expect(deck, k) for k in range(deck.k)]
+
+
+#: What the host paints NOW: the pager's count, its items' keys in order, how many items.
+_SHOWN = """(compare) => {
+  const p = compare ? 'opc' : 'op', host = document.getElementById(p + 'Host');
+  const of = document.getElementById(p + 'PageOf');
+  return [of ? of.textContent : null,
+          [...host.querySelectorAll('[data-key]')].map(g => g.getAttribute('data-key')),
+          host.querySelectorAll('.op-item, .opc-item').length];
+}"""
+
+
+def _next_slide(page: Any, compare: bool, pages: dict[str, Any], k: int) -> dict[str, Any]:
+    """Press the pager's own Next and return slide ``k``'s layout (0-based) — once the page says
+    "Slide k + 1 of K" and paints THAT page's items (its keys, in order, and its item count)."""
+    total = len(pages["pages"])
+    page.click("#opcPageNext" if compare else "#opPageNext")
+    one = dict(pages["pages"][k])
+    label, keys, items = page.evaluate(_SHOWN, compare)
+    assert label == f"Slide {k + 1} of {total}", (label, k, total)
+    assert keys == [str(it["key"]) for it in one["items"] if it.get("key")], (k, "keys")
+    assert items == len(one["items"]), (k, items)
+    page.evaluate("() => document.fonts.ready")
+    return one
+
+
 def _report(painted: painters.Painted, expect: oracle.Expect | None = None) -> list[str]:
     return [*painted.problems, *(str(f) for f in painters.judged(painted, expect))]
 
@@ -223,10 +320,44 @@ def test_the_page_as_painted_keeps_the_slide(
         " title: (document.querySelector('svg.op-svg .ch-dd title') || {}).textContent || '',"
         " caption: (document.querySelector('svg.op-svg .op-today') || {}).textContent || ''})"
     )
+    pages = _pages(page, kind == "compare")
+    # RE-PINNED BY NAME (LODESTAR 2.5, stage Pj — A178's R-34 / R-45; the dense pair): every
+    # slide is shown, one at a time (the operator's "one at a time, arrows"). Stage Pq judged
+    # slide 1, the only slide the page could reach; the pager now reaches each, and each is
+    # measured as painted and judged against ITS page of the blob, its Expect the deck oracle's
+    # (a continued swimlane's name as painted)
+    later: list[tuple[int, list[str], list[tuple[str, int, str]], int]] = []
+    if pages is not None:
+        expects = _page_expects(case, pages, str(layout["title"]))
+        for k in range(1, len(pages["pages"])):
+            one = _next_slide(page, kind == "compare", pages, k)
+            shown = _measure(page, one)
+            later.append((k, _report(shown, expects[k]), shown.squeezed, len(shown.placed)))
     page.close()
     assert errors == []
     expect = replace(pop.expect(case, pop.session(case)), title=str(layout["title"]))
-    assert len(layout["items"]) >= len(case.rows) and not layout["left_off"], case.ident
+    # the text stops shrinking at a 5.0-pt label: a list that needs more is drawn on more slides
+    assert layout["label_pt"] >= 5.0, (case.ident, layout["label_pt"])
+    if pages is None:
+        assert len(layout["items"]) >= len(case.rows) and not layout["left_off"], case.ident
+    else:
+        # RE-PINNED BY NAME (LODESTAR 2.5, stage Pq — A178's R-34; the dense pair): nothing is
+        # left off for space (ruling 23) and no LABEL is set under 5.0 pt (ruling 28: H drew this
+        # pair on ONE slide at 4.1 pt) — the label, ``label_pt``, which is all ruling 28 holds:
+        # measured on 2026-12-18 over the population's 68 Compare decks of two slides or more
+        # (148 pages), ``label_pt`` is 5.0 at the least, but a page's change-summary strip is set
+        # down to 3.2 pt (143 of the 148 under 5.0) and its subtitle to 4.2 pt (E-18-F3: this
+        # comment said "no text"). The page paints page 1 of the deck — judged against
+        # page 1 — and its pages blob holds every row of the case, each once.
+        assert layout == pages["pages"][0] and not layout["left_off"], case.ident
+        want = Counter((oracle._fold(lane), name) for lane, name in expect.items)
+        got = _union(pages)
+        assert got == want and max(got.values()) == 1, case.ident
+        expect = _page_one(expect, layout)
+        assert len(later) == len(pages["pages"]) - 1 >= 1, case.ident
+        for k, report, squeezed, placed in later:
+            assert placed == len(oracle.text_boxes(pages["pages"][k])) >= 20, (case.ident, k)
+            assert report == [] and squeezed == [], (case.ident, k, report[:3], squeezed[:3])
     assert len(painted.placed) == len(oracle.text_boxes(layout)) >= 20
     assert painted.problems == []
     assert _report(painted, expect) == []
@@ -262,6 +393,38 @@ def _population(kind: str) -> list[tuple[str, dict[str, Any], oracle.Expect]]:
     return out
 
 
+def _squeezed_alone(
+    browser: Any, served: tuple[str, SessionState], tmp: Path, kind: str, face: str, layout: Any
+) -> list[tuple[str, int, str]]:
+    """The texts of ONE slide the painter's backstop holds, on a page that painted no other list.
+
+    Lead note (LODESTAR 2.9). Chromium keeps a font per device size cut to 1/100 px and hands it to
+    every later text of that bucket, so what a text measures hangs on what was painted before it: at
+    1.225 px a unit a 3.4411-unit text of 45.013 units measures 45.179 once a 3.45-unit text was
+    drawn (measured in an empty page, 2026-12-23), 0.05 over its cell. So the walk under
+    named 25 names on two slides, by 0.1 %, at sizes no deck draws (3.44 and 4.07 pt). Asked again
+    alone, a text that is truly too wide is still named: the mutation twin under."""
+    page, _layout, errors = _open(browser, served, _case(kind, "operator"), tmp)
+    if FACES[face]:
+        page.add_style_tag(content=FACES[face])
+    page.evaluate(_PAINT, [layout, kind == "compare"])
+    held = _measure(page, layout).squeezed
+    page.close()
+    assert errors == []
+    return held
+
+
+def test_mutation_a_name_one_percent_over_its_cell_is_squeezed_on_a_page_of_its_own(
+    browser: Any, served: tuple[str, SessionState], tmp_path: Path
+) -> None:
+    layout = json.loads(json.dumps(compare_layout_json(pop.build(pop.compare_cases()[269])[0])))
+    assert layout["label_pt"] < 4
+    assert _squeezed_alone(browser, served, tmp_path, "compare", "arial", layout) == []
+    for item in layout["items"]:
+        item["label_w"] *= 0.99
+    assert len(_squeezed_alone(browser, served, tmp_path, "compare", "arial", layout)) > 10
+
+
 @pytest.mark.parametrize("face", list(FACES))
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
 def test_no_painted_slide_of_the_population_has_a_fault_or_needs_the_squeeze(
@@ -281,7 +444,9 @@ def test_no_painted_slide_of_the_population_has_a_fault_or_needs_the_squeeze(
         painted = _measure(page, layout)
         texts += len(painted.placed)
         faults += [f"{ident}: {line}" for line in _report(painted, expect)]
-        squeezed += [f"{ident}: {role}:{n} {text!r}" for role, n, text in painted.squeezed]
+        if painted.squeezed:  # ... on this page, after every slide before it: asked again alone
+            held = _squeezed_alone(browser, served, tmp_path, kind, face, layout)
+            squeezed += [f"{ident}: {role}:{n} {text!r}" for role, n, text in held]
     page.close()
     assert errors == []
     assert texts > 20_000, texts  # a population that painted nothing proves nothing
@@ -292,6 +457,109 @@ def test_no_painted_slide_of_the_population_has_a_fault_or_needs_the_squeeze(
     assert regular <= widest[0] + 0.01 and bold <= widest[1] + 0.01, (face, regular, bold, widest)
     if face == "arial":  # ... and Arial IS that widest face, to a hundredth of an em
         assert abs(regular - widest[0]) < 0.01 and abs(bold - widest[1]) < 0.01, (regular, bold)
+    assert faults == [], f"{len(faults)} fault(s), e.g. {faults[:5]}"
+    assert squeezed == [], f"{len(squeezed)} text(s) held only by the backstop: {squeezed[:5]}"
+
+
+# ── every slide of every deck of the population, through the pager (LODESTAR 2.5, stage Pj) ───
+
+
+def _free_served(case: pop.Case) -> tuple[Any, str, dict[str, Any] | None, oracle.Expect]:
+    """``case``'s own session behind its own server: ``(the server, its address, the deck as
+    JSON, what the case's rows ask of the slide)`` — no server and no deck when the list fits one
+    slide. The deck is the page's own seam's, asked once; the page then reads the session's
+    cached answer."""
+    import uvicorn
+
+    st = pop.session(case)
+    st.onepager_today = case.today
+    dates = _onepager_dates(st)  # as the route dates it: the case's data date, the clock's day
+    if case.kind == "compare":
+        deck = page_compare.onepager_compare_deck(st, *dates)
+        blob = None if deck is None or len(deck.pages) < 2 else oc.compare_deck_json(deck)
+    else:
+        deck = page_timeline.onepager_deck(st, *dates)
+        blob = None if deck is None or len(deck.pages) < 2 else op.deck_json(deck)
+    asked = pop.expect(case, st)
+    if blob is None:
+        return None, "", None, asked
+    port = _free_port()
+    config = uvicorn.Config(create_app(st), host="127.0.0.1", port=port, log_level="error")
+    server = uvicorn.Server(config)
+    threading.Thread(target=server.run, daemon=True).start()
+    for _ in range(150):
+        if server.started:
+            break
+        time.sleep(0.1)
+    return server, f"http://127.0.0.1:{port}", json.loads(json.dumps(blob)), asked
+
+
+def test_every_slide_of_every_deck_of_the_population_is_painted_through_the_pager(
+    browser: Any,
+) -> None:
+    """A178's R-45 (G5-CRITIC gap 9): the population test above paints the OLD seam's one slide;
+    the lists that need two or more slides are served as DECKS since stage Pq, and this test
+    paints those — every K >= 2 deck of the population (no risk register: Polaris² has none),
+    each SERVED by its own ``create_app(pop.session(case))`` and walked with the pager's own
+    button, in the face the page ships and its default theme. EVERY slide as painted: the page's
+    own blob page (asserted equal to the seam's), no painter problem, no fault against that
+    page's Expect (the deck oracle's), no text held by the backstop; over each deck the union of
+    the drawn rows is the case's rows, each once. NUMBERS (typed from the population, printed by
+    the builder's probe): 44 Timeline decks of 96 slides, 64 Compare decks of 139."""
+    decks = {"timeline": 0, "compare": 0}
+    slides = {"timeline": 0, "compare": 0}
+    faults: list[str] = []
+    squeezed: list[str] = []
+    errors: list[str] = []
+    texts = namesakes = 0
+    page = browser.new_page(viewport={"width": 1500, "height": 950})
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    for case in (*pop.timeline_cases(), *pop.compare_cases()):
+        if case.risks:
+            continue
+        server, base, deck, asked = _free_served(case)
+        if deck is None:
+            continue
+        compare = case.kind == "compare"
+        try:
+            page.goto(base + ("/onepager-compare" if compare else "/onepager"))
+            page.wait_for_selector(SVG)
+            page.evaluate("() => document.fonts.ready")
+            pages = _pages(page, compare)
+            assert pages == deck, case.ident  # the page serves the seam's deck, whole
+            expects = _page_expects(case, pages, asked.title)
+            for k, one in enumerate(pages["pages"]):
+                if k:
+                    _next_slide(page, compare, pages, k)
+                else:
+                    assert page.evaluate(_SHOWN, compare)[0] == f"Slide 1 of {len(pages['pages'])}"
+                painted = _measure(page, dict(one))
+                texts += len(painted.placed)
+                faults += [f"{case.ident} slide {k + 1}: {x}" for x in _report(painted, expects[k])]
+                squeezed += [
+                    f"{case.ident} slide {k + 1}: {r}:{n} {t!r}" for r, n, t in painted.squeezed
+                ]
+                if one["label_pt"] < 5.0:
+                    faults.append(f"{case.ident} slide {k + 1}: label {one['label_pt']} pt")
+        finally:
+            server.should_exit = True
+        want = Counter((oracle._fold(lane), name) for lane, name in asked.items)
+        got = _union(pages)
+        if got != want:  # a Counter: two rows of a case that share swimlane AND name are two rows
+            faults.append(f"{case.ident}: the deck's rows are not the case's, each once")
+        namesakes += max(want.values()) > 1
+        decks[case.kind] += 1
+        slides[case.kind] += len(pages["pages"])
+    page.close()
+    assert errors == []
+    assert (decks, slides) == (
+        # lead note: 44 and 64 decks, 96 and 139 slides until LODESTAR 2.9's taller lists
+        {"timeline": 56, "compare": 71},
+        {"timeline": 120, "compare": 159},
+    ), (decks, slides)
+    assert texts > 15_000, texts
+    # (lead note: 23 until LODESTAR 2.9, of fewer decks)
+    assert namesakes == 29, namesakes  # decks holding two rows with one swimlane and one name
     assert faults == [], f"{len(faults)} fault(s), e.g. {faults[:5]}"
     assert squeezed == [], f"{len(squeezed)} text(s) held only by the backstop: {squeezed[:5]}"
 
@@ -479,10 +747,13 @@ def test_mutation_the_two_line_cap_restored_paints_cut_swimlane_names_by_name(
     )
     # MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): the Compare slide's swimlane
     # names are set at 6.5 pt where 2.2 set them at 6.57 (the rows the dates moved), so the cap
-    # cuts the 90-character name's second line shorter there; the Timeline's cut is unchanged
-    tail = {"timeline": "Flight Software Verificatio\u2026", "compare": "Flight Softwar\u2026"}[
-        kind
-    ]
+    # cuts the 90-character name's second line shorter there; the Timeline's cut is unchanged.
+    # Lead note: both cut elsewhere since LODESTAR 2.9 ("Flight Software Verificatio" and "Flight
+    # Softwar" before): the rows moved, and the names' size with them
+    tail = {
+        "timeline": "Software Verification an\u2026",
+        "compare": "Flight Software Verificatio\u2026",
+    }[kind]
     case = _case(kind, "long-lanes")
     page, _layout, errors = _open(browser, served, _case(kind, "operator"), tmp_path)
     layout, expect = _laid_out(case)
@@ -577,6 +848,7 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
 
 # ── a label on rows of its own, measured where each page paints it (ADR-0545) ─────────────────
 
+
 #: A roomy slide of each kind with a ONE-line label on rows of its own under a BAR.
 #: WITNESSES MOVED BY NAME (LODESTAR 2.4, dates at the bar, 2026-12-02): they were the template
 #: pair (compare 0, "Uncrewed Lander Campaign (4/20/27 to 6/20/27)", rows 67 pt apart) and a
@@ -587,21 +859,11 @@ def test_mutation_the_variance_run_restored_is_held_only_by_the_backstop(
 #: three words (:data:`_UNDER_NAME`): it then fits nowhere beside its bar and takes rows of its
 #: own, its first letter under the bar's left end (names of 35 to 60 characters all do) — the
 #: same two witnesses as LODESTAR's painter proof.
-_UNDER = {"compare": 0, "timeline": 111}
-_UNDER_NAME = "Uncrewed Lander Campaign Integrated Descent Stage"
-
-
-def _under_case(kind: str) -> pop.Case:
-    if kind == "timeline":
-        return pop.timeline_cases()[_UNDER[kind]]
-    base = pop.compare_cases()[_UNDER[kind]]
-
-    def named(rows: tuple[pop.Row, ...]) -> tuple[pop.Row, ...]:
-        return tuple((r[0], r[1], _UNDER_NAME, *r[3:]) if r[0] == "103" else r for r in rows)
-
-    return replace(
-        base, ident=f"{base.ident}-long-name", rows=named(base.rows), prior=named(base.prior)
-    )
+#:
+#: LEAD NOTE (LODESTAR 2.9): one task per row sets both slides' rows 50 pt apart, too near for the
+#: mutation below to be told by 35 pt of empty slide. Both pages take the hand-made list of
+#: ``page_space_population.under_case`` now (rows 57.5 pt apart, one such label under
+#: its bar), on Compare as the prior and the current list alike.
 
 
 def _air_as_painted(page: Any, layout: dict[str, Any]) -> float:
@@ -624,9 +886,9 @@ def test_a_label_on_rows_of_its_own_is_painted_just_under_its_shape(
 ) -> None:
     """The lead's finding of 2026-12-01, as each Polaris² page paints it (neither script was
     changed: both read ``label_y``): the label's ink box begins 5.94 pt under its bar's foot —
-    the 3-pt gap and the halo of a 14-pt label — on slides whose rows are 67 pt apart (the
-    witnesses: see :data:`_UNDER`)."""
-    page, layout, errors = _open(browser, served, _under_case(kind), tmp_path)
+    the 3-pt gap and the halo of a 14-pt label — on slides whose rows are 57.5 pt apart (the
+    witness: see ``pop.under_case``)."""
+    page, layout, errors = _open(browser, served, pop.under_case(kind), tmp_path)
     air = _air_as_painted(page, layout)
     page.close()
     assert errors == []
@@ -645,7 +907,7 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named_as_painted(
     laid out NOW and painted by the page's own script (the page itself serves a layout it has
     already made for this upload). The same measurement finds most of a row of empty slide, and
     the oracle names the painted label."""
-    case = _under_case(kind)
+    case = pop.under_case(kind)
     page, _served_layout, errors = _open(browser, served, case, tmp_path)
     monkeypatch.setattr(op, "label_drop", lambda row_h, _ink, _pt: row_h)
     monkeypatch.setattr(oc, "label_drop", lambda row_h, _ink, _pt: row_h)
@@ -720,34 +982,56 @@ def _ink_problems(texts: list[dict[str, Any]], theme: str) -> list[str]:
     return out
 
 
+def _inside_ink_of_every_slide(page: Any) -> list[list[dict[str, Any]]]:
+    """:data:`_INSIDE_INK` of the slide shown and then of every later slide of its deck, walked
+    with the Compare page's pager (LODESTAR 2.5, stage Pj); one entry for a one-slide pair."""
+    pages = _pages(page, True)
+    out = [page.evaluate(_INSIDE_INK)]
+    for k in range(1, len(pages["pages"]) if pages is not None else 1):
+        assert pages is not None
+        _next_slide(page, True, pages, k)
+        out.append(page.evaluate(_INSIDE_INK))
+    return out
+
+
 @pytest.mark.parametrize("theme", THEMES)
 def test_every_text_inside_a_bar_is_set_in_its_bars_contrast_ink(
     browser: Any, served: tuple[str, SessionState], tmp_path: Path, theme: str
 ) -> None:
     """G9 / G19 as the Compare page paints it, in each theme: every text inside a bar is set in
     its hue's ink token and reaches 4.5:1 against the bar. (MOVED BY NAME 2026-12-02: the two
-    daylight lanes G9 left short, 4.33 and 4.15, were excused at those ratios; G19 closes them.)"""
+    daylight lanes G9 left short, 4.33 and 4.15, were excused at those ratios; G19 closes them.)
+    EXTENDED BY NAME (LODESTAR 2.5, stage Pj — A178's R-45): on EVERY slide of the pair's deck,
+    reached through the pager — the dense pair is two slides."""
     found, problems = 0, []
     for subject in _INK_SUBJECTS:
         page, _layout, errors = _open(
             browser, served, _case("compare", subject), tmp_path, theme=theme
         )
-        texts = page.evaluate(_INSIDE_INK)
+        slides = _inside_ink_of_every_slide(page)
         page.close()
         assert errors == []
-        found += len(texts)
-        problems += [f"{subject}: {p}" for p in _ink_problems(texts, theme)]
+        assert len(slides) == (2 if subject == "dense" else 1), (subject, len(slides))
+        for k, texts in enumerate(slides):
+            found += len(texts)
+            problems += [f"{subject} slide {k + 1}: {p}" for p in _ink_problems(texts, theme)]
     assert found >= 4, found  # a slide with nothing inside a bar judges nothing
     assert problems == []
 
 
 @pytest.mark.parametrize(
-    ("theme", "subject", "ink", "lane"),
+    ("theme", "subject", "ink", "lane", "slide"),
     [
-        # 2.2's ink in daylight — the slide's white ground — on the amber lane 5 (3.25:1)
-        ("daylight", "dense", "var(--panel)", 5),
+        # RE-PINNED BY NAME (LODESTAR 2.5, stage Pq — A178's R-34; was ``daylight-dense-var(--panel)
+        # -5``: 2.2's white ink on the amber lane 5, which the dense pair now draws on SLIDE 2,
+        # where the page cannot go until G5's pager): the dark label ink inside a bar in daylight,
+        # on lane 4, which slide 1 draws (2.38:1)
+        ("daylight", "dense", "var(--ink)", 4, 1),
+        # RESTORED BY NAME (LODESTAR 2.5, stage Pj — A178's R-45): 2.2's white ink on the amber
+        # lane 5 in daylight, which the dense pair draws on SLIDE 2 — the pager reaches it now
+        ("daylight", "dense", "var(--panel)", 5, 2),
         # the light label ink inside a bar in console
-        ("console", "operator", "var(--ink)", 2),
+        ("console", "operator", "var(--ink)", 2, 1),
     ],
 )
 def test_mutation_a_text_inside_a_bar_in_the_lower_ink_is_named(
@@ -758,16 +1042,23 @@ def test_mutation_a_text_inside_a_bar_in_the_lower_ink_is_named(
     subject: str,
     ink: str,
     lane: int,
+    slide: int,
 ) -> None:
     """MUTATION: every text inside a bar set in the LOWER-contrast ink, injected into the page —
-    the same check names the texts on that lane by their ratio."""
+    the same check names the texts on that lane by their ratio, on the ``slide`` of the pair's
+    deck that draws the lane (and on no earlier one: the twin is planted where the lane is)."""
     page, _layout, _errors = _open(
         browser, served, _case("compare", subject), tmp_path, theme=theme
     )
     page.add_style_tag(content=f".op-label-in,.op-date-in{{fill:{ink} !important}}")
-    problems = _ink_problems(page.evaluate(_INSIDE_INK), theme)
+    slides = [_ink_problems(texts, theme) for texts in _inside_ink_of_every_slide(page)]
     page.close()
-    assert any(f"on --lane-{lane}: " in p and p.endswith(":1") for p in problems), problems
+
+    def named(problems: list[str]) -> bool:
+        return any(f"on --lane-{lane}: " in p and p.endswith(":1") for p in problems)
+
+    assert named(slides[slide - 1]), slides[slide - 1]
+    assert not any(named(earlier) for earlier in slides[: slide - 1]), slides[: slide - 1]
 
 
 # ── with the switch off, a text inside a bar keeps main's ink (flag G20, LODESTAR 2.4) ────────
@@ -902,3 +1193,79 @@ def test_mutation_a_painter_that_sets_the_bar_ink_whatever_the_switch_is_named(
     assert any("a group carries '--bar-ink:var(--lane-" in p for p in problems), problems
     recoloured = [p for p in problems if "inside its bar in" in p]
     assert bool(recoloured) is (theme == "daylight"), recoloured
+
+
+# ── the lines between the swimlanes (LODESTAR 2.9, R-A193-4 and 16) ────────────────────────────
+
+#: Each theme's muted ink, typed: the line is the slide's, in the page's own grey.
+_LINE_INK = {
+    "console": "rgb(130, 149, 171)",
+    "daylight": "rgb(91, 106, 126)",
+    "apollo": "rgb(110, 138, 87)",
+    "jarvis": "rgb(98, 145, 172)",
+}
+_LINES = """() => [...document.querySelectorAll('svg.op-svg .op-lane-divider')].map(e => [
+  +e.getAttribute('y1'), +e.getAttribute('y2'), +e.getAttribute('x1'), +e.getAttribute('x2'),
+  getComputedStyle(e).stroke, getComputedStyle(e).strokeWidth])"""
+
+
+def _line_problems(found: list[list[Any]], layout: dict[str, Any], theme: str) -> list[str]:
+    """What is wrong with the lines painted, judged from the swimlanes' own edges: one in the middle
+    of every gap (these pages offer no White, so none under the last), from the name column to the
+    slide's right edge — on Compare the CHANGE SUMMARY's — in the theme's muted ink, 0.6 pt."""
+    want = [(a["y1"] + b["y0"]) / 2 for a, b in pairwise(layout["lanes"])]
+    out = []
+    if [y for y, *_r in found] != pytest.approx(want, abs=1e-6):
+        out.append(f"heights {[y for y, *_r in found]}, want {want}")
+    right = layout.get("summary_x1", layout["x1"])
+    for y, y2, x1, x2, ink, wide in found:
+        if (y2, x1, x2) != (y, layout["lane_col_x0"], right):
+            out.append(f"runs {(y2, x1, x2)}")
+        if (ink, wide) != (_LINE_INK[theme], "0.6px"):
+            out.append(f"colour {ink} {wide}")
+    return out
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("kind", ["compare", "timeline"])
+def test_a_line_stands_between_every_two_swimlanes_as_in_the_exports(
+    browser: Any, served: tuple[str, SessionState], tmp_path: Path, kind: str, theme: str
+) -> None:
+    """These pages show the slide their PowerPoint and PDF carry, so they draw its lines too."""
+    page, layout, errors = _open(browser, served, _case(kind, "long-lanes"), tmp_path, theme=theme)
+    found = page.evaluate(_LINES)
+    page.close()
+    assert errors == [] and len(layout["lanes"]) >= 3
+    assert _line_problems(found, layout, theme) == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "script", "named"),
+    [
+        # 2.8.1's page: no line at all
+        ("timeline", ("onepager.js", "(L.dividers || [])", "[]"), "heights"),
+        ("compare", ("onepager_compare.js", "(L.dividers || [])", "[]"), "heights"),
+        # Compare's line stopped at the chart, short of the CHANGE SUMMARY
+        ("compare", ("onepager_compare.js", "x2: L.summary_x1, y2: d[1]", "x2: L.x1, y2: d[1]"),
+         "runs"),
+        # the header rule's lighter grey
+        ("timeline", ("onepager.js", 'class: "op-lane-divider" }',
+                      'class: "op-lane-divider", style: "stroke:var(--line)" }'), "colour"),
+    ],
+)  # fmt: skip
+def test_mutation_a_page_without_the_swimlane_lines_is_named(
+    browser: Any,
+    served: tuple[str, SessionState],
+    tmp_path: Path,
+    kind: str,
+    script: tuple[str, str, str],
+    named: str,
+) -> None:
+    """RED first: the served script with one thing wrong."""
+    page, layout, _errors = _open(
+        browser, served, _case(kind, "long-lanes"), tmp_path, script=script, theme="daylight"
+    )
+    found = page.evaluate(_LINES)
+    page.close()
+    problems = _line_problems(found, layout, "daylight")
+    assert problems and all(p.startswith(named) for p in problems), problems

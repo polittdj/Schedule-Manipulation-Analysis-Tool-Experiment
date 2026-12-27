@@ -1,0 +1,61 @@
+"""What each export holds of the tasks outside a date window; what a restore does to marking and data date. Run on the pristine tree."""
+import sys, io, re, zipfile, zlib, html, json, datetime as dt
+T=sys.argv[1]; sys.path[:0]=[f"{T}/src",f"{T}/tests",f"{T}/tests/lodestar"]; sys.dont_write_bytecode=True
+import schedule_forensics; assert schedule_forensics.__file__.startswith(T)
+from fastapi.testclient import TestClient
+from lodestar_probe import ROWS, PRIOR_ROWS, form, multipart, request, upload
+from schedule_page import Server
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.lodestar.server import LodestarState
+from web.onepager_twin import twin_xlsx
+OUT=("Design Review","Build"); IN=("Test","Ship"); WIN={"start":"2027-05-01","end":"2027-12-31","action":"apply"}
+def parts(b):
+    if b[:2]==b"PK":
+        z=zipfile.ZipFile(io.BytesIO(b)); return {n:html.unescape(html.unescape(z.read(n).decode("utf-8","replace"))) for n in z.namelist() if n.endswith((".xml",".rels",".json"))}
+    out={"raw":b.decode("latin-1")}
+    for i,m in enumerate(re.finditer(rb"stream\n",b)):
+        try: out[f"s{i}"]=zlib.decompressobj().decompress(b[m.end():]).decode("utf-8","replace")
+        except zlib.error: pass
+    return out
+def where(b,name): return [n for n,t in parts(b).items() if re.search(rf"(?<!\w){name}(?!\w)",t)]
+def note(t):
+    m=re.search(r"Date window \d[^<]*",html.unescape(t)); return m and m[0]
+def report(tag,files,page):
+    print("==",tag); print("  PAGE:",note(page))
+    for k,(s,b) in files.items():
+        if s!=200: print("  ",k,s,b[:120]); continue
+        print("  ",k,{n:where(b,n) for n in OUT}, "dates", [d for d in ("2027-01-15","1/15/2027","2027-02-01","2/1/2027","2027-04-15","4/15/2027") if any(d in t for t in parts(b).values())])
+# POLARIS2
+st=SessionState(); c=TestClient(create_app(st)); st.onepager_today=dt.date(2027,3,1)
+c.post("/onepager/upload",files={"file":("l.xlsx",twin_xlsx(ROWS),"application/octet-stream")}); c.post("/onepager/window",data=WIN)
+for slot,r in (("prior",PRIOR_ROWS),("current",ROWS)): c.post("/onepager-compare/upload",data={"slot":slot},files={"file":(slot+".xlsx",twin_xlsx(r),"application/octet-stream")})
+c.post("/onepager-compare/window",data=WIN)
+for p in ("onepager","onepager-compare"):
+    report("POLARIS2 "+p,{f:(r.status_code,r.content) for f in ("pptx","xlsx","docx","pdf") for r in [c.get(f"/export/{f}/{p}")]},c.get("/"+p).text)
+# LODESTAR
+s=Server.start(); s.state.onepager_today=dt.date(2027,3,1)
+print(upload(s.port,"/onepager/upload",ROWS,"l.xlsx").status)
+for slot,r in (("prior",PRIOR_ROWS),("current",ROWS)): print(upload(s.port,"/onepager-compare/upload",r,slot+".xlsx",slot=slot).status)
+print(form(s.port,"/onepager/window",WIN).status,form(s.port,"/onepager-compare/window",WIN).status)
+for p in ("onepager","onepager-compare"):
+    report("LODESTAR "+p,{f:(r.status,r.body) for f in ("pptx","pdf","xlsx","docx") for r in [request(s.port,"GET",f"/export/{f}/{p}")]},request(s.port,"GET","/"+p).text)
+s.close()
+
+# the restore: marking x session, and the data date
+import itertools
+from schedule_forensics.lodestar.server import LodestarServer
+def fresh(today): 
+    s=Server.start(); s.server.today=today; return s
+D0,D1=dt.date(2027,3,1),dt.date(2027,3,9)
+for saved,sess in itertools.product((False,True),(False,True)):
+  for setdate in (False,True):
+    a=fresh(D0); a.state.unclassified=saved; upload(a.port,"/onepager/upload",ROWS,"l.xlsx")
+    if setdate: form(a.port,"/onepager/today",{"today":"2027-02-14","action":"apply"})
+    out={}
+    for f in ("pptx","pdf","xlsx"):
+        data=request(a.port,"GET",f"/export/{f}/onepager").body
+        b=fresh(D1); b.state.unclassified=sess
+        body,ct=multipart({},"x."+f,data); r=request(b.port,"POST","/onepager/restore/upload",body=body,headers=[("Content-Type",ct)])
+        t=b.page("timeline").text; cap=re.search(r"DATA DATE (\d+/\d+/\d+)",t)
+        out[f]=("Unclassified" if b.state.unclassified else "CUI", b.state.onepager_today, re.findall(r"data date is [\d-]+[^<.;]*",t)[:1]); b.close()
+    a.close(); print("saved","Unclassified" if saved else "CUI","| session","Unclassified" if sess else "CUI","| date set on export" if setdate else "| no date set, exported 2027-03-01, restored 2027-03-09","->",out)

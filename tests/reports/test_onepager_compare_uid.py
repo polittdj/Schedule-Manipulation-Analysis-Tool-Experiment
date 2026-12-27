@@ -511,9 +511,10 @@ def test_a_start_that_moved_and_a_duplicate_name_are_logged_too() -> None:
         ),
     )
     log = oc.change_log(doc)
+    # LODESTAR 2.6 (the operator's request of 2026-12-18): the START first (was finish, start)
     assert log[0].changes == (
-        "finish +9 cal d (3/31/27 to 4/9/27)",
         "start \u22125 cal d (3/1/27 to 2/24/27)",
+        "finish +9 cal d (3/31/27 to 4/9/27)",
     )
     assert {e.text for e in log[1:]} == {"duplicate name — compared with nothing"} and len(log) == 5
     assert all(e.uid == "" for e in log)
@@ -566,9 +567,17 @@ def test_the_compared_items_table_gains_three_columns_at_its_end_and_a_change_lo
     items, log, summary = ts.tables[:3]
     # every column an older export had keeps its place; the three new ones follow
     assert items.headers[:15] == _OLD_ITEM_HEADERS
-    assert items.headers[15:] == ("Unique ID", "Prior name", "Prior swimlane")
+    # LODESTAR 2.6: then each side's FILE, appended last the same way (was: the table ended here)
+    assert items.headers[15:] == (
+        "Unique ID",
+        "Prior name",
+        "Prior swimlane",
+        "Prior schedule",
+        "Current schedule",
+    )
     renamed = next(r for r in items.rows if r[1] == "MET Test Campaign")
-    assert renamed[15:] == ("105", "MET Testing", None) and renamed[2] == "slipped"
+    assert renamed[15:] == ("105", "MET Testing", None, "prior.xlsx", "current.xlsx")
+    assert renamed[2] == "slipped"
     assert [r[15] for r in items.rows] == ["106", "105", "104", "103", "102", "101", "107"]
     assert log.headers == (
         "Unique ID",
@@ -578,6 +587,8 @@ def test_the_compared_items_table_gains_three_columns_at_its_end_and_a_change_lo
         "Change",
         "Prior row",
         "Current row",
+        "Prior schedule",
+        "Current schedule",
     )
     assert log.rows[0] == (
         "105",
@@ -587,6 +598,8 @@ def test_the_compared_items_table_gains_three_columns_at_its_end_and_a_change_lo
         "renamed (was “MET Testing”); finish +30 cal d (3/31/27 to 4/30/27)",
         5,
         3,
+        "prior.xlsx",
+        "current.xlsx",
     )
     assert len(log.rows) == 5
     assert summary.headers[-2:] == ("Renamed", "Swimlane changed")
@@ -597,7 +610,9 @@ def test_the_compared_items_table_gains_three_columns_at_its_end_and_a_change_lo
 def test_a_comparison_with_nothing_changed_has_a_change_log_that_says_none() -> None:
     ts = oc.compare_tableset(_cmp(PRIOR, PRIOR))
     log = ts.tables[1]
-    assert log.title == "Change log" and log.rows == ((None, None, None, None, "none", None, None),)
+    # LODESTAR 2.6: the one row spans the two file columns too (was seven cells)
+    assert log.title == "Change log"
+    assert log.rows == ((None, None, None, None, "none", None, None, None, None),)
 
 
 def test_a_logic_links_key_survives_the_rename() -> None:

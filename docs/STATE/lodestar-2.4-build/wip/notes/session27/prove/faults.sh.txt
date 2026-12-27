@@ -1,0 +1,10 @@
+#!/bin/bash
+# faults.sh : every planted fault of mock.py, on a dozen cases; each must be named. One process.
+cd "$(dirname "$0")"; T=${1:-../base}; ONLY='^kit\|(his 18 tasks\|colour 1|his 18, three months\|colour 1|his pair\|colour 4|his pair\|hidden|a pair with its reasons\|colours from 7|the Hard File\|colours from 1)$|^crossed\|2025-01-(19|25).*colour [14]$|^extra\|twin\|.*risks|^timeline-129'
+rm -rf out/faults; mkdir -p out/faults; : > out/faults.txt
+for f in none other-form ${FAULTS:-$(python3 -c "import mock; print(*mock.FAULTS)")}; do
+  python3 leg.py $T out/faults/$f 0 1 --only "$ONLY" --mock $([ $f = none ] || echo $f) > out/faults/$f.log 2>&1 || tail -3 out/faults/$f.log
+  python3 diff.py out/old out/faults/$f --subset --show 1 > out/faults/$f.txt 2>&1
+  { echo "== $f: $(python3 -c "import mock,sys; print(mock.FAULTS.get('$f','no fault'))")"; sed -n '/AND MAY NOT/,$p;/^VERDICT/p' out/faults/$f.txt | sort -u | grep -v 'AND MAY NOT\|^$' | cut -c1-260; } >> out/faults.txt
+  rm -rf out/faults/$f
+done; echo done >> out/faults.txt

@@ -1,0 +1,42 @@
+"""scan.py TREE: every include flag (and a few swimlane fields) of every committed schedule, Timeline and Compare, the number on and off: slides, label size, rows."""
+import sys, datetime as dt, functools, gzip, time
+from pathlib import Path
+TREE=sys.argv[1]; R=Path(TREE); sys.path[:0]=[f'{TREE}/src',f'{TREE}/tests',f'{TREE}/tests/lodestar']
+import schedule_forensics; assert schedule_forensics.__file__.startswith(TREE+'/')
+src=(R/'docs/STATE/lodestar-2.4-build/wip/notes/session26/lead-byte-check.py.txt').read_text()
+from reports import deck_population as pop
+from schedule_forensics.lodestar.server import LodestarState
+from schedule_forensics.reports import onepager as op, onepager_compare as oc, schedule_read as sr, session_payload as sp
+from schedule_forensics.web import lodestar_actions as la, lodestar_schedule as ls, onepager as pt, onepager_actions as oa, onepager_compare as pc
+MB=20<<20
+exec(src[src.index('# ── the extras'):src.index('T0 = time.time(); DECK')])
+D=dt.date(2026,6,1)
+def facts(deck): return (len(deck.pages),round(deck.size[1],3),sum(l.rows for p in deck.pages for l in p.lanes),sum(bool(i.percent_label) for p in deck.pages for i in p.items),sum(len(p.items) for p in deck.pages))
+def flags(names): return [None if False else k for k in dict.fromkeys(f.key for n in names for f in read(n)[0].fields if f.kind=='flag')]
+def go(names,lane,flag,page):
+    try: st=extra(names,(lane,flag),page)
+    except Exception as e: return
+    f=pt.onepager_deck if page=='timeline' else pc.onepager_compare_deck
+    out=[]
+    for on in (True,False):
+        op.PERCENT_NUMBERS=on; st.onepager_cache={} if hasattr(st,'onepager_cache') else None
+        d=f(st,D,D)
+        if d is None: return
+        out.append(facts(d))
+    op.PERCENT_NUMBERS=True
+    a,b=out
+    if a[3]: print('GAINS A SLIDE' if a[0]>b[0] else 'fewer slides' if a[0]<b[0] else 'smaller' if a[1]<b[1] else 'larger' if a[1]>b[1] else 'rows' if a[2]!=b[2] else 'same',page,'+'.join(names),lane,flag,'items',a[4],'numbers',a[3],'(slides, pt, rows)',b[:3],'->',a[:3],flush=True)
+    else: print('no number',page,'+'.join(names),lane,flag,flush=True)
+SETS=[(('twin',),'timeline'),(('ltf',),'timeline'),(('ltf2',),'timeline'),(('leveled',),'timeline'),(('hard',),'timeline'),(('hard1',),'timeline'),(('hard2',),'timeline')]+[((t,),'timeline') for t in TPS]
+SETS+=[(p,'compare') for p in (('ltf','ltf2'),('ltf2','ltf'),('leveled','ltf2'),('hard1','hard2'),('hard2','hard1'),('tp4v1','tp4v2'),('tp4v2','tp4v3'),('tp4v3','tp4v4'),('tp4v4','tp4v5'))]
+SETS+=[(p,'timeline') for p in (('twin','ltf2'),('ltf','ltf2','leveled'),('hard1','hard2'),('tp4v3','tp4v4'),('tp4v1','tp4v2','tp4v3','tp4v4','tp4v5'))]
+for names,page in SETS:
+    s=read(names[0])[0]
+    have={f.key for f in s.fields}
+    lanes=[k for k in ('ext:188744016','std:WBS','std:Critical','std:Outline Level') if k in have or k.startswith('std:')]
+    fl=[f.key for f in s.fields if f.kind=='flag']
+    for flag in dict.fromkeys(fl+['std:Active']):
+        n=sum(1 for t in s.tasks if dict(t.values).get(flag) in ('1','Yes','true','True'))
+        for lane in lanes[:1]+['std:Critical']:
+            t=time.time(); go(names,lane,flag,page)
+print('DONE')

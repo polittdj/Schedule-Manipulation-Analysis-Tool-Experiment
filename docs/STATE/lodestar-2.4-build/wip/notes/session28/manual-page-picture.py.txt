@@ -1,0 +1,10 @@
+import sys, datetime as dt, threading
+R="/home/user/Schedule-Manipulation-Analysis-Tool-Experiment"; sys.path[:0]=[R+"/src"]
+from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from playwright.sync_api import sync_playwright
+srv=LodestarServer(0,LodestarState(),dt.date(2026,12,26)); threading.Thread(target=srv.serve_forever,daemon=True).start()
+base=f"http://127.0.0.1:{srv.server_port}"
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path="/opt/pw-browsers/chromium"); c=b.new_context(viewport={"width":1280,"height":860},device_scale_factor=2,timezone_id="America/New_York"); t=c.new_page()
+    c.request.post(base+"/marking",form={"marking":"unclassified","next":"/onepager"}); c.request.post(base+"/onepager/example",form={})
+    t.goto(base+"/onepager"); t.wait_for_timeout(1500); t.keyboard.press("Escape"); t.wait_for_timeout(2500); t.screenshot(path=sys.argv[1]); b.close()

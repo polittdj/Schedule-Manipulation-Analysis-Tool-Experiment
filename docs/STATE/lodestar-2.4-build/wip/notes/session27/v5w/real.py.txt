@@ -1,0 +1,11 @@
+from weird import *
+import percent_kit as pk, look_kit as lk
+from schedule_forensics.web import onepager_common
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for i,n in enumerate(pk.DECKS):
+        d=pk.deck_of(n); it=[p for q in d.pages for p in q.items]
+        print("##",n,"inside",sum(p.inside for p in it),"slack inside",sum(bool(getattr(p,"slack","")) and p.inside for p in it),"tags",sum(bool(p.percent_label) for p in it),flush=True)
+        run(b,pk.made(n),pk.DECKS[n].page,f"r{i}",("bright","dark","contrast","console"),3200,300,5)
+    for i,n in enumerate(lk.MAKERS):
+        print("##",n,flush=True); run(b,lk.MAKERS[n][0](),n.rsplit(" ",1)[1],f"k{i}",("bright","dark","contrast","console"),3200,300,8)

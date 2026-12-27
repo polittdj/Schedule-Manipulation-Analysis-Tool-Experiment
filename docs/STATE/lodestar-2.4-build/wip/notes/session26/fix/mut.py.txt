@@ -1,0 +1,83 @@
+"""The fixer's mutants: python mut.py K N [only]. Each is red by name or ALIVE."""
+import sys,os,subprocess,re
+K,N=int(sys.argv[1]),int(sys.argv[2]); only=sys.argv[3] if len(sys.argv)>3 else ''
+C=f'/tmp/claude-0/s/136670852619/scratchpad/fx/m{K}'; R='src/schedule_forensics/'
+T=R+'reports/onepager_tiers.py'; W=R+'web/onepager_common.py'; O=R+'web/onepager.py'; Q=R+'web/onepager_compare.py'; P=R+'reports/pptx.py'; J=R+'web/static/lodestar_slide.js'; CSS=R+'web/static/lodestar_studio.css'
+F_=['tests/reports/test_onepager_timescale.py','-k']; A0=F_+['not every_limit and not many_years and not every_span and not every_data and not as_long_as and not between_eight']; A1=F_+['every_span']; A2=F_+['every_data or as_long_as']; L=['tests/reports/test_onepager_timescale.py','-k','every_limit']
+V=['tests/lodestar/test_lodestar_timescale.py','-k','pick or served_after or snapshot']; X=['tests/lodestar/test_lodestar_timescale_exports.py','-k','exports_dot or cached']; B=['tests/lodestar/test_lodestar_timescale_browser.py','-k','painted_as']
+M=[
+('yearless beside no year',T,'if any(b.label for b in bands[max(0, n - 1) : n + 2])','if True',[A0,A1,A2]),
+('yearless beside any name in the row',T,'if any(b.label for b in bands[max(0, n - 1) : n + 2])','if any(b.label for b in bands)',[A0,A1,A2]),
+('years cut too',T,' if unit != "years"]',']',[A0,A1,A2]),
+('yearless in one form only',T,'for f in every[every.index(form) :] if unit','for f in every[every.index(form) :][:1] if unit',[A0,A1,A2]),
+('yearless shortest first',T,'for f in every[every.index(form) :] if unit','for f in every[every.index(form) :][::-1] if unit',[A0,A1,A2]),
+('yearless days as under months',T,'plain = replace(self, top=False, months=False)','plain = replace(self, top=False, months=True)',[A0,A1,A2]),
+('a mended row counts as clear',T,'written and any(b.label for b in bands), not lost)','written and any(b.label for b in bands), all(b.why != "marker" for b in bands))',[A0,A1,A2]),
+('no yearless names at all',T,'    for n in sorted(beside):','    for n in []:',[A0,A1,A2]),
+('room without tolerance',T,'if x1 - x0 < width + 2 * AIR - _SAME:','if x1 - x0 < width + 2 * AIR:',[A0,L,A1]),
+('limit without tolerance',T,'/ points + _SAME))','/ points))',[A0,L,A1]),
+('limit of the row alone',T,'return min(most), example','return most[-1], example',[A0,A1,A2]),
+('rows above in their picked form',T,'else voice.forms(u, picked)[-1]','else voice.forms(u, picked)[0]',[A0,L,A1]),
+('rows above as never on top',T,'voice = _Voice(choice.fiscal, n == 0, months, two)','voice = _Voice(choice.fiscal, place == 0, months, two)',[A0,L,A1]),
+('first day blamed on the marker',T,'            return None, "names"','            return None, "marker"',[A0,A1,A2]),
+('first day not said',T,'    if any(b.why == "names" for b in row.bands):','    if False:',[A0,A1,A2]),
+('always one',T,'one = len(taken) == 1','one = True',[A0,A1,A2]),
+('the units under it not said',T,'        if under:','        if False:',[A0,A1,A2]),
+('any yearless unit under it',T,'b.why == "year" and any(a.x0 <= (b.x0 + b.x1) / 2 <= a.x1 for a in taken)','b.why == "year"',[A0,A1,A2]),
+('one letter by example',T,'    if row.form == "letter":','    if False:',[A0,A1,A2]),
+('written by its first name',T,'''max(names, key=lambda name: name.count(' ') + name.count('/'))''','names[0]',[A0,A1,A2]),
+('one day blamed on the marker',T,'    if axis.days == 1:\n        return "The','    if False:\n        return "The',[A0,A1,A2]),
+('shorter: always the length',T,'    if axis.days > most:\n        return f"“{example}”','    if True:\n        return f"“{example}”',[A0,A1,A2]),
+('two limits, last wins',T,'said.setdefault(most, example)','said[most] = example',[A0,A1,A2]),
+('limit sentence at the limit',T,'        if axis.days > most:\n            parts','        if axis.days >= most:\n            parts',[A0,L,A1]),
+('no Sunday not said',T,'if unit == "weeks" and set(whys) == {"cut"}:','if False:',[A0,A1,A2]),
+('missing: names not said',T,'    if "names" in whys:','    if False:',[A0,A1,A2]),
+('missing: marker not said',T,'    if "marker" in whys:','    if False:',[A0,A1,A2]),
+('cure for every missing row',T,'for u in long if u in drawn]','for u in long]',[A0,A1,A2]),
+('cure never',T,'    if not names:\n        return []\n    words','    return []\n    words',[A0,A1,A2]),
+('cure though years are chosen',T,'    if any(u == "years" for u, _f in choice.rows):\n        return []','    if False:\n        return []',[A0,A1,A2]),
+('cure drops the longest',T,'held = choice.rows[: MOST_ROWS - 1]','held = choice.rows[-(MOST_ROWS - 1) :]',[A0,A1,A2]),
+('cure does not say what gives way',T,'place = f", in place of {gone[0]}" if gone else ""','place = ""',[A0,A1,A2]),
+('two digits: fiscal never asked',T,'for d in ends if fiscal]','for d in ends if False]',[A0,A1,A2]),
+('two digits: fiscal always asked',T,'for d in ends if fiscal]','for d in ends]',[A0,A1,A2]),
+('two digits: the day after',T,'ends = (axis.t0, axis.t1 - dt.timedelta(days=1))\n    years','ends = (axis.t0, axis.t1)\n    years',[A0,A1,A2]),
+('two digits: first day not asked',T,'years = [d.year for d in ends]','years = [d.year for d in ends[1:]]',[A0,A1,A2]),
+("'7",T,'{y % 100:02d}','{y % 100}',[A0,A1,A2]),
+('gaps of page 1',T,'body = [gap for gap in page.today_gaps','body = [gap for gap in pages[0].today_gaps',[A0,A1,A2]),
+('strokes of page 1',T,'_stroked(rows, page.lanes_y1)','_stroked(rows, pages[0].lanes_y1)',[A0,A1,A2]),
+('example Q1 FY28',T,'return dt.date(2026, FISCAL_FIRST_MONTH, 1)','return dt.date(2027, FISCAL_FIRST_MONTH, 1)',[A0,A1,A2]),
+('1 months',T,"month{'s' if rest > 1 else ''}",'months',[A0,A1,A2]),
+('cache: the choice in no key',W,'(usual, choice), rows','(usual,), rows',[V]),
+('cache: the pages in no key',W,'(usual, choice), rows','(choice,), rows',[V]),
+('cache: one slot',W,'laid: T = cached_layout(st, f"{page}-rows"','laid: T = cached_layout(st, "rows"',[V]),
+('cache: never let go',W,'.pop(f"{page}-rows", None)','.get(f"{page}-rows")',[V]),
+('cache: laid out anew for a choice, slide',O,'        snap.onepager_manual_mark,\n        snap.onepager_percent,\n    )\n    usual = cached_layout(st, "onepager",','        snap.onepager_manual_mark,\n        snap.onepager_timescale,\n        snap.onepager_percent,\n    )\n    usual = cached_layout(st, "onepager",',[V]),
+('cache: laid out anew for a choice, deck',O,'        snap.onepager_percent,\n    )\n    usual = cached_layout(st, "onepager-deck"','        snap.onepager_timescale,\n    )\n    usual = cached_layout(st, "onepager-deck"',[V]),
+('the slide without its rows',O,'return with_rows(st, "onepager", usual, snap.onepager_timescale)','return usual',[V]),
+('the deck with the other slide\'s rows',O,'with_rows(st, "onepager-deck", usual, snap.onepager_timescale)','with_rows(st, "onepager-deck", usual, snap.onepager_compare_timescale)',[V]),
+('compare slide with the other\'s rows',Q,'with_rows(st, "compare", usual, snap.onepager_compare_timescale)','with_rows(st, "compare", usual, snap.onepager_timescale)',[V]),
+('compare deck without rows',Q,'return with_rows(st, "onepager-compare-deck", usual, snap.onepager_compare_timescale)','return usual',[V]),
+('exports: shade in the strip only',P,'lay.lanes_y1 - lay.tiers[0].y0','lay.mon_y1 - lay.tiers[0].y0',[X]),
+('exports: dotted over solid',P,'for row in reversed(lay.tiers):','for row in lay.tiers:',[X]),
+('exports: bottom line solid',P,'"dotted": (_GRID, 0.4, "sysDot")','"dotted": (_GRID, 0.4, None)',[X]),
+('page: shade over the lanes',J,'height: Math.max(0, L.lanes_y0 - top.y0), class: "lss-year"','height: Math.max(0, L.lanes_y1 - top.y0), class: "lss-year"',[B]),
+('page: tracking dropped',J,'"letter-spacing": t.track || null }','"letter-spacing": null }',[B]),
+('css: dotted solid',CSS,'stroke-width:.6;stroke-dasharray:1 2}\n.lss-tier-rule','stroke-width:.6}\n.lss-tier-rule',[B]),
+]
+env={**os.environ,'PYTHONPATH':f'{C}/src','PYTHONDONTWRITEBYTECODE':'1'}
+ran=alive=0
+for i,(name,f,old,new,ts) in enumerate(M):
+    if i%N!=K or (only and only not in name): continue
+    p=f'{C}/{f}'; src=open(p).read()
+    if src.count(old)!=1: print('ANCHOR',src.count(old),name,flush=True); continue
+    open(p,'w').write(src.replace(old,new)); red=[]
+    try:
+        for t in ts:
+            r=subprocess.run([sys.executable,'-m','pytest',*t,'-q','-x','-p','no:cacheprovider','--tb=line'],cwd=C,env=env,capture_output=True,text=True)
+            red=re.findall(r'^(?:FAILED|ERROR) \S+?::(.+)',r.stdout,re.M)
+            if r.returncode and not red: red=['rc%d '%r.returncode+r.stdout[-150:]]
+            if red: break
+    finally: open(p,'w').write(src)
+    ran+=1; alive+=not red
+    print('red   ' if red else 'ALIVE ',name,'->',(red or ['-'])[0][:130],flush=True)
+print('ran',ran,'alive',alive)

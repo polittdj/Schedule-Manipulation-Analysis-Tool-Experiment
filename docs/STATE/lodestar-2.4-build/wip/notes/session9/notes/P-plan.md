@@ -1,0 +1,21 @@
+# P-plan notes (session 9 / A175) — written as I go
+- read map-23.md, map-now.md whole.
+- H main head is now 6f9e1f19 (docs only over 1807d003: session9 S9-lead.md + L6 probe). S9-lead: operator O2 = pagination inside 2.5.0; L2-L6 YES; D2a-r2 now ALSO owns web/lodestar_schedule.py + reports/session_payload.py.
+- scratch copy $B/scratch/P-plan/t (import proven); real XML linked at $B/scratch/P-plan/x (from P-mapnow).
+- READ: settle_capacity (onepager.py 2209), build_layout scene/pack/draw (3367-3818): scene(k) = prefix (items then risks); timescale from WHOLE list (t0,t1 before scene) => same timescale per page by construction; lanes packed by date within lane (sorted drawn_dates,row), lanes in first-seen order; links: _logic(... missing={left-off key: reason, **absent}) -> link_notes.
+- exports: LODESTAR server.py calls onepager_actions.onepager_pptx/pdf (SAME fn as Polaris² app.py, generator NAME differs).
+- q1.out (greedy estimate per floor, real files, no extras): today floors -> only L2 Handoff paginates (169 @3.4 + 17 @14.0); no-EMERGENCY(4.2): L1/L2 Handoff K=2; 5.0 floor: L1/L2 Handoff K=3, L2 CPF K=2; 7.0 floor: Handoff K=4/5, Honeycutt K=2, CPF K=2, Plng/90Day K=1. Builds 0.0-0.8 s.
+- q2.out: build L2 Handoff 0.77 s; scene(total) 0.3 ms; emergency_gutter 1.6 ms; A3 timescale whole-list == layout (2017-12-01..2029-05-01) EQUAL; A1 first-fit pack prefix-stable: 81 prefixes, 0 differ; red twin (every other item) 5 of 6 lanes differ.
+- q3.out (PROXY extras=4): today floors L1 Handoff K=2 (162@3.4+23), L2 Handoff K=2 (126@3.4+60), others K=1; 7-pt floor: Handoff K=5, Honeycutt/CPF K=2, Plng K=1.
+- q4.out: oracle ignores Lane.index/color (0 faults both); red twin 1-pt band -> shape_outside_band 52.
+- READ: lodestar_slide.js laneHue reads ln.index (L54-56), chips e.color (L195); pptx/pdf read lane.color; oracle reads neither. Studio: one S.layout; paintSlide(reveal, layout) L270; openFull LSSlide.paint(box, L) L639; print window.print L634; keyboard only Esc/Cmd-K/undo (L589-607).
+- READ: pptx_read reads alt text over EVERY slide in slide order, settings from FIRST 'LODESTAR slide:' (L197-206).
+- READ: slide_sentences (web/onepager.py L624-660): lanes=len(lay.lanes) (drawn), counts=view.items (whole) -> ZF-09 mixed; compare sentences count totals, no 'slide'.
+- READ: compare summary box can end '+N more in the change log' (onepager_compare.py L2310-2400) - change log not task fields.
+- DECISION drafts: Deck holds pages (plain Layouts, no new Layout/Lane fields; deck metadata on Deck); K=1 == old seam; one size per deck; fold '(continued)' and 'slide k of K' into drawn text; deck-wide lane index/color; POLARIS² stays on old seam; P0 new files only (no hand-port of 2.3 page oracle).
+- NEXT: write P-PLAN.md + briefs P0, Pa, Px, Pb, Pe.
+- E1 rerun: src diff 88fd0cf8..2.3 = 0 lines; E11 session_payload grep left_off|page_size|slides = 0; tripwire test_record_2_2 on H: 22 passed in 2.47s.
+- READ oracle _lane_faults: segmentation(name, lines) -> '(continued)' must be in Lane.name of the continued part (E15). _expect_faults: item_missing unless drawn or named in left_off.
+- WROTE planP/P-PLAN.md (a)-(h). d.11 restated at the floor pitch (pages FILL: lanes_y1 always at bottom).
+- NEXT: briefs _COMMON-P.txt, P0, Pa, Px, Pb, Pe.
+- WROTE briefs/_COMMON-P.txt, P0.md, Pa.md, Px.md, Pb.md, Pe.md. Anchors grep-verified on H (cached_layout is in web/onepager_common.py -> fixed; tests/web/test_onepager_actions*.py does not exist -> replaced by real files). DONE; main checkout not written.

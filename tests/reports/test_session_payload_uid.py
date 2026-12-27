@@ -7,9 +7,9 @@ asked for, in both directions:
 
 * a record is **format 2 only when one of its lists carries the column**, and format 1 — the
   bytes LODESTAR 2.1 itself wrote — for every slide a 2.1 program could draw;
-* this program reads formats 1 and 2 and refuses the next one BY NAME on every carrier — the
-  Excel workbook included, which until now was never checked (a format-2 workbook restored in
-  2.1 as "0 item(s)", replacing the slide on screen);
+* this program reads formats 1 and 2 (and, since LODESTAR 2.5, a schedule's format 4) and refuses
+  any other BY NAME on every carrier — the Excel workbook included, which until now was never
+  checked (a format-2 workbook restored in 2.1 as "0 item(s)", replacing the slide on screen);
 * a list with the column restores to a document EQUAL to the exported one (ids, keys, notes,
   skipped rows) through the Excel sheets, the PDF attachment and the PowerPoint part;
 * a record LODESTAR 2.1 wrote restores exactly as 2.1 restored it (derived on the pristine tree);
@@ -147,7 +147,20 @@ def test_a_record_is_format_2_only_when_one_of_its_lists_carries_the_column() ->
     assert fmt(_compare(PRIOR5, ROWS6), "compare") == 2  # either list is enough
     assert fmt(_compare(PRIOR6, ROWS5), "compare") == 2
     assert fmt(_compare(PRIOR5, ROWS5), "compare") == 1
-    assert fmt(Session(), "timeline") == 1 and sp.FORMAT == 2 and sp.FORMATS == (1, 2)
+    # MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24): FORMATS was (1, 2); a schedule's
+    # record is format 4 (SCHEDULE_FORMAT), and FORMAT — the Unique-ID format — stays 2
+    # MOVED BY NAME again (LODESTAR 2.7, build 2, item 9): a Timeline of several schedules is
+    # format 5 (PARTS_FORMAT), written only for two schedules or more
+    # MOVED BY NAME again (LODESTAR 2.8, build 3, item 11): WAS ``sp.FORMATS == (1, 2, 4, 5)``; an
+    # extended record (swimlane colours) is format 6 (EXTENDED_FORMAT), written only when used
+    # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS ``(1, 2, 4, 5, 6)``; a record
+    # with a swimlane background or Compare's "Pushed by / Why" is format 7, written only when used
+    assert fmt(Session(), "timeline") == 1 and sp.FORMAT == 2
+    # lead note: WAS ``(1, 2, 4, 5, 6, 7)``; since LODESTAR 2.9 a schedule's record whose tasks
+    # say where work stopped is format 8 (PIECES_FORMAT), written only when one does
+    # lead note: WAS ``(1, 2, 4, 5, 6, 7, 8)``; since LODESTAR 2.10 a slide whose timeline rows were
+    # chosen is format 9 (VIEW_FORMAT), written only when they were
+    assert sp.FORMATS == (1, 2, 4, 5, 6, 7, 8, 9)
 
 
 def test_the_record_of_a_list_with_the_column_holds_its_six_cells_as_read() -> None:
@@ -163,18 +176,45 @@ def test_the_record_of_a_list_with_the_column_holds_its_six_cells_as_read() -> N
     assert len(rec["lodestar"]["links"][0]["pred_ident"]) == 4  # the identity is unchanged
 
 
-@pytest.mark.parametrize("fmt", [1, 2])
-def test_this_program_reads_formats_1_and_2(fmt: int) -> None:
+@pytest.mark.parametrize("fmt", [1, 2, 4])
+def test_this_program_reads_formats_1_2_and_4(fmt: int) -> None:
+    """MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24): was
+    ``test_this_program_reads_formats_1_and_2``, over 1 and 2. Format 4 is a schedule's: a
+    record that says 4 holds a list that says it was derived from one (G45 a), so that is what
+    the record read here carries."""
     rec = sp.build_payload(_timeline(), "timeline", program="p")
     rec["lodestar"]["format"] = fmt
+    if fmt == sp.SCHEDULE_FORMAT:
+        rec["lodestar"]["lists"]["list"]["derived"] = sp.DERIVED
     assert sp.parse_payload(sp.payload_bytes(rec))["lodestar"]["format"] == fmt
 
 
-@pytest.mark.parametrize("bad", [3, 0, "2", None, True, 2.5])
+# MOVED BY NAME (LODESTAR 2.7, build 2, item 9): 5 is read now (a Timeline of several schedules:
+# a record that says 5 of ONE Excel list is refused by its own sentence — see
+# ``test_lodestar_several_schedules``), so the next number nothing reserves, 6, is tried here
+# MOVED BY NAME again (LODESTAR 2.8, build 3, item 11): WAS ``[3, 0, "2", None, True, 2.5, 6]``;
+# 6 is read now (an extended record — a record that says 6 with no base and no colours is refused
+# by its own sentence, see ``test_lodestar_lane_colours``), so the next number, 7, is tried here
+# MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS ``[…, 2.5, 7]``; 7 is read now (a
+# record that says 7 with no base is refused by its own sentence, see
+# ``test_lodestar_lane_grounds``), so the next number, 8, is tried here
+# lead note: LODESTAR 2.9 reads format 8 (``test_lodestar_record_pieces``): 9 is the next number
+# lead note: LODESTAR 2.10 reads format 9 (``test_lodestar_timescale``): 10 is the next number
+@pytest.mark.parametrize("bad", [3, 0, "2", None, True, 2.5, 10])
 def test_any_other_format_is_refused_by_name(bad: object) -> None:
+    """MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24 and the operator's ruling 9): the
+    sentence was "this program reads formats 1 and 2"; it lists the three it reads now, and 3 —
+    reserved by nothing — is refused by it like any other number (6 is tried since LODESTAR 2.7
+    reads 5; 7 since LODESTAR 2.8 reads 6; 8 since 2.8.1 reads 7)."""
     rec = sp.build_payload(_timeline(), "timeline", program="p")
     rec["lodestar"]["format"] = bad
-    with pytest.raises(sp.PayloadError, match=r"this program reads formats 1 and 2") as err:
+    # MOVED BY NAME (LODESTAR 2.8, item 11): WAS ``reads formats 1, 2, 4 and 5``
+    # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS ``… 1, 2, 4, 5 and 6``
+    # lead note: LODESTAR 2.9 reads format 8: WAS ``… 4, 5, 6 and 7``
+    # lead note: LODESTAR 2.10 reads format 9: WAS ``… 5, 6, 7 and 8``
+    with pytest.raises(
+        sp.PayloadError, match=r"this program reads formats 1, 2, 4, 5, 6, 7, 8 and 9"
+    ) as err:
         sp.parse_payload(sp.payload_bytes(rec))
     assert f"the record is format {bad!r};" in str(err.value)
 
@@ -300,14 +340,22 @@ def _workbook_in_format(st: Session, fmt: object) -> bytes:
 
 def test_an_excel_export_in_a_later_format_is_refused_by_name_and_the_slide_is_kept() -> None:
     """Until 2.2 the Excel carrier's record was never checked: a workbook from a later program
-    restored as whatever its rows happened to read as, REPLACING the slide on screen."""
+    restored as whatever its rows happened to read as, REPLACING the slide on screen.
+
+    MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24, ruling 9): the sentence was "…reads
+    formats 1 and 2."; 3 stays the number refused — nothing reserves it."""
     later = _workbook_in_format(_timeline(), 3)
     st = _timeline(ROWS5)
     mine = st.onepager
     got = actions.restore_export(st, "timeline", "later.xlsx", later, max_bytes=_CAP)
     assert got == (
         "Nothing restored from later.xlsx: the record is format 3; this program reads formats "
-        "1 and 2."
+        # MOVED BY NAME (LODESTAR 2.7, item 9): format 5 is read too
+        # MOVED BY NAME again (LODESTAR 2.8, item 11): WAS "1, 2, 4 and 5." — format 6 is read too
+        # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS "1, 2, 4, 5 and 6."
+        # lead note: LODESTAR 2.9 reads format 8: WAS "4, 5, 6 and 7."
+        # lead note: LODESTAR 2.10 reads format 9: WAS "5, 6, 7 and 8."
+        "1, 2, 4, 5, 6, 7, 8 and 9."
     )
     assert st.onepager is mine and len(st.onepager_links) == 2  # nothing was touched
     # formats 1 and 2 restore through the same door
@@ -415,7 +463,12 @@ def test_a_slide_without_the_column_is_recorded_byte_for_byte_as_lodestar_2_1_re
 
 
 def test_a_record_lodestar_2_1_wrote_restores_exactly_as_2_1_restored_it() -> None:
-    back = Session()
+    """PIN MOVED BY NAME (lane S fixer 2, the operator's ruling R-105): the 2.1 record is marked
+    ``unclassified``; restored into a fresh (CUI) session it used to LOWER it — a file may now
+    raise the marking, never lower it. So it is restored into a session already Unclassified, the
+    one where today's rule and 2.1's agree, and the pinned digest ``RESTORED_2_1`` stands as it
+    was (its ``settings`` hold the marking: still ``True``)."""
+    back = Session(unclassified=True)  # was: Session() — CUI, which the record then lowered
     got = sp.restore_payload(back, sp.parse_payload(RECORD_2_1.encode("utf-8")))
     assert _state_facts(back) == RESTORED_2_1
     assert back.onepager == _legacy_session().onepager  # ...and equal to the list read afresh
@@ -435,7 +488,9 @@ def test_mutation_a_reader_that_shifts_every_headed_sheet_restores_a_2_1_record_
         return (content[0], "") if content and op._is_header(stripped[content[0]]) else (None, "")
 
     monkeypatch.setattr(op, "_uid_header", always)
-    back = Session()
+    # MOVED BY NAME with its pin above (R-105): the same Unclassified session, so the digest can
+    # differ only by what the mutation does (a CUI session would differ by the marking alone)
+    back = Session(unclassified=True)
     sp.restore_payload(back, sp.parse_payload(RECORD_2_1.encode("utf-8")))
     assert _state_facts(back) != RESTORED_2_1
     with pytest.raises(AssertionError):

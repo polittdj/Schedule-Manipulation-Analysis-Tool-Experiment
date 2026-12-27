@@ -4,7 +4,9 @@ name: CI
 # Lint + format + types (strict) + tests + coverage gates + security on every push
 # and PR; a red run blocks merge. The status-check context names are kept identical
 # to the prior greenfield placeholder (`test (3.11)`, `test (3.13)`, `check`) so
-# branch protection stays satisfied without reconfiguration.
+# branch protection stays satisfied without reconfiguration. (Since ADR-0576 `test (3.11)` /
+# `test (3.13)` are the per-Python verdicts over that version's six test shards, and the
+# coverage gates run there; `main`'s ruleset itself requires only `check`, read 2026-12-18.)
 #
 # This pipeline is Python-only by design at M1 (no schedule logic yet). The JDK /
 # MPXJ native-`.mpp` jobs are added when ingestion lands (M4); Ollama is never
@@ -26,12 +28,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # The suite, split (ADR-0576). One runner per Python took ~3 h under coverage (run 50371224397:
+  # `test (3.11)` 19:26 -> 22:26Z), so each Python's modules are dealt into six shards by
+  # `tools/ci_shard.py` (a greedy balance by the seconds each module took in that run,
+  # `tools/ci_shard_weights.tsv`; byte size for a module with no row). The split is CHECKED in
+  # every shard before a test runs: `--check` re-lists the modules pytest collects and fails,
+  # naming the module, unless each lands in exactly one shard and no shard is empty — so a module
+  # can neither be dropped nor run twice (`tests/guards/test_ci_shard.py` holds the listing to
+  # pytest's own collection, and the matrix and every `--of` here to one N).
+  #
+  # Run ONCE per Python, in shard 1 (it was once per Python before the split too): ruff, ruff
+  # format, mypy, the parity gate, bandit, pip-audit. Each shard measures coverage only; the
+  # gates (overall >= 70, engine >= 85) run on the six shards COMBINED, in `test (<python>)`.
+  # `--cov-fail-under=0` is load-bearing: pyproject's `fail_under = 70` reaches pytest-cov when
+  # the flag is absent, and one shard alone covers far less (measured red, ADR-0576).
+  test-shard:
+    name: test shard (${{ matrix.python-version }}, ${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.13"]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
@@ -48,12 +66,15 @@ jobs:
           python -m pip install -e '.[dev]'
 
       - name: Lint (ruff)
+        if: matrix.shard == 1
         run: ruff check .
 
       - name: Format check (ruff)
+        if: matrix.shard == 1
         run: ruff format --check .
 
       - name: Types (mypy, strict)
+        if: matrix.shard == 1
         run: mypy
 
       - name: A JDK only root can change (ADR-0550's amendment, C5)
@@ -62,11 +83,29 @@ jobs:
         # exactly what the guard refuses. Give the real-converter tests the JDK an operator has.
         run: sudo chmod -R go-w /usr/lib/jvm
 
-      - name: Tests + overall coverage gate (>=70%)
-        run: pytest --cov=schedule_forensics --cov-report=term-missing --cov-fail-under=70
+      - name: The split loses no test module and runs none twice (ADR-0576)
+        run: python tools/ci_shard.py --check --of 6
 
-      - name: Engine coverage gate (>=85%)
-        run: coverage report --include='*/schedule_forensics/engine/*' --fail-under=85
+      # The list goes through a variable, not a bare `$(...)` on the pytest line: GitHub's
+      # `bash -e` exits on a failed assignment, but NOT on a failed substitution inside a
+      # command's arguments — and pytest given no path runs the whole suite, green and slow.
+      - name: Tests (this shard's modules), coverage measured for the combined gate
+        env:
+          COVERAGE_FILE: .coverage.${{ matrix.python-version }}.${{ matrix.shard }}
+        run: |
+          FILES="$(python tools/ci_shard.py --shard ${{ matrix.shard }} --of 6)"
+          test -n "$FILES"
+          echo "shard ${{ matrix.shard }} of 6: $(echo "$FILES" | wc -l) modules"
+          pytest --cov=schedule_forensics --cov-report= --cov-fail-under=0 -p no:cacheprovider $FILES
+
+      - name: Keep this shard's coverage data for test (${{ matrix.python-version }})
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: coverage-${{ matrix.python-version }}-${{ matrix.shard }}
+          path: .coverage.${{ matrix.python-version }}.${{ matrix.shard }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
       # A skip in the PARITY gate is a FAILURE, not a pass — the same rule the `browser` job's
       # measured-box proof already enforces above, applied to Law 2's own gate. The strongest
@@ -81,6 +120,7 @@ jobs:
       # Matches ANY skip rather than a reason string — enumerating skip reasons is the same
       # mistake as enumerating failure modes (the browser guard's own lesson).
       - name: Parity gate, and it must not silently skip (Acumen Fuse v8.11.0 + SSI golden, §6.B)
+        if: matrix.shard == 1
         run: |
           # `set -o pipefail` is LOAD-BEARING, not hygiene. GitHub's default `run:` shell is
           # `bash -e {0}` — `-e` WITHOUT pipefail — so `pytest ... | tee` yields TEE's exit code
@@ -97,10 +137,86 @@ jobs:
           fi
 
       - name: Security (bandit)
+        if: matrix.shard == 1
         run: bandit -q -r src
 
       - name: Dependency audit (pip-audit)
+        if: matrix.shard == 1
         run: pip-audit --progress-spinner=off
+
+  # The per-Python verdict over its six shards, and the coverage gates (ADR-0576). Named
+  # `test (<python>)` — the contexts the unsplit job posted — and `id: test`, so `check`'s needs
+  # still names it. `if: !cancelled()` is LOAD-BEARING: without it a red shard SKIPS this job, and
+  # GitHub reports a skipped job as a success. With it this job RUNS after a red shard and goes red
+  # in its first step. `needs.test-shard.result` spans BOTH Pythons (GitHub gives no per-leg
+  # result), so a red 3.13 shard reddens `test (3.11)` too; the shard's own job names it.
+  # The data check then requires this Python's six files by name: a shard that never uploaded
+  # would otherwise just make the combined coverage smaller, and possibly still pass.
+  test:
+    name: test (${{ matrix.python-version }})
+    needs: test-shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - name: Every test shard passed
+        run: |
+          if [ "${{ needs.test-shard.result }}" != "success" ]; then
+            echo "::error::a test shard did not pass (result: ${{ needs.test-shard.result }}): read the 'test shard' jobs"
+            exit 1
+          fi
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install (package + dev toolchain, the shards' coverage)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      - name: Fetch this Python's shard coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: coverage-${{ matrix.python-version }}-*
+          path: cov
+          merge-multiple: true
+
+      # The data file is pyproject's default `.coverage`, so `coverage combine cov` takes exactly
+      # the `.coverage.*` files in cov/ (a data file of another basename would make it combine
+      # NOTHING: measured, ADR-0576).
+      - name: All six shards' data is here, and nothing else
+        run: |
+          set -euo pipefail
+          ls -la cov
+          for k in 1 2 3 4 5 6; do
+            if [ ! -f "cov/.coverage.${{ matrix.python-version }}.$k" ]; then
+              echo "::error::no coverage data from shard $k of 6"
+              exit 1
+            fi
+          done
+          n="$(find cov -type f | wc -l)"
+          if [ "$n" -ne 6 ]; then
+            echo "::error::$n files in cov/, expected the 6 shards' data"
+            exit 1
+          fi
+
+      - name: Combine the six shards
+        run: coverage combine cov
+
+      - name: Overall coverage gate (>=70%)
+        run: coverage report --fail-under=70
+
+      - name: Engine coverage gate (>=85%)
+        run: coverage report --include='*/schedule_forensics/engine/*' --fail-under=85
 
   # The MEASURED-BOX proof (ADR-0304/0305, standing requirement 2). These tests click a control
   # for real and assert `getBoundingClientRect()` CHANGED — the only assertions in the suite that
@@ -134,6 +250,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e '.[dev,browser]'
           python -m playwright install --with-deps chromium
+
+      - name: A JDK only root can change (ADR-0550's amendment, C5)
+        # The tool judges the Java it runs, and this image ships its JDKs world-writable (measured on
+        # #741: temurin-25's bin/java -rwxrwxrwx) - on a machine with more than one account that is
+        # exactly what the guard refuses. Give the real-converter tests the JDK an operator has.
+        run: sudo chmod -R go-w /usr/lib/jvm
 
       # BROWSER-ORPHAN-01: this step used to name ONE module by hand. A computed census found the
       # same hardcoded-chromium pattern in 23 MORE, holding 94 tests that neither CI path ever
@@ -177,10 +299,13 @@ jobs:
       # not be loaded"). The test refuses to judge the writer on an instrument it has not first
       # watched load a PowerPoint-authored control deck; without this step it would skip, and the
       # step after it turns a skip into a failure. So the gate cannot go quietly decorative.
+      # Carlito is Calibri's metric twin: without it LibreOffice sets the slide's letters in another
+      # face, elsewhere. Poppler renders both exports for the letters' pixels (LODESTAR 2.10,
+      # R-A196-10: `tests/lodestar/test_lodestar_letter_ink.py`, which runs in no other job).
       - name: Install LibreOffice Impress (the interop gate's instrument)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libreoffice-impress
+          sudo apt-get install -y --no-install-recommends libreoffice-impress fonts-crosextra-carlito poppler-utils
 
       # `set -o pipefail` is load-bearing here for the same reason it is above: GitHub's shell is
       # `bash -e {0}` (no pipefail), so `pytest | tee` would yield TEE's exit code and a real
@@ -190,10 +315,85 @@ jobs:
       - name: The exported .pptx loads in LibreOffice, and a skip is a FAILURE (R-52)
         run: |
           set -o pipefail
-          pytest -q tests/reports/test_pptx_libreoffice_interop.py -p no:cacheprovider -rs 2>&1 | tee lo.txt
+          pytest -q tests/reports/test_pptx_libreoffice_interop.py tests/lodestar/test_lodestar_letter_ink.py -p no:cacheprovider -rs 2>&1 | tee lo.txt
           if grep -qE "^SKIPPED|[0-9]+ skipped" lo.txt; then
             echo "::error::the .pptx interop gate SKIPPED — the instrument was missing, so nothing was measured"
             grep -E "^SKIPPED" lo.txt || true
+            exit 1
+          fi
+
+  # LAW 1 on paper (R-104 / ADR-0568): every printed sheet of a POLARIS page carries the session's
+  # marking at the print dialog's margins, and a browser that cannot mark every sheet prints ONE
+  # marked sheet (ADR-0566). LODESTAR's pages are held the same way (LODESTAR 2.5, lane P; R-187
+  # TEETH-CI): its two print modules (`tests/lodestar/test_lodestar_print_sheets_browser.py`, the
+  # deck / one-slide / Compare sheets, and `test_lodestar_print_guard_browser.py`, the guard's one
+  # sheet) ran only in the `browser` job below `check`'s `needs`, so a red LODESTAR sheet could
+  # not turn `check` red — ADR-0568's hole, open for LODESTAR until this job named them. These four
+  # modules are the witness: the paper itself read sheet by
+  # sheet (a std-lib PDF reader, no poppler), the dialog's "Margins: None" simulated by an injected
+  # @page margin (measured faithful to the real dialog, sheet for sheet, in Chromium 158, for a page
+  # printed from its top — NOT for one printed while scrolled, which only the dialog clips: R-122),
+  # and each check's twin red by name. Main printed the middle sheets of every multi-sheet page UNMARKED at
+  # "None" and nothing in `check`'s needs could see it: the `browser` job above runs these modules
+  # too, but it is outside `needs` for its render flakes. So this job runs ONLY these four modules
+  # (no render-flake module) and IS in `check`'s `needs`: a red one leaves `check` SKIPPED, never
+  # green. That alone does not make GitHub refuse the merge — its documentation says a skipped job
+  # "will not prevent a pull request from merging, even if it is a required check" (HOT-V2 N-ci1,
+  # ADR-0568) — so the merge waits on the lead reading every context (ADR-0564). No `if:`,
+  # `shell:`, `defaults:` or `needs:` on this job or its steps, no `if:` on `check`, no
+  # workflow-level `defaults:` (R-128; the wiring guard). Same install as `browser`.
+  print-marking:
+    name: print marking (Law 1, every sheet)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install (package + dev toolchain + browser)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev,browser]'
+          python -m playwright install --with-deps chromium
+
+      # LODESTAR's sheets module has one test that reads a schedule through the real converter
+      # (Java-gated: it SKIPS without a JDK, and a skip here is a FAILURE). The same step as the
+      # `browser` job's: the tool judges the Java it runs, and the runner's JDKs are world-writable.
+      - name: A JDK only root can change (ADR-0550's amendment, C5)
+        run: sudo chmod -R go-w /usr/lib/jvm
+
+      # `set -o pipefail` is load-bearing (GitHub's shell is `bash -e {0}`, no pipefail: `pytest |
+      # tee` would yield TEE's exit code). A skip is a FAILURE: every module skips without
+      # playwright, and a witness that skipped measured nothing.
+      # LODESTAR 2.6 (ADR-0577): the exported PDF's marking strips are rendered and their ink read
+      # (tests/reports/test_onepager_marking_strips.py) — poppler draws them, and it is on no runner
+      # by default. Without it those tests SKIP, and a skip here is a FAILURE.
+      - name: Poppler, to render the exported PDF's marking strips (ADR-0577)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      - name: Every sheet carries the marking, and a skip is a FAILURE
+        run: |
+          set -o pipefail
+          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py tests/lodestar/test_lodestar_print_sheets_browser.py tests/lodestar/test_lodestar_print_guard_browser.py tests/reports/test_onepager_marking_strips.py -p no:cacheprovider -rs 2>&1 | tee print.txt
+          if grep -qE "^SKIPPED|[0-9]+ skipped" print.txt; then
+            echo "::error::the print-marking witness SKIPPED — no sheet was read"
+            grep -E "^SKIPPED" print.txt || true
+            exit 1
+          fi
+          # A run that PASSED too few tests read too few sheets, and exits 0 all the same: `--co`
+          # (on this line or through PYTEST_ADDOPTS) only collects ("N tests collected", no
+          # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
+          # least the tests the five modules hold (496 = POLARIS's 98 + 152, LODESTAR's 45 + 190 and
+          # the PDF marking strips' 11, ADR-0577 — it was 485 with four modules, WP-3; 456, R-199;
+          # 411, R-187). Raise the floor with the modules.
+          passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
+          if [ "${passed:-0}" -lt 496 ]; then
+            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 496"
             exit 1
           fi
 
@@ -212,9 +412,19 @@ jobs:
   # NOT a lint/type job. ruff and mypy are absent from constraints/floor.txt because their OUTPUT
   # is version-sensitive by design — running `ruff format --check` at an old ruff measures the
   # formatter, not the product. Those are bounded narrowly in pyproject.toml instead.
-  floor:
-    name: floor (declared minimum)
+  #
+  # Split like `test` (ADR-0576): the whole suite at the floor took ~1.4 h in one runner, so its
+  # modules are dealt into three shards by the same tool and checked the same way; the parity gate
+  # runs once, in shard 1. No coverage here, so no combine. Every shard installs at the floors and
+  # asserts its OWN install bound (each shard is its own machine); the known-good resolve, which
+  # does not depend on the shard, runs once.
+  floor-shard:
+    name: floor shard (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
@@ -231,6 +441,7 @@ jobs:
       # tests/test_dependency_bounds.py proves known-good.txt AGREES with the declared ranges, but
       # only a resolver can prove it is still satisfiable together.
       - name: The known-good lock must still resolve
+        if: matrix.shard == 1
         run: |
           python -m pip install --upgrade pip
           python -m pip install --dry-run -e '.[dev]' -c constraints/known-good.txt
@@ -271,8 +482,15 @@ jobs:
         # exactly what the guard refuses. Give the real-converter tests the JDK an operator has.
         run: sudo chmod -R go-w /usr/lib/jvm
 
-      - name: Tests at the declared floor
-        run: pytest -q -p no:cacheprovider
+      - name: The split loses no test module and runs none twice (ADR-0576)
+        run: python tools/ci_shard.py --check --of 3
+
+      - name: Tests at the declared floor (this shard's modules)
+        run: |
+          FILES="$(python tools/ci_shard.py --shard ${{ matrix.shard }} --of 3)"
+          test -n "$FILES"
+          echo "shard ${{ matrix.shard }} of 3: $(echo "$FILES" | wc -l) modules"
+          pytest -q -p no:cacheprovider $FILES
 
       # Law 2: a reported number must not depend on which pydantic the resolver picked.
       # A skip in the PARITY gate is a FAILURE, not a pass — the same rule the `browser` job's
@@ -288,6 +506,7 @@ jobs:
       # Matches ANY skip rather than a reason string — enumerating skip reasons is the same
       # mistake as enumerating failure modes (the browser guard's own lesson).
       - name: Parity gate at the declared floor, and it must not silently skip (§6.B)
+        if: matrix.shard == 1
         run: |
           # `set -o pipefail` is LOAD-BEARING, not hygiene. GitHub's default `run:` shell is
           # `bash -e {0}` — `-e` WITHOUT pipefail — so `pytest ... | tee` yields TEE's exit code
@@ -300,6 +519,22 @@ jobs:
           if grep -qE "^SKIPPED|[0-9]+ skipped" parity.txt; then
             echo "::error::the parity oracles SKIPPED — Law 2's gate did not run in full"
             grep -E "^SKIPPED" parity.txt || true
+            exit 1
+          fi
+
+  # The floor's verdict over its three shards, named as the unsplit job was and `id: floor`, so
+  # `check`'s needs still names it. `if: !cancelled()` is load-bearing for the reason `test`'s is:
+  # a red shard would otherwise SKIP this job, and GitHub reports a skipped job as a success.
+  floor:
+    name: floor (declared minimum)
+    needs: floor-shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every floor shard passed
+        run: |
+          if [ "${{ needs.floor-shard.result }}" != "success" ]; then
+            echo "::error::a floor shard did not pass (result: ${{ needs.floor-shard.result }}): read the 'floor shard' jobs"
             exit 1
           fi
 
@@ -441,9 +676,14 @@ jobs:
   # means a schedule/Office artifact is about to enter the tree — Law 1 must block the merge.
   # `lodestar-py310` joins (ADR-0548): std-lib only, no browser, and a red one means the program
   # the operator shares no longer runs on the Python its README tells a recipient to install.
+  # `print-marking` joins (ADR-0568): Law 1 on paper — a red one means some printed sheet of a
+  # POLARIS page carries no marking; it runs only the two print modules, none of the browser
+  # job's render-flake modules.
+  # `test-shard` and `floor-shard` join beside their verdict jobs (ADR-0576): a red shard leaves
+  # `check` SKIPPED even if a verdict job's result check were ever lost.
   check:
     name: check
-    needs: [test, floor, cui-guard, lodestar-py310]
+    needs: [test, test-shard, floor, floor-shard, cui-guard, lodestar-py310, print-marking]
     runs-on: ubuntu-latest
     steps:
       - run: echo "all matrix jobs passed"

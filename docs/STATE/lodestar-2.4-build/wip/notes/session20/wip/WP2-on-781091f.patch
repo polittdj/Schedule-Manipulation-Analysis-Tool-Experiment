@@ -1,0 +1,1031 @@
+diff --git a/tests/lodestar/test_lodestar_deck_browser.py b/tests/lodestar/test_lodestar_deck_browser.py
+index 02e1f04..7e551c2 100644
+--- a/tests/lodestar/test_lodestar_deck_browser.py
++++ b/tests/lodestar/test_lodestar_deck_browser.py
+@@ -457,7 +457,7 @@ def test_print_gives_every_page_its_own_marked_sheet(browser: Any, which: str) -
+             assert sheet["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], (n, sheet)
+             assert sheet["slide"] and sheet["keys"] == len(_keys(pages[n])), (n, sheet)
+         assert sb._source_problems(page, _SHEET_SOURCE[which], k) == []
+-        page.emulate_media(media=None)
++        page.emulate_media(media="null")  # the emulation OFF (``None`` would leave print on, P-6)
+         assert {fmt: sb._pdf_pages(page, fmt) for fmt in ("Letter", "A4")} == {"Letter": k, "A4": k}
+         page.evaluate("() => dispatchEvent(new Event('afterprint'))")
+         gone = (
+diff --git a/tests/lodestar/test_lodestar_deck_page.py b/tests/lodestar/test_lodestar_deck_page.py
+index 9fd67ea..d61e645 100644
+--- a/tests/lodestar/test_lodestar_deck_page.py
++++ b/tests/lodestar/test_lodestar_deck_page.py
+@@ -49,7 +49,9 @@ import test_onepager_deck_exports as dx
+ import test_onepager_painters_render as pr
+ 
+ from reports import page_space_population as pop
++from reports.test_onepager_progress_exports import INK, _blocks, _rgb_of
+ from schedule_forensics.lodestar.server import LodestarServer, LodestarState
++from schedule_forensics.reports import pptx as pptx_writer
+ from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
+ 
+ #: The clock the server runs on (any fixed day; each case carries its own data date).
+@@ -198,3 +200,205 @@ def test_a_deck_goes_round_the_studio_over_http(which: str) -> None:
+             assert back["pages"] == pages, (which, fmt, "the restored deck is not the deck")
+             _pressed(port, "/undo", {"next": path})
+             assert _state(port, page)["layout"] is None, (which, fmt, "undo left the restore")
++
++
++# ── the finished part of every page of a progress deck (E-13-T1, E-15-T1) — LAW 2 ────────────
++#
++# What the deck's other tests hold of "done" is read on page 1 (or on a deck of ONE swimlane,
++# where a lane's place and its colour are the same number). The two witnesses below take a deck
++# whose pages 2..K are shaded, round the program's own door (upload, form, ``GET /export/...``):
++# E-13-T1 — every page of the PowerPoint and of the PDF holds its done PARTS and its done MARKS
++# (the PDF's pages 2..K lost their marks and 500+ tests passed); E-15-T1 — each part's tone and
++# each mark's ink follow the swimlane's COLOUR, never the swimlane's place on the page (a place
++# taken for a colour painted 196 of 280 parts and marks of a K = 4 deck in the wrong tone).
++
++_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
++#: 24 swimlanes of 5 tasks, every task 40 % done to a Stop of its own: 120 parts and 120 marks,
++#: on 3 slides of 8 swimlanes (typed by construction; the first page's swimlane at place 0 has
++#: colour 0, the second's has colour 8, so a swimlane's place and its colour differ from page 2).
++LANES, PER_LANE = 24, 5
++LANE_DECK = (3, 120)  # (K, finished parts == marks)
++
++
++def _lanes_xml() -> bytes:
++    """``LANES`` swimlanes of ``PER_LANE`` overlapping 40 %-done tasks, as ``pr.pair_xml`` writes
++    one swimlane of them (its dates, its Stop, its extended-attribute definitions)."""
++    tasks = [cc._task(0, cc.TITLE, (cc.MON[0], "2026-03-30T17:00:00"), "Program")]
++    uid = 0
++    for lane in range(LANES):
++        for _ in range(PER_LANE):
++            uid += 1
++            first = uid % 10
++            task = cc._task(
++                uid,
++                f"Task {uid:03d}",
++                (
++                    f"2026-03-{pr._WORKDAYS[first]:02d}T08:00:00",
++                    f"2026-03-{pr._WORKDAYS[first + 5]:02d}T17:00:00",
++                ),
++                f"Lane {lane:02d}",
++            )
++            stop = f"<Stop>2026-03-{pr._WORKDAYS[first + 2]:02d}T17:00:00</Stop>"
++            task = task.replace("</Finish>", f"</Finish>{stop}", 1)
++            tasks.append(task.replace("<PercentComplete>50", "<PercentComplete>40", 1))
++    defs = [
++        (cc.TEXT1, "Text1", "Swimlane"),
++        (cc.TEXT2, "Text2", "Phase"),
++        (cc.TEXT3, "Text3", "Area"),
++        (cc.TEXT4, "Text4", "Owner"),
++        (cc.FLAG1, "Flag1", "One Pager"),
++        (cc.FLAG2, "Flag2", "Wider"),
++    ]
++    head = "".join(
++        f"<ExtendedAttribute><FieldID>{fid}</FieldID><FieldName>{raw}</FieldName>"
++        f"<Alias>{alias}</Alias></ExtendedAttribute>"
++        for fid, raw, alias in defs
++    )
++    return (
++        f'<?xml version="1.0" encoding="UTF-8"?><Project {cc.NS}><Name>{cc.TITLE}</Name>'
++        f"<StartDate>{cc.MON[0]}</StartDate><CalendarUID>1</CalendarUID>"
++        f"<ExtendedAttributes>{head}</ExtendedAttributes><Calendars>{cc._CALENDAR}</Calendars>"
++        f"<Tasks>{''.join(tasks)}</Tasks></Project>"
++    ).encode()
++
++
++def _progress_deck(which: str) -> tuple[dict[str, Any], bytes, bytes]:
++    """The layout state's JSON, the PowerPoint and the PDF of a progress deck, every step a
++    request to a live LODESTAR: ``schedule`` is the Timeline deck of ``CASES`` (K = 3, one
++    swimlane, 17 stopped tasks and 9 complete ones: ``pr.PAIR_SPANS`` parts, ``pr.PAIR_MARKS``
++    marks); ``lanes-timeline`` / ``lanes-compare`` take :func:`_lanes_xml` (the Compare deck takes
++    it as PRIOR and as CURRENT)."""
++    page = "compare" if which == "lanes-compare" else "timeline"
++    path = _PATH[page]
++    with _served(LodestarState()) as port:
++        if which == "schedule":
++            today = _load(port, "schedule")
++        else:
++            today = dt.date(2026, 9, 1)
++            if page == "timeline":
++                _upload(port, "/onepager/upload", "Lanes.xml", _lanes_xml())
++                _pressed(port, "/onepager/mapping", {"lane": cc.LANE, "include": cc.FLAG})
++            else:
++                for slot, name in (("prior", "March.xml"), ("current", "April.xml")):
++                    _upload(port, "/onepager-compare/upload", name, _lanes_xml(), slot=slot)
++                    fields = {"slot": slot, "lane": cc.LANE, "include": cc.FLAG}
++                    _pressed(port, "/onepager-compare/mapping", fields)
++        _pressed(port, f"{path}/today", {"today": today.isoformat()})
++        state = _state(port, page)
++        stem = path.lstrip("/")
++        pptx = request(port, "GET", f"/export/pptx/{stem}").body
++        pdf = request(port, "GET", f"/export/pdf/{stem}").body
++    return state, pptx, pdf
++
++
++def _finished(item: dict[str, Any]) -> tuple[bool, bool]:
++    """``(has a done part, has a done mark)`` — the layout's own words for what is drawn: a part
++    wherever the layout carries ``progress_x``, a mark where that point is short of the end."""
++    part = item.get("progress_x") is not None
++    return part, part and item["progress_x"] < item["x1"]
++
++
++def _names_per_page(fmt: str, data: bytes, prefix: str) -> list[list[str]]:
++    """The names of the shapes starting ``prefix`` on each slide (PowerPoint) or page (PDF)."""
++    if fmt == "pptx":
++        return [
++            [n for n, _d, _t in dx._shapes(s) if n.startswith(prefix)] for s in dx._slides(data)
++        ]
++    return [[n for n, _t in blocks if n.startswith(prefix)] for blocks in dx._pdf_pages(data)]
++
++
++@pytest.mark.parametrize("fmt", ["pptx", "pdf"])
++@pytest.mark.parametrize("which", ["schedule", "lanes-timeline", "lanes-compare"])
++def test_every_page_of_a_progress_deck_holds_its_done_parts_and_marks(which: str, fmt: str) -> None:
++    """E-13-T1: on EVERY slide and page of the deck — the first, and 2..K — the shapes named
++    ``Done part: <task>`` are those of the items the layout shades, and ``Done mark: <task>``
++    those whose done point is short of the bar's end, each name once. The totals are typed:
++    the ``schedule`` deck's 26 parts and 17 marks (``i % 7`` stopped, ``i % 11`` complete, to
++    task 120: worked by hand in ``test_onepager_painters_render``), the lanes' 120 and 120."""
++    state, pptx, pdf = _progress_deck(which)
++    pages = state["pages"]
++    assert pages is not None
++    want_parts = [
++        [f"Done part: {it['name']}" for it in p["items"] if _finished(it)[0]] for p in pages
++    ]
++    want_marks = [
++        [f"Done mark: {it['name']}" for it in p["items"] if _finished(it)[1]] for p in pages
++    ]
++    if which == "schedule":
++        assert (len(pages), sum(map(len, want_parts)), sum(map(len, want_marks))) == (
++            3,
++            pr.PAIR_SPANS,
++            pr.PAIR_MARKS,
++        )
++    else:
++        assert (len(pages), sum(map(len, want_parts)), sum(map(len, want_marks))) == (
++            LANE_DECK[0],
++            LANE_DECK[1],
++            LANE_DECK[1],
++        )
++    assert all(want_parts[n] and want_marks[n] for n in range(len(pages))), "a page nothing shades"
++    data = pptx if fmt == "pptx" else pdf
++    got_parts = _names_per_page(fmt, data, "Done part: ")
++    got_marks = _names_per_page(fmt, data, "Done mark: ")
++    assert len(got_parts) == len(got_marks) == len(pages), (fmt, len(got_parts), len(pages))
++    for n in range(len(pages)):
++        assert sorted(got_parts[n]) == sorted(want_parts[n]), (which, fmt, f"page {n + 1}", "parts")
++        assert sorted(got_marks[n]) == sorted(want_marks[n]), (which, fmt, f"page {n + 1}", "marks")
++
++
++def _fills(fmt: str, data: bytes) -> dict[str, str]:
++    """``name -> fill`` (``RRGGBB``) of every ``Activity:`` bar, ``Done part:`` and ``Done mark:``
++    of the whole deck (task names are one deck's, so a name is on one page)."""
++    out: dict[str, str] = {}
++    if fmt == "pptx":
++        for slide in dx._slides(data):
++            for sp in slide.iter(dx._P + "sp"):
++                nv = sp.find(f"{dx._P}nvSpPr/{dx._P}cNvPr")
++                fill = sp.find(f"{dx._P}spPr/{_A}solidFill/{_A}srgbClr")
++                name = (nv.get("name") or "") if nv is not None else ""
++                if fill is not None and name.startswith(
++                    ("Activity: ", "Done part: ", "Done mark: ")
++                ):
++                    out[name] = (fill.get("val") or "").upper()
++    else:
++        for name, ops in _blocks(data):
++            if name.startswith(("Activity: ", "Done part: ", "Done mark: ")):
++                out[name] = _rgb_of(ops)
++    return out
++
++
++@pytest.mark.parametrize("fmt", ["pptx", "pdf"])
++@pytest.mark.parametrize("which", ["lanes-timeline", "lanes-compare"])
++def test_the_finished_part_follows_its_swimlanes_colour_on_every_page(which: str, fmt: str) -> None:
++    """E-15-T1: a done part's tone and a done mark's ink follow the COLOUR of the swimlane the bar
++    is drawn in — the bar's own fill — on every page, never the swimlane's place on that page.
++    From page 2 of this deck a swimlane's place and its colour differ in all 80 shaded bars
++    (read off the layout first, so the test cannot pass on a deck that does not tell them
++    apart). Two oracles that never look at how the exporter chose: (1) one bar colour has ONE
++    tone and ONE mark ink over the whole deck — what page 1, where place and colour agree,
++    paints for it; (2) the tone is ``LANE_TONE[i]`` and the ink ``INK[i]`` of the palette's
++    ``i`` that is the bar's fill (both tables are pinned against typed rules in
++    ``test_onepager_progress_exports``)."""
++    state, pptx, pdf = _progress_deck(which)
++    pages = state["pages"]
++    assert pages is not None and len(pages) == LANE_DECK[0]
++    late = [
++        it["name"]
++        for p in pages[1:]
++        for it in p["items"]
++        if _finished(it)[1] and p["lanes"][it["lane"]]["color"] % 10 != it["lane"] % 10
++    ]
++    assert len(late) == 2 * 8 * PER_LANE, len(late)  # every shaded bar of pages 2 and 3
++    fills = _fills(fmt, pptx if fmt == "pptx" else pdf)
++    tone_of: dict[str, tuple[str, str]] = {}
++    for n, p in enumerate(pages):
++        for it in p["items"]:
++            if not _finished(it)[1]:
++                continue
++            bar = fills[f"Activity: {it['name']}"]
++            seen = (fills[f"Done part: {it['name']}"], fills[f"Done mark: {it['name']}"])
++            hue = pptx_writer.LANE_PALETTE.index(bar)
++            where = (which, fmt, f"page {n + 1}", it["name"], f"bar {bar}")
++            assert seen == (pptx_writer.LANE_TONE[hue], INK[hue]), (*where, seen)
++            assert tone_of.setdefault(bar, seen) == seen, (*where, seen, tone_of[bar])
++    assert len(tone_of) == 10  # every colour of the palette is drawn and held to its one tone
+diff --git a/tests/lodestar/test_lodestar_deck_studio.py b/tests/lodestar/test_lodestar_deck_studio.py
+index 93ba562..838283b 100644
+--- a/tests/lodestar/test_lodestar_deck_studio.py
++++ b/tests/lodestar/test_lodestar_deck_studio.py
+@@ -460,6 +460,39 @@ def test_the_headline_and_the_hud_count_the_deck() -> None:
+     assert _hud(ssi)["SWIMLANES"] == "816"
+ 
+ 
++@pytest.mark.parametrize(
++    ("case", "milestones", "activities", "slides"),
++    [
++        ("timeline-006-many-lanes", "29", "40", 2),
++        ("cap130", "0", "130", 3),
++        ("t3-ssi-timeline-window", "86", "783", 29),
++    ],
++    ids=["two-slides", "three-slides", "a-date-window-over-29-slides"],
++)
++def test_the_hud_counts_milestones_and_activities_of_the_deck_it_draws(
++    case: str, milestones: str, activities: str, slides: int
++) -> None:
++    """E-12-F2 (NUMBERS): the HUD's ACTIVITIES and MILESTONES are the counts of the rows the deck
++    DRAWS — over K >= 2 slides, and under a date window (``t3``: 86 milestones and 783 activities
++    on 29 slides, R-27's record; the window leaves other rows off). Before this the HUD's other
++    two cells were read only at K = 1, so a count taken from the unwindowed list, or one that is
++    off by a constant at K >= 2, passed every test. The expected counts are typed (the headline's
++    own words in the test above), and each cell is also held against the headline's numbers read
++    out of the same state."""
++    if case == "cap130":
++        st, today = dx._cap(), dx.TODAY
++    else:
++        dc = _case(case)
++        st, today = dp.session(dc), dp.today(dc)
++    state = _studio_state(st, "timeline", today, regions=False)
++    assert len(state["pages"]) == slides
++    hud = _hud(state)
++    assert (hud["MILESTONES"], hud["ACTIVITIES"]) == (milestones, activities), hud
++    said = re.match(r"(\d+) swimlanes, (\d+) milestones and (\d+) activities on", state["takeaway"])
++    assert said is not None, state["takeaway"]
++    assert (said.group(2), said.group(3)) == (hud["MILESTONES"], hud["ACTIVITIES"])
++
++
+ # ── logic links over the deck (R-29) — NUMBERS ────────────────────────────────────────────────
+ 
+ 
+diff --git a/tests/lodestar/test_lodestar_mpp_bridge.py b/tests/lodestar/test_lodestar_mpp_bridge.py
+index 38df78c..2f3567d 100644
+--- a/tests/lodestar/test_lodestar_mpp_bridge.py
++++ b/tests/lodestar/test_lodestar_mpp_bridge.py
+@@ -2608,6 +2608,46 @@ def test_a_converter_that_hangs_is_stopped_and_said(
+     assert machine.left() == []
+ 
+ 
++class _Runaway(Exception):
++    """The converter's watch loop was still polling long after its hard timeout."""
++
++
++@fake_jvm
++def test_the_hard_timeout_fires_and_is_not_an_endless_loop_named_by_a_hang(
++    machine: Machine, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """LAW 1, the hard timeout (E-08-K1). A conversion that never ends is stopped AT the cap, by
++    the watch loop's own clock. The mutant "the timeout never fires" (``deadline`` never
++    compared) is not a failed assertion in the tests above: the loop's wait becomes 0 s at the
++    deadline and ``communicate(timeout=0)`` raises ``TimeoutExpired`` for ever, so the test hangs
++    on a busy loop with no name. This test puts a limit on the loop itself: the clock the watch
++    reads (``mpp_bridge.monotonic``) is wrapped so that a poll made more than 4 s past the cap
++    raises, which kills the converter on the way out (``_converter``'s own clean-up) and turns
++    the hang into a red test that says so."""
++    cap = 1.5
++    monkeypatch.setattr(mpp_bridge, "CONVERT_TIMEOUT_S", cap)
++    machine.ready(monkeypatch, sleep=30)
++    started = time.monotonic()
++    real_clock = mpp_bridge.monotonic
++
++    def watched_clock() -> float:
++        if time.monotonic() - started > cap + 4:
++            raise _Runaway
++        return real_clock()
++
++    monkeypatch.setattr(mpp_bridge, "monotonic", watched_clock)
++    try:
++        with pytest.raises(BridgeError) as stopped:
++            mpp_bridge.convert(MPP, NAME)
++    except _Runaway:
++        pytest.fail(
++            f"the watch loop was still polling {cap + 4} s after a {cap} s hard timeout: "
++            "the timeout never fired"
++        )
++    assert "did not finish" in str(stopped.value) and f"within {cap} seconds" in str(stopped.value)
++    assert time.monotonic() - started < cap + 4  # stopped near the cap, not at the converter's 30 s
++
++
+ @fake_jvm
+ @posix_only
+ def test_a_java_wrapper_is_stopped_at_the_cap_and_the_jvm_it_runs_goes_with_it(
+diff --git a/tests/lodestar/test_lodestar_print_guard_browser.py b/tests/lodestar/test_lodestar_print_guard_browser.py
+index f577b2e..390d67d 100644
+--- a/tests/lodestar/test_lodestar_print_guard_browser.py
++++ b/tests/lodestar/test_lodestar_print_guard_browser.py
+@@ -779,6 +779,29 @@ def test_mutation_a_guard_that_is_not_print_only_is_named_on_screen(
+     assert any(f.startswith(fault) for f in faults), (fault, faults)
+ 
+ 
++#: The app's root takes no pointer (``pointer-events:none`` on ``.ls-root``): its first link is no
++#: longer what a pointer at its centre reaches, though the app is shown and has its box (P-1).
++SCREEN_NO_POINTER = (
++    CSS,
++    ".ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}",
++    ".ls-root{pointer-events:none}\n.ls-print-guard,.ls-print-guard .ls-guard-empty{display:none}",
++)
++
++
++@pytest.mark.parametrize("mode", list(SCREEN_MODES))
++@pytest.mark.parametrize("name", ["deck", "launch"])
++def test_mutation_an_app_that_takes_no_pointer_is_named_on_screen(
++    browser: Any, name: str, mode: str
++) -> None:
++    """The screen check's THIRD fault has its own twin (P-1; W13's other two have the one above):
++    with ``pointer-events:none`` on the app's root the app is shown and has its box, so neither
++    of the first two faults fires — only "the app's first link is not what a pointer at its
++    centre reaches" says so. Without this twin that check could be deleted and every test here
++    would stay green (it was: 24 passed)."""
++    faults = _screen(browser, name, mode, (SCREEN_NO_POINTER,))
++    assert faults == ["the app's first link is not what a pointer at its centre reaches"], faults
++
++
+ # ── W8: lifted, and nothing to print — the marking and the sentence ─────────────────────────
+ 
+ 
+diff --git a/tests/lodestar/test_lodestar_print_sheets_browser.py b/tests/lodestar/test_lodestar_print_sheets_browser.py
+index 9010277..be58a66 100644
+--- a/tests/lodestar/test_lodestar_print_sheets_browser.py
++++ b/tests/lodestar/test_lodestar_print_sheets_browser.py
+@@ -203,7 +203,7 @@ def printed(page: Any, paper: str, scale: float = 1.0, *, background: bool = Fal
+         width=f"{width}in", height=f"{height}in", scale=scale, print_background=background
+     )
+     page.evaluate("() => dispatchEvent(new Event('afterprint'))")
+-    page.emulate_media(media=None)
++    page.emulate_media(media="null")  # the emulation OFF: ``None`` would leave print media on (P-6)
+     return bytes(pdf)
+ 
+ 
+@@ -481,3 +481,98 @@ def test_mutation_a_strip_without_its_print_colour_rule_is_named(browser: Any, s
+         faults = ink_faults(printed(page, "Letter"), CUI_MARKING, k)
+         page.context.close()
+     assert [f.split(":")[0] for f in faults] == [f"sheet {n}" for n in range(1, k + 1)], faults
++
++
++@pytest.mark.parametrize("path", ["/launch", "/onepager"])
++def test_the_print_harness_hands_the_page_back_on_screen_media(browser: Any, path: str) -> None:
++    """The harness (``printed``) puts a page under print media to build and print its sheets and
++    must hand it back on SCREEN media (P-6): Playwright's ``emulate_media(media=None)`` means
++    "leave unchanged", so a harness that ends with it leaves the page in print media, where a
++    later read of the screen layout, or a click, is made on the wrong layout. The page reads
++    ``matchMedia`` before and after the print: screen, and screen again."""
++    with serving(LodestarState()) as base:
++        page = open_page(browser, base + path)
++        probe = "() => [matchMedia('print').matches, matchMedia('screen').matches]"
++        assert page.evaluate(probe) == [False, True]
++        printed(page, "Letter")
++        assert page.evaluate(probe) == [False, True], "the page was left in print media"
++        page.context.close()
++
++
++# ── W14 (E-12-F3): LODESTAR's own sheets are LANDSCAPE, read from the page's own @page rule ──
++
++#: Landscape sheets in points, TYPED from the papers' sizes (Letter 11 x 8.5 in, A4 297 x 210 mm).
++LANDSCAPE_PT = {"Letter": (792.0, 612.0), "A4": (841.89, 595.28)}
++
++
++def sheets_by_the_pages_own_rule(page: Any, fmt: str) -> list[tuple[float, float]]:
++    """``(width, height)`` in points of every sheet the page prints when the PAGE chooses its
++    orientation: ``prefer_css_page_size`` with no ``landscape`` argument and no explicit size, so
++    the stylesheet's ``@page`` rule alone decides (``printed`` hands Chromium the size itself
++    and never reads the rule; the other print tests pass ``landscape=True`` themselves)."""
++    page.emulate_media(media="print")
++    page.evaluate("() => dispatchEvent(new Event('beforeprint'))")
++    pdf = page.pdf(format=fmt, print_background=True, prefer_css_page_size=True)
++    page.evaluate("() => dispatchEvent(new Event('afterprint'))")
++    page.emulate_media(media="null")
++    return [(sheet.width, sheet.height) for sheet in _Paper(bytes(pdf)).sheets]
++
++
++def landscape_faults(page: Any, k: int) -> list[str]:
++    faults = []
++    for fmt, (width, height) in LANDSCAPE_PT.items():
++        sizes = sheets_by_the_pages_own_rule(page, fmt)
++        if len(sizes) != k:
++            faults.append(f"{fmt}: prints {len(sizes)} sheets, not {k}")
++        for n, (w, h) in enumerate(sizes, 1):
++            if abs(w - width) > 1.0 or abs(h - height) > 1.0:
++                faults.append(f"{fmt}: sheet {n} is {w:.1f} x {h:.1f} pt, not {width} x {height}")
++    return faults
++
++
++@pytest.mark.parametrize("slides", ["k3", "pair", "one"])
++def test_the_sheets_the_page_prints_are_landscape_by_its_own_rule(
++    browser: Any, slides: str
++) -> None:
++    """LAW 1, print (E-12-F3): a deck of three, a Compare deck of three and the one-slide zone
++    print LANDSCAPE sheets on Letter and on A4 when the page's own ``@page`` rule chooses (see
++    :func:`sheets_by_the_pages_own_rule`). Every other print test hands Chromium a landscape size
++    itself, so a stylesheet that said ``portrait`` was invisible to them (it printed 612 x 792 pt
++    sheets with the strips and the source line still on each, and 351 tests passed)."""
++    if slides == "one":
++        st, path, k = LodestarState(), "/onepager", 1
++    else:
++        st, path, k = _deck_state(slides)
++    with serving(st) as base:
++        page = open_page(browser, base + path, example=slides == "one")
++        assert landscape_faults(page, k) == []
++        page.context.close()
++
++
++#: Two ways a stylesheet turns the sheets portrait: a LATER ``@page`` rule (the two rules merge
++#: and the later ``size`` wins), and the rule's own word changed.
++_PORTRAIT = {
++    "later-rule": (
++        CSS,
++        "@page{size:landscape;margin:.4in}",
++        "@page{size:landscape;margin:.4in}\n@page{size:portrait}",
++    ),
++    "own-word": (CSS, "@page{size:landscape;margin:.4in}", "@page{size:portrait;margin:.4in}"),
++}
++
++
++@pytest.mark.parametrize("how", list(_PORTRAIT))
++@pytest.mark.parametrize("slides", ["k3", "one"])
++def test_mutation_portrait_sheets_are_named_by_size(browser: Any, slides: str, how: str) -> None:
++    """Each way of turning the sheets portrait is red BY NAME, on the sheet's size."""
++    if slides == "one":
++        st, path, k = LodestarState(), "/onepager", 1
++    else:
++        st, path, k = _deck_state(slides)
++    with serving(st, (_PORTRAIT[how],)) as base:
++        page = open_page(browser, base + path, example=slides == "one")
++        faults = landscape_faults(page, k)
++        page.context.close()
++    assert faults, "portrait sheets passed the landscape check"
++    assert all("pt, not" in f and ": sheet " in f for f in faults), faults
++    assert any(" is 612.0 x 792.0 pt, not 792.0 x 612.0" in f for f in faults), faults
+diff --git a/tests/lodestar/test_lodestar_server.py b/tests/lodestar/test_lodestar_server.py
+index c1f3765..cdebebe 100644
+--- a/tests/lodestar/test_lodestar_server.py
++++ b/tests/lodestar/test_lodestar_server.py
+@@ -1901,6 +1901,24 @@ def test_quits_stopped_page_carries_the_marking_the_session_was_set_to(live: Liv
+     ]
+ 
+ 
++@pytest.mark.parametrize("flipped_and_back", [False, True], ids=["default", "flipped-and-back"])
++def test_quits_stopped_page_of_a_cui_session_says_cui(live: Live, flipped_and_back: bool) -> None:
++    """LAW 1 (E-07-T2): the last page of a session marked CUI — the default, or flipped to
++    Unclassified and back — is framed CUI, top and bottom, and carries no Unclassified sentence.
++    The test above pins the flip TO Unclassified; this one pins the other direction, which is the
++    one that matters: a stopped page that said "no CUI controls asserted" over a session that
++    held CUI would be a false marking on the last screen (the mutant frames it Unclassified
++    whatever the session was set to; the test above stays green on that mutant, this one does
++    not)."""
++    if flipped_and_back:
++        assert form(live.port, "/marking", {"marking": "unclassified"}).status == 303
++        assert form(live.port, "/marking", {"marking": "cui"}).status == 303
++    bye = form(live.port, "/quit", {})
++    assert bye.status == 200 and "LODESTAR has stopped" in bye.text
++    assert _Tags(bye.text).banners == [("cui top", CUI_MARKING), ("cui bottom", CUI_MARKING)]
++    assert UNCLASSIFIED_MARKING not in bye.text
++
++
+ def test_mutation_quit_without_shutdown_leaves_the_server_running(
+     live: Live, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+diff --git a/tests/reports/test_onepager_deck_exports.py b/tests/reports/test_onepager_deck_exports.py
+index 641a99f..76bb45a 100644
+--- a/tests/reports/test_onepager_deck_exports.py
++++ b/tests/reports/test_onepager_deck_exports.py
+@@ -1293,6 +1293,93 @@ def test_the_key_is_on_the_slides_that_shade() -> None:
+     assert abs(span / bar - 0.5) < 0.01, (span, bar)
+ 
+ 
++# ── the done part and its mark on EVERY page of a deck that shades ──────────────────────────
++
++#: E-13-T1 / E-15-T1: five swimlanes, "Lane A" .. "Lane E" (document order = colour 0 .. 4, TYPED
++#: here: the deck's later slides start mid-list, so a lane's PLACE on a slide is not its colour),
++#: 30 tasks each, and the FIRST and the LAST task of each lane (``A-00``, ``A-29``, ...) 50 %
++#: complete.
++FIVE_LANES = ("A", "B", "C", "D", "E")
++SHADED = tuple(f"{lane}-{i:02d}" for lane in FIVE_LANES for i in (0, 29))
++
++
++def _five_lanes_xml() -> str:
++    """Each task is 60 days long (start ``i`` working days after 2026-03-02 at 08:00, finish 60
++    days on at 17:00 — they overlap, so a row each: more rows than one slide holds). A shaded
++    task's Stop is 30 days after its start at 08:00. By hand (L-15a): the drawn bar is 60 days,
++    ``num`` = 720 h, ``den`` = 1449 h, k = (2 x 720 x 60 + 1449) // (2 x 1449) = 87849 // 2898 =
++    30 -> part 30 / 60 = 0.5: a span to the bar's middle AND a mark (the part stops short of the
++    bar's end)."""
++    out = []
++    uid = 10
++    for lane in FIVE_LANES:
++        for i in range(30):
++            start = dp._workday(i)
++            finish = (start + dt.timedelta(days=60)).replace(hour=17)
++            xml = dp.task_xml(dp.SchedTask(uid, f"Lane {lane}", f"{lane}-{i:02d}", start, finish))
++            if i in (0, 29):
++                stop = (start + dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S")
++                xml = xml.replace(
++                    "</Finish>",
++                    f"</Finish><Stop>{stop}</Stop><PercentComplete>50</PercentComplete>",
++                    1,
++                )
++            out.append(xml)
++            uid += 1
++    return "".join(out)
++
++
++def _five_lanes(page: str) -> SessionState:
++    """The five-swimlane schedule as a Timeline, or as a Compare of two copies of itself (every
++    row unchanged: each drawn at its CURRENT dates, shaded by the CURRENT Stop)."""
++    xml = _mspdi(_five_lanes_xml(), defs=dp.SCHED_DEFS)
++    st = SessionState()
++    if page == "timeline":
++        st.onepager = _doc(xml, (), source="lanes.xml")
++    else:
++        st.onepager_prior, st.onepager_current = _pair(xml, xml, None)
++    return st
++
++
++def _names_by_page(data: bytes, kind: str) -> list[list[str]]:
++    """The names of every shape / block of each slide / page, in paint order."""
++    if kind == "pdf":
++        return [[n for n, _t in blocks] for blocks in _pdf_pages(data)]
++    return [[n for n, _d, _t in _shapes(s)] for s in _slides(data)]
++
++
++@pytest.mark.parametrize("kind", ["pdf", "pptx"])
++@pytest.mark.parametrize("page", ["timeline", "compare"])
++def test_the_done_part_and_its_mark_are_on_every_page_that_shades(page: str, kind: str) -> None:
++    """E-13-T1: a deck of K >= 3 pages whose every page holds shaded tasks writes each one's
++    ``Done part: <name>`` AND ``Done mark: <name>`` on ITS page — exactly once, right after the
++    span — never only on page 1. Which page a task is on is the deck seam's (printed); that each
++    of the ten shaded tasks (the first and the last of five lanes, each part 0.5, k 30 of 60 days
++    — :func:`_five_lanes_xml`) has one span and one mark is by hand.
++
++    Red under the mutant that paints no mark on pages 2..K of the Timeline deck's PDF (the E-13
++    verifier's M9: 242 + 83 tests of the report area passed it), and on its three twins (the
++    Compare deck's PDF, both decks' PowerPoint)."""
++    st = _five_lanes(page)
++    today = dt.date(2026, 9, 1)
++    deck = _deck(st, page, today)
++    k = len(deck.pages)
++    where = {name: _where(deck, name) for name in SHADED}
++    print(page, kind, "K", k, "tasks per page", [list(where.values()).count(n) for n in range(k)])
++    assert k >= 3 and set(where.values()) == set(range(k))  # the case's teeth: every page shades
++    names = _names_by_page(_export(st, page, kind, today), kind)
++    assert len(names) == k, (len(names), k)
++    for name in SHADED:
++        for prefix in ("Done part: ", "Done mark: "):
++            held = [n for n, on_page in enumerate(names) if on_page.count(f"{prefix}{name}") == 1]
++            assert held == [where[name]], (page, kind, prefix, name, held)
++        on_page = names[where[name]]
++        assert on_page.index(f"Done mark: {name}") == on_page.index(f"Done part: {name}") + 1
++    for n, on_page in enumerate(names):
++        want = sum(1 for at in where.values() if at == n)
++        assert sum(1 for x in on_page if x.startswith("Done mark: ")) == want, (page, kind, n)
++
++
+ # ── LibreOffice opens K slides ─────────────────────────────────────────────────────────────
+ 
+ 
+diff --git a/tests/reports/test_onepager_deck_render.py b/tests/reports/test_onepager_deck_render.py
+index 7bdd439..04bfc03 100644
+--- a/tests/reports/test_onepager_deck_render.py
++++ b/tests/reports/test_onepager_deck_render.py
+@@ -65,6 +65,7 @@ from lodestar.lodestar_probe import multipart, request
+ from reports import page_space_population as pop
+ from schedule_forensics.ai.backend import Classification
+ from schedule_forensics.lodestar.server import LodestarServer, LodestarState
++from schedule_forensics.reports import pptx as pp
+ from schedule_forensics.web import app as web_app
+ from schedule_forensics.web import onepager as page_timeline
+ from schedule_forensics.web import onepager_actions as act
+@@ -547,3 +548,65 @@ def test_f2_each_swimlanes_edge_and_chip_share_a_hue_on_every_exported_slide(fmt
+             differ = [n for n in lanes if edges[n] != chips[n] or edges[n] is None]
+             assert differ == [], (ident, fmt, k + 1, differ)
+     assert later_place_differs > 0
++
++
++# ── E-15-T1: the finished part's colour is the swimlane's, on every exported slide ───────────
++
++#: The inside ink a "Done mark" is filled with, by lane hue index — TYPED, as
++#: ``test_onepager_progress_exports.INK`` types it: black on the orange, the amber and the teal
++#: (indices 1, 4, 5), white on the other seven.
++MARK_INK = {i: ("000000" if i in (1, 4, 5) else "FFFFFF") for i in range(10)}
++
++
++def _hex(fill: str) -> str:
++    """``"0.118 0.235 0.392 rg"`` as ``RRGGBB``."""
++    return "".join(f"{round(float(v) * 255):02X}" for v in fill.split()[:3])
++
++
++@pytest.mark.parametrize("fmt", ["pptx", "pdf"])
++@pytest.mark.parametrize("page", ["timeline", "compare"])
++def test_the_finished_part_takes_its_swimlanes_colour_never_its_place_on_the_slide(
++    fmt: str, page: str
++) -> None:
++    """E-15-T1: every ``Done part: <task>`` on every exported slide / page is filled with the TONE
++    of its swimlane's colour — and every ``Done mark`` is in that colour's inside ink — where the
++    swimlane's colour is its place in the DOCUMENT's list of swimlanes (``Lane A`` .. ``Lane E``
++    = 0 .. 4, typed: each task's name starts with its lane's letter), NOT its place on the slide:
++    slide 2 starts mid-list (``Lane B (continued)`` is its first swimlane, colour 1, place 0).
++    The deck is the witness that can fail — asserted, not assumed: a later slide puts a swimlane
++    where its place is not its colour. Both exporters' two sites each (Timeline, Compare).
++
++    Red under the mutant that takes the colour from the place (``lay.lanes[p.lane].color`` ->
++    ``p.lane``, at the four sites): 196 of 280 spans and marks on slides 2-4 of a K = 4 deck were
++    wrong, black label ink over 1E3C64 (1.89:1) among them, and 506 tests passed it."""
++    st = dx._five_lanes(page)
++    today = dt.date(2026, 9, 1)
++    deck = dx._deck(st, page, today)
++    assert len(deck.pages) >= 3
++    assert sum(1 for pg in deck.pages[1:] for at, ln in enumerate(pg.lanes) if at != ln.color) >= 4
++    data = dx._export(st, page, fmt, today)
++    if fmt == "pptx":
++        slides = [_pptx_fills(sl) for sl in dx._slides(data)]
++        painted = [[(n, f or "") for n, f in sl] for sl in slides]
++    else:
++        painted = [[(n, _hex(f) if f else "") for n, f in pg] for pg in _pdf_fills(data)]
++    assert len(painted) == len(deck.pages)
++    spans = marks = 0
++    for at, shapes in enumerate(painted):
++        for name, fill in shapes:
++            for prefix, want in (("Done part: ", pp.LANE_TONE), ("Done mark: ", MARK_INK)):
++                if not name.startswith(prefix):
++                    continue
++                task = name[len(prefix) :]
++                lane = dx.FIVE_LANES.index(task[0])
++                assert fill == want[lane], (
++                    fmt,
++                    page,
++                    f"slide {at + 1}",
++                    name,
++                    fill,
++                    want[lane],
++                )
++                spans += prefix == "Done part: "
++                marks += prefix == "Done mark: "
++    assert (spans, marks) == (len(dx.SHADED), len(dx.SHADED))  # one span and one mark each
+diff --git a/tests/reports/test_onepager_progress_layout.py b/tests/reports/test_onepager_progress_layout.py
+index 8c95a9e..ce46dc9 100644
+--- a/tests/reports/test_onepager_progress_layout.py
++++ b/tests/reports/test_onepager_progress_layout.py
+@@ -1090,6 +1090,79 @@ def test_the_compare_slide_shades_the_current_bar_only(case: str) -> None:
+         assert p.progress_x == p.x1  # exactly the drawn right end, never re-derived
+ 
+ 
++def _moved_start_pair() -> tuple[op.OnePagerDoc, Any, oc.CompareDoc]:
++    """E-10-F2: a MATCHED pair whose START moved — 1 starts two days LATER in CURRENT (3/2 -> 3/4),
++    2 two days EARLIER (3/18 -> 3/16) — each shaded in CURRENT on a Stop of its own and 40 % done
++    in PRIOR on another. ``_shaded_pair``'s tasks move their FINISH only, so a slide that works
++    the CURRENT span from the PRIOR start cannot be seen in it."""
++    prior = _mspdi(
++        _with(_task(1, 2, last=9, percent=40), stop=_at(3, "17:00:00"))
++        + _with(_task(2, 18, last=26, percent=40), stop=_at(19, "17:00:00"))
++    )
++    current = _mspdi(
++        _with(_task(1, 4, last=12, percent=60), stop=_at(8, "17:00:00"))
++        + _with(_task(2, 16, last=24, percent=60), stop=_at(21, "17:00:00"))
++    )
++    p, c = _pair(prior, current, None)
++    doc = oc.compare_onepager_docs(p, c)
++    return c, oc.build_compare_layout(doc, TODAY, "t"), doc
++
++
++def test_a_matched_row_whose_start_moved_is_shaded_from_the_current_start() -> None:
++    """The Compare slide shades the CURRENT bar from the CURRENT bar's own start: ``a`` is the x
++    of CURRENT's start, never PRIOR's (a bar that moved its start is drawn, and shaded, where
++    CURRENT has it). By hand (L-15), in the file's instants:
++
++    * 1: CURRENT 3/4 08:00 to 3/12 17:00, Stop 3/8 17:00 — 4 d 9 h of 8 d 9 h, ``num`` 378000 s,
++      ``den`` 723600 s, 8 drawn days: 378000 / 723600 x 8 = 4.18 -> k 4 -> 4 / 8 = 0.5.
++    * 2: CURRENT 3/16 08:00 to 3/24 17:00, Stop 3/21 17:00 — ``num`` 464400 s, ``den`` 723600 s,
++      8 days: 464400 / 723600 x 8 = 5.13 -> k 5 -> 5 / 8 = 0.625.
++
++    Each expected x is the test's own arithmetic on CURRENT's dates (:func:`_expected_x`), and is
++    shown to differ from the same arithmetic on PRIOR's start by more than a point — so a bar
++    shaded from the PRIOR start cannot pass it.
++
++    Red under the mutant that works ``a`` from ``prior_start`` on the Compare slide (the E-10
++    verifier's m7): 33 population cases, 300 + 173 tests and the SSI pair all passed it."""
++    current, lay, doc = _moved_start_pair()
++    cur = {it.uid: it for it in current.items}
++    assert _seconds(_at(4), _at(12, "17:00:00"), _at(8, "17:00:00")) == (378000, 723600, 8)
++    assert _seconds(_at(16), _at(24, "17:00:00"), _at(21, "17:00:00")) == (464400, 723600, 8)
++    moved = {r.uid: (r.prior_start, r.current_start) for r in doc.rows}
++    assert moved == {
++        "1": (dt.date(2026, 3, 2), dt.date(2026, 3, 4)),
++        "2": (dt.date(2026, 3, 18), dt.date(2026, 3, 16)),
++    }
++    for uid, part in (("1", 0.5), ("2", 0.625)):
++        (row,) = [r for r in doc.rows if r.uid == uid]
++        assert row.current_done_part == part == cur[uid].done_part
++        p = _placed(lay, uid)
++        x = _expected_x(lay, cur[uid].start, cur[uid].finish, part)
++        assert p.progress_x is not None and abs(p.progress_x - x) < 1e-9, (uid, p.progress_x, x)
++        assert row.prior_start is not None
++        wrong = _expected_x(lay, row.prior_start, cur[uid].finish, part)
++        assert abs(x - wrong) > 1.0, (uid, "the start moved by too little to tell the two apart")
++
++
++def test_the_shading_legend_says_the_operators_words() -> None:
++    """E-10-F3: the legend's entry for a shaded bar reads "Shaded: work done through the Stop
++    date" — the words the operator settled (A176; PLAN-R 1.1), NOT "% complete": the shading ends
++    at the file's Stop, so a task 51 % complete can be 74 % shaded. The sentence is written HERE,
++    from the ruling, never read from the product; it is pinned on the Timeline slide, on the
++    Compare slide and as the constant the exporters and the page read.
++
++    Red under ``PROGRESS_LEGEND = "Shaded: % complete"`` (the wording PLAN-R rejects), which the
++    345 tests of the report area all passed."""
++    words = "Shaded: work done through the Stop date"
++    assert words == op.PROGRESS_LEGEND
++    timeline = _one(_hand_task("ten-day-90-stop-1300-last-day"))[1]
++    compare = _shaded_pair()[2]
++    for name, lay in (("timeline", timeline), ("compare", compare)):
++        entries = [e.label for e in lay.legend if e.kind == "progress"]
++        assert entries == [words], (name, entries)
++        assert not any("% complete" in e.label for e in lay.legend), name
++
++
+ def test_the_comparison_as_plain_data_carries_the_current_done_part() -> None:
+     """``compare_json`` dumps a MATCHED and an ADDED row with their CURRENT done part as a float.
+ 
+diff --git a/tests/reports/test_onepager_schedule_tables.py b/tests/reports/test_onepager_schedule_tables.py
+index 05a4b23..c9380b7 100644
+--- a/tests/reports/test_onepager_schedule_tables.py
++++ b/tests/reports/test_onepager_schedule_tables.py
+@@ -35,6 +35,7 @@ import json
+ import math
+ import re
+ import zipfile
++from dataclasses import replace
+ from decimal import Decimal
+ from functools import cache
+ from pathlib import Path
+@@ -672,6 +673,57 @@ def test_excel_holds_floats_and_an_empty_cell_and_the_drawer_a_sign_and_a_dash()
+     assert {k: ss.format_days(Decimal(k)) for k in plain} == plain
+ 
+ 
++def test_a_signed_zero_slack_reaches_excel_and_the_json_block_as_a_plain_zero() -> None:
++    """E-11-F4 (G40): :func:`~schedule_forensics.reports.onepager_compare.slack_cell` writes a zero
++    ``0.0``, never ``-0.0`` — a minus before a zero is a sign the number does not have, and Excel
++    would show "-0". Upstream (``_shown``) never lets a negative zero through, so the clause is
++    reached only by a value handed to it directly: here a row of a REAL compared pair (the one
++    whose first task finishes a working minute short of its successor's start, a driving slack of
++    -0.00 on the replica) carrying ``Decimal("-0.00")`` in all three slack fields, written through
++    the workbook (``render_xlsx``) and the page's JSON block (``compare_json``). The cells and
++    the numbers are the test's own: ``0.0``, with the sign bit CLEAR, and ``<v>0.0</v>`` in the
++    sheet's XML where a ``-0.0`` would read ``<v>-0.0</v>``.
++
++    Red under the mutant that drops the zero clause (``return float(value)``): every one of these
++    reads ``-0.0`` — and 1,069 tests of the area still pass it, for no test hands the writer a
++    negative zero."""
++    nudge = _mspdi(_task(1, 2, last=6, finish="08:01:00") + _task(2, 6, after=1))
++    zp, zc = _pair(nudge, nudge, 2)
++    cd = oc.compare_onepager_docs(zp, zc)
++    assert oc.has_slack(cd)
++    minus_zero = Decimal("-0.00")
++    assert minus_zero == 0 and minus_zero.is_signed()  # the value under test IS a signed zero
++    rows = tuple(
++        replace(
++            r,
++            prior_slack_days=minus_zero,
++            current_slack_days=minus_zero,
++            slack_change_days=minus_zero,
++        )
++        for r in cd.rows
++    )
++    assert rows, "the pair has rows"
++    signed = replace(cd, rows=rows)
++    for v in (minus_zero, Decimal("-0"), Decimal("0"), Decimal("0.00")):
++        cell = oc.slack_cell(v)
++        assert cell == 0.0 and isinstance(cell, float) and math.copysign(1.0, cell) > 0, v
++    assert oc.slack_cell(None) is None
++    assert oc.slack_cell(Decimal("-1.5")) == -1.5 and oc.slack_cell(Decimal("2")) == 2.0
++    table = _first(oc.compare_tableset(signed))
++    for row in table.rows:
++        for head in SLACK:
++            cell = row[table.headers.index(head)]
++            assert cell == 0.0 and math.copysign(1.0, cell) > 0, (head, cell)
++    with zipfile.ZipFile(io.BytesIO(render_xlsx(oc.compare_tableset(signed)))) as z:
++        sheet = z.read("xl/worksheets/sheet1.xml").decode()
++    assert "<v>-0.0</v>" not in sheet
++    assert sheet.count("<v>0.0</v>") == 3 * len(rows)
++    for row in oc.compare_json(signed)["rows"]:
++        for key in ("prior_slack_days", "current_slack_days", "slack_change_days"):
++            assert row[key] == 0.0 and math.copysign(1.0, row[key]) > 0, (key, row[key])
++    assert "-0.0" not in json.dumps(oc.compare_json(signed))
++
++
+ def test_a_removed_row_shows_its_prior_slack_and_an_added_row_no_was() -> None:
+     """A REMOVED row (prior only) shows its prior value, its current and change missing; an ADDED
+     row its current value and no "was" — in Excel and in the drawer. Prior: 1 → 2 → 3 → 4; current
+diff --git a/tests/web/test_cui_marking_every_sheet_browser.py b/tests/web/test_cui_marking_every_sheet_browser.py
+index d2e25a6..dd31ec4 100644
+--- a/tests/web/test_cui_marking_every_sheet_browser.py
++++ b/tests/web/test_cui_marking_every_sheet_browser.py
+@@ -1379,6 +1379,64 @@ def test_every_sheet_at_margin_none_is_legible_in_every_theme(
+     page.context.close()
+ 
+ 
++def _bar_ink_faults(pdf: bytes, marking: str) -> tuple[list[_Sheet], list[str]]:
++    """JOIN-1's check, on every sheet: the in-flow BAR at the top and the one at the bottom (the
++    innermost line that is the marking word for word and wholly on the paper, as
++    :func:`_edge_faults` finds it) is printed in the ink the operator ruled for the bars — BLACK,
++    ``(0, 0, 0)`` at full alpha — on the ground ruled for them — WHITE, ``(1, 1, 1)``: the last
++    shape filled across the line, or the paper itself where none is. Legible is not the rule
++    (any dark grey passes 4.5:1); black on white is. Returns the sheets and every fault."""
++    sheets = _Paper(pdf).sheets
++    want = _norm(marking)
++    faults: list[str] = []
++    for number, sheet in enumerate(sheets, 1):
++        where = f"sheet {number} of {len(sheets)}"
++        marks = {y for y, (text, _ink) in sheet.lines.items() if _norm(text) == want}
++        for band in ("top", "bottom"):
++            if band == "top":
++                held = [y for y in marks if y <= EDGE_SHARE * sheet.height]
++            else:
++                held = [y for y in marks if y >= (1 - EDGE_SHARE) * sheet.height]
++            held = [y for y in held if _whole(sheet, y)]
++            if not held:
++                faults.append(f"{where}: no bar wholly on the sheet at the {band}")
++                continue
++            y = max(held) if band == "top" else min(held)
++            grounds = [rgb for t0, t1, rgb in sheet.fills if t0 <= y <= t1]
++            ground = grounds[-1] if grounds else (1.0, 1.0, 1.0)
++            ink, alpha = sheet.lines[y][1], sheet.alphas[y]
++            if max(ink) > 0.004 or alpha < 0.999 or min(ground) < 0.996:
++                faults.append(
++                    f"{where}: the {band} bar prints ink {_shown_rgb(ink)} at alpha {alpha:.2f} "
++                    f"on {_shown_rgb(ground)}, not black on white"
++                )
++    return sheets, faults
++
++
++@pytest.mark.parametrize("backgrounds", [False, True], ids=["bg-off", "bg-on"])
++@pytest.mark.parametrize("theme", THEMES)
++def test_the_bars_print_black_on_white_in_every_theme(
++    browser: Any, served: tuple[str, SessionState], theme: str, backgrounds: bool
++) -> None:
++    """JOIN-1 (R-149 / R-152, a POSITIVE witness): at the dialog's Margins "None" — where the two
++    bars are the whole marking — every sheet's top bar and bottom bar print BLACK on WHITE in
++    every theme, with Background graphics off (Chrome's default) and on. The ruling is one ink for
++    the bars (``base.css``, rule B: ``color:#000; background:#fff``), whatever the theme paints on
++    screen. Every other test of the bars asks that the ink be legible (4.5:1) or equal to a
++    sibling's — a dark grey ink on white, or black on a pale grey ground, passed them all; only the
++    mutant that whites the ink out (``mInk``) was red.
++
++    Red under rule B's ink changed to ``#333`` and under its ground changed to ``#eee`` (12.6:1
++    and 17.4:1, both legible)."""
++    base, _st = served
++    page = _open(browser, base, "/help", theme=theme, css=_at_margin("0"))
++    marking = _banner_text(page)
++    sheets, faults = _bar_ink_faults(_dialog_pdf(page, "Letter", backgrounds=backgrounds), marking)
++    assert len(sheets) >= 10, (theme, "the page no longer prints several sheets", len(sheets))
++    assert not faults, (theme, backgrounds, faults)
++    page.context.close()
++
++
+ def test_an_unclassified_session_at_margin_none_marks_every_sheet_unclassified(
+     browser: Any, served: tuple[str, SessionState]
+ ) -> None:
+diff --git a/tests/web/test_onepager_window_page.py b/tests/web/test_onepager_window_page.py
+index 27c16d4..3cd9cc1 100644
+--- a/tests/web/test_onepager_window_page.py
++++ b/tests/web/test_onepager_window_page.py
+@@ -108,6 +108,39 @@ def test_a_window_scopes_the_slide_and_names_every_item_it_leaves_off(
+     assert drawer.count("<tr><td>") == 9 and "Boots 2" not in drawer
+ 
+ 
++def test_the_headline_counts_the_milestones_and_activities_the_window_keeps(
++    client: TestClient, state: SessionState
++) -> None:
++    """E-12-F1: the page's takeaway counts what the SLIDE draws — the window's items — never the
++    whole list's. Counted by hand from ``TWIN_ROWS`` (the module's own docstring and
++    ``OUTSIDE``), not from the code:
++
++    * the whole list is sixteen items (the row "Blue Origin On-Dock" carries a date no reader can
++      read and is skipped): milestones Boots 1, Boots 2, CDR, MET On-Dock, TRR and MET ATP for
++      Hot-Fire — 6, the other 10 activities — in 7 swimlanes (the "GRC- (MCaRR-2)" spacing variant
++      is one swimlane, and the blank-swimlane last row joins the one above it);
++    * on 2027-01-01 .. 2027-06-30 nine touch the window: milestones Boots 1 (6/27/27) and MET ATP
++      for Hot-Fire (1/25/27), and seven activities — Uncrewed Lander Campaign, MET Testing,
++      Overall GTA Window, Stack No. 2 Testing, Build up, test, tear down, Life Testing and
++      Prepare Test Rig — in 7 swimlanes: 2 milestones and 7 activities.
++
++    Red under the mutant that hands the takeaway the LIST instead of the window's items
++    (``slide_sentences(lay, doc, doc, ...)``): it says "6 milestones and 10 activities" over a
++    slide that draws 2 and 7 — and every test of the page, the export and the browser passed it
++    (the E-12 verifier's M13w)."""
++    page = _load(client)
++    assert "7 swimlanes, 6 milestones and 10 activities on one slide \u2014 2025 to 2028." in page
++    page = _window(client, "/onepager/window", **WINDOW)
++    assert state.onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
++    lay = _layout(page)
++    assert len(lay["items"]) == 9  # the slide draws the nine
++    assert (
++        "7 swimlanes, 2 milestones and 7 activities on one slide "
++        "\u2014 the date window 1/1/27 \u2013 6/30/27." in page
++    )
++    assert "6 milestones" not in page and "10 activities" not in page
++
++
+ def test_the_exports_follow_the_window(client: TestClient) -> None:
+     _load(client)
+     _window(client, "/onepager/window", **WINDOW)
+diff --git a/tests/web/test_print_guard_non_chromium_browser.py b/tests/web/test_print_guard_non_chromium_browser.py
+index 8c9b824..98a40de 100644
+--- a/tests/web/test_print_guard_non_chromium_browser.py
++++ b/tests/web/test_print_guard_non_chromium_browser.py
+@@ -417,6 +417,80 @@ def test_only_a_chromium_brand_at_131_or_later_lifts_the_guard(
+     page.context.close()
+ 
+ 
++#: E-01-F1 (stage E, the verifier's m12): the floor is a NUMBER, 131 — compared as one. Each row is
++#: worked by hand from that number alone, never from the script: a version below 131 keeps the
++#: guard however its digits sort as text ("99", "90" and "9" all sort AFTER "131" as strings), a
++#: version of four digits or a dotted full version number at or past it lifts it ("1000" sorts
++#: BEFORE "131" as a string), and a version that is missing or empty is no number at all, so the
++#: guard stays.
++VERSIONS = [
++    ("99", False),
++    ("90", False),
++    ("9", False),
++    ("", False),
++    ("130.9", False),
++    ("131.0.6778.86", True),
++    ("200", True),
++    ("1000", True),
++]
++
++
++@pytest.mark.parametrize(
++    ("version", "lifted"), VERSIONS, ids=[f"version-{v or 'empty'}" for v, _ in VERSIONS]
++)
++def test_the_chromium_version_is_compared_as_a_number_not_as_text(
++    browser: Any, served: tuple[str, SessionState], version: str, lifted: bool
++) -> None:
++    """A real ``Chromium`` brand whose version sorts one way as a number and the other as text.
++    Where the guard stays it prints ONE sheet (the bars and the notice: :func:`_judge`); where it
++    lifts the class is on ``<html>``.
++
++    Red under the mutant that compares the version as text (``String(version) >= "131"``): Chromium
++    99 / 90 / 9 then LIFT the guard (they sort after "131") and 1000 keeps it."""
++    base, _st = served
++    page = _open(browser, base, "/help", init=_brands(("Chromium", version)))
++    assert _lifted(page) is lifted, (version, _lifted(page))
++    if not lifted:
++        _judge(page, "Letter", NOTICE["en"], at=version)
++    page.context.close()
++
++
++#: E-01-F2 (stage E, the verifier's m5): "an exception keeps the guard". Each shape throws while the
++#: script reads what the browser says it is — at the property, at the list's length, at an entry.
++THROWS = {
++    "the-property-getter-throws": (
++        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
++        "get(){throw new Error('no brands')}});"
++    ),
++    "the-length-getter-throws": (
++        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
++        "get(){return {brands:{get length(){throw new Error('no length')}}}}});"
++    ),
++    "an-entry-getter-throws": (
++        "Object.defineProperty(Navigator.prototype,'userAgentData',{configurable:true,"
++        "get(){const brands={length:1};"
++        "Object.defineProperty(brands,'0',{get(){throw new Error('no entry')}});"
++        "return {brands}}});"
++    ),
++}
++
++
++@pytest.mark.parametrize("shape", list(THROWS))
++def test_an_exception_while_reading_the_browser_keeps_the_guard(
++    browser: Any, served: tuple[str, SessionState], shape: str
++) -> None:
++    """Fail CLOSED (``printguard.js``: "an exception ... the class is never set and the guard
++    stays"): a browser whose ``userAgentData`` throws is not shown to be Chromium, so it prints
++    ONE sheet — the two bars and the notice — not the page with its middle sheets unmarked.
++
++    Red under the mutant whose ``catch`` block LIFTS the guard (fail open): /help then prints
++    every sheet and no sheet carries the notice."""
++    base, _st = served
++    page = _open(browser, base, "/help", init=THROWS[shape])
++    _judge(page, "Letter", NOTICE["en"], at=shape)
++    page.context.close()
++
++
+ # ── the guard lifted (Chromium): the print is the print without this change ──────────────────
+ 
+ 

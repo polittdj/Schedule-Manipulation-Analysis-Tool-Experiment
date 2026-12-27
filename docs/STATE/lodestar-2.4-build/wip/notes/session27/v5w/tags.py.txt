@@ -1,0 +1,19 @@
+from judge import *
+from tagsjs import JS
+import percent_kit as pk, look_kit as lk
+from playwright.sync_api import sync_playwright
+from weird import plans
+def chk(tag,pg,L,sel="#lsSlide svg"):
+    r=pg.evaluate(JS,sel); want=sorted(p["percent_label"] for p in L["items"] if p.get("percent_label"))
+    ok=sorted(r["nums"])==want
+    print(("ok  " if ok and not r["bad"] else "BAD "),tag,len(want),"" if ok else (r["nums"],want),r["bad"][:6],flush=True)
+if __name__=="__main__":
+  D={n:(pk.made(n),pk.DECKS[n].page) for n in pk.DECKS}; D.update({n:(lk.MAKERS[n][0](),n.rsplit(" ",1)[1]) for n in lk.MAKERS})
+  D["weird"]=(tl(plans(("Orange","Blue"))),"timeline"); D["weird2"]=(cmp(plans(("Orange","Blue")),plans(("Orange","Blue"),21)),"compare")
+  with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for n,(st,page) in D.items():
+        with tb.served(b,st,page) as (pg,L):
+            for i,l in enumerate(L):
+                if i: pg.evaluate("L=>LSSlide.paint(document.getElementById('lsSlide'),L,{})",l)
+                pg.wait_for_timeout(60); chk(f"{n} {i}",pg,l)

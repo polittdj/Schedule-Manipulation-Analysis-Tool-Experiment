@@ -8,6 +8,12 @@ launch page as Polaris²'s boot screen); ADR-0539's "links painted ABOVE the ite
 (LODESTAR), ADR-0541 (the data date) · **Keeps:** ADR-0540's rulings (a) and (b), full-page fill,
 never a second slide · **Operator:** David Politte
 
+> **Amended 2026-12-18 by ADR-0569 (LODESTAR 2.5.0, lane P) — read this block before the text below.** The text is
+> kept as written. Its Consequences line *"LODESTAR no longer loads any of Polaris²'s sheets or scripts"* no longer holds:
+> from 2.5.0 LODESTAR serves ONE of Polaris²'s scripts, `web/static/printguard.js`, UNCHANGED, as the first script of
+> the studio frame and of the launch page (the print guard's one detection rule for both programs); its archive holds 60
+> members. It loads none of Polaris²'s sheets.
+
 ## Context
 
 The operator (2026-10-01) attached a design handoff, `Lodestar_UI_redesign_proposal.zip`, and

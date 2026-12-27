@@ -1,0 +1,10 @@
+import sys,time; sys.path[:0]=['src','tests','tests/lodestar']
+from reports import deck_population as pop
+from schedule_forensics.web import onepager as pt, onepager_compare as pc
+from schedule_forensics.reports import onepager as op
+n=0;T=time.time()
+for c in pop.deck_cases():
+    st=pop.session(c); docs=[st.onepager] if c.kind!='compare' else [st.onepager_current]
+    if not any(d and any(i.shape and i.percent is not None and 0<i.percent<100 for i in d.items) for d in docs): continue
+    t=time.time(); today=pop.today(c); f=pt.onepager_deck if c.kind!='compare' else pc.onepager_compare_deck; f(st,today,today); n+=1; print(c.ident,round(time.time()-t,2))
+print(n,time.time()-T)

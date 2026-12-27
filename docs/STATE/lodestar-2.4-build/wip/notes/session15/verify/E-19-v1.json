@@ -1,0 +1,261 @@
+{
+ "area": "E-19",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "NUM-199",
+   "verdict": "HOLDS",
+   "oracle": "my own counter on the raw OLD-slide fields of the 648 (dump.py/census.py/anal2.py), then the deck oracle on the stub (the old slide handed over as a K=1 deck) through my own loop (judge.py)",
+   "evidence": "census.out: 'population 648 ... old label <5.0: 122  old left_off>0: 37  chip note: 41  either: 44  both: 34  not fits: 122'; anal2.out: '(3) population old slides with deck-false words: 114'; judge.out: 'STUB on population: red 122 green 526 cases per kind {one_page_not_tried: 122, slide_small: 122, deck_words: 114, left_off_on_deck: 44, legend_not_page: 41, task_missing: 37}'. Restatements: 37+85=122 (122-37); 526/78/7/34/3 = fits / label only (122-44) / chip only (41-34) / both / left-off only (37-34). NOT re-derivable: NUM-216's 728-stub counts 161/161/151/53/46/45/21/4 (the stub v/stub.py is not in the tree; at the head the 728 non-d2b old slides give 167 under 5.0 pt)."
+  },
+  {
+   "id": "NUM-212",
+   "verdict": "HOLDS",
+   "oracle": "my own std-lib (ElementTree + Fraction) read of the two committed SSI files, set beside the product's documents (d2b.py part b)",
+   "evidence": "d2b.out: 'Large_Test_File.mspdi.xml.gz {with_stop: 108, done_day: 107, complete: 609, summaries_in_progress_items: 161, summaries_in_progress_tasks: 162, summaries_complete_items: 117, frac_min: 0.002597, frac_max: 0.996289} | product doc: items 2125 with a done part 716 of them 1.0: 609 | mine done_day+complete = 716'; the leveled file: same counts (frac 0.002599 .. 0.992861). Head's own test: test_only_non_summary_tasks_with_a_done_day_carry_a_done_part passed (head_tests.out). Mutants m6 and m7 red by name."
+  },
+  {
+   "id": "NUM-270",
+   "verdict": "HOLDS",
+   "oracle": "my own count of deck_cases() by family + hand arithmetic from the generators (27+3+1 = 31; 13+4+5+3+5+4+7+2+4+2 = 49); my own std-lib MSPDI reader vs the items the product's deck draws (d2b.py part a)",
+   "evidence": "census.out: 'cases 761 unique idents 761 / families {population: 648, d2b: 33, deck23: 49, schedule: 31}'; probe1: '324 324 33' (timeline_cases, compare_cases, schedule_cases); d2b.out: '(a) d2b cases 33 whose drawn items == my std-lib read (uid, name, start, finish): 33 items 1827' (windows applied by my own rule; the SSI pair at K=29 / K=30 included)."
+  },
+  {
+   "id": "NUM-274",
+   "verdict": "HOLDS",
+   "oracle": "my own pair count on the INPUT rows (od1.py: five candidate definitions tried; one reproduces the claim) and my own count of old slides with left-off rows",
+   "evidence": "od1.out: 'name ⊂ name, distinct names, same lane, ordered: cases 361 {population: 321, deck23: 40} pairs 3172' (the notes' split 321 / 40 too); census.out: 'ALL 761 ... cases with left_off 58'. 'Verdict change 0 of 58' compares the pre-OD-1 rule with the new one: the old rule is not in the tree — that half is UNVERIFIED; at the head the judge fails 0 of 761 decks."
+  },
+  {
+   "id": "NUM-282",
+   "verdict": "HOLDS",
+   "oracle": "my own fits predicate on the raw old-slide fields (label >= 5.0, nothing left off, no chip note), and the deck oracle's advisories through my own loop",
+   "evidence": "census.out: 'old fits by family {population: 526, d2b: 31, deck23: 22, schedule: 13}'; the two d2b cases that do not fit: 't3-ssi-timeline-window K 29 ... old label 3.4 old left_off 829', 'c3-ssi-compare-window K 30 ... old label 3.4 old left_off 837'; judge.out: 'ADVISORIES decks by kind and family {... old_slide_fault: {deck23: 4}}' (none on d2b). The pin is tests/reports/test_deck_oracle_rules.py:929-934; head_tests.out green."
+  },
+  {
+   "id": "NUM-288",
+   "verdict": "HOLDS",
+   "oracle": "the same predicate, my own counter",
+   "evidence": "census.out: 'old fits by family {population: 526, d2b: 31, deck23: 22, schedule: 13}'. The clause '33 d2b cases excluded until R-1 wires a sched' is superseded: R-1 landed (DeckCase.schedule), the d2b family is judged, 31 of 33 fit."
+  },
+  {
+   "id": "NUM-294",
+   "verdict": "HOLDS",
+   "oracle": "the dates and names I wrote into each schedule's XML (deck_population's INPUT SchedTask), set beside every item the deck draws, by Unique ID (anal2.py part 2)",
+   "evidence": "anal2.out: '(2) schedule family: items checked 4563 unequal to my INPUT 0 | K>=2 decks 18 their items 3966 keyed non-risk 3960'. 3960 is the head test's own count (head_tests.out: 'LAW 2: decks of 2+ slides 18, items checked 3960'): the 6 it does not check are the REMOVED rows of the two Compare schedules (no key) — my check covers them (0 unequal, PRIOR dates)."
+  },
+  {
+   "id": "NUM-299",
+   "verdict": "HOLDS",
+   "oracle": "my own count of the old slides' left_off entries and my own right-to-left parser matched to the INPUT rows (entries.py)",
+   "evidence": "anal2.out: '(4) old left-off entries per family {population: 678, d2b: 1666, deck23: 285, schedule: 1122} total 3751 page population (population+d2b) 2344 shapes {... Unique ID: 1819}'; 2344 + 3751 = 6095; entries.out: 'deck population (761 old slides): 3751 {one row: 3746, risk: 3, many: 2}', 'page population (648 + 33): 2344 {one row: 2339, risk: 3, many: 2}', 0 unparsed; census.out: 'deck pages with left_off / legend_note: 0 0' on 1052 pages. ONE DIFFERENCE OF DEFINITION (NOTE N2): by ROW identity 4 of the 6095 (2 entries of compare-312, counted in both populations) name TWO rows — Unique IDs 444 and 451 share swimlane AND name; '6089 one row, 0 many' holds per (swimlane, name)."
+  },
+  {
+   "id": "NUM-335",
+   "verdict": "HOLDS",
+   "oracle": "the deck oracle on every deck through my own loop (judge.py), and each ledger fault by hand arithmetic from the old slide's JSON (anal2.py part 5)",
+   "evidence": "judge.out: 'JUDGE all 761 failing decks 0'; 'OLD_SLIDE_FAULT {timeline-A26-limits-widest: {(off_slide, legend:4): 1}, compare-A17-limits-widest: {(off_slide, legend:8): 1}, timeline-A28-years-44: {(text_on_text, frame): 41}, compare-A19-years-38: {(text_on_text, frame): 35}}' — all four K=1, none on a K>=2 deck. By hand: the chip is at x 108.0, w 966.0 -> right edge 1074.0 > the slide's 960 (the only legend entry past the edge on each); a year label is 4 * (7.0 * 0.6 + 0.8) = 20.0 pt wide in columns 18.9 pt apart: adjacent labelled pairs closer than a label = 41 (44 years) and 35 (38 years). Mutant m5 red by name."
+  },
+  {
+   "id": "NUM-354",
+   "verdict": "HOLDS",
+   "oracle": "my own counter over my own dump of all 761 cases through the real seams (K, sizes, byte-equality with the old seam on a session of its own); the old seam of the pre-Pa tree e3c2e81a (git archive, scratch) as the independent 'old seam'",
+   "evidence": "census.out: 'population 648: n 648 K=1 531 K>=2 117 byte-equal 526 K hist {1: 531, 2: 97, 3: 20}'; K>=2 by kind: timeline K2 41 / K3 8, compare K2 56 / K3 12; 'K==1 <=> (old fits or five) disagreements: []' on all 761; the five each 'K 1 label [5.0] row_h 7.06..7.33 old label 4.6 old left_off 0 old note '''; 'decks with >1 label size: 0  any page label < 5.0: 0  row_h < 7.0: 0'. oldcmp: 'whole old-slide JSON equal: 728 of 728' (head vs e3c2e81a). head_tests.out: 'one page 531 byte-equal 526 five [the five names]'. Mutants m1, m2, m3, m8 red by name. X-06: at the head and at e3c2e81a the non-d2b population is 728 = 648 + 49 + 31; 679 = 648 + 31 (the 49 left out) — neither note says which, and it cannot be re-derived. PARTLY UNVERIFIED: an independent model of K for the 164 decks of two or more slides (see unverified)."
+  },
+  {
+   "id": "NUM-358",
+   "verdict": "HOLDS",
+   "oracle": "the same dump and counter; for the exports (X-05) the program at 52435142 (git archive, scratch) as the independent writer",
+   "evidence": "census.out: 'ALL 761: n 761 K=1 597 K>=2 164 byte-equal 592 K hist {1: 597, 2: 121, 3: 29, 4: 5, 5: 2, 6: 1, 7: 1, 8: 3, 29: 1, 30: 1}'; 'equal by family {population: 526, d2b: 31, deck23: 22, schedule: 13}'; pages in all 1052. Restatements: schedule-compare-300-tasks K 7, schedule-120-tasks-3-lanes-6-extras K 4, every 20th population case 33 with 29 K=1. NOT re-run: cap130 K 3. X-05 (f3cmp): 'head: sessions 765 K=1 601 K>=2 164 ... equal exports per kind {pptx: 596, pdf: 596, xlsx: 601} total equal 1793 of 1803; cases with an unequal export: 5' = the five AT_THE_FLOOR, pptx and pdf only."
+  },
+  {
+   "id": "NUM-363",
+   "verdict": "HOLDS",
+   "oracle": "33 + 31 by my own count; my own reader on the ten windowed d2b timelines; a window-blind seam judged through my own loop (window.py)",
+   "evidence": "Both nits stand at the head as written (observations, not defects): _judge_family('schedule') joins the d2b and schedule families and prints one total (tests/reports/test_onepager_deck.py:664-680: families ('schedule', 'd2b') in one list, one print; my count 33 + 31 = 64); 'windowed d2b timelines 10 ; the window leaves a flagged task out on 1' (t3-ssi: 1256 of 2125). A seam that alone drops the window is red on 10 of 10 (9 by d.12's byte-equality with the windowed old slide, t3-ssi by task_unknown) — window.out."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-19-T1",
+   "class": "TEETH",
+   "law": "2 (the instrument of a NUMBERS census)",
+   "title": "The guard of the deck tests still ALLOWS the stage-Pa skip line: the 531 / 526 / five census (and the four population judges, and the F-1 pin) can be switched off and stay green",
+   "repro": "mut.sh m9_census_skipped: in a copy, the line `pytest.skip(\"LODESTAR 2.5 P: deleted by Pa when the deck seam exists\")` put back as the first statement of test_the_one_page_census_is_531_526_and_the_five; python -u -m pytest tests/reports/test_onepager_deck.py -k 'skip_lines or census_is_531' -rs",
+   "printed": "1 passed, 1 skipped, 46 deselected in 1.23s (test_the_skip_lines_are_the_only_switches PASSED with the census skipped)",
+   "files": [
+    "tests/reports/test_onepager_deck.py:740-766 (SKIP_LINE, SKIPPED_TESTS, the guard test_the_skip_lines_are_the_only_switches)"
+   ],
+   "not_established": "that CI would not flag the skip some other way (no step counts skips for this file, by reading CLAUDE.md and the test); who would re-add the line"
+  },
+  {
+   "id": "E-19-X1",
+   "class": "TEXT",
+   "law": "-",
+   "title": "test_onepager_deck.py's docstring and section heading say the population tests stand 'behind ONE skip line each': at the head none does (Pa deleted all six)",
+   "repro": "grep -n 'behind ONE skip line\\|pytest.skip(' tests/reports/test_onepager_deck.py",
+   "printed": "18:family, each behind ONE skip line that stage Pa deletes when the seam exists; and, behind the same / 661:# ── (ii) the population — behind ONE skip line each (no pytest.skip( line outside the SKIP_LINE constant)",
+   "files": [
+    "tests/reports/test_onepager_deck.py:16-20",
+    "tests/reports/test_onepager_deck.py:661"
+   ]
+  },
+  {
+   "id": "E-19-N6",
+   "class": "NOTE",
+   "law": "2 (rulings 25-27: as many slides as the tasks need, and only if it has to)",
+   "title": "The population judge and the census are blind to a pager that closes each page one unit early (K + 1 on 3 of 162 decks): the two deck files pass 69 of 69; the kill comes from K and per-page counts TYPED for five named decks in two LODESTAR files",
+   "repro": "mut.sh m4_one_unit_fewer (after `j = self.longest(...)`: `j = j - 1 if j < self.n and j - i > 1 else j`) on tests/reports/test_onepager_deck_layout.py tests/reports/test_onepager_deck.py -k 'not deck_time'; then on nine more non-browser deck files; kprobe.py in the mutant copy; m4c = the same only where self.n > 140",
+   "printed": "69 passed, 2 deselected in 527.40s | kprobe_m4.out: K>=2 non-d2b decks 162 K changed on 3 [timeline-078 2->3, schedule-120-tasks-1-lanes-6-extras 3->4, schedule-300-tasks-1-lanes-6-extras 8->9] | then FAILED tests/lodestar/test_lodestar_deck_page.py::test_a_deck_goes_round_the_studio_over_http[compare] ([36, 32, 29] == [35, 30, 32]) | m4c: FAILED tests/lodestar/test_lodestar_deck_studio.py::test_the_headline_and_the_hud_count_the_deck ('on 30 slides', typed 29)",
+   "files": [
+    "tests/reports/deck_oracle.py:31-36 (room_left and slide_minimal are ADVISORY)",
+    "tests/lodestar/test_lodestar_deck_page.py:64-68 (CASES)",
+    "tests/lodestar/test_lodestar_deck_studio.py:440-455"
+   ],
+   "not_established": "whether a cut that also spares those five typed decks survives (not run); the browser tests"
+  },
+  {
+   "id": "E-19-N7",
+   "class": "NOTE",
+   "law": "-",
+   "title": "The deck population's SIZE (761; d2b 33; schedule 31) is pinned by no count: with the two SSI decks dropped from deck_cases() the population judge, the digests and the ledger census stay green (9 passed); the red is a by-name lookup elsewhere",
+   "repro": "mut.sh m10_ssi_decks_dropped (INSTRUMENT: `if c.current == pop.SSI: continue` in deck_cases) on test_onepager_deck.py test_deck_oracle_rules.py test_lodestar_deck_studio.py -k 'schedule_of_the_deck or begins_with or 2_3_deck or exactly_the_ledger or skip_lines or lodestar_deck_studio'",
+   "printed": "FAILED tests/lodestar/test_lodestar_deck_studio.py::test_a_k_slide_list_shows_every_page_and_leaves_nothing_off[ssi-window] (StopIteration) — 1 failed, 9 passed, 87 deselected in 222.19s",
+   "files": [
+    "tests/reports/deck_population.py:658-669",
+    "tests/reports/test_deck_oracle_rules.py:926-934",
+    "tests/reports/test_onepager_page_space.py:974 (len(pop.schedule_cases()) >= 28)"
+   ]
+  },
+  {
+   "id": "E-19-N1",
+   "class": "NOTE",
+   "law": "-",
+   "title": "Two of the work-list's pointers for this area lead elsewhere: LEDGER is tests/reports/test_deck_oracle_rules.py:834 (not test_audit_report_wp8.py:32, another constant), and tests/web/test_scoped_pairing_census.py is POLARIS's scoped-pairing census (no line of this area)",
+   "repro": "grep -n 'LEDGER' tests/reports/test_deck_oracle_rules.py tests/guards/test_audit_report_wp8.py",
+   "printed": "tests/reports/test_deck_oracle_rules.py:834:LEDGER: dict[str, dict[tuple[str, str], int]] = { / tests/guards/test_audit_report_wp8.py:32:LEDGER = REPO / \"docs\" / \"STATE\" / \"AUDIT-2026-08-27.md\"",
+   "files": [
+    "$B/worklist.json (E-19: NUM-282, NUM-288, NUM-335, NUM-270)"
+   ]
+  },
+  {
+   "id": "E-19-N2",
+   "class": "NOTE",
+   "law": "2",
+   "title": "NUM-299's '6089 exactly one row, 0 many' is per (swimlane, name): by list ROW, two left-off entries of compare-312 each fit two rows (Unique IDs 444 and 451 share swimlane and name); no reach at the head (no deck page leaves a row off)",
+   "repro": "cd $B/wt/E-19; PYTHONPATH=$B/wt/E-19/src:$B/wt/E-19/tests python $B/scratch/E-19/entries.py $B/scratch/E-19",
+   "printed": "deck population (761 old slides): 3751 {'one row': 3746, 'risk': 3, 'many': 2}",
+   "files": [
+    "tests/reports/page_space_oracle.py:1683 (_names_row; _expect_faults matches by maximum matching)"
+   ]
+  },
+  {
+   "id": "E-19-N3",
+   "class": "NOTE",
+   "law": "2",
+   "title": "X-05 settled on the head: 594 and 599 are ONE population read two ways (592 byte-equal deck cases + record_2_2's two = 594, no unequal; 597 K=1 deck cases + the Large Test File pair = 599, 1787 of 1797); 96 is another verifier's sample (every 8th of the 761 is 96 cases, 72 of them K=1 — a possible reading, UNVERIFIED)",
+   "repro": "PYTHONPATH=<tree>/src:<tree>/tests python $B/scratch/E-19/f3.py head|old ... ; python3 $B/scratch/E-19/f3cmp.py $B/scratch/E-19",
+   "printed": "head: sessions 765 K=1 601 K>=2 164 | equal exports per kind {'pptx': 596, 'pdf': 596, 'xlsx': 601} total equal 1793 of 1803 | cases with an unequal export: 5 (the five AT_THE_FLOOR, pptx and pdf)",
+   "files": [
+    "tests/reports/test_onepager_deck_exports.py:267-385 (F3; its own sample is 35 K=1 sessions)"
+   ]
+  },
+  {
+   "id": "E-19-N4",
+   "class": "NOTE",
+   "law": "2",
+   "title": "Numbers in MERGED restatements that are not the head's: NUM-195 '122 go to 2+ pages' (117: the five fit at 5.0 pt — superseded by PLAN-R 1.2 d.12 (b)); NUM-277 'room_left 22/34/5/31' (at the head the advisory names 74 decks: population 51, d2b 2, deck23 5, schedule 16); NUM-216's 728-stub counts",
+   "repro": "cd $B/wt/E-19; PYTHONPATH=$B/wt/E-19/src:$B/wt/E-19/tests python -u $B/scratch/E-19/judge.py $B/scratch/E-19",
+   "printed": "ADVISORIES decks by kind and family {'room_left': {'population': 51, 'd2b': 2, 'deck23': 5, 'schedule': 16}, 'old_slide_fault': {'deck23': 4}}",
+   "files": [
+    "docs/STATE/lodestar-2.4-build/wip/notes/session9/S9-lead.md:84",
+    "docs/STATE/lodestar-2.4-build/wip/notes/session11/notes/Pa-builder-RETURN.md:6"
+   ]
+  },
+  {
+   "id": "E-19-N5",
+   "class": "NOTE",
+   "law": "2",
+   "title": "This head (c664873) has no part of R-86's C' (no segments_withheld): when C2a lands, the SSI census 107 / 609 (NUM-212) and every K=1 byte pin on a shaded schedule move by design — re-count then, do not carry these",
+   "repro": "grep -n 'segments_withheld' src/schedule_forensics/reports/schedule_read.py src/schedule_forensics/web/lodestar_schedule.py",
+   "printed": "(no line)",
+   "files": [
+    "src/schedule_forensics/web/lodestar_schedule.py:794-834"
+   ]
+  }
+ ],
+ "mutants": [
+  {
+   "what": "m1 DECK_FLOOR = FLOORS[1] (the one-page try may go down to 4.6 pt)",
+   "file": "src/schedule_forensics/reports/onepager.py:3512",
+   "killed_by": "tests/reports/test_onepager_deck.py::test_the_one_page_census_is_531_526_and_the_five ('one page 546 byte-equal 471')"
+  },
+  {
+   "what": "m2 paginate never takes the one page first (`if False and frame is not None`)",
+   "file": "src/schedule_forensics/reports/onepager.py:3856",
+   "killed_by": "tests/reports/test_onepager_deck.py::test_the_one_page_census_is_531_526_and_the_five ('one page 526 byte-equal 236 five []')"
+  },
+  {
+   "what": "m3 the one-page try's label forced to 5.0 (trap F-1)",
+   "file": "src/schedule_forensics/reports/onepager.py:3855",
+   "killed_by": "tests/reports/test_onepager_deck.py::test_a_five_task_list_keeps_its_fourteen_point_label_on_the_deck"
+  },
+  {
+   "what": "m8 the one-page try made without the swimlane chips (`scene(engine.total, False)`)",
+   "file": "src/schedule_forensics/reports/onepager.py:3854",
+   "killed_by": "tests/reports/test_onepager_deck.py::test_the_one_page_census_is_531_526_and_the_five ('one page 534 byte-equal 0')"
+  },
+  {
+   "what": "m5 YEAR_MIN_BAND 18.0 -> 19.0 (an old slide's ledger fault removed)",
+   "file": "src/schedule_forensics/reports/onepager.py:1715",
+   "killed_by": "tests/reports/test_deck_oracle_rules.py::test_the_ledger_of_old_slide_faults_is_exactly_these_four (timeline-A28-years-44 {} != 41)"
+  },
+  {
+   "what": "m6 _done_part no longer excludes summaries",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py:813",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_only_non_summary_tasks_with_a_done_day_carry_a_done_part"
+  },
+  {
+   "what": "m7 _done_part rounds the done days DOWN instead of half up",
+   "file": "src/schedule_forensics/web/lodestar_schedule.py:828",
+   "killed_by": "tests/reports/test_onepager_progress_layout.py::test_the_finished_part_is_the_share_rounded_to_whole_drawn_days[ten-day-90-stop-1300-last-day] (0.909091 != 1.0)"
+  },
+  {
+   "what": "m12 TODAY_CAPTION_DY 5.5 -> 5.6 (the one-slide layout moved by a tenth of a point)",
+   "file": "src/schedule_forensics/reports/onepager.py:1560",
+   "killed_by": "tests/reports/test_onepager_deck_exports.py::test_a_fitting_deck_exports_the_old_bytes[pptx] (F3 digest d703f5a0… != 5b304606…)"
+  },
+  {
+   "what": "m4 the pager closes each page one unit before it is full (K + 1 on 3 of 162 non-d2b decks)",
+   "file": "src/schedule_forensics/reports/onepager.py:3751",
+   "killed_by": "tests/lodestar/test_lodestar_deck_page.py::test_a_deck_goes_round_the_studio_over_http[compare] — AFTER surviving tests/reports/test_onepager_deck_layout.py + test_onepager_deck.py ('69 passed, 2 deselected'): NOTE N6"
+  },
+  {
+   "what": "m4c the same cut only on lists of more than 140 units (K + 1 on schedule-300-tasks-1-lanes-6-extras and the SSI timeline)",
+   "file": "src/schedule_forensics/reports/onepager.py:3751",
+   "killed_by": "tests/lodestar/test_lodestar_deck_studio.py::test_the_headline_and_the_hud_count_the_deck ('816 swimlanes, 86 milestones and 783 activities on 30 slides', typed 29) — after 188 passed in 8 other files"
+  },
+  {
+   "what": "m10 (INSTRUMENT) the two SSI decks dropped from deck_cases()",
+   "file": "tests/reports/deck_population.py:667",
+   "killed_by": "tests/lodestar/test_lodestar_deck_studio.py::test_a_k_slide_list_shows_every_page_and_leaves_nothing_off[ssi-window] (StopIteration, a by-name lookup; the population judge and the ledger census stayed green): NOTE N7"
+  },
+  {
+   "what": "m9 (INSTRUMENT) the stage-Pa skip line put back on the census test",
+   "file": "tests/reports/test_onepager_deck.py:724",
+   "killed_by": "SURVIVED — '1 passed, 1 skipped, 46 deselected': the guard test passes (E-19-T1)"
+  }
+ ],
+ "unverified": [
+  "An independent model of K for the 164 decks of two or more slides (NUM-354's 'K 0 of 728 disagree'): I showed K = 1 exactly where the old seam fits or the case is one of the five (0 of 761 disagree), every band and item inside its page's room, and K equal to a lower bound (rows at the deck's pitch + 2 x 2.5 per swimlane + 2.0 between swimlanes, in the largest room) on 159 of the 164; NOT shown minimal by that bound: t3-ssi-timeline-window (29 vs 28), c3-ssi-compare-window (30 vs 28), schedule-120-tasks-3-lanes-6-extras and -8-lanes-6-extras (4 vs 3), schedule-compare-300-tasks (7 vs 6). The bound ignores names, legends and labels of several rows; it takes the product's row counts as drawn. What would settle it: an independent packer at (7.0, 5.0).",
+  "That no list beyond the five fits ONE slide at 5.0 pt by an arrangement the product's ladder (frame_lanes steps 1-5 at DECK_FLOOR) does not try: not established (the one-page trial is the product's own).",
+  "NUM-274's 'verdict change 0 of 58': the pre-OD-1 rule is not in the tree.",
+  "X-05's '96 K=1 cases' (Px-v2): the sample is not stated anywhere I could find; X-06's 679: 648 + 31 by arithmetic only.",
+  "cap130 K 3 (a restatement of NUM-358), 'fits shortcut 0/70234 disagree' and '5.0 pt floor on 8 subjects' (restatements of NUM-354): not re-run / not re-derivable.",
+  "Browser-driven and render tests under mutant m4 (test_onepager_deck_browser.py, test_lodestar_deck_browser.py, the two deck_render files, test_lodestar_surface_uid.py): not run."
+ ],
+ "conflicts": {
+  "X-05": "SETTLED on the head: K = 1 on 597 of the 761 deck cases (+ record_2_2 x2 + the Large Test File pair = 601 sessions); the head's three exports equal the pre-Px program's (52435142) on 1793 of 1803, the 10 others being the five AT_THE_FLOOR in pptx and pdf. 594 = 592 + record_2_2 x2; 599 = 597 + the LTF pair; 96 = a sample (UNVERIFIED which).",
+  "X-06": "The head's non-d2b population is 728 (648 + 49 + 31), and so is the pre-Pa tree's; 679 = 648 + 31. The head's old slide equals the pre-Pa tree's on 728 of 728."
+ }
+}

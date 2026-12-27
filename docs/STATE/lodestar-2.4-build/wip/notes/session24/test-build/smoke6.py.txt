@@ -1,0 +1,140 @@
+"""Lead A193: test 1 of 2.9.0 through the test pyz's own server (std-lib only, Python 3.10).
+usage: smoke6.py <port> <repository> <folder the zip was unpacked in> <the version line expected>
+The truths are not the program's: the file's own XML (start, finish, outline), MPXJ's pieces and MS Project's screen (tests/reports/splits_oracle.py)."""
+import datetime as dt,io,json,re,subprocess,sys,tempfile,urllib.error,urllib.parse,urllib.request,zipfile,zlib
+from pathlib import Path
+B=f"http://127.0.0.1:{sys.argv[1]}"; R=Path(sys.argv[2]); U=Path(sys.argv[3]); V=sys.argv[4]; D=R/"00_REFERENCE_INTAKE/mpp"; bad=total=0
+sys.path.insert(0,str(R/"tests/reports")); import splits_oracle as so
+class N(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*a,**k): return None
+op=urllib.request.build_opener(urllib.request.ProxyHandler({}),N)
+def req(p,b=None,h={}):
+    try: r=op.open(urllib.request.Request(B+p,b,h),timeout=200)
+    except urllib.error.HTTPError as e: r=e
+    return r.status,r.read()
+def post(p,**f): return req(p,urllib.parse.urlencode(f).encode())[0]
+def up(p,name,data,**f):
+    b="----a193"; body=b"".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k,v in f.items())+f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()+data+f"\r\n--{b}--\r\n".encode()
+    return req(p,body,{"Content-Type":f"multipart/form-data; boundary={b}"})[0]
+get=lambda p:req(p)[1]; text=lambda p:get(p).decode()
+def ck(n,f):
+    global bad,total; total+=1
+    try: c,why=bool(f()),""
+    except Exception as e: c,why=False,f"  ({type(e).__name__}: {e})"
+    bad+=not c; print(("PASS " if c else "FAIL ")+n+why,flush=True)
+def st(p="timeline"):
+    g=json.loads(get("/api/state?page="+p)); g=g.get("state",g); g["pages"]=g.get("pages") or ([g["layout"]] if g.get("layout") else []); return g
+items=lambda s:[i for p in s["pages"] for i in p["items"]]
+def slides(b):
+    z=zipfile.ZipFile(io.BytesIO(b)); return [z.read(n).decode() for n in sorted(z.namelist(),key=lambda n:(len(n),n)) if re.fullmatch(r"ppt/slides/slide\d+\.xml",n)]
+sheets=lambda b:re.findall(r'<sheet [^>]*name="([^"]*)"',zipfile.ZipFile(io.BytesIO(b)).read("xl/workbook.xml").decode())
+exports=lambda page:{f:get(f"/export/{f}/{page}") for f in("pptx","pdf","xlsx")}
+KIND={"pptx":b"PK","pdf":b"%PDF","xlsx":b"PK"}
+want=lambda f,u:[x.split("/") for x in so.MPXJ_W[f"00_REFERENCE_INTAKE/mpp/{f}.mpp"].segments[int(u)]]
+days=lambda segs:[[a[:10],b[:10]] for a,b in segs]
+def pieces_bad(its,f,key="worked"):
+    seg=so.MPXJ_W[f"00_REFERENCE_INTAKE/mpp/{f}.mpp"].segments; out=[]
+    for i in its:
+        w=i.get(key); u=int(i["uid"]); t=days(want(f,u)) if u in seg else None
+        if w and w!=t: out.append((u,w,t))
+    return out
+def raw(xml):
+    import xml.etree.ElementTree as ET; ns="{http://schemas.microsoft.com/project}"; g={}
+    for t in ET.fromstring(xml).iter(ns+"Task"):
+        x=lambda n:t.findtext(ns+n) or ""
+        if x("Start"): g[x("UID")]=dict(s=x("Start")[:10],f=x("Finish")[:10],num=x("OutlineNumber"),sum=x("Summary")=="1",ms=x("Milestone")=="1")
+    return g
+def waterfall(s,src):
+    """(order faults, summaries not above their own tasks, most items on a row, items compared)"""
+    wrong=[]; under=[]; most=n=0
+    for p in s["pages"]:
+        for ln in {i["lane"] for i in p["items"]}:
+            rows={}
+            for i in p["items"]:
+                if i["lane"]==ln: rows.setdefault(i["row"],[]).append(i)
+            rs=[sorted(v,key=lambda i:i["x0"]) for _,v in sorted(rows.items())]; most=max([most,*map(len,rs)]); at={i["uid"]:i["row"] for r in rs for i in r}
+            own=lambda a:[b for b in at if src[b]["num"].startswith(src[a]["num"]+".")] if src[a]["sum"] else []
+            for c in range(max(map(len,rs))):
+                k=[(src[r[c]["uid"]]["f"],src[r[c]["uid"]]["f"] if src[r[c]["uid"]]["ms"] else src[r[c]["uid"]]["s"]) for r in rs if len(r)>c and not own(r[c]["uid"])]
+                n+=len(k); wrong+=[(ln,a,b) for a,b in zip(k,k[1:]) if a>b]
+            under+=[(a,b) for a in at for b in own(a) if at[b]<=at[a]]
+    return wrong,under,most,n
+def rounds(name,page,api,before,ex):
+    """every export restored into an EMPTY page gives the slide back: every shape, piece and date"""
+    for f,b in ex.items():
+        post(f"/{page}/clear",slot="all") if page.endswith("compare") else post(f"/{page}/clear")
+        ck(f"{name}: the page is empty before the {f} is restored",lambda:not items(st(api)))
+        ck(f"{name}: the {f} is taken by Restore",lambda:up(f"/{page}/restore/upload","t."+f,b)==303)
+        ck(f"{name}: restored from {f}, every item, piece, date and place is the same",lambda:items(before) and st(api)["pages"]==before["pages"])
+def markings(name,page,api,C):
+    CUI,UN="Controlled Unclassified Information","Unclassified • no CUI controls asserted"
+    for word,yes,no in(("cui",CUI,UN),("unclassified",UN,CUI)):
+        post("/marking",marking=word,next="/"+page); x=slides(get(f"/export/pptx/{page}")); pdf=get(f"/export/pdf/{page}")
+        ck(f"{name}, {word}: both strips on every one of {len(x)} PowerPoint slides, the other marking nowhere",lambda:x and all(s.count(f"<a:t>{yes}")>=2 and no not in s for s in x))
+        ck(f"{name}, {word}: the page's own banner agrees",lambda:st(api)["marking"]["cls"]==word and yes in st(api)["marking"]["text"])
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as t:
+            t.write(pdf); t.flush(); q=subprocess.run(["pdftotext","-layout",t.name,"-"],capture_output=True).stdout.decode().split("\f")[:-1]
+        ck(f"{name}, {word}: both strips on every one of {len(q)} PDF pages",lambda:len(q)==len(x) and all(s.count(yes)>=2 and no not in s for s in q))
+    # R-105: a restored file may raise the marking, never lower it
+    post("/marking",marking="cui",next="/"+page); up(f"/{page}/restore/upload","u.pptx",U_PPTX[page]); ck(f"{name}: an Unclassified export never lowers a CUI page",lambda:st(api)["marking"]["cls"]=="cui" and items(st(api)))
+    post("/marking",marking="unclassified",next="/"+page); up(f"/{page}/restore/upload","c.pptx",C); ck(f"{name}: a CUI export raises an Unclassified page to CUI",lambda:st(api)["marking"]["cls"]=="cui"); post("/marking",marking="cui",next="/"+page)
+U_PPTX={}
+def unclassified(page):
+    post("/marking",marking="unclassified",next="/"+page); U_PPTX[page]=get(f"/export/pptx/{page}"); post("/marking",marking="cui",next="/"+page)
+def mspdi(n):
+    with tempfile.TemporaryDirectory() as t:
+        o=Path(t)/"o.xml"; subprocess.run(["java","-cp",f"{U}/mpxj/classes:{U}/mpxj/lib/*","MpxjToMspdi",str(D/(n+".mpp")),str(o)],check=True,capture_output=True); return o.read_bytes()
+OPS="6997 6533 6532 6534 6535 6530 6531 5542 5541 5540 5543 6998 5571 5738 5739 6446 6528 5570".split()
+def marked(x):
+    """the real file's XML with the operator's own two fields, Text4 and Flag13, on his 18 tasks"""
+    e=lambda i,v:f"<ExtendedAttribute><FieldID>{i}</FieldID><Value>{v}</Value></ExtendedAttribute>"; s=x.decode(); k=[]
+    assert "188743740" not in s and "188743974" not in s
+    s=s.replace("</ExtendedAttributes>","".join(f"<ExtendedAttribute><FieldID>{i}</FieldID><FieldName>{n}</FieldName></ExtendedAttribute>" for i,n in((188743740,"Text4"),(188743974,"Flag13")))+"</ExtendedAttributes>",1)
+    def f(m):
+        t=m.group(0); u=re.search(r"<UID>(\d+)</UID>",t).group(1)
+        if u not in OPS: return t
+        k.append(u); i=t.rfind("</ExtendedAttribute>"); i=i+20 if i>0 else t.find("<Baseline>") if "<Baseline>" in t else t.rfind("</Task>"); return t[:i]+e(188743740,"TEST")+e(188743974,1)+t[i:]
+    s=re.sub(r"<Task>.*?</Task>",f,s,flags=re.S); assert len(k)==18,k; return s.encode()
+
+# 1. the version line
+ck("the page names the test build",lambda:V in text("/onepager"))
+LTF="Large_Test_File"; X=mspdi(LTF); src=raw(X)
+# 2. the real .mpp, every active task with a swimlane: many slides, every split
+ck("Large_Test_File.mpp is taken",lambda:up("/onepager/upload",LTF+".mpp",(D/(LTF+".mpp")).read_bytes())==303)
+post("/onepager/mapping",lane="std:Outline Level",include="std:Active"); s=st(); sp=[i for i in items(s) if i.get("worked")]
+truth=set(so.MPXJ_W[so.TWIN].segments)
+ck(f"all active tasks: {len(items(s))} items on {len(s['pages'])} slides; {len(sp)} tasks in pieces, exactly MPXJ's {len(truth)}",lambda:{int(i["uid"]) for i in sp}==truth)
+ck("every piece has MPXJ's dates",lambda:sp and not pieces_bad(sp,LTF))
+def screen():
+    g={int(i["uid"]):i["worked"] for i in sp}; o=dt.date.fromisoformat
+    return all(len(g[u])==len(w) and all(abs((o(a)-o(b)).days)<=so.SCREEN_DAYS for p,q in zip(g[u],w) for a,b in zip(p,q)) for u,w in so.SCREEN.items())
+ck("6997, 5541, 5540 and 5543 stand as on his MS Project screen, to its one day",screen)
+w=waterfall(s,src); ck(f"waterfall on every slide: {w[3]} items compared with the file's own dates, {len(w[0])} out of order",lambda:w[3]>1000 and not w[0] and not w[1])
+# 3. two items a row on a long list
+post("/onepager/mapping",lane="ext:188744015",include="ext:188743754"); s=st(); w2=waterfall(s,src)
+ck(f"a long list ({len(items(s))} tasks): two on a row, {len(s['pages'])} slide, order kept",lambda:w2[2]==2 and not w2[0] and not w2[1])
+# 4. the critical path (Flag7): 71 tasks, 6997 among them, out and back through every door
+post("/onepager/mapping",lane="ext:188744015",include="ext:188743758"); s=st(); ex=exports("onepager"); unclassified("onepager")
+for f,b in ex.items(): ck(f"Timeline: the {f} exports ({len(b):,} bytes)",lambda:b.startswith(KIND[f]))
+x="".join(slides(ex["pptx"])); ck("PowerPoint: one dotted line, one shape for 6997, the legend says why",lambda:x.count('name="Work stopped: ')==1 and "Dotted: work stopped" in x)
+ck("the Excel carries the pieces",lambda:"Work pieces (restore)" in sheets(ex["xlsx"]))
+rounds("Timeline",*("onepager","timeline"),s,ex); markings("Timeline","onepager","timeline",ex["pptx"])
+# 5. the operator's fields and his 18 tasks: one on a row, summaries above their own, one swimlane
+post("/onepager/clear"); ck("his 18 tasks (Text4, Flag13) are taken",lambda:up("/onepager/upload","Large Test File.xml",marked(X))==303)
+post("/onepager/mapping",lane="ext:188743740",include="ext:188743974"); s=st(); w=waterfall(s,src)
+ck(f"his {len(items(s))} tasks: one slide, one on a row, in finish order",lambda:len(items(s))==18 and len(s["pages"])==1 and w[2]==1 and not w[0] and w[3]>10)
+ck("each summary stands above its own tasks",lambda:sum(src[u]["sum"] for u in OPS)==3 and not w[1])
+ck("his four split bars are in pieces",lambda:{i["uid"] for i in items(s) if i.get("pieces")}=={"6997","5541","5540","5543"})
+ex=exports("onepager"); x="".join(slides(ex["pptx"])); ck("PowerPoint: four dotted lines",lambda:x.count('name="Work stopped: ')==4); rounds("His 18","onepager","timeline",s,ex)
+# 6. Compare: Hard_File, then Hard_File_updated, two real .mpp
+H=("Hard_File","Hard_File_updated")
+for slot,n in zip(("prior","current"),H):
+    ck(f"Compare: {slot} {n}.mpp is taken",lambda:up("/onepager-compare/upload",n+".mpp",(D/(n+".mpp")).read_bytes(),slot=slot)==303); post("/onepager-compare/mapping",slot=slot,lane="std:Outline Level",include="std:Active")
+s=st("compare"); I=items(s); ck(f"Compare draws {len(I)} items on {len(s['pages'])} slides",lambda:len(I)>=110)
+ck("CURRENT's pieces are MPXJ's (187 and 403)",lambda:{i["uid"] for i in I if i.get("worked")}=={"187","403"} and not pieces_bad(I,H[1]))
+ck("PRIOR's outline has its own pieces (403)",lambda:{i["uid"] for i in I if i.get("ghost_worked")}=={"403"} and not pieces_bad(I,H[0],"ghost_worked"))
+ck("a line between every two swimlanes, on every slide",lambda:all(len(p["dividers"])>=len(p["lanes"])-1 for p in s["pages"]) and any(len(p["lanes"])>1 for p in s["pages"]))
+ex=exports("onepager-compare"); unclassified("onepager-compare")
+for f,b in ex.items(): ck(f"Compare: the {f} exports ({len(b):,} bytes)",lambda:b.startswith(KIND[f]))
+rounds("Compare","onepager-compare","compare",s,ex); markings("Compare","onepager-compare","compare",ex["pptx"])
+print(f"{total-bad} of {total}; FAILURES {bad}")

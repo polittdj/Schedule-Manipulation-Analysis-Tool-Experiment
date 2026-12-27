@@ -1,0 +1,9 @@
+import os; from judge import *
+import dataclasses,percent_kit as pk
+exec(open("rest.py").read().split("base=")[0].split("import dataclasses")[1].split("\n",1)[1].join(["",""]) ) if 0 else None
+import test_lodestar_lane_colours as lc
+from schedule_forensics.web import onepager_actions as oa, lodestar_actions as la
+st=pk.DECKS["a pair with its reasons"].make(); d=oa.compare_pptx(st,lc.TODAY,"CUI","LODESTAR",lc.TODAY).content
+s=LodestarState(); la.perform(s,s.history,"upload",{"page":"compare","kind":"restore"},max_bytes=20<<20,upload=("e.pptx",d))
+a,b=(dataclasses.asdict(kit.deck_of(q,"compare").pages[0]) for q in (st,s))
+print(T[-6:],[k for k in a if a[k]!=b[k]], [ (k,x[k],y[k]) for x,y in zip(a["items"],b["items"]) for k in x if x[k]!=y[k]][:4])

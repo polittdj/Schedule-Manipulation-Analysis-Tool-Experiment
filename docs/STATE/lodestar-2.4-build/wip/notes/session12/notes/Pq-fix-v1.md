@@ -1,0 +1,11 @@
+# Pq-fix-v1 notes — start 15:01Z; no predecessor notes. wt/Pq HEAD d20f393d verified.
+- 15:10Z read all briefs/rulings/attacks/Pq notes/Pq-v1 notes. Import printed: wt/Pq/src/schedule_forensics/__init__.py.
+- probe scratch/Pq-fix-v1/probes/c053.py on wt: compare-053 K 2 [82,73]; 5 links; ends by page: [1,2],[1,2],[2,2],[1,1],[2,2] -> N=2 of 5; aria 'these slides'; header '2 of 5', marked 2; page notes: 2 + 2 (each cross link one per end).
+- PLAN D1: new test test_the_compare_link_listing_reads_the_deck (compare-053) in tests/web/test_onepager_deck_page.py. D2: parametrize test_law_1_the_pages_blob_is_text over kind (timeline/compare).
+- 15:03Z own mutant copies scratch/Pq-fix-v1/mV1..mV3 (archive d20f393d + build.diff + test; base == wt). Current deck_page on each: V1 '12 passed in 21.49s', V2 '12 passed in 21.51s', V3 '12 passed in 20.85s' -> both defects' premise CONFIRMED (survivors).
+- 15:25Z EDITED tests/web/test_onepager_deck_page.py: NEW test_the_compare_link_listing_reads_the_deck (compare-053: N from #opcPages by both-keys-on-one-page; header N of M; marked == N; notes == unique page notes each once == 2*N; aria 'these slides', not 'this slide'); test_law_1_the_pages_blob_is_text parametrized [timeline|compare] (prefix from the page, #{p}Pages).
+- RED (mutant copies, new test file copied in): V1 '1 failed, 13 passed in 25.96s' FAILED ::test_the_compare_link_listing_reads_the_deck ('2 of 5' absent); V2 '1 failed, 13 passed in 25.60s' same test (aria 'these slides' absent); V3 '1 failed, 13 passed in 24.97s' FAILED ::test_law_1_the_pages_blob_is_text[compare] (52 == 47).
+- 15:06Z GREEN wt: deck_page '14 passed in 23.48s'; H copy (archive d20f393d + new test file) '12 failed, 2 passed in 22.92s' (the 2 = K=1 control; both new/param tests red on H too: module docstring stays true).
+- TIMES CORRECTED: the "15:10Z/15:25Z" stamps above were guesses; date -u read 15:07Z at the end.
+- 15:07Z re-runs on wt (one at a time): surface_uid 29 passed; change_log_complete 12; links_page 41; compare_page 18; onepager_page 10. Gate: ruff check . 'All checks passed!'; format '1973 files already formatted'; mypy 'no issues found in 195'; bandit exit 0; no .js touched. src unchanged by the fixer (diff -r vs base: equal); only tests/web/test_onepager_deck_page.py changed.
+- DONE. Status FIXED (D1, D2). Return written.

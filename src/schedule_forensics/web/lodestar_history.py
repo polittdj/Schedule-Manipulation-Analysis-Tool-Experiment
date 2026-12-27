@@ -12,6 +12,15 @@ restored state finds — or recomputes — its own slide). The actions replace a
 whole and never mutate one in place (ADR-0540's snapshot rule), so a captured tuple is a value
 the session held, and holding it costs a reference, not a copy.
 
+A reference to a document is a reference to the SCHEDULE it holds (LODESTAR 2.5) — about 24 MB
+for the 23.8 MB reference file, measured — so after every step it logs, every undo and every
+redo, the log walks everything that can hold one — the slots, its own captures both ways, the
+layout cache's keys — and keeps at most
+:data:`~schedule_forensics.web.lodestar_schedule.MAX_HELD` (CONTRACT G36;
+:func:`~schedule_forensics.web.lodestar_schedule.bound`). ONE place, and no writer can skip it:
+every committed change reaches the log — the only door to undo — and undo and redo are the log's
+own.
+
 Std-lib only, so ``LODESTAR.pyz`` carries it verbatim.
 """
 
@@ -20,11 +29,18 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from schedule_forensics.web import lodestar_schedule
+
 #: The session attributes an undo restores: both pages' lists, titles, windows and links, the ONE
-#: data date, the risk register (ADR-0544) and the marking. Everything else a session holds is
-#: derived or one-shot.
+#: data date, the risk register (ADR-0544) and the marking — and, since LODESTAR 2.7 (item 9),
+#: the schedules a Timeline draws from (its parts; ``()`` while it draws from one or none) — and,
+#: since LODESTAR 2.8, the swimlane colours the analyst chose (item 11), the items added by hand
+#: and the switch of their mark (item 8) — and, since LODESTAR 2.8.1, the swimlane backgrounds and
+#: Compare's "Pushed by / Why" switch — and, since LODESTAR 2.10, each slide's timeline rows
+#: and whether it shows the % complete. Everything else a session holds is derived or one-shot.
 CONTENT: tuple[str, ...] = (
     "onepager",
+    "onepager_parts",
     "onepager_title",
     "onepager_window",
     "onepager_links",
@@ -35,6 +51,15 @@ CONTENT: tuple[str, ...] = (
     "onepager_compare_window",
     "onepager_compare_links",
     "onepager_risks",
+    "onepager_lane_colours",
+    "onepager_manual",
+    "onepager_manual_mark",
+    "onepager_lane_grounds",
+    "onepager_compare_push",
+    "onepager_timescale",
+    "onepager_compare_timescale",
+    "onepager_percent",
+    "onepager_compare_percent",
     "unclassified",
 )
 #: The one-shot messages an undo or redo clears — a sentence about the state it replaced would
@@ -47,6 +72,10 @@ MESSAGES: tuple[str, ...] = (
 )
 #: The most steps the log keeps (the design handoff's figure).
 MAX_STEPS = 60
+#: The attributes of :data:`CONTENT` that hold a slot's document — what the memory bound never
+#: takes a schedule from: the Timeline's list, the schedules it draws from (its parts, LODESTAR
+#: 2.7 item 9: a tuple of them) and Compare's PRIOR and CURRENT.
+SLOTS: tuple[str, ...] = ("onepager", "onepager_parts", "onepager_prior", "onepager_current")
 
 Content = tuple[Any, ...]
 
@@ -92,12 +121,14 @@ class History:
         """Log the change that turned ``before`` into ``st``'s content now, as ``label`` — when
         something changed (or ``always``: a list loaded again is a step even when its rows read
         the same). A new step clears the redo list. Returns whether a step was logged."""
-        if not (always or changed(before, capture(st))):
-            return False
-        self.past.append(Step(label, before))
-        del self.past[:-MAX_STEPS]
-        self.future.clear()
-        return True
+        _settle(st)
+        logged = always or changed(before, capture(st))
+        if logged:
+            self.past.append(Step(label, before))
+            del self.past[:-MAX_STEPS]
+            self.future.clear()
+        self._bound(st)
+        return logged
 
     def undo(self, st: object) -> str | None:
         """Step back once; the label undone, or ``None`` with nothing to undo."""
@@ -106,6 +137,7 @@ class History:
         step = self.past.pop()
         self.future.insert(0, Step(step.label, capture(st)))
         restore(st, step.content)
+        self._bound(st)
         return step.label
 
     def redo(self, st: object) -> str | None:
@@ -115,7 +147,38 @@ class History:
         step = self.future.pop(0)
         self.past.append(Step(step.label, capture(st)))
         restore(st, step.content)
+        self._bound(st)
         return step.label
+
+    def _bound(self, st: object) -> None:
+        """THE memory bound's one place (G36): ``st``'s slots, this log's captures — undo's and
+        redo's, nearest the present first — and its layout cache's keys walked by
+        :func:`~schedule_forensics.web.lodestar_schedule.bound`. A slot whose document took a held
+        schedule is set again; a capture that changed is a new :class:`Step` (they are frozen) in
+        its own place; a cache entry that would keep a schedule past the bound is dropped."""
+        nearest: list[tuple[list[Step], int]] = []
+        for k in range(max(len(self.past), len(self.future))):
+            if k < len(self.past):
+                nearest.append((self.past, len(self.past) - 1 - k))
+            if k < len(self.future):
+                nearest.append((self.future, k))
+        cache = getattr(st, "onepager_cache", None)
+        entries = list(cache.items()) if isinstance(cache, dict) else []
+        slots = tuple(getattr(st, name, ()) for name in SLOTS)
+        held_slots, held_captures, stays = lodestar_schedule.bound(
+            slots,
+            tuple(steps[i].content for steps, i in nearest),
+            tuple(_key(entry) for _page, entry in entries),
+        )
+        for name, was, now in zip(SLOTS, slots, held_slots, strict=True):
+            if now is not was:
+                setattr(st, name, now)
+        for (steps, i), content in zip(nearest, held_captures, strict=True):
+            if content is not steps[i].content:
+                steps[i] = Step(steps[i].label, content)
+        for (page, _entry), keep in zip(entries, stays, strict=True):
+            if not keep and isinstance(cache, dict):
+                del cache[page]
 
     @property
     def undo_label(self) -> str:
@@ -128,3 +191,20 @@ class History:
     def labels(self) -> list[str]:
         """The log, newest first — what the studio's Session log lists."""
         return [s.label for s in reversed(self.past)]
+
+
+def _settle(st: object) -> None:
+    """A Timeline's parts no document is made of any more — its list replaced by a writer that
+    knows nothing of parts (an Excel list, a restore of one schedule, a clear) — are dropped
+    before the step is logged, so no capture keeps them and the memory bound counts no schedule
+    the page no longer draws (LODESTAR 2.7, item 9). The parts of the list in the slot stay."""
+    if getattr(st, "onepager_parts", ()) and not lodestar_schedule.holds_parts(st):
+        st.onepager_parts = ()  # type: ignore[attr-defined]
+
+
+def _key(entry: object) -> tuple[object, ...]:
+    """A layout-cache entry's key — ``(key, slide)`` as ``onepager_common.cached_layout`` stores
+    it — as the tuple of values the bound looks through (``()`` for anything else)."""
+    if isinstance(entry, tuple) and entry and isinstance(entry[0], tuple):
+        return entry[0]
+    return ()

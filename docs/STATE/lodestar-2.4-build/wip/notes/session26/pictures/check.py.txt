@@ -1,0 +1,153 @@
+"""Independent check of onepager_tiers: a second calendar that WALKS day by day; geometry; hand table.
+python check.py [mutant]"""
+import sys,datetime as dt,itertools,random
+from pathlib import Path
+M=Path(__file__).resolve().parents[1]/'mock'; sys.path.insert(0,str(M/'src'))
+import schedule_forensics; assert schedule_forensics.__file__.startswith(str(M))
+from schedule_forensics.reports import onepager_tiers as T
+mut=sys.argv[1] if len(sys.argv)>1 else ''
+D=dt.date; one=dt.timedelta(days=1)
+if mut=='fy-start-year': T.year_of=lambda d,m:d.year
+elif mut=='week-monday':
+    old=T.unit_start; T.unit_start=lambda d,u,m: d-dt.timedelta(days=d.weekday()) if u=='weeks' else old(d,u,m)
+elif mut=='day-mid':
+    old=T._place
+    def f(ax,u,b,w,top,mk):
+        x,r=old(ax,u,b,w,top,mk); return ((b[0]+b[1])/2 if u=='days' and x is not None else x),r
+    T._place=f
+elif mut=='no-room': T.AIR=-3.0
+elif mut=='bare-q': T._named=lambda o,x:True
+elif mut=='line-through': T.boxes_real=T.boxes; T._with_lines.__globals__['boxes']=lambda t:[]
+elif mut=='no-5.5': T.SLOTS[3]=tuple(T.Slot(s.y0,s.y1,s.sizes[:1]) for s in T.SLOTS[3])
+elif mut=='no-hairline': old=T._tier; T._tier=lambda *a:T.replace(old(*a),rule=None)
+elif mut=='hairline-low': old=T._tier; T._tier=lambda *a:(lambda t:t if t.rule is None else T.replace(t,rule=(t.rule[0],t.rule[1],t.y0+3)))(old(*a))
+elif mut=='regular-width': old=T.label_w; T.label_w=lambda t,z:old(t,T.replace(z,bold=False))
+elif mut=='bold-narrow': old=T.label_w; T.label_w=lambda t,z:old(t,z)*(.9 if z.bold else 1)
+elif mut=='not-bold': T.SMALL_TOP=T.replace(T.SMALL_TOP,bold=False); T.SLOTS[3]=(T.Slot(48.,56.,(T.SMALL_TOP,)),)+T.SLOTS[3][1:]
+elif mut=='limit-long': old=T._span_words; T._span_words=lambda d:old(d*1.1)
+elif mut: sys.exit('unknown mutant')
+bad=[]
+def say(name,*a):
+    bad.append(name); 
+    if len(bad)<=5: print('RED',name,*a)
+MON='January February March April May June July August September October November December'.split()
+# the second calendar: what each DAY belongs to, counted up from a known start, never by division
+def walk(t0,t1,fm):
+    d=D(t0.year-2,fm,1); fy=d.year+(1 if fm>1 else 0); mcount=0; wk=None; out={}
+    q=h=1; days=0
+    while d<t1:
+        if d.day==1 and days:
+            mcount+=1
+            if mcount==12: mcount=0; fy+=1
+        if d.strftime('%a')=='Sun' or wk is None: wk=d
+        q=[1,1,1,2,2,2,3,3,3,4,4,4][mcount]; h=[1]*6+[2]*6
+        out[d]={'years':fy,'halves':(fy,h[mcount]),'quarters':(fy,q),'months':(d.year,d.month),'weeks':wk,'days':d}
+        d+=one; days+=1
+    return out
+def said(unit,label,key,first,fm,named,months):
+    """is LABEL a true name of KEY"""
+    fy=lambda y:[f'FY{y}',f'FY{y%100:02d}'] if fm>1 else [str(y)]+([f"'{y%100:02d}"] if 2000<=y<=2068 else [])
+    if unit=='years': return label in fy(key)
+    if unit in('halves','quarters'):
+        y,n=key; nm=[f'H{n}',['1st Half','2nd Half'][n-1]] if unit=='halves' else [f'Q{n}',f'Qtr {n}']
+        return label in [f'{a} {b}' for a in nm for b in fy(y)] or (label in nm and named)
+    if unit=='months':
+        y,m=key; w=MON[m-1]; return label in [w,w[:3],w[0]]+[f'{a} {b}' for a in(w,w[:3]) for b in(str(y),f"'{y%100:02d}")]
+    d=first; ys=[str(d.year),f'{d.year%100:02d}']
+    if unit=='weeks':
+        return d.strftime('%a')=='Sun' and label in [f'{MON[d.month-1][:3]} {d.day}',f'{d.month}/{d.day}']+[f"{MON[d.month-1][:3]} {d.day}, {p}" for p in(ys[0],"'"+ys[1])]+[f'{d.month}/{d.day}/{p}' for p in ys]
+    b=[f'{d.month}/{d.day}']+[f'{d.month}/{d.day}/{p}' for p in ys]+([str(d.day)] if months else [])
+    return label in b+[f"{d.strftime('%a')} {x}" for x in b]
+# R-A195-11/12: the widths again, from other sources: Liberation Sans (Helvetica's widths) and 0.6 em for the page's face
+from PIL import ImageFont
+LIB={b:ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-%s.ttf'%('Bold' if b else 'Regular'),1000) for b in(0,1)}
+def wide(t,pt,xpt,track,bold): return max(len(t)*(.6*pt+track),LIB[bool(bold)].getlength(t,features=['-kern'])/1000*xpt)
+SIZE={1:[[(7,8,.8,1)]],2:[[(7,8,.8,1)],[(6.5,6.5,0,0),(5.5,5.5,0,0)]],3:[[(6,6,0,1)],[(6,6,0,0),(5.5,5.5,0,0)],[(6,6,0,0),(5.5,5.5,0,0)]]}
+FO={u:[f for f,_ in T.FORMS[u]] for u in T.UNITS}
+def newrules(ax,rows,ch):
+    for i,r in enumerate(rows):
+        if r.bold!=(i==0): say('bold-top',r.unit,r.bold)
+        if (r.rule is None)!=(i==0): say('hairline',r.unit,r.rule)
+        elif i and r.rule!=(ax.x0,ax.x1,rows[i-1].y1): say('hairline-place',r.unit,r.rule)
+        z=(r.pt,r.export_pt,r.track,r.bold); opts=SIZE[len(rows)][i]
+        if z not in opts: say('size',r.unit,z); continue
+        for b in r.bands:
+            if b.label_x is not None and b.label_w<wide(b.label,*z)-.02: say('bold-width' if i==0 else 'width',b.label,b.label_w,wide(b.label,*z))
+        # every larger size and longer form skipped must really not fit one whole band
+        if i==0 or (ch.rows and r.form not in FO[r.unit]): continue
+        want=dict(ch.rows)[r.unit]
+        for f in FO[r.unit][FO[r.unit].index(want):FO[r.unit].index(r.form)+1]:
+            for o in opts:
+                if f==r.form and o==z: break
+                w=[x for x in T.ladder(r.unit,f,ch.first_month,top=False,months=any(q.unit=='months' for q in rows),short_years=True) if x[0]==f][0][1]
+                whole=[(ax.x(b)-ax.x(a),w(a)) for a,b in T.unit_bands(ax.t0,ax.t1,r.unit,ch.first_month) if a>=ax.t0 and b<=ax.t1 and not(r.unit=='days' and a==ax.t0)]
+                if all(bw>=wide(t,*o)+2.02 for bw,t in whole): say('skipped-size',r.unit,f,o,'drawn',r.form,z)
+rnd=random.Random(7); n=0; drawn=0
+combos=[c for k in(1,2,3) for c in itertools.combinations(T.UNITS,k)]
+for case in range(1500):
+    t0=D(2019,1,1)+dt.timedelta(days=rnd.randrange(4000)); L=rnd.choice([5,12,31,75,89,120,200,365,800,1500,3168,4000,4350]); t1=t0+dt.timedelta(days=max(1,int(L*rnd.uniform(.8,1.1))))
+    if rnd.random()<.5: t0=t0.replace(day=1)
+    fm=rnd.choice([1,10,2,7,11,12]); x0,x1=rnd.choice([(112,944),(214,944),(112,821),(214,821)])
+    today=rnd.choice([None,t0+dt.timedelta(days=rnd.randrange((t1-t0).days))])
+    ax=T.Axis(t0,t1,x0,x1,None if today is None else x0+(today-t0).days/(t1-t0).days*(x1-x0))
+    us=rnd.choice(combos); ch=T.Timescale(tuple((u,rnd.choice(T.FORMS[u])[0]) for u in rnd.sample(us,len(us))),fm)
+    pages,notes=T.chosen_tiers([ax],ch,[480.0]); rows=pages[0]; n+=1
+    if not rows:
+        if not notes: say('silent-empty',ch,t0,t1)
+        continue
+    drawn+=1; cal=walk(t0,t1,fm)
+    if [r.unit for r in rows]!=[u for u in T.UNITS if u in [r.unit for r in rows]]: say('order')
+    top=rows[0]; newrules(ax,rows,ch)
+    for r in rows:
+        runs=[(k,list(g)) for k,g in itertools.groupby([d for d in cal if d>=t0],key=lambda d:cal[d][r.unit])]
+        if len(runs)!=len(r.bands): say('bands',r.unit,fm,t0,t1,len(runs),len(r.bands)); continue
+        prev=None
+        if not any(b.label for b in r.bands): say('wordless',r.unit)
+        for (k,ds),b in zip(runs,r.bands):
+            X=lambda d:x0+(d-t0).days/(t1-t0).days*(x1-x0)
+            if abs(b.x0-X(ds[0]))>1e-6 or abs(b.x1-X(ds[-1]+one))>1e-6: say('edge',r.unit,ds[0],b)
+            if b.label_x is None: continue
+            left=b.label_x-(b.label_w/2 if r.anchor=='middle' else 0); right=left+b.label_w
+            named=any(o.x0-1e-6<=(b.x0+b.x1)/2<=o.x1 and o.label for o in top.bands) and r is not top
+            if not said(r.unit,b.label,k,ds[0],fm,named,any(o.unit=='months' for o in rows)): say('label',r.unit,b.label,k,ds[0],'fm',fm)
+            if r is top and not any(c in b.label for c in("FY","'","/")) and not any(str(y) in b.label for y in range(2017,2045)): say('top-year',b.label)
+            if r.unit=='days' and abs(b.label_x-b.x0)>1e-6: say('day-on-line',b)
+            if r.unit!='days' and (left<b.x0+.99 or right>b.x1-.99): say('outside',r.unit,b)
+            if prev is not None and left<prev+.5: say('overlap',r.unit,b,prev)
+            if left<x0-4: say('left-of-chart',b)
+            if r is top and ax.today_x is not None and left<ax.today_x+4.99 and right>ax.today_x-4.99: say('marker',b,ax.today_x)
+            for o in rows:
+                for lx,a,z in o.lines:
+                    if left<lx<right and a<r.y1-1e-6 and z>r.y0+1e-6: say('struck',r.unit,b.label,o.unit,lx)
+            prev=right
+# what the sentence promises: the stated length fits, in the stated form, wherever the slide starts; for days one day more does not
+for W in(832,730,709,607):
+    for u,k,place in(('days',3,2),('weeks',3,1),('months',3,2),('quarters',2,1)):
+        rows={'days':('months','weeks','days'),'weeks':('months','weeks','days'),'months':('years','quarters','months'),'quarters':('years','quarters')}[u]
+        for f in FO[u]:
+            sp,ex=T.longest_span(u,f,10,W,k,place,'months' in rows); q,wd=sp.split(); L=int(int(q)*{'days':1,'months':30.44,'years':365.25}[wd])
+            got=set()
+            for off in range(0,400,37):
+                for extra in(0,1):
+                    a=D(2025,1,1)+dt.timedelta(days=off); ax=T.Axis(a,a+dt.timedelta(days=L+extra),112,112+W); ch=T.Timescale(tuple((x,f if x==u else FO[x][-1]) for x in rows),10)
+                    p,_=T._settle([ax],T.checked(ch)); fm=[t.form for t in p[0] if t.unit==u]
+                    if extra==0 and fm!=[f]: say('limit-too-long',W,u,f,sp,a,fm)
+                    if extra and u=='days' and f=='day-number' and fm==[f]: got.add('more')
+            if got: say('limit-too-short',W,u,f,sp)
+            if u=='days' and not mut: print(' limit',W,u,ex,sp)
+# hand table
+def names(t0,t1,rows,fm,x0=112,x1=944):
+    p,_=T.chosen_tiers([T.Axis(t0,t1,x0,x1)],T.Timescale(rows,fm),[480.0]); return [[b.label for b in r.bands] for r in p[0]]
+Y,Q,Mo=('years','year4'),('quarters','quarter-short'),('months','month-short')
+H=[(names(D(2026,10,1),D(2027,10,1),(Mo,Q,Y),10),[['FY2027'],['Q1','Q2','Q3','Q4'],'Oct Nov Dec Jan Feb Mar Apr May Jun Jul Aug Sep'.split()]),
+ (names(D(2027,2,1),D(2028,3,1),(Y,Q),2),[['FY2028','FY2029'],['Q1','Q2','Q3','Q4','Q1']]),
+ (names(D(2027,7,1),D(2028,7,1),(('halves','half-long'),),7),[['1st Half FY2028','2nd Half FY2028']]),
+ (names(D(2027,1,4),D(2027,1,9),(('days','day-name'),),1),[['','Tue 1/5/27','Wed 1/6/27','Thu 1/7/27','Fri 1/8/27']]),
+ (names(D(2027,1,1),D(2027,1,15),(('months','month-long'),('weeks','week-long'),('days','day-number')),1),[['January 2027'],['','Jan 3','Jan 10'],[str(i) for i in range(1,15)]]),
+ (names(D(2025,1,15),D(2025,4,16),(('months','month-long'),('weeks','week-long'),('days','day-number')),1)[-1],[str((D(2025,1,15)+dt.timedelta(days=i)).day) for i in range(91)])]
+for i,(got,want) in enumerate(H):
+    if got!=want: say('hand-table',i,got,want)
+for r in(((Y,Y)),(),(('months','x'),)):
+    try: T.checked(T.Timescale(tuple(r),1)); say('accepted',r)
+    except ValueError: pass
+print(mut or 'real','cases',n,'drawn',drawn,'REDS',len(bad),sorted(set(bad)))

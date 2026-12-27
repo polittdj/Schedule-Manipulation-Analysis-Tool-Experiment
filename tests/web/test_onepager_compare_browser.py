@@ -158,8 +158,11 @@ def test_the_two_slots_upload_and_the_delta_encoding_is_painted(
     # on the labels. The variance is off the labels; the page paints it in the CHANGE SUMMARY
     # boxes, one line per changed row — read there, and COUNTED (three figures, no fewer).
     assert got["deltas"] == []
+    # LODESTAR 2.6 (the operator's request of 2026-12-18): a row's START move is written before
+    # its finish ("TRR: start +N cal d, finish +19 cal d"; was "TRR: finish +19 cal d, start …")
     figures = re.findall(
-        r"(Boots 1|TRR|CDR): (?:moved|finish) ([+\u2212]\d+ cal d)", " | ".join(got["sums"])
+        r"(Boots 1|TRR|CDR): (?:start [+\u2212]\d+ cal d, )?(?:moved|finish) ([+\u2212]\d+ cal d)",
+        " | ".join(got["sums"]),
     )
     assert sorted(figures) == [
         ("Boots 1", "+30 cal d"),

@@ -1,0 +1,42 @@
+"""lead's own order check on the BUILT tree: from the raw XML only (no layout order trusted)"""
+import sys,gzip,re,datetime as dt
+R="/home/user/Schedule-Manipulation-Analysis-Tool-Experiment"; sys.path[:0]=[R+"/src"]
+import xml.etree.ElementTree as ET
+from dataclasses import replace
+from schedule_forensics.reports import schedule_read as sr, onepager as op, onepager_compare as oc
+from schedule_forensics.web import lodestar_schedule as ls
+print(op.__file__[:60]); NS="{http://schemas.microsoft.com/project}"
+def raw(f):
+    b=gzip.decompress(open(f"{R}/tests/fixtures/golden/{f}.mspdi.xml.gz","rb").read()); out={}
+    for t in ET.fromstring(b).iter(NS+"Task"):
+        g=lambda n: t.findtext(NS+n)
+        if g("Start"): out[g("UID")]=dict(s=g("Start")[:10],f=g("Finish")[:10],num=g("OutlineNumber") or "",sum=g("Summary")=="1",ms=g("Milestone")=="1")
+    return b,out
+def check(name,deck,src):
+    bad=[];n=0
+    for p in deck.pages:
+        rows={}
+        for i in p.items: rows.setdefault((i.lane,i.row),[]).append(i)
+        assert max(map(len,rows.values()))<=deck.per_row
+        lanes=sorted({k[0] for k in rows})
+        for ln in lanes:
+            rs=[sorted(v,key=lambda i:i.x0) for k,v in sorted(rows.items()) if k[0]==ln]
+            inl=[i for r in rs for i in r]; u={i.uid for i in inl}
+            for col in(0,1):
+                seq=[r[col] for r in rs if len(r)>col]; seq=[i for i in seq if not(src[i.uid]["sum"] and any(src[x]["num"].startswith(src[i.uid]["num"]+".") for x in u))]
+                keys=[(src[i.uid]["f"],src[i.uid]["f"] if src[i.uid]["ms"] else src[i.uid]["s"]) for i in seq]; n+=len(keys)
+                bad+=[(name,ln,col,a,b) for a,b in zip(keys,keys[1:]) if a>b]
+            at={i.uid:i.row for i in inl}
+            bad+=[(name,"own task above",a,b) for a in u if src[a]["sum"] for b in u if src[b]["num"].startswith(src[a]["num"]+".") and at[b]<=at[a]]
+    print(f"{name:26} slides {len(deck.pages)} per_row {deck.per_row} type {deck.size[1]:.2f} dividers {[len(p.dividers) for p in deck.pages]} items checked {n} bad {len(bad)} {bad[:2]}")
+D=dt.date(2025,2,7)
+def doc(b,l,i): s=sr.read_mspdi(b,"x"); k={}; [k.setdefault(f.alias or "",f.key) for f in s.fields]; return ls.adopt(ls.document(s,sr.FieldMapping(lane=k.get(l,l),include=next((k[a] for a in k if i in a),i),extras=()),source="F",digest="d"),None)
+OP={"6997","6533","6532","6534","6535","6530","6531","5542","5541","5540","5543","6998","5571","5738","5739","6446","6528","5570"}
+b,src=raw("ssi_uid152/Large_Test_File"); f=re.sub(rb"<Task>.*?</Task>",lambda m: m.group(0) if re.search(rb"<UID>(\d+)</UID>",m.group(0)).group(1).decode() in OP else m.group(0),b,flags=re.S)
+d=doc(b,"std:WBS","std:Active"); its=[replace(i,lane="TEST") for i in d.items]; keep=[]
+fld=[i for i in its if i.uid in OP]; par={i.uid:i for i in fld}
+def near(u):
+    n=src[u]["num"]; c=[x for x in OP if src[x]["sum"] and n.startswith(src[x]["num"]+".")]; return max(c,key=lambda x:len(src[x]["num"]),default="")
+fld=tuple(replace(i,parent=near(i.uid)) for i in fld); check("operator's 18",op.build_deck(fld,D,"x",derived=d.derived),src)
+b,src=raw("fuse_ltf/Large_Test_File")
+for w in("Plng Pkg","90Day","Honeycutt","Handoff"): d=doc(b,"Event",w); check(f"{w} {len(d.items)}",op.build_deck(d.items,D,"x",derived=d.derived),src)

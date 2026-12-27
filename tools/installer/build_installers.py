@@ -120,8 +120,14 @@ def mpxj_ref() -> str:
         ) from exc
     if not re.fullmatch(r"[0-9a-f]{40}", out):
         raise SystemExit(f"git returned {out!r}, not a commit SHA — refusing to pin a mutable ref")
+    # the COMMON dir: in a git worktree --git-dir is .git/worktrees/<name>, which never holds
+    # the clone's `shallow` file, so the graft check passed blind there (2026-12-17)
     git_dir = subprocess.run(
-        ["git", "rev-parse", "--git-dir"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "rev-parse", "--git-common-dir"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     shallow = Path(ROOT, git_dir, "shallow")
     if shallow.exists() and out in shallow.read_text(encoding="utf-8").split():

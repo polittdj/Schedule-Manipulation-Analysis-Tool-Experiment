@@ -1,0 +1,167 @@
+"""Packager, lead A196: test 2 of 2.10.0, the one look of the % complete, through the test pyz's own server (which runs on Python 3.10; this reader needs Playwright, poppler and LibreOffice).
+usage: smoke11.py <port> <repository> <folder the zip was unpacked in> <the version line expected> <folder for pictures>
+Put session26/test-build/smoke10.py.txt beside it as smoke10.py. Give each run a freshly started server. It borrows smoke10.py's door helpers (req, up, st, marked, mspdi) and nothing it judges by. The truths: percent, Stop, summary and finished from the file's own XML; the ten bar colours, the finished
+colour and the tag typed here from the rulings (R-A196-1 and 3). What is READ is what was painted: pixels of the page (Chromium, Bright), of the PDF and of the PowerPoint through LibreOffice, and the PowerPoint's XML."""
+import subprocess,sys,re,json,os
+from pathlib import Path
+exec((Path(__file__).parent/"smoke10.py").read_text().split("# 1. the version line")[0])
+O=Path(sys.argv[5]); O.mkdir(parents=True,exist_ok=True)
+from playwright.sync_api import sync_playwright
+from PIL import Image
+NAMES="Blue Orange Green Purple Gold Teal Rose Olive Steel Brown".split(); HUE=dict(zip(NAMES,"2E5C9A C55A11 3A7D44 7B3F9E B8860B 1F8A8A A0334F 556B2F 4A6FA5 8C6D46".split()))
+DONE,TAG="1A1A1A","FFFFFF"; rgb=lambda h:tuple(int(h[i:i+2],16) for i in(0,2,4)); near=lambda p,h,t=7:all(abs(a-b)<=t for a,b in zip(p,rgb(h)))
+def truth(xml):
+    import xml.etree.ElementTree as ET; ns="{http://schemas.microsoft.com/project}"; g={}
+    for t in ET.fromstring(xml).iter(ns+"Task"):
+        x=lambda n:t.findtext(ns+n) or ""
+        if x("Start"): g[x("UID")]=dict(name=x("Name"),pct=int(x("PercentComplete") or 0),sum=x("Summary")=="1",ms=x("Milestone")=="1",stop=x("Stop")[:10],s=x("Start")[:10],f=x("Finish")[:10])
+    return g
+number=lambda t:f'{t["pct"]}%' if 0<t["pct"]<100 and not t["ms"] else ""
+import datetime as dt; iso=dt.date.fromisoformat
+class Paint:
+    """one painted slide as pixels; k pixels to a point, the slide's own corner at (ox, oy); where each number's text stands, in points"""
+    def __init__(v,im,k,ox,oy,words): v.im,v.k,v.ox,v.oy,v.words=im.convert("RGB"),k,ox,oy,words
+    def line(v,x0,x1,y): return [v.im.getpixel((round(v.ox+v.k*x0)+i,round(v.oy+v.k*y))) for i in range(round(v.k*(x1-x0)))]
+def look(paints,s,src,lanes,want_colours=()):
+    """[(what is wrong)], {bar colour: finished parts seen}, numbers seen. paints: one a slide of page state s; lanes {swimlane: colour name}"""
+    bad=[]; seen={}; tags=0
+    for P,p in zip(paints,s["pages"]):
+        hue=lambda i:lanes.get(p["lanes"][i["lane"]]["name"],NAMES[p["lanes"][i["lane"]]["color"]]); used=[]
+        for i in p["items"]:
+            t=src[i["uid"]]
+            if t["ms"]: continue
+            h=hue(i); who=f'UID {i["uid"]} in {h}'; got=[]
+            # on a bar under 8 pt the letters reach that line: their places are left out
+            txt=[] if p["bar_h"]>8 else [(u-1,u+w+1) if i[k+"_anchor"]=="start" else (u-w-1,u+1) for k,q in(("label","inside"),("start","start_inside"),("finish","finish_inside")) if i[q] for u,w in [(i[k+"_x"],i[k+"_w"]+(6 if k=="label" else 0))]]
+            if i["x1"]-i["x0"]<4.5 and abs((i["x0"]+i["x1"])/2-(p["today_x"] or -99))<4: continue  # a bar of a day or two under the red line of the data date cannot be seen: not judged
+            # a line above the letters, along every piece of the bar
+            for a,b in i.get("pieces") or [[i["x0"],i["x1"]]]: got+=[q for n,q in enumerate(P.line(a+.8,b-.8,i["y"]-p["bar_h"]/2+min(1.3,p["bar_h"]*.13))) if abs(a+.8+n/P.k-(p["today_x"] or -99))>2.2 and not any(u<a+.8+n/P.k<w for u,w in txt)]
+            n=dict(done=sum(near(q,DONE) for q in got),bar=sum(near(q,HUE[h]) for q in got),mark=sum(near(q,TAG) for q in got)); run=[q for a,q in zip(got,got[1:]) if a==q and not near(q,DONE) and not near(q,HUE[h]) and not near(q,TAG)]
+            part=bool(t["stop"]) and not t["sum"] and t["pct"]>0 and t["s"]<=t["stop"]; whole=t["pct"]==100 and not t["sum"]
+            if len(run)>2: bad.append(f'{who}: another colour, {"%02X%02X%02X"%max(set(run),key=run.count)}')
+            if (part or whole)!=(n["done"]>0): bad.append(f'{who}: {n["done"]} px of the finished colour')
+            if whole and n["bar"]: bad.append(f"{who}: finished, and not wholly in the finished colour")
+            if not whole and not n["bar"] and (i["x1"]-i["x0"])*(1 if t["sum"] or not t["stop"] else (iso(t["f"])-iso(t["stop"])).days/max(1,(iso(t["f"])-iso(t["s"])).days))>5: bad.append(f"{who}: nothing of the bar's own colour")
+            if part and n["done"]: seen[h]=seen.get(h,0)+1
+            w=number(t)
+            if w:
+                # the number: the painted text "nn%" nearest to this bar's row, not taken yet
+                c=[q for q in P.words if q[0]==w and q not in used and abs((q[2]+q[4])/2-i["y"])<p["row_h"]*.6 and (q[1]>=i["x0"]-1 or i["label_anchor"]=="end")]
+                if not c: bad.append(f"{who}: no number {w}"); continue
+                q=min(c,key=lambda q:abs((q[2]+q[4])/2-i["y"])+abs(q[1]-i["label_x"])/500); used.append(q); tags+=1; hgt=q[4]-q[2]
+                box=[z for f in(.3,.4,.5,.6,.7) for z in P.line(q[1]+.2,q[3]-.2,q[2]+hgt*f)]; grey=sum(max(z)-min(z)<=14 for z in box)/len(box); light=sum(min(z)>=245 for z in box)/len(box); dark=sum(near(z,DONE,24) for z in box)/len(box)
+                if grey<.96 or light<.25 or dark<.1: bad.append(f"{who}: the number {w} is not dark on white (one grey scale {grey:.2f}, white {light:.2f}, dark {dark:.2f})")
+    return bad+[f"no finished part on {c}" for c in want_colours if not seen.get(c)],seen,tags
+def xml_look(xs,src,uids):
+    """the PowerPoint's own words: [(what is wrong)], colours seen, numbers seen"""
+    bad=[]; seen={}; tags=0; by={src[u]["name"]:src[u] for u in uids}; hue={}
+    for x in xs:
+        for t in re.findall(r"<p:sp>.*?</p:sp>",x,re.S):
+            n=re.search(r'name="([^"]*)"',t)[1]; kind,_,name=n.partition(": "); fill=re.search(r'</a:(?:custGeom|prstGeom)><a:solidFill><a:srgbClr val="(\w+)"',t); fill=fill and fill[1]
+            if kind=="Activity": hue[name]=fill
+            if kind=="Done part":
+                seen[hue[name]]=seen.get(hue[name],0)+1
+                if fill!=DONE: bad.append(f"a finished part on {hue[name]} is {fill}")
+            if kind=="Done mark" and fill!=TAG: bad.append(f"an end mark is {fill}")
+            if kind=="Label" and name in by:
+                runs=re.findall(r"<a:r>(<a:rPr.*?</a:rPr>)<a:t>([^<]*)</a:t>",t,re.S); lit=[(r,w) for r,w in runs if "<a:highlight>" in r]; w=number(by[name]); big=max(int(re.search(r'sz="(\d+)"',r)[1]) for r,_ in runs)
+                if [q for _,q in lit]!=([w] if w else []): bad.append(f"the tag of a bar on {hue.get(name)} is {[q for _,q in lit]}, not {w!r}"); continue
+                for r,_ in lit:
+                    tags+=1; sz=int(re.search(r'sz="(\d+)"',r)[1])
+                    if re.findall(r'srgbClr val="(\w+)"',r)!=[DONE,TAG] or 'b="1"' not in r or abs(sz-max(.85*big,min(big,500)))>2: bad.append(f"a tag is {re.findall('srgbClr val=.(....|......).',r)} at {sz} of {big}")
+    return bad,seen,tags
+def words(pdf,n):
+    o=subprocess.run(["pdftotext","-bbox",str(pdf),"-"],capture_output=True).stdout.decode()
+    return [[(m[5],*(float(m[i]) for i in range(1,5))) for m in re.finditer(r'<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]*)</word>',q)] for q in o.split("<page ")[1:]]
+def of_pdf(b,name):
+    f=O/(name+".pdf"); f.write_bytes(b); [q.unlink() for q in O.glob(name+"-*.png")]; subprocess.run(["pdftoppm","-r","288","-png",str(f),str(O/name)],check=True)
+    ims=[Image.open(q) for q in sorted(O.glob(name+"-*.png"))]; w=words(f,len(ims)); return [Paint(i,i.width/960,0,0,[(re.sub(r"^.*?(\d+%)$",r"\1",a[0]) if re.search(r"\d+%$",a[0]) else a[0],a[1] if re.fullmatch(r"\d+%",a[0]) else a[3]-(a[4]-a[2])*1.5*len(re.search(r"\d*%?$",a[0])[0])/3,*a[2:]) for a in ws]) for i,ws in zip(ims,w)]
+def of_pptx(b,name):
+    f=O/(name+".pptx"); f.write_bytes(b); subprocess.run(["soffice","--headless","--convert-to","pdf","--outdir",str(O/"lo"),str(f)],check=True,capture_output=True); return of_pdf((O/"lo"/(name+".pdf")).read_bytes(),name+"-lo")
+pw=sync_playwright().start(); br=pw.chromium.launch(executable_path="/opt/pw-browsers/chromium"); cx=br.new_context(viewport=dict(width=1700,height=1150),device_scale_factor=3,reduced_motion="reduce",color_scheme="light"); pg=cx.new_page()
+WORDS=r"""()=>{const s=document.querySelector('svg.lss'),b=s.getBoundingClientRect(),o=[];const w=document.createTreeWalker(s,NodeFilter.SHOW_TEXT);const seen=new Set();
+ const all=[...s.querySelectorAll('text')].filter(t=>!t.classList.contains('lss-over'));
+ for(const t of all){const m=t.textContent.match(/(\d+%)/g)||[];let from=0;const full=t.textContent;for(const q of m){const at=full.indexOf(q,from);from=at+q.length;let k=0,a=null,z=null;const tw=document.createTreeWalker(t,NodeFilter.SHOW_TEXT);let n;
+  while(n=tw.nextNode()){const e=k+n.data.length;if(a===null&&at<e)a=[n,at-k];if(at+q.length<=e){z=[n,at+q.length-k];break}k=e}
+  const r=document.createRange();r.setStart(...a);r.setEnd(...z);const c=r.getBoundingClientRect();o.push([q,c.left-b.left,c.top-b.top,c.right-b.left,c.bottom-b.top])}}
+ return {w:b.width,h:b.height,words:o}}"""
+def of_page(page,name,slides_=1):
+    """the slide as Chromium paints it in the Bright view; the pager's own buttons for the other slides are not needed here"""
+    pg.goto(B+"/"+page,wait_until="load"); pg.wait_for_selector("svg.lss"); pg.evaluate("()=>document.fonts.ready"); pg.wait_for_timeout(500)
+    e=pg.locator("svg.lss").first; e.screenshot(path=str(O/(name+".png"))); g=pg.evaluate(WORDS); im=Image.open(O/(name+".png")); k=g["w"]/960
+    bb=e.bounding_box(); return [Paint(im,3*k,3*(bb["x"]-int(bb["x"])),3*(bb["y"]-int(bb["y"])),[(q[0],*(v/k for v in q[1:])) for q in g["words"]])]
+theme=lambda:pg.evaluate("()=>document.documentElement.dataset.theme||''")
+tell=lambda bad:not bad or print("   ",*bad[:4],sep="\n    ")
+# 1. the version line, and the real .mpp through the zip's own converter
+ck("the page names the test build",lambda:V in text("/onepager"))
+X=mspdi("Large_Test_File"); src=truth(X); MPP=(D/"Large_Test_File.mpp").read_bytes()
+post("/onepager-compare/clear",slot="all"); post("/onepager/clear"); post("/onepager/percent",percent="on"); up("/onepager/upload","Large_Test_File.mpp",MPP); post("/onepager/mapping",lane="ext:188744015",include="ext:188743759"); s=st(); U_=[i["uid"] for i in items(s)]
+SEEN={}
+def all_ways(tag,page,s,src,lanes,must,uids,floor):
+    """the same four readings of one slide (or deck): every line names how many finished parts and numbers it saw, in which colours"""
+    exp={f:get(f"/export/{f}/{page}") for f in("pptx","pdf")}; r={}
+    def one(how,f):
+        def g():
+            b,seen,n=f(); r[how]=(seen,n); one.said=f"{sum(seen.values())} finished parts on {len(seen)} colours, {n} numbers"; return tell(b) and n>=floor and sum(seen.values())>0
+        one.said=""; ok=[]; 
+        try: ok.append(g())
+        except Exception as e: ok.append(False); one.said=f"{type(e).__name__}: {e}"
+        if ok[0]: SEEN.setdefault(how,set()).update(r[how][0])
+        ck(f"{tag}: {how}: one finished colour and one white tag in every swimlane ({one.said})",lambda:ok[0])
+    if len(s["pages"])==1: one("the page in Bright",lambda:look(of_page(page,re.sub(r"\W+","-",tag)+"-page"),s,src,lanes,must))
+    one("the PowerPoint's own XML",lambda:xml_look(slides(exp["pptx"]),src,uids))
+    one("the PowerPoint through LibreOffice",lambda:look(of_pptx(exp["pptx"],re.sub(r"\W+","-",tag)),s,src,lanes,must))
+    one("the PDF",lambda:look(of_pdf(exp["pdf"],re.sub(r"\W+","-",tag)+"-pdf"),s,src,lanes,must)); return exp
+all_ways(f"the real .mpp, {len(U_)} tasks on {len(s['pages'])} slide(s)","onepager",s,src,{},(),U_,5)
+post("/onepager/mapping",lane="ext:188744007",include="ext:188743760"); s=st(); U_=[i["uid"] for i in items(s)]; all_ways(f"the real .mpp, {len(U_)} tasks of its hand-off list on {len(s['pages'])} slides","onepager",s,src,{},(),U_,9)
+post("/onepager/mapping",lane="std:Outline Level",include="std:Active"); s=st(); b,seen,n=xml_look(slides(get("/export/pptx/onepager")),src,[i["uid"] for i in items(s)]); ck(f"the whole .mpp, {len(items(s))} tasks on {len(s['pages'])} slides: the PowerPoint's own XML ({sum(seen.values())} finished parts on {len(seen)} colours, {n} numbers)",lambda:tell(b) and n>200)
+SEEN.clear()
+# 2. his 18 tasks (Text4, Flag13) in eight swimlanes, twice, so that each of the ten colours carries a bar in progress; the second time on White and Grey too
+LANE=dict(zip("5541 5540 5542 5543 6997 6998 6531".split(),"Structures Avionics Propulsion Thermal Software Power Integration".split()))
+def spread(x):
+    def f(k):
+        t=k[0]; i=re.search(r"<UID>(\d+)</UID>",t)[1]; return t.replace("<Value>TEST</Value>",f"<Value>{LANE.get(i,'Reviews')}</Value>")
+    return re.sub(r"<Task>.*?</Task>",f,marked(x).decode(),flags=re.S).encode()
+def load():
+    post("/onepager/clear"); assert up("/onepager/upload","Large Test File.xml",spread(X))==303; post("/onepager/mapping",lane="ext:188743740",include="ext:188743974")
+def paint(page,names,colours,grounds=()):
+    post(f"/{page}/colours",action="apply",**{f"lane{n}":l for n,l in enumerate(names,1)},**{f"colour{n}":c for n,c in enumerate(colours,1)})
+    if grounds: post(f"/{page}/grounds",action="apply",**{f"lane{n}":l for n,l in enumerate(names,1)},**{f"ground{n}":c for n,c in enumerate(grounds,1)})
+load(); s=st(); L=[l["name"] for l in s["pages"][0]["lanes"]]; grounds_off=lambda:(paint("onepager",L,[""]*8,[""]*8)); grounds_off(); s=st(); L=[l["name"] for l in s["pages"][0]["lanes"]]; first=dict(zip(L,NAMES)); prog=[l for l in L if l!="Reviews"]
+all_ways("his 18 tasks, first colours","onepager",s,src,first,[first[l] for l in prog],OPS,9)
+second=dict(zip(L,["Steel","Blue","Orange","Brown","Gold","Teal","Steel","Brown"])); paint("onepager",L,[second[l] for l in L],["White","Grey"]*4); s=st()
+ex=all_ways("his 18 tasks, the other colours on White and Grey","onepager",s,src,second,["Orange","Steel","Brown","Gold","Teal"],OPS,9)
+ck("with the two together each of the four readings found the one look on all ten colours",lambda:print("   ",{k:len(v) for k,v in SEEN.items()}) or len(SEEN)==4 and all({v.get(c,c) for c in q}==set(NAMES) for v in [{h:n for n,h in HUE.items()}] for q in SEEN.values()))
+assert theme()=="bright",theme()  # the reader's own condition, not a line
+# a name that crosses the end of the finished part, in Orange, whose own ink is black: white letters over the part, black ones beyond it
+def crossing(P,p,u):
+    i=next(i for i in p["items"] if i["uid"]==u); q=[w for w in P.words if w[0]==number(src[u]) and abs((w[2]+w[4])/2-i["y"])<p["row_h"]/2][0]; e=i["progress_x"]; r=[]
+    for a,b,g,ink in((i["label_x"],e-2.2,DONE,TAG),(e+2.6,q[1]-1.5,HUE[second[p["lanes"][i["lane"]]["name"]]],"000000")):
+        z=[c for f in range(-3,4) for c in P.line(a,b,i["y"]+f)]; r+=[b-a>20,sum(near(c,ink,12) for c in z)/len(z)>.12,sum(near(c,g,12) for c in z)/len(z)>.35]
+    return all(r) or print("   ",u,r)
+for how,P in(("the page",lambda:of_page("onepager","cross")[0]),("the PowerPoint through LibreOffice",lambda:of_pptx(ex["pptx"],"cross")[0]),("the PDF",lambda:of_pdf(ex["pdf"],"cross-pdf")[0])):
+    ck(f"{how}: a name that crosses the end of the finished part in Orange is white on the black and black on the orange",lambda:crossing(P(),s["pages"][0],"6531"))
+# 3. Hide, then Show
+def shot(n): of_page("onepager",n); return (O/(n+".png")).read_bytes()
+before=shot("before"); post("/onepager/percent",percent="off")
+def hidden():
+    h=shot("hidden"); P=of_page("onepager","hidden")[0]; s=st(); b=[]
+    for i in items(s):
+        if any(near(q,DONE) for a,z in i.get("pieces") or [[i["x0"],i["x1"]]] for q in P.line(a+.8,z-.8,i["y"]-s["pages"][0]["bar_h"]/2+1.3)): b.append(f'UID {i["uid"]}: still a finished part')
+    x="".join(slides(get("/export/pptx/onepager"))); return tell(b) and not P.words and "Done part: " not in x and "<a:highlight>" not in x and h!=before
+off=False
+try: off=hidden()
+except Exception as e: print("   ",e)
+post("/onepager/percent",percent="on"); s2=st()
+ck("Hide takes every finished part and every number away, and Show brings the same one look back, pixel for pixel",lambda:off and shot("shown")==before and not look(of_page("onepager","shown"),s2,src,second,["Orange","Steel","Brown","Gold","Teal"])[0])
+# 4. Clear, then Restore the PowerPoint
+for f in("pptx",):
+    grounds_off(); other=shot("default"); post("/onepager/clear"); empty=not items(st()); took=up("/onepager/restore/upload","t.pptx",ex["pptx"])==303; s3=st()
+    ck("Clear, then Restore the PowerPoint: the same slide, pixel for pixel, with the one look",lambda:other!=before and empty and took and s3["pages"]==s["pages"] and shot("restored")==before and not look(of_page("onepager","restored"),s3,src,second,["Orange","Steel","Brown","Gold","Teal"])[0])
+    again=slides(get("/export/pptx/onepager")); ck("a second PowerPoint, made after the restore, is the first one shape for shape, with the one look",lambda:[re.sub(r"generated [\d-]+","",x) for x in again]==[re.sub(r"generated [\d-]+","",x) for x in slides(ex["pptx"])] and not xml_look(again,src,OPS)[0])
+# 5. Compare: his pair, CURRENT's numbers
+Y=mspdi("Large Test File2"); cur=truth(Y)
+for slot,n,d in(("prior","Large Test File.xml",X),("current","Large Test File 2.xml",Y)):
+    up("/onepager-compare/upload",n,spread(d),slot=slot); post("/onepager-compare/mapping",slot=slot,lane="ext:188743740",include="ext:188743974")
+post("/onepager-compare/percent",percent="on"); s=st("compare"); b,seen,n=xml_look(slides(get("/export/pptx/onepager-compare")),cur,OPS); ck(f"Compare, his pair: the PowerPoint's own XML: one finished colour and one white tag in every swimlane ({sum(seen.values())} finished parts on {len(seen)} colours, {n} numbers)",lambda:tell(b) and n>3 and seen)
+br.close(); pw.stop(); print(f"{total-bad} of {total}; FAILURES {bad}")

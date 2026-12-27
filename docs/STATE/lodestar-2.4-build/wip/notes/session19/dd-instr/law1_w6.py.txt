@@ -1,0 +1,18 @@
+import io, zipfile, zlib, re
+import schedule_forensics; print("IMPORT", schedule_forensics.__file__)
+from test_lodestar_status_date import _Srv, LTF, LTF2, LANE, FLAG
+s = _Srv(); s.drop("L2.xml", LTF2, "prior"); s.drop("L1.xml", LTF, "current")
+for slot in ("prior", "current"): s.press("/onepager-compare/mapping", {"slot": slot, "lane": LANE, "include": FLAG})
+print("W6 on page:", "is earlier than the PRIOR's (2025-03-10)" in s.text("/onepager-compare"))
+def allbytes(fmt, b):
+    if fmt in ("pptx", "xlsx"):
+        z = zipfile.ZipFile(io.BytesIO(b)); return b"".join(z.read(n) for n in z.namelist())
+    out = [b]
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", b, re.S):
+        try: out.append(zlib.decompress(m.group(1)))
+        except Exception: pass
+    return b"".join(out)
+for fmt in ("pptx", "pdf", "xlsx"):
+    body = allbytes(fmt, s.export(fmt, "compare"))
+    print(f"{fmt}: PRIOR's 2025-03-10 present={b'2025-03-10' in body}  3/10/25 present={b'3/10/25' in body}  CURRENT's 2025-02-07 present={b'2025-02-07' in body}")
+s.close()

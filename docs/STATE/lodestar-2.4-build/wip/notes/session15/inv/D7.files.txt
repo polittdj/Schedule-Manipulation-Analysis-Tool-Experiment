@@ -1,0 +1,4 @@
+wip/notes/session8/S8-lead.md | lines read 1-540 | items 78
+wip/notes/session8/NEXT-LEAD-PROMPT.md | lines read 1-35 | items 12
+wip/notes/session8/TEST-BUILD.md | lines read 1-101 | items 14
+wip/notes/session8/plan8/REST-OF-C-PLAN.md | lines read 1-289 | items 34

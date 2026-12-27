@@ -1,0 +1,20 @@
+import json
+from playwright.sync_api import sync_playwright
+S="/tmp/claude-0/s/111675134855/scratchpad"; J=json.load(open(S+"/shots2/a-new.json"))[0]; W=1340
+by={i["uid"]:i for i in J["items"]}
+Y=lambda u: by[u]["y"]/540*(W*540/960)
+own={"6528":["6530","6531"],"5570":["6998","5571","5738","5739"],"6446":["6533","6532","6534","6535"]}
+for s,c in own.items(): assert all(by[s]["row"]<by[x]["row"] for x in c),(s,c)
+m="".join(f'<div style="position:absolute;left:{W+8}px;top:{Y(u)-13:.1f}px;color:#5b1a9e;font-weight:700;font-size:19px;white-space:nowrap">— {u} summary</div>' for u in own)
+C=json.load(open(S+"/shots2/c-mono2.json")); assert len(C)==1 and len(C[0]["items"])==75
+rows={}
+for i in C[0]["items"]: rows.setdefault((i["lane"],i["row"]),[]).append(i)
+assert max(map(len,rows.values()))==2
+h=f'''<style>body{{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111}}#p{{width:1600px;padding:36px;box-sizing:border-box}}h1{{font-size:34px;margin:0 0 6px}}p{{font-size:23px;margin:8px 0 16px}}img{{border:1px solid #777;display:block}}</style><div id=p>
+<h1>1. A summary now stands above its own tasks (your "no" to number 4)</h1><p>Your 18 tasks. Everything else still runs from the earliest finish to the latest. 1 slide, type size {J["label_pt"]:.1f} pt.</p>
+<div style="position:relative"><img style="width:{W}px" src="file://{S}/shots2/a-new-1.png">{m}</div>
+<h1 style="margin-top:44px">2. A long list puts two tasks on a row (your note on number 1)</h1><p>The 75-task list: 1 slide again (it was going to be 2), type size {C[0]["label_pt"]:.1f} pt. Each swimlane reads as a waterfall, then a second one to its right.</p>
+<img style="width:1520px" src="file://{S}/shots2/c-mono2-1.png"></div>'''
+open(S+"/shots2/new.html","w").write(h)
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path="/opt/pw-browsers/chromium"); g=b.new_page(viewport={"width":1600,"height":1000},device_scale_factor=2); g.goto(f"file://{S}/shots2/new.html"); g.locator("#p").screenshot(path=S+"/pics/f-your-two-changes.png"); b.close()

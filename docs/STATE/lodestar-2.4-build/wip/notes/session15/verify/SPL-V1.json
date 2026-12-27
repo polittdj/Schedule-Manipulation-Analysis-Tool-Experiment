@@ -1,0 +1,231 @@
+{
+ "id": "SPL-V1",
+ "status": "FAIL",
+ "tree": "/tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL",
+ "base": "e0a0c215133176ef3d7161c8f5379d1bbf421fe3",
+ "entries": [
+  {
+   "n": 1,
+   "what": "ORACLE regenerated from the committed .mpp",
+   "verdict": "HOLD",
+   "cmd": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && java -Djava.io.tmpdir=/tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/jtmp -cp 'tools/mpxj/lib/*' tests/reports/GapSplits.java 00_REFERENCE_INTAKE/mpp/*.mpp > /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/gen_all.txt; python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/cmp_oracle.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/gen_all.txt",
+   "line": "files 25 MPXJ_W 12 NO_SPLIT 13 tasks listed 295 literals compared 864 DIFFS 0"
+  },
+  {
+   "n": 2,
+   "what": "SCREEN literals against my own pixel read of the operator's screenshot",
+   "verdict": "HOLD",
+   "cmd": "python3 -I /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/shot_read.py <the screenshot>",
+   "line": "249 256 [[1280, 1281], [1500, 1609], [1613, 1727]] … (x = 938 + 3.349 px/day from 2024-07-22 08:00): ten segments, each to the day"
+  },
+  {
+   "n": 3,
+   "what": "the gap-merge of GapSplits.java is what R-83 L1 says and nothing more",
+   "verdict": "FAIL (F1)",
+   "line": "RAW 187 … 2026-08-05T08:00/2026-08-12T08:00;2026-08-12T17:00/2026-08-18T17:00; … task-cal work in gap (hours): 8.0h"
+  },
+  {
+   "n": 4,
+   "what": "my own implementation of DESIGN-v2 §3 vs S1's reader, every task",
+   "verdict": "HOLD (S1 is §3's words)",
+   "cmd": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && PYTHONPATH=src:tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/myrule.py tracked ; … /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/myrule.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/xml ; operator XML",
+   "line": "TOTAL files 43 (with blocks 13) tasks-with-blocks 6993 split 189 withheld 5 DISAGREEMENTS 0 EDGE 7 | TOTAL files 29 (with blocks 29) tasks-with-blocks 12710 split 494 withheld 5 DISAGREEMENTS 0 EDGE 5 | OPERATOR.xml: mine split 27 … differ [] | EDGE 0"
+  },
+  {
+   "n": 5,
+   "what": "the rule's edges, hand-built",
+   "verdict": "FAIL on the one / two working-day hole with 08:00 / 17:00 or midnight boundaries (F1); the rest HOLD",
+   "cmd": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && PYTHONPATH=src:tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/edges.py",
+   "line": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/edges.out"
+  },
+  {
+   "n": 6,
+   "what": "LAW 2: the reader's whole output, base against head, 73 schedules",
+   "verdict": "HOLD",
+   "cmd": "PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/base/src python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/dump_reader.py … ; PYTHONPATH=/tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL/src python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/dump_reader.py … ; python3 /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/diff_dump.py",
+   "line": "files 73 tasks compared 30299 | schedule.notes 9 | task.segments (new, non-empty) 710 | task.segments_withheld (new, non-empty) 10 ; refused 0 / 0"
+  },
+  {
+   "n": 7,
+   "what": "_refuse_unread_assignments byte-identical, G14 pin unmoved",
+   "verdict": "HOLD",
+   "line": "_refuse_unread_assignments IDENTICAL code (docstring apart); test_schedule_read.py +339 / -1 (a docstring line)"
+  },
+  {
+   "n": 8,
+   "what": "LAW 1: names, sinks, logs",
+   "verdict": "HOLD",
+   "cmd": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && python3 -I -B /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/run_isolated.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/drive_marks.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/drive",
+   "line": "raw markup of the first name: Unique ID 1 — Area &amp; &quot;Team&quot; &lt;b&gt;&#x27;s ZQXSTOPPEDDRAWNQZX — … | BROWSER <b> elements inside the notice: 0 | UNDRAWN names anywhere in the page: [] | server's own stdout/stderr …: ''"
+  },
+  {
+   "n": 9,
+   "what": "TEETH: 24 mutants in a copy",
+   "verdict": "21 red by name, 3 SURVIVE (T1, T2, T3)",
+   "cmd": "python3 /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/mutants.py ; python3 /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/survivors.py",
+   "line": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/mut/run.log, /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/mut/survivors.log"
+  },
+  {
+   "n": 10,
+   "what": "the docstrings S1 rewrote",
+   "verdict": "two false sentences (TX1, TX2), one made false by F1 (TX3)"
+  },
+  {
+   "n": 11,
+   "what": "the gate",
+   "verdict": "HOLD",
+   "line": "test_schedule_read.py 316 passed; splits 56; stopped_tasks 20; progress_layout 109; lodestar_schedule 28; progress_exports 167; deck_exports 30; test_lodestar_pyz 2 failed (lockstep, REBUILD NEEDED), 34 passed; ruff All checks passed; 2253 files already formatted; mypy Success 195; bandit exit 0; 3.10.20 from a fresh in-memory archive: split 27 | 6997 done_part None"
+  },
+  {
+   "n": 12,
+   "what": "C' against my own hand application of R-86 / R-90 (oracle table + hand done points), 12 split .mpp + the operator's",
+   "verdict": "HOLD",
+   "cmd": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && python3 -I -B /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/run_isolated.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/hand_c.py <operator XML>",
+   "line": "OPERATOR (scratch): tasks with a done point 716 | unshaded by hand 23 by the code 23 EQUAL True | … done-part values differing from the hand share: [] | split in progress, shading kept: [3951, 3981]"
+  },
+  {
+   "n": 13,
+   "what": "the built route on the operator's .mpp (Text4 / Flag13) and on the committed twin; exports, print, render, restore, Compare",
+   "verdict": "HOLD",
+   "cmd": "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && python3 -I -B /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/run_isolated.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/drive_op.py <operator .mpp> /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/drive Swimlane Flag13 op browser ; cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && python3 -I -B /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/run_isolated.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/drive_twin.py",
+   "line": "TIMELINE items 18 | with a done part 4 | notice names 6997, 5541, 5540, 5543 | EXPORT … notice words found: [] | PRINT … [] | RESTORE from pptx/pdf/xlsx: done parts equal … True | notice on the page: False | re-exported slide1.xml identical: True ; TWIN … unshaded by MY hand (drawn) [5540, 5541, 5543, 6997] | the document's None [5540, 5541, 5543, 6997] | the notice names [5540, 5541, 5543, 6997]"
+  },
+  {
+   "n": 14,
+   "what": "a schedule with no stopped task is byte-identical to the base's exports",
+   "verdict": "HOLD",
+   "cmd": "python3 -I -B /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/run_isolated_base.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/drive_b2.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/bx/base /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/bx ; cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && python3 -I -B /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/run_isolated.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/drive_b2.py /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/bx/head /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/bx",
+   "line": "fixture / quiet × timeline / compare × pptx / pdf / xlsx: IDENTICAL (12 exports, every member); plan.pptx: gone 8 Done shapes, new: [], words equal: True"
+  },
+  {
+   "n": 15,
+   "what": "R-95: the 17 moved asserts, each read",
+   "verdict": "HOLD",
+   "line": "six numeric real-file witnesses became None (6997, 4136 × SSI prior / current / LTF2) and six were added (3951 ×2, 4074 ×2, 1468, 3981): count not lower; every seconds triple, k, share and done point recomputed by hand; the census derives its 23 from the table; SSI_SPANS 5 -> 3 (3849, 3858) with the table rows as typed; F3 old digest kept with 3948's part put back"
+  }
+ ],
+ "findings": [
+  {
+   "id": "F1",
+   "cls": "PRODUCT",
+   "law": "LAW 2 (R-80, R-83 L1, R-84 (1))",
+   "title": "A recorded stop of ONE or TWO whole working days is not seen when the worked blocks around it end at the start of the hole day and resume at its end (or at midnight): the rule, the reader and the oracle generator all count only dates STRICTLY BETWEEN the two dates. The bar stays shaded across working days with no recorded work.",
+   "committed_instance": "UID 187 of 00_REFERENCE_INTAKE/mpp/Hard_File_updated2.mpp, Hard_File_updated3.mpp, 'Hard_File_updated4 24 hour calendar.mpp' and five tracked fixtures (fuse_hardfile/Hard_File_updated2 / 3 / 3_24hr, ssi_hardfile_24h_uid155/Hard_File_updated3 / 4_24h): 100 % complete, actual work 08-05T08:00..08-12T08:00, NO work 08-12T08:00..17:00 (Wednesday 2026-08-12), work 08-12T17:00..08-18T17:00.",
+   "reproducer": [
+    "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && java -Djava.io.tmpdir=/tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/jtmp -cp 'tools/mpxj/lib/*' /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/RawSplits.java '00_REFERENCE_INTAKE/mpp/Hard_File_updated2.mpp' 187",
+    "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && PYTHONPATH=src:tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/down187.py tests/fixtures/golden/fuse_hardfile/Hard_File_updated2.mspdi.xml.gz",
+    "cd /tmp/claude-0/s/563901153162/scratchpad/build/wt/SPL && PYTHONPATH=src:tests python /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/edges.py   # E1 / E1b / E1c / E6"
+   ],
+   "printed": [
+    "RAW 187 summary=false cal=Standard start=2026-08-05T08:00 finish=2026-08-18T17:00 pct=100.0 2026-08-05T08:00/2026-08-12T08:00;2026-08-12T17:00/2026-08-18T17:00;",
+    "gap 2026-08-12T08:00 -> 2026-08-12T17:00 task-cal work in gap (hours): 8.0h | booking-cal work in gap: 8.0h | dates 2026-08-12=task-working (booking-working)",
+    "Hard_File_updated2.mspdi.xml.gz | 187 pct 100.0 start 2026-08-05 08:00:00 finish 2026-08-18 17:00:00 | segments () | withheld '' | unshaded_why '' | _done_part 1.0",
+    "E1 one working day, 17:00/08:00 boundaries: uid 1 segments ['03-03 08:00/03-03 17:00', '03-05 08:00/03-07 17:00'] … done_part None",
+    "E1b one working day, 08:00/17:00 boundaries (187 shape): uid 1 segments [] withheld '' | shading (0.75, datetime.date(2025, 3, 6)) unshaded_why '' done_part 0.75",
+    "E1c two working days, 08:00/17:00 boundaries: uid 1 segments [] … done_part 0.571429",
+    "E6 block ends at midnight, one whole day (Wed) without work: uid 1 segments [] … done_part 0.75"
+   ],
+   "scope": "shade_cross.py over 8,973 shaded bars: INSIDE = UID 187 only (8 file-instances). EDGE 0 on the Large Test File family and on the operator's own file: the operator's slide is not affected. The oracle table (Hard_File_updated2: mpxj_split 3, 0 listed) and the reader agree because they share the date arithmetic: no test can see it. The product's own importer splits 187 at that zero block (importers/mspdi.py::_timephased_pieces).",
+   "not_checked": "what MS Project itself draws for 187 (no screen of it)."
+  },
+  {
+   "id": "T1",
+   "cls": "TEETH",
+   "guard": "numbers (the reader's segments)",
+   "title": "V1-MB: a joined block REPLACES the open segment's end (`max(end, finish)` -> `finish`) passes every test; a continuous task with a second booking inside it reads as SPLIT and loses its shading",
+   "reproducer": "python3 /tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/survivors.py   (demo_surv.py under the mutant, then test_schedule_read.py, test_schedule_splits.py, test_lodestar_stopped_tasks.py, test_onepager_progress_layout.py, test_lodestar_schedule.py, test_onepager_schedule_model.py, test_onepager_progress_exports.py)",
+   "printed": [
+    "MB an enclosed block of a second booking: segments ['03-03 08:00/03-04 17:00', '03-13 08:00/03-21 17:00'] withheld '' unshaded_why 'its recorded work stops for a working day or more before its done point' done_part None",
+    "unmutated: segments [] withheld '' unshaded_why '' done_part 0.5",
+    "WIDE | V1-MB | tests/reports/test_schedule_read.py | rc 0 | ['316 passed in 65.92s (0:01:05)']",
+    "WIDE | V1-MB | tests/reports/test_schedule_splits.py | rc 0 | ['56 passed in 37.14s']"
+   ]
+  },
+  {
+   "id": "T2",
+   "cls": "TEETH",
+   "guard": "robustness of the reader (not a number)",
+   "title": "V1-MV: `registry.get(task.calendar_uid, project_calendar)` -> `registry[task.calendar_uid]` passes every test; a file whose stopped task names a calendar it does not hold then raises KeyError where it is read today",
+   "printed": [
+    "MV a task naming a calendar the file does not hold: RAISED KeyError: KeyError(99)",
+    "WIDE | V1-MV | tests/reports/test_schedule_read.py | rc 0 | ['316 passed in 76.59s (0:01:16)']"
+   ]
+  },
+  {
+   "id": "T3",
+   "cls": "TEETH",
+   "guard": "LAW 2 numbers (C' at k = days)",
+   "title": "C2A-MY: the done point of an in-progress bar shaded to its whole length set to the START date (`if k >= days: return 1.0, start.date()`) passes every test; a 99 % bar with a week of no work inside keeps its whole shading",
+   "printed": [
+    "MY in progress, shaded to the whole bar, stopped inside: segments ['03-03 08:00/03-07 17:00', '03-17 08:00/03-21 17:00'] withheld '' unshaded_why '' done_part 1.0",
+    "unmutated: … done_part None",
+    "twelve files green under it: stopped_tasks 20, progress_layout 109, progress_exports 167, deck_exports 30, lodestar_schedule 28, schedule_model 6, session_payload_done_part 62, progress_oracle 34, deck_fallback_schedule 28, deck_layout 23, page_space 203, round_site_ledger 3"
+   ]
+  },
+  {
+   "id": "TX1",
+   "cls": "TEXT",
+   "where": "src/schedule_forensics/reports/schedule_read.py, module docstring, section 'A deviation from the product'",
+   "title": "\"No page reads either field yet: lead ruling R-86 gives them to the slide's done part, a later stage of the same work.\" is false at this head: web/lodestar_schedule.py (unshaded_why, _done_part, unshaded_named) and the studio's notice read both"
+  },
+  {
+   "id": "TX2",
+   "cls": "TEXT",
+   "where": "the same docstring (\"from work blocks the product never reads\"; \"The product's importer reads none of this\")",
+   "title": "The product reads the Type 1 / Type 2 blocks of every booking that has a resource (importers/mspdi.py::_timephased_pieces, ADR-0491); only the unassigned booking's are never read"
+  },
+  {
+   "id": "TX3",
+   "cls": "TEXT",
+   "where": "schedule_read.py module docstring (\"every gap in which MPXJ's own calendar finds no working day merged\"), tests/reports/splits_oracle.py and GapSplits.java headers, SchedTask's docstring (\"when its recorded work stops for a working day or more\")",
+   "title": "False of UID 187 (F1): MPXJ's calendar finds 8.0 working hours, a whole working day, in a gap the table and the reader merge"
+  },
+  {
+   "id": "N1",
+   "cls": "NOTE",
+   "title": "Complete bars are shaded whole over working days no block records work on, before the first worked block or after the last (the operator's file: 7197 five days, 5767 one, 5770 forty-six, 5259 twenty-one, 614 twelve; Hard_File 401 one) — DESIGN-v2 §3's named 'not a gap' class; the ADR sentence is owed and the operator has not been told",
+   "printed": "TOTAL {'shaded': 8973, 'hit': 79, 'LEAD bars': 35, 'INSIDE bars': 8, 'TRAIL bars': 36}"
+  },
+  {
+   "id": "N2",
+   "cls": "NOTE",
+   "title": "Day blocks written as MS Project's own XML is believed to write them (Start 08:00, Finish the NEXT day 08:00) are withheld as 'outside' — every such bar would go unshaded with 'could not be read' (P10 UNVERIFIED; bears on the operator's future .xml)",
+   "printed": "E1d one working day, day blocks 08:00 -> next 08:00: uid 1 segments [] withheld 'it records work outside its own start and finish' … done_part None"
+  },
+  {
+   "id": "N3",
+   "cls": "NOTE",
+   "title": "Beside `segments` and `segments_withheld`, Schedule.notes gains one counting sentence on 9 of 73 schedules; no module in src reads Schedule.notes (grep), so nobody sees it"
+  },
+  {
+   "id": "N4",
+   "cls": "NOTE",
+   "title": "The machine's proxy refused www.google.com:443 while my commands ran (3 during a std-lib-only reader dump, 20 during pytest in the mutant copy, 3 during test_schedule_read / test_lodestar_pyz); my own browser run recorded 15 requests, none off 127.0.0.1. Not traced to a process of mine; R-94's N6 stays open"
+  },
+  {
+   "id": "N5",
+   "cls": "NOTE",
+   "title": "F3's per-case `unshaded` assert in test_onepager_deck_exports.py calls ls.unshaded_why (the code under test); its teeth are the digest pins and the put-back bytes, which are independent"
+  }
+ ],
+ "mutants": {
+  "red": 21,
+  "survived": 3,
+  "log": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/mut/run.log",
+  "survivors_log": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/SPL-V1/mut/survivors.log",
+  "equivalent_reasoned": [
+   "drop `start <= end` in the join",
+   "`task.segments[:-1]` -> `task.segments`"
+  ]
+ },
+ "unverified": [
+  "what MS Project draws for UID 187 and for the lead / trail class",
+  "MS Project's Save-as-XML block shape (P10)",
+  "a record written before C' restored at this head",
+  "C2A's 'Large Test File 2 has no unsplit in-progress task with a done day'",
+  "the notice in the Bright / High contrast / Console views",
+  "the source of the google.com:443 refusals",
+  "the 'unreadable' withhold class THROUGH the page (reversed and outside were driven; the code path is the same string test)"
+ ],
+ "lead_ruling_needed": "F1: is a whole working day lying inside the INSTANTS of a hole a stop (R-83 L1's words; then the rule in schedule_read._stoppage / _a_working_day_between AND GapSplits.workingDateBetween both change, the table is regenerated, and Hard_File 187 becomes split and unshaded), or does the date rule of DESIGN-v2 §3 stand as a NAMED limit (then 187 stays shaded across Wednesday 2026-08-12 with no recorded work, against R-80)?"
+}

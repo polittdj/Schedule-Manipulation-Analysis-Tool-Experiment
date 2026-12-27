@@ -1,0 +1,8 @@
+import sys, importlib.util, json
+spec = importlib.util.spec_from_file_location("doors", sys.argv[1]); d = importlib.util.module_from_spec(spec)
+exec(compile(open(spec.origin).read().replace("\nmain()\n", "\n"), spec.origin, "exec"), d.__dict__)
+for page in ("timeline", "compare"):
+    s = d.timeline_source() if page == "timeline" else d.compare_source()
+    r = d.request(s.port, "POST", "/api/today", body=json.dumps({"page": page, "today": "9999-03-01"}).encode(), headers=[("Content-Type", "application/json")], timeout=120)
+    toast = json.loads(r.body).get("toast", {}) if r.status == 200 else {}
+    sw = s.sweep(); print(f"API /api/today {page} 9999-03-01 -> {r.status} toast={str(toast.get('text'))[:110]!r} 500s={sum(v==500 for v in sw.values())}/11"); s.close()

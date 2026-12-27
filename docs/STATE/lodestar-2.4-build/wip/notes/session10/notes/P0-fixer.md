@@ -1,0 +1,12 @@
+# P0 fixer notes (A176, G1, P0) — running
+- Read: LEAD-RULINGS-A176, P0-verifier-RETURN (D-1: d.17 deck_notes never judged on population), P0-builder-RETURN.
+- Tree wt/P0 at cc165f5, only 3 new files (??).
+- Plan: re-check D-1 with own probe (scratch/P0/f/), then fix minimally, add twin red-by-name.
+- D-1 CONFIRMED by own probe scratch/P0/f/d17repro.py: repeated deck_notes via build_deck -> "deck_words faults via build_deck: []".
+- FIX applied: oracle OBJECT_NOTES key; _d17 reads it on a dict deck, reader on an object deck; build_deck reads deck_notes on the Deck object before deck_json and carries it under OBJECT_NOTES. Repro after: ["deck_words [deck] deck_notes holds 'Note A' 2 times"].
+- 2 new twins: test_a_note_twice_in_deck_notes_is_deck_words, test_build_deck_hands_d17_what_deck_notes_read_on_the_deck_object. RED on old source (scratch/P0/f/red, f/red_old.out), green on new. Mutants: new oracle+old population -> twin 2 red; _d17 emptied -> 3 red; n>2 -> 2 red.
+- NEXT: full file, tripwires, ruff/format/mypy.
+- Full file: "42 passed, 6 skipped in 2.24s" (six skips all the Pa line). record_2_2 + schedule_tables "37 passed in 10.76s".
+- ruff "All checks passed!" exit 0; format "1817 files already formatted"; mypy src "Success: no issues found in 195 source files".
+- All 20 rules emptied (AST mutant, scratch copy f/red): "32 failed, 10 passed, 6 skipped" (30 + the 2 new twins).
+- DONE. RETURN at notes/P0-fixer-RETURN.md. Diff at scratch/P0/f/fix.diff.

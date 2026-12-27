@@ -1,0 +1,23 @@
+# D3-map-pages notes
+
+started Sat Dec  5 23:47:26 UTC 2026. scratch copy of e9b7dca7 at scratch/D3-map-pages/tree.
+- read: COMMON-S8, brief D3-map (whole), CONTRACT rulings 19-24, G35, G49, G50, D6, STAGE-RULES, REVISION-D2, D2-PLAN b.1,b.4,b.8,(c),(f),(h).
+- D2-PLAN b.8 / Q7 "nothing yields; rows left off by name past EMERGENCY" and O2 default A FALL under ruling 23.
+- import proven: tree/src/schedule_forensics/__init__.py
+NEXT: read capacity logic in reports/onepager.py, onepager_compare.py
+- READ facts (file::name): onepager.py FLOORS=((7.0,5.0),(6.0,4.6),(5.5,4.2)), EMERGENCY=(3.6,3.4); settle_capacity (whole -> chips yield -> capacity_prefix of LAST sheet rows, forced); fit_rows; emergency_gutter; size_notes; left_off_note; left_off_subtitle; Layout.left_off; LEFT_OFF_REASON / LEFT_OFF_TASKS_REASON (links to a left-off row not drawn). build_layout scene(k) = first k items then risks (GLOBAL sheet-order prefix, not per lane). Compare: same settle_capacity in build_compare_layout; CompareLayout.left_off.
+- pptx: _package one slide1.xml; notes parts only when left_off_text non-empty; pptx.left_off_text. record = customXml (presentation-related, not slide) + alt-text descr on shapes. pptx_read._alt_text iterates EVERY slide part in order (_SLIDE_RE), settings = FIRST.
+- pdf: _document already multi-page (annex pages after slide: _annex, "Rows left off the slide (k of n)"); record = catalog EmbeddedFiles (not per page).
+NEXT: released archives, web pages (lodestar_studio, web/onepager.py), JS painters, tests pins, measurements.
+- MEASURED probes/cap.py (tree e9b7dca7 copy; in-memory DATE_RUNS patch) -> probes/cap.out: ONE slide holds 115 ROWS (1 lane) / 105 ROWS (6 lanes) at row 3.62/3.63 pt, label 3.40 pt (EMERGENCY). Overlap (1 item/row): 115 / 105 items whatever the label. Chain (1 task/week, 14d): DATE_RUNS=True 1 lane short 1020, medium(28ch) 571, +extras(~50ch) 295; 6 lanes 891/519/243. DATE_RUNS=False 925/552/287 ; 765/513/237. Non-monotone glitch: 1 lane chain short n=1021 leaves 2 off.
+- MEASURED probes/floors.py -> floors.out: overlap (1 item/row) at row>=7.0 (first floor, 5.0pt label): 59 (1 lane) / 54 (6 lanes); at row>=5.5 (last floor 4.2pt): 75 / 69. n+1 notes: "Extremely dense one-pager: 76 items in 76 rows — labels at 4.2 pt are too small to read comfortably; consider splitting the list into two one-pagers."
+- MEASURED probes/cap_proto.py on D2 proto (real extras_text, 3 fields) -> cap_proto.out: 1 lane 571 -> 295, 6 lanes 519 -> 243 (= my name-append approximation exactly).
+NEXT: take_row/place_label label rows; tests pins census; released archive read of 2-slide deck (optional); write map.
+- MEASURED probes/two_slide_write.py (this tree writes 1-slide deck w/ payload+settings; hand-dup slide1->slide2) + two_slide_read.py under python3.10 -I with released pyz first on path: 2.2.2 (92d64277, sha 3e0a0898…) and 2.4.0 (bb33bd23, sha 5dd622eb…) read_pptx: "one payload b'{"probe": 1}' settings {'probe': 'slide'} items 2" / "two payload b'{"probe": 1}' settings {'probe': 'slide'} items 4 error None". => released readers take the customXml record and the alt text of EVERY slide; settings = first. Full restore path NOT run (UNVERIFIED).
+NEXT: oracle/population, JS painters, POLARIS² pages, write map.
+- MEASURED probes/pop.py (tests/reports/page_space_population.py sessions -> web.onepager.onepager_layout / onepager_compare_layout): timeline 18/324 cases leave rows off (338 rows total), compare 19/324 (340); max left_off 36; cases with left_off > drawn items: 0 and 0. 61.7 s.
+- MEASURED probes/over_export.py: 130 overlapping items 1 lane -> "drawn 115 left_off 15 subtitle '15 rows left off (does not fit one slide)'"; pptx 21 parts, slides ['ppt/slides/slide1.xml'] + 4 notes parts; pdf /Count 2 (slide + annex).
+- READ: entry points web/onepager.py::onepager_layout -> _onepager_layout (two build_layout calls); web/onepager_compare.py::onepager_compare_layout (build_compare_layout) — SHARED by POLARIS² and LODESTAR (lodestar/server.py uses web.onepager_actions). Excel: onepager_actions._left_off_notes -> workbook Notes table. Studio: lodestar_studio.js paintSlide (#lsSlide, S.layout single), openFull (lsFullBox), print css .ls-print-zone position:fixed inset:0 (one page). POLARIS² JS: onepager.js paint(opHost/opData), onepager_compare.js (opcHost/opcData). /api/state "layout": _layout_blob (one). server.py POST layout route out={"page","layout","dataDate"}.
+NEXT: write map file.
+- MEASURED probes/cap_proto_k.py (proto, 6 lanes chain medium): 1 extra 387, 2 extras 285 (0: 519, 3: 243). WRITING MAP now.
+- DONE Sat Dec  5 23:56:59 UTC 2026: map written /tmp/claude-0/s/422178489013/scratchpad/build/maps10/D3-map-pages.md. No process left running.

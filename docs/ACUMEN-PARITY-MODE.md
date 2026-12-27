@@ -21,7 +21,9 @@ Neither is "more correct." They answer **different questions**:
 | **Which activities count** | Every incomplete activity, whether or not it was baselined. | Only activities with a **baseline duration ≥ 1 day** (Acumen's *Baseline Duration > 0*, truncated to whole days). Milestones are kept when they carry a real baseline. |
 | **Resources (check 10)** | Incomplete, real-duration activities with **no named resource**. | Activities with **no baseline cost AND no baseline work** (a task can lack a named resource yet still carry work). |
 | **Invalid Dates (check 9)** | Every non-summary activity whose stored start/finish is already past the data date without a matching actual (or an actual beyond it). | The same date logic, scoped to **Baseline Duration > 0** — no-baseline placeholders and milestones are dropped, matching Acumen's flagged-activity detail (Large Test File2: 182 → 173). |
-| **CPLI (check 13)** | Recomputed critical-path float — ≈ 0 with no imposed deadline, so CPLI reads **1.0**. | Stored float + stored remaining duration — reflects a behind-schedule finish. |
+| **Leads / Lags (checks 2, 3)** | **Activities** with a lead or a lag on a predecessor link, over every link in the file. | **Links**: every lead or lag into a baselined, incomplete activity, over the links into those activities. Large Test File: 8 lags on 5 activities (ADR-0585). |
+| **FS / SS-FF / SF (check 4)** | Shares of every link in the file. | Shares of the links into baselined, incomplete activities. Large Test File: SS/FF 93 of 1,463 = 6 %, where every link would give 3 %. Acumen has no FS tile; the tool takes FS over the same links. |
+| **CPLI (check 13)** | Recomputed critical-path float — ≈ 0 with no imposed deadline, so CPLI reads **1.0**. | The smallest stored Total Float of a baselined, incomplete activity, in days of **its own calendar**, + stored remaining duration — reflects a behind-schedule finish. N/A with no baseline. |
 | **BEI (check 14)** | Complete ÷ baselined-due (Normal tasks). | Acumen's **two-term** denominator: baselined-due **plus** activities that have a duration but are missing a baseline; milestones included. |
 
 > Under the hood, "Acumen parity" is taken **verbatim from the NASA Acumen metric library** (the
@@ -86,6 +88,9 @@ to ~2× the activity count; the tool reports **one row per activity**, matching 
 
 - Switching the toggle **never changes the data** — only how the 14 checks are scored. Both views
   cite the same underlying activities.
+- **Critical Path Test (check 12)** is the same in both views, and it is the tool's own test. Acumen's
+  flag cannot be reproduced: on 6 of 30 schedules its own reports print both ✓ and x for one file. Where they
+  agree with each other the tool agrees on 21 of 24 (ADR-0585 explains the other three).
 - The toggle applies **end-to-end** (ADR-0285): the findings on *Risks & Opportunities*, the AI
   narrative, the risk matrix and the Executive Briefing (including its verdict) are all derived from
   whichever view is active, so the ribbon and the prose always cite the same numbers. Baseline

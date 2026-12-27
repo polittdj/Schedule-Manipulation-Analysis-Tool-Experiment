@@ -1,0 +1,612 @@
+"""The verdict: OLD against NEW, case by case (leg.py wrote them), and the rules of R-A196-1 to 4 on NEW alone.
+  python diff.py OLDDIR NEWDIR [--allow REGEX] [--procs P] [--show N] [--rules-only] [--no-rules]
+EQUAL: nothing differs but what R-A196-4 allows, and that is listed by name and counted. Anything else has a name and an example. --allow: page-state cells (state.*, html.*, a word that was meant to change) that may differ; they are listed."""
+import collections, gzip, json, re, sys, multiprocessing as mp, xml.etree.ElementTree as ET
+from pathlib import Path
+import faces
+
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"; P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+DONE, MARK = "1A1A1A", "FFFFFF"; PALETTE = ("2E5C9A", "C55A11", "3A7D44", "7B3F9E", "B8860B", "1F8A8A", "A0334F", "556B2F", "4A6FA5", "8C6D46"); INK = "1C2330"  # written here, not read from the program
+NO_RULES = "--no-rules" in sys.argv  # the comparison alone: OLD against another run of OLD
+FLOOR = 3.0  # a letter against each ground it stands on; white on Gold is 3.25, black on the finished part 1.2
+
+
+def lum(c):
+    v = [int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)]; r, g, b = (x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v); return .2126 * r + .7152 * g + .0722 * b
+def contrast(a, b): x, y = sorted((lum(a), lum(b)), reverse=True); return (x + .05) / (y + .05)
+def own_ink(hue): return max(("FFFFFF", INK, "000000"), key=lambda i: contrast(i, hue))
+
+
+class Book:  # what one case says
+    def __init__(self, case): self.case = case; self.bad = collections.defaultdict(list); self.ok = collections.Counter(); self.cover = collections.Counter()
+    phase = ""
+    def no(self, name, detail=""):
+        if self.phase == "rules" and NO_RULES: return
+        self.bad[name].append(str(detail)[:300])
+
+
+def done_runs(p):
+    if p.get("pieces") is not None: return [tuple(r) for r in p.get("shaded") or []]
+    return [(p["x0"], p["progress_x"])] if p.get("progress_x") is not None else []
+def touched(p): return bool(done_runs(p) or p.get("percent_label"))
+def quiet(lay): return not any(map(touched, lay["items"])) and not any(e["kind"] in ("progress", "percent") for e in lay["legend"])
+def lane_hue(lay, p): return PALETTE[lay["lanes"][p["lane"]]["color"] % 10]
+def label_text(p): return " ".join(p["lines"]) if p.get("lines") else p["label"]
+
+
+def number_at(text, p):  # the place of the % complete in a label's text (spaces not counted: a broken line has none)
+    n = p.get("percent_label") or ""
+    if not n: return None
+    solid = [i for i, c in enumerate(text) if not c.isspace()]; k = sum(not c.isspace() for c in p["name"]); got = "".join(text[i] for i in solid[k:k + len(n)])
+    return set(solid[k:k + len(n)]) if got == n else None
+
+
+def strip_of(lay, p):  # the bar's grounds from left to right in the exports: (a, b, colour, what)
+    hue = lane_hue(lay, p); bars = p.get("pieces") if p.get("pieces") is not None else [(p["x0"], p["x1"])]; out = [(a, b, hue, "bar") for a, b in bars]
+    out += [(a, b, DONE, "done") for a, b in done_runs(p)]; px = p.get("progress_x"); m = p.get("mark") if p.get("pieces") is not None else ((max(p["x0"], px - 1), px) if px is not None and px < p["x1"] else None)
+    return out + ([(m[0], m[1], MARK, "mark")] if m else [])
+
+
+def ink_rule(b, where, lay, p, letters):  # letters: (letter, x0, x1, ink, ground or None for a letter with a ground of its own, the x its text is held by)
+    parts = strip_of(lay, p); hue = lane_hue(lay, p); own = own_ink(hue) if lay.get("date_runs") else "FFFFFF"; done = [q for q in parts if q[3] == "done"]
+    for ch, x0, x1, ink, ground, hold in letters:
+        if ch.isspace() or ground: continue
+        over = [q for q in parts if q[3] == "done" and min(x1, q[1]) - max(x0, q[0]) > .02]; mark = sum(max(0, min(x1, q[1]) - max(x0, q[0])) for q in parts if q[3] == "mark"); inside_done = any(x0 >= q[0] - .02 and x1 <= q[1] + .02 for q in over)
+        b.cover[f"{where}: letters over the finished part" if over else f"{where}: letters on the bar's own colour"] += 1
+        if over: b.cover[f"{where}: letters over the finished part, {hue}"] += 1
+        if over and not inside_done: b.cover[f"{where}: letters across its end"] += 1
+        if over and contrast(ink, DONE) < FLOOR: b.no(f"{where}: a letter in the ink of the finished part under it", f"{ch!r} {ink} at {x0:.2f} of UID {p.get('uid')}")
+        if not inside_done and contrast(ink, hue) < FLOOR and any(min(x1, q[1]) - max(x0, q[0]) > .02 for q in parts if q[3] == "bar"): b.no(f"{where}: a letter in the ink of the bar under it", f"{ch!r} {ink} on {hue}")
+        if not over and ink != own:
+            gap = min((x0 - q[1] if x0 >= q[1] else q[0] - x1 for q in done), default=9e9)
+            if gap > 1.5 + .05 * abs(x0 - hold): b.no(f"{where}: a letter beyond the finished part not in its bar's own ink", f"{ch!r} {ink}, not {own}, {gap:.2f} pt from the finished part, UID {p.get('uid')}")
+            else: b.cover[f"{where}: letters near the finished part already in the opposite colour"] += 1
+        if ink not in (own, MARK): b.no(f"{where}: a letter inside a bar in a third ink", f"{ch!r} {ink}, neither {own} nor {MARK}, UID {p.get('uid')}")
+        slip = .01 * (x0 - hold)  # a face one part in a hundred narrower or wider
+        if not over and contrast(ink, DONE) < FLOOR and any(min(x1 + s, q[1]) - max(x0 + s, q[0]) > .1 for s in (slip, -slip) for q in done): b.cover[f"{where}: NOTE dark letters that a face 1 % narrower or wider would set on the finished part"] += 1
+        if mark > .6 * (x1 - x0) and contrast(ink, MARK) < FLOOR: b.cover[f"{where}: NOTE letters that stand mostly on the 1-pt end mark in its own colour"] += 1
+
+
+def tag_rule(b, where, p, pt, letters):  # letters of the number: (letter, ink, bold, size, ground)
+    want = max(.85 * pt, min(pt, 5.0)); b.cover[f"{where}: % complete tags, {'on rows of its own' if p.get('lines') else 'inside' if p.get('inside') else 'beside'}"] += 1
+    if re.search(r"\(\d", label_text(p)[len(p["name"]):]): b.cover[f"{where}: % complete tags before the dates of a one-piece label"] += 1
+    for ch, ink, bold, size, ground in letters:
+        if ground != MARK or ink != DONE: b.no(f"{where}: a % complete that is not the one tag", f"ink {ink} on {ground}, not {DONE} on {MARK}, UID {p.get('uid')}"); break
+        if not bold: b.no(f"{where}: a % complete that is not bold", f"UID {p.get('uid')}"); break
+        if abs(size - want) > .0101: b.no(f"{where}: a % complete of another size than the rule's", f"{size}, not {want:.2f}, UID {p.get('uid')}"); break
+
+
+# ── PowerPoint ──
+def shapes(xml):
+    out = []
+    def walk(e):
+        for c in e:
+            if c.tag in (P + "sp", P + "cxnSp", P + "grpSp", P + "pic", P + "graphicFrame"):
+                n = c[0].find(P + "cNvPr"); out.append((n.get("name"), c))
+                if c.tag == P + "grpSp": walk(c)
+    walk(ET.fromstring(xml).find(f"{P}cSld/{P}spTree")); return out
+
+
+def letters_of(sp):  # every letter with its look; and the shape without its runs
+    paras, rest = [], []
+    for para in sp.iter(A + "p"):
+        line = []
+        for e in para:
+            if e.tag != A + "r": rest.append(ET.tostring(e)); continue
+            pr = e.find(A + "rPr"); at = dict(pr.attrib); size, bold = int(at.pop("sz", 0)) / 100, at.pop("b", "0") in ("1", "true"); ink = ground = None; glow = b""; other = [sorted(at.items())]
+            for c in pr:
+                if c.tag == A + "solidFill": ink = c[0].get("val")
+                elif c.tag == A + "highlight": ground = c[0].get("val")
+                elif c.tag == A + "effectLst": glow = ET.tostring(c)
+                else: other.append(ET.tostring(c))
+            line += [(ch, ink, bold, size, ground, glow, repr(other)) for ch in e.find(A + "t").text or ""]
+        paras.append(line)
+    return paras, rest
+
+
+def bare(e, runs=True, fill=False):  # the shape's own words with its runs, or its fill, left out
+    e = ET.fromstring(ET.tostring(e))
+    if runs:
+        for para in e.iter(A + "p"):
+            for r in [c for c in para if c.tag == A + "r"]: para.remove(r)
+    if fill:
+        for f in e.findall(f"{P}spPr/{A}solidFill"): f[0].set("val", "")
+    return ET.tostring(e)
+def fill_of(e): f = e.find(f"{P}spPr/{A}solidFill"); return f[0].get("val") if f is not None else None
+
+
+def looks(b, where, kind, p, old, new, inside_done):  # two paragraphs' letters, the same letters: what changed, letter by letter
+    text = "".join(x[0] for x in new); at = number_at(text, p) if kind == "Label" else ({0} if kind == "key" else None)
+    if kind == "Label" and p.get("percent_label") and at is None: b.no(f"{where}: the % complete is not where the layout's label has it", text); at = set()
+    at = at or set(); near = {i for i, c in enumerate(text) if c.isspace() and ({i - 1, i + 1} & at)}
+    for i, (o, n) in enumerate(zip(old, new)):
+        for what, u, v in zip(("colour", "weight", "size", "ground", "glow"), o[1:6], n[1:6]):
+            if u == v: continue
+            who = "% complete" if i in at else "blank beside it" if i in near else {"Label": "name", "key": "key"}.get(kind, "date")
+            if i in at or (i in near) or (what == "colour" and inside_done): b.ok[f"{where}: {who}: {what}"] += 1
+            else: b.no(f"{where}: a {who}'s {what} changed", f"{u} is now {v} in {text!r}")
+        if o[6] != n[6]: b.no(f"{where}: a letter's other properties changed", f"{o[6]} / {n[6]}")
+    return at
+
+
+def strips(xml): return re.findall(r'<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="CUI marking \((?:top|bottom)\)"[^>]*/>.*?</p:sp>', xml, re.S)
+
+
+def pptx(b, k, lay, old, new, rules_only):
+    b.phase = ""; w = "PowerPoint"
+    if old is not None and not rules_only:
+        if strips(old) != strips(new): b.no(f"{w}: a marking strip changed", f"slide {k + 1}")
+        if len(strips(new)) != 2: b.no(f"{w}: a slide without its two marking strips", f"slide {k + 1}: {len(strips(new))}")
+        if lay is None or quiet(lay):
+            b.cover[f"{w}: slides with nothing finished and no number"] += 1
+            if old == new: return
+            b.no(f"{w}: a slide with nothing finished and no number is not byte-equal", f"slide {k + 1}")
+        elif old == new and not NO_RULES: b.no(f"{w}: a slide with a finished part or a number did not change at all", f"slide {k + 1}")
+    if lay is None: return
+    b.phase = ""; N = shapes(new); order = iter(lay["items"]); owner = {}; p = None
+    for i, (name, _e) in enumerate(N):  # the item of each label and date run: a label for every item, in the layout's order, its dates after it
+        if name.startswith("Label: "): p = next(order, None); owner[i] = p; (p is None or name != "Label: " + p["name"]) and b.no(f"{w}: a label out of the layout's order", name)
+        elif name.startswith(("Start date: ", "Finish date: ")): owner[i] = p
+    if next(order, None) is not None: b.no(f"{w}: an item has no label")
+    progress = next((e["label"] for e in lay["legend"] if e["kind"] == "progress"), None); key_done = [i for i, (n, _e) in enumerate(N) if progress and n == f"Legend: {progress}"][1:2]
+    if old is not None and not rules_only and old != new:
+        O = shapes(old)
+        if [n for n, _ in O] != [n for n, _ in N]:
+            i = next((i for i, (x, y) in enumerate(zip(O, N)) if x[0] != y[0]), min(len(O), len(N))); b.no(f"{w}: not the same shapes in the same order", f"slide {k + 1}, shape {i + 1}: {O[i][0] if i < len(O) else None!r} is now {N[i][0] if i < len(N) else None!r}"); O = []
+        for i, ((name, o), (_n, n)) in enumerate(zip(O, N)):
+            if ET.tostring(o) == ET.tostring(n): continue
+            head = name.split(": ")[0]
+            if n.tag == P + "grpSp":  # its shapes are in the list themselves; here its own words
+                if [ET.tostring(c) for c in o if c.tag in (P + "nvGrpSpPr", P + "grpSpPr")] != [ET.tostring(c) for c in n if c.tag in (P + "nvGrpSpPr", P + "grpSpPr")]: b.no(f"{w}: a group's place or name changed", name)
+                continue
+            if head in ("Done part", "Done mark") or i in key_done:
+                if bare(o, False, True) != bare(n, False, True): b.no(f"{w}: more than the fill of a {'legend key' if i in key_done else head} changed", name)
+                elif fill_of(o) != fill_of(n): b.ok[f"{w}: {'the legend key of the finished part' if i in key_done else head}: fill"] += 1
+                continue
+            if head in ("Label", "Start date", "Finish date") or name == "Legend: % complete":
+                (po, ro), (pn, rn) = letters_of(o), letters_of(n); q = owner.get(i)
+                if bare(o) != bare(n) or ro != rn: b.no(f"{w}: a {head}'s place, size or box changed", name)
+                if ["".join(x[0] for x in l) for l in po] != ["".join(x[0] for x in l) for l in pn]: b.no(f"{w}: a {head}'s text changed", f"{''.join(x[0] for l in po for x in l)!r} is now {''.join(x[0] for l in pn for x in l)!r}"); continue
+                inside = q is not None and bool(q["inside"] if head == "Label" else q["start_inside" if head == "Start date" else "finish_inside"]) and bool(done_runs(q))
+                looks(b, w, "key" if q is None else "Label" if head == "Label" else "date", q or {}, [x for l in po for x in l], [x for l in pn for x in l], inside); continue
+            b.no(f"{w}: a shape that may not change did: {head}", f"{name}: {ET.tostring(o)[:0]}{first_change(o, n)}")
+    # the rules, on NEW alone
+    b.phase = "rules"; have = collections.Counter()
+    for i, (name, e) in enumerate(N):
+        head = name.split(": ")[0]
+        if head == "Done part" or i in key_done:
+            have["part"] += i not in key_done; f = fill_of(e); b.cover[f"{w}: finished parts, {f}"] += 1
+            if f != DONE: b.no(f"{w}: a finished part in another colour than {DONE}", f"{f}: {name}")
+        elif head == "Done mark":
+            if fill_of(e) != MARK: b.no(f"{w}: an end mark in another colour than {MARK}", f"{fill_of(e)}: {name}")
+        elif i in owner and owner[i] is not None:
+            p = owner[i]; paras, _ = letters_of(e); flat = [x for l in paras for x in l]; pt = lay["label_pt"]
+            if head == "Label" and p.get("percent_label"):
+                at = number_at("".join(x[0] for x in flat), p)
+                if at is None: b.no(f"{w}: a % complete is missing from its bar's label", f"UID {p.get('uid')}")
+                else: tag_rule(b, w, p, pt, [flat[j][:5] for j in sorted(at)])
+                if any(x[4] for j, x in enumerate(flat) if j not in (at or ()) and not x[0].isspace()): b.no(f"{w}: a ground under more than the % complete", name)
+            if not (p["inside"] if head == "Label" else p["start_inside" if head == "Start date" else "finish_inside"]): continue
+            box = e.find(f"{P}spPr/{A}xfrm"); x, wide = int(box[0].get("x")) / 12700, int(box[1].get("cx")) / 12700
+            for para, line in zip(e.iter(A + "p"), paras):
+                total = sum(faces.adv("calibri", c[2], c[0]) * c[3] for c in line); at = x if para.find(A + "pPr").get("algn") == "l" else x + wide - total; hold = at if para.find(A + "pPr").get("algn") == "l" else x + wide; out = []
+                for c in line: a = faces.adv("calibri", c[2], c[0]) * c[3]; out.append((c[0], at, at + a, c[1], c[4], hold)); at += a
+                if head == "Start date" and any(y[1] < r[1] and y[2] > r[0] for y in out for r in done_runs(p)): b.cover[f"{w}: start dates over the finished part"] += 1
+                ink_rule(b, w, lay, p, out)
+        elif name == "Legend: % complete":
+            c = letters_of(e)[0][0][0]
+            if (c[1], c[4]) != (DONE, MARK): b.no(f"{w}: the legend's % key is not the tag", f"ink {c[1]} on {c[4]}")
+    want = sum(any(r[1] - r[0] > .05 for r in done_runs(p)) for p in lay["items"])
+    if have["part"] < want: b.no(f"{w}: a finished part of the layout is not drawn", f"{have['part']} of {want}")
+
+
+def first_change(o, n):
+    x, y = ET.tostring(o).decode(), ET.tostring(n).decode(); i = next((i for i, (p, q) in enumerate(zip(x, y)) if p != q), 0); return f"…{x[max(0, i - 40):i + 40]} is now …{y[max(0, i - 40):i + 40]}"
+
+
+# ── PDF ──
+TOK = re.compile(r"\((?:\\.|[^()\\])*\)|\[[^\]]*\]|/[^\s/\[\](]+|[^\s\[\]()/]+")
+def groups(s):  # (name, its lines) in order
+    out = []
+    for line in s.split("\n"):
+        if line.startswith("% "): out.append([line[2:], []])
+        elif line: (out or out.append(["", []]) or out)[-1][1].append(line)
+    return out
+def hexed(v): return "".join(f"{round(float(x) * 255):02X}" for x in v)
+def unlit(t): return re.sub(rb"\\([0-7]{3}|.)", lambda m: bytes([int(m[1], 8)]) if len(m[1]) == 3 else m[1], t[1:-1].encode("latin-1"))
+
+
+def paint(lines):  # what a group draws, in order: ("path", outline, fill, stroke, clip) and ("letter", letter, x0, x1, y, ink, bold, size, halo, clip)
+    st = {"rg": "000000", "RG": "000000", "w": "1", "d": "", "Tr": 0, "clip": None, "J": "", "j": ""}; stack, args, path, out, tm, tz, font = [], [], [], [], None, 1, None; clipping = False
+    for line in lines:
+        for t in TOK.findall(line.split(" % squeezed")[0]):
+            if t[0] in "(/[" or re.fullmatch(r"-?[\d.]+", t): args.append(t); continue
+            if t == "q": stack.append(dict(st))
+            elif t == "Q": st = stack.pop()
+            elif t in ("rg", "RG"): st[t] = hexed(args[-3:])
+            elif t in ("w", "J", "j"): st[t] = args[-1]
+            elif t == "d": st["d"] = " ".join(args)
+            elif t == "Tr": st["Tr"] = int(args[-1])
+            elif t in ("m", "l", "c", "re", "h"): path.append((t, *map(float, args)))
+            elif t == "W": clipping = True
+            elif t in ("n", "f", "S", "B"):
+                if clipping: assert len(path) == 1 and path[0][0] == "re"; st["clip"] = (path[0][1], path[0][1] + path[0][3]); clipping = False
+                elif t != "n": out.append(("path", tuple(path), st["rg"] if t in "fB" else None, (st["RG"], st["w"], st["d"], st["J"], st["j"]) if t in "SB" else None, st["clip"]))
+                path = []
+            elif t == "BT": tm, tz = None, 1
+            elif t == "Tz": tz = float(args[-1]) / 100
+            elif t == "Tm": tm = [float(args[-2]), float(args[-1])]
+            elif t == "Tf": font = (args[-2], float(args[-1]))
+            elif t == "Tj":
+                for c in unlit(args[-1]):
+                    ch = {0xAE: "\u2192", 0xAC: "\u2190", 0x2D: "\u2212"}[c] if font[0] == "/F3" else bytes([c]).decode("cp1252", "replace"); a = faces.adv("helvetica", font[0] == "/F2", ch) * font[1] * tz
+                    out.append(("letter", ch, tm[0], tm[0] + a, tm[1], st["rg"], font[0] == "/F2", font[1], st["Tr"] == 1 and (st["RG"], st["w"]), st["clip"])); tm[0] += a
+            elif t != "ET": raise ValueError(f"PDF operator {t}: {line[:120]}")
+            args = []
+    return out
+
+
+def pdf_strips(g): return [x for x in g if x[0].startswith("CUI marking (")]
+def as_text(prims):  # the letters filled, the letters of the halo, the grounds
+    return [x for x in prims if x[0] == "letter" and not x[8]], [x for x in prims if x[0] == "letter" and x[8]], [x for x in prims if x[0] == "path"]
+
+
+def ground_of(x, grounds):  # the colour of the ground under a letter, when one was drawn for it
+    for g in reversed(grounds):
+        xs = [v for op in g[1] for v in (op[1::2] if op[0] != "re" else (op[1], op[1] + op[3]))]; ys = [v for op in g[1] for v in (op[2::2] if op[0] != "re" else (op[2], op[2] + op[4]))]
+        if xs and min(xs) <= x[2] + .06 and max(xs) >= x[3] - .06 and min(ys) <= x[4] <= max(ys): return g[2], min(xs), max(xs)
+    return None
+
+
+def pdf(b, k, lay, old, new, rules_only):
+    b.phase = ""; w = "PDF"; G = groups(new)
+    if old is not None and not rules_only:
+        H = groups(old)
+        if pdf_strips(H) != pdf_strips(G): b.no(f"{w}: a marking strip changed", f"page {k + 1}")
+        if len(pdf_strips(G)) != 2: b.no(f"{w}: a page without its two marking strips", f"page {k + 1}: {len(pdf_strips(G))}")
+        if lay is None or quiet(lay):
+            b.cover[f"{w}: pages with nothing finished and no number"] += 1
+            if old == new: return
+            b.no(f"{w}: a page with nothing finished and no number is not byte-equal", f"page {k + 1}")
+        elif old == new and not NO_RULES: b.no(f"{w}: a page with a finished part or a number did not change at all", f"page {k + 1}")
+    if lay is None: return
+    progress = next((e["label"] for e in lay["legend"] if e["kind"] == "progress"), None)
+    # a ground in a group of its own joins the label it stands under: the group before or after it that is a label
+    merged = []; names_old = [g[0] for g in H] if old is not None and not rules_only and old != new else None
+    if names_old is not None and len(G) != len(H):
+        i, wait, label = 0, [], lambda g: g[0].startswith("Label: ") or g[0] == "Legend: % complete"
+        for g in G:
+            if i < len(H) and g[0] == H[i][0]: merged.append([g[0], wait + g[1] if label(g) else g[1]]); wait = [] if label(g) else wait; i += 1; continue
+            prims = paint(g[1])
+            if prims and all(x[0] == "path" and x[2] and not x[3] for x in prims) and (i < len(H) and label(H[i]) or merged and label(merged[-1])):
+                b.ok[f"{w}: a ground in a group of its own"] += 1
+                if i < len(H) and label(H[i]): wait = wait + g[1]
+                else: merged[-1] = [merged[-1][0], merged[-1][1] + g[1]]
+            else: merged.append(g); i += 1
+        G = merged
+    order = iter(lay["items"]); owner = {}; p = None
+    for i, (name, _l) in enumerate(G):
+        if name.startswith("Label: "): p = next(order, None); owner[i] = p; (p is None or name != "Label: " + p["name"].replace("\r", " ").replace("\n", " ")) and b.no(f"{w}: a label out of the layout's order", name)
+        elif name.startswith(("Start date: ", "Finish date: ")): owner[i] = p
+    key_done = [i for i, (n, _e) in enumerate(G) if progress and n == f"Legend: {progress}"][1:2]
+    if names_old is not None:
+        if names_old != [g[0] for g in G]:
+            i = next((i for i, (x, y) in enumerate(zip(H, G)) if x[0] != y[0]), min(len(H), len(G))); b.no(f"{w}: not the same shapes in the same order", f"page {k + 1}, shape {i + 1}: {H[i][0] if i < len(H) else None!r} is now {G[i][0] if i < len(G) else None!r}"); H = []
+        for i, ((name, o), (_n, n)) in enumerate(zip(H, G)):
+            if o == n: continue
+            head = name.split(": ")[0]; x, y = paint(o), paint(n)
+            if head in ("Done part", "Done mark") or i in key_done:
+                cut = lambda prims: [(*v[:2], None, *v[3:]) for v in prims]
+                if cut(x) != cut(y): b.no(f"{w}: more than the fill of a {'legend key' if i in key_done else head} changed", name)
+                else: b.ok[f"{w}: {'the legend key of the finished part' if i in key_done else head}: fill"] += 1
+                continue
+            if not (head in ("Label", "Start date", "Finish date") or name == "Legend: % complete"): b.no(f"{w}: a shape that may not change did: {head}", f"{name}: {o[0][:90]} is now {n[0][:90] if n else ''}"); continue
+            q = owner.get(i); (fo, ho, go), (fn, hn, gn) = as_text(x), as_text(y); to, tn = "".join(v[1] for v in fo), "".join(v[1] for v in fn)
+            if to != tn: b.no(f"{w}: a {head}'s text changed", f"{to!r} is now {tn!r}"); continue
+            inside = q is not None and bool(q["inside"] if head == "Label" else q["start_inside" if head == "Start date" else "finish_inside"]) and bool(done_runs(q)); look = lambda v, gs: (v[1], v[5], v[6], v[7], (ground_of(v, gs) or [None])[0], b"", repr(v[9]))
+            at = looks(b, w, "key" if q is None else "Label" if head == "Label" else "date", q or {}, [look(v, go) for v in fo], [look(v, gn) for v in fn], inside)
+            for g in gn:
+                xs = [v for op in g[1] for v in (op[1::2] if op[0] != "re" else (op[1], op[1] + op[3]))]; num = [fn[j] for j in at]
+                if not num or g[3] or min(xs) < min(v[2] for v in num) - 1.6 or max(xs) > max(v[3] for v in num) + 1.6: b.no(f"{w}: something drawn with a label that is not the ground of its % complete", f"{name}: {g[1][:1]}")
+            if fn and gn and max(y.index(g) for g in gn) > min(y.index(fn[j]) for j in at or {0}): b.no(f"{w}: a ground drawn over its % complete", name)
+            halo_o = [v for v in ho]; halo_n = [v for v in hn]; so, sn = "".join(v[1] for v in halo_o), "".join(v[1] for v in halo_n)
+            if so != sn and sn != "".join(c for j, c in enumerate(so) if j not in at): b.no(f"{w}: a halo's text changed", f"{so!r} is now {sn!r}")
+            elif so != sn: b.ok[f"{w}: % complete: no halo"] += 1
+            if len({v[8] for v in halo_o}) and {v[8] for v in halo_o} != {v[8] for v in halo_n}: b.no(f"{w}: a halo's look changed", name)
+            # the places: a line without a number keeps every letter; with one, it keeps the end the layout holds it by, and every letter follows the one before
+            left = q is not None and (bool(q.get("lines")) or bool(q["inside"]) or q["label_anchor"] == "start")
+            for bunch_o, bunch_n, tag in ((fo, fn, at), (halo_o, halo_n, at if so == sn else set())):
+                lines = collections.OrderedDict()
+                for j, v in enumerate(bunch_o): lines.setdefault(round(v[4], 2), []).append(j)
+                if so != sn and bunch_o is halo_o: continue
+                for js in lines.values():
+                    a, c = [bunch_o[j] for j in js], [bunch_n[j] for j in js]
+                    if any(abs(u[4] - v[4]) > .0051 and j not in tag for j, u, v in zip(js, a, c)) or any(abs(u[4] - v[4]) > 1 for u, v in zip(a, c)): b.no(f"{w}: a {head} moved up or down", name); continue
+                    if not set(js) & tag:
+                        if any(abs(u[2] - v[2]) > .012 for u, v in zip(a, c)): b.no(f"{w}: a {head} moved", f"{name}: {a[0][2]:.3f} is now {c[0][2]:.3f}")
+                        continue
+                    gaps = [abs(u[3] - v[2]) for u, v in zip(c, c[1:])]
+                    if max(gaps, default=0) > .02: b.no(f"{w}: a letter of a label with a % complete does not follow the one before", f"{name}: {max(gaps):.3f}")
+                    held = (abs((a[0][2] + a[-1][3]) - (c[0][2] + c[-1][3])) / 2 if q is None else abs(a[0][2] - c[0][2]) if left else abs(a[-1][3] - c[-1][3]))
+                    if held > .05: b.no(f"{w}: a label with a % complete is not held where the layout holds it", f"{name}: {held:.3f}")
+                    if q is not None and c[-1][3] - c[0][2] > q["label_w"] + .05 and c[-1][3] - c[0][2] > a[-1][3] - a[0][2] + .05: b.no(f"{w}: a label with a % complete is wider than its room", f"{name}: {c[-1][3] - c[0][2]:.2f} in {q['label_w']:.2f}")
+                    b.ok[f"{w}: a label's line with a % complete, set again from its held end"] += 1
+    b.phase = "rules"; have = 0
+    for i, (name, l) in enumerate(G):
+        head = name.split(": ")[0]
+        if head in ("Done part", "Done mark") or i in key_done:
+            want = MARK if head == "Done mark" else DONE; have += head == "Done part"
+            for x in paint(l):
+                if head != "Done mark": b.cover[f"{w}: finished parts, {x[2]}"] += 1
+                if x[2] != want: b.no(f"{w}: {'an end mark' if head == 'Done mark' else 'a finished part'} in another colour than {want}", f"{x[2]}: {name}")
+        elif i in owner and owner[i] is not None:
+            p = owner[i]
+            if not touched(p): continue
+            fn, _h, gn = as_text(paint(l))
+            if head == "Label" and p.get("percent_label"):
+                at = number_at("".join(v[1] for v in fn), p)
+                if at is None: b.no(f"{w}: a % complete is missing from its bar's label", f"UID {p.get('uid')}")
+                else: tag_rule(b, w, p, lay["label_pt"], [(fn[j][1], fn[j][5], fn[j][6], fn[j][7], (ground_of(fn[j], gn) or [None])[0]) for j in sorted(at)])
+            if not (p["inside"] if head == "Label" else p["start_inside" if head == "Start date" else "finish_inside"]): continue
+            if head == "Start date" and any(v[2] < r[1] and v[3] > r[0] for v in fn for r in done_runs(p)): b.cover[f"{w}: start dates over the finished part"] += 1
+            ink_rule(b, w, lay, p, [(v[1], v[2], v[3], v[5], (ground_of(v, gn) or [None])[0], v[2]) for v in fn])
+        elif name == "Legend: % complete":
+            fn, _h, gn = as_text(paint(l)); c = (fn[0][5], (ground_of(fn[0], gn) or [None])[0])
+            if c != (DONE, MARK): b.no(f"{w}: the legend's % key is not the tag", f"ink {c[0]} on {c[1]}")
+    want = sum(any(r[1] - r[0] > .05 for r in done_runs(p)) for p in lay["items"])
+    if have < want: b.no(f"{w}: a finished part of the layout is not drawn", f"{have} of {want}")
+
+
+# ── the painted page ──
+PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "opacity", "paint-order", "font-family", "font-size", "font-weight", "font-style", "letter-spacing", "text-anchor", "visibility", "display", "clip-path", "mask-image", "filter",
+         "mix-blend-mode", "text-decoration-line", "transform", "stop-color"]
+VIEWS = ["bright", "dark", "contrast", "console", "print"]; F, FW, FS = PAINT.index("fill"), PAINT.index("font-weight"), PAINT.index("font-size")
+
+
+def rgb(s):
+    m = re.fullmatch(r"rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)", s); return None if not m or (m[4] and float(m[4]) < .5) else "".join(f"{round(float(x)):02X}" for x in m.groups()[:3])
+
+
+class Slide:
+    def __init__(self, d):
+        self.els, self.chars, self.views = d["els"], {int(k): v for k, v in d["chars"].items()}, d["views"]; self.kids = collections.defaultdict(list)
+        for i, e in enumerate(self.els): self.kids[e[3]].append(i)
+        self.clips = {dict(map(tuple, e[1])).get("id"): tuple((self.els[c][0], *(v for a, v in map(tuple, self.els[c][1]) if a != "id")) for c in self.kids[i]) for i, e in enumerate(self.els) if e[0] == "clipPath"}
+        self.css = {v: [s.split("\x01") for s in d["views"][v]["styles"]] for v in VIEWS}
+    def at(self, i): return dict(map(tuple, self.els[i][1]))
+    def style(self, i, v): return self.css[v][self.views[v]["st"][i]]
+    def tree(self, i): return [i, *(y for x in self.kids[i] for y in self.tree(x))]
+    def plain(self, s): m = re.search(r'url\("?#([^")]+)"?\)', s); return repr(self.clips.get(m[1], m[1])) if m else s
+    def look(self, i, skip=()):  # the element as it is painted: its tag, attributes and text, and its style in every view, clips by what they hold and never by their name
+        return self.els[i][0], tuple((a, self.plain(v)) for a, v in map(tuple, self.els[i][1]) if a not in ("id", *skip)), self.els[i][2], tuple(tuple(self.plain(x) for n, x in enumerate(self.style(i, v)) if PAINT[n] not in skip) for v in VIEWS)
+    def clip_of(self, i):  # the bands an element is cut to, or None
+        band = None
+        while i >= 0:
+            m = re.search(r'#([^")]+)', self.style(i, "bright")[PAINT.index("clip-path")])
+            if m: rects = [(float(r[1]), float(r[1]) + float(r[3])) for r in self.clips[m[1]]]; band = rects if band is None else [(max(a, c), min(b, d)) for a, b in band for c, d in rects if min(b, d) > max(a, c)]
+            i = self.els[i][3]
+        return band
+    def words(self, i):  # a text's letters with the element each stands in
+        s, kids = self.els[i][2], iter(self.kids[i]); out = []
+        for ch in s:
+            if ch == "\x02": out += self.words(next(kids))
+            else: out += [(ch, i)] * (2 if ord(ch) > 0xFFFF else 1)
+        return out
+    def letters(self, i):  # (letter, x0, x1, y, element)
+        w, xs = self.words(i), self.chars.get(i, [])
+        if len(w) != len(xs):
+            t = []; [t.append(c) for c in w if not (c[0].isspace() and (not t or t[-1][0].isspace()))]; w = t[:-1] if t and t[-1][0].isspace() and len(t) > len(xs) else t
+        return [(c, *x, e) for (c, e), x in zip(w, xs)] if len(w) == len(xs) else None
+    def group(self, cls): return [i for i, e in enumerate(self.els) if e[0] == "g" and cls in (dict(map(tuple, e[1])).get("class") or "").split()]
+
+
+def bands(s, i):  # the runs of x a filled box, or a split bar's boxes, covers
+    a = s.at(i); cut = s.clip_of(i)
+    if s.els[i][0] == "rect": runs = [(float(a["x"]), float(a["x"]) + float(a["width"]))]
+    elif s.els[i][0] == "path": runs = [(float(m[1]), float(m[3]) + float(m[2])) for m in re.finditer(r"M(-?[\d.]+) -?[\d.]+a([\d.]+) .*?H(-?[\d.]+)", a["d"])]
+    else: return []
+    return runs if cut is None else [(max(p, r), min(q, t)) for p, q in runs for r, t in cut if min(q, t) > max(p, r)]
+
+
+def page_rules(b, s, lay, seen):
+    w = "Page"; b.phase = "rules"
+    for g, p in zip(s.group("lss-item"), lay["items"]):
+        if not touched(p): continue
+        order = s.tree(g); texts = [i for i in order if s.els[i][0] == "text" and "lss-badge" not in (s.at(i).get("class") or "").split()]; runs = done_runs(p); lets = {i: s.letters(i) for i in texts}
+        if any(v is None for v in lets.values()): b.no(f"{w}: a text whose letters could not be placed", f"UID {p.get('uid')}"); continue
+        once_, clips = read_once(s, texts), {i: s.clip_of(i) for i in texts}
+        fills = [i for i in order if s.els[i][0] in ("rect", "path") and "lss-hit" not in s.at(i).get("class", "")]
+        for v in VIEWS:
+            shown = [(i, rgb(s.style(i, v)[F]), bands(s, i), order.index(i)) for i in fills]; shown = [x for x in shown if x[1] and x[2]]
+            under = lambda x, upto, y=None: next(((c, i) for i, c, bs, n in reversed(shown) if n < upto and any(a <= x <= z for a, z in bs)), (None, None))
+            spans = [x for x in shown if runs and x[0] != g and any(abs(x[2][0][0] - r[0]) < .02 and abs(x[2][-1][1] - runs[-1][1]) < .02 for r in runs[:1])]
+            if runs and any(r[1] - r[0] > .05 for r in runs):
+                span = next((x for x in spans if s.clip_of(x[0]) is not None or "done" in s.at(x[0]).get("class", "")), None)
+                if span is None: b.no(f"{w}: a finished part of the layout is not painted", f"{v}, UID {p.get('uid')}"); continue
+                seen["part", v][span[1]] += 1; marks = [x for x in shown if x[3] > span[3] and abs(x[2][-1][1] - runs[-1][1]) < .02 and x[2][-1][1] - x[2][0][0] < 1.03]
+                for x in marks: seen["mark", v][x[1]] += 1
+            else: marks = []
+            for (text, *_at), copies in once_.items():
+                first = next(i for i, k in copies if len(lets[i]) == len(text)) if any(len(lets[i]) == len(text) for i, k in copies) else copies[0][0]; text = "".join(c[0] for c in lets[first]); off = dict(copies); has = lambda i, j: 0 <= j - off[i] < len(lets[i]); at = number_at(text, p) if "lss-label" in s.at(first).get("class", "") else None
+                inside = "is-in" in s.at(first).get("class", "").split()
+                for j, (ch, x0, x1, _yy, _e) in enumerate(lets[first]):
+                    if ch.isspace() or x1 <= x0: continue
+                    if at and j in at:
+                        x = (x0 + x1) / 2; top = [i for i, _k in copies if has(i, j) and (clips[i] is None or any(a <= x <= z for a, z in clips[i])) and rgb(s.style(lets[i][j - off[i]][4], v)[F]) is not None][-1:]  # lead A196: a copy may carry the number unpainted
+                        if not top: b.no(f"{w}: a % complete is not painted", f"{v}, UID {p.get('uid')}"); break
+                        top = top[0]; e = lets[top][j - off[top]][4]; ink = rgb(s.style(e, v)[F]); ground, gi = under(x, order.index(top)); fs = float(s.style(e, v)[FS][:-2])
+                        if j == min(at): b.cover[f"{w}: % complete tags, {v}"] += 1; seen["tag ink", v][ink] += 1; seen["tag ground", v][ground if gi is not None and tag_box(s, g, gi, p, None) else "none"] += 1
+                        if j == min(at) and int(s.style(e, v)[FW]) < 700: b.no(f"{w}: a % complete that is not bold", f"{v}, UID {p.get('uid')}")
+                        want = max(.85 * lay["label_pt"], min(lay["label_pt"], 5.0))
+                        if j == min(at) and abs(fs - want) > .02: b.no(f"{w}: a % complete of another size than the rule's", f"{fs}, not {want:.2f}, UID {p.get('uid')}")
+                        continue
+                    if not inside or not runs: continue
+                    for t in (.12, .31, .5, .69, .88):
+                        x = x0 + t * (x1 - x0); tops = [i for i, _k in copies if has(i, j) and (clips[i] is None or any(a <= x <= z for a, z in clips[i]))]
+                        if not tops: b.no(f"{w}: a letter, or a part of one, is not painted", f"{ch!r}, {v}, UID {p.get('uid')}"); break
+                        ink = rgb(s.style(lets[tops[-1]][j - off[tops[-1]]][4], v)[F]); ground, gi = under(x, order.index(tops[-1]))
+                        if ground is None or ink is None: continue
+                        if any(gi == m[0] for m in marks):
+                            if contrast(ink, ground) < FLOOR: b.cover[f"{w}: NOTE a part of a letter on the 1-px end mark in its own colour, {v}"] += 1
+                            continue
+                        on = any(a <= x <= z for a, z in runs); b.cover[f"{w}: places of letters looked at, {'over the finished part' if on else 'on the bar'}, {v}"] += 1
+                        if contrast(ink, ground) < FLOOR: b.no(f"{w}: a letter in the ink of the {'finished part' if on else 'bar'} under it", f"{ch!r} {ink} on {ground}, {contrast(ink, ground):.2f}:1, {v}, UID {p.get('uid')}"); break
+    for g in s.group("lss-legend"):
+        kind = s.at(g).get("data-kind")
+        if kind == "progress":
+            for v in VIEWS: seen["part", v][rgb(s.style([i for i in s.tree(g) if s.els[i][0] in ("rect", "path")][1], v)[F])] += 1
+        if kind == "percent":
+            t = next(i for i in s.tree(g) if s.els[i][0] == "text"); box = [i for i in s.tree(g) if s.els[i][0] in ("rect", "path")]
+            for v in VIEWS: seen["tag ink", v][rgb(s.style(s.words(t)[0][1], v)[F])] += 1; seen["tag ground", v][rgb(s.style(box[0], v)[F]) if box else "none"] += 1
+
+
+def read_once(s, texts):  # each text once: {(its words, its place): [(element, where its letters begin in the whole)]}; a copy is the same letters at the same places, or a hidden part of them
+    out = collections.OrderedDict(); hidden = lambda i: any(s.at(q).get("aria-hidden") == "true" for q in (i, *up(s, i))); parts = []
+    for i in texts:
+        l = s.letters(i) or []; key = ("".join(c for c, _e in s.words(i)), round(l[0][3], 1) if l else 0, round(l[0][1], 1) if l else 0)  # a one-day bar has the same date twice, at two places
+        if key in out or not hidden(i): out.setdefault(key, []).append((i, 0))
+        else: parts.append((i, l, key))
+    for i, l, key in parts:
+        for _key, copies in out.items():
+            whole = s.letters(copies[0][0]) or []; k = next((k for k in range(len(whole) - len(l) + 1) if l and all(u[0] == v[0] and abs(u[1] - v[1]) < .06 and abs(u[3] - v[3]) < .06 for u, v in zip(l, whole[k:]))), None)
+            if k is not None: copies.append((i, k)); break
+        else: out.setdefault(key, []).append((i, 0))
+    for copies in out.values(): copies.sort()
+    return out
+
+
+def page_pair(b, o, n, lay):
+    b.phase = ""; w = "Page"; items_o, items_n, leg_o, leg_n = o.group("lss-item"), n.group("lss-item"), o.group("lss-legend"), n.group("lss-legend"); own_o, own_n = set(), set()
+    if len(items_o) != len(items_n) or len(items_n) != len(lay["items"]) or len(leg_o) != len(leg_n): b.no(f"{w}: not the same items or legend entries"); return
+    pairs = [(a, c, p, "item") for a, c, p in zip(items_o, items_n, lay["items"]) if touched(p)] + [(a, c, None, o.at(a).get("data-kind")) for a, c in zip(leg_o, leg_n) if o.at(a).get("data-kind") in ("progress", "percent")]
+    for a, c, _p, _k in pairs: own_o |= set(o.tree(a)); own_n |= set(n.tree(c))
+    drop = lambda s, own: [i for i, e in enumerate(s.els) if i not in own and e[0] not in ("defs", "clipPath") and s.els[max(e[3], 0)][0] != "clipPath"]
+    x, y = drop(o, own_o), drop(n, own_n)
+    if len(x) != len(y): b.no(f"{w}: elements came or went outside the finished parts and the numbers", f"{len(x)} are now {len(y)}")
+    for i, j in zip(x, y):
+        u, v = o.look(i), n.look(j)
+        if i == 0: u, v = (u[0], u[1], "", u[3]), (v[0], v[1], "", v[3])  # the one <defs> may come
+        if u != v:
+            part = "tag" if u[0] != v[0] else "attributes" if u[1] != v[1] else "text" if u[2] != v[2] else "paint"; cls = o.at(i).get("class", "") or u[0]; what = next((f"{VIEWS[k]} {PAINT[m]}: {p1} is now {p2}" for k in range(5) for m, (p1, p2) in enumerate(zip(u[3][k], v[3][k])) if p1 != p2), "") if part == "paint" else f"{u[1] if part == 'attributes' else u[2]} is now {v[1] if part == 'attributes' else v[2]}"; b.no(f"{w}: an element that may not change did ({part}): {cls}", what)
+        else: b.cover[f"{w}: elements equal in every view and in print"] += 1
+    for a, c, p, kind in pairs:
+        if o.look(a, ("style",))[1] != n.look(c, ("style",))[1] or o.look(a)[3] != n.look(c)[3]: b.no(f"{w}: an item's group changed", f"{o.look(a)[1]} is now {n.look(c)[1]}")
+        elif o.at(a).get("style") != n.at(c).get("style"): b.ok[f"{w}: a custom property on an item's group"] += 1
+        inner = lambda s, g: [i for i in s.tree(g)[1:] if not any(s.els[q][0] == "text" for q in up(s, i)) and s.els[i][0] != "text"]
+        no, nn = inner(o, a), inner(n, c); k = 0
+        for j in nn:
+            if k < len(no):
+                i = no[k]; u, v = o.look(i), n.look(j); done = "done-span" in o.at(i).get("class", "") or "done-mark" in o.at(i).get("class", "") or "legend-done" in o.at(i).get("class", "")
+                if u == v: k += 1; b.cover[f"{w}: elements of a finished or numbered item equal"] += 1; continue
+                if done and o.look(i, ("fill", "class"))[:3] == n.look(j, ("fill", "class"))[:3] and o.look(i, ("fill",))[3] == n.look(j, ("fill",))[3]: k += 1; b.ok[f"{w}: {'the legend key of the finished part' if kind == 'progress' else 'Done mark' if 'done-mark' in o.at(i).get('class', '') else 'Done part'}: fill"] += 1; continue
+            if n.els[j][0] == "g" and not n.at(j).get("style"): b.ok[f"{w}: a group round copies of a text"] += 1; continue
+            if n.els[j][0] in ("rect", "path") and (kind == "percent" or (p and p.get("percent_label"))) and tag_box(n, c, j, p, kind): b.ok[f"{w}: a ground drawn for a % complete"] += 1; continue
+            b.no(f"{w}: a shape that may not change did, or came: {n.at(j).get('class') or n.els[j][0]}", f"{o.look(no[k])[1] if k < len(no) else None} is now {n.look(j)[1]}")
+            if k < len(no) and n.els[j][0] == o.els[no[k]][0]: k += 1
+        if k < len(no): b.no(f"{w}: a shape is gone: {o.at(no[k]).get('class') or o.els[no[k]][0]}", f"UID {p.get('uid') if p else kind}")
+        to, tn = read_once(o, [i for i in o.tree(a) if o.els[i][0] == "text"]), read_once(n, [i for i in n.tree(c) if n.els[i][0] == "text"])
+        if [t[0] for t in to] != [t[0] for t in tn]: b.no(f"{w}: the texts, read once each, are not the same", f"{[t[0] for t in to]} are now {[t[0] for t in tn]}"); continue
+        for (key, old), (_key, new) in zip(to.items(), tn.items()):
+            old = [i for i, _k in old]; new = [i for i, _k in sorted(new, key=lambda c: (len(n.letters(c[0]) or ()) < len(n.letters(new[0][0]) or ()) or len(n.words(c[0])) < len(key[0]), c))]  # the whole text first
+            for extra in new[1:]:
+                b.ok[f"{w}: a copy of a text over the finished part"] += 1
+                if not any(n.at(q).get("aria-hidden") == "true" for q in (extra, *up(n, extra))): b.cover[f"{w}: NOTE a copy of a text that a screen reader reads again"] += 1
+            lo, ln = o.letters(old[0]), n.letters(new[0]); at = (number_at(key[0], p) if p and "lss-label" in o.at(old[0]).get("class", "") else {0} if kind == "percent" and key[0] == "%" else None) or set()
+            if lo is None or ln is None or len(lo) != len(ln): b.no(f"{w}: a text whose letters could not be placed", key[0]); continue
+            wo, wn = o.at(old[0]), n.at(new[0]); end = wo.get("text-anchor", "start"); keep = ("x", "text-anchor", "stroke-width")
+            if any(wo.get(q) != wn.get(q) for q in keep) or (wo.get("y") != wn.get("y") and kind != "percent"): b.no(f"{w}: a text's anchor changed", f"{key[0]}: {[wo.get(q) for q in keep]} is now {[wn.get(q) for q in keep]}")
+            for j, (u, v) in enumerate(zip(lo, ln)):
+                if not at and (abs(u[1] - v[1]) > .03 or abs(u[2] - v[2]) > .03 or abs(u[3] - v[3]) > .01): b.no(f"{w}: a letter moved", f"{u[:4]} is now {v[:4]} in {key[0]!r}"); break
+                if at and ((end == "start" and j < min(at) and abs(u[1] - v[1]) > .03) or (abs(u[3] - v[3]) > .01 and j not in at)): b.no(f"{w}: a letter before the % complete moved", f"{u[:4]} is now {v[:4]} in {key[0]!r}"); break
+                if j in at or u[0].isspace(): continue
+                for view in VIEWS:
+                    a1, a2 = o.style(u[4], view), n.style(v[4], view); d = [PAINT[m] for m, (q, r) in enumerate(zip(a1, a2)) if q != r and PAINT[m] != "clip-path"]
+                    if d == ["fill"] and p and done_runs(p) and "is-in" in wo.get("class", ""): b.ok[f"{w}: a letter's own colour under the copies"] += 1
+                    elif d: b.no(f"{w}: a letter's {d[0]} changed", f"{view}: {a1[PAINT.index(d[0])]} is now {a2[PAINT.index(d[0])]} in {key[0]!r}"); break
+            if at and lo and ln and kind != "percent":
+                held = abs(lo[0][1] - ln[0][1]) if end == "start" else abs(lo[-1][2] - ln[-1][2])
+                if held > .05: b.no(f"{w}: a label with a % complete is not held where the layout holds it", f"{key[0]}: {held:.3f}")
+                b.ok[f"{w}: a % complete set as a tag"] += 1
+
+
+def up(s, i):
+    i = s.els[i][3]
+    while i >= 0: yield i; i = s.els[i][3]
+
+
+def tag_box(n, g, j, p, kind):  # the box lies under its number and hardly past it
+    r = bands(n, j)
+    if len(r) != 1: return False
+    for t in (i for i in n.tree(g) if n.els[i][0] == "text"):
+        l = n.letters(t) or []; at = {0} if kind == "percent" and l and l[0][0] == "%" else number_at("".join(c[0] for c in l), p) if p else None
+        if at: x0, x1 = min(l[i][1] for i in at), max(l[i][2] for i in at); return r[0][0] <= x0 + .06 and r[0][1] >= x1 - .06 and r[0][0] >= x0 - 2.5 and r[0][1] <= x1 + 2.5 and j < t
+    return False
+
+
+# ── a case, and all of them ──
+def load(f): return json.loads(gzip.decompress(f.read_bytes()))
+def one(job):
+    fo, fn, allow, rules_only = job; new = load(fn); b = Book(new["case"]); old = load(fo) if fo else None; seen = collections.defaultdict(collections.Counter)
+    if old and not rules_only:
+        for group in ("hash", "text"):
+            u, v = old[group], new[group]
+            for cell in sorted(u.keys() | v.keys()):
+                if u.get(cell) == v.get(cell): b.cover[f"cells equal: {re.split(r'[./:]', cell)[0]}"] += 1; continue
+                x, y = u.get(cell) or "", v.get(cell) or ""; i = next((i for i, (c, d) in enumerate(zip(x, y)) if c != d), min(len(x), len(y))); say = f"…{x[max(0, i - 60):i + 60]!r} is now …{y[max(0, i - 60):i + 60]!r}" if group == "text" else ""
+                if allow and re.fullmatch(allow, cell): b.ok[f"allowed by --allow: {cell}: {say[:200]}"] += 1
+                else: b.no(cell, say)
+        for name in ("layouts", "painted"):
+            u, v = (old[name], new[name]) if name == "layouts" else ([l for q in PAGES if q in old.get(name, {}) for l in old[name][q]], [l for q in PAGES if q in new.get(name, {}) for l in new[name][q]])
+            if len(u) != len(v): b.no(f"layout: {len(u)} slides are now {len(v)}")
+            for k, (x, y) in enumerate(zip(u, v)):
+                for key in dict.fromkeys([*x, *y]):
+                    if x.get(key, "absent") != y.get(key, "absent"): b.no(f"layout.{key}", f"slide {k + 1}: {str(x.get(key, 'absent'))[:80]} is now {str(y.get(key, 'absent'))[:80]}")
+                    else: b.cover["layout keys equal"] += 1
+                if list(x) != list(y): b.no("layout: the keys stand in another order")
+        for name in ("pptx", "pdf"):
+            if len(old[name]) != len(new[name]): b.no(f"{name}: {len(old[name])} slides are now {len(new[name])}")
+    lays = new["layouts"] if not new["case"].startswith("extra|") else new["painted"][new["page"]]  # an extra's files come from the program's own door, on the file's own data date
+    for k, x in enumerate(new["pptx"]): pptx(b, k, lays[k] if k < len(lays) else None, old["pptx"][k] if old and k < len(old["pptx"]) else None, x, rules_only); b.cover["PowerPoint slides"] += 1
+    for k, x in enumerate(new["pdf"]): pdf(b, k, lays[k] if k < len(lays) else None, old["pdf"][k] if old and k < len(old["pdf"]) else None, x, rules_only); b.cover["PDF pages"] += 1
+    for page, slides in new["svg"].items():
+        olds = old["svg"].get(page, []) if old else []
+        if old and not rules_only and len(olds) != len(slides): b.no(f"Page: {len(olds)} painted slides are now {len(slides)}")
+        for k, d in enumerate(slides):
+            s = Slide(d); lay = new["painted"][page][k]; b.cover["painted slides"] += 1
+            if old and not rules_only and k < len(olds): page_pair(b, Slide(olds[k]), s, lay)
+            page_rules(b, s, lay, seen)
+    return b.case, dict(b.bad), b.ok, b.cover, {k: dict(v) for k, v in seen.items()}
+PAGES = ("timeline", "compare")
+def safe(job):
+    try: return one(job)
+    except Exception as e:
+        import traceback; return job[1].name, {"THE INSTRUMENT FAILED": [traceback.format_exc()[-600:]]}, collections.Counter(), collections.Counter(), {}
+
+
+def main():
+    a = sys.argv[1:]; opt = lambda n, d: a[a.index(n) + 1] if n in a else d; old, new = Path(a[0]), Path(a[1]); allow, procs, show = opt("--allow", ""), int(opt("--procs", "1")), int(opt("--show", "3")); rules_only = "--rules-only" in a; subset = "--subset" in a
+    fo, fn = {f.name: f for f in old.glob("*.json.gz")}, {f.name: f for f in new.glob("*.json.gz")}; bad, ok, cover, seen = collections.defaultdict(list), collections.Counter(), collections.Counter(), collections.defaultdict(collections.Counter)
+    if not subset:
+        for f in sorted(fo.keys() ^ fn.keys()): bad["a case only in " + ("NEW" if f in fn else "OLD")].append(("", load((fo | fn)[f])["case"]))
+    jobs = [(fo.get(f), fn[f], allow, rules_only) for f in sorted(fn)]
+    if not jobs: bad["no case at all"].append(("", ""))
+    with mp.Pool(procs) as pool:
+        for case, b, o, c, s in pool.imap_unordered(safe, jobs, 4):
+            for name, hits in b.items(): bad[name] += [(case, h) for h in hits]
+            ok += o; cover += c
+            for k, v in s.items(): seen[k] += collections.Counter(v)
+    for v in VIEWS if not NO_RULES else ():  # one colour a view, on the page: over all cases together
+        part, mark, ink, ground = (seen[k, v] for k in ("part", "mark", "tag ink", "tag ground"))
+        if len(part) > 1: bad[f"Page: more than one colour of the finished part, {v}"].append(("all", dict(part)))
+        if len(mark) > 1: bad[f"Page: more than one colour of the end mark, {v}"].append(("all", dict(mark)))
+        if part and mark and contrast(max(part, key=part.get), max(mark, key=mark.get)) < 7: bad[f"Page: the end mark is not the opposite of the finished part, {v}"].append(("all", (dict(part), dict(mark))))
+        if part and (set(ink) - set(part) or set(ground) - set(mark)): bad[f"Page: a % complete that is not the one tag, {v}"].append(("all", f"ink {dict(ink)} on {dict(ground)}; finished part {dict(part)}, end mark {dict(mark)}"))
+        if v in ("bright", "print") and part and set(part) != {DONE}: bad[f"Page: the finished part is not {DONE}, {v}"].append(("all", dict(part)))
+        if v in ("bright", "print") and mark and set(mark) != {MARK}: bad[f"Page: the end mark is not {MARK}, {v}"].append(("all", dict(mark)))
+        if part: cover[f"Page: finished parts in {v}, {', '.join(map(str, part))}; end marks {', '.join(map(str, mark))}"] += sum(part.values())
+    old_static, new_static = (json.loads(f.read_text()) if (f := d / "static.json").exists() else {} for d in (old, new)); moved = [n for n in sorted(old_static.keys() | new_static.keys()) if old_static.get(n) != new_static.get(n)]
+    print(f"{len(jobs)} cases of NEW against {len(fo)} of OLD\n\nWHAT WAS LOOKED AT"); [print(f"  {n:>9}  {k}") for k, n in sorted(cover.items())]
+    print("\nDIFFERS, AS R-A196-4 ALLOWS"); [print(f"  {n:>9}  {k}") for k, n in sorted(ok.items())]; print(f"  page files changed (a note): {', '.join(moved) or 'none'}")
+    print("\nDIFFERS, AND MAY NOT" if bad else ""); [print(f"  {len(h):>9}  {k}\n" + "\n".join(f"             {c}: {d}" for c, d in h[:show])) for k, h in sorted(bad.items(), key=lambda kv: -len(kv[1]))]
+    print("\nVERDICT:", f"NOT EQUAL: {sum(map(len, bad.values()))} difference(s) under {len(bad)} name(s)" if bad else "EQUAL"); sys.exit(bool(bad))
+if __name__ == "__main__": main()
