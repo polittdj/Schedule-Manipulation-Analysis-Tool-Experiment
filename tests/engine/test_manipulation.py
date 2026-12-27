@@ -5,12 +5,13 @@ from __future__ import annotations
 import datetime as dt
 import itertools
 from itertools import pairwise
+from typing import Any
 
 import pytest
 
 from schedule_forensics.engine.diff import diff_versions
 from schedule_forensics.engine.manipulation import detect_manipulation, trend_across_versions
-from schedule_forensics.engine.recommendations import Severity
+from schedule_forensics.engine.recommendations import Finding, Severity
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.schedule import Schedule
@@ -451,10 +452,10 @@ def _dig_pour_roof(*children: int, linked: bool = True) -> Schedule:
 @pytest.mark.parametrize(
     ("children", "severity", "says"),
     [
-        ((4, 6), Severity.LOW, "took 10 wd → its 2 child activities take 10 wd"),
-        ((4, 9), Severity.LOW, "take 13 wd"),
+        ((4, 6), Severity.LOW, "took 10 wd → its 2 child activities hold 10 wd"),
+        ((4, 9), Severity.LOW, "hold 13 wd"),
         # the trap: a critical ten-day activity whose work is one day now
-        ((1,), Severity.HIGH, "took 10 wd → its 1 child activity takes 1 wd"),
+        ((1,), Severity.HIGH, "took 10 wd → its 1 child activity holds 1 wd"),
     ],
 )
 def test_an_activity_turned_into_a_summary_is_not_a_deletion(
@@ -493,5 +494,127 @@ def test_a_deleted_activity_and_a_deleted_link_beside_a_breakdown_are_still_told
 def test_a_summary_turned_back_into_an_activity_added_nothing_but_lost_its_children() -> None:
     diff = diff_versions(_dig_pour_roof(4, 6), _dig_pour_roof())
     assert diff.added_tasks == () and diff.added_links == () and diff.became_summary == ()
-    assert diff.deleted_tasks == (20, 21)
-    assert diff_versions(_dig_pour_roof(), _dig_pour_roof(4, 6)).became_summary == (2,)
+    assert diff.deleted_tasks == (20, 21) and diff.became_activity == (2,)
+    ahead = diff_versions(_dig_pour_roof(), _dig_pour_roof(4, 6))
+    assert ahead.became_summary == (2,) and ahead.became_activity == ()
+
+
+def _with(schedule: Schedule, **by_uid: dict[str, Any]) -> Schedule:
+    """``schedule`` with fields of single rows changed: ``_with(s, u20={"is_active": False})``."""
+    return schedule.model_copy(
+        update={
+            "tasks": tuple(
+                t.model_copy(update=by_uid.get(f"u{t.unique_id}", {})) for t in schedule.tasks
+            )
+        }
+    )
+
+
+def _broken_down(prior: Schedule, current: Schedule) -> Finding:
+    found = {f.metric_id: f for f in detect_manipulation(current, prior)}
+    return found["MANIP_BROKEN_DOWN"]
+
+
+_DONE = {"percent_complete": 100.0, "actual_start": MON, "actual_finish": MON}
+
+
+def _outlined(schedule: Schedule, wbs: str | None) -> Schedule:
+    """As MS Project writes it: outline numbers, and a WBS column that says nothing or its own."""
+    return schedule.model_copy(
+        update={
+            "tasks": tuple(
+                t.model_copy(
+                    update={"outline_number": t.wbs, "wbs": wbs and f"{wbs}-{t.unique_id}"}
+                )
+                for t in schedule.tasks
+            )
+        }
+    )
+
+
+@pytest.mark.parametrize("wbs", [None, "CIV"])
+def test_the_outline_says_who_is_under_a_summary_not_the_wbs_column(wbs: str | None) -> None:
+    """A real summary with 21 children read "its 0 child activities take 0 wd", HIGH."""
+    prior = _outlined(_dig_pour_roof(), wbs)
+    same = _broken_down(prior, _outlined(_dig_pour_roof(4, 6), wbs))
+    assert same.severity is Severity.LOW and "its 2 child activities hold 10 wd" in same.detail
+    less = _broken_down(prior, _outlined(_dig_pour_roof(4, 1), wbs))
+    assert less.severity is Severity.HIGH and "its 2 child activities hold 5 wd" in less.detail
+
+
+def test_children_the_file_does_not_tell_are_not_called_zero_days() -> None:
+    current = _with(_dig_pour_roof(4, 1), u2={"wbs": None})
+    finding = _broken_down(_dig_pour_roof(), current)
+    assert finding.severity is Severity.LOW
+    assert "the file does not tell which activities are under it" in finding.detail
+    assert "less working time" not in finding.detail
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "severity"),
+    [
+        ({"u2": _DONE}, {"u20": _DONE, "u21": _DONE}, Severity.LOW),  # it was finished
+        ({}, {"u20": _DONE, "u21": _DONE}, Severity.LOW),  # it finished early in between
+        ({}, {"u20": _DONE}, Severity.MEDIUM),  # one child is what it took, the other a plan
+        ({"u2": {"is_active": False}}, {}, Severity.MEDIUM),
+        ({}, {}, Severity.HIGH),
+    ],
+)
+def test_time_that_was_worked_is_not_time_taken_out(
+    before: dict[str, Any], after: dict[str, Any], severity: Severity
+) -> None:
+    prior, current = _with(_dig_pour_roof(), **before), _with(_dig_pour_roof(4, 3), **after)
+    if before.get("u2") == {"is_active": False}:
+        severity = Severity.LOW  # an inactive activity held no planned time
+    assert _broken_down(prior, current).severity is severity
+
+
+def test_a_gap_between_the_children_hides_no_cut() -> None:
+    """Four and one days with a week between them span ten days and hold five."""
+    current = _dig_pour_roof(4, 1)
+    links = tuple(
+        r.model_copy(update={"lag_minutes": 5 * DAY}) if r.successor_id == 21 else r
+        for r in current.relationships
+    )
+    current = current.model_copy(update={"relationships": links})
+    finding = _broken_down(_dig_pour_roof(), current)
+    assert finding.severity is Severity.HIGH and "hold 5 wd" in finding.detail
+
+
+def test_children_side_by_side_are_told_as_that_and_not_as_less_work() -> None:
+    current = _dig_pour_roof(6, 6)
+    side_by_side = current.model_copy(
+        update={"relationships": tuple(r for r in current.relationships if r.successor_id != 21)}
+    )
+    finding = _broken_down(_dig_pour_roof(), side_by_side)
+    assert finding.severity is Severity.MEDIUM
+    assert "hold 12 wd, side by side in 6 wd" in finding.detail
+    assert "less working time" not in finding.detail
+    in_a_row = _broken_down(_dig_pour_roof(), current)
+    assert in_a_row.severity is Severity.LOW and "side by side" not in in_a_row.detail
+
+
+def test_an_inactive_child_holds_no_time_and_is_named() -> None:
+    finding = _broken_down(_dig_pour_roof(), _with(_dig_pour_roof(4, 6), u21={"is_active": False}))
+    assert finding.severity is Severity.HIGH
+    assert "its 2 child activities hold 4 wd (1 inactive)" in finding.detail
+
+
+def test_an_elapsed_activity_is_compared_by_the_working_time_it_occupies() -> None:
+    """14 elapsed days are 42 working days' minutes and ten working days."""
+    elapsed = {"duration_minutes": 14 * 1440, "duration_is_elapsed": True}
+    prior = _with(_dig_pour_roof(), u2=elapsed)
+    same, less = (_broken_down(prior, _dig_pour_roof(4, n)) for n in (6, 5))
+    assert "took 10 wd" in same.detail and same.severity is Severity.LOW
+    assert "less working time" in less.detail and less.severity is not Severity.LOW
+
+
+def test_a_child_on_hours_of_its_own_is_not_measured_on_the_projects_axis() -> None:
+    """A night crew's day is no time at all on the day shift's axis: only the durations count."""
+    nights = Calendar(
+        uid=7, name="Nights", working_minutes_per_day=DAY, day_segments=((0, 240), (1200, 1440))
+    )
+    current = _with(_dig_pour_roof(4, 6), u20={"calendar_uid": 7})
+    current = current.model_copy(update={"calendars": (current.calendar, nights)})
+    finding = _broken_down(_dig_pour_roof(), current)
+    assert finding.severity is Severity.LOW and "side by side" not in finding.detail
