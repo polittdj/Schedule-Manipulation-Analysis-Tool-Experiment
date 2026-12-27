@@ -21826,3 +21826,15 @@ commit, not a rebase. The resolution:
 - **The proof that no slide, date or number changed:** 1,267 cases against `main`; only the two sentences differ, and with the old words put back every cell is equal. 43 of 43 exported files equal byte for byte with the real version numbers.
 - **Close-out:** README, USER-GUIDE, INSTALL.md, MANUAL.md (chapters 7, 18, 19, 25), the archive, the wheel and nine installers, the release kit. Records: `session28/`.
 - **CI on `86dad015`:** shard 2 of 6 and floor shard 2 of 3 red, tests only: two re-pinned oracles that could not hold as written, and the fingerprint of the controls' text (the Restore box's words). The pinned PowerPoint, PDF, Excel, record and state fingerprints of the same eight schedules were equal. Mended in the tests, with no fingerprint typed anew.
+
+## 2026-12-27 (b) — POLARIS: the DCMA link checks, CPLI and BEI count as Acumen does; DCMA-12 cannot pass unmoved (ADR-0585; latest ADR-0585) · v1.0.329
+
+- **The ask:** "there's some DCMA metrics in the 14 point assessment that are not correct"; then "Count it the same way Acumen does."
+- **Measured:** 30 schedules with a whole-schedule Fuse ribbon among the operator's exports, every tile, activity by activity where a grid was exported. Wrong on `main`: Lags, SS/FF %, CPLI, BEI, the N/A of an un-baselined file, and DCMA-12.
+- **DCMA-12** reported PASS on ten files in which its 100-day delay had moved nothing, and FAIL on four in which it never reached a started activity.
+- **Red first:** 33 tests. **Mutants:** eight, all red by name in the end; the survivor (the "nothing moved" guard) showed that N/A was the wrong answer for a pinned finish.
+- **Then "figure out why Acumen disagrees with Polaris on those four files":** FX05 was a hole of ours (fixed); FX06 is Fuse's (the same network as FX04, two marks in one report); the two Jacked Up files are FAILs on purpose.
+- **"Try to break every one of the metrics":** a blind tester rebuilt the DCMA checks from the library's text and attacked them on 23,000 random schedules. Five defects, all at edges that no committed file reaches, one of them this session's own; fixed red first.
+- **Pure-logic mode:** over 34 files only DCMA-12 changed, on six.
+- **Previous merge:** #771 as `58cb2a6e`, tree equal to the green head `79e86797`; `main`'s run 52059387696 was still in progress at this writing.
+- **Not run here:** the whole test suite; CI runs it.
