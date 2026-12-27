@@ -7,7 +7,9 @@ gate-locked DCMA audit so they can never disturb either, exactly like ``health_e
 
 * **Out-of-sequence logic** — a finish-to-start successor that *recorded progress* before its
   predecessor finished: ``successor.actual_start`` precedes ``predecessor.actual_finish`` (or the
-  predecessor has no recorded finish at all while the successor has already started). Restricted to
+  predecessor has no recorded finish at all while the successor has already started). A LEAD on the
+  link is part of the logic: a successor that started no earlier than its lead allows did what the
+  link says (ADR-0596). Restricted to
   FS links, where the rule is unambiguous (the dominant link type). This is the classic "broken
   logic / status override" signature: the team worked the network in an order the logic forbids.
 * **Redundant logic** — a direct link ``A → C`` when a longer path ``A → … → C`` (length ≥ 2)
@@ -28,7 +30,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from schedule_forensics.engine.metrics._common import non_summary
+from schedule_forensics.engine.metrics._common import non_summary, to_offset
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 
@@ -113,6 +115,13 @@ def _out_of_sequence(schedule: Schedule, ns_ids: set[int]) -> LogicCheck:
         # only progressed work can be out of sequence: the successor must have actually started
         if succ.actual_start is None:
             continue
+        if r.lag_minutes < 0:
+            # measured on the project calendar, the axis a lead is stated on; where the
+            # predecessor is still running, against the finish the file forecasts for it
+            finish = to_offset(schedule, pred.actual_finish or pred.finish)
+            start = to_offset(schedule, succ.actual_start)
+            if finish is not None and start is not None and start >= finish + r.lag_minutes:
+                continue
         # violated if the predecessor has no recorded finish, or finished after the successor began
         if pred.actual_finish is None or succ.actual_start < pred.actual_finish:
             offenders.append((r.predecessor_id, r.successor_id))
@@ -130,7 +139,8 @@ def _out_of_sequence(schedule: Schedule, ns_ids: set[int]) -> LogicCheck:
             "Finish-to-start successors that recorded progress before their predecessor finished "
             "(the successor's actual start precedes the predecessor's actual finish, or the "
             "predecessor has no recorded finish while the successor has already started) — work "
-            "done in an order the logic forbids, a status-override / broken-logic signature."
+            "done in an order the logic forbids, a status-override / broken-logic signature. A "
+            "start that the link's own lead allows is in sequence."
         ),
         offender_uids=offender_uids,
     )

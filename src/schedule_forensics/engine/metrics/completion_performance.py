@@ -229,7 +229,9 @@ def _staleness(schedule: Schedule) -> MetricResult:
     elapsed = (status.date() - schedule.project_start.date()).days
     if elapsed <= 0:
         return MetricResult(mid, name, 0, 0, 0.0, "%", CheckStatus.NOT_APPLICABLE)
-    quiet = max(0, (status.date() - max(finishes).date()).days)
+    # the share OF the elapsed schedule: a finish recorded before the project start leaves all of
+    # it quiet, 100 %, and not the 600 % that days counted from before the start came to (ADR-0596)
+    quiet = min(elapsed, max(0, (status.date() - max(finishes).date()).days))
     return MetricResult(
         mid,
         name,
