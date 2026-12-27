@@ -66,37 +66,22 @@ def margin_left_minutes(task: Task) -> int:
     return round(task.duration_minutes * (100.0 - task.percent_complete) / 100.0)
 
 
-def without_margin(schedule: Schedule, margin: Sequence[Task]) -> tuple[Schedule, dict[int, int]]:
-    """The schedule, and the ``compute_cpm(duration_overrides=...)`` for it, with what is left of
-    the ``margin`` activities taken out (ADR-0589).
+def without_margin(margin: Sequence[Task]) -> dict[int, int]:
+    """The ``compute_cpm(duration_overrides=...)`` that takes what is LEFT of the ``margin``
+    activities out of the network, their logic staying (ADR-0589).
 
-    A margin that has not started goes to zero. One that has cannot: a zero override put its finish
-    at its actual START, so the days already used came back as protection. It ends where its
-    performed part ended, at the recorded Stop, or after its performed length where the file
-    records no Stop. A finished one is a record and stays."""
-    overrides: dict[int, int] = {}
-    ended: dict[int, dict[str, object]] = {}
+    One that has not started goes to zero. One that has keeps the part it has used: where the file
+    records its Stop / Resume an override is the remaining duration, so 0 ends it where the rest
+    would have resumed; elsewhere an override is the whole duration, so it is the used part. One
+    with nothing left stays as it is."""
+    out: dict[int, int] = {}
     for t in margin:
-        if t.is_complete:
+        if margin_left_minutes(t) <= 0:
             continue
-        stopped = t.stop or t.resume
-        if t.actual_start is None:
-            overrides[t.unique_id] = 0
-        elif stopped is None:
-            overrides[t.unique_id] = max(t.duration_minutes - margin_left_minutes(t), 0)
-        elif margin_left_minutes(t) > 0:
-            ended[t.unique_id] = {
-                "percent_complete": 100.0,
-                "actual_finish": stopped,
-                "remaining_duration_minutes": 0,
-            }
-    if ended:
-        tasks = tuple(
-            t.model_copy(update=ended[t.unique_id]) if t.unique_id in ended else t
-            for t in schedule.tasks
-        )
-        schedule = schedule.model_copy(update={"tasks": tasks})
-    return schedule, overrides
+        resumes = t.actual_start is not None and (t.resume or t.stop) is not None
+        used = max(t.duration_minutes - margin_left_minutes(t), 0)
+        out[t.unique_id] = 0 if resumes else used
+    return out
 
 
 @dataclass(frozen=True)
@@ -226,8 +211,7 @@ def compute_margin(
     total_margin_days = round(sum(mt.remaining_days for mt in tasks), 1)
     on_critical_count = sum(1 for mt in tasks if mt.on_critical)
 
-    bare, overrides = without_margin(schedule, margin)
-    finish_without = compute_cpm(bare, duration_overrides=overrides or None).project_finish
+    finish_without = compute_cpm(schedule, duration_overrides=without_margin(margin)).project_finish
     effective_margin_days = round(max(0, cpm.project_finish - finish_without) / wmpd, 1)
 
     tasks.sort(key=lambda mt: mt.duration_days, reverse=True)

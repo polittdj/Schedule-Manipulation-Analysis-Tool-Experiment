@@ -3195,7 +3195,9 @@ def create_app(
             # activity is carried at ZERO duration in every iteration — via the existing
             # three-point surface, exactly as ADR-0254 queued. The [E, D] read window below
             # is untouched; only the CURVE's basis moves, and the payload labels which one.
-            three_point = {**three_point, **dict.fromkeys(margin_uids, (0, 0, 0))}
+            # A finished margin is a record with nothing left to zero (ADR-0589).
+            left = [u for u in margin_uids if not sch.tasks_by_id[u].is_complete]
+            three_point = {**three_point, **dict.fromkeys(left, (0, 0, 0))}
         heavy = len(sch.tasks_by_id) >= OFFLOAD_TASK_THRESHOLD
         try:
             result = run_maybe_offloaded(

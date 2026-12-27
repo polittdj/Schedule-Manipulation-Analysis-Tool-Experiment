@@ -2357,7 +2357,9 @@ def compute_cpm(
     sampled durations, so the simulation can never diverge from this trusted solver
     (Law 2). Everything else — calendars, lags, constraints, progress/remaining handling,
     summary logic — is unchanged. When ``None`` (the default) the result is byte-identical
-    to the no-argument call.
+    to the no-argument call. The override of a started activity whose file records where its
+    work resumes is its REMAINING duration, and 0 is a remaining like any other: the activity
+    ends where it would have resumed, not where it started (ADR-0589).
     """
     tasks = _scheduled_tasks(schedule)
 
@@ -2628,7 +2630,9 @@ def compute_cpm(
                 rem_w = _remaining(tid)
             elif restart_at is not None:
                 stored_rem = ov_r.get(tid, task.remaining_duration_minutes)
-                rem_w = stored_rem if stored_rem is not None and stored_rem > 0 else None
+                # an override of 0 SAYS that nothing is left (ADR-0589); a stored 0 is the record's
+                # own plan, which ran its whole duration from the actual start
+                rem_w = stored_rem if stored_rem is not None and stored_rem > 0 else ov_r.get(tid)
             resumed_w = False
             if started_wall is not None and restart_at is not None and rem_w is not None:
                 rem = rem_w
@@ -2791,7 +2795,8 @@ def compute_cpm(
             rem_r = _remaining(tid)
         elif restart_at is not None:
             stored_rem = ov_r.get(tid, task.remaining_duration_minutes)
-            rem_r = stored_rem if stored_rem is not None and stored_rem > 0 else None
+            # an override of 0 says that nothing is left (ADR-0589), as on the wall path above
+            rem_r = stored_rem if stored_rem is not None and stored_rem > 0 else ov_r.get(tid)
         remaining_placed = False
         if started_off is not None and restart_at is not None and rem_r is not None:
             rem = rem_r

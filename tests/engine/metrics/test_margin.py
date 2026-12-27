@@ -305,8 +305,88 @@ def test_only_the_margin_that_is_left_counts(
     month = compute_margin_dashboard([("v", schedule, cpm)]).months[0]
     assert (month.total_margin_wd, month.effective_margin_wd) == (total, effective)
     with_it, without = deterministic_margin_bounds(schedule, None, frozenset({2}))
-    if recorded:  # without a Stop the risk engine runs a started activity's remaining on its own
+    if (
+        recorded or not margin
+    ):  # without a Stop the risk engine runs a started activity's rest alone
         assert with_it - without == effective * 480
+
+
+def test_a_margin_that_ran_ahead_of_its_predecessor_protects_only_what_is_left() -> None:
+    """The margin was started while the work before it still had ten days to go. With its last two
+    days taken out, delivery still waits for that work."""
+    schedule = _buffered(**_USED)
+    late = schedule.tasks[0].model_copy(
+        update={
+            "duration_minutes": 38 * 480,
+            "percent_complete": 74.0,
+            "actual_finish": None,
+            "stop": _at(27, 17),
+            "resume": _at(28),
+            "remaining_duration_minutes": 10 * 480,
+        }
+    )
+    schedule = schedule.model_copy(update={"tasks": (late, *schedule.tasks[1:])})
+    cpm = compute_cpm(schedule)
+    assert cpm.project_finish == (38 + 2 + 5) * 480
+    found = compute_margin(schedule, cpm)
+    assert (found.total_margin_days, found.effective_margin_days) == (2.0, 2.0)
+
+
+def test_a_margin_put_off_to_the_data_date_is_not_given_the_gap() -> None:
+    """Ten days used, then the rest put off by eight days to the data date: ten are left, and
+    delivery cannot start before the data date without them."""
+    put_off = {
+        "actual_start": _at(10),
+        "stop": _at(19, 17),
+        "resume": _at(28),
+        "remaining_duration_minutes": 10 * 480,
+        "percent_complete": 50.0,
+    }
+    schedule = _buffered(**put_off)
+    found = compute_margin(schedule, compute_cpm(schedule))
+    assert (found.total_margin_days, found.effective_margin_days) == (10.0, 10.0)
+
+
+@pytest.mark.parametrize(
+    ("margin", "left"),
+    [
+        ({"percent_complete": 50.0}, 10.0),  # half used, and no start on record
+        ({"percent_complete": 50.0, "actual_start": _at(10)}, 10.0),  # no remaining, no Stop
+        (
+            {"percent_complete": 99.0, "actual_start": _at(10), "stop": _at(29, 17)},
+            0.0,
+        ),  # Stop only
+        ({"percent_complete": 99.0, "actual_start": _at(10), "resume": _at(30)}, 0.0),
+        ({"percent_complete": 100.0}, 0.0),  # reported finished, without dates
+    ],
+)
+def test_what_is_left_is_read_from_whatever_the_file_records(
+    margin: dict[str, Any], left: float
+) -> None:
+    schedule = _buffered(**margin)
+    found = compute_margin(schedule, compute_cpm(schedule))
+    assert (found.total_margin_days, found.effective_margin_days) == (left, left)
+
+
+def test_an_elapsed_margin_is_counted_in_elapsed_days() -> None:
+    schedule = _buffered()
+    elapsed = schedule.tasks[1].model_copy(
+        update={
+            "duration_minutes": 10 * 1440,
+            "duration_is_elapsed": True,
+            "actual_start": _at(10),
+            "stop": _at(10) + dt.timedelta(days=4),
+            "resume": _at(10) + dt.timedelta(days=4),
+            "remaining_duration_minutes": 6 * 1440,
+            "percent_complete": 40.0,
+        }
+    )
+    schedule = schedule.model_copy(
+        update={"tasks": (schedule.tasks[0], elapsed, *schedule.tasks[2:])}
+    )
+    cpm = compute_cpm(schedule)
+    assert compute_margin(schedule, cpm).total_margin_days == 6.0
+    assert compute_margin_dashboard([("v", schedule, cpm)]).months[0].total_margin_wd == 6.0
 
 
 def test_a_used_margin_keeps_the_finish_after_the_data_date() -> None:

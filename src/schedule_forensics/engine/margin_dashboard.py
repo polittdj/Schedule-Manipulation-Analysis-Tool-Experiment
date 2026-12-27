@@ -197,8 +197,7 @@ def _margin_month(
 
     finish_asbuilt = _finish_offset(cpm, target_uid)
     if margin_tasks:
-        bare, overrides = without_margin(schedule, margin_tasks)
-        zeroed = compute_cpm(bare, duration_overrides=overrides or None)
+        zeroed = compute_cpm(schedule, duration_overrides=without_margin(margin_tasks))
         finish_zeroed = _finish_offset(zeroed, target_uid)
     else:
         finish_zeroed = finish_asbuilt

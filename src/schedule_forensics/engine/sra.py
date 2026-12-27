@@ -47,7 +47,6 @@ from schedule_forensics.engine.correlation import (
 )
 from schedule_forensics.engine.cpm import CPMResult, compute_cpm, offset_to_datetime
 from schedule_forensics.engine.metrics._common import non_summary
-from schedule_forensics.engine.metrics.margin import without_margin
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
@@ -1018,23 +1017,21 @@ def deterministic_margin_bounds(
 
     ``D`` reproduces :func:`compute_sra_ssi`'s ``deterministic_finish`` exactly — the identical
     ``{uid: _ml_minutes(t)}`` override map and :func:`_finish_of` read (the ADR-0106 all-ML
-    equivalence; pinned by test). ``E`` re-solves that SAME network with what is left of every
-    ``margin_uids`` activity taken out, giving the zero-margin boundary of §7.3.3.2.3's
-    stochastic margin tracking on the run's own axis (no cross-basis subtraction). Purely
-    additive: two reads through the trusted CPM chokepoint; nothing existing calls or is changed
-    by this (F3c, ADR-0254). With no margin activities ``E == D``.
+    equivalence; pinned by test). ``E`` re-solves that SAME network with every ``margin_uids``
+    duration forced to 0, giving the zero-margin boundary of §7.3.3.2.3's stochastic margin
+    tracking on the run's own axis (no cross-basis subtraction). Purely additive: two reads
+    through the trusted CPM chokepoint; nothing existing calls or is changed by this (F3c,
+    ADR-0254). With no margin activities ``E == D``.
     """
     tasks = sorted(non_summary(schedule), key=lambda t: t.unique_id)
     ml = {t.unique_id: _ml_minutes(t) for t in tasks}
     d = _finish_of(compute_cpm(schedule, duration_overrides=ml), target_uid)
-    # A margin that is being used ends at its recorded Stop (ADR-0589). One that has started in a
-    # file without a Stop runs its override from the actual start, in D as in E, so 0 is its zero.
-    margin = [t for t in tasks if t.unique_id in margin_uids]
-    bare, zero = without_margin(schedule, margin)
-    pinned = {t.unique_id for t in bare.tasks if t.is_complete} & margin_uids
-    zeroed = {uid: minutes for uid, minutes in ml.items() if uid not in pinned}
-    zeroed.update({uid: 0 for uid in zero})
-    e = _finish_of(compute_cpm(bare, duration_overrides=zeroed), target_uid)
+    zeroed = dict(ml)
+    # 0 takes out what is left; a finished margin is a record and has nothing left (ADR-0589)
+    zeroed.update(
+        {t.unique_id: 0 for t in tasks if t.unique_id in margin_uids and not t.is_complete}
+    )
+    e = _finish_of(compute_cpm(schedule, duration_overrides=zeroed), target_uid)
     return d, e
 
 

@@ -75,6 +75,28 @@ def test_zero_margin_run_collapses_to_e_exactly(sc) -> None:  # type: ignore[no-
         assert row["covered"] is True  # zero-margin risks fit inside the plan's margin
 
 
+def test_the_zero_margin_curve_of_a_used_margin_lands_on_the_same_bound() -> None:
+    """Four of the five margin days are used (ADR-0589). The curve ended the margin where it had
+    STARTED, before the data date, while the bound beside it did not."""
+    used = (
+        b"<ActualStart>2025-01-08T08:00:00</ActualStart><PercentComplete>80</PercentComplete>"
+        b"<Stop>2025-01-13T17:00:00</Stop><Resume>2025-01-14T08:00:00</Resume>"
+        b"<RemainingDuration>PT8H0M0S</RemainingDuration>"
+    )
+    head, tail = _mspdi_with_margin().split(b"<Duration>PT40H0M0S</Duration>")
+    file = head + b"<Duration>PT40H0M0S</Duration>" + used + tail
+    file = file.replace(b"<Title>", b"<StatusDate>2025-01-13T17:00:00</StatusDate><Title>")
+    st = SessionState()
+    client = TestClient(create_app(st))
+    client.post("/upload", files=[("files", ("used.xml", file, "text/xml"))])
+    st.sra_bcwc[2] = (240, 960)
+    d = client.get("/api/margin/risk?zero_margin=1").json()
+    assert "error" not in d, d
+    assert d["margin_wd"] == 1.0
+    assert {row["finish_offset"] for row in d["rows"]} == {d["zero_margin_finish"]}
+    assert d["zero_margin_finish_date"] == "2025-01-16"  # three days of work after the 13th
+
+
 def test_panel_and_js_carry_the_toggle(sc) -> None:  # type: ignore[no-untyped-def]
     _st, client = sc
     html = client.get("/margin").text
