@@ -1,0 +1,95 @@
+"""Seeded random small schedules reaching every awkward corner named in the brief."""
+import datetime as dt, random
+from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.task import Task, ConstraintType
+from schedule_forensics.model.relationship import Relationship, RelationshipType
+from schedule_forensics.model.calendar import Calendar
+RT = RelationshipType; CT = ConstraintType
+DAYS = (480, 600, 960, 1440)
+
+def make(seed):
+    r = random.Random(seed)
+    day = r.choice((480, 480, 600, 960, 1440))
+    t0 = dt.datetime(2026, 1, 5, 0 if day == 1440 else 8)
+    cal = Calendar(uid=1, name="P", working_minutes_per_day=day,
+                   work_weekdays=(0,1,2,3,4,5,6) if day == 1440 else (0,1,2,3,4))
+    others = tuple(Calendar(uid=10+i, name=f"C{d}", working_minutes_per_day=d,
+                   work_weekdays=(0,1,2,3,4,5,6) if d == 1440 else (0,1,2,3,4)) for i, d in enumerate(DAYS))
+    mixed = r.random() < 0.35
+    mode = r.choice(("messy", "messy", "clean", "alldone", "nobase", "nostatus", "nodates", "partial"))
+    n = 0 if r.random() < 0.02 else r.randint(1, 9)
+    status = None if mode == "nostatus" else t0 + dt.timedelta(days=r.randint(0, 60), minutes=r.choice((0, 0, 240, 540)))
+    ref = status or t0 + dt.timedelta(days=30)
+    uids = r.sample(range(1, 60), n + 2)
+    tasks = []
+    for i in range(n):
+        cu = r.choice((10, 11, 12, 13)) if mixed and r.random() < 0.5 else (99 if r.random() < 0.02 else None)
+        d = {10: 480, 11: 600, 12: 960, 13: 1440}.get(cu, day)
+        # half-day ties, boundaries at 44 / 44.5 / 45, zero, sub-half-day
+        def dur():
+            return r.choice((0, d//4, d//2, d//2 + 1, d, d, 2*d, 5*d, 3*d//2, 44*d, 44*d + d//2, 44*d + d//2 + 1, 45*d, 45*d + d//2))
+        def flt():
+            return r.choice((None, None, 0, 0, -1, -d//2, -d//2 - 1, -d, -3*d//2, d//2, 5*d, 44*d, 44*d + d//2, 44*d + d//2 + 1, 45*d, 60*d))
+        ms = r.random() < 0.15
+        du = 0 if ms else dur()
+        elapsed = (not ms) and r.random() < 0.1
+        if elapsed and r.random() < 0.6: du = r.choice((720, 1440, 2880, 44*1440, 66*1440))
+        pc = 100.0 if mode == "alldone" else r.choice((0.0, 0.0, 0.0, 25.0, 50.0, 99.0, 100.0))
+        # baseline
+        hasb = mode != "nobase" and r.random() < (0.6 if mode == "partial" else 0.93)
+        bdur = (r.choice((None, 0, 0, d, 480, 240)) if ms else r.choice((du, du, dur()))) if hasb else None
+        if elapsed and hasb and r.random() < .5: bdur = r.choice((240, 1440, 2880, 44*480, 44*480+240, 30*1440))
+        bs = ref + dt.timedelta(days=r.randint(-40, 40), hours=r.choice((0, 0, 4))) if hasb and r.random() < .95 else None
+        bf = (r.choice((ref, ref + dt.timedelta(minutes=1))) if r.random() < .12 else
+              (bs or ref) + dt.timedelta(days=r.randint(0, 20))) if hasb and r.random() < .95 else None
+        as_ = af = None
+        if pc > 0:
+            as_ = ref + dt.timedelta(days=r.choice((-30, -10, -3, 0, 0, 2)), minutes=r.choice((0, 1, -1)))
+            if r.random() < .03: as_ = None
+            if pc == 100.0 and r.random() < .97: af = (as_ or ref) + dt.timedelta(days=r.choice((0, 1, 3, 10)))
+        elif r.random() < .05:
+            as_ = ref - dt.timedelta(days=1)            # started, 0 %
+        st = as_ or ref + dt.timedelta(days=r.randint(-15, 40), minutes=r.choice((0, 0, 1, -1)))
+        fi = af or (r.choice((ref, ref - dt.timedelta(minutes=1))) if r.random() < .08 else st + dt.timedelta(days=r.randint(0, 30)))
+        if bf is not None and r.random() < .15: fi = bf + dt.timedelta(minutes=r.choice((0, 0, 1)))
+        if mode == "clean":
+            st = as_ or ref + dt.timedelta(days=r.randint(0, 20)); fi = af or st + dt.timedelta(days=5)
+            if as_ and as_ > ref: as_ = st = ref - dt.timedelta(days=2)
+            if af and af > ref: af = fi = ref
+            if bf is not None: bf = max(bf, fi)
+        if mode == "nodates" and r.random() < .7:
+            which = r.random(); st = st if which > .8 else None; fi = None if which < .9 else fi
+        rem = None if r.random() < .5 else (int(du * (100 - pc) / 100))
+        tasks.append(Task(
+            unique_id=uids[i], name=f"T{uids[i]}", calendar_uid=cu, duration_minutes=du,
+            duration_is_elapsed=elapsed, remaining_duration_minutes=rem, baseline_duration_minutes=bdur,
+            baseline_work_minutes=r.choice((None, 0, 480)), budgeted_cost=r.choice((0.0, 0.0, 10.0)),
+            is_milestone=ms, is_summary=r.random() < .08, is_level_of_effort=r.random() < .03,
+            is_active=r.random() > .07,
+            constraint_type=r.choice(list(CT)) if r.random() < .3 else CT.ASAP,
+            constraint_date=ref + dt.timedelta(days=r.randint(-20, 40)),
+            percent_complete=pc, stored_total_float_minutes=flt(),
+            start=st, finish=fi, actual_start=as_, actual_finish=af, baseline_start=bs, baseline_finish=bf,
+            resource_names=("R",) if r.random() < .5 else ()))
+    tasks = [t if t.constraint_type not in (CT.ASAP, CT.ALAP) else t.model_copy(update={"constraint_date": None}) for t in tasks]
+    links = []
+    for j in range(1, n):
+        for i in range(j):
+            if r.random() < min(.9, 1.6 / j):
+                for _ in range(1 if r.random() < .93 else 2):     # several links between one pair
+                    links.append(Relationship(predecessor_id=uids[i], successor_id=uids[j],
+                        type=r.choice((RT.FS,)*6 + (RT.SS, RT.FF, RT.SF)),
+                        lag_minutes=r.choice((0,)*7 + (-480, -1, 480, 1))))
+    if mode == "clean":
+        links = [l if l.lag_minutes == 0 and l.type is RT.FS else l.model_copy(update={"lag_minutes": 0, "type": RT.FS}) for l in links] if r.random() < .7 else links
+    if n and (mode == "clean" or r.random() < .4):        # cap the open ends with un-baselined milestones
+        a, z = uids[n], uids[n+1]
+        cap = dict(duration_minutes=0, is_milestone=True, start=ref, finish=ref + dt.timedelta(days=40))
+        hp = {l.successor_id for l in links}; hs = {l.predecessor_id for l in links}
+        for t in tasks:
+            if t.unique_id not in hp: links.append(Relationship(predecessor_id=a, successor_id=t.unique_id))
+            if t.unique_id not in hs: links.append(Relationship(predecessor_id=t.unique_id, successor_id=z))
+        tasks += [Task(unique_id=a, name="S", **cap), Task(unique_id=z, name="F", **cap)]
+    r.shuffle(tasks); r.shuffle(links)
+    return Schedule(name=f"g{seed}", project_start=t0, status_date=status, calendar=cal,
+                    calendars=(cal,) + others, tasks=tuple(tasks), relationships=tuple(links)), mode

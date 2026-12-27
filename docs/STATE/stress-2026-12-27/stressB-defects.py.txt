@@ -1,0 +1,37 @@
+"""every reported defect, minimal schedule, expected vs actual."""
+from sbh import *
+from manip_pairs import base,U,drop,links,cal,bres,A
+from schedule_forensics.engine.margin_dashboard import compute_margin_dashboard
+def show(n,exp,act): print(f"[{n}] expected {exp} | actual {act}")
+one=lambda **k:T(1,10,percent_complete=50,actual_start=day(0),baseline_start=day(0),baseline_finish=day(11,17),budgeted_cost=100.,**k)
+show("D1 TCPI, BAC 100 EV 50 AC 150","not PASS (budget exhausted, denominator -50)",m(evm.compute_evm_indices(S([one(actual_cost=150.)],status_date=day(7)))["tcpi"])[2:4])
+mk=lambda pc,rem,dd:S([T(1,5,percent_complete=100,actual_start=day(0),actual_finish=day(4,17)),T(2,20,name="Margin",percent_complete=pc,actual_start=day(7),remaining_duration_minutes=int(rem*D)),T(3,1)],[R(1,2),R(2,3)],status_date=day(dd))
+x=mk(90,2,33);c=compute_cpm(x);a=mg.compute_margin(x,c);q=compute_margin_dashboard([("v",x,c)]).months[-1]
+show("D2 20-d margin, 90% used, 2 d left","total 2 / effective 2",(a.total_margin_days,a.effective_margin_days)); print("    dashboard: effective",q.effective_margin_wd,"zero-margin finish",q.zero_margin_finish,"data date",q.status_date,"days_to_go",q.days_to_go,"below_requirement",q.below_requirement)
+s=S([T(1,5),T(2,1),T(3,5)],[R(1,2),R(2,3),R(1,3,"FS",20*D)]); t=s.model_copy(update=dict(relationships=s.relationships[:2]))
+show("D3 redundant A->C FS+20d over A->B->C","0 (link drives)",li.compute_logic_integrity(s).checks[1].offenders); print("    finish wd with/without",compute_cpm(s).project_finish/D,compute_cpm(t).project_finish/D)
+c=U(base,3,is_summary=True); c=c.model_copy(update=dict(tasks=c.tasks+(T(5,5,wbs="1.3.1"),)))
+show("D4 critical UID 3 gets a child (becomes a summary)","no deletion",[(f.metric_id,f.severity.value) for f in mn.detect_manipulation(c,base) if "DELETED_TASK" in f.metric_id]); print("    UID 3 in current:",3 in c.tasks_by_id)
+s=S([T(1,5,start=day(0),finish=day(4,17),actual_start=day(0),actual_finish=day(4,17),percent_complete=100,baseline_start=day(0),baseline_finish=day(4,17)),T(2,5,start=day(14),finish=day(18,17),baseline_start=day(14),baseline_finish=day(18,17))],status_date=day(7))
+f=ps.activity_flow(s).months[0];b=ps.workoff_burden(s).months[0]
+show("D5 DD 13 Jan; UID2 baselined 20-24 Jan, on plan","BEI 1.0, HMI 1.0, past due 0",(f.bei_finishes,f.hmi_finishes,b.f_past_due))
+bl=[T(i,5,start=day(7*i),finish=day(7*i+4,17),baseline_start=day(7*(i-1)),baseline_finish=day(7*(i-1)+4,17)) for i in(1,2,3,4)]; bl[0]=bl[0].model_copy(update=dict(percent_complete=100,actual_start=day(0),actual_finish=day(4,17)))
+ex=[T(10+i,1,percent_complete=100,actual_start=day(0),actual_finish=day(0,17)) for i in range(3)]
+show("D6 SPI(t): 1 of 4 due done, + 3 finished unbaselined","0.25 FAIL both",(m(evm.compute_evm_indices(S(bl,status_date=day(28)))["spi_t"])[:4],m(evm.compute_evm_indices(S(bl+ex,status_date=day(28)))["spi_t"])[:4]))
+for n,p,c in(("5x8 -> 4x10",base,cal(working_minutes_per_day=600,work_weekdays=(0,1,2,3))),("5x10 -> 6x8 (3000->2880 min/wk)",cal(working_minutes_per_day=600),cal(work_weekdays=(0,1,2,3,4,5))),("holiday moved a day",cal(holidays=(dt.date(2025,7,4),)),cal(holidays=(dt.date(2025,7,3),)))):
+    show("D7 calendar "+n,"no finding",[f.metric_id for f in mn.detect_manipulation(c,p)])
+p=S([T(1,3)]);c=S([T(1,3,duration_is_elapsed=True)]);show("D8a 3 wd -> 1 elapsed day",f"a shortening (CPM finish {compute_cpm(p).project_finish/D:g} -> {compute_cpm(c).project_finish/D:g} wd)",mn.detect_manipulation(c,p))
+p=S([T(1,15,duration_is_elapsed=True)]);c=S([T(1,5)]);show("D8b 5 elapsed days -> 5 wd","no '10 wd removed'",[f.detail[-75:] for f in mn.detect_manipulation(c,p)])
+dl=U(base,3,deadline=day(10,17)); hc=U(base,3,constraint_type=CT.FNLT,constraint_date=day(10,17)); c24=Calendar(uid=9,name="24h",working_minutes_per_day=1440,work_weekdays=tuple(range(7))); bc=base.model_copy(update=dict(calendars=(base.calendar,c24)))
+mt_=lambda s:min(t.total_float for t in compute_cpm(s).timings.values())/D
+for n,p,c in(("deadline removed",dl,base),("FNLT removed",hc,base),("FNLT date +190 d",hc,U(hc,3,constraint_date=day(200,17))),("task to 24x7 calendar",bc,U(bc,2,calendar_uid=9)),("leveling delay 10 d removed",U(base,2,leveling_delay_minutes=14400),base),("% complete 90 -> 10",U(base,1,percent_complete=90.),U(base,1,percent_complete=10.)),("BAC 100 -> 1000",U(base,1,budgeted_cost=100.),U(base,1,budgeted_cost=1000.))):
+    show("D9 "+n,"a finding",[f.metric_id for f in mn.detect_manipulation(c,p)]); print(f"    min TF {mt_(p):g} -> {mt_(c):g} d; finish {compute_cpm(p).project_finish/D:g} -> {compute_cpm(c).project_finish/D:g} wd")
+z=U(base,3,constraint_type=CT.FNLT,constraint_date=day(365,17)); show("D10 FNLT a year past the finish on a critical task","no 'constraint is what is holding the date'",[f.metric_id for f in mn.detect_manipulation(z,base)])
+s=S([T(1,10,actual_start=day(0),actual_finish=day(11,17),percent_complete=100),T(2,10,actual_start=day(7),percent_complete=10)],[R(1,2,"FS",-5*D)],status_date=day(12)); show("D11 FS-5d successor starts exactly 5 d early","0 out of sequence",li.compute_logic_integrity(s).checks[0].offenders)
+s=S([T(1,5,start=day(0),finish=day(4,17)),T(2,5,start=day(0),finish=day(4,17),is_active=False)],status_date=day(1)); show("D12 census, 1 active + 1 inactive","1 to go",ps.work_to_go_census(s,frozenset()).months[0].tm_to_go)
+show("D13 insufficient detail, 100 x 1-d chain, no stored dates","0 or N/A",m(sq.compute_schedule_quality(S([T(i,1) for i in range(1,101)],[R(i,i+1) for i in range(1,100)]))["insufficient_detail"])[:4])
+show("D14 empty / all-finished population","NA",[(k,v.status.value) for k,v in sq.compute_schedule_quality(S([])).items() if v.status.value!="NA"])
+show("D15 last finish 50 d before project start, DD day 10","0-100%",m(cp.compute_completion_performance(S([T(1,5,percent_complete=100,actual_start=day(-60),actual_finish=day(-50,17))],status_date=day(10)))["elapsed_since_last_finish"])[:3])
+show("D16 renamed resource","no finding",[f.metric_id for f in mn.detect_manipulation(bres.model_copy(update=dict(resources=(Resource(unique_id=1,name="Crew A"),bres.resources[1]))),bres)])
+s=S([T(1,5),T(2,0,is_milestone=True)],[R(1,2,"FS",60*D)]); show("D17 60-d lag into a milestone","hidden duration 1 (library)",[c.count for c in compute(s)["health"].checks if c.key=="hidden_duration"])
+sm=S([T(1,5,wbs="1.1"),T(10,5,wbs="2",is_summary=True),T(2,5,wbs="2.1")],[R(1,10)]);n_=sm.model_copy(update=dict(relationships=()));show("D18 link into a summary deleted (finish 10 -> 5 wd)","MANIP_DELETED_LOGIC",[f.metric_id for f in mn.detect_manipulation(n_,sm)])

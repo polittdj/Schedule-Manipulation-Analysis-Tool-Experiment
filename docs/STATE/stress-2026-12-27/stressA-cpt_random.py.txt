@@ -1,0 +1,102 @@
+"""Check 12 vs my own forward/backward pass on single-calendar schedules (integer working minutes)."""
+import sys, random, collections, datetime as dt
+from cpt_cases import S, R, P, d
+from schedule_forensics.model.task import Task, ConstraintType as CT
+from schedule_forensics.model.relationship import RelationshipType as RT
+from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.engine.cpm import compute_cpm, CPMError
+from schedule_forensics.engine.metrics.dcma14 import _critical_path_test
+
+def wall(k):           # working minute k of the Mon-Fri 08:00-16:00 calendar, as a start instant
+    day, m = divmod(k, d); wk, dd = divmod(day, 5)
+    return P + dt.timedelta(days=7*wk + dd, minutes=m)
+
+def forward(ts, rel, cons, started, extra):
+    es, ef = {}, {}; todo = list(ts)
+    while todo:
+        for u in list(todo):
+            pr = [r for r in rel if r.successor_id == u]
+            if any(r.predecessor_id in todo for r in pr): continue
+            dur = ts[u] + extra.get(u, 0); b = [0]
+            for r in pr:
+                p, L = r.predecessor_id, r.lag_minutes
+                b.append({"FS": ef[p]+L, "SS": es[p]+L, "FF": ef[p]+L-dur, "SF": es[p]+L-dur}[r.type.value])
+            if u in started: b.append(started[u])
+            c = cons.get(u)
+            if c and c[0] == "SNET": b.append(c[1])
+            if c and c[0] == "FNET": b.append(c[1]-dur)
+            s = max(b)
+            if c and c[0] == "MSO": s = c[1]
+            if c and c[0] == "MFO": s = c[1]-dur
+            es[u], ef[u] = s, s+dur; todo.remove(u)
+    return es, ef
+
+def backward(ts, rel, cons, es, ef):
+    fin = max(ef.values()); lf = {}; todo = list(ts)
+    while todo:
+        for u in list(todo):
+            su = [r for r in rel if r.predecessor_id == u]
+            if any(r.successor_id in todo for r in su): continue
+            b = [fin]
+            for r in su:
+                q, L = r.successor_id, r.lag_minutes
+                b.append({"FS": lf[q]-ts[q]-L, "SS": lf[q]-ts[q]-L+ts[u], "FF": lf[q]-L, "SF": lf[q]-L+ts[u]}[r.type.value])
+            c = cons.get(u)
+            if c and c[0] in ("SNLT","MSO"): b.append(c[1]+ts[u])
+            if c and c[0] in ("FNLT","MFO"): b.append(c[1])
+            lf[u] = min(b); todo.remove(u)
+    return {u: lf[u]-ef[u] for u in ts}
+
+def build(seed, kind):
+    r = random.Random(f"{kind}{seed}"); n = r.randint(1, 8); ids = r.sample(range(1, 30), n)
+    ts = {u: r.choice((0, 1, 2, 3, 5, 5, 8, 120)) * d for u in ids}
+    if not any(ts.values()): ts[ids[0]] = d
+    types = (RT.FS,)*4 + ((RT.SS, RT.FF, RT.SF) if kind != "fs" else ())
+    lags = (0,)*5 + ((1, 2, -1) if kind != "fs" else ())
+    rel = [R(ids[i], ids[j], r.choice(types), r.choice(lags)) for j in range(1, n) for i in range(j) if r.random() < min(.8, 1.3/j)]
+    cons, started = {}, {}
+    if kind == "cons":
+        for u in ids:
+            if r.random() < .3: cons[u] = (r.choice(("SNET","FNET","SNLT","FNLT","MSO","MFO")), r.randint(ts[u]//d, ts[u]//d+15)*d)
+    if kind == "started":
+        for u in ids:
+            if ts[u] and r.random() < .35 and not any(x.successor_id == u for x in rel): started[u] = r.randint(0, 4)*d
+    tasks = []
+    for u in ids:
+        k = {}
+        if u in cons:
+            t, o = cons[u]; k = dict(constraint_type=CT(t), constraint_date=wall(o) if t in ("SNET","SNLT","MSO") else wall(o-1)+dt.timedelta(minutes=1))
+        if u in started: k = dict(percent_complete=50.0, actual_start=wall(started[u]), remaining_duration_minutes=ts[u]//2)
+        tasks.append(Task(unique_id=u, name=f"T{u}", duration_minutes=ts[u], is_milestone=ts[u] == 0, **k))
+    return Schedule(name="r", project_start=P, status_date=P+dt.timedelta(days=30), tasks=tuple(tasks), relationships=tuple(rel)), ts, rel, cons, started
+
+def judge(ts, rel, cons, started):
+    es, ef = forward(ts, rel, cons, started, {}); tf = backward(ts, rel, cons, es, ef)
+    cand = [u for u in ts if tf[u] <= 0 and ts[u] > 0]
+    if not cand: return "NA", None, None, False
+    u = min(cand); _, nf = forward(ts, rel, cons, started, {u: 100*d})
+    own = nf[u]-ef[u]; fin = max(nf.values())-max(ef.values())
+    ends = [x for x in ts if not any(r.predecessor_id == x for r in rel)]
+    literal = own > 0 and fin == own and not (u in ends and len(ends) > 1)
+    # deeper reading of the same rule: some OTHER unfinished open end is not reached at all by the delay
+    reach, stack = {u}, [u]
+    while stack:
+        x = stack.pop()
+        for r in rel:
+            if r.predecessor_id == x and r.successor_id not in reach: reach.add(r.successor_id); stack.append(r.successor_id)
+    unreached = [x for x in ends if x not in reach]
+    return ("PASS" if literal else "FAIL"), u, own, bool(unreached)
+
+if __name__ == "__main__":
+    n = int(sys.argv[1])
+    for kind in ("fs", "types", "cons", "started"):
+        c = collections.Counter(); bad = []; deep = []; err = 0
+        for seed in range(n):
+            s, ts, rel, cons, started = build(seed, kind)
+            try: cp = compute_cpm(s)
+            except CPMError: err += 1; continue
+            t = _critical_path_test(s, cp).status.value; m, u, own, unre = judge(ts, rel, cons, started)
+            c[(t, "own:"+m)] += 1
+            if t != m: bad.append((len(ts), seed, t, m, u))
+            elif t == "PASS" and unre: deep.append((len(ts), seed))
+        print(kind, "refused", err, dict(c), "DISAGREE", len(bad), sorted(bad)[:4], "| PASS with another open end the delay never reaches:", len(deep), sorted(deep)[:3])
