@@ -1,0 +1,172 @@
+"""BLIND oracle for the DCMA-14 checks, written from the library text only.
+
+Every rule quotes the record it comes from.  Own arithmetic; imports nothing from the tool.
+The caller passes the schedule and a dict uid -> recomputed total float minutes (used only when
+the file stored none) and uid -> (early start, early finish) datetimes (only when start/finish absent).
+"""
+HARD = {"MSO", "MFO", "SNLT", "FNLT"}   # MustStartOn, MustFinishOn, StartOnOrBefore, FinishOnOrBefore
+
+
+def half_even(num, den):
+    """num/den to a whole number, ties to even, by integer arithmetic."""
+    q = num // den            # floor
+    twice = 2 * (num - q * den)
+    if twice > den:
+        return q + 1
+    if twice < den:
+        return q
+    return q if q % 2 == 0 else q + 1
+
+
+def calendar_day(s, t):
+    if t.calendar_uid is not None:
+        for c in s.calendars:
+            if c.uid == t.calendar_uid:
+                return c.working_minutes_per_day
+    return s.calendar.working_minutes_per_day
+
+
+def baseline_duration(s, t):
+    """'Baseline Duration' field: whole days of the calendar day; blank reads 0."""
+    if t.baseline_duration_minutes is None:
+        return 0
+    return half_even(t.baseline_duration_minutes, calendar_day(s, t))
+
+
+def original_duration(s, t):
+    return half_even(t.duration_minutes, calendar_day(s, t))
+
+
+def total_float(s, t, recomputed):
+    m = t.stored_total_float_minutes
+    if m is None:
+        m = recomputed.get(t.unique_id)
+    if m is None:
+        return None
+    if t.duration_is_elapsed:
+        return m / 1440
+    return half_even(m, calendar_day(s, t))
+
+
+def status(t):
+    """Planned / In-Progress / Complete."""
+    if t.percent_complete >= 100:
+        return "Complete"
+    if t.percent_complete > 0:
+        return "InProgress"
+    return "Planned"
+
+
+def in_filter(s, t, planned=True, inprogress=True, complete=False,
+              normal=True, milestone=True, summary=False, hammock=False):
+    if not t.is_active:
+        return False                       # inactive work is not in the workbook
+    st = status(t)
+    if st == "Planned" and not planned: return False
+    if st == "InProgress" and not inprogress: return False
+    if st == "Complete" and not complete: return False
+    if t.is_summary:
+        return summary
+    if t.is_level_of_effort:
+        return hammock
+    if t.is_milestone:
+        return milestone
+    return normal
+
+
+def oracle(s, recomputed_tf, early, min_float=None):
+    out = {}
+    active = {t.unique_id for t in s.tasks if t.is_active}
+    links = [r for r in s.relationships if r.predecessor_id in active and r.successor_id in active]
+    now = s.status_date
+    bd = {t.unique_id: baseline_duration(s, t) for t in s.tasks}
+    tf = {t.unique_id: total_float(s, t, recomputed_tf) for t in s.tasks}
+
+    def preds(u): return [r for r in links if r.successor_id == u]
+    def succs(u): return [r for r in links if r.predecessor_id == u]
+    def pct(c, p): return 100.0 * c / p if p else 0.0
+
+    base = [t for t in s.tasks if in_filter(s, t) and bd[t.unique_id] > 0]
+    n = len(base)
+
+    c = sum(1 for t in base if not preds(t.unique_id) or not succs(t.unique_id))
+    out["1"] = (c, n, pct(c, n))
+
+    withsum = [t for t in s.tasks if in_filter(s, t, summary=True) and bd[t.unique_id] > 0]
+    p = sum(len(preds(t.unique_id)) for t in withsum)
+    c = sum(1 for t in withsum for r in preds(t.unique_id) if r.lag_minutes < 0)
+    out["2"] = (c, p, pct(c, p))
+    c = sum(1 for t in withsum for r in preds(t.unique_id) if r.lag_minutes > 0)
+    out["3"] = (c, p, pct(c, p))
+
+    p = sum(len(preds(t.unique_id)) for t in base)
+    fs = sum(1 for t in base for r in preds(t.unique_id) if str(r.type) == "FS")
+    sf = sum(1 for t in base for r in preds(t.unique_id) if str(r.type) == "SF")
+    out["4ssff"] = (p - fs - sf, p, pct(p - fs - sf, p))
+    out["4sf"] = (sf, p, pct(sf, p))
+
+    c = sum(1 for t in base if str(t.constraint_type) in HARD)
+    out["5"] = (c, n, pct(c, n))
+    c = sum(1 for t in base if tf[t.unique_id] is not None and tf[t.unique_id] > 44)
+    out["6"] = (c, n, pct(c, n))
+    c = sum(1 for t in base if tf[t.unique_id] is not None and tf[t.unique_id] < 0)
+    out["7"] = (c, n, pct(c, n))
+    c = sum(1 for t in base if bd[t.unique_id] > 44)
+    out["8"] = (c, n, pct(c, n))
+
+    # 9 forecast: SUM((EarlyStart<Now)*(ActualStart="") + (EarlyFinish<Now)*(ActualFinish=""))
+    if now is None:
+        out["9f"] = out["9a"] = out["11"] = out["14"] = None
+    else:
+        c = 0
+        for t in base:
+            es = t.start if t.start is not None else early.get(t.unique_id, (None, None))[0]
+            ef = t.finish if t.finish is not None else early.get(t.unique_id, (None, None))[1]
+            if t.actual_start is None and es is not None and es < now: c += 1
+            if t.actual_finish is None and ef is not None and ef < now: c += 1
+        out["9f"] = (c, n, pct(c, n))
+        # 9 actual: IncludePlanned=false, IncludeInProgress/Complete=true
+        pop = [t for t in s.tasks
+               if in_filter(s, t, planned=False, complete=True) and bd[t.unique_id] > 0]
+        c = 0
+        for t in pop:
+            if t.actual_start is not None and t.actual_start > now: c += 1
+            if t.actual_finish is not None and t.actual_finish > now: c += 1
+        out["9a"] = (c, len(pop), pct(c, len(pop)))
+
+    # 10: Baseline Cost = 0, Baseline Work = 0, Baseline Duration > 0; IncludeMilestone=false
+    pop = [t for t in s.tasks if in_filter(s, t, milestone=False) and bd[t.unique_id] > 0]
+    c = sum(1 for t in pop if t.budgeted_cost == 0 and (t.baseline_work_minutes or 0) == 0)
+    out["10"] = (c, len(pop), pct(c, len(pop)))
+
+    if now is not None:
+        # 11: BD>0, Finish > Baseline Finish, Baseline Finish <= Now ; all statuses
+        pop = [t for t in s.tasks if in_filter(s, t, complete=True) and bd[t.unique_id] > 0
+               and t.baseline_finish is not None and t.baseline_finish <= now]
+        c = 0
+        for t in pop:
+            f = t.finish if t.finish is not None else early.get(t.unique_id, (None, None))[1]
+            if f is not None and f > t.baseline_finish: c += 1
+        out["11"] = (c, len(pop), pct(c, len(pop)))
+
+        # 14: SUM((BD>0)*(Complete)) / (SUM((BF<=Now)*(BD>0)) + SUM((((OD<>0)+(BD<>0))*((BS="")+(BF=""))>0)*1))
+        allst = [t for t in s.tasks if in_filter(s, t, complete=True)]
+        num = sum(1 for t in allst if bd[t.unique_id] > 0 and status(t) == "Complete")
+        due = sum(1 for t in allst if bd[t.unique_id] > 0
+                  and t.baseline_finish is not None and t.baseline_finish <= now)
+        missing = sum(1 for t in allst
+                      if (original_duration(s, t) != 0 or bd[t.unique_id] != 0)
+                      and (t.baseline_start is None or t.baseline_finish is None))
+        den = due + missing
+        out["14"] = (num, den, (num / den) if den else None)
+
+    # 13: (ProjectRemainingDuration + ProjectMinimumTotalFloat) / ProjectRemainingDuration
+    #     filled by the caller's own remaining-duration arithmetic; see cpli() below
+    fl = [tf[t.unique_id] for t in base if tf[t.unique_id] is not None]
+    out["13_minfloat"] = min(fl) if fl else None
+    return out
+
+
+def worked(cal, d):
+    if d in cal.working_days: return True
+    return d.weekday() in cal.work_weekdays and d not in cal.holidays

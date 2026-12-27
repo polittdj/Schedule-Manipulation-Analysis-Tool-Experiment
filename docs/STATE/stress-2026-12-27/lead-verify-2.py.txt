@@ -1,0 +1,12 @@
+src=open('/tmp/claude-0/s/623334815995/scratchpad/dcma/myverify.py').read(); exec(src[:src.index("print('1 TCPI")])
+from schedule_forensics.model.calendar import Calendar
+b=lambda u,n,done:T(u,1,baseline_start=d(n,8),baseline_finish=d(n),baseline_duration_minutes=D,**(dict(percent_complete=100.0,actual_start=d(n,8),actual_finish=d(n),remaining_duration_minutes=0) if done else {}))
+base=[b(1,4,1),b(2,9,0),b(3,14,0),b(4,19,0)]; ex=[T(u,1,percent_complete=100.0,actual_start=M,actual_finish=d(0),remaining_duration_minutes=0) for u in(10,11,12)]
+for lab,ts in(('1 of 4 due done',base),('+ 3 finished, never baselined',base+ex)):
+    s=S(ts,(),d(19)); e=evm.compute_evm_indices(s); print('5',lab,[(k,v.value,v.status.name) for k,v in e.items() if 'spi' in k.lower()],getattr(evm.earned_schedule(s,s.tasks),'spi_t',None))
+s=S([T(1),T(2),T(3)],[fs(1,2),fs(2,3),fs(1,3,20*D)]); r=li.compute_logic_integrity(s)
+print('6',[(getattr(c,'check_id',getattr(c,'key','?')),c.count) for c in r.checks if 'redund' in str(c).lower()], 'finish',compute_cpm(s).project_finish/D,'-> without it',compute_cpm(S(s.tasks,s.relationships[:2])).project_finish/D)
+cal=lambda m,w,h=():Calendar(uid=1,name='c',working_minutes_per_day=m,work_weekdays=w,holidays=h)
+W5=(0,1,2,3,4)
+for lab,x,y in(('5x8 -> 4x10 (same 40 h)',cal(480,W5),cal(600,(0,1,2,3))),('5x10 -> 6x8 (50 h to 48 h)',cal(600,W5),cal(480,(0,1,2,3,4,5))),('one holiday moved a day',cal(480,W5,(dt.date(2027,2,1),)),cal(480,W5,(dt.date(2027,2,2),)))):
+    p=S([T(1)],calendar=x); c=S([T(1)],calendar=y); print('7',lab,[(f.metric_id,f.severity.name,f.title[:60]) for f in dm(c,p) if 'CAL' in f.metric_id])
