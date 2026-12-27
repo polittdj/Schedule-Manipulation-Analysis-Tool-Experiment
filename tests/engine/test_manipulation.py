@@ -622,13 +622,16 @@ _FOUR_TENS: dict[str, Any] = {"working_minutes_per_day": 600, "work_weekdays": (
 _JAN_20, _JAN_21 = dt.date(2025, 1, 20), dt.date(2025, 1, 21)  # a Monday and a Tuesday
 
 
-def _calendar_finding(was: Calendar, now: Calendar) -> Finding | None:
+def _calendar_finding(
+    was: Calendar, now: Calendar, days: int = 30, status: dt.datetime | None = None
+) -> Finding | None:
     def version(calendar: Calendar) -> Schedule:
         return Schedule(
             name="v",
             project_start=dt.datetime(2025, 1, 6, 8, 0),
             calendar=calendar,
-            tasks=(Task(unique_id=1, name="A", duration_minutes=30 * 480),),
+            status_date=status,
+            tasks=(Task(unique_id=1, name="A", duration_minutes=days * 480),),
         )
 
     found = detect_manipulation(version(now), version(was))
@@ -681,7 +684,8 @@ def test_a_calendar_with_more_working_time_is_flagged_with_the_hours(
 ) -> None:
     finding = _calendar_finding(Calendar(**was), Calendar(**now))
     assert finding is not None
-    assert says in finding.detail and "more working hours between 2025-01-06 and" in finding.detail
+    assert says in finding.detail
+    assert "more working hours in the weeks from 2025-01-06 to" in finding.detail
 
 
 def test_a_project_shorter_than_the_added_weekday_is_still_told() -> None:
@@ -694,6 +698,69 @@ def test_a_project_shorter_than_the_added_weekday_is_still_told() -> None:
     six = base.model_copy(update={"calendar": Calendar(**_SATURDAYS)})
     found = detect_manipulation(six, base)
     assert "MANIP_CALENDAR_LOOSENED" in {f.metric_id for f in found}
+
+
+@pytest.mark.parametrize("days", range(1, 26))
+def test_the_day_on_which_the_project_ends_does_not_decide(days: int) -> None:
+    """Four tens for five eights fired on 20 of these 25 finish days, for the part of the last
+    week that the project still uses. The twin with one hour more fires on all of them."""
+    assert _calendar_finding(Calendar(), Calendar(**_FOUR_TENS), days) is None
+    eleven = Calendar(**(_FOUR_TENS | {"working_minutes_per_day": 660}))
+    assert _calendar_finding(Calendar(), eleven, days) is not None
+
+
+def test_a_sixth_day_offset_by_a_shutdown_is_not_more_working_time() -> None:
+    """It read "increased ... more than offsetting: 19 holiday(s) added" about hours lost."""
+    shutdown = tuple(dt.date(2025, 1, 13) + dt.timedelta(days=n) for n in range(19))
+    longer = Calendar(**_SATURDAYS, holidays=shutdown)
+    assert _calendar_finding(Calendar(), longer) is None
+    short = _calendar_finding(Calendar(), Calendar(**_SATURDAYS, holidays=shutdown[:1]))
+    assert short is not None and "more than offsetting: 1 holiday(s) added" in short.detail
+
+
+def test_only_the_time_still_to_come_can_absorb_a_slip() -> None:
+    """A past holiday cleared out at an update is housekeeping; one ahead is time gained."""
+    ahead = dt.date(2025, 2, 3)
+    was, status = Calendar(holidays=(_JAN_20, ahead)), dt.datetime(2025, 1, 29, 17, 0)
+    assert _calendar_finding(was, Calendar(holidays=(ahead,)), status=status) is None
+    found = _calendar_finding(was, Calendar(holidays=(_JAN_20,)), status=status)
+    assert found is not None
+    assert "8.0 more working hours in the weeks from 2025-01-27" in found.detail
+
+
+def test_a_finish_before_the_project_start_does_not_end_the_page() -> None:
+    """Its only activity must finish before the project starts: the solver's finish is negative,
+    and the finding raised, so the page and Ask-the-AI had no findings at all."""
+    must = Task(
+        unique_id=1,
+        name="A",
+        duration_minutes=480,
+        constraint_type=ConstraintType.MFO,
+        constraint_date=dt.datetime(2024, 12, 20, 17, 0),
+    )
+    was = _s([must])
+    now = was.model_copy(update={"calendar": Calendar(**_SATURDAYS)})
+    assert "MANIP_CALENDAR_LOOSENED" not in {f.metric_id for f in detect_manipulation(was, was)}
+    assert "MANIP_CALENDAR_LOOSENED" in {f.metric_id for f in detect_manipulation(now, was)}
+
+
+@pytest.mark.parametrize(
+    ("moved_to", "told"),
+    [
+        (dt.date(2025, 1, 24), False),  # to the Friday of its week
+        (dt.date(2025, 1, 27), False),  # by a week
+        (dt.date(2025, 2, 10), False),  # by three
+        (dt.date(2025, 2, 17), True),  # by four: a month with a day more in it
+        (dt.date(2025, 5, 12), True),
+    ],
+)
+def test_a_holiday_moved_far_behind_a_milestone_is_told(moved_to: dt.date, told: bool) -> None:
+    found = _calendar_finding(Calendar(holidays=(_JAN_20,)), Calendar(holidays=(moved_to,)), 100)
+    assert (found is not None) is told
+    if found is not None:
+        back = moved_to - dt.timedelta(days=moved_to.weekday() + 1)
+        assert f"8.0 more working hours in the weeks from 2025-01-06 to {back}" in found.detail
+        assert "taken back later" in found.detail
 
 
 # ── ADR-0595 (S9): a calendar, a leveling delay, a budget, a link on a summary ───────────
