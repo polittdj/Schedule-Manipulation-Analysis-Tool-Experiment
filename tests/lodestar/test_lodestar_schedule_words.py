@@ -2176,7 +2176,9 @@ def test_the_helper_gives_each_kind_of_document_its_own_words() -> None:
 #: The date window's note, from what the tasks are left off to its end. RE-PINNED (lead note
 #: R-A197-1, LAW 1; LODESTAR 2.10.1, ADR-0584): "the PowerPoint" and "the Excel export" / "the Excel
 #: list" stood among what they are left off, and every exported file holds them. What is a list's
-#: word in it now is "rows"; a schedule's is "tasks", on Compare (the Timeline's says neither).
+#: word in it now is "rows"; a schedule's is "tasks", on Compare. The Timeline's says neither, so it
+#: is the same of both: here it is held for a list, and ``test_lodestar_true_sentences.py`` holds it
+#: for a list and for a schedule.
 _WINDOW_TIMELINE = (
     "left off the slide and ▦ DATA. An exported file still holds them, with their names and dates:"
 )
@@ -2224,10 +2226,7 @@ STUDIO_SENTENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, .
         ),
     ),
     "window-notice": (
-        (
-            _WINDOW_TIMELINE,
-            _WINDOW_COMPARE.format("tasks"),
-        ),
+        (_WINDOW_COMPARE.format("tasks"),),
         ("the compared rows of ▦ DATA",),
         (
             _WINDOW_TIMELINE,
@@ -2236,10 +2235,7 @@ STUDIO_SENTENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, .
     ),
     # a window that holds no task: both pages say it on a path of their own (P1V-2)
     "window-empty": (
-        (
-            _WINDOW_TIMELINE,
-            _WINDOW_COMPARE.format("tasks"),
-        ),
+        (_WINDOW_COMPARE.format("tasks"),),
         ("the compared rows of ▦ DATA",),
         (
             _WINDOW_TIMELINE,
@@ -2862,6 +2858,9 @@ def test_an_excel_session_keeps_every_one_of_these_sentences() -> None:
     for session in ("excel crowded", "excel crowded pair"):
         old = lists.layouts[session]
         texts += [*old.notes, old.subtitle, old.legend_note, left_off_block(old)[0]]
+    # ... and the date window's word of a list, which only Compare's note says since LODESTAR 2.10.1
+    # (R-A197-1): no window of the sessions above leaves a compared row off
+    texts.append(_excel_pages("window-notice"))
     assert [p for p in LIST_WORDS if not any(re.search(p, t) for t in texts)] == []
 
 

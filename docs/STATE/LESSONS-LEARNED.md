@@ -443,6 +443,8 @@ those fixed defects in earlier "closed" fixes:
 * **The obvious probe would have broken a working computer.** `python -c …` in a batch file never comes back when `python` is itself a `.bat` (pyenv). It was found by listing the kinds of computer first, eight of them, and running the file on each.
 * **An imitation of Windows must be asked what it does differently before it is believed.** The container's Wine runs `b` in `a && b` whatever `a` said, and loses the end code of `call`. It passed good files and failed bad ones for its own reasons. CI's Windows machine turned out to carry the real Store stand-in: that is the witness.
 * **When words were meant to change, do not allow the cell: put the old words back and compare everything.** An allowed cell hides whatever else moved in it.
+* **Every file that was red first is run again after the fix, from the same list.** Three modules were edited or touched by the change and two were not run again; the lead had said that the touched tests were green. CI found 11 reds: two pins that were wrong in themselves, and the fingerprint of the controls' text in two modules. **Lesson:** keep the list of
+  modules that the red run used and run that list; and search the tests for fingerprints of a page before its words change. The fingerprints were not typed anew: the new words are taken back by name, so the old ones still prove that nothing else moved.
 
 ### 2026-12-26 — A picture of two swimlanes hid what ten showed; drive the zip through the operator's own list; "nothing moves" held only for the lists that were run
 
