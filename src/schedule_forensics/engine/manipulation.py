@@ -50,6 +50,7 @@ from schedule_forensics.engine.recommendations import (
     Severity,
 )
 from schedule_forensics.engine.summary_logic import summary_leaf_descendants
+from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import ConstraintType, Task
 
@@ -104,7 +105,12 @@ def detect_manipulation(
     findings.extend(
         _constraint_tightening(diff, prior_by_id, cur_by_id, cpm_current, current.source_file)
     )
-    findings.extend(_calendar_loosening(prior, current, current.source_file))
+    findings.extend(
+        _calendar_loosening(prior, current, cpm_prior, cpm_current, current.source_file)
+    )
+    findings.extend(_task_calendars_loosened(prior, current, cpm_prior, cpm_current))
+    findings.extend(_leveling_reduced(prior, current, per_day=per_day))
+    findings.extend(_budget_changes(diff, prior_by_id, cur_by_id, current.source_file))
     findings.extend(_baseline_date_changes(diff, cur_by_id, current.source_file))
     findings.extend(_actual_date_changes(diff, cur_by_id, current.source_file))
     findings.extend(_added_logic(diff, cur_by_id, current.source_file, per_day=per_day))
@@ -554,8 +560,24 @@ def _constraint_tightening(
     ]
 
 
+def _calendar_minutes(cal: Calendar, first: dt.date, last: dt.date) -> int:
+    """Working minutes ``cal`` holds from ``first`` through ``last``, whole days. Counted here and
+    not with the solver's ruler, which leaves the extra worked dates (``Calendar.working_days``)
+    out: an added Saturday shift is working time gained, whoever schedules on it."""
+    holidays, worked = set(cal.holidays), set(cal.working_days)
+    days = 0
+    for n in range((last - first).days + 1):
+        day = first + dt.timedelta(days=n)
+        days += day in worked or (day.weekday() in cal.work_weekdays and day not in holidays)
+    return days * cal.working_minutes_per_day
+
+
 def _calendar_loosening(
-    prior: Schedule, current: Schedule, current_file: str | None
+    prior: Schedule,
+    current: Schedule,
+    prior_cpm: CPMResult,
+    current_cpm: CPMResult,
+    current_file: str | None,
 ) -> list[Finding]:
     """The project calendar gained working time between snapshots.
 
@@ -563,8 +585,24 @@ def _calendar_loosening(
     added worked-day exceptions) can absorb a slip so the finish holds without any activity
     reading late — calendar gaming (audit F-05). Project-level signal, cited to the project
     calendar (UID 0). Compares the project default calendar only (the schedule-wide axis).
+
+    The question is whether the calendar holds MORE working time, not whether one of its settings
+    went up (ADR-0592): a five-day week of 8 hours turned into four days of 10 is the same 40
+    hours, 5 x 10 turned into 6 x 8 is fewer, and a holiday moved by a day is still one holiday.
+    So both calendars are measured over the same dates, from the earlier project start to the later
+    finish of the two versions, and over a plain week: the second is what a schedule too short to
+    contain the added weekday is judged by.
     """
     pc, cc = prior.calendar, current.calendar
+    start = min(prior.project_start, current.project_start).date()
+    finish = max(
+        offset_to_datetime(s.project_start, c.project_finish, s.calendar).date()
+        for s, c in ((prior, prior_cpm), (current, current_cpm))
+    )
+    gained = _calendar_minutes(cc, start, finish) - _calendar_minutes(pc, start, finish)
+    week = cc.working_minutes_per_day * len(cc.work_weekdays)
+    if gained <= 0 and week <= pc.working_minutes_per_day * len(pc.work_weekdays):
+        return []
     signals: list[str] = []
     if cc.working_minutes_per_day > pc.working_minutes_per_day:
         signals.append(
@@ -582,6 +620,18 @@ def _calendar_loosening(
         signals.append(f"{len(added_exceptions)} extra worked-day exception(s) added")
     if not signals:
         return []
+    # what went the other way is said too: the reader is shown the trade, not half of it
+    against: list[str] = []
+    if cc.working_minutes_per_day < pc.working_minutes_per_day:
+        against.append(
+            f"work day shortened {pc.working_minutes_per_day}→{cc.working_minutes_per_day} min"
+        )
+    if len(cc.work_weekdays) < len(pc.work_weekdays):
+        against.append(f"working week cut {len(pc.work_weekdays)}→{len(cc.work_weekdays)} day(s)")
+    if added_holidays := set(cc.holidays) - set(pc.holidays):
+        against.append(f"{len(added_holidays)} holiday(s) added")
+    if against:
+        signals.append("more than offsetting: " + ", ".join(against))
     cite = Citation(
         source_file=current_file, unique_id=0, task_name=f"project calendar '{cc.name}'"
     )
@@ -593,11 +643,171 @@ def _calendar_loosening(
             title="Project calendar gained working time since the prior version",
             detail="Available working time was increased ("
             + "; ".join(signals)
+            + (
+                f"; {gained / 60:,.1f} more working hours between {start.isoformat()} and "
+                f"{finish.isoformat()}"
+                if gained > 0
+                else ""
+            )
             + ") — adding working time can absorb a slip so the finish holds without any "
             "activity appearing late.",
             course_of_action="Confirm the calendar change reflects an authorized resourcing "
             "change (e.g. approved overtime), not working time added to mask a slip.",
             citations=(cite,),
+        )
+    ]
+
+
+def _own_calendar(schedule: Schedule, task: Task) -> Calendar:
+    """The calendar the activity itself carries, else the project's."""
+    by_uid = {c.uid: c for c in schedule.calendars}
+    own = by_uid.get(task.calendar_uid) if task.calendar_uid is not None else None
+    return own if own is not None else schedule.calendar
+
+
+def _task_calendars_loosened(
+    prior: Schedule, current: Schedule, prior_cpm: CPMResult, current_cpm: CPMResult
+) -> list[Finding]:
+    """Incomplete activities whose OWN calendar holds more working time than before (ADR-0595).
+
+    The twin of the project-calendar finding for one activity: on a round-the-clock calendar ten
+    working days' work is done in a third of the days, and neither its duration nor its logic has
+    changed. It counts whether the activity was given another calendar or its calendar was given
+    more hours. Activities that follow the project calendar in both versions are that finding's."""
+    start = min(prior.project_start, current.project_start).date()
+    finish = max(
+        offset_to_datetime(s.project_start, c.project_finish, s.calendar).date()
+        for s, c in ((prior, prior_cpm), (current, current_cpm))
+    )
+    gains: dict[tuple[int | None, int | None], int] = {}
+    told: list[str] = []
+    citations: list[Citation] = []
+    prior_by_id = prior.tasks_by_id
+    for cur in current.tasks:
+        was = prior_by_id.get(cur.unique_id)
+        if was is None or cur.is_summary or cur.is_complete:
+            continue
+        pair = (was.calendar_uid, cur.calendar_uid)
+        if pair == (None, None):
+            continue
+        before, after = _own_calendar(prior, was), _own_calendar(current, cur)
+        if pair not in gains:
+            gains[pair] = _calendar_minutes(after, start, finish) - _calendar_minutes(
+                before, start, finish
+            )
+        if gains[pair] <= 0:
+            continue
+        citations.append(_cite(current.source_file, cur))
+        told.append(
+            f"UID {cur.unique_id} '{cur.name}' from '{before.name}' "
+            f"({before.working_minutes_per_day / 60:g} h x {len(before.work_weekdays)} days) to "
+            f"'{after.name}' ({after.working_minutes_per_day / 60:g} h x "
+            f"{len(after.work_weekdays)} days)"
+        )
+    if not told:
+        return []
+    more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=Severity.MEDIUM,
+            metric_id="MANIP_TASK_CALENDAR_LOOSENED",
+            title=f"{len(told)} incomplete activities were given a calendar with more working time",
+            detail="The same duration then takes fewer days, and neither the duration nor the "
+            f"logic shows a change. {'; '.join(told[:6])}{more}.",
+            course_of_action="Confirm that the crews really work the longer hours (approved "
+            "overtime, a second shift), and that the calendar was not changed to hold a date.",
+            citations=tuple(citations),
+        )
+    ]
+
+
+def _leveling_reduced(prior: Schedule, current: Schedule, *, per_day: int) -> list[Finding]:
+    """Incomplete activities with less leveling delay than before (ADR-0595).
+
+    A leveling delay moves an activity without a link, a constraint or a duration to show for it,
+    and taking it out moves it back. Leveling is run again at most updates (it changed on all 11
+    consecutive pairs of the operator's own files), so this is a LOW review item."""
+    from schedule_forensics.engine.change_effects import _wd_text  # deferred: import cycle
+
+    prior_by_id = prior.tasks_by_id
+    told: list[str] = []
+    citations: list[Citation] = []
+    for cur in current.tasks:
+        was = prior_by_id.get(cur.unique_id)
+        if was is None or was.is_summary or cur.is_summary or cur.is_complete:
+            continue
+        # the task's own delay is elapsed time, a booking's is its crew's working time
+        parts = []
+        if cur.leveling_delay_minutes < was.leveling_delay_minutes:
+            parts.append(
+                f"{_wd_text(was.leveling_delay_minutes, 1440)} → "
+                f"{_wd_text(cur.leveling_delay_minutes, 1440)} elapsed days"
+            )
+        now_booked = {a.resource_id: a.leveling_delay_minutes for a in cur.resource_assignments}
+        cut = sum(
+            a.leveling_delay_minutes - now_booked[a.resource_id]
+            for a in was.resource_assignments
+            if a.leveling_delay_minutes > now_booked.get(a.resource_id, a.leveling_delay_minutes)
+        )
+        if cut:
+            parts.append(f"{_wd_text(cut, per_day)} wd less on its bookings")
+        if parts:
+            citations.append(_cite(current.source_file, cur))
+            told.append(f"UID {cur.unique_id} '{cur.name}' {' and '.join(parts)}")
+    if not told:
+        return []
+    more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=Severity.LOW,
+            metric_id="MANIP_LEVELING_REDUCED",
+            title=f"{len(told)} incomplete activities had their leveling delay reduced",
+            detail="A leveling delay holds an activity back without logic; taking it out moves the "
+            f"activity earlier. {'; '.join(told[:6])}{more}.",
+            course_of_action="Confirm that the schedule was leveled again and that the crews are "
+            "free on the earlier dates, not that the delay was cleared to hold a finish.",
+            citations=tuple(citations),
+        )
+    ]
+
+
+def _budget_changes(
+    diff: VersionDiff,
+    prior_by_id: dict[int, Task],
+    cur_by_id: dict[int, Task],
+    current_file: str | None,
+) -> list[Finding]:
+    """Activities whose BUDGET (baseline cost) changed (ADR-0595). Earned value is measured
+    against it, so a budget raised on work that is done earns the difference on paper. 0 is what an
+    activity without a budget holds, so a first budget, or one gone with its column, is no
+    change of a budget."""
+    told: list[str] = []
+    citations: list[Citation] = []
+    totals = [0.0, 0.0]
+    for td in diff.changed_tasks:
+        was = prior_by_id[td.unique_id].budgeted_cost
+        now = cur_by_id[td.unique_id].budgeted_cost
+        if was == now or not was or not now:
+            continue
+        totals = [totals[0] + was, totals[1] + now]
+        citations.append(_cite(current_file, cur_by_id[td.unique_id]))
+        told.append(f"UID {td.unique_id} '{td.name}' {was:,.2f} → {now:,.2f}")
+    if not told:
+        return []
+    more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=Severity.MEDIUM,
+            metric_id="MANIP_BUDGET_CHANGE",
+            title=f"{len(told)} activities had their budget (baseline cost) changed",
+            detail=f"Together {totals[0]:,.2f} → {totals[1]:,.2f}. Earned value is measured "
+            f"against the budget, so SPI, CPI and TCPI move with it. {'; '.join(told[:6])}{more}.",
+            course_of_action="Confirm that each change follows an authorized re-baseline or budget "
+            "transfer.",
+            citations=tuple(citations),
         )
     ]
 

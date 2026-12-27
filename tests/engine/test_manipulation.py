@@ -9,9 +9,12 @@ from typing import Any
 
 import pytest
 
+from schedule_forensics.engine.change_effects import compute_change_effects
+from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.engine.diff import diff_versions
 from schedule_forensics.engine.manipulation import detect_manipulation, trend_across_versions
 from schedule_forensics.engine.recommendations import Finding, Severity
+from schedule_forensics.model.assignment import Assignment
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.schedule import Schedule
@@ -49,6 +52,8 @@ def test_golden_p2_to_p5_surfaces_only_the_real_tamper_signals(
     #   4. MANIP_WORK_CHANGE (ADR-0176) — 8 still-incomplete activities had planned work raised
     #      (e.g. UID 34 'Excavate elevator pit' 960→7200 min; raw-verified).
     #   5. MANIP_RESOURCE_CHANGE (ADR-0176) — 11 bookings re-booked effort (membership unchanged).
+    #   6. MANIP_LEVELING_REDUCED (ADR-0595) — five incomplete activities have a smaller
+    #      <LevelingDelay> in P5 (UID 34 14 → 0 elapsed days, 124 35 → 21; read from the raw MSPDI).
     # Baselines unchanged, no deleted tasks, no edited actuals, no shortened durations, calendar
     # unchanged, no cost data in the goldens — so nothing else fires.
     findings = detect_manipulation(golden_project5, golden_project2)
@@ -59,7 +64,11 @@ def test_golden_p2_to_p5_surfaces_only_the_real_tamper_signals(
         "MANIP_ADDED_LOGIC",
         "MANIP_WORK_CHANGE",
         "MANIP_RESOURCE_CHANGE",
+        "MANIP_LEVELING_REDUCED",
     }
+    leveling = by_id["MANIP_LEVELING_REDUCED"]
+    assert [c.unique_id for c in leveling.citations] == [34, 41, 75, 76, 124]
+    assert leveling.severity is Severity.LOW and "14 → 0 elapsed days" in leveling.detail
     constraint = by_id["MANIP_CONSTRAINT_ADDED"]
     assert [c.unique_id for c in constraint.citations] == [131]
     assert "3 logic links added" in by_id["MANIP_ADDED_LOGIC"].title
@@ -604,3 +613,179 @@ def test_a_shorter_duration_is_told_on_either_clock(
         _one(was[0], elapsed=was[1]), _one(now[0], elapsed=now[1]), "MANIP_SHORTENED_DURATION"
     )
     assert (finding.detail if finding else None) is None if says is None else says in str(finding)
+
+
+# ── ADR-0592 (S7): the calendar finding measures working time, not settings ───────────────
+
+_SATURDAYS: dict[str, Any] = {"work_weekdays": (0, 1, 2, 3, 4, 5)}
+_FOUR_TENS: dict[str, Any] = {"working_minutes_per_day": 600, "work_weekdays": (0, 1, 2, 3)}
+_JAN_20, _JAN_21 = dt.date(2025, 1, 20), dt.date(2025, 1, 21)  # a Monday and a Tuesday
+
+
+def _calendar_finding(was: Calendar, now: Calendar) -> Finding | None:
+    def version(calendar: Calendar) -> Schedule:
+        return Schedule(
+            name="v",
+            project_start=dt.datetime(2025, 1, 6, 8, 0),
+            calendar=calendar,
+            tasks=(Task(unique_id=1, name="A", duration_minutes=30 * 480),),
+        )
+
+    found = detect_manipulation(version(now), version(was))
+    return next((f for f in found if f.metric_id == "MANIP_CALENDAR_LOOSENED"), None)
+
+
+@pytest.mark.parametrize(
+    ("was", "now"),
+    [
+        pytest.param(
+            {}, {"working_minutes_per_day": 600, "work_weekdays": (0, 1, 2, 3)}, id="4x10"
+        ),
+        pytest.param(
+            {"working_minutes_per_day": 600},
+            {"work_weekdays": (0, 1, 2, 3, 4, 5)},
+            id="5x10-to-6x8",
+        ),
+        pytest.param({"holidays": (_JAN_20,)}, {"holidays": (_JAN_21,)}, id="holiday-moved"),
+        pytest.param({"holidays": (dt.date(2025, 1, 25),)}, {}, id="saturday-holiday-dropped"),
+        pytest.param(_SATURDAYS, {}, id="tightened"),
+    ],
+)
+def test_a_calendar_with_no_more_working_time_did_not_gain_any(
+    was: dict[str, Any], now: dict[str, Any]
+) -> None:
+    assert _calendar_finding(Calendar(**was), Calendar(**now)) is None
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "says"),
+    [
+        pytest.param({}, _SATURDAYS, "week grew 5→6", id="saturdays"),
+        pytest.param({}, {"working_minutes_per_day": 600}, "lengthened 480→600", id="5x10"),
+        pytest.param({"holidays": (_JAN_20,)}, {}, "1 holiday(s) removed", id="holiday-dropped"),
+        pytest.param({}, {"working_days": (dt.date(2025, 1, 11),)}, "1 extra worked-day", id="one"),
+        pytest.param(
+            {},
+            {"working_minutes_per_day": 660, "work_weekdays": (0, 1, 2, 3)},
+            "cut 5→4",
+            id="4x11",
+        ),
+        # moved past the finish of the work it stood in the way of: gone, as far as it goes
+        pytest.param(
+            {"holidays": (_JAN_20,)}, {"holidays": (dt.date(2025, 12, 1),)}, "removed", id="out"
+        ),
+    ],
+)
+def test_a_calendar_with_more_working_time_is_flagged_with_the_hours(
+    was: dict[str, Any], now: dict[str, Any], says: str
+) -> None:
+    finding = _calendar_finding(Calendar(**was), Calendar(**now))
+    assert finding is not None
+    assert says in finding.detail and "more working hours between 2025-01-06 and" in finding.detail
+
+
+def test_a_project_shorter_than_the_added_weekday_is_still_told() -> None:
+    """Four working days contain no Saturday; the week did grow."""
+    base = Schedule(
+        name="v",
+        project_start=dt.datetime(2025, 1, 6, 8, 0),
+        tasks=(Task(unique_id=1, name="A", duration_minutes=4 * 480),),
+    )
+    six = base.model_copy(update={"calendar": Calendar(**_SATURDAYS)})
+    found = detect_manipulation(six, base)
+    assert "MANIP_CALENDAR_LOOSENED" in {f.metric_id for f in found}
+
+
+# ── ADR-0595 (S9): a calendar, a leveling delay, a budget, a link on a summary ───────────
+
+_TWENTY_FOUR = Calendar(
+    uid=9, name="24 h", working_minutes_per_day=1440, work_weekdays=(0, 1, 2, 3, 4, 5, 6)
+)
+_SHORT_WEEK = Calendar(uid=8, name="Mon-Thu", work_weekdays=(0, 1, 2, 3))
+
+
+def _on(calendar_uid: int | None, *calendars: Calendar, percent: float = 0.0) -> Schedule:
+    task = Task(
+        unique_id=1,
+        name="A",
+        duration_minutes=30 * DAY,
+        calendar_uid=calendar_uid,
+        percent_complete=percent,
+    )
+    return _s([task], calendars=calendars or (_TWENTY_FOUR, _SHORT_WEEK))
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "told"),
+    [
+        (_on(None), _on(9), True),
+        (_on(8), _on(None), True),  # back from a four-day week to the project's five
+        (_on(8), _on(8, _SHORT_WEEK.model_copy(update={"work_weekdays": (0, 1, 2, 3, 4)})), True),
+        (_on(9), _on(None), False),
+        (_on(None), _on(8), False),
+        (_on(9), _on(9), False),
+        (_on(None), _on(9, percent=100.0), False),
+    ],
+)
+def test_an_activity_put_on_a_calendar_with_more_working_time_is_told(
+    was: Schedule, now: Schedule, told: bool
+) -> None:
+    finding = _found(was, now, "MANIP_TASK_CALENDAR_LOOSENED")
+    assert (finding is not None) is told
+    if finding is not None:
+        assert [c.unique_id for c in finding.citations] == [1]
+        assert "(8 h x " in finding.detail
+    # it is that activity's finding: the project's calendar did not change
+    assert _found(was, now, "MANIP_CALENDAR_LOOSENED") is None
+
+
+def test_a_reduced_leveling_delay_is_told_for_the_activity_and_for_its_bookings() -> None:
+    def version(task_days: int, booking_days: int) -> Schedule:
+        booking = Assignment(
+            resource_id=1, work_minutes=5 * DAY, leveling_delay_minutes=booking_days * DAY
+        )
+        return _one(leveling_delay_minutes=task_days * 1440, resource_assignments=(booking,))
+
+    finding = _found(version(10, 0), version(3, 0), "MANIP_LEVELING_REDUCED")
+    assert finding is not None and finding.severity is Severity.LOW
+    assert "10 → 3 elapsed days" in finding.detail and "bookings" not in finding.detail
+    finding = _found(version(3, 4), version(3, 0), "MANIP_LEVELING_REDUCED")
+    assert finding is not None and "4 wd less on its bookings" in finding.detail
+    for was, now in ((version(3, 1), version(10, 4)), (version(3, 1), version(3, 1))):
+        assert _found(was, now, "MANIP_LEVELING_REDUCED") is None
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "told"),
+    [
+        (100.0, 1000.0, True),
+        (1000.0, 100.0, True),
+        (100.0, 100.0, False),
+        (0.0, 100.0, False),
+        (100.0, 0.0, False),
+    ],
+)
+def test_a_changed_budget_is_told_and_a_first_one_is_not(
+    was: float, now: float, told: bool
+) -> None:
+    finding = _found(_one(budgeted_cost=was), _one(budgeted_cost=now), "MANIP_BUDGET_CHANGE")
+    assert (finding is not None) is told
+    if finding is not None:
+        assert f"UID 1 'A' {was:,.2f} → {now:,.2f}" in finding.detail
+
+
+def test_a_link_deleted_from_a_summary_is_deleted_logic() -> None:
+    """Dig → the summary "Pour": the solver carries the link to Pour's children, so without it
+    they start five days earlier."""
+    prior = _dig_pour_roof(4, 6)
+    free = tuple(r for r in prior.relationships if r.predecessor_id != 1)
+    current = prior.model_copy(update={"relationships": free})
+    assert compute_cpm(prior).project_finish - compute_cpm(current).project_finish == 5 * DAY
+    finding = _found(prior, current, "MANIP_DELETED_LOGIC")
+    assert finding is not None and "FS 1→2" in finding.detail
+    assert _found(prior, prior, "MANIP_DELETED_LOGIC") is None
+    assert _found(current, prior, "MANIP_ADDED_LOGIC") is not None
+    # and what it hid is measured, like any other link
+    report = compute_change_effects(prior, current)
+    assert report is not None
+    assert report.per_change[0].project_finish_delta_minutes == 5 * DAY
