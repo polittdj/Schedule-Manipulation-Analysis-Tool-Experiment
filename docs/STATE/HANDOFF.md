@@ -5,9 +5,9 @@
 
 > Written on `claude/busy-cannon-a1ie2m`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0586**. Version **1.0.330** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `58cb2a6e` (#771) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0586**. Version **1.0.330** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `f63fb178` (#772) when this was written. QC-1 / QC-2 / QC-3 bind every session.
 
-**Pull request #772 comes first** (`claude/pensive-curie-rec7ub`, ADR-0585, v1.0.329: the DCMA link checks, CPLI, BEI and the critical path test). It holds the stress test's README and scripts and was open when this was written; that is why this tree has no ADR-0585. This branch was cut from `main`, shares no code with it, and has to merge `main` and rebuild the installers after it.
+**Before it:** #772 (ADR-0585: the DCMA link checks, CPLI, BEI and the critical path test) was squash-merged by this session, at the operator's word, as `f63fb178`; its tree equals the green head `c04a5003` (27 of 27). `main`'s own run for it was still going when this was written.
 
 ## What this did (ADR-0586 is the record)
 
@@ -26,7 +26,8 @@ STATUS (current) — Highest ADR on disk **ADR-0586**. Version **1.0.330** (pypr
 ## NOT done — and where each is recorded
 
 - ADR-0586's last section: a started activity with nothing recorded as left is placed before its Stop by the solver; moves inside non-working time read 0; 3 working days turned into 1 elapsed day get no row (S8).
-- S2 to S11: confirmed red on `main` on 2026-12-27; their fixes are pull requests of their own.
+- **S2 to S11** are coded, each red on `main` first, on branches `claude/stress-s2-…` to `claude/stress-s11-…`; no independent tester has passed them yet. Each becomes a pull request of its own once one has. They build on each other: S4 on S1; S8 on S6; S9 on S7 and S8; S11 on S5, S9 and S10. Take in `main` after each merge.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive's top section describes them.
 - Everything in the archive's top sections still stands, except what this did.
 
 ---

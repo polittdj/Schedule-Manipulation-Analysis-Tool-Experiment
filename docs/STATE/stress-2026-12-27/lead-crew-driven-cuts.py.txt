@@ -1,0 +1,25 @@
+import sys,json; sys.path.insert(0,'/tmp/claude-0/s/623334815995/scratchpad/dcma')
+import cand; from full import SRC
+from schedule_forensics.importers import mspdi
+from schedule_forensics.engine.cpm import compute_cpm,execution_calendar_of,_plan_shapes
+from schedule_forensics.engine.change_effects import compute_change_effects
+from schedule_forensics.engine.manipulation import detect_manipulation
+def cut(s,u,f):
+    out=[]
+    for t in s.tasks:
+        if t.unique_id==u:
+            A=tuple(a.model_copy(update={'work_minutes':round(a.work_minutes*f),'remaining_work_minutes':None if a.remaining_work_minutes is None else round(a.remaining_work_minutes*f)}) for a in t.resource_assignments)
+            t=t.model_copy(update={'duration_minutes':round(t.duration_minutes*f),'remaining_duration_minutes':round((t.remaining_duration_minutes or t.duration_minutes)*f),'work_minutes':round((t.work_minutes or 0)*f),'resource_assignments':A})
+        out.append(t)
+    return s.model_copy(update={'tasks':tuple(out)})
+for k in('hard_file','hard_file_updated'):
+    s=mspdi.parse_mspdi_text(open(SRC[k],'rb').read().decode('utf-8-sig')); sh=_plan_shapes(s); r=compute_cpm(s); n=wrong=0; ex=[]
+    for t in s.tasks:
+        u=t.unique_id
+        if t.is_summary or not t.is_active or t.actual_start or t.duration_minutes<480 or not t.resource_assignments or sh.get(u) is None or not sh[u].legs: continue
+        c=cut(s,u,0.5); rc=compute_cpm(c); true=(r.timings[u].early_finish-rc.timings[u].early_finish)
+        if true<240: continue
+        e=compute_change_effects(s,c,target_uid=u); got=sum(x.target_finish_delta_minutes for x in e.per_change if x.kind=='duration_restored') if e else None
+        n+=1; bad=got is None or abs(got-true)>1; wrong+=bad
+        if bad and len(ex)<4: ex.append((u,t.task_type.name,'true days',round(true/480,2),'measured',None if got is None else round(got/480,2)))
+    print(k,'unstarted crew-driven tasks halved:',n,'| effect mis-measured:',wrong,ex)

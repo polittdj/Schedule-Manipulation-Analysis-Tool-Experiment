@@ -1,0 +1,18 @@
+import sys, collections, pickle
+import schedgen, compare
+from schedule_forensics.engine.cpm import CPMError
+lo, hi = int(sys.argv[1]), int(sys.argv[2])
+cov = collections.defaultdict(collections.Counter); dis = collections.defaultdict(list); err = collections.Counter(); ran = 0
+for seed in range(lo, hi):
+    s, mode = schedgen.make(seed)
+    try: bad, tool, mine = compare.diff(s)
+    except CPMError as e: err[type(e).__name__ + ': ' + str(e)[:50]] += 1; continue
+    ran += 1
+    for k, v in tool.items(): cov[k][v.status.value] += 1
+    for k, v in bad.items():
+        if k == "14" and v[0][:2] == v[1][:2] and abs(v[0][2] - v[1][2]) < .00501: continue   # value shown to {0:F2}
+        dis[k].append((seed, v))
+pickle.dump((ran, dict(err), {k: dict(v) for k, v in cov.items()}, dict(dis)), open(f"rnd_{lo}.pkl", "wb"))
+print('ran', ran, 'cpm refused', dict(err))
+for k in cov: print(k, dict(cov[k]))
+for k in dis: print('DIS', k, len(dis[k]), dis[k][:3])

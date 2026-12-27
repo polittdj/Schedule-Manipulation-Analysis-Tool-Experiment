@@ -1,4 +1,4 @@
-> **Next-session card (ADR-0564), written 2026-12-27 with stress item S1 (ADR-0586):** the rest of the stress test, S2 to S11, one pull request each (`docs/STATE/stress-2026-12-27/README.md`, which comes with pull request #772) → model
+> **Next-session card (ADR-0564), written 2026-12-27 with stress item S1 (ADR-0586):** the rest of the stress test, S2 to S11, one pull request each (`docs/STATE/stress-2026-12-27/README.md`) → model
 > **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix. Then POLARIS as separate modules and the One-Pager swap, both in **plan mode first**. LODESTAR 2.11.0 stays queued:
 > `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md (ADR-0586) wins over this file.
 

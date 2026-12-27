@@ -1,0 +1,34 @@
+import datetime as dt,gzip,inspect as _i
+from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.task import Task,ConstraintType as CT
+from schedule_forensics.model.relationship import Relationship as Rel, RelationshipType as R
+from schedule_forensics.engine.cpm import compute_cpm
+from schedule_forensics.engine.manipulation import detect_manipulation as dm
+from schedule_forensics.engine.metrics import evm,margin,performance_summary as ps,logic_integrity as li
+from schedule_forensics.importers.mspdi import parse_mspdi_text
+D=480; M=dt.datetime(2027,1,4,8); d=lambda n,h=17:M.replace(hour=h)+dt.timedelta(days=(n//5)*7+n%5)
+S=lambda T,L=(),st=None,**k:Schedule(name='s',project_start=M,status_date=st,tasks=tuple(T),relationships=tuple(L),**k)
+T=lambda u,n=5,**k:Task(**{**dict(unique_id=u,name=f'T{u}',duration_minutes=n*D,remaining_duration_minutes=n*D),**k})
+fs=lambda a,b,l=0,t=R.FS:Rel(predecessor_id=a,successor_id=b,type=t,lag_minutes=l)
+F=lambda c,p:[(f.metric_id,f.severity.name) for f in dm(c,p)]
+G='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/tests/fixtures/golden/'
+gz=lambda p:parse_mspdi_text(gzip.open(G+p).read().decode())
+print('1 TCPI  ',[(k,v.value,v.status.name) for k,v in evm.compute_evm_indices(gz('ssi_hardfile_24h_uid155/Hard_File_updated4_24h.mspdi.xml.gz')).items() if 'tcpi' in k.lower()])
+p=S([T(1,10),T(2,10)],[fs(1,2)]); c=S([T(1,10,is_summary=True),T(3,10),T(2,10)],[fs(1,2)])
+print('3 task given a child:',F(c,p),'| UID 1 still in the file:',1 in {t.unique_id for t in c.tasks})
+h=gz('fuse_hardfile/Hard_File_updated.mspdi.xml.gz'); st=h.status_date
+n=[t for t in h.tasks if not t.is_summary and t.is_active]; due=[t for t in n if t.baseline_finish and t.baseline_finish<=st]; late=[t for t in due if t.percent_complete<100]; mon=[t for t in n if t.baseline_finish and (t.baseline_finish.year,t.baseline_finish.month)<=(st.year,st.month) and t.percent_complete<100]
+print('4 status',st.date(),'baselined due and unfinished by the data date:',len(late),'| by the end of that month:',len(mon))
+base=[T(u,1,baseline_start=M,baseline_finish=d(0),baseline_duration_minutes=D,**(dict(percent_complete=100.0,actual_start=M,actual_finish=d(0),remaining_duration_minutes=0) if u==1 else {})) for u in range(1,5)]
+ex=[T(u,1,percent_complete=100.0,actual_start=M,actual_finish=d(0),remaining_duration_minutes=0) for u in(10,11,12)]
+g=lambda s:(lambda e:[(x,getattr(e,x)) for x in dir(e) if not x.startswith('_') and ('spi' in x.lower() or x in('es','es_days'))] if e else None)(evm.earned_schedule(s,s.tasks))
+print('5 SPI(t) 1 of 4 due done:',g(S(base,(),d(4))),' + 3 finished unbaselined:',g(S(base+ex,(),d(4))))
+s=S([T(1),T(2),T(3)],[fs(1,2),fs(2,3),fs(1,3,20*D)]); s2=S(s.tasks,s.relationships[:2]); print('6 finish with the lagged link',compute_cpm(s).project_finish/D,'without',compute_cpm(s2).project_finish/D,'|',[ (k,getattr(v,'count',None)) for k,v in (li.compute_logic_integrity(s).items() if hasattr(li,'compute_logic_integrity') and hasattr(li.compute_logic_integrity(s),'items') else [('api',[x for x in dir(li) if x.startswith('compute')])])][:9])
+a=S([T(1,3),T(2)],[fs(1,2)]); b=S([Task(unique_id=1,name='T1',duration_minutes=1440,duration_is_elapsed=True),T(2)],[fs(1,2)]); print('8 3 working days -> 1 elapsed day: finish',compute_cpm(a).project_finish/D,'->',compute_cpm(b).project_finish/D,F(b,a))
+a=S([T(1,10,deadline=d(5)),T(2)],[fs(1,2)]) if 'deadline' in Task.model_fields else None
+if a: print('9 deadline removed:',F(S([T(1,10),T(2)],[fs(1,2)]),a))
+a=S([T(1,10),T(2,constraint_type=CT.FNLT,constraint_date=d(8))],[fs(1,2)]); b=S([T(1,10),T(2)],[fs(1,2)]); print('9 FNLT removed: float',compute_cpm(a).timings[2].total_float/D,'->',compute_cpm(b).timings[2].total_float/D,F(b,a))
+a=S([T(1,10,percent_complete=90.0,actual_start=M),T(2)],[fs(1,2)],d(8)); b=S([T(1,10,percent_complete=10.0,actual_start=M),T(2)],[fs(1,2)],d(9)); print('9 percent complete 90 -> 10:',F(b,a))
+
+m=T(5,20,percent_complete=90.0,actual_start=d(10,8),stop=d(27),resume=d(28,8)).model_copy(update={'name':'Schedule Margin','remaining_duration_minutes':2*D})
+s=S([T(1,10,percent_complete=100.0,actual_start=M,actual_finish=d(9),remaining_duration_minutes=0),m,T(6,5)],[fs(1,5),fs(5,6)],d(27)); r=margin.compute_margin(s,compute_cpm(s)); print('2 margin: 20 d planned, 90 % used, 2 d left ->',{k:getattr(r,k) for k in dir(r) if 'days' in k and not k.startswith('_')})
