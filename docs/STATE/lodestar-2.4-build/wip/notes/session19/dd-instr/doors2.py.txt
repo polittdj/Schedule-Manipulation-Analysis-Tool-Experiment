@@ -1,0 +1,34 @@
+"""DDR-A item 2 supplement: restore doors with a NEAR far status date (9999-03-01), and a 0002 record
+with status_date 0001-12-31 (rows edited too). Same harness as doors.py."""
+import sys, importlib.util
+spec = importlib.util.spec_from_file_location("doors", sys.argv[2]); d = importlib.util.module_from_spec(spec)
+sys.argv = [sys.argv[0], "x"]
+src = open(spec.origin).read().replace("\nmain()\n", "\n")
+exec(compile(src, spec.origin, "exec"), d.__dict__)
+import io, re, zipfile, zlib
+def rows_edit(fmt, blob, new_status):
+    # every 9998-12-2x date (rows) -> 0002-01-0x, the status marker -> new_status
+    def sub(b: bytes) -> bytes:
+        b = b.replace(d.MARK.encode(), new_status.encode())
+        return re.sub(rb"9998-12-2(\d)", rb"0002-01-0\1", b)
+    if fmt in ("pptx", "xlsx"):
+        out = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(blob)) as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+            for m in zin.namelist(): zout.writestr(m, sub(zin.read(m)))
+        return out.getvalue()
+    found = re.search(rb"/Type\s*/EmbeddedFile\b", blob); obj = blob.rfind(b"obj", 0, found.start())
+    head = re.compile(rb"\bstream(?:\r\n|\n|\r)").search(blob, found.start()); end = blob.find(b"endstream", head.end())
+    raw = blob[head.end():end]; flate = b"FlateDecode" in blob[obj + 3: head.start()]
+    body = zlib.decompress(raw) if flate else raw.rstrip(b"\r\n"); nb = sub(body)
+    return blob[: obj + 3] + (b"\n<< /Type /EmbeddedFile /Length %d >>\nstream\n" % len(nb)) + nb + b"\n" + blob[end:]
+label = sys.argv[1] if len(sys.argv) > 1 else "?"
+for page, fn in (("timeline", d.timeline_source), ("compare", d.compare_source)):
+    srcs = fn(); stem = "onepager-compare" if page == "compare" else "onepager"
+    blobs = {f: d.request(srcs.port, "GET", f"/export/{f}/{stem}", timeout=300).body for f in ("pptx", "pdf", "xlsx")}; srcs.close()
+    for fmt, title_only in (("pptx", False), ("pptx", True), ("pdf", False), ("xlsx", False)):
+        s = d.Srv(); st, msg = s.drop(f"r.{fmt}", d.carrier_edit(fmt, blobs[fmt], "9999-03-01", title_only), restore=page)
+        d.report(f"restore {page} {fmt}{'(Title)' if title_only else ''} status_date 9999-03-01", st, s, msg, "9999-03-01"); s.close()
+    for fmt in ("pptx", "pdf", "xlsx"):
+        s = d.Srv(); st, msg = s.drop(f"r.{fmt}", rows_edit(fmt, blobs[fmt], "0001-12-31"), restore=page)
+        d.report(f"restore {page} {fmt} rows 0002-01 + status_date 0001-12-31", st, s, msg, "0001-12-31"); s.close()
+print(f"TOTAL2 {d.TOTAL}", flush=True)

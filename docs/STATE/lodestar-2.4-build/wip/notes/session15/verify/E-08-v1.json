@@ -1,0 +1,448 @@
+{
+ "area": "E-08",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "E-08-v1 (Fable 5.2), 2026-12-10 15:34Z-16:20Z",
+ "baseline": "tests/lodestar/test_lodestar_mpp_bridge.py: 263 passed (worktree). Mutant copy scratch/E-08/m1, unmutated: 335 passed (intake, deck_fallback_schedule, onepager_schedule_model, mpp_bridge) and 537 passed (txlog_law1, lodestar_server, schedule_read).",
+ "entries": [
+  {
+   "id": "LAW1-001",
+   "verdict": "HOLDS",
+   "oracle": "process table + directory listing after LODESTAR is ended while a slow `java -version` (12 s) is asked",
+   "evidence": "scratch/E-08/probes/l_more.py: 'version probe, LODESTAR ended by SIGTERM: exit 0; temp root during [lodestar-mpp-zzozonlk 0o700]; after [same, EMPTY]; probe children still alive: 1' (SIGKILL: the same). argv is [java, -version], cwd an empty private folder: no schedule data. The README/ADR sentence is not written yet (stage F; finding T1)."
+  },
+  {
+   "id": "LAW1-002",
+   "verdict": "HOLDS",
+   "oracle": "hostile file name `Area & \"Team\" <b>'s.mpp` through the real upload route with a fake JVM (full-path pin) that fails quoting a sentinel; the JSON, the no-script page and the DOM of a real Chromium read back",
+   "evidence": "scratch/E-08/probes/d_escape.py: region main carries 'Area &amp; &quot;Team&quot; &lt;b&gt;&#x27;s.mpp (exit 3, java.io.IOException)'; no-script page: raw '<b>'s' False, escaped True; sentinel / 'Secret' / com.evil / com.secret in the answer: False. scratch/E-08/probes/d_browser.py: toast childElems [0], b elements 32 -> 32, foreign requests []."
+  },
+  {
+   "id": "LAW1-011",
+   "verdict": "HOLDS",
+   "oracle": "planted `java` programs that write a marker when run, in the working folder of a fresh -I interpreter running the ARCHIVE's bridge; controls where a FULL path names the same program",
+   "evidence": "scratch/E-08/probes/c_plant.py (c_plant.out): 15 cases (PATH='.', '', ':/x', '/x:', 'bin', './bin', '~/bin:.', unset; JAVA_HOME='jdk', '.', './jdk'; LOCALAPPDATA='local'; the Windows roots as folders of cwd; an archive two folders below a planted tools/mpxj + tools/jre; a relative archive path) -> 'nothing planted ran' x15, and for the archive below: 'The .mpp converter was not found'. Controls ran the marker x4 (full PATH, full pin, relative PIN by design, /proc/self/cwd). 0777 folder / group 100 / owner 12345 / world-writable jar / 0777 classes: each refused BY NAME ('... can be changed by another user of this computer'), marker absent. Mutants M01 M02 M07 M20 M30 M31 M47 M49 M50 M51 M52 killed by name."
+  },
+  {
+   "id": "LAW1-016",
+   "verdict": "HOLDS",
+   "oracle": "the reference .mpp with its CompObj ProgID altered (same length), through the real route; temp root polled every 50 ms; a logging fake JVM as the Java pin",
+   "evidence": "scratch/E-08/probes/g_sniff.py: MSProject.MPP15 / MSProject.mpp14 / Word.Document.8 / 'MSProject.MPP1\\0' -> refused ('... not a native MS Project schedule the .mpp converter reads'); cut to 600 B / the magic alone -> 'its directory cannot be read'. scratch/E-08/probes/h_misc.py: 'temp-root listings seen: [[]] | java run: False' for both. Mutant M12 killed by test_the_kind_is_told_by_the_bytes_never_the_name[doc]."
+  },
+  {
+   "id": "LAW1-017",
+   "verdict": "HOLDS",
+   "oracle": "a tracked MSPDI fixture with one name made 'Café Zürich ñ', re-encoded by my own code; the reader called with the sniff bypassed shows what the refusal prevents",
+   "evidence": "scratch/E-08/probes/g_sniff.py: UTF-16LE/BE and UTF-32LE/BE with no mark (also after leading white space, with no XML declaration, after a UTF-8 mark) -> sniff=refused 'XML written as UTF-16 with no byte-order mark'; the reader alone reads 'Caf\\ubfef\\u00bd Z...' (garbled, no word). With a mark: the reader's own refusal. Mutant M11 killed by ...[utf16-no-mark]. THE CLASS BESIDE THE CASE FAILS: finding E-08-F2."
+  },
+  {
+   "id": "LAW1-018",
+   "verdict": "HOLDS",
+   "oracle": "thread count of the LODESTAR process from /proc/<pid>/task; two uploads at once through the real route with a 6-s fake JVM; garbage on the wire and a body dropped mid-way, then the console file read back",
+   "evidence": "scratch/E-08/probes/h_misc.py: 'threads idle: 1'; 'threads during ONE conversion: 2'; 'second answered after 0.18 s -> 429 Schedule not loaded - another schedule is being read right now'; 'private folders ever seen during both: 1 | most at once: 1'; 'java runs logged: 2 of which conversions: 1'; 'console after all of it: []'. Mutants M10 (bridge lock), M35 (handle_error), M43 (server gate) killed by name."
+  },
+  {
+   "id": "LAW1-019",
+   "verdict": "HOLDS",
+   "oracle": "a private folder made unremovable with chattr +i on input.mpp, under a temp root whose NAME is the five marks; /quit's page, the console and the upload's answer read back",
+   "evidence": "scratch/E-08/probes/f_stopped.py: quit -> says 'in memory and is gone': False; names the folder escaped: True, RAW with <b>: False ('.../Area &amp; &quot;Team&quot; &lt;b&gt;&#x27;s/lodestar-mpp-m2tqhsre could not be removed ... delete that folder by hand'); the page's only tag that could request: <link rel=icon href=\"data:,\">. Ctrl+C: the console names it, then 'LODESTAR stopped.'. A conversion that ENDED with its folder stuck: the upload is told, nothing is loaded, and a later /quit still names it. Mutants M09 M17 M18 M29 killed by name."
+  },
+  {
+   "id": "LAW1-024",
+   "verdict": "HOLDS",
+   "oracle": "my own hashlib.sha256 of the uploaded bytes (asserted equal to the document's digest) and my own grep of every layer (zip members, inflated PDF streams) in hex, upper, raw, base64, UTF-16, 16-char prefixes; a drawn name as the control",
+   "evidence": "scratch/E-08/probes/i_digest.py, real routes, Timeline (one mapped schedule) AND Compare (a mapped pair, target 4, both switches): pptx / pdf / xlsx / page HTML / api/state -> 'digest found in: NONE' x10, control found in every one; repr(doc) carries the digest: False. Mutant M13 (the record gains the digest) killed by test_no_carrier_holds_..._or_a_digest[timeline]. Not done: a date window; K >= 2 slides."
+  },
+  {
+   "id": "LAW1-036",
+   "verdict": "HOLDS",
+   "oracle": "python LODESTAR.pyz as its own process (scratch/E-08/live: the head's archive, --check current, with mpxj beside it), TMPDIR a scratch temp root; listings before / during (50 ms poll) / after; SIGTERM, SIGINT, SIGHUP, SIGKILL mid-conversion; restart before and after 300 s; sockets from /proc/<pid>/fd and /proc/net/tcp",
+   "evidence": "scratch/E-08/probes/a_success.py: before [] ; during lodestar-mpp-*(0700)/input.mpp, mpxj*.dat, converted.xml, converted.xml.views.json ; after [] ; after Quit []. scratch/E-08/probes/b_signals.py: SIGTERM / SIGINT / SIGHUP -> exit 0 in 0.06 s, temp root [], no java. SIGKILL -> the folder stays, the converter runs on 2.5 s and leaves converted.xml (22,970,660 bytes); restart at folder age 254 s: kept; at 302 s: []. A refused / failed conversion: temp root [] (d_escape, e_dl1). scratch/E-08/probes/o_net.py: 'sockets ever held by the JVM: []'; LODESTAR's TCP sockets 127.0.0.1 only; HOME [] ; cwd unchanged. JAVA_TOOL_OPTIONS / JDK_JAVA_OPTIONS with java.io.tmpdir do not move MPXJ's copy; _JAVA_OPTIONS is refused by name (scratch/E-08/probes/l_more.py). Census: tests/ai/test_txlog_law1.py:423 lists lodestar/mpp_bridge.py; mutant M21 (a socket in the bridge) killed by test_every_transport_primitive_lives_in_a_pinned_module. Messages: only table classes ('exit 3, java.io.IOException'). FALSE AT THE HEAD: 'the README says so' (restated LAW1-009 / LAW1-012): finding T1. Not executed: the 180-s timeout at its real value; Windows / macOS."
+  },
+  {
+   "id": "LAW1-047",
+   "verdict": "FAILS",
+   "oracle": "a planted `gio` that writes a marker, in the working folder of the real archive's first run (HOME with a Desktop folder)",
+   "evidence": "finding E-08-F1. '#753 (ADR-0561) probably covers it' is refuted for the head: no docs/adr/0561*, no program_lookup.py, shortcut.py last changed by 78e2030 (#728) on HEAD and on the local origin/main (54c5c96)."
+  },
+  {
+   "id": "LAW1-067",
+   "verdict": "FAILS",
+   "oracle": "each note re-run at the head",
+   "evidence": "D-S1 = E-08-F1 (reproduced). D-L1 reproduced and wider (scratch/E-08/probes/e_dl1.py: a non-UTF-8 byte in LODESTAR_JAVA or LODESTAR_MPXJ -> fetch upload 500 'LODESTAR hit an unexpected error.'; form upload 303 then the NEXT GET /onepager 500 once; console []; temp root []). D-P1 reproduced (scratch/E-08/probes/n_dp1.py: PATH=<base>/link/../bin -> 'Java was found at <base>/bin/java, but <base>/bin/java can be changed by another user ...' about a file that is not there; nothing planted ran). D-W1: UNVERIFIED (Windows only)."
+  },
+  {
+   "id": "NUM-036",
+   "verdict": "HOLDS",
+   "oracle": "ru_maxrss of a fresh -I interpreter running the archive's read_mspdi; the wait of a concurrent GET for the session lock, through the real route",
+   "evidence": "(a) scratch/E-08/probes/k_caps.py: 4,190,000 elements of '<a b=\"\" c=\"\"/>' = 58,660,050 bytes, UNDER the 5,000,000-element cap -> read whole, peak RSS +1,382 MiB, 7.7 s (the note: +1,578 MiB on its own 64 MiB shape); 5,000,000 '<a/>' -> +451 MiB. (b) scratch/E-08/probes/j2_lock.py: the real file's own 16 include fields draw at most 75 items, lock held <= 0.04 s. scratch/E-08/probes/j3_lock.py: its XML with one flag set on all 2,126 tasks -> 36 slides, the first GET /onepager takes 5.25 s and a concurrent GET waits 5.37 s (the note: 9.95 s on its machine). Both conditions are still in the head; neither is a wrong number."
+  },
+  {
+   "id": "NUM-039",
+   "verdict": "HOLDS",
+   "oracle": "the constants read from the archive, and each cap run AT its value and one past it with documents I built",
+   "evidence": "scratch/E-08/probes/k_caps.py: MAX_SCHEDULE_BYTES 67108864 = 64.0 MiB, MAX_SCHEDULE_TASKS 200000, MAX_SCHEDULE_ELEMENTS 5000000; server caps list 67174400 (64 MiB + 64 KiB), risks / restore 21037056 (20 MiB + 64 KiB). 67,108,864 bytes passes the size check, 67,108,865 -> 'larger than the 64 MB (67,108,864 bytes)'; 200,000 rows pass, 200,001 -> 'more than 200,000 tasks'; 5,000,000 elements pass, 5,000,001 -> 'more than 5,000,000 XML elements'. NUM-018: Large_Test_File.mpp 9,713,664 -> 22,970,660 and 'Large Test File Leveled.mpp' 9,401,344 -> 23,757,515 (scratch/E-08/conv, conv2: my own java runs). Mutants M56 M57 M58 M59 killed by name. The README names no cap yet (T1)."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-08-F1",
+   "class": "PRODUCT",
+   "law": "LAW 1 (CONTRACT G16's rule; the work-list's LAW1-047 and LAW1-067 D-S1)",
+   "title": "LODESTAR's first run executes a `gio` planted in the working folder when PATH holds '.' or an empty entry: shortcut.py still asks bare shutil.which, and #753's fix is not in the head",
+   "repro": "cd scratch/E-08/gio/cwd (holds an executable ./gio that writes a marker); HOME=<a home with a Desktop folder> PATH='.:/usr/bin:/bin' python scratch/E-08/live/LODESTAR.pyz --no-browser --port 39411 ; the same with PATH=':/usr/bin:/bin'",
+   "printed": "PLANTED gio RAN: ./gio set .../home/Desktop/LODESTAR.desktop metadata::trusted true cwd=.../gio/cwd uid=0   (PATH='/usr/bin:/bin:' and '/usr/bin:/bin': planted gio not run)",
+   "files": [
+    "src/schedule_forensics/lodestar/shortcut.py:244 (gio)",
+    "src/schedule_forensics/lodestar/shortcut.py:130 (py)",
+    "src/schedule_forensics/lodestar/shortcut.py:160 (powershell / pwsh)"
+   ],
+   "not_established": "Windows: read only - there shutil.which looks in the working folder first, so a planted powershell.exe would be run and a planted py.exe would become the shortcut's TARGET (UNVERIFIED, no Windows host). Whether #753 has merged upstream since the local refs were fetched (no fetch run). macOS runs no tool."
+  },
+  {
+   "id": "E-08-F2",
+   "class": "PRODUCT",
+   "law": "LAW 2's safe direction, as CONTRACT G46 (a) reads it for UTF-16 with no mark",
+   "title": "An MS Project XML that DECLARES a single-byte encoding (ISO-8859-1, windows-1252) is read as UTF-8: every accented letter is U+FFFD on the slide, the page and the PowerPoint, with a pass toast and no word",
+   "repro": "cd wt/E-08 && PYTHONPATH=src:tests:tests/lodestar python scratch/E-08/probes/p_f2slide.py   (and: python -I scratch/E-08/probes/g2_enc.py scratch/E-08/live/LODESTAR.pyz tests/fixtures/mspdi/commercial_construction.xml)",
+   "printed": "head of the file: b'<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>...' | drawn names now: ['Caf\\ufffd Z\\ufffdrich \\ufffd', 'Build', 'Test'] | slide XML carries 'Caf\\u00e9': False | carries 'Caf\\ufffd': True | sentences of the page's text that speak of an encoding: [] | toast 'Read latin1.xml: 6 tasks.' (status pass)",
+   "files": [
+    "src/schedule_forensics/reports/schedule_read.py:621 (data.decode('utf-8-sig', errors='replace'))",
+    "src/schedule_forensics/lodestar/intake.py (sniff: the XML branch)"
+   ],
+   "not_established": "Whether MS Project, P6 or another tool the operator uses ever writes such a file (MS Project's own XML and MPXJ's are UTF-8). The product's importer does the same (parse_mspdi -> 'Caf\\ufffd Z\\ufffdrich \\ufffd'), so under G14 the lead may rule it the product's defect to report, as G46 (a) did for the product's side. A stray non-UTF-8 byte in a file that declares UTF-8 is replaced the same way (by reading; the declared-UTF-8 / latin-1 bytes case was run: same result)."
+  },
+  {
+   "id": "E-08-T1",
+   "class": "TEXT",
+   "law": "LAW 1 (D7: 'The README's live-only-in-memory sentences are reworded to the truth'; G6, G17)",
+   "title": "lodestar/README.md is still 2.4.0's: line 194 'The lists you load live only in memory ... gone when it stops' is false for a .mpp at the head, and none of G6 / G17 / the caps / Java 17 / the bridge's stated limitations is in it (stage F's STAGEF-001 / -002)",
+   "repro": "grep -n -i 'mpp\\|java\\|64 MB\\|200,000\\|temporary' lodestar/README.md",
+   "printed": "(no line) ; README.md:194 'lists you load live only in memory while LODESTAR runs; they are gone when it stops.' ; console banner: 'LODESTAR 2.4.0'",
+   "files": [
+    "lodestar/README.md:194"
+   ]
+  },
+  {
+   "id": "E-08-T2",
+   "class": "TEXT",
+   "law": "LAW 1 wording (G17)",
+   "title": "'a hard kill leaves the folder until the next start or conversion sweeps it' (CONTRACT G17; tests/ai/test_txlog_law1.py:421) omits the age: a restart 254 s after the kill kept the whole copy (input.mpp + 22,970,660 bytes of XML), one at 302 s removed it; and 'SIGTERM leaves no folder' has a corner: stopped during the version question, an EMPTY private folder and the probe child stay",
+   "repro": "python scratch/E-08/probes/b_signals.py ; the restart script in notes ; python scratch/E-08/probes/l_more.py",
+   "printed": "YOUNG: folder age 254 s at restart -> [lodestar-mpp-bc1ewct9, converted.xml, converted.xml.views.json, input.mpp] ; OLD: folder age 302 s -> []",
+   "files": [
+    "docs/STATE/lodestar-2.4-build/CONTRACT.md (G17)",
+    "tests/ai/test_txlog_law1.py:421"
+   ]
+  },
+  {
+   "id": "E-08-T3",
+   "class": "TEXT",
+   "law": "-",
+   "title": "D-P1 still open: for a PATH folder written with '..' after a link the refusal names a file that is not there as one 'another user can change', and mpp_bridge.py:985's comment 'a full path already: only normalised' is false in that corner",
+   "repro": "python scratch/E-08/probes/n_dp1.py",
+   "printed": "on_path: <base>/link/../bin/java ; candidates: ['<base>/bin/java', ...] ; 'Java was found at <base>/bin/java, but <base>/bin/java can be changed by another user of this computer, so it was not run'",
+   "files": [
+    "src/schedule_forensics/lodestar/mpp_bridge.py:985",
+    "src/schedule_forensics/lodestar/mpp_bridge.py:1146"
+   ]
+  },
+  {
+   "id": "E-08-K1",
+   "class": "TEETH",
+   "law": "LAW 1 (the hard timeout)",
+   "title": "Mutant M44 (the conversion's hard timeout never fires) is caught only as an endless busy loop in test_every_copy_of_the_schedule_is_gone_afterwards_on_every_path[hung]: no test goes red by name and the file has no per-test time limit",
+   "repro": "python scratch/E-08/probes/mut_b3.py M44",
+   "printed": "15 dots, then nothing for 190 s (stopped by me); cwd of the pytest process: .../test_every_copy_of_the_schedul4/cwd ; its fake java <defunct>",
+   "files": [
+    "tests/lodestar/test_lodestar_mpp_bridge.py:2531",
+    "src/schedule_forensics/lodestar/mpp_bridge.py:1352"
+   ]
+  },
+  {
+   "id": "E-08-N1",
+   "class": "NOTE",
+   "law": "-",
+   "title": "D-L1 is open and wider than noted: a non-UTF-8 byte in a PIN (LODESTAR_JAVA, LODESTAR_MPXJ) answers HTTP 500 where a refusal by name is owed; it fails closed (console empty, nothing on disk)",
+   "repro": "python scratch/E-08/probes/e_dl1.py",
+   "printed": "fetch upload -> 500 b'LODESTAR hit an unexpected error.' ; form upload -> 303 ; GET /onepager after form -> 500 ; again -> 200 ; CONTROL (ASCII) -> 200",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py:504"
+   ]
+  },
+  {
+   "id": "E-08-N2",
+   "class": "NOTE",
+   "law": "-",
+   "title": "NUM-036's two conditions are still in the head: a 58.7 MB document under the element cap peaks at +1,382 MiB, and the first draw of all 2,126 tasks of the real file holds the session lock 5.3 s",
+   "repro": "python -I scratch/E-08/probes/k_caps.py scratch/E-08/live/LODESTAR.pyz attrs 4190000 '<a b=\"\" c=\"\"/>' ; python scratch/E-08/probes/j3_lock.py",
+   "printed": "peak RSS +1,382 MiB ; GET /onepager (first draw) wall 5.25 s | slowest concurrent state GET 5.37 s",
+   "files": [
+    "src/schedule_forensics/reports/schedule_read.py:141"
+   ]
+  },
+  {
+   "id": "E-08-N3",
+   "class": "NOTE",
+   "law": "-",
+   "title": "The work-list's pointer note for NUM-039 ('Large Test File Leveled.mpp ... is not in the tree') is wrong: it is tracked at 00_REFERENCE_INTAKE/mpp/ (9,401,344 bytes) and converts to 23,757,515 bytes",
+   "repro": "git ls-files 00_REFERENCE_INTAKE | grep -i 'leveled.*mpp'",
+   "printed": "00_REFERENCE_INTAKE/mpp/Large Test File Leveled.mpp",
+   "files": [
+    "scratchpad build/worklist.json (a working file)"
+   ]
+  },
+  {
+   "id": "E-08-N4",
+   "class": "NOTE",
+   "law": "-",
+   "title": "Chromium sends a double quote in a file name as %22 and the sentence shows it so ('Area & %22Team%22 <b>'s.mpp'); browser storage holds preferences only (tour seen, skip launch, the view)",
+   "repro": "python scratch/E-08/probes/d_browser.py",
+   "printed": "texts: ['The .mpp converter stopped on Area & %22Team%22 <b>'s.mpp (exit 3, ...']",
+   "files": [
+    "src/schedule_forensics/lodestar/server.py:624"
+   ]
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M01 PATH walk asks EVERY folder (relative, '.', empty too)",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_relative_unpinned_java_is_passed_over_and_named_when_the_working_folder_is_gone[PATH]"
+  },
+  {
+   "what": "M02 a relative JAVA_HOME is looked in",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_relative_unpinned_java_is_passed_over_and_named_when_the_working_folder_is_gone[JAVA_HOME]"
+  },
+  {
+   "what": "M03 the JVM's own temp folder is not pointed at the private folder",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_full_path_pins_work_when_the_working_folder_is_gone[lodestar-pins]"
+  },
+  {
+   "what": "M04 a refused conversion's private folder is not removed",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_every_copy_of_the_schedule_is_gone_afterwards_on_every_path[refused]"
+  },
+  {
+   "what": "M05 sweep takes a folder of any age (another LODESTAR's live conversion)",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_the_sweep_removes_only_old_private_folders_of_this_users_making"
+  },
+  {
+   "what": "M06 a failure's sentence carries the JVM's own words",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_failing_converters_message_carries_no_folder_and_no_word_of_the_file"
+  },
+  {
+   "what": "M07 a world-writable place is not refused",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_converter_another_user_can_change_is_refused_by_name_and_nothing_runs[the"
+  },
+  {
+   "what": "M08 _JAVA_OPTIONS setting java.io.tmpdir is not refused",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_an_environment_that_would_move_the_jvms_temp_folder_is_refused"
+  },
+  {
+   "what": "M09 stop() says nothing is left",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_main_names_each_folder_stop_left_on_the_way_out_after_a_ctrl_c"
+  },
+  {
+   "what": "M10 the second conversion is queued, not refused",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_second_conversion_is_refused_by_name_while_one_runs"
+  },
+  {
+   "what": "M11 UTF-16 with no mark goes to the reader",
+   "file": "src/schedule_forensics/lodestar/intake.py",
+   "killed_by": "tests/lodestar/test_lodestar_intake.py::test_the_kind_is_told_by_the_bytes_never_the_name[utf16-no-mark]"
+  },
+  {
+   "what": "M12 any compound file that is not Excel goes to the converter",
+   "file": "src/schedule_forensics/lodestar/intake.py",
+   "killed_by": "tests/lodestar/test_lodestar_intake.py::test_the_kind_is_told_by_the_bytes_never_the_name[doc]"
+  },
+  {
+   "what": "M13 the record carries the schedule's digest",
+   "file": "src/schedule_forensics/reports/session_payload.py",
+   "killed_by": "tests/reports/test_deck_fallback_schedule.py::test_no_carrier_holds_a_left_out_name_an_undrawn_targets_name_a_files_property_or_a_digest[timeline]"
+  },
+  {
+   "what": "M14 the version question is asked in the working folder",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_relative_unpinned_java_is_passed_over_and_named_when_the_working_folder_is_gone[JAVA_HOME]"
+  },
+  {
+   "what": "M15 the output watch never stops an overrunning converter",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_converter_still_writing_past_the_cap_is_stopped_and_refused_by_size[past-the-cap-then-still-running]"
+  },
+  {
+   "what": "M16 the converter is not put in a group of its own",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_the_converter_is_started_with_exactly_this_and_nothing_of_the_operators_name"
+  },
+  {
+   "what": "M17 the stopped page prints a left-behind folder unescaped",
+   "file": "src/schedule_forensics/web/lodestar_shell.py",
+   "killed_by": "tests/lodestar/test_lodestar_server.py::test_a_stopped_page_that_names_folders_escapes_them_and_requests_nothing"
+  },
+  {
+   "what": "M18 a good conversion whose folder cannot be removed returns the XML",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_folder_that_will_not_go_is_said_never_kept_quiet"
+  },
+  {
+   "what": "M19 sweep takes another user's folder",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_the_sweep_removes_only_old_private_folders_of_this_users_making"
+  },
+  {
+   "what": "M20 a Java another user can change is asked its version (run)",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_java_an_acl_lets_another_user_change_is_never_run"
+  },
+  {
+   "what": "M21 the bridge gains a socket (a transport primitive)",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/ai/test_txlog_law1.py::test_every_transport_primitive_lives_in_a_pinned_module"
+  },
+  {
+   "what": "M23 a version question's folder is not removed",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_pinned_java_that_cannot_be_used_is_refused_by_name_never_passed_over[too-old-LODESTAR_JAVA]"
+  },
+  {
+   "what": "M25 stop() does not kill the converters",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_lodestar_stopped_mid_conversion_leaves_no_folder_and_no_converter[SIGTERM]"
+  },
+  {
+   "what": "M26 convert() does not sweep first",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_the_next_conversion_sweeps_what_a_killed_lodestar_left"
+  },
+  {
+   "what": "M27 LODESTAR does not sweep at its start",
+   "file": "src/schedule_forensics/lodestar/__main__.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_killed_lodestars_folder_stays_only_until_the_next_start_sweeps_it"
+  },
+  {
+   "what": "M28 main() does not stop conversions on the way out",
+   "file": "src/schedule_forensics/lodestar/__main__.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_lodestar_stopped_mid_conversion_leaves_no_folder_and_no_converter[SIGTERM]"
+  },
+  {
+   "what": "M29 Quit does not stop conversions before the stopped page",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "tests/lodestar/test_lodestar_server.py::test_the_stopped_page_names_a_folder_still_on_disk_and_says_gone_only_when_none_is[works]"
+  },
+  {
+   "what": "M30 a link another user owns is not refused",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_link_another_user_owns_is_refused_even_in_a_sticky_folder"
+  },
+  {
+   "what": "M31 any group counts as the owner's own",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_group_writable_converter_is_refused_unless_the_group_is_its_owners_own[staff-members1-True-False-False]"
+  },
+  {
+   "what": "M35 handle_error is the standard library's again (a traceback on the console)",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "tests/lodestar/test_lodestar_server.py::test_nothing_about_a_request_reaches_the_console"
+  },
+  {
+   "what": "M36 sweep takes any name that begins as a private folder's does",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_the_sweep_removes_only_old_private_folders_of_this_users_making"
+  },
+  {
+   "what": "M39 sweep takes a file or a link so named",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "SURVIVED": "SURVIVED (263 passed) - shown EQUIVALENT on POSIX, Python 3.13 and 3.10 (scratch/E-08/m39: a file and a link so named stay, the link's target untouched: shutil.rmtree refuses both); a Windows junction UNVERIFIED"
+  },
+  {
+   "what": "M41 an interrupted conversion's folder is not removed",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_the_folder_goes_even_when_the_conversion_is_interrupted"
+  },
+  {
+   "what": "M43 a second schedule upload is not refused at the server's gate",
+   "file": "src/schedule_forensics/lodestar/server.py",
+   "killed_by": "tests/lodestar/test_lodestar_server.py::test_a_second_schedule_upload_is_refused_by_name_while_one_is_read"
+  },
+  {
+   "what": "M44 the conversion's hard timeout never fires",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "SURVIVED": "HANG, not red by name: test_every_copy_of_the_schedule_is_gone_afterwards_on_every_path[hung] loops for ever (stopped by me after 190 s) - finding E-08-K1"
+  },
+  {
+   "what": "M47 only the converter's folder is judged, not its classes and jars",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_converter_another_user_can_change_is_refused_by_name_and_nothing_runs[classes]"
+  },
+  {
+   "what": "M48 a Java pin that cannot be used is passed over for another Java",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_java_an_acl_lets_another_user_change_is_never_run"
+  },
+  {
+   "what": "M49 the converter is looked for in every folder above LODESTAR",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_nothing_in_a_folder_above_lodestar_is_looked_at_and_nothing_there_runs"
+  },
+  {
+   "what": "M50 a jre folder of the working folder is looked in",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_root_that_is_no_full_path_on_this_platform_is_never_looked_in[the-windows-install-folders]"
+  },
+  {
+   "what": "M51 the Windows install folders are looked in where they are no full path",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_root_that_is_no_full_path_on_this_platform_is_never_looked_in[the-windows-install-folders]"
+  },
+  {
+   "what": "M52 a relative LOCALAPPDATA names an install folder",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_polaris_installs_are_found_where_its_installers_put_them[Windows]"
+  },
+  {
+   "what": "M55 a message carries the file name's whole path",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_bytes_that_do_not_begin_as_a_mpp_never_reach_a_jvm[empty]"
+  },
+  {
+   "what": "M56 the element cap lets one more through",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "killed_by": "tests/reports/test_schedule_read.py::test_a_project_of_tiny_elements_past_the_element_cap_is_refused_by_name"
+  },
+  {
+   "what": "M57 the task cap lets one more through",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "killed_by": "tests/reports/test_schedule_read.py::test_a_file_past_the_task_cap_is_refused_by_name"
+  },
+  {
+   "what": "M58 the byte cap lets one more byte through",
+   "file": "src/schedule_forensics/reports/schedule_read.py",
+   "killed_by": "tests/reports/test_schedule_read.py::test_an_oversized_file_is_refused_before_a_byte_is_parsed"
+  },
+  {
+   "what": "M59 the bridge reads an output one byte over the cap",
+   "file": "src/schedule_forensics/lodestar/mpp_bridge.py",
+   "killed_by": "tests/lodestar/test_lodestar_mpp_bridge.py::test_a_hostile_file_name_reaches_every_message_only_as_printable_text[over-the-cap]"
+  }
+ ],
+ "unverified": [
+  "Windows and macOS, all of it (no such host): D-W1; shortcut.py's py / powershell lookups and the .lnk's target; the sweep on a junction; ACLs; the communicate() loop (UNVER-024); the launchers.",
+  "The 180-second conversion timeout at its real value (not waited for; the fake-JVM tests hold it and mutant M44 hangs them).",
+  "Whether #753 (ADR-0561) has merged upstream since this checkout's refs were fetched: no fetch was run. The head and the local origin/main (54c5c96) do not hold it.",
+  "E-08-F2's reach on real exports: which tools write an MSPDI in a single-byte encoding.",
+  "UNVER-002 (the JDK's own lib is not judged; /proc hidepid) and ATTACK-003 (the Java installation judgment): the bridge's docstring states the limit; not re-run here.",
+  "LAW1-024 with a date window and at K >= 2 slides (run at K = 1, Timeline and Compare).",
+  "D-L1's wording in the studio (what toast a 500 gives) was not looked at in a browser.",
+  "Every README sentence the entries call 'the README says so': the README has none yet (E-08-T1)."
+ ]
+}

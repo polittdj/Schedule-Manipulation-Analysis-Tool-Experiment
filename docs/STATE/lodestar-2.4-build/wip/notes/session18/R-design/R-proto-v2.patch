@@ -1,0 +1,869 @@
+--- a/src/schedule_forensics/lodestar/intake.py
++++ b/src/schedule_forensics/lodestar/intake.py
+@@ -45,6 +45,7 @@
+ from dataclasses import dataclass, replace
+ 
+ from schedule_forensics.lodestar import mpp_bridge
++from schedule_forensics.reports.onepager import OUTSIDE_DRAWN, can_draw
+ from schedule_forensics.reports.schedule_read import Schedule, ScheduleError, read_mspdi
+ 
+ #: The kinds :func:`sniff` tells apart. A WORKBOOK goes down today's Excel path (a zip, or a PDF
+@@ -190,6 +191,16 @@
+         schedule = read_mspdi(xml, shown(name))
+     except ScheduleError as refusal:
+         return str(refusal)
++    status = schedule.status_date
++    if any(
++        not can_draw(when.date())
++        for task in schedule.tasks
++        for when in (task.start, task.finish)
++        if when is not None
++    ) or (status is not None and not can_draw(status.date())):
++        # R-110 N3: a date no slide can draw never reaches the page (MS Project writes none) — a
++        # task's dates, and the status date, which lane DD draws as the data date (ATTACK-R A-2)
++        return f"{shown(name)} was not loaded: it holds a date no slide can draw — {OUTSIDE_DRAWN}."
+     if used is None:
+         return schedule
+     # the converter that read it, for the page alone (lane CONV, R-139 D3-D4)
+--- a/src/schedule_forensics/lodestar/server.py
++++ b/src/schedule_forensics/lodestar/server.py
+@@ -94,11 +94,12 @@
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from schedule_forensics.lodestar import intake, mpp_bridge
+-from schedule_forensics.reports.onepager import OnePagerDoc, layout_json, parse_date
++from schedule_forensics.reports.onepager import OnePagerDoc, can_draw, layout_json, parse_date
+ from schedule_forensics.reports.onepager_compare import compare_layout_json
+ from schedule_forensics.reports.onepager_links import Link
+ from schedule_forensics.reports.onepager_risks import RiskDoc, risk_template
+ from schedule_forensics.reports.schedule_read import MAX_SCHEDULE_BYTES
++from schedule_forensics.reports.session_payload import json_too_deep
+ from schedule_forensics.reports.tableset import TableSet
+ from schedule_forensics.reports.xlsx import render_xlsx
+ from schedule_forensics.web import lodestar_actions as studio_actions
+@@ -823,8 +824,11 @@
+             raise _Refused(415, "a studio call must be application/json")
+         raw = self._body(MAX_FORM_BYTES)
+         try:
+-            data = json.loads(raw.decode("utf-8") or "{}", object_pairs_hook=_no_repeat)
+-        except (UnicodeDecodeError, ValueError) as exc:
++            text = raw.decode("utf-8") or "{}"
++            if json_too_deep(text):  # R-110: never a RecursionError (HTTP 500), one answer
++                raise ValueError("nested too deep")
++            data = json.loads(text, object_pairs_hook=_no_repeat)
++        except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+             raise _Refused(400, "the request body is not JSON") from exc
+         if not isinstance(data, dict):
+             raise _Refused(400, "the request body must be a JSON object")
+@@ -897,7 +901,8 @@
+         when = raw.get("today")
+         if isinstance(when, str) and when:
+             got = parse_date(when[:40])
+-            if got is not None:
++            # a proposed data date no slide can draw is not taken, as one not read (R-110 N3)
++            if got is not None and can_draw(got[0]):
+                 today = got[0]
+                 copy.onepager_today = today
+         if "window" in raw:
+--- a/src/schedule_forensics/reports/onepager.py
++++ b/src/schedule_forensics/reports/onepager.py
+@@ -366,6 +366,26 @@
+ _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+ 
+ 
++#: The dates a slide can draw (R-110 N3). The layout widens its span by about six months either
++#: side and to whole months (:func:`plot_window`), so a date of the calendar's first or last year
++#: has no plotted span — the page, its state and every export answered HTTP 500 until the date
++#: was cleared. A date outside these two is refused by name where it enters: a list's or a risk
++#: register's row, the date window, the data date (typed, proposed, restored; a schedule's status
++#: date), a record, a schedule. The data date is bounded too: the span widens to it within about
++#: six months of the data, so data ending 9998-12-31 and a data date in 9999-06 laid the year band
++#: into year 10000 (ATTACK-R A-2, measured). Default words: :data:`OUTSIDE_DRAWN`.
++FIRST_DRAWN = dt.date(2, 1, 1)
++LAST_DRAWN = dt.date(9998, 12, 31)
++OUTSIDE_DRAWN = "a slide draws dates from 0002-01-01 to 9998-12-31 only"
++
++
++def can_draw(*days: dt.date) -> bool:
++    """Whether a slide can draw every one of ``days`` (:data:`FIRST_DRAWN` … :data:`LAST_DRAWN`).
++    Checked where a read date BECOMES something drawn — never inside :func:`parse_date`, which
++    also tells a header from a data row (a far date is still a date there)."""
++    return all(FIRST_DRAWN <= day <= LAST_DRAWN for day in days)
++
++
+ def parse_date(text: str) -> tuple[dt.date, dt.date] | None:
+     """One date token -> the ``(first, last)`` day it denotes, or ``None`` if it is not a date.
+ 
+@@ -1337,6 +1357,9 @@
+                 problems.append(f"{where}: unreadable date “{c or '—'}” — skipped")
+                 continue
+         start, finish = span
++        if not (can_draw(start) and can_draw(finish)):  # R-110 N3: read, but no slide can draw it
++            problems.append(f"{where}: a date — {OUTSIDE_DRAWN}; skipped")
++            continue
+         if finish < start:
+             notes.append(f"{where}: finish before start — dates swapped")
+             start, finish = finish, start
+--- a/src/schedule_forensics/reports/onepager_compare.py
++++ b/src/schedule_forensics/reports/onepager_compare.py
+@@ -384,6 +384,9 @@
+     extra_fields: tuple[tuple[str, str], ...] = ()
+     prior_slack: SlackInfo | None = None
+     current_slack: SlackInfo | None = None
++    #: the PRIOR document's selected fields, ``(key, label)`` — the heading of each "Prior
++    #: <label>" column is the PRIOR file's own label for that key (E-11-F1, lead ruling R-91)
++    prior_extra_fields: tuple[tuple[str, str], ...] = ()
+ 
+     @property
+     def said(self) -> Words:
+@@ -1066,6 +1069,7 @@
+         current.extra_fields,
+         prior.slack,
+         current.slack,
++        prior.extra_fields,
+     )
+ 
+ 
+@@ -2775,9 +2779,17 @@
+ )
+ 
+ 
+-def extras_headers(fields: Sequence[tuple[str, str]]) -> tuple[str, ...]:
+-    """A "Prior <label>" / "Current <label>" column pair per selected field, in order."""
+-    return tuple(h for _key, label in fields for h in (f"Prior {label}", f"Current {label}"))
++def extras_headers(
++    fields: Sequence[tuple[str, str]], prior_fields: Sequence[tuple[str, str]] = ()
++) -> tuple[str, ...]:
++    """A "Prior <label>" / "Current <label>" column pair per selected field of the CURRENT
++    document, in order — each side headed by ITS OWN file's label for the field (E-11-F1, lead
++    ruling R-91): the PRIOR's from ``prior_fields`` where the prior selects the same key (its
++    column is empty otherwise, and keeps the current's label)."""
++    theirs = dict(prior_fields)
++    return tuple(
++        h for key, label in fields for h in (f"Prior {theirs.get(key, label)}", f"Current {label}")
++    )
+ 
+ 
+ def slack_cell(value: Decimal | None) -> Cell:
+@@ -2941,7 +2953,7 @@
+                 "Prior swimlane",
+                 # LODESTAR 2.5 (CONTRACT G34) — appended after them, the same way
+                 *(SLACK_HEADERS if slack else ()),
+-                *extras_headers(doc.extra_fields),
++                *extras_headers(doc.extra_fields, doc.prior_extra_fields),
+             ),
+             rows,
+         ),
+--- a/src/schedule_forensics/reports/onepager_risks.py
++++ b/src/schedule_forensics/reports/onepager_risks.py
+@@ -50,7 +50,7 @@
+ from collections.abc import Mapping, Sequence
+ from dataclasses import dataclass, replace
+ 
+-from schedule_forensics.reports.onepager import _lane_key, mdy, parse_date
++from schedule_forensics.reports.onepager import OUTSIDE_DRAWN, _lane_key, can_draw, mdy, parse_date
+ from schedule_forensics.reports.tableset import Cell, Table, TableSet
+ from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx_numbered
+ 
+@@ -344,6 +344,9 @@
+         if span is None:
+             problems.append(BAD_DATE.format(where=where, text=when))
+             continue
++        if not can_draw(*span):  # R-110 N3
++            problems.append(f"{where}: a date — {OUTSIDE_DRAWN}; skipped")
++            continue
+         date = span[0]
+         if span[0] != span[1]:
+             notes.append(MONTH_ONLY.format(where=where, text=when, day=mdy(date)))
+--- a/src/schedule_forensics/reports/pdf_read.py
++++ b/src/schedule_forensics/reports/pdf_read.py
+@@ -32,6 +32,8 @@
+ import re
+ import zlib
+ 
++from schedule_forensics.reports.session_payload import json_too_deep
++
+ #: An input larger than this is refused unread: a One-Pager PDF is tens of kilobytes.
+ MAX_PDF_BYTES = 64 * 1024 * 1024
+ #: An attachment that inflates past this is not a session payload.
+@@ -151,8 +153,14 @@
+ 
+ def _is_payload(body: bytes) -> bool:
+     try:
+-        obj = json.loads(body.decode("utf-8"))
+-    except (UnicodeDecodeError, ValueError):
++        text = body.decode("utf-8")
++    except UnicodeDecodeError:
++        return False
++    if json_too_deep(text):  # R-110: never a RecursionError; one answer on every Python
++        return False
++    try:
++        obj = json.loads(text)
++    except (ValueError, RecursionError):
+         return False
+     return isinstance(obj, dict) and PAYLOAD_KEY in obj
+ 
+--- a/src/schedule_forensics/reports/pptx_read.py
++++ b/src/schedule_forensics/reports/pptx_read.py
+@@ -34,6 +34,7 @@
+ from xml.parsers import expat
+ 
+ from schedule_forensics.reports.pptx import CUSTOM_XML_NS, ITEM_DESCR, SETTINGS_DESCR
++from schedule_forensics.reports.session_payload import json_too_deep
+ 
+ #: Cap on the TOTAL decompressed bytes read from one deck (the parts this reader opens, summed —
+ #: media and the parts it never opens cost nothing). A LODESTAR deck's parts are tens of
+@@ -140,9 +141,12 @@
+ 
+ def _record(text: str, prefix: str) -> dict[str, Any] | None:
+     """The JSON object after ``prefix`` in one alt text, or ``None`` when it is not one."""
++    body = text[len(prefix) :]
++    if json_too_deep(body):  # R-110 D2: never a RecursionError out of read_pptx; D1: one answer
++        return None
+     try:
+-        got = json.loads(text[len(prefix) :])
+-    except ValueError:
++        got = json.loads(body)
++    except (ValueError, RecursionError):
+         return None
+     return got if isinstance(got, dict) else None
+ 
+--- a/src/schedule_forensics/reports/schedule_read.py
++++ b/src/schedule_forensics/reports/schedule_read.py
+@@ -675,6 +675,27 @@
+     raise ScheduleError(_DECLARATION_REFUSED)
+ 
+ 
++#: E-08-F2 (lead ruling R-89): the file's text is UTF-8 or it is not read — never read by a
++#: declaration (G14 stands), never drawn with a replaced letter. Fixed words: nothing of the file.
++NOT_UTF8_REFUSED = (
++    "The file's bytes are not UTF-8 text, so its letters cannot be read as written; an MS "
++    "Project XML file is read as UTF-8 only. Save it as XML again from MS Project, which "
++    "writes UTF-8."
++)
++OTHER_ENCODING_REFUSED = (
++    "The file declares a text encoding other than UTF-8; an MS Project XML file is read as "
++    "UTF-8 only. Save it as XML again from MS Project, which writes UTF-8."
++)
++
++
++def _refuse_other_encoding(_version: str, encoding: str | None, _standalone: int) -> None:
++    """expat's own reading of the XML declaration: an ``encoding`` other than UTF-8 (compared
++    as XML 1.0 compares encoding names: without regard to case) refuses the file. ``None`` — a
++    declaration naming no encoding — is UTF-8 by XML 1.0 section 4.3.3."""
++    if encoding is not None and encoding.upper() != "UTF-8":
++        raise ScheduleError(OTHER_ENCODING_REFUSED)
++
++
+ class _Census:
+     """The parse's element handlers: each element counted as expat reports its START, then handed
+     to the tree builder — so a document past :data:`MAX_SCHEDULE_ELEMENTS` elements, or past
+@@ -744,7 +765,10 @@
+             "The file begins with a UTF-16 or UTF-32 byte-order mark; an MS Project XML file is "
+             "read as UTF-8, so save it as UTF-8."
+         )
+-    text = data.decode("utf-8-sig", errors="replace")
++    try:
++        text = data.decode("utf-8-sig")  # strict: a byte that is not UTF-8 is never replaced
++    except UnicodeDecodeError:
++        raise ScheduleError(NOT_UTF8_REFUSED) from None
+     if any(word in text for word in _DECLARATION_WORDS):
+         raise ScheduleError(_DECLARATION_REFUSED)
+     builder = ET.TreeBuilder()
+@@ -752,6 +776,8 @@
+     parser.buffer_text = True
+     # every declaration lives inside a document type, whose START this fires on
+     parser.StartDoctypeDeclHandler = _refuse_declaration
++    # the declaration, as expat reads it, fires before the first element (E-08-F2)
++    parser.XmlDeclHandler = _refuse_other_encoding
+     census = _Census(builder)
+     parser.StartElementHandler = census.start
+     parser.EndElementHandler = census.end
+@@ -2726,8 +2752,25 @@
+     return f"{parsed.month}/{parsed.day}/{parsed.year % 100:02d}"
+ 
+ 
++def _shown_day(schedule: Schedule) -> int:
++    """The minutes of the day a duration is shown in (``d``): the file's own declared day, else
++    its project calendar's — :func:`display` and :func:`duration_day` read it here, once."""
++    return schedule.declared_minutes_per_day or schedule.minutes_per_day
++
++
++def duration_day(schedule: Schedule, key: str) -> str:
++    """The day ``key``'s values are counted in, for a heading — ``"d = 8 h"`` — when ``key`` is a
++    duration kind :func:`display` shows in ``d``; ``""`` for every other kind (E-11-F2, lead
++    ruling R-91: the day is named to the reader where the figure stands). An elapsed value
++    (``ed``) names its own 24-hour day."""
++    kind, _unit = _field_of(schedule, key)
++    if kind != "duration":
++        return ""
++    return f"d = {_trim(Decimal(_shown_day(schedule)) / 60)} h"
++
++
+ def _show_duration(schedule: Schedule, task: SchedTask, key: str, raw: str, unit: str) -> str:
+-    per_day = schedule.declared_minutes_per_day or schedule.minutes_per_day
++    per_day = _shown_day(schedule)
+     if unit == "tenths":
+         try:
+             tenths = int(raw)
+--- a/src/schedule_forensics/reports/session_payload.py
++++ b/src/schedule_forensics/reports/session_payload.py
+@@ -60,11 +60,13 @@
+ 
+ from schedule_forensics.reports.onepager import (
+     DATE_STATUS,
++    OUTSIDE_DRAWN,
+     START_FINISH,
+     UID_HEADER_TEXT,
+     OnePagerDoc,
+     OnePagerItem,
+     SlackInfo,
++    can_draw,
+     item_ident,
+     item_label,
+     key_aliases,
+@@ -75,6 +77,7 @@
+ from schedule_forensics.reports.schedule_read import LEFT_OUT_REASONS, MAX_EXTRAS, FieldMapping
+ from schedule_forensics.reports.schedule_slack import NOTE_KINDS
+ from schedule_forensics.reports.tableset import Cell, Table
++from schedule_forensics.reports.xlsx_read import LAST_COLUMN, LAST_ROW, MAX_PADDED_CELLS
+ 
+ #: The record's wire formats. FORMAT 1 is LODESTAR 2.1's (ADR-0544). FORMAT 2 (ADR-0545) has the
+ #: very same keys — what is new is a list whose rows carry the Unique-ID column, six cells wide,
+@@ -124,6 +127,9 @@
+ #: The refusal of a record whose data date is no date ``yyyy-mm-dd`` (a spreadsheet's date cell
+ #: typed over) — fixed words: the value itself is never echoed (E-14-F1).
+ DATA_DATE_REFUSED = "the record's data date is not a date written yyyy-mm-dd"
++#: ...and one no slide can draw (R-110 N3, ATTACK-R A-2: a data date in year 9999 laid the year band
++#: past year 9999 — HTTP 500 at every door AFTER a correct restore). Default words.
++DATA_DATE_UNDRAWN = f"the record's data date is outside the dates a slide draws ({OUTSIDE_DRAWN})"
+ #: The refusal of a record whose risk register holds a figure past any float (E-14-F1's class).
+ RISKS_REFUSED = "the record's risk register holds a figure too large to read"
+ #: What a restore says when the FILE was saved as Unclassified and the session is CUI: a file may
+@@ -153,6 +159,38 @@
+ MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
+ 
+ 
++#: The deepest nesting a record's JSON may have (R-110 D1 / D2: ONE input, ONE answer on every
++#: interpreter the archive supports). The writer nests a record about six deep; Python 3.10's
++#: parser raises past about 1,000 levels and 3.13's only past about 20,000, so between them one
++#: record was refused on 3.10 and restored on 3.13 (LS-V2-D1: 119 of 3,284 cases). Every JSON a
++#: drop or a studio call hands a parser is measured against this FIRST, with no recursion.
++MAX_JSON_DEPTH = 64
++#: A JSON string (escapes included) or one bracket — what :func:`json_too_deep` counts. The
++#: string's CLOSING quote is optional: an unterminated string then runs to the end of the text in
++#: ONE match (it is not JSON, and the parser refuses it). With the quote required, every opening
++#: quote of an unterminated run re-scanned to the end — quadratic: 32,001 characters took 3.4 s
++#: and a 200 KB record held the session lock past any answer (ATTACK-R A-1, measured). A well-formed
++#: string ends at its first unescaped quote either way, so a JSON text's verdict is unchanged.
++_JSON_TOKEN = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"?|[\[\]{}]')
++TOO_DEEP = "the record is nested deeper than any LODESTAR record"
++
++
++def json_too_deep(text: str, limit: int = MAX_JSON_DEPTH) -> bool:
++    """Whether ``text`` opens more than ``limit`` arrays and objects inside one another — counted
++    by a flat scan (strings skipped whole, so a bracket inside one is not counted), never by a
++    parser, so the answer is the same on every Python whatever its recursion limit."""
++    depth = 0
++    for match in _JSON_TOKEN.finditer(text):
++        token = match.group()
++        if token in ("[", "{"):
++            depth += 1
++            if depth > limit:
++                return True
++        elif token in ("]", "}"):
++            depth -= 1
++    return False
++
++
+ class PayloadError(ValueError):
+     """The bytes are not a record this program can restore — the sentence says why."""
+ 
+@@ -440,8 +478,14 @@
+     if len(data) > MAX_PAYLOAD_BYTES:
+         raise PayloadError("the record is larger than any slide's")
+     try:
+-        got = json.loads(data.decode("utf-8"))
+-    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
++        text = data.decode("utf-8")
++    except UnicodeDecodeError as exc:
++        raise PayloadError("the record is not JSON") from exc
++    if json_too_deep(text):
++        raise PayloadError(TOO_DEEP)
++    try:
++        got = json.loads(text)
++    except (ValueError, RecursionError) as exc:
+         raise PayloadError("the record is not JSON") from exc
+     if not isinstance(got, dict) or not isinstance(got.get(ROOT), dict):
+         raise PayloadError("the record carries no LODESTAR slide")
+@@ -478,6 +522,20 @@
+             or not all(isinstance(c, str) for c in row[1])
+         ):
+             raise PayloadError(f"the record's {what} rows are not rows")
++        # R-110 H1: a row number is a row of a sheet — 1 to Excel's last row, the workbook
++        # door's own bound — never a count the workbook export would build row by row
++        if isinstance(row[0], bool) or not 1 <= row[0] <= LAST_ROW:
++            raise PayloadError(f"the record's {what} rows are numbered outside a sheet's rows")
++        if len(row[1]) > LAST_COLUMN:  # ATTACK-R A-3: a row is a row of a sheet, in width too
++            raise PayloadError(f"the record's {what} rows are wider than a sheet")
++    # ...and the sheet the workbook export builds from them (:func:`_rows_table`: every row up to
++    # the last, each padded to the widest, at least five) is held to the workbook door's own cell
++    # budget — a 60 KB record asked for two billion cells and the export ran out of memory
++    if rows:
++        last = max(row[0] for row in rows)
++        widest = max(5, max(len(row[1]) for row in rows))
++        if last * widest > MAX_PADDED_CELLS:
++            raise PayloadError(f"the record's {what} rows make a larger sheet than LODESTAR reads")
+ 
+ 
+ # ── the lists back through the parser ─────────────────────────────────────────────────────────
+@@ -606,6 +664,8 @@
+         begins, ends = _iso(start), _iso(finish)
+         if begins is None or ends is None:
+             raise PayloadError(f"row {n} of {where} carries a date that is not yyyy-mm-dd")
++        if not (can_draw(begins) and can_draw(ends)):  # R-110 N3
++            raise PayloadError(f"row {n} of {where} carries a date — {OUTSIDE_DRAWN}")
+         if ends < begins:
+             raise PayloadError(f"row {n} of {where} finishes before it starts")
+         if column_f:
+@@ -1248,6 +1308,8 @@
+         data_date = _iso(today)
+         if data_date is None:
+             raise PayloadError(DATA_DATE_REFUSED)
++        if not can_draw(data_date):
++            raise PayloadError(DATA_DATE_UNDRAWN)
+     marking = rec.get("marking")
+     risks = rec.get("risks")
+     read_risks = bool(risks) and risks_reader is not None
+@@ -1323,6 +1385,6 @@
+     if not isinstance(value, list) or len(value) != 2:
+         return None
+     a, b = _iso(str(value[0])), _iso(str(value[1]))
+-    if a is None or b is None:
++    if a is None or b is None or not (can_draw(a) and can_draw(b)):  # R-110 N3: not taken, as R-96
+         return None
+     return (a, b) if a <= b else None
+--- a/src/schedule_forensics/reports/xlsx_read.py
++++ b/src/schedule_forensics/reports/xlsx_read.py
+@@ -56,11 +56,18 @@
+ #: and every row is padded out to its widest cell — so a 773-byte sheet whose one cell sat in
+ #: column ``ZZZZZZZ`` asked this reader for a billions-wide row: a MemoryError from an upload the
+ #: decompression budget never saw, because the XML is tiny (ADR-0539's red team, measured).
+-_MAX_COLUMNS = 16_384
+-_MAX_ROWS = 1_048_576
++#: (also the record's row-width bound, ATTACK-R A-3)
++LAST_COLUMN = 16_384
++_MAX_COLUMNS = LAST_COLUMN
++#: Excel's last row: no sheet has a row past it (also the record's row-number bound, R-110 H1).
++LAST_ROW = 1_048_576
++_MAX_ROWS = LAST_ROW
+ #: ...and the padded grid as a whole: 30,000 Excel-valid rows each reaching column XFD is a 148 KB
+ #: upload and ~490 million cells. Twenty million padded cells is far past any real workbook.
+-_MAX_PADDED_CELLS = 20_000_000
++#: The record's restore sheet is held to the same budget, counted as the export pads it
++#: (ATTACK-R A-3).
++MAX_PADDED_CELLS = 20_000_000
++_MAX_PADDED_CELLS = MAX_PADDED_CELLS
+ 
+ 
+ def _refuse_doctype(*_args: object) -> NoReturn:
+--- a/src/schedule_forensics/web/lodestar_schedule.py
++++ b/src/schedule_forensics/web/lodestar_schedule.py
+@@ -68,6 +68,7 @@
+ 
+ import datetime as dt
+ import hashlib
++import re
+ from collections.abc import Iterable
+ from dataclasses import dataclass, replace
+ from decimal import Decimal
+@@ -92,6 +93,7 @@
+     Schedule,
+     _parse_datetime,
+     display,
++    duration_day,
+     flag_fields,
+     select,
+     text_fields,
+@@ -247,7 +249,7 @@
+         rows=tuple(rows),
+         uid_column="B",
+         derived=DERIVED,
+-        extra_fields=tuple((key, labels[key]) for key in mapping.extras),
++        extra_fields=tuple((key, _headed(schedule, key, labels[key])) for key in mapping.extras),
+         left_out=left_out,
+         mapping=mapping,
+         schedule=schedule,
+@@ -509,6 +511,46 @@
+     return f"Nothing to compare yet: {' and '.join(lacks)}.", why
+ 
+ 
++def _headed(schedule: Schedule, key: str, label: str) -> str:
++    """An extra field's heading: its label, and for a duration the day its ``d`` is counted in
++    (E-11-F2) — ``"Duration (d = 8 h)"``. Default words, the operator's to change."""
++    day = duration_day(schedule, key)
++    return f"{label} ({day})" if day else label
++
++
++#: The day :func:`_headed` adds to a duration's heading — what :func:`_file_labels` takes off
++#: again, so the day LODESTAR names is never read as the FILE's own heading (ATTACK-R A-4).
++_DAY_SUFFIX = re.compile(r" \(d = [0-9]+(?:\.[0-9]+)? h\)$")
++
++
++def _file_labels(doc: OnePagerDoc) -> dict[str, str]:
++    """Each chosen field's heading AS ITS FILE GIVES IT: read from the file while the document
++    holds it (:func:`chosen_labels`); after a restore the extras' recorded labels without the day
++    :func:`_headed` added (a record carries no swimlane or include label: those are not known)."""
++    if doc.schedule is not None:
++        return chosen_labels(doc)
++    return {key: _DAY_SUFFIX.sub("", label) for key, label in doc.extra_fields}
++
++
++def differently_headed(prior: OnePagerDoc, current: OnePagerDoc) -> tuple[tuple[str, str], ...]:
++    """``(PRIOR's heading, CURRENT's heading)`` of every field BOTH documents choose — the
++    swimlane field, the include flag and the extras, paired by MS Project's field id — whose
++    headings differ (E-11-F1, lead ruling R-91: never a silent pairing). Each side's heading is
++    its OWN file's (:func:`_file_labels`) — never with the day LODESTAR names beside a duration,
++    which is LODESTAR's words, not the file's (ATTACK-R A-4: two files that both head Duration
++    "Duration" under an 8- and a 10-hour day are headed ALIKE; the tables name each day); a
++    field whose heading a side cannot give (a restored swimlane or include flag) is not compared."""
++    if prior.mapping is None or current.mapping is None:
++        return ()
++    mine, theirs = _file_labels(prior), _file_labels(current)
++    a, b = prior.mapping, current.mapping
++    keys = [k for k in (a.lane, a.include) if k and k in (b.lane, b.include)]
++    keys += [k for k in a.extras if k in b.extras and k not in keys]
++    return tuple(
++        (mine[k], theirs[k]) for k in keys if k in mine and k in theirs and mine[k] != theirs[k]
++    )
++
++
+ def reuse_mapping(schedule: Schedule, mapping: FieldMapping | None) -> FieldMapping:
+     """The other Compare slot's ``mapping`` as far as THIS ``schedule`` carries it — what a schedule
+     newly loaded into a slot starts from (D5). Fields are matched by KEY — a custom field's key is
+--- a/src/schedule_forensics/web/lodestar_studio.py
++++ b/src/schedule_forensics/web/lodestar_studio.py
+@@ -89,6 +89,7 @@
+     chosen_labels,
+     compare_waits,
+     counts,
++    differently_headed,
+     extra_offer,
+     include_offer,
+     lane_offer,
+@@ -473,6 +474,30 @@
+     return [Notice("restored-shading", "warn", "Shading from a restored file", RESTORED_SHADING)]
+ 
+ 
++#: What the Compare page says over two schedules that head one field differently (E-11-F1, lead
++#: ruling R-91 — never a silent pairing; default words, the operator's to change at close-out).
++HEADED_DIFFERENTLY = (
++    "LODESTAR pairs a field of the two files by MS Project's field number, not by its name. "
++    "These fields are headed differently in the two files, so check that each holds the same "
++    "thing on both sides; every table heads each side's values with its own file's heading."
++)
++
++
++def _headed_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
++    """The Compare page's notice while the two schedule documents head a field they BOTH choose
++    differently (:func:`~.lodestar_schedule.differently_headed`): ``PRIOR “…” — CURRENT “…”``
++    per field. PAGE ONLY (computed on every render; escaped by :func:`caveat`), as the other
++    notices are: the headings themselves already stand on the page and in every table."""
++    prior, current = st.onepager_prior, st.onepager_current
++    if model.page != "compare" or prior is None or current is None:
++        return []
++    pairs = differently_headed(prior, current)
++    if not pairs:
++        return []
++    items = tuple(f"PRIOR “{a}” — CURRENT “{b}”" for a, b in pairs)
++    return [Notice("headed", "warn", "Fields headed differently", HEADED_DIFFERENTLY, items)]
++
++
+ def timeline_model(st: OnePagerSession, today: dt.date, made: dt.date) -> PageModel:
+     """The Timeline page's model — the sentences the v1 page body says, in the same words."""
+     doc = st.onepager
+@@ -691,6 +716,7 @@
+     model = compare_model(st, today, made) if page == "compare" else timeline_model(st, today, made)
+     model.notices += _unshaded_notices(st, model)
+     model.notices += _restored_notices(st, model)
++    model.notices += _headed_notices(st, model)
+     model.banner, model.links_msg = _consume(st, page)
+     return model
+ 
+@@ -1370,7 +1396,7 @@
+             "Current done",
+             *(("Unique ID", "Prior name", "Prior swimlane") if ids else ()),
+             *(SLACK_HEADERS if slack else ()),
+-            *extras_headers(fields),
++            *extras_headers(fields, cdoc.prior_extra_fields),
+         )
+     )
+     more = (
+--- a/src/schedule_forensics/web/onepager_actions.py
++++ b/src/schedule_forensics/web/onepager_actions.py
+@@ -25,10 +25,12 @@
+ 
+ from schedule_forensics.reports.onepager import (
+     DATE_STATUS,
++    OUTSIDE_DRAWN,
+     START_FINISH,
+     Deck,
+     OnePagerDoc,
+     Window,
++    can_draw,
+     deck_links,
+     deck_notes,
+     has_uid_column,
+@@ -185,6 +187,8 @@
+     if a is None or b is None:
+         bad = [f"“{v.strip()[:40] or 'blank'}”" for v, p in ((start, a), (end, b)) if p is None]
+         return f"Date window not applied — enter both dates ({' and '.join(bad)} not read)."
++    if not can_draw(a[0], a[1], b[0], b[1]):  # R-110 N3
++        return f"Date window not applied — {OUTSIDE_DRAWN}."
+     if b[1] < a[0]:
+         return (
+             f"Date window not applied — the last date {b[1].isoformat()} is before the first "
+@@ -380,6 +384,9 @@
+         if got is None:
+             msg = f"Data date not applied — “{value.strip()[:40] or 'blank'}” not read."
+             error = True
++        elif not can_draw(got[0]):  # R-110 N3 (ATTACK-R A-2): the data date is a drawn date too
++            msg = f"Data date not applied — {OUTSIDE_DRAWN}."
++            error = True
+         else:
+             st.onepager_today = got[0]
+             msg = (
+--- a/tests/lodestar/test_lodestar_lane_s_dates.py
++++ b/tests/lodestar/test_lodestar_lane_s_dates.py
+@@ -69,8 +69,14 @@
+     "2025-02-07 ",
+     "\uff12\uff10\uff12\uff15-\uff10\uff12-\uff10\uff17",  # 2025-02-07 in full-width digits
+ )
+-#: ... and the ones every interpreter reads alike: the shape, a real day.
+-_THE_SHAPE = {"2025-02-07": "2025-02-07", "0001-01-01": "0001-01-01", "9999-12-31": "9999-12-31"}
++#: ... and the ones every interpreter reads alike: the shape, a real day. The two edges are the
++#: first and last days a slide can draw (lane R, R-110 N3 — moved BY NAME from 0001-01-01 and
++#: 9999-12-31, which a slide cannot draw: those are held below, refused by their own name).
++_THE_SHAPE = {"2025-02-07": "2025-02-07", "0002-01-01": "0002-01-01", "9998-12-31": "9998-12-31"}
++#: The shape, a real day, and NO slide can draw it (R-110 N3, ATTACK-R A-2): the data date is
++#: refused by name (``DATA_DATE_UNDRAWN``) and a window holding one is not taken — the same answer
++#: on every interpreter. (These were ``_THE_SHAPE``'s two edges before lane R.)
++_UNDRAWN = ("0001-01-01", "0001-12-31", "9999-01-01", "9999-12-31")
+ 
+ #: One probe, run by THIS interpreter and by a real Python 3.10 alike: what a restore of a
+ #: record holding each date does — "R <date>" restored, "X <reason>" refused — and the window.
+@@ -88,23 +94,24 @@
+         got = "X " + str(exc) + (" | touched" if sorted(vars(st)) != ["unclassified"] else "")
+     out["today"][text] = got
+     st = types.SimpleNamespace(unclassified=False)
+-    window = [text, "9999-12-31"]
++    window = [text, "9998-12-31"]
+     sp.restore_payload(st, {"lodestar": {"page": "timeline", "lists": {}, "window": window}})
+     out["window"][text] = str(st.onepager_window)
+ print(json.dumps(out, sort_keys=True))
+ """
+-_CASES = [*_OTHER_SHAPES, *_THE_SHAPE]
++_CASES = [*_OTHER_SHAPES, *_THE_SHAPE, *_UNDRAWN]
+ 
+ 
+ def _expected() -> dict[str, dict[str, str]]:
+     """The answer, written by hand (never read off the code under test)."""
+     today = {t: f"X {sp.DATA_DATE_REFUSED}" for t in _OTHER_SHAPES}
+     today.update({t: f"R {d}" for t, d in _THE_SHAPE.items()})
+-    window = {t: "None" for t in _OTHER_SHAPES}
++    today.update({t: f"X {sp.DATA_DATE_UNDRAWN}" for t in _UNDRAWN})
++    window = {t: "None" for t in (*_OTHER_SHAPES, *_UNDRAWN)}
+     window.update(
+         {
+             t: f"(datetime.date({int(d[:4])}, {int(d[5:7])}, {int(d[8:])}), "
+-            "datetime.date(9999, 12, 31))"
++            "datetime.date(9998, 12, 31))"
+             for t, d in _THE_SHAPE.items()
+         }
+     )
+@@ -145,6 +152,21 @@
+     assert st.onepager_today == dt.date(int(day[:4]), int(day[5:7]), int(day[8:]))
+ 
+ 
++@pytest.mark.parametrize("text", _UNDRAWN)
++def test_a_record_data_date_no_slide_can_draw_is_refused_by_name_and_touches_nothing(
++    text: str,
++) -> None:
++    """R-110 N3 (ATTACK-R A-2): a data date of the shape that no slide can draw — refused by its
++    own name, the session untouched (a data date in 9999 laid the year band into year 10000)."""
++    st = types.SimpleNamespace(unclassified=True, onepager_today=dt.date(2027, 3, 1))
++    before = dict(vars(st))
++    record = {sp.ROOT: {"page": "timeline", "lists": {}, "today": text, "marking": "cui"}}
++    with pytest.raises(sp.PayloadError) as got:
++        sp.restore_payload(st, record)
++    assert str(got.value) == sp.DATA_DATE_UNDRAWN
++    assert vars(st) == before
++
++
+ @pytest.mark.parametrize("text", _OTHER_SHAPES)
+ @pytest.mark.parametrize("side", ["first", "last"])
+ def test_a_record_window_date_of_another_shape_is_not_taken(text: str, side: str) -> None:
+--- a/tests/lodestar/test_lodestar_py310.py
++++ b/tests/lodestar/test_lodestar_py310.py
+@@ -50,6 +50,7 @@
+ import importlib.util
+ import json
+ import os
++import re
+ import shutil
+ import subprocess
+ import sys
+@@ -58,6 +59,7 @@
+ 
+ import pytest
+ import test_lodestar_pyz as pyz
++from lodestar_probe import multipart, request
+ 
+ from ast_reach import Names, guarded_nodes, module_path, reaches
+ 
+@@ -342,6 +344,110 @@
+         pyz._end_to_end(py310, mutant, there)
+ 
+ 
++# ── a SCHEDULE on the floor (stage E's E-20-F1, lead ruling R-89) ─────────────────────────────
++
++#: The synthetic schedule of the page tests (``schedule_page.schedule``: calendars, an elapsed
++#: duration, the five marks, a left-out task) with ONE duration on task 1 — so a duration extra
++#: (``std:Duration``, its day named in the heading) is drawn and exported too.
++_GOLDEN = pyz.ROOT / "tests" / "fixtures" / "golden" / "fuse_ltf" / "Large_Test_File2.mspdi.xml.gz"
++#: What every schedule request carries (the POST gate of ADR-0539 asks for one of the two).
++_SAME = [("Sec-Fetch-Site", "same-origin")]
++
++
++def _schedule_run(python: str, archive: Path, work: Path) -> dict[str, str]:
++    """A SCHEDULE through the real doors of a real LODESTAR started from ``archive`` on
++    ``python``: the synthetic schedule uploaded, its fields chosen by the page's own form (swimlane,
++    include flag, Phase, Duration), then the page's state, the PowerPoint and the workbook; and the
++    committed reference conversion of Large Test File 2 (2,125 task rows) uploaded and read. What it
++    answers, as digests of the bytes — the same requests on two interpreters must give the same
++    bytes (R-94: one input, one answer)."""
++    import gzip
++    import hashlib
++    import io
++    import zipfile
++    from urllib.parse import urlencode
++
++    import schedule_page as sp
++
++    def sha(body: bytes) -> str:
++        # a PowerPoint or a workbook is compared by its MEMBERS — each name and its decompressed
++        # bytes — never by the zip's own bytes: two interpreters may link two zlib builds whose
++        # deflate output differs for the same member (ATTACK-R P9; CI's macOS / Windows runners)
++        if body[:4] == b"PK\x03\x04":
++            with zipfile.ZipFile(io.BytesIO(body)) as z:
++                members = [
++                    [i.filename, hashlib.sha256(z.read(i)).hexdigest()] for i in z.infolist()
++                ]
++            return "zip " + hashlib.sha256(json.dumps(members).encode()).hexdigest()
++        return hashlib.sha256(body).hexdigest()
++
++    def drop(name: str, data: bytes) -> int:
++        body, ctype = multipart({}, name, data)
++        return request(
++            port,
++            "POST",
++            "/onepager/upload",
++            body=body,
++            headers=[("Content-Type", ctype), *_SAME],
++            timeout=120,
++        ).status
++
++    def press(path: str, fields: dict[str, str]) -> int:
++        return request(
++            port,
++            "POST",
++            path,
++            body=urlencode(fields).encode(),
++            headers=[("Content-Type", "application/x-www-form-urlencoded"), *_SAME],
++        ).status
++
++    xml = sp.schedule().replace(
++        b"<Name>Design</Name>", b"<Name>Design</Name><Duration>PT76H0M0S</Duration>", 1
++    )
++    proc, port, _out, err = pyz._launch(
++        [python, str(archive), "--no-browser", "--no-shortcut"], work
++    )
++    got: dict[str, str] = {}
++    try:
++        got["drop"] = str(drop("Schedule.xml", xml))
++        got["map"] = str(
++            press("/onepager/mapping", {"slot": "list", "lane": sp.LANE, "include": sp.FLAG})
++        )
++        for key in (sp.PHASE, "std:Duration"):
++            press("/onepager/mapping", {"slot": "list", "add": key})
++        for path in ("/api/state?page=timeline", "/export/pptx/onepager", "/export/xlsx/onepager"):
++            reply = request(port, "GET", path, timeout=120)
++            got[path] = f"{reply.status} {sha(reply.body)}"
++        got["golden"] = str(drop("Large_Test_File2.xml", gzip.decompress(_GOLDEN.read_bytes())))
++        state = request(port, "GET", "/api/state?page=timeline", timeout=120)
++        said = re.search(r"is a schedule of ([0-9,]+) tasks", state.text)
++        got["golden read"] = said.group(1) if said else state.text[:300]
++        got["golden state"] = f"{state.status} {sha(state.body)}"
++        bye = pyz._quit(port)
++        assert bye is None or bye.status == 200
++        proc.wait(timeout=30)
++    finally:
++        pyz._stop(proc)
++    got["stderr"] = err.read_text(errors="replace")
++    return got
++
++
++def test_a_schedule_is_read_and_exported_alike_on_python_3_10(py310: str, tmp_path: Path) -> None:
++    """E-20-F1: a SCHEDULE — not only an Excel list — through the shipped archive on the 3.10,
++    against the same archive on THIS interpreter (the oracle: the same requests, another Python).
++    Every answer is a success and every byte is the same."""
++    here, there = tmp_path / "here", tmp_path / "there"
++    here.mkdir()
++    there.mkdir()
++    mine = _schedule_run(sys.executable, pyz.PYZ, here)
++    # 2,125 <Task> rows in the file (a byte count of the gz member; Unique ID 0 among them)
++    assert mine["drop"] == "303" and mine["golden read"] == "2,125", mine
++    assert all(v.startswith("200 ") for k, v in mine.items() if k.startswith(("/", "golden s"))), (
++        mine
++    )
++    assert _schedule_run(py310, pyz.PYZ, there) == mine
++
++
+ #: A member that reaches 3.11+ names only the ways code reaches what may not exist, and its twin
+ #: that reaches the same names bare.
+ _GUARDED = (
+@@ -357,6 +463,34 @@
+ )
+ 
+ 
++#: E-20's mutant M2, kept: the READER calls ``date.fromisoformat("20270101")`` (3.11+ reads the
++#: basic format; 3.10 raises) — every import and name check passes it; only a schedule read on 3.10
++#: fails.
++_READ_PATH_3_11 = (
++    '\n\n_mutant_read = read_mspdi\n\n\ndef read_mspdi(data, source=""):\n'
++    "    import datetime\n"
++    '    datetime.date.fromisoformat("20270101")\n'
++    "    return _mutant_read(data, source)\n"
++)
++
++
++def test_mutation_a_3_11_behaviour_in_the_reader_fails_the_schedule_run_on_3_10(
++    py310: str, tool: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """MUTATION (E-20's M2, which 50 tests let through): the reader uses a 3.11-only behaviour.
++    The schedule run on this interpreter is untouched; on 3.10 it answers differently — so
++    :func:`test_a_schedule_is_read_and_exported_alike_on_python_3_10` goes red by name."""
++    mutant = _mutant(
++        tool, tmp_path, monkeypatch, "schedule_forensics/reports/schedule_read.py", _READ_PATH_3_11
++    )
++    here, there = tmp_path / "here", tmp_path / "there"
++    here.mkdir()
++    there.mkdir()
++    mine = _schedule_run(sys.executable, mutant, here)
++    assert mine["drop"] == "303" and mine["golden read"] == "2,125", mine
++    assert _schedule_run(py310, mutant, there) != mine
++
++
+ def test_a_guarded_reach_is_not_judged_and_its_bare_twin_is(py310: str) -> None:
+     """The guarded member reaches nothing 3.10 lacks — its later ``UTC`` stands for the fallback,
+     not for ``datetime.UTC``; the bare twin is named three times."""

@@ -32,6 +32,8 @@ import json
 import re
 import zlib
 
+from schedule_forensics.reports.session_payload import json_too_deep
+
 #: An input larger than this is refused unread: a One-Pager PDF is tens of kilobytes.
 MAX_PDF_BYTES = 64 * 1024 * 1024
 #: An attachment that inflates past this is not a session payload.
@@ -151,8 +153,14 @@ def _inflate(raw: bytes) -> bytes | None:
 
 def _is_payload(body: bytes) -> bool:
     try:
-        obj = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+        text = body.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    if json_too_deep(text):  # R-110 D2: never a RecursionError (HTTP 500 on 3.10); one answer
+        return False
+    try:
+        obj = json.loads(text)
+    except (ValueError, RecursionError):
         return False
     return isinstance(obj, dict) and PAYLOAD_KEY in obj
 

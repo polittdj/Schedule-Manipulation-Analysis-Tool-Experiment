@@ -138,6 +138,13 @@ one long after it was closed, understating measured SSI fidelity (ADR-0385).
 | 13 | CPLI | 1.0 / 1.0 | 1.0 / 1.0 | ✅ engine==golden (not in the 2026-06 suite) |
 | 14 | BEI | 0.74 / 0.59 | 0.74 / 0.59 | ✅ ENGINE==FUSE ("BEI - Value Tasks", numerators 20/27 and totals 27/46 also exact) |
 
+> **ADR-0585 (2026-12-27).** The table above is the pure-logic mode. In Acumen parity mode, the app's default,
+> checks 2, 3, 4 (SS/FF and SF), 13 and 14 now reproduce every whole-schedule Fuse tile of the 30 schedules the
+> operator ran (`tests/parity/test_dcma_link_cpli_bei_fuse_oracle.py` holds the saves that are committed as
+> fixtures). Before it, Lags read 5 for Fuse's 8 and SS/FF 3 % for 6 % on the Large Test File, CPLI -1.66 for 0.11
+> on Hard_File_updated3, and BEI 0.83 for 0.85 on the 24-hour Hard_File. No held export contains a lead, so
+> "2. Leads" follows the library's formula and its twin "3. Lags", and is UNVERIFIED against a non-zero tile.
+
 ## Acumen Fuse §C — baseline compliance / Half-Step-Delay (Project2 / Project5)
 
 | Metric | Golden | Computed | Status |
@@ -443,7 +450,7 @@ marker language survives only inside `case.json._deltas` as history):
   one activity pair, so the 34-member sets differ by one UID. Asserted exactly.
 * **HSD10 basis (−148 vs −134).** CPM-recomputed vs stored project finishes (the ADR-0108 data-date
   gap); reconciled to the day and both numbers asserted.
-* **Rows the suite doesn't carry.** DCMA-04/10/12/13 and the composite scores keep their prior
+* **Rows the 2026-06 suite doesn't carry.** DCMA-04/10/12/13 (04 and 13 since read from other exports, ADR-0585) and the composite scores keep their prior
   recorded-transcription basis (`engine == golden`).
 
 The Acumen composite **scores** (SQ 88; DCMA 57 / 49) are **deferred, not fabricated**: their

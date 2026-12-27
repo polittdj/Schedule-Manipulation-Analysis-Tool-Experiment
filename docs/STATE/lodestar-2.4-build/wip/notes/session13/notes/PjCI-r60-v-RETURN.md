@@ -1,0 +1,9 @@
+# PjCI-r60-v RETURN - PASS (independent re-verify; W untouched, no git writes)
+- git diff: only tests/web/test_onepager_deck_browser.py (+44/-14); every changed line read. Import proof: schedule_forensics.__file__ = W/src.
+- Old asserts, where they stand: count (kept, every text); "held to two cells" equality (kept, every text); length>0 (kept, every text); "held inside its cell" and "unheld past its cell" (kept, covered texts only). No assert deleted. _held_alike logic unchanged.
+- Exemption by my OWN recording plugin (scratch/PjCI-r60-v/plug/recplug.py, rec_*.json), both font sets, 6842 rows: 8 latin/print ids exempt 0; compare-full-width-k1/k3 exempt exactly texts 0-3 (the 3 name strings + 'Prior 測…'), 48 rows each; 0 held covered texts there; 0 covered non-ASCII texts held (no fallback arrow/bullet hold).
+- CI shape (synth.py): OLD red "held inside its cell" 879.3155/930; NEW green. NEW controls red by name: latin held-inside (also 5%), latin unheld-past (2 forms), length 0 on a full-width text (sheet and screen), two cells, count, arrow-text held inside.
+- Mutants (own src copies): M1 (hold every text) red 10/10 by name "held inside its cell", both call sites, both fonts (full-width ids via covered text 11). M4 (hold when length > 0.9 cell; latin-text mutant) red 10/10 by name, both fonts. M3 (cell 5% wider than layout's): red only on full-width k1/k3 via _on_paper; on the 8 latin/print ids it is EQUIVALENT (pristine holds 0 texts there, so the widened cell never applies) - not a gap of R-60.
+- Whole deck file: default fonts 58 passed (153 s); CI fonts 58 passed (149 s). ruff check . clean; ruff format --check . 2154 formatted.
+- UNVERIFIED: CI's Chrome 159 + runner fonts (here Chromium 158); the CI shape is synthetic. Hangul (U+AC00-D7AF) is outside R-60's ranges, no test text uses it. The cosmetic stretch stays recorded for stage F (R-60 (2)).
+- Defects: none. lead_ruling_needed: none.

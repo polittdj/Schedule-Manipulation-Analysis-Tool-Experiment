@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset=utf-8><title>fixed bars</title>
+<style>
+body{font:14px/1.4 sans-serif;margin:0;padding:40px 20px}
+.bar{position:fixed;left:0;right:0;height:28px;font:700 16px/28px sans-serif;text-align:center;color:#fff;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;z-index:10}
+.top{top:0;background:#d00000}.bottom{bottom:0;background:#0000d0}
+@media print{body{padding:40px 20px}}
+</style></head><body>
+<div class="bar top">TOPMARK TOPMARK</div>
+<div id=rows></div>
+<div class="bar bottom">BOTMARK BOTMARK</div>
+<script>
+var r=document.getElementById('rows'), h='';
+for (var i=1;i<=400;i++) h+='<p>Row '+i+' of the long content that runs past many sheets of paper.</p>';
+r.innerHTML=h;
+</script></body></html>

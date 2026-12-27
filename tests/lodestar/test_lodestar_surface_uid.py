@@ -14,7 +14,11 @@ behaviour it describes:
   DUPLICATE NAME rows; the rows a full slide leaves off, in a warning of their own;
 * **"PowerPoint is unverified"** is gone from the program and its README: the operator verified
   a PowerPoint re-save on 2026-10-02, and the copy says who and when;
-* **the version** the program reports is 2.4.0 (2.2.0 until ADR-0546 re-packed the archive,
+* **the version** the program reports is 2.8.0 (2.7.0 until LODESTAR 2.8 build 3;
+  2.6.0 until LODESTAR 2.7 build 2;
+  2.5.0 until LODESTAR 2.6 build 1;
+  2.4.0 until LODESTAR 2.5, ADR-0569 … ADR-0574;
+  2.2.0 until ADR-0546 re-packed the archive,
   2.2.1 until ADR-0552 re-packed it again, 2.2.2 until ADR-0555 set each bar's dates at the bar;
   no 2.3 was ever released — the operator shelved that unit on 2026-12-03),
   and the README says what LODESTAR 2.1 does with a 2.2 export;
@@ -164,7 +168,10 @@ def test_the_empty_studio_explains_the_six_columns_and_offers_layouts_without_le
     main = _state(LodestarState(), "timeline")["regions"]["main"]
     assert "What the Excel list holds" in main
     assert "<b>B</b> the task's <b>Unique ID</b>" in main and "<b>F</b> complete" in main
-    rail = _state(LodestarState(), "compare")["regions"]["rail"]
+    # PAGE RE-HOMED (LODESTAR 2.8, item 12): an empty Compare's two slots stay in the side panel
+    # (required); the controls are read from the panel AND the menu bar. Was: ["rail"] alone
+    regions = _state(LodestarState(), "compare")["regions"]
+    rail = regions["rail"] + regions["bar"]
     options = re.findall(r'<option value="(auto|start-finish|date-status)"[^>]*>([^<]*)<', rail)
     assert len(options) == 6  # the two slots' layout choice
     for _value, label in options:
@@ -225,7 +232,19 @@ def test_the_compare_drawer_lists_the_change_log_after_the_compared_rows() -> No
     doc = page_compare.onepager_compare_doc(st)
     assert doc is not None
     head, rows = tables["Change log"]
-    assert head == ["Unique ID", "Swimlane", "Item", "Status", "Change", "Prior row", "Current row"]
+    # LODESTAR 2.6 (the operator's request of 2026-12-18): each entry ENDS with the file each side
+    # of its task is in (was: the table ended at "Current row")
+    assert head == [
+        "Unique ID",
+        "Swimlane",
+        "Item",
+        "Status",
+        "Change",
+        "Prior row",
+        "Current row",
+        "Prior schedule",
+        "Current schedule",
+    ]
     assert rows == [
         [
             e.uid or "—",
@@ -235,6 +254,8 @@ def test_the_compare_drawer_lists_the_change_log_after_the_compared_rows() -> No
             e.text,
             str(e.prior_row or "—"),
             str(e.current_row or "—"),
+            "prior.xlsx" if e.status != "new" else "—",
+            "current.xlsx" if e.status != "removed" else "—",
         ]
         for e in oc.change_log(doc)
     ]
@@ -244,8 +265,16 @@ def test_the_compare_drawer_lists_the_change_log_after_the_compared_rows() -> No
     assert by_name["Readiness"] == "removed" and by_name["CDR"] == "new"
     # the compared rows carry each row's id and what a matched task was called / where it sat
     head, rows = tables["Compared rows"]
-    assert head[-3:] == ["Unique ID", "Prior name", "Prior swimlane"] and len(rows) == len(doc.rows)
-    extra = {r[1]: r[-3:] for r in rows}
+    # ... then (LODESTAR 2.6) the file each side is in, last
+    assert head[-5:] == [
+        "Unique ID",
+        "Prior name",
+        "Prior swimlane",
+        "Prior schedule",
+        "Current schedule",
+    ]
+    assert len(rows) == len(doc.rows)
+    extra = {r[1]: r[-5:-2] for r in rows}
     assert extra["Boots Two"] == ["2", "Boots 2", "—"] and extra["Boots 1"] == ["1", "—", "Flight"]
     # the DATA button says what the drawer holds on this page
     main = _state(st, "compare")["regions"]["main"]
@@ -269,9 +298,21 @@ def test_the_drawer_of_a_pair_without_the_column_is_the_tables_it_always_was() -
         "Current row",
         "Prior done",
         "Current done",
+        # LODESTAR 2.6: the file each side is in, appended (the tables it always was, then these)
+        "Prior schedule",
+        "Current schedule",
     ]
     head, rows = tables["Change log"]
-    assert head == ["Swimlane", "Item", "Status", "Change", "Prior row", "Current row"]
+    assert head == [
+        "Swimlane",
+        "Item",
+        "Status",
+        "Change",
+        "Prior row",
+        "Current row",
+        "Prior schedule",
+        "Current schedule",
+    ]
     assert any(r[:3] == ["Dallas", "Lander Campaign", "pulled in"] for r in rows)
 
 
@@ -282,12 +323,23 @@ def test_an_unchanged_pair_has_a_change_log_that_says_so() -> None:
 
 def test_the_timeline_drawer_shows_the_unique_id_where_the_sheet_has_it() -> None:
     head, rows = _tables(_state(_list(), "timeline")["regions"]["main"])["Parsed rows"]
-    assert head == ["Swimlane", "Unique ID", "Item", "Type", "Start", "Finish", "Complete", "Row"]
+    # LODESTAR 2.6: then the file the task came from, last (was: the table ended at "Row")
+    assert head == [
+        "Swimlane",
+        "Unique ID",
+        "Item",
+        "Type",
+        "Start",
+        "Finish",
+        "Complete",
+        "Row",
+        "Schedule",
+    ]
     assert [r[1] for r in rows] == ["5", "2", "1", "3", "—", "4"]
     head, rows = _tables(_state(_list(_five(CURRENT6)), "timeline")["regions"]["main"])[
         "Parsed rows"
     ]
-    assert head == ["Swimlane", "Item", "Type", "Start", "Finish", "Complete", "Row"]
+    assert head == ["Swimlane", "Item", "Type", "Start", "Finish", "Complete", "Row", "Schedule"]
     assert [r[1] for r in rows][:2] == ["MET Testing", "Boots Two"]
 
 
@@ -314,13 +366,15 @@ def test_the_studio_says_how_the_lists_were_matched_in_each_mode() -> None:
     neither = _notices(_state(_pair(_five(PRIOR6), _five(CURRENT6)), "compare"))["matching"]
     assert neither["text"].startswith("By swimlane and name: neither list has a Unique ID column")
     # the slots say which list carries the column
-    rail = _state(_pair(_five(PRIOR6), CURRENT6), "compare")["regions"]["rail"]
+    # PAGE RE-HOMED (item 12): both slots loaded, their forms are in File ▸ Open (the bar's pane).
+    # Was: ["regions"]["rail"]
+    rail = _state(_pair(_five(PRIOR6), CURRENT6), "compare")["regions"]["bar"]
     info = [_text(x) for x in re.findall(r"<div class=ls-slot-info[^>]*>(.*?)</div>", rail)]
     assert info == [
         "Loaded prior.xlsx · 6 item(s) · no status column.",
         "Loaded current.xlsx · 6 item(s) · Unique IDs in column B · column F: 1 complete.",
     ]
-    card = _state(_list(), "timeline")["regions"]["rail"]
+    card = _state(_list(), "timeline")["regions"]["bar"]  # item 12: File ▸ Open. Was: ["rail"]
     assert "6 items · 3 swimlanes · Unique IDs in column B" in card
 
 
@@ -384,39 +438,72 @@ def _capacity_rows(n: int) -> tuple[tuple[object, ...], ...]:
     return tuple(out)
 
 
+def _left_off_reads(state: dict[str, Any], total: int) -> list[str]:
+    """What the studio's state says of a list past one slide, as faults: every page of the deck
+    handed over, ``layout`` its page 1, each row once over the pages, none left off and no
+    left-off notice anywhere."""
+    out: list[str] = []
+    pages = state["pages"] or [state["layout"]]
+    if state["layout"] != pages[0]:
+        out.append("layout is not page 1")
+    gone = [g for lay in pages for g in lay["left_off"]]
+    if gone:
+        out.append(f"{len(gone)} rows left off")
+    names = [p["name"] for lay in pages for p in lay["items"] if p["kind"] == "item"]
+    if sorted(names) != [f"Row {i:03d}" for i in range(total)]:
+        out.append(f"{len(names)} rows drawn of {total}")
+    if "left-off" in _notices(state):
+        out.append("a left-off notice")
+    return out
+
+
 @pytest.mark.parametrize("page", ["timeline", "compare"])
-def test_rows_left_off_a_full_slide_are_a_warning_of_their_own(page: str) -> None:
+def test_a_list_past_one_slide_is_drawn_on_every_slide_and_nothing_is_left_off(page: str) -> None:
+    """Re-pinned by stage Pb (G4; was ``test_rows_left_off_a_full_slide_are_a_warning_of_their_
+    own``): "nothing is left off the studio's slide" (ruling 23). The 130 overlapping rows are
+    drawn on K slides — every one, once — the state hands the studio every page, no notice says
+    a row is left off, and the deck's sentence opens "Read with an assumption" (never an
+    omission); the drawer still holds every row."""
     rows = _capacity_rows(130)
     st = _list(rows, "long.xlsx") if page == "timeline" else _pair(rows, rows)
     state = _state(st, page)
-    gone = state["layout"]["left_off"]
-    assert len(gone) >= 5 and len(state["layout"]["items"]) + len(gone) == 130
-    notice = _notices(state)["left-off"]
-    assert notice["status"] == "warn"
-    assert notice["title"] == f"Rows left off the slide — {len(gone)}"
-    assert notice["items"] == gone and "Row 129" in gone[-1]
-    assert f"the last {len(gone)} rows of the sheet are left off the slide" in notice["text"]
-    # an omission is never filed as an assumption
-    assumed = _notices(state).get("assumed", {"items": []})["items"]
-    assert not any("left off the slide" in a for a in assumed), assumed
-    # the slide says it too, and the drawer still holds every row
-    assert f"{len(gone)} rows left off (does not fit one slide)" in state["layout"]["subtitle"]
+    k = len(state["pages"])
+    assert k >= 2 and _left_off_reads(state, 130) == []
+    assumed = _notices(state)["assumed"]["items"]
+    what, every = (
+        ("list", "every row of the list")
+        if page == "timeline"
+        else ("comparison", "every compared row")
+    )
+    assert assumed[0] == (
+        f"This {what} needs {k} slides so that its labels stay readable (at least 5.0 pt): "
+        f"{every} is drawn once."
+    ), assumed
+    assert not any("left off" in a for a in assumed), assumed
+    assert all(
+        lay["subtitle"].endswith(f" · slide {n} of {k}") for n, lay in enumerate(state["pages"], 1)
+    )
     first = "Parsed rows" if page == "timeline" else "Compared rows"
     assert len(_tables(state["regions"]["main"])[first][1]) == 130
-    # ... and a slide that holds its whole list has no such notice
+    # ... and a list that fits one slide is handed no pages at all
     small = _state(_list() if page == "timeline" else _pair(), page)
-    assert small["layout"]["left_off"] == [] and "left-off" not in _notices(small)
+    assert small["pages"] is None and small["layout"]["left_off"] == []
+    assert "left-off" not in _notices(small)
 
 
-def test_mutation_without_its_own_notice_the_left_off_rows_are_an_assumption(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """MUTATION: no left-off notice (the layout's notes passed through whole) — the same reads
-    find the omission filed under "Read with an assumption"."""
-    monkeypatch.setattr(studio, "_left_off_notices", lambda lay: ([], tuple(lay.notes)))
-    notices = _notices(_state(_list(_capacity_rows(130), "long.xlsx"), "timeline"))
-    assert "left-off" not in notices
-    assert any(a.startswith("left off the slide (") for a in notices["assumed"]["items"])
+def test_mutation_the_studio_on_the_old_slide_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MUTATION (re-aimed by stage Pb): the studio handed H's ONE slide as a one-page deck — the
+    same reads name it: 15 rows left off, 115 of 130 drawn."""
+    from schedule_forensics.reports.onepager import Deck
+    from schedule_forensics.web.onepager import onepager_layout
+
+    def old(st: Any, today: dt.date, made: dt.date | None = None) -> Deck | None:
+        lay = onepager_layout(st, today, made)
+        return None if lay is None else Deck((lay,), (lay.row_h, lay.label_pt), ((),), ((),))
+
+    monkeypatch.setattr(studio, "onepager_deck", old)
+    state = _state(_list(_capacity_rows(130), "long.xlsx"), "timeline")
+    assert _left_off_reads(state, 130) == ["15 rows left off", "115 rows drawn of 130"]
 
 
 # ── the link picker ───────────────────────────────────────────────────────────────────────────
@@ -433,7 +520,7 @@ def test_the_rails_link_picker_never_cuts_the_swimlanes_name(page: str) -> None:
         (LONG_LANE, 2, "Ship", "7/15/2027", "7/15/2027", ""),
     )
     st = _list(rows) if page == "timeline" else _pair(rows, rows)
-    rail = _state(st, page)["regions"]["rail"]
+    rail = _state(st, page)["regions"]["bar"]  # item 12: Edit ▸ Logic links. Was: ["rail"]
     options = [
         html.unescape(t) for t in re.findall(r'<option value="[0-9a-f]{16}"[^>]*>([^<]*)<', rail)
     ]
@@ -454,7 +541,8 @@ def _lodestar_corpus() -> dict[str, str]:
             ("loaded", _pair() if page == "compare" else _list()),
         ):
             regions = _state(st, page)["regions"]
-            out[f"{page}/{name}"] = _text(regions["main"] + regions["rail"])
+            # PAGE RE-HOMED (item 12): + the menu bar (the restore pane). Was: main + rail
+            out[f"{page}/{name}"] = _text(regions["main"] + regions["rail"] + regions["bar"])
     out["config"] = str(studio.studio_config())
     return out
 
@@ -633,9 +721,38 @@ def test_the_program_is_2_4_0_and_its_readme_says_what_2_1_does_with_its_exports
     # so every slide and every export changed. 2.3 is skipped on purpose: that unit was built
     # on another branch and shelved by the operator (2026-12-03) without ever being released,
     # and a number that named two different programs would be the very thing this pin forbids.
-    assert lodestar_shell.VERSION == "2.4.0"
+    # RE-DERIVED 2026-12-18 (ADR-0569 … ADR-0574; was 2.4.0): LODESTAR 2.5 — it reads a schedule
+    # (.mpp / MS Project XML), draws the data date at the file's status date, prints every sheet
+    # marked, bounds what it reads and restores, and carries a compass icon: a different program.
+    # was: assert lodestar_shell.VERSION == "2.4.0"
+    # RE-DERIVED 2026-12-19 (LODESTAR 2.6 build 1; was 2.5.0): the CHANGE SUMMARY names each task
+    # once, the CUI marking is 9 pt, the tables carry the file, the bright view is the default —
+    # different exports, so a different number.
+    # was: assert lodestar_shell.VERSION == "2.5.0"
+    # RE-DERIVED 2026-12-20 (LODESTAR 2.7 build 2; was 2.6.0): the driving predecessors of each
+    # slipped task, one Timeline from several schedules (record format 5), added fields in Excel
+    # only — different exports and a new record format, so a different number.
+    # was: assert lodestar_shell.VERSION == "2.6.0"
+    # RE-DERIVED 2026-12-21 (LODESTAR 2.8 build 3; was 2.7.0): items added by hand, swimlane
+    # colours the user chooses (record format 6), and the title bar's menus — a new page and a
+    # new record format, so a different number.
+    # was: assert lodestar_shell.VERSION == "2.7.0"
+    # RE-DERIVED 2026-12-24 (LODESTAR 2.9, ADR-0582; was 2.8.1): swimlanes in finish order, a line
+    # between them, split tasks drawn in pieces (record format 8) — every slide and a new record
+    # format, so a different number.
+    # was: assert lodestar_shell.VERSION == "2.8.1"
+    # lead note: RE-DERIVED 2026-12-26 (LODESTAR 2.10, ADR-0583; was 2.9.0): up to three timeline
+    # rows, the file's % complete in one look (record format 9), so a different number.
+    # was: assert lodestar_shell.VERSION == "2.9.0"
+    assert lodestar_shell.VERSION == "2.10.1"
     readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
-    assert "Version 2.4.0." in readme
+    # was: assert "Version 2.4.0." in readme
+    # was: assert "Version 2.5.0." in readme
+    # was: assert "Version 2.6.0." in readme
+    # was: assert "Version 2.7.0." in readme
+    # was: assert "Version 2.8.1." in readme
+    # was: assert "Version 2.9.0." in readme
+    assert "Version 2.10.1." in readme
     assert all(old not in readme for old in ("2.2.2", "2.2.1", "2.2.0", "2.1.0"))
     # the note the data stage asked for: what a 2.1 program does with a 2.2 export
     assert "**Opening a 2.2 export in LODESTAR 2.1.**" in readme
@@ -662,7 +779,20 @@ def test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written(
     legacy, with_ids = _list(_five(CURRENT6)), _list()
     assert sp.record_format([legacy.onepager]) == 1
     assert sp.record_format([with_ids.onepager]) == 2
-    assert sp.FORMATS == (1, 2)
+    # MOVED BY NAME (LODESTAR 2.5, stage B4, CONTRACT G24): FORMATS was (1, 2); a schedule's
+    # record is format 4. The README sentence read above stays true and is left as it is: the
+    # README's words about format 4 are stage F's
+    # MOVED BY NAME again (LODESTAR 2.7, build 2, item 9): a Timeline of several schedules is
+    # format 5, written only for two schedules or more
+    # MOVED BY NAME again (LODESTAR 2.8, build 3, item 11): WAS ``(1, 2, 4, 5)``; an extended
+    # record (swimlane colours) is format 6, written only when used
+    # MOVED BY NAME again (LODESTAR 2.8.1, format 7): WAS ``(1, 2, 4, 5, 6)``; a record
+    # with a swimlane background or Compare's "Pushed by / Why" is format 7, written only when used
+    # lead note: WAS ``(1, 2, 4, 5, 6, 7)``; since LODESTAR 2.9 a schedule's record whose tasks say
+    # where work stopped is format 8, written only when one does
+    # lead note: WAS ``(1, 2, 4, 5, 6, 7, 8)``; since LODESTAR 2.10 a slide whose timeline rows were
+    # chosen is format 9, written only when they were
+    assert sp.FORMATS == (1, 2, 4, 5, 6, 7, 8, 9)
 
 
 def test_the_example_pair_is_matched_by_unique_id_and_the_studio_says_so() -> None:

@@ -217,19 +217,18 @@ def test_each_program_still_runs_from_an_absolute_folder_past_relative_ones(
 def test_a_started_program_inherits_no_relative_path_folder(
     planted: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A real ``gio`` that is a ``#!/usr/bin/env sh`` wrapper: ``env`` looks ``sh`` up in the
-    ``PATH`` the tool handed it. Measured on the first fix: a ``sh`` planted in the working
-    folder ran instead of the wrapper. Now the started program's ``PATH`` holds only absolute
-    folders (:func:`~schedule_forensics.program_lookup.absolute_path_env`)."""
-    wrapper = planted.real / "gio"
-    wrapper.write_text(f"#!/usr/bin/env sh\necho 'RUN gio' >> '{planted.real_marker}'\n")
+    """A real ``nvidia-smi`` that is a ``#!/usr/bin/env sh`` wrapper: ``env`` looks ``sh`` up in
+    the ``PATH`` the tool handed it. Measured on the first fix (with LODESTAR's ``gio``, which has
+    a rule of its own since LODESTAR 2.5): a ``sh`` planted in the working folder ran instead of
+    the wrapper. Now the started program's ``PATH`` holds only absolute folders
+    (:func:`~schedule_forensics.program_lookup.absolute_path_env`)."""
+    wrapper = planted.real / "nvidia-smi"
+    wrapper.write_text(f"#!/usr/bin/env sh\necho 'RUN wrapper' >> '{planted.real_marker}'\n")
     _stand_in(planted.work / "sh", planted.marker, "planted-sh")
     monkeypatch.setenv("PATH", f".{SEP}{planted.real}{SEP}/usr/bin{SEP}/bin")
-    desk = planted.tmp / "desk"
-    desk.mkdir()
-    sc.write_linux(desk, planted.tmp / "L.pyz", sys.executable, [], planted.tmp / "L.png")
+    sy._probe_gpu()
     assert _ran(planted.marker) == []
-    assert _ran(planted.real_marker) == ["RUN gio"]
+    assert _ran(planted.real_marker) == ["RUN wrapper"]
 
 
 @POSIX_ONLY
@@ -401,8 +400,12 @@ _LOOKS_UP_ITSELF = {("subprocess", "getoutput"), ("subprocess", "getstatusoutput
     )
 }
 _SPAWNS = {("subprocess", n) for n in ("run", "Popen", "call", "check_call", "check_output")}
-#: ``importers/mpp_mpxj.py`` (the Java lookup) is ADR-0556's: its own gate, its own tests.
-_EXEMPT = {"program_lookup.py", "importers/mpp_mpxj.py"}
+#: ``importers/mpp_mpxj.py`` (the Java lookup) is ADR-0556's: its own gate, its own tests. The
+#: three LODESTAR modules that start a program look it up by LODESTAR's one rule since 2.5
+#: (``mpp_bridge._program_on_path``, the same walk): named one by one, so a NEW LODESTAR module
+#: that starts something is still seen here.
+_LODESTARS_OWN = {"lodestar/__main__.py", "lodestar/mpp_bridge.py", "lodestar/shortcut.py"}
+_EXEMPT = {"program_lookup.py", "importers/mpp_mpxj.py"} | _LODESTARS_OWN
 
 
 def _census(source: str) -> list[str]:
@@ -473,8 +476,7 @@ def test_no_program_is_looked_up_or_run_outside_the_lookup() -> None:
     """The class stays closed: every program the product runs is found by
     :func:`~schedule_forensics.program_lookup.find_program` and started with
     :func:`~schedule_forensics.program_lookup.absolute_path_env` (census of
-    ``src/schedule_forensics``; LODESTAR's own modules are under it and are carried into its
-    ``.pyz``)."""
+    ``src/schedule_forensics``)."""
     offenders = []
     files = sorted(SRC.rglob("*.py"))
     for path in files:
@@ -483,6 +485,12 @@ def test_no_program_is_looked_up_or_run_outside_the_lookup() -> None:
             offenders += [f"{rel}:{p}" for p in _census(path.read_text(encoding="utf-8"))]
     assert offenders == [], offenders
     assert len(files) > 150  # the census saw the tree, not an empty glob
+    # LODESTAR's three ask the standard library in ONE place, inside its own rule
+    asked = {
+        rel: [p for p in _census((SRC / rel).read_text(encoding="utf-8")) if "which" in p]
+        for rel in _LODESTARS_OWN
+    }
+    assert {rel for rel, found in asked.items() if found} == {"lodestar/mpp_bridge.py"}
 
 
 #: Each way a program can be looked up or started that the census must see (the adversarial

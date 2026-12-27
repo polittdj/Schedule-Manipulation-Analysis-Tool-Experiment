@@ -1,0 +1,222 @@
+{
+ "area": "E-06",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "entries": [
+  {
+   "id": "LAW1-147",
+   "verdict": "HOLDS",
+   "oracle": "probe A (/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-06/probeA.py + judgeA.py): hostile list through POLARIS's REAL upload route (browser file input; hand-written multipart) against a benign twin; browser DOM census screen+print, #opPages/#opcPages parsed, page.pdf() read by pdftotext, PPTX/XLSX read by zipfile+ElementTree; the browser's DOM (not html.parser)",
+   "evidence": "A_head.judge: 'timeline n=130 raw [nowindow] K=3 screen: every kind of element as often as the twin's ... b 22' ok; 'pages blob gives task and swimlane back whole' ok; 'served bytes: no raw <b>'s / </script><b>' ok (595 ok, 0 FAIL). Mutant m1 (blob unescaped) red by name: tests/web/test_onepager_deck_page.py::test_law_1_the_pages_blob_is_text[timeline]; under m1 probe A's own JSON.parse of #opPages throws. NOT re-measured: the count '22 to 27'."
+  },
+  {
+   "id": "LAW1-169",
+   "verdict": "HOLDS",
+   "oracle": "probe A (/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-06/probeA.py + judgeA.py): hostile list through POLARIS's REAL upload route (browser file input; hand-written multipart) against a benign twin; browser DOM census screen+print, #opPages/#opcPages parsed, page.pdf() read by pdftotext, PPTX/XLSX read by zipfile+ElementTree",
+   "evidence": "A_head.judge compare n=130 K=3 (window and none): b 47 == twin 47, attribute names and kinds equal, '#opcPages' names whole, sentinel in no spelling of DOM / served bytes / PPTX / XLSX / PDF text. NOT re-derived: the restated sub-clause \"header '1 of 1' with 2 notes\" (a links-listing count, not LAW 1)."
+  },
+  {
+   "id": "LAW1-173",
+   "verdict": "HOLDS",
+   "oracle": "reading the two tests + probe E (what the upload parser keeps)",
+   "evidence": "Both five-marks FILE-name tests go by state today: deck_browser._uploaded -> onepager_actions.load_list(st, FILE_MARKS, ...); progress_page -> _list(rows, name). The route itself was probed too (A_raw5.judge 320 ok). AMEND 11 ('annex needs a link') is a plan-document matter: nothing built to check. See finding E-06-F2 (the docstring's reason is false)."
+  },
+  {
+   "id": "LAW1-175",
+   "verdict": "HOLDS",
+   "oracle": "the session's own kept name printed after a hand-written multipart post, then every sink read back (A, B)",
+   "evidence": "A_head.judge / B_head.judge: \"kept name: script><b>'s.xlsx\" for the name 'Area & \"Team\" </script><b>'s.xlsx' on BOTH programs (Timeline and both Compare slots); that name is whole and text in data-source, every print sheet's ONE source line (children 0), PDF text, a PPTX shape per slide; element/attribute census equals the twin's."
+  },
+  {
+   "id": "LAW1-185",
+   "verdict": "HOLDS",
+   "oracle": "probe B (/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-06/probeB.py + judgeB.py): the same through LODESTAR's real server (multipart upload, /api/state, studio DOM screen+print, browser print via pdftotext, PPTX/PDF/XLSX exports, every PDF stream inflated)",
+   "evidence": "B_head.judge (538 ok, 0 FAIL): kept 'Area & \"Team\" <b>'s.xlsx' (LODESTAR's email parser unescapes \\\" - all five marks arrive BY UPLOAD); K=1 and K=3, window and none: 'print sheet i: ONE source line, text only, == the state's source, file names whole', 'b == the twin's'. Mutant m7 (line.innerHTML) red by name: test_lodestar_progress_page.py::test_law_1_a_file_named_with_the_five_marks_reaches_every_sheet_as_text[one-slide]; probe B: 9 FAIL."
+  },
+  {
+   "id": "LAW1-206",
+   "verdict": "HOLDS",
+   "oracle": "mutation in a copy",
+   "evidence": "The gap is closed in both programs: m2 (onepager_links.js line.innerHTML = source) red by name test_onepager_deck_browser.py::test_the_slides_and_the_sheets_carry_the_marks_as_text[timeline-three-slides]; m7 (lodestar_studio.js) red by name (see LAW1-185)."
+  },
+  {
+   "id": "LAW1-214",
+   "verdict": "HOLDS",
+   "oracle": "probe A (/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-06/probeA.py + judgeA.py): hostile list through POLARIS's REAL upload route (browser file input; hand-written multipart) against a benign twin; browser DOM census screen+print, #opPages/#opcPages parsed, page.pdf() read by pdftotext, PPTX/XLSX read by zipfile+ElementTree / probe B (/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-06/probeB.py + judgeB.py): the same through LODESTAR's real server (multipart upload, /api/state, studio DOM screen+print, browser print via pdftotext, PPTX/PDF/XLSX exports, every PDF stream inflated); control: the sentinel IS in the uploaded file (xl/sharedStrings.xml asserted in the probe)",
+   "evidence": "Print sink, K=1 and K=3, both pages, both programs: print-media DOM b == twin, sheets b 0 (POLARIS), marks whole in the last sheet and on the last PDF page (pdftotext), sentinel absent in DOM, page, PDF."
+  },
+  {
+   "id": "LAW1-248",
+   "verdict": "HOLDS",
+   "oracle": "probe A (/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-06/probeA.py + judgeA.py): hostile list through POLARIS's REAL upload route (browser file input; hand-written multipart) against a benign twin; browser DOM census screen+print, #opPages/#opcPages parsed, page.pdf() read by pdftotext, PPTX/XLSX read by zipfile+ElementTree / probe B (/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-06/probeB.py + judgeB.py): the same through LODESTAR's real server (multipart upload, /api/state, studio DOM screen+print, browser print via pdftotext, PPTX/PDF/XLSX exports, every PDF stream inflated)",
+   "evidence": "Task, swimlane and FILE name whole as text at K=1 AND K=3, with a date window AND without, Timeline and Compare, POLARIS and LODESTAR: 595 + 320 + 538 checks ok. File name carried three ways: the browser's own input (kept 'Area & %22Team%22 <b>'s.xlsx'), hand-written multipart with a slash, and all five marks whole (A_raw5: kept 'Area & \"Team\" <b>'s.xlsx'). Mutants m3, m9, m11, m13 red by name on the same test."
+  },
+  {
+   "id": "LAW1-249",
+   "verdict": "HOLDS",
+   "oracle": "poppler's pdftotext on Chromium's page.pdf() (both programs) and on LODESTAR's exported PDF, plus every Flate stream of that export inflated by the probe; witness: the same search finds the marks",
+   "evidence": "'PDF page i: sentinel absent' and 'PDF export: sentinel in no stream, inflated' ok on every page of every case; 'witness - the record's marks ARE found in the inflated streams' ok. The PDF half is no longer UNVERIFIED. Probe D: a SKIPPED row's unread column reaches no export either (0 hits; 'Bad row' witness found)."
+  },
+  {
+   "id": "LAW1-250",
+   "verdict": "HOLDS",
+   "oracle": "probe C (/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-06/probeC.py): the store read by the probe's own init script at DOCUMENT START, at submit time (carried in window.name) and after arrival",
+   "evidence": "C_head.txt, both pages, K=3: title form 'AT SUBMIT [[\"sf-onepager-at:/onepager\",\"1\"]] | AT DOCUMENT START the same | AFTER ARRIVAL [] | shows Slide 2 of 3'; reload: start [] -> Slide 1; forms that store = exactly /title /window /today /links, value one integer; K=1: nothing stored. Cancelled submit: see note F3. m4 (title stored too) and m5 (key not removed) red by name: ...::test_the_slide_shown_survives_one_form_post_and_nothing_else."
+  },
+  {
+   "id": "LAW1-302",
+   "verdict": "HOLDS",
+   "oracle": "the exported PPTX opened with zipfile + ElementTree (shape name, shape text); LODESTAR's PDF by pdftotext",
+   "evidence": "Printed from B_head.json: ['Lane name: Area & \"Team\" </script><b>'s', 'Area & \"Team\" </script><b>'s'], ['Label: ... task', '... task'] on the last slide, both programs, K=1 and K=3. Mutant m6 (_lane_name drops <b>) red by name: tests/reports/test_onepager_deck_render.py::test_every_exported_page_of_both_programs_is_marked_and_says_its_route_source[timeline-cui]."
+  },
+  {
+   "id": "LAW1-061",
+   "verdict": "HOLDS",
+   "oracle": "mutation in a copy: the two failures row 38 named",
+   "evidence": "m13 (htmlkit._e = html.escape(quote=False)) -> 6 named reds: test_lodestar_schedule_page.py::test_the_five_marks_from_the_file_make_no_element_and_no_attribute, ::..._from_an_edited_record_..., test_lodestar_studio_schedule_controls.py::test_a_label_makes_no_element_and_no_attribute, deck_browser carry_the_marks x3. m14 (<option value= unquoted) -> test_lodestar_studio_schedule_controls.py::test_an_extra_field_is_added_and_removed_by_its_own_form_and_keeps_the_others (a functional test; the two LAW 1 census files' other 544 tests stayed green)."
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-06-F1",
+   "class": "TEETH",
+   "law": "1",
+   "title": "LODESTAR's file card writes the list's FILE name through _e, and no test goes red when the escape is removed",
+   "repro": "copy: src/schedule_forensics/web/lodestar_studio.py:1614 '{_e(doc.source)}' -> '{doc.source}'; python scratch/E-06/mut.py m8-studio-file-name-unescaped; then pytest tests/lodestar/test_lodestar_progress_page.py tests/reports/test_onepager_deck_render.py tests/web/test_onepager_source.py tests/web/test_onepager_page.py",
+   "printed": "'92 passed, 44 deselected' and '164 passed in 150.81s'; probe B on the mutant: 'b 33 ... ({'b': (33, 11)}' and FAIL 'served bytes: sentinel absent, no raw <b>'s' — a file named Area & \"Team\" <b>'s.xlsx makes elements on the studio page",
+   "files": [
+    "src/schedule_forensics/web/lodestar_studio.py:1614 (and :1981, the risk register's name: not mutated)",
+    "tests/lodestar/test_lodestar_progress_page.py:1800 (counts <b> per printed sheet only)"
+   ],
+   "not_established": "that NO test of the repository kills it: the whole tests/lodestar directory was not run to the end (stopped at 3%, 104 green); the claim rests on 8 files run and a static search for markup-bearing file names in tests."
+  },
+  {
+   "id": "E-06-F2",
+   "class": "TEXT",
+   "law": "1",
+   "title": "deck_browser._uploaded's docstring says only the action can be handed all five marks; the upload route can",
+   "repro": "python scratch/E-06/probeE.py",
+   "printed": "backslash-escaped quotes : (303, 'Area & \"Team\" <b>'s.xlsx', ...) ; percent-coded (a browser): (303, \"Area & %22Team%22 <b>'s.xlsx\", ...)",
+   "files": [
+    "tests/web/test_onepager_deck_browser.py:2414-2418"
+   ],
+   "not_established": "nothing: the route was then probed with that name through every sink (A_raw5.judge, 320 ok)."
+  },
+  {
+   "id": "E-06-F3",
+   "class": "NOTE",
+   "law": "1",
+   "title": "A cancelled submit leaves the ONE integer in the store; the next plain reload then shows that slide, not slide 1",
+   "repro": "python scratch/E-06/probeC.py scratch/E-06/C_head.txt",
+   "printed": "CANCELLED submit on | Slide 3 of 3 | store left | [[\"sf-onepager-at:/onepager\",\"2\"]] | next plain reload: start | the same | after | [] | shows | Slide 3 of 3",
+   "files": [
+    "src/schedule_forensics/web/static/onepager_links.js:190-191,330-335 (the listener does not read ev.defaultPrevented)"
+   ],
+   "not_established": "a product path that cancels one of the four forms: none found (only chrome.js's Wipe confirm cancels a submit, and its form is not one of the four); an operator stopping the navigation was not driven."
+  },
+  {
+   "id": "E-06-F4",
+   "class": "NOTE",
+   "law": "1",
+   "title": "On POLARIS's two pages main's persist.js keeps the TYPED title and dates in localStorage until the next launch; the 'one integer, none after' line is true of sessionStorage only",
+   "repro": "python scratch/E-06/probeC.py scratch/E-06/C_head.txt",
+   "printed": "localStorage | [...,[\"sf-ui:/onepager\",\"{\\\"name:title:0\\\":{\\\"v\\\":\\\"Area & \\\\\\\"Team\\\\\\\" </script><b>'s\\\"}}\"],[\"sf-launch\",...]]",
+   "files": [
+    "src/schedule_forensics/web/static/persist.js (ADR-0186 / ADR-0332, main's, not built in G1-G6)"
+   ],
+   "not_established": "whether the operator's rulings count a typed slide title as content that may sit in the browser profile; LODESTAR is not touched (its pages load no persist.js: storage held only lodestar-* flags in every probe B case)."
+  },
+  {
+   "id": "E-06-F5",
+   "class": "NOTE",
+   "law": "1",
+   "title": "An unquoted option value is caught by a functional test only, not by the schedule page's 'no element and no attribute' tests",
+   "repro": "python scratch/E-06/mut.py m14-option-value-unquoted",
+   "printed": "FAILED ...::test_an_extra_field_is_added_and_removed_by_its_own_form_and_keeps_the_others || 1 failed, 544 passed",
+   "files": [
+    "src/schedule_forensics/web/lodestar_studio.py:2392"
+   ],
+   "not_established": "other unquoted attributes of the page were not mutated."
+  }
+ ],
+ "mutants": [
+  {
+   "what": "m1 #opPages/#opcPages blob written without the \\u003c escape",
+   "file": "src/schedule_forensics/web/onepager.py",
+   "killed_by": "tests/web/test_onepager_deck_page.py::test_law_1_the_pages_blob_is_text[timeline]"
+  },
+  {
+   "what": "m2 POLARIS print source line by innerHTML",
+   "file": "src/schedule_forensics/web/static/onepager_links.js",
+   "killed_by": "tests/web/test_onepager_deck_browser.py::test_the_slides_and_the_sheets_carry_the_marks_as_text[timeline-three-slides]"
+  },
+  {
+   "what": "m3 Timeline host data-source unescaped",
+   "file": "src/schedule_forensics/web/onepager.py",
+   "killed_by": "...::test_the_slides_and_the_sheets_carry_the_marks_as_text[timeline-three-slides]"
+  },
+  {
+   "what": "m4 the store holds the title beside the index (both removed on arrival)",
+   "file": "src/schedule_forensics/web/static/onepager_links.js",
+   "killed_by": "...::test_the_slide_shown_survives_one_form_post_and_nothing_else"
+  },
+  {
+   "what": "m5 the key is not removed on arrival",
+   "file": "src/schedule_forensics/web/static/onepager_links.js",
+   "killed_by": "...::test_the_slide_shown_survives_one_form_post_and_nothing_else"
+  },
+  {
+   "what": "m6 PPTX lane name drops <b>",
+   "file": "src/schedule_forensics/reports/pptx.py",
+   "killed_by": "tests/reports/test_onepager_deck_render.py::test_every_exported_page_of_both_programs_is_marked_and_says_its_route_source[timeline-cui]"
+  },
+  {
+   "what": "m7 LODESTAR print source line by innerHTML",
+   "file": "src/schedule_forensics/web/static/lodestar_studio.js",
+   "killed_by": "tests/lodestar/test_lodestar_progress_page.py::test_law_1_a_file_named_with_the_five_marks_reaches_every_sheet_as_text[one-slide]"
+  },
+  {
+   "what": "m8 LODESTAR file card's name written without _e",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "SURVIVED"
+  },
+  {
+   "what": "m9 the svg painter sets innerHTML",
+   "file": "src/schedule_forensics/web/static/onepager.js",
+   "killed_by": "...::test_the_slides_and_the_sheets_carry_the_marks_as_text[timeline-three-slides]"
+  },
+  {
+   "what": "m10 LODESTAR json_block without the \\u003c escape",
+   "file": "src/schedule_forensics/web/lodestar_shell.py",
+   "killed_by": "tests/lodestar/test_lodestar_deck_studio.py::test_law_1_the_pages_carry_data_only[schedule-120-tasks-3-lanes-2-extras]"
+  },
+  {
+   "what": "m11 Compare host data-source unescaped",
+   "file": "src/schedule_forensics/web/onepager_compare.py",
+   "killed_by": "...::test_the_slides_and_the_sheets_carry_the_marks_as_text[compare-three-slides]"
+  },
+  {
+   "what": "m12 print strip written by innerHTML from the source line",
+   "file": "src/schedule_forensics/web/static/onepager_links.js",
+   "killed_by": "tests/web/test_onepager_deck_browser.py::test_print_gives_every_slide_its_own_marked_sheet[timeline-k2]"
+  },
+  {
+   "what": "m13 _e leaves quotes alone (html.escape(quote=False))",
+   "file": "src/schedule_forensics/web/htmlkit.py",
+   "killed_by": "tests/lodestar/test_lodestar_schedule_page.py::test_the_five_marks_from_the_file_make_no_element_and_no_attribute (+5 more by name)"
+  },
+  {
+   "what": "m14 <option value=...> written unquoted",
+   "file": "src/schedule_forensics/web/lodestar_studio.py",
+   "killed_by": "tests/lodestar/test_lodestar_studio_schedule_controls.py::test_an_extra_field_is_added_and_removed_by_its_own_form_and_keeps_the_others"
+  }
+ ],
+ "unverified": [
+  "A real Firefox / Safari print (only Chromium here) - by construction (R-76).",
+  "E-06-F1: the whole tests/lodestar directory was not run against m8 (8 files + a static search).",
+  "LAW1-147's count '22 to 27' and LAW1-169's \"'1 of 1' with 2 notes\": not re-measured (the named tests went red under the mutants; the LAW 1 content holds).",
+  "The names in a non-English session (handed to the loopback translator) and anything on disk: not probed here (other areas).",
+  "LODESTAR's upload driven by the browser's own file input (a fetch): only a hand-written multipart post was sent; the same action renders both."
+ ],
+ "how_run": "cd $B/wt/E-06; PYTHONPATH=$PWD/src:$PWD/tests[:$PWD/tests/lodestar] python -u <scratch/E-06/probeX.py> <out>",
+ "head_tests": "tests/web/test_onepager_deck_browser.py -k 'carry_the_marks_as_text or survives_one_form_post or every_arrival_removes or own_forms_keeps or kept_index_past or pdf_reader': 11 passed, 52 deselected in 32.82s"
+}

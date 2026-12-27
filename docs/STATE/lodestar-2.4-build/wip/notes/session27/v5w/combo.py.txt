@@ -1,0 +1,13 @@
+import re
+s=open("mut.py").read().split("a,b=int(")[0]; exec(s)
+def go(ids,fs):
+    keep={}
+    for i in ids:
+        f,o,n=m[i]; keep.setdefault(f,open(M+f).read()); c=open(M+f).read(); assert o in c,i; open(M+f,"w").write(c.replace(o,n,1))
+    try:
+        r=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","--durations=3",*fs],cwd=M,env=env,capture_output=True,text=True)
+        print(ids,"\n".join(l[:230] for l in r.stdout.splitlines() if l.startswith(("FAILED","ERROR")) or "passed" in l or "s call" in l),flush=True)
+    finally:
+        for f,c in keep.items(): open(M+f,"w").write(c)
+go([38],["tests/lodestar/test_lodestar_percent_browser.py"])
+go([11,13,15,19,24,28,29],T2py+["tests/reports/test_onepager_deck_render.py"])

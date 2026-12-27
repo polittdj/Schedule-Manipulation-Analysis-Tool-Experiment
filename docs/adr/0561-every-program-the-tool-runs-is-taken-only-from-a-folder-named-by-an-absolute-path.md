@@ -76,9 +76,8 @@ entry; executed). The **claim is CONFIRMED, and the class is wider than the two 
    | `lodestar/shortcut.py` | `shutil.which("py")`, `("powershell") or ("pwsh")`, `("gio")` | `find_program(…)` for each |
 
    …and every spawn in the three passes `env=absolute_path_env(…)`.
-3. **LODESTAR carries the helper** — `tools/lodestar/build_lodestar.py` names it, `lodestar/LODESTAR.pyz` is rebuilt (55
-   members), and the independent member oracle in `tests/lodestar/test_lodestar_pyz.py` is re-pinned 54 → 55 on
-   purpose. The module is written for Python 3.10.
+3. **LODESTAR carries the helper** — *dropped at the landing (2026-12-27), see "At the landing"*: LODESTAR 2.5 fixed its
+   half by a rule of its own, and its archive does not change with this ADR.
 4. **The class stays closed — an AST census**, `tests/test_program_lookup.py::test_no_program_is_looked_up_or_run_outside_the_lookup`,
    over `src/schedule_forensics` (the helper and `importers/mpp_mpxj.py` aside): no `shutil.which` (however imported or
    aliased, or reached by `getattr` / `__import__` / `import_module`); no `os.system` / `os.popen` / `os.exec*p` /
@@ -165,6 +164,21 @@ What held, per the reviewer: every POSIX `PATH` shape it tried (`.`, empty first
   `test_lodestar_py310.py` (Python 3.10.20) 46 passed.
 * **Full gate**, on the code-final tree: ruff, ruff format (1,479 files), mypy --strict (191 source files), bandit and `node --check` exit 0; pytest on the code-final tree as it stood before #746 merged in (v1.0.314; the wheel, the nine installers and `LODESTAR.pyz` rebuilt), measured before the documents were written: 8,376 passed, 520 skipped, 106 xfailed, 4 failed — the two state-document guards (`test_handoff_top_section_pins_the_current_pyproject_version` and DOC-014), red until the work commit wrote the documents, and `tests/reports/test_pdf_export.py`'s `pdfdetach` pair, red identically on `main`'s untouched `5b907599` in this container (2 failed, measured by the lead) and skipped by CI. Parity (`pytest -m parity`): 280 passed, 34 skipped.
 
+## At the landing (2026-12-27, three weeks later, on `main` @ `6e46af4c`)
+
+Written on 2026-12-04 and held back while LODESTAR was built. Before it was landed the claim was run again on `main`:
+31 of this pull request's 71 tests were red there, and a stand-in `nvidia-smi` and `ollama` in the folder the tool was
+started from were found as `./nvidia-smi` and `./ollama`. What changed since:
+
+- **LODESTAR's half fell away.** LODESTAR 2.5 finds `py`, `powershell`, `pwsh`, `gio` and `xdg-open` by its own
+  `mpp_bridge._program_on_path`, the same walk. So decision 3 and the `lodestar/shortcut.py` row of decision 2 are not
+  part of what ships. The three tests that plant a `gio`, a `py` and a `powershell` for the shortcut stay, and pass on
+  LODESTAR's rule. The census leaves out LODESTAR's three modules that start a program, by name; a new one is seen.
+- **One corner of LODESTAR's half stays open**, for a LODESTAR release: `shortcut.py` hands `gio` and PowerShell the
+  `PATH` as it is, so a `gio` that is itself a `#!/usr/bin/env sh` wrapper still runs an `sh` from the working folder
+  when `PATH` begins with `.`. `lodestar/__main__.py` already hands a clean `PATH` to `xdg-open`.
+- The sections above and below describe 2026-12-04 where they speak of LODESTAR's archive or its 55 members.
+
 ## Deliberately NOT done
 
 - **The standard library's `webbrowser`** (measured above: a planted `xdg-open` RUN at the tool's start). It looks up
@@ -212,4 +226,4 @@ What held, per the reviewer: every POSIX `PATH` shape it tried (`.`, empty first
   `powershell` are then found in `System32`; `nvidia-smi` and `ollama` by their install-folder scans; the shortcut
   starts the running interpreter instead of `py -3`; `pwsh` is not found (the shortcut writer still has `powershell`). A drive-less install path (one of the POSIX ones) is read from the root of the working folder's
   drive, and is passed over. UNVERIFIED by execution.
-- LODESTAR's archive grows by one module (55 members).
+- LODESTAR's archive does not change ("At the landing").

@@ -50,7 +50,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from schedule_forensics.reports.onepager import _lane_key, mdy, parse_date
+from schedule_forensics.reports.onepager import OUTSIDE_DRAWN, _lane_key, can_draw, mdy, parse_date
 from schedule_forensics.reports.tableset import Cell, Table, TableSet
 from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx_numbered
 
@@ -343,6 +343,9 @@ def read_risk_sheet(rows: list[list[str]], numbers: list[int] | None = None) -> 
         span = parse_date(when)
         if span is None:
             problems.append(BAD_DATE.format(where=where, text=when))
+            continue
+        if not can_draw(*span):  # R-110 N3
+            problems.append(f"{where}: a date — {OUTSIDE_DRAWN}; skipped")
             continue
         date = span[0]
         if span[0] != span[1]:

@@ -1,0 +1,14 @@
+# B2 notes (builder 2 of 2.8.1: part B, "Pushed by / Why" on the slide)
+- Scratch: /tmp/claude-0/s/044530189803/scratchpad/b2/ (measure.py, mut.py, shot.py, plant/, base1.json against new2.json with b1's bytes.py and cmp.py).
+- One place composes a slipped row's ending: `summary_line(r, pushed)`; `_summary_box` picks the wording (full, else short) and `_fit_summary` is the old box, verbatim, that also returns what it leaves to the log.
+- `push_words(doc)` = `{uid: (full, short)}`, `{}` where nothing can be traced; `push_cells` (tables, Excel) is untouched in what it answers. `schedule_push.reason_short` is the ONE short-form function.
+- `web/onepager_compare.py`: `push_on`, `push_key` (both cache keys), `push_needs` (what is missing, in the module's own sentences), `push_said` (the ONE note: page `data-notice="push"`, workbook Notes).
+- The switch: `push` action, `/onepager-compare/push`, field `push=on|off`; the script's `API` map needed `push: 1` (without it the form posts and there is no toast).
+- No palette entry: the hand mark's switch has none (only its add and remove do).
+- Stripped deck: nothing added to `_from_shapes`: the Title carries the switch, so the restore's own `PUSH_ON` says it once; naming it among the losses would say it twice. Its schedules' fields must be chosen again (that sentence is already there).
+- Nothing on the page said the change box never shows pushes. README's 2.7 text ("nothing is added to the slide or the PDF") does: the lead's.
+- A box with room for its counts and worst slip alone ends `+N in the change log` (no "more"), N the swimlane's WHOLE count: 2.8.0's own form, unchanged; on no box of the five measured pairs, off or on.
+- The first version of the stale-cache test could not see the DECK's key (the page draws at its own data date, so a seam call with another date was a miss of its own): it now reads the served page first.
+- Pins that name moved controls: the new menu entry is taken off BY NAME in `item12_split` (`without_push`) and in the one-slide DOM census (`WITHOUT_PUSH`, 1 entry, 3 elements); two mutation tests' anchors follow the script's `API` map. No digest changed, no assert deleted.
+- A swimlane that continues can give whole sentences on one slide and short forms on the next: each box is judged by its own height (R-A192-4).
+- Measured, off against on: see the lead's log / the return of builder 2 (Hard 1-2: 55 to 74 entries over all boxes; no pair gains a slide).

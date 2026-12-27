@@ -1,0 +1,50 @@
+"""Sheets: the ten colours side by side, per output. python sheets.py page|paper"""
+import sys,os,subprocess,glob
+R='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'; T=R+'/tests'; sys.path[:0]=[R+'/src',T,T+'/lodestar']
+from PIL import Image
+import look_kit as lk, timescale_kit as tk
+O='/tmp/claude-0/s/200256565992/scratchpad/b5/shots/'; W='/tmp/claude-0/s/200256565992/scratchpad/b5/tmp/'; os.makedirs(W,exist_ok=True)
+def join(files,out,box=(12,70,470,520)):
+    ims=[]
+    for f in files:
+        a=Image.open(f).convert('RGB'); k=a.width/960; ims.append(a.crop([round(v*k) for v in box]))
+    h=max(i.height for i in ims); o=Image.new('RGB',(sum(i.width for i in ims)+12*(len(ims)-1),h),(255,0,255)); x=0
+    for i in ims: o.paste(i,(x,0)); x+=i.width+12
+    o.save(O+out); print(out,o.size)
+if sys.argv[1]=='page':
+    from test_lodestar_timescale_browser import served
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b0=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+        class B:
+            def new_context(self,**k): return b0.new_context(device_scale_factor=2,**k)
+        for page in ('timeline','compare'):
+            st=lk.MAKERS['ten colours, '+page][0]()
+            for v,name in (('bright','bright'),('dark','dark1'),('contrast','dark2'),('console','dark3'),('print','print')):
+                with served(B(),st,page,view='dark' if v=='print' else v) as (pg,L):
+                    if v=='print':
+                        pg.emulate_media(media='print'); pg.evaluate("()=>window.dispatchEvent(new Event('beforeprint'))")
+                        f=W+page+'.pdf'; pg.pdf(path=f,width='13.333in',height='7.5in',print_background=True)
+                        subprocess.run(['pdftoppm','-r','200','-png',f,W+page+'-print'],check=True)
+                        fs=sorted(glob.glob(W+page+'-print-*.png'))
+                        print(len(fs)); 
+                        import shutil
+                        for n,x in enumerate(fs,1): shutil.copy(x,O+f'print-{page}-{n}.png')
+                        join(fs[:2],'sheet-print.png' if page=='timeline' else 'sheet-print-compare.png',(10,60,500,510)); continue
+                    pg.evaluate("""()=>{const h=document.createElement('div');h.id='shot';h.style.cssText='position:fixed;left:0;top:0;width:1440px;height:810px;z-index:99999;background:var(--bg-panel)';document.body.appendChild(h)}""")
+                    fs=[]
+                    for n,l in enumerate(L,1):
+                        pg.evaluate("L=>LSSlide.paint(document.getElementById('shot'),L,{})",l); pg.wait_for_timeout(250)
+                        f=W+f'{page}-{v}-{n}.png'; pg.locator('#shot').screenshot(path=f); fs.append(f)
+                    join(fs[:2],f'sheet-{name}.png' if page=='timeline' else f'sheet-{name}-compare.png')
+else:
+    from schedule_forensics.reports import pptx,pdf
+    for page in ('timeline','compare'):
+        st=lk.MAKERS['ten colours, '+page][0](); d=tk.deck_of(st,page); c=page=='compare'; x='' if not c else '-compare'
+        open(O+f'ten-colours{x}.pptx','wb').write((pptx.render_onepager_compare_deck_pptx if c else pptx.render_onepager_deck_pptx)(d,marking='CUI TEST',source='ten.xml'))
+        open(W+f'{page}-own.pdf','wb').write((pdf.render_onepager_compare_deck_pdf if c else pdf.render_onepager_deck_pdf)(d,marking='CUI TEST',source='ten.xml'))
+        subprocess.run(['soffice','--headless','--convert-to','pdf','--outdir',W,O+f'ten-colours{x}.pptx'],check=True,capture_output=True)
+        for f,n in ((W+f'ten-colours{x}.pdf','pptx'),(W+f'{page}-own.pdf','pdf')):
+            for old in glob.glob(W+f'{page}-{n}-*.png'): os.remove(old)
+            subprocess.run(['pdftoppm','-r','200','-png',f,W+f'{page}-{n}'],check=True)
+            join(sorted(glob.glob(W+f'{page}-{n}-*.png'))[:2],f'sheet-{n}{x}.png')

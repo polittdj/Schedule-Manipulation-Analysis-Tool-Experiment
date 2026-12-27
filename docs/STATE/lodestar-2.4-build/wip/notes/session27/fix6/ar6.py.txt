@@ -1,0 +1,7 @@
+from judge import *
+from schedule_forensics.reports import pdf as pm
+N=["مراجعة التصميم النهائي","סקירת התכן הסופי","Review مراجعة التصميم","مراجعة the design","٣ مراجعة","Plain review"]
+st=tl([("Orange",n,20,500,33,70,None) for n in N]+[("Blue",n,300,30,33,7,None) for n in N]+[("Teal",n,690,30,33,7,None) for n in N],None); d=kit.deck_of(st,"timeline")
+tag=os.environ.get("TAG","head")
+a=png_pptx(R["timeline","pptx"](d,marking="CUI",source="t"),"ar6"+tag,200)[0]; Image.fromarray(a.astype("uint8")).crop((150,200,2667,1400)).save(f"out/ar6-{tag}.png")
+a=png_pdf(R["timeline","pdf"](d,marking="CUI",source="t"),"ar6p"+tag,200)[0]; Image.fromarray(a.astype("uint8")).crop((150,200,2667,1400)).save(f"out/ar6p-{tag}.png")

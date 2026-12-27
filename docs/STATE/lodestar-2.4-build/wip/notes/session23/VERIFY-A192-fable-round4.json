@@ -1,0 +1,97 @@
+{
+ "verdict": "The diff 09fe9d01..97664614 does what R-A192-14 rules, and I could not refute it in the product. I found no defect that this diff introduces. Three mutants survive the tests (two of them reachable sentences), one low-reach product point is inherited from the old pane, and some text outside the diff still says \"swimlane colour\".\n\nWhat I measured, all on the scratch copy at /tmp/claude-0/s/044530189803/scratchpad/fable4/new (import path checked each run):\n\n1. **Look and names.** 480 browser layouts: 1, 3 and 20 swimlanes (long, unbroken and odd names), both pages, both panes, four views, 1440 to 360 px, scripting on and off. 0 problems. One heading row, each name left of its one list, nothing cut, nothing under the close button. Each list's computed accessible name is its swimlane's name; each pane's is its title. I looked at 16 screenshots.\n2. **Each choice and each Default.** 88 driven browser checks (pointer, keyboard, palette, Undo, Redo, scripting off), 0 bad. 3,000 fuzzed posts against the old single action: neither action ever touched the other's setting, and steps were always right. Restore: 128 cases over the four carriers and both pages, with state, sentences, landing page, undo and redo all right. Clear, re-map and two schedules also right.\n3. **Words.** The served pages and scripts carry only the two new names; every toast, refusal and restore sentence I produced was true.\n4. **Exports.** 270 files (PowerPoint, PDF, Excel; Timeline and Compare; options on and off; both markings) hash the same as on 09fe9d01. Options moved the file in 204 of 222 option cases, so the comparison can see a change.\n5. **LAW 1.** 22,880 window sizes with each new pane open (20 swimlanes, both markings, both pages, scripting on and off, opened by menu, by fragment and by form landing). Both marking bars and the switch were in view and uncovered at every one. The probe went red on two deliberately broken sheets.\n6. **Mutants.** 15 run: 12 red by name, 3 survive (V3, V13, V17).\n\nTests that touch the panes are green on the clean copy: 1,025 passed, 0 failed. The repository working tree is untouched.",
+ "clean": false,
+ "findings": [
+  {
+   "id": "V4-1",
+   "kind": "TEETH",
+   "law1": false,
+   "reach": "Every use of either Default with scripting on: the toast is the only sentence that says what was put back.",
+   "title": "The two Default toasts are pinned by no test: the backgrounds' Default can say the bars went back, and everything stays green",
+   "reproduction": "Mutant V3: in _grounds (web/lodestar_actions.py) return toast=_COLOURS_DEFAULT_TOAST for action=default. Result: 616 non-browser and 206 browser tests pass. grep for 'back to their default colour' and 'back to the light tint of its bar colour' in tests/ finds nothing. My driven probe (probes/p3.py) goes red on it by name on both pages.",
+   "suggested_fix": "Tests only: in test_each_default_clears_only_its_own_in_one_step_and_clear_keeps_both assert got.toast against the two sentences typed out, one per action."
+  },
+  {
+   "id": "V4-2",
+   "kind": "TEETH",
+   "law1": false,
+   "reach": "A restore of a file with no bar colours (or no backgrounds) into a session that had some: the sentence the user reads after it.",
+   "title": "The restore's two 'back to default' sentences are judged against the module's own constants",
+   "reproduction": "Mutant V17: session_payload.COLOURS_DEFAULT reworded to \"This slide's swimlane backgrounds are back to their default colours…\". Result: 616 non-browser and 206 browser tests pass, because the tests compare with sp.COLOURS_DEFAULT / sp.GROUNDS_DEFAULT (test_lodestar_lane_colours.py:332, test_lodestar_lane_grounds.py:463 and :701) and the names test only searches them for the old names. My restore probe with the sentences typed out: 0 of 128 bad on the clean copy, 64 of 128 on the mutant.",
+   "suggested_fix": "Tests only: type both sentences as literals in test_the_two_names_are_the_same_wherever_a_user_reads_them, as the two 'were applied (n)' sentences already are (mutant V10 is red there)."
+  },
+  {
+   "id": "V4-3",
+   "kind": "TEETH",
+   "law1": false,
+   "reach": "Not reachable from the page: both forms always send every list. Only a hand-made request sends a swimlane without its colour field.",
+   "title": "'A colour not sent is no choice' (B3's note) is pinned by no test",
+   "reproduction": "Mutant V13: in _colours, 'else: chosen.pop' becomes 'elif colour is not None'. Result: 616 non-browser and 206 browser tests pass.",
+   "suggested_fix": "Dismiss as unreachable on real inputs, or add one assert beside test_neither_action_takes_the_others_field: colours with lane1 and no colour1 clears that swimlane's colour."
+  },
+  {
+   "id": "V4-4",
+   "kind": "PRODUCT",
+   "law1": false,
+   "reach": "Scripting off AND a refused form. The page's own lists offer only valid choices, so a real user gets there only from a stale page (the swimlane is no longer on the slide). Not introduced by this diff: 09fe9d01 does the same on its one pane; the new #lsGrounds landing inherits it.",
+   "title": "With scripting off, a refusal's sentence lies under the open pane where the form lands",
+   "reproduction": "probes/p3d.py, scripting off: POST /onepager/grounds with ground1=Black gives 303 to /onepager#lsGrounds. The sentence is on the page, but 64 of 77 sampled points of its text are covered by the pane at 900 to 1440 px wide, and all of them at 360 px (only '…othing changed.' reads at 1280 px; screenshot shots/p3/nojs_compare_refused.png). Same counts for colours, on both pages, and on 09fe9d01. Separately, one screenshot (20 swimlanes, 1280x800, scripting off, after Apply) shows the pane scrolled to its form so its title is out of view; the heading row still names the pane.",
+   "suggested_fix": "Backlog, not this stage: show the refusal inside the pane that landed (as the links pane does with #lsLinksMsg), or land a refusal on the page top instead of the form."
+  },
+  {
+   "id": "V4-5",
+   "kind": "TEXT",
+   "law1": false,
+   "reach": "The Excel export of any slide with a bar colour chosen (sheet 'LODESTAR'); a hand-bent record; the README and user guide. None of it is in the served page or scripts.",
+   "title": "Places outside the diff that still call the bar colour a 'swimlane colour' or name the removed entry",
+   "reproduction": "(a) Exported workbook, sheet LODESTAR: rows 'swimlane colour 1 lane' / 'swimlane colour 1' (session_payload.py:1536-1537), read from a real export by probes/p9.py. (b) Refusals of a record no export writes: session_payload.py:501, 503, 513, 517, 666. (c) lodestar/README.md lines 9, 148, 213-214, 245 and docs/USER-GUIDE.md lines 364, 420 still say 'Format ▸ Swimlane colours and backgrounds…' and 'its own tint'. (d) The slide's legend note says 'swimlane colour chips' (reports/onepager.py:2197). (a), (b) and (c) are in B3-NOTES under LEFT; (d) is not.",
+   "suggested_fix": "(c) at the lead's close-out. (a), (b) and (d) stand under the ruling's 'exports do not change by one byte' unless the lead decides otherwise; (a) is the one the operator will see in Excel."
+  }
+ ],
+ "mutants": [
+  "V1 a background list not sent clears that swimlane's background: RED test_a_list_not_sent_is_left_as_it_is_and_an_empty_one_is_no_choice",
+  "V2 the log names the bars' Default for the backgrounds' Default: RED test_each_default_clears_only_its_own_in_one_step_and_clear_keeps_both[timeline]",
+  "V3 the backgrounds' Default toast says the bars went back: SURVIVED (616 non-browser + 206 browser pass); reachable",
+  "V4 a bar colour's name (Rose) accepted as a background: RED test_a_refused_background_changes_nothing_and_says_why",
+  "V5 Compare's /grounds route acts on the Timeline: RED test_each_pane_is_one_heading_row_and_one_named_list_per_swimlane[grounds-compare]",
+  "V6 the backgrounds pane's aria-label is the other pane's name: RED test_each_pane_is_one_heading_row_and_one_named_list_per_swimlane[grounds-timeline]",
+  "V7 the palette's 'Default background colours' clears the bar colours: RED test_the_palette_opens_each_pane_and_each_default_clears_its_own (by a 30 s timeout)",
+  "V8 the palette's 'Swimlane background colour…' opens the other pane: RED test_the_palette_opens_each_pane_and_each_default_clears_its_own (by a 30 s timeout)",
+  "V9 list column 120 px, too narrow for 'Light tint of its bar colour': RED test_a_90_character_name_and_a_360_px_window_do_not_break_a_row[script]",
+  "V10 a restore says the backgrounds were applied when the bar colours were: RED test_the_two_names_are_the_same_wherever_a_user_reads_them",
+  "V11 a refused bar colour is called 'not one of the swimlane background colours': RED test_a_refused_choice_changes_nothing_and_says_why",
+  "V12 the backgrounds pane never shows the background chosen: RED test_each_pane_is_one_heading_row_and_one_named_list_per_swimlane[grounds-timeline]",
+  "V13 a colour list not sent leaves the colour instead of clearing it: SURVIVED (616 + 206 pass); unreachable from the page",
+  "V17 the restore's 'bars back to default' sentence says swimlane backgrounds: SURVIVED (616 + 206 pass); reachable",
+  "V18 the bars' Default toast says test build 1's sentence ('own tint'): RED test_the_two_names_are_the_same_wherever_a_user_reads_them",
+  "Controls of my own probes: layout probe red on V9 and on a sheet without the row grid (16 of 16 cases); driven probe red on V3 (2 of 88); restore probe red on V17 (64 of 128); LAW 1 probe red on a sheet with bars under a tall pane (4 of 4) and a pane over the header (switch, 2 of 4)",
+  "V14 (Grey before White), V15 (long name not wrapped), V16 (first list without auto-commit): written in probes/mut.py, NOT run"
+ ],
+ "commands_run": [
+  "git archive 9766461415424ad581b42669611a416ba03a1554 | tar -x -C /tmp/claude-0/s/044530189803/scratchpad/fable4/new ; the same for 09fe9d01 into .../fable4/old",
+  "PYTHONPATH=<copy>/src python -m pytest -q tests/lodestar/test_lodestar_{lane_grounds,lane_colours,menus,several_schedules,hand_items,progress_page,options_marking,push_on_slide,pyz}.py  -> 636 passed",
+  "python -m pytest -q tests/lodestar/test_lodestar_lane_grounds_browser.py tests/lodestar/test_lodestar_lane_colours_browser.py  -> 34 passed",
+  "python -m pytest -q tests/lodestar/test_lodestar_header_browser.py  -> 29 passed",
+  "python -m pytest -q tests/lodestar/test_lodestar_{menus_browser,deck_browser,studio_browser,page_hygiene_browser,schedule_page_browser,deck_studio}.py  -> 326 passed",
+  "probes/p1.py (layout, names, accessible names; 480 cases, screenshots in fable4/shots/p1)",
+  "probes/p2.py in old and new (3,000 fuzzed posts, state and steps compared)",
+  "probes/p3.py (88 driven browser checks; screenshots in fable4/shots/p3), p3c.py and p3d.py (focus and no-script refusal, old against new)",
+  "probes/p4.py in old and new (270 export files hashed and compared)",
+  "probes/p5.py and p5b.py (restore on four carriers, 128 cases; Clear, re-map, two schedules)",
+  "probes/p6.py js and nojs (LAW 1: 11,440 sizes each) and p6red.py (its red control)",
+  "probes/p7.py (every served sentence about colour, tint, background), p8.py (deck lane colour and ground per action), p9.py (workbook rows)",
+  "probes/mut.py V1..V13, V17, V18 (each on its own copy of src/ under fable4/mut/, import path asserted)",
+  "git status --short in the repository -> empty"
+ ],
+ "unverified": [
+  "Windows, Edge and real PowerPoint were not tried: headless Chromium only, and exports compared as bytes, not opened.",
+  "No real screen reader: the names are Chromium's computed accessible names (role and name queries).",
+  "With scripting off there is one view only (the view is set by script), so 'four views' holds for scripting on.",
+  "No .mpp went through the intake: lists I built, the example, and the test fixtures' schedules.",
+  "'As in 2.8.0' was measured against 09fe9d01, not against a 2.8.0 build.",
+  "Mutants V14, V15 and V16 were written but not run (time).",
+  "lodestar/LODESTAR.pyz was not run by me; test_lodestar_pyz.py passing is my only evidence that it matches src/.",
+  "The page layout the painters are told (layout JSON) was not hashed old against new; the diff touches no painter or layout file, and the exports are byte-equal."
+ ],
+ "lead_ruling_needed": ""
+}

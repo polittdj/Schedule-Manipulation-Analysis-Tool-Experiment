@@ -1,0 +1,41 @@
+import sys,os,threading,time,datetime as dt,re,io,tempfile
+R='/tmp/claude-0/s/200256565992/scratchpad/base'; sys.path[:0]=[R+'/src',R+'/tests']
+import schedule_forensics; assert schedule_forensics.__file__.startswith(R)
+import uvicorn
+from schedule_forensics.web.app import SessionState, create_app
+from web.onepager_twin import TWIN_ROWS, twin_xlsx
+from web.test_onepager_browser import _free_port
+from playwright.sync_api import sync_playwright
+from PIL import Image,ImageChops
+def diff(a,b):
+    a,b=(Image.open(io.BytesIO(x)).convert('RGB') for x in (a,b))
+    m=sum(1 for px in b.getdata() if px[0]>240 and px[1]<20 and px[2]>240)
+    return a.size==b.size and ImageChops.difference(a,b).getbbox(), 'magenta pixels', m
+rows=[tuple(r) for r in TWIN_ROWS]
+st=SessionState(); st.onepager_today=dt.date(2026,9,1); port=_free_port()
+srv=uvicorn.Server(uvicorn.Config(create_app(st),host='127.0.0.1',port=port,log_level='error')); threading.Thread(target=srv.run,daemon=True).start()
+while not srv.started: time.sleep(.1)
+p=tempfile.mktemp(suffix='.xlsx'); open(p,'wb').write(twin_xlsx(TWIN_ROWS)); u=f'http://127.0.0.1:{port}'
+hits=[0]
+def magenta(route):
+    r=route.fetch(); t=r.text(); n,k=re.subn(r'(--lane-\d+-done:)#[0-9A-Fa-f]{6}',r'\1#FF00FF',t); hits[0]=k; route.fulfill(response=r,body=n)
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    pg=b.new_page(viewport={'width':1400,'height':1000},reduced_motion='reduce')
+    pg.goto(u+'/onepager')
+    with pg.expect_navigation(): pg.set_input_files('#opFile',p)
+    pg.goto(u+'/onepager-compare')
+    ids=pg.evaluate("()=>[...document.querySelectorAll('input[type=file]')].map(i=>i.id)"); print(ids)
+    for i in ids[:2]:
+        with pg.expect_navigation(): pg.set_input_files('#'+i,p)
+    for path in ('/onepager','/onepager-compare'):
+        for th in ('console','daylight','apollo','jarvis'):
+            shots=[]
+            for patched in (False,True):
+                c=b.new_context(viewport={'width':1400,'height':1000},reduced_motion='reduce'); q=c.new_page()
+                if patched: q.route('**/sf-themes.css*',magenta)
+                q.goto(u+path); q.evaluate(f"document.documentElement.setAttribute('data-theme','{th}')"); q.wait_for_timeout(400)
+                n=q.evaluate("()=>[document.querySelectorAll('svg .op-bar, svg [class*=bar]').length,getComputedStyle(document.documentElement).getPropertyValue('--lane-1-done')]")
+                shots.append(q.screenshot(full_page=True)); c.close()
+            print(path,th,n,'pixels that differ',diff(*shots),'patched tokens',hits[0])
+os._exit(0)

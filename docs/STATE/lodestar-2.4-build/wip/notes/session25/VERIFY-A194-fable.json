@@ -1,0 +1,157 @@
+{
+ "commit": "85b32b5e",
+ "base": "efa90cea",
+ "verifier_A": {
+  "verdict": "NOT CLEAN, by teeth only. In items 1, 5, 6, 7 and 8 I found no product or LAW 1 defect: every door refuses by name, 3.10 answers as 3.13, .mpp intake and session state hold, nothing hangs. Two LAW-guard mutants live (marking of the three new sheets; drawn stops on a Timeline of several schedules): tests only.",
+  "findings": [
+   {
+    "id": "A-1",
+    "class": "TEETH",
+    "new_in_2_9_0": true,
+    "holds_merge": true,
+    "what": "No test asks the marking on the three workbook sheets new in 2.9 (Work pieces, Summaries, Work not read). A mutant that writes them with no header or footer lives. Holds by ADR-0564 (a LAW 1 guard survivor, reachable); tests only, no src.",
+    "evidence": "probes/mutants.py c03, c03w: 720 tests green (six marking modules, split exports, record, stopped, restored, several, test_exports). Every workbook-marking test loads Excel lists, whose workbook has none of these sheets. Base: the sheets do not exist. Refutation: p20_law1.py on head finds header and footer on all 9 to 16 sheets of 14 decks, and goes red on the mutant (sheets 8, 9).",
+    "reachable_by_operator": "Any Excel export of a schedule with a split task or a flagged summary (twin, Text30 / UCP-9). The product is right today.",
+    "fix": "In test_a_deck_of_several_slides_with_split_tasks_is_marked_on_every_one also read every sheet's oddHeader and oddFooter, both markings."
+   },
+   {
+    "id": "A-2",
+    "class": "TEETH",
+    "new_in_2_9_0": true,
+    "holds_merge": true,
+    "what": "No test asks that a stop is DRAWN on a Timeline of two or more schedules. Mutants that empty `pieces` in the merged (drawn) list live: every file (d03), second and later (d04), third only (d02). Holds by ADR-0564 (a LAW 2 guard); tests only.",
+    "evidence": "mutants.py d03, d03x, d03y, d03h: 762 green, in every non-browser module that reaches a several-schedule Timeline and the two browser modules on it. p32_merged.py: head draws 11 of 32 bars in pieces with the legend; the copy draws 0, its record still format 8. Base draws no pieces. Refutation: my state walk named d02; on head 0 of 48,821 placed bars wrong.",
+    "reachable_by_operator": "Add another schedule (Large Test File + Large Test File2). The product is right today.",
+    "fix": "One case in test_lodestar_several_schedules.py: two and three schedules, each placed bar in pieces exactly as its part's item, and the pptx's 'Work stopped' shapes counted."
+   },
+   {
+    "id": "A-3",
+    "class": "TEETH",
+    "new_in_2_9_0": true,
+    "holds_merge": false,
+    "what": "FIX-NOTES F1 says a schedule let go past the bound of eight still names its unread bars. No test holds it: a mutant that drops `unread` when a schedule is let go lives. Backlog.",
+    "evidence": "mutants.py a25: 301 green (stopped_tasks, restored_shading, record_pieces, bounds); no test file names both the bound and unread work (grep). p31_letgo.py on head: after Undo to a let-go copy of Hard_File_updated2 the page names UID 210 and the record keeps unread ['210']. Base carries no unread.",
+    "reachable_by_operator": "Nine schedules loaded, then Undo. The product is right today.",
+    "fix": "One case in test_lodestar_bounds.py."
+   },
+   {
+    "id": "A-4",
+    "class": "TEXT",
+    "new_in_2_9_0": true,
+    "holds_merge": false,
+    "what": "2.9.0 lays a large list out about twice as slowly as 2.8.1 and the README does not say so (it names other slow cases, lines 670-671). Not a hang.",
+    "evidence": "p08_time.py, real server, cold GET, head / base: 1,415 tasks 10.9 / 6.8 s; 2,829 22.4 / 11.8; 4,244 38.7 / 16.6; Compare 15.1 / 7.6; 2,125 swimlanes 13.9 / 7.2; each action 3.9 to 17.7 s on head. Linear, warm 0.2 s, no fetch timeout in the page. I looked for a cliff (schedules, swimlanes, Compare, 5,000 pieces in Chromium: 0.9 s): none.",
+    "reachable_by_operator": "Large Test File with the include flag set to Active, one to three schedules.",
+    "fix": "One sentence in the README's limits at close-out."
+   }
+  ],
+  "held": [
+   "Doors (LAW 1): 199 hostile or damaged format-8 records as pptx and pdf through a real server's restore doors (398 uploads); each accepted one then drawn, exported three ways and restored again. 0 HTTP 500, 0 hang (longest 23 s; its unsplit control 9 to 18 s), 298 refused each by a sentence, session hash unchanged. Could fail: with two guards off, 10 answers changed.",
+   "Excel door: 159 damaged workbooks. Every deleted, doubled, moved or relabelled line, wrong count and wrong number refused by name; 100,000 junk lines refused in 5.8 s. Could fail: 17 flagged without the two checks.",
+   "Marking and content: 14 decks (1 to 5 slides, splits, White and Grey, both markings, Compare, notices up): marking twice on every slide, first and last line of every PDF page (links annex too), header and footer of every sheet; 8 decks printed from Chromium, every sheet marked, 0 requests off 127.0.0.1. No name or Unique ID of an unselected task, no path, no reader's reason in any inflated byte (own XML oracle). A hostile task name in the new notices stays text. Could fail: 14 bad with five faults planted.",
+   "Python 3.10.20: head's archive through its own doors answers the 398 carriers and 159 workbooks exactly as on 3.13; a scenario of 1,045 facts (mapping, windows, two schedules, Compare, Swap, undo, 16 restores; every zip member and PDF stream): 0 different; the repository's module: 23 passed.",
+   "Native .mpp: the 19 distinct intake files with no committed XML through the archive's Java door: all read in 1.6 to 12.6 s; each record equals the one from my own conversion dropped as XML. All 10,020 tasks against raw TimephasedData: 334 split, 0 worked day inside a drawn stop, 0 solid bar pausing over 6 days. One suspect (a piece ending at midnight, UID 50) refuted by the layout's own x runs.",
+   "State: 6,600 random steps (undo, redo, clear, swap, mapping, add and remove a schedule, 187 restores) with invariants after each, and ten schedules past the bound of eight: no stale or leaked pieces, parents or unread. Three rounds of 'failures' were my own harness's.",
+   "2.8.1's source refuses head's 14 format-8 carriers by name.",
+   "From memory (note cloud-container-test-deps): PYTHONPATH per tree and Chromium's executable_path; both true here. New, seen here: `uv python install 3.10` works (3.10.20); pdftotext and pdfinfo are in /usr/local/bin."
+  ],
+  "mutants": "43 planted, each in a copy (fable/A/mut, mut2; diffed clean against head/src afterwards): 28 record and doors, 4 what travels, 5 marking, 6 lists. 37 red by name. Alive 6: c03 (A-1); d02, d03, d04 (A-2, one hole); a25 (A-3); b03 equivalent (the document's `unread` already holds only selected tasks in row order: b02 is red).",
+  "not_checked": [
+   "Windows and macOS; real PowerPoint and Edge.",
+   "POLARIS2's own doors with a format-8 file (read only: list doors, no restore door).",
+   "The eight .mpp that have committed XML, through the Java door; six schedules of 1,415 tasks at once (one to three measured, linear).",
+   "d03 against the eight other browser modules that upload files; two wider runs of it timed out at 265 s; the full suite; CI.",
+   "Items 2, 3, 4 and 9 (the other verifier's)."
+  ],
+  "lead_ruling_needed": "",
+  "notes_file": "/tmp/claude-0/s/931942063017/scratchpad/fable/A/NOTES.md"
+ },
+ "verifier_B": {
+  "verdict": "CLEAN for items 2, 3, 4 and 9. No PRODUCT or LAW finding: every piece, stop, shading end, date, legend entry and line I judged from the raw XML matched. Three TEXT and two TEETH findings, plus one pre-existing contrast note; none holds the merge.",
+  "findings": [
+   {
+    "id": "B-1",
+    "class": "TEXT",
+    "new_in_2_9_0": true,
+    "holds_merge": false,
+    "what": "README item 4: \"2.8.1 drew a thinner, fainter line\". It was the same 0.6 pt, only fainter. Also \"thin dark grey ... in all four views\": in the three dark views it is the light muted ink.",
+    "evidence": "probes/w01_words.py, same file, White/White/Grey. base: `Lane divider: Avionics` w=7620 EMU, C9D1DC. head: two dividers, w=7620, 5B6675. base pptx.py:1490 and pdf.py:910 say `_LINE, 0.6`. Refute tried: the page's 0.5 line in base was under every swimlane, not White ones only.",
+    "reachable_by_operator": "Reading lodestar/README.md.",
+    "fix": "Drop \"thinner\"; say \"dark grey in Bright, print and the exports\"."
+   },
+   {
+    "id": "B-2",
+    "class": "TEXT",
+    "new_in_2_9_0": true,
+    "holds_merge": false,
+    "what": "README item 5: \"a very short piece is widened ... (3 points, like any short bar)\". Not always: the stop beside it keeps max(1 pt, half its width).",
+    "evidence": "probes/p06_tl.py on head. LTF2's 100 split tasks (2 slides): UID 7113 has pieces of 1.28, 2.26 and 2.09 pt, 5236 1.79, 7260 2.83. LTF (one slide, 29 bars): 7265 1.55. base draws no pieces. DESIGN-SYSTEM 7c states the gap rule; README and its Limits do not.",
+    "reachable_by_operator": "Large Test File2 with its split tasks flagged.",
+    "fix": "\"widened toward 3 points where the stop beside it has room\"."
+   },
+   {
+    "id": "B-3",
+    "class": "TEXT",
+    "new_in_2_9_0": true,
+    "holds_merge": false,
+    "what": "A stop is drawn from the START of the day work stopped on, so the last day worked lies under the dots and a one-day stop is two days wide. Every bar's end uses that convention, but nothing tells the reader.",
+    "evidence": "probes/p13_lastday.py: UID 7113, window 7/15/24-8/2/24 (43.8 pt a day). File: work to 2024-07-23 17:00, again from 07-25 08:00. Drawn: dots 7/23 00:00 to 7/25 00:00. base: one solid bar. Hover and the workbook give the true dates. The committed test allows \"a day at either end\".",
+    "reachable_by_operator": "Any split task under a window of a few weeks.",
+    "fix": "One sentence in Limits of 2.9."
+   },
+   {
+    "id": "B-4",
+    "class": "TEETH",
+    "new_in_2_9_0": true,
+    "holds_merge": false,
+    "what": "Nothing holds the 0.75-pt floor of a dotted run (DOTS_MIN).",
+    "evidence": "Mutant b08 (`t0 - a >= DOTS_MIN` to `> 0`): 63 tests green. probes/reach.sh b08: 211 items differ on real windowed slides (0.345-pt specks at the window's edge, e.g. 7113, window 12/1/24-1/31/25).",
+    "reachable_by_operator": "Reachable, cosmetic.",
+    "fix": "One hand case."
+   },
+   {
+    "id": "B-5",
+    "class": "TEETH",
+    "new_in_2_9_0": true,
+    "holds_merge": false,
+    "what": "`_pieces` holding the first piece to the stored start has no witness.",
+    "evidence": "Mutant b12 (line removed): 111 tests green. reach.sh b12: 0 items differ on 16 states. Geometry cannot move; only `worked` and the record would.",
+    "reachable_by_operator": "Constructed only: no committed file has a first work record on a later date than the Start.",
+    "fix": "One hand case."
+   },
+   {
+    "id": "B-6",
+    "class": "TEXT",
+    "new_in_2_9_0": false,
+    "holds_merge": false,
+    "what": "PRE-EXISTING tones: in the dark views a finished piece is faint. In 2.8.1 these bars were unshaded, so they read fainter now.",
+    "evidence": "probes/b02_measure.py: done tone against the ground 1.96 (dark), 1.93 (contrast), 1.99 (console). Pixels of out/views/pager_dark_2.png: finished green on its tint 1.74:1, open 3.18:1. Tokens are identical in base.",
+    "reachable_by_operator": "Dark, High contrast or Console with a part-done split task.",
+    "fix": "Backlog; no rule is broken."
+   }
+  ],
+  "held": [
+   "Own oracle (probes/oracle.py, nothing imported from the product) against the product's pieces on 11 golden files: 0 disagreements, except UID 210, which the product withholds.",
+   "Timeline of every split task through the real routes, 7 files (LTF2: 100 bars, 2 slides): dates, hover dates, piece edges, dots, shading against the Stop's instant: 0 wrong. Covers 4 Stops inside a gap, 4 complete, 4 at 0 %, 7 zero-length pieces, zero-width stops, 24-hour files. Red on base.",
+   "Two schedules sharing 104 Unique IDs: 208 bars, each UID's two bars are exactly the two files' truths. Compare and Swap: 0 wrong. 35 NEW and 8 REMOVED split tasks: 0.",
+   "11 windows at year and stop edges: Timeline of two schedules 1,763 bars, Compare 923 rows: pieces in view, edges, dots, legend entry per slide: 0 problems.",
+   "Long list with split bars sharing rows (139 rows of two, 46 with a split bar): 0. Links end on a piece at the bar's own start or end; hand items carry nothing.",
+   "Chromium, real text boxes, own rule (four planted faults named): no text across a piece edge, on dots or on another item, 26 slides: 0.",
+   "2,984 dates printed beside 1,492 bars: each its task's own. Workbook piece dates equal raw, 100 of 100; PowerPoint pieces equal layout, 100 of 100.",
+   "Views looked at: Timeline whole in all four; 3x crops (dark, contrast Compare); narrow viewport; keyboard paging; print of Timeline, Compare and a 2-slide deck. Dots 4.8:1 or more and line 4.5:1 or more on every ground; print takes Bright's palette.",
+   "POLARIS2 pages: typed-truth order in four themes, Compare with NEW and REMOVED, 84 rows two a row; lines equal layout equal PowerPoint; no error; LODESTAR exports refused by name. Red on base.",
+   "Words run on both trees: 2.8.1's refusal verbatim; order of swimlanes, Excel and DATA rows unchanged; shading returned on 11 bars; lost-record limit as written."
+  ],
+  "mutants": "30 planted (probes/muts.py), each in a copy; 27 red by name (out/mut/RESULTS.txt): 16 of 18 in the layout, done part and notices, 5 in the page painter, 3 in CSS and tokens, 4 on POLARIS2's pages. Alive: b04, equivalent (the share is 0 either way; 0 items differ); b08 (B-4), reachable; b12 (B-5), not reachable on committed files.",
+  "not_checked": [
+   "MS Project, PowerPoint and Edge themselves. What MS Project draws for UID 4136 (Stop 5/31/24 lies six months inside the drawn stop): UNVERIFIED.",
+   "Items 1, 5, 6, 7 and 8 (the other verifier); the full suite.",
+   "PDF geometry (pages, marking and legend text only); no mutant of mine in pptx.py or pdf.py.",
+   "Withheld-task notices beyond UID 210; elapsed-duration tasks with stops (none committed).",
+   "POLARIS2's printed sheets; the native hover tooltip as rendered.",
+   "No memory note was used."
+  ],
+  "lead_ruling_needed": "",
+  "notes_file": "/tmp/claude-0/s/931942063017/scratchpad/fable/B/NOTES.md"
+ }
+}

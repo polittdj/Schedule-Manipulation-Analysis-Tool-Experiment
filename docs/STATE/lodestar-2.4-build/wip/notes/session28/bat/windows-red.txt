@@ -1,0 +1,32 @@
+E         {"Windows's own stand-in": (0,
+E                                     'Press any key to continue . . . \n'
+E                                     'Python was not found; run without arguments to '
+E                                     'install from the Microsoft Store, or disable this '
+E                                     'shortcut from Settings > Apps > Advanced app '
+E                                     'settings > App execution aliases.\n'),
+E          'a py without a Python, and a good python': (0,
+E                                                       'Press any key to continue . . '
+E                                                       '. \n'
+E                                                       'No suitable Python runtime '
+E                                                       'found\n'),
+E          'a py without a Python, and the stand-in': (0,
+E                                                      'Press any key to continue . . '
+E                                                      '. \n'
+E                                                      'No suitable Python runtime '
+E                                                      'found\n'),
+E          'nothing at all': (0,
+E                             'LODESTAR needs Python 3.10 or newer, and none was found '
+E                             'on this computer.\n'
+E                             'Install it from python.org (the per-user install needs no '
+E                             'administrator rights),\n'
+E                             'then double-click LODESTAR again.\n'
+E                             'Press any key to continue . . . \n'),
+E          'the stand-in': (0,
+E                           'Press any key to continue . . . \n'
+E                           'Python was not found; run without arguments to install from '
+E                           'the Microsoft Store '
+E                           '(C:\\Users\\runneradmin\\AppData\\Local\\Temp\\pytest-of-runneradmin\\pytest-0\\test_lodestar_bat_starts_only_0\\a '
+E                           'folder with spaces\\LODESTAR.pyz --version)\n')}
+E         
+E         Full diff: (-: missing in left side, +: extra in left side)
+E         - {}

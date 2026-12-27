@@ -13,6 +13,8 @@ are their own data drawer).
 
 from __future__ import annotations
 
+import datetime as dt
+import gzip
 import io
 import re
 import zipfile
@@ -266,3 +268,81 @@ def test_evm_page_discloses_the_activities_whose_recorded_work_disagrees_with_th
         },
     )
     assert "data-sf-progress-disagreement" not in other.get("/evm").text
+
+
+# ── ADR-0587 (S2): TCPI cannot pass on a budget that is already overspent ─────────────────
+
+
+@pytest.mark.parametrize(
+    ("golden", "value", "verdict", "says_so"),
+    [
+        # earned 114,575 of 133,400 and spent 148,972.60: 15,572.60 over, with work to do
+        ("ssi_hardfile_24h_uid155/Hard_File_updated4_24h", "-1.21", "FAIL", True),
+        # spent 66,244.61 of the same budget: over its plan, not out of money
+        ("fuse_hardfile/Hard_File_updated3", "1.19", "FAIL", False),
+        # nothing spent, nothing earned
+        ("fuse_hardfile/Hard_File", "1.0", "PASS", False),
+    ],
+)
+def test_an_overspent_budget_fails_tcpi_and_says_why(
+    golden: str, value: str, verdict: str, says_so: bool
+) -> None:
+    raw = gzip.decompress((GOLDEN.parent / f"{golden}.mspdi.xml.gz").read_bytes())
+    c = TestClient(create_app(SessionState()))
+    c.post("/upload", files={"files": ("f.xml", raw, "application/xml")}, follow_redirects=False)
+    page = c.get("/evm").text
+    row = next(r for r in page.split("<tr")[1:] if ">TCPI<" in r)
+    cells = re.sub(r"<[^>]+>", " ", row.split("</tr>")[0])
+    assert value in cells and verdict in cells, cells
+    assert ("PASS" in cells) is (verdict == "PASS"), cells
+    assert ("data-sf-budget-spent" in page) is says_so
+    assert ("already more than the whole budget" in page) is says_so
+
+
+@pytest.mark.parametrize(
+    ("actual", "earned_percent", "says"),
+    [
+        (150.0, 50.0, "already more than the whole budget"),
+        (100.0, 50.0, "equals the whole budget"),
+        (90.0, 50.0, None),  # 50 to do with 10: FAIL at 5.0, and money is left
+        (40.0, 50.0, None),
+        (199.0, 100.0, "already more than the whole budget"),  # finished: 0.0, which looks fine
+    ],
+)
+def test_the_page_says_in_words_that_the_budget_is_gone(
+    actual: float, earned_percent: float, says: str | None
+) -> None:
+    from schedule_forensics.engine.metrics.evm import compute_evm_indices
+    from schedule_forensics.model.schedule import Schedule
+    from schedule_forensics.model.task import Task
+    from schedule_forensics.web.evm import _budget_spent_note
+
+    job = Task(
+        unique_id=1,
+        name="job",
+        duration_minutes=480,
+        percent_complete=earned_percent,
+        budgeted_cost=100.0,
+        actual_cost=actual,
+    )
+    indices = compute_evm_indices(
+        Schedule(name="s", project_start=dt.datetime(2025, 1, 6, 8, 0), tasks=(job,))
+    )
+    note = _budget_spent_note(indices, cost_loaded=True)
+    assert (says in note) if says else note == ""
+    assert _budget_spent_note(indices, cost_loaded=False) == ""
+
+
+def test_a_tcpi_that_fails_under_its_own_bar_is_explained() -> None:
+    """The bookings can earn more than the budget: 30 over a budget of 100 that is overspent by 50
+    reads 0.6 FAIL against "at most 1.0", and nothing said why."""
+    from schedule_forensics.engine.metrics._common import CheckStatus, Direction, MetricResult
+    from schedule_forensics.web.evm import _budget_spent_note
+
+    def tcpi(value: float, status: CheckStatus) -> str:
+        result = MetricResult("tcpi", "TCPI", 0, 1, value, "ratio", status, 1.0, Direction.LE)
+        return _budget_spent_note({"tcpi": result}, cost_loaded=True)
+
+    assert "already more than the whole budget" in tcpi(0.6, CheckStatus.FAIL)
+    assert tcpi(1.0, CheckStatus.FAIL) == ""  # 1.004 to go, printed as 1.0: money is left
+    assert tcpi(0.6, CheckStatus.PASS) == ""

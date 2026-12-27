@@ -1,0 +1,9 @@
+P="src/schedule_forensics/"; T=["tests/lodestar/test_lodestar_timescale.py"]
+LA,SP=P+"web/lodestar_actions.py",P+"reports/session_payload.py"
+M=[
+("held-is-the-timelines",LA,"now = (st.onepager_compare_timescale if compare else st.onepager_timescale) or USUAL","now = st.onepager_timescale or USUAL",T),
+("run-toast-years-alone",LA,'{"years", "halves", "quarters"} & set(units)','{"years"} & set(units)',T),
+("restore-skips-push-pair-in-9",SP,"        _check_push_pair(rec)\n    risks","        if rec['format'] != 9:\n            _check_push_pair(rec)\n    risks",T),
+("base-may-be-9",SP,"BASE_FORMATS = (1, 2, 4, 5)","BASE_FORMATS = (1, 2, 4, 5, 9)",T),
+("words-not-stripped",LA,"else word.strip()\n        row","else word\n        row",T),
+]

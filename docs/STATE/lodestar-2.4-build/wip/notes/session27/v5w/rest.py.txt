@@ -1,0 +1,30 @@
+from judge import *
+import dataclasses,hashlib,pickle
+import test_lodestar_lane_colours as lc, percent_kit as pk, look_kit as lk
+import test_lodestar_record_pieces as rp
+from schedule_forensics.web import onepager_actions as oa
+from schedule_forensics.reports.xlsx import render_xlsx
+def exp(st,page):
+    f=(oa.onepager_pptx,oa.onepager_pdf,oa.onepager_workbook) if page=="timeline" else (oa.compare_pptx,oa.compare_pdf,oa.compare_workbook)
+    p=f[0](st,lc.TODAY,"CUI","LODESTAR",lc.TODAY).content; q=f[1](st,lc.TODAY,"CUI","LODESTAR",lc.TODAY).content; w=render_xlsx(f[2](st,lc.TODAY,lc.TODAY,"LODESTAR"))
+    return {"pptx":p,"pdf":q,"xlsx":w}
+base="base" in T
+sts={**{n:(pk.made(n),pk.DECKS[n].page) for n in pk.DECKS if n in("his 18 tasks","the long list","several schedules and a bar by hand","his pair","a pair with its reasons","his pair, two months")},**{n:(lk.MAKERS[n][0](),n.rsplit(" ",1)[1]) for n in lk.MAKERS}}
+if base: pickle.dump({n:exp(*s) for n,s in sts.items()},open("out/old.pk","wb")); print("saved")
+else:
+    old=pickle.load(open("out/old.pk","rb"))
+    from schedule_forensics.web import lodestar_actions as la
+    sig=lambda st,page:[hashlib.md5(repr(dataclasses.asdict(q)).encode()).hexdigest() for q in kit.deck_of(st,page).pages]
+    for n,(st,page) in sts.items():
+        want=sig(st,page); new=exp(st,page)
+        for who,e in (("new",new),("old",old[n])):
+            for k,d in e.items():
+                s=LodestarState(); g=la.perform(s,s.history,"upload",{"page":page,"kind":"restore"},max_bytes=20<<20,upload=(f"e.{k}",d))
+                got=sig(s,page); print("ok " if got==want else "DIFF",n,who,k,"" if got==want else (g.toast[:100],len(got),len(want)))
+        if page=="timeline":
+            r=[]
+            for e in (new,old[n]):
+                s=LodestarState(); g=la.perform(s,s.history,"upload",{"page":page,"kind":"restore"},max_bytes=20<<20,upload=("e.pptx",lc._without_record(e["pptx"])))
+                r.append((repr(s.onepager),repr(s.onepager_manual)))
+            print("   no record: new==old",r[0]==r[1], (s.onepager.items[0].name if s.onepager else None))
+        x,y=(re.sub(rb"x",b"x",zipfile.ZipFile(io.BytesIO(e["xlsx"])).read(m)) for e,m in ((new,"xl/worksheets/sheet1.xml"),(old[n],"xl/worksheets/sheet1.xml"))); print("   xlsx sheet1 equal",x==y)

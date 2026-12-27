@@ -22,7 +22,7 @@ ones with the smallest correct change, re-verify, and report. Be rigorous and co
 Always run all of these from the repo root and capture the output of each:
 
 ```bash
-ruff check src/ tests/
+ruff check .                # the WHOLE tree, exactly what CI lints
 ruff format --check .
 python -m mypy src/
 bandit -q -r src ; echo "bandit exit: $?"

@@ -1,0 +1,15 @@
+#!/bin/bash
+# try.sh BATFILE : the batch file under wine's cmd, against every kind of Python a computer may have
+S=/tmp/claude-0/s/043786701126/scratchpad/bat; rm -rf "$S/t"; mkdir -p "$S/t/a b" $S/t/python $S/t/py $S/t/shim $S/t/none; cp "$1" "$S/t/a b/LODESTAR.bat"; echo x > "$S/t/a b/LODESTAR.pyz"; cp $S/fake.exe $S/t/python/python.exe; cp $S/fake.exe $S/t/py/py.exe
+printf '@echo off\r\n"%%~dp0..\\python\\python.exe" %%*\r\n' > $S/t/shim/python.bat
+W='Z:\tmp\claude-0\s\043786701126\scratchpad\bat\t'
+mkdir -p $S/t/w; cp $S/where.exe $S/t/w/
+go(){ : > $S/calls.txt; echo "--- $1"; env -i HOME=$S/.. PATH=/usr/bin:/bin WINEPREFIX=$S/../wine/pfx3 WINEDEBUG=-all WINEPATH="$W\\w;$2" LS_PY=$3 LS_PYTHON=$4 timeout 40 /usr/lib/wine/wine64 cmd /d /c "$W\\a b\\LODESTAR.bat" --version </dev/null 2>&1 | tr -d '\r' | sed 's/^/    /'; sed 's/^/    call: /' $S/calls.txt; }
+go "nothing at all" "$W\\none"
+go "the Store's stand-in alone" "$W\\python" - store
+go "a stand-in that ends with 0" "$W\\python" - store0
+go "py without a Python 3, and the stand-in" "$W\\py;$W\\python" nopy store
+go "py without a Python 3, a good python" "$W\\py;$W\\python" nopy works
+go "a good py, and the stand-in" "$W\\python;$W\\py" works store
+go "a good python alone" "$W\\python" - works
+go "a python that is a .bat (pyenv)" "$W\\shim" - works

@@ -1,0 +1,26 @@
+import sys; sys.path[:0]=['tests/lodestar','tests']
+import timescale_kit as kit, socketserver, threading, copy
+from schedule_forensics.lodestar.server import LodestarServer
+from playwright.sync_api import sync_playwright
+O='/tmp/claude-0/s/136670852619/scratchpad/b3/shots/'
+def serve(st):
+    srv=LodestarServer(0,st,kit.TODAY); threading.Thread(target=srv.serve_forever,daemon=True).start(); return srv
+long=kit._window(kit._long_one,"timeline","2022-01-01","2025-12-31"); kit.hand.act(long,"timescale",row1="years:long",row2="months:long",row3="days:long",years="fiscal")
+usual=kit.operators_pair()
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    def open_(srv,view,w,h,js=True):
+        c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=1.5,reduced_motion='reduce',java_script_enabled=js)
+        c.add_init_script(f"try{{localStorage.setItem('lodestar-view','{view}');sessionStorage.setItem('lodestar-tour-seen','1')}}catch(e){{}}")
+        pg=c.new_page(); return c,pg
+    a,u=serve(long),serve(usual)
+    for srv,n in ((a,'long'),(u,'usual')):
+        for view in ('dark','bright','contrast','console'):
+            for w,h in ((1440,900),(360,740)):
+                if n=='usual' and view!='bright': continue
+                c,pg=open_(srv,view,w,h); pg.goto(f'http://127.0.0.1:{srv.server_port}/onepager'+("-compare" if n=="usual" else "")); pg.wait_for_function('()=>window.LSStudio&&LSStudio.state().layout')
+                pg.click('#lsMenuFormat > summary'); pg.click('#lsMenuFormat a[data-ls-pane=lsPaneTimescale]'); pg.wait_for_timeout(300)
+                if n=='long': pg.evaluate("()=>{const e=document.getElementById('lsRow2');e.focus();e.value='years:short';e.dispatchEvent(new Event('change',{bubbles:true}))}"); pg.wait_for_selector('#lsTimescaleRefused'); pg.wait_for_timeout(300)
+                print(n,view,w,pg.evaluate("()=>{const e=document.getElementById('lsPaneTimescale');const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight,document.activeElement.id,[...e.querySelectorAll('select')].map(s=>[s.value,s.scrollWidth-s.clientWidth])]}"))
+                pg.screenshot(path=O+f'{n}-{view}-{w}.png',clip={'x':0,'y':0,'width':min(w,900),'height':min(h,760)}); c.close()
+    b.close()

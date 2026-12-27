@@ -316,6 +316,13 @@
     button("＋", "Zoom in", function () { setZoom(scale * ZOOM_STEP); });
     button("Reset", "Reset zoom", function () { setZoom(1); });
 
+    // R-119 (Law 1): a chart in full screen is in the browser's top layer, above the printed
+    // marking bars. base.css does not print it at all; leaving full screen here first gives the
+    // chart back to the page wherever the browser lays the print out after the exit lands
+    // (Chromium's print dialog does, measured; its headless PDF does not: base.css still holds).
+    window.addEventListener("beforeprint", function () {
+      if (fsElement() === wrap) exitFs();
+    });
     document.addEventListener("fullscreenchange", function () {
       fsBtn.textContent = fsElement() === wrap ? "✕" : "⤢";
       reflowSoon();

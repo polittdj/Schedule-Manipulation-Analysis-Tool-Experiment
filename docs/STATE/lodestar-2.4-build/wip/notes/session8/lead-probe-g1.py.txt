@@ -1,0 +1,189 @@
+"""The lead's black-box probe of wave 2 group 1: the BUILT ARCHIVE as its own process, real .mpp, raw HTTP.
+
+Run: python probe_g1.py <python> <LODESTAR.pyz> <prior.mpp> <current.mpp> <port>
+"""
+from __future__ import annotations
+
+import html, json, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
+
+PY, PYZ, PRIOR, CURRENT, PORT = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+BASE = f"http://127.0.0.1:{PORT}"
+BOUNDARY = "----leadprobeg1"
+bad: list[str] = []
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def call(method, path, body=None, ctype="", headers=None, timeout=300):
+    req = urllib.request.Request(BASE + path, data=body, method=method)
+    if ctype:
+        req.add_header("Content-Type", ctype)
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    try:
+        with OPENER.open(req, timeout=timeout) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+def form(path, **fields):
+    return call("POST", path, urllib.parse.urlencode(fields).encode(), "application/x-www-form-urlencoded")
+
+
+def api(verb, raw=None, **fields):
+    body = raw if raw is not None else json.dumps(fields).encode()
+    s, h, b = call("POST", f"/api/{verb}", body, "application/json")
+    try:
+        return s, json.loads(b.decode() or "{}")
+    except ValueError:
+        return s, {"raw": b.decode("utf-8", "replace")[:200]}
+
+
+def upload(path, file, **fields):
+    parts = [f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items()]
+    parts.append(f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="{Path(file).name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode() + Path(file).read_bytes() + b"\r\n")
+    parts.append(f"--{BOUNDARY}--\r\n".encode())
+    return call("POST", path, b"".join(parts), f"multipart/form-data; boundary={BOUNDARY}")
+
+
+def page(path):
+    return call("GET", path)[2].decode("utf-8")
+
+
+def text(markup):
+    return html.unescape(re.sub(r"<[^>]+>", " ", markup))
+
+
+def card(t, cid):
+    start = t.find(f"id={cid}")
+    return "" if start < 0 else t[start : t.find("</section>", start)]
+
+
+def options(block, name):
+    m = re.search(rf"<select[^>]*\bname=\"?{name}\"?[^>]*>(.*?)</select>", block, re.S)
+    if not m:
+        return []
+    return [(html.unescape(v), html.unescape(re.sub(r"<[^>]+>", "", lab)).strip()) for v, lab in re.findall(r'<option[^>]*\bvalue="([^"]*)"[^>]*>(.*?)</option>', m.group(1), re.S) if v]
+
+
+def counts(block):
+    m = re.search(r"class=ls-sched-counts>(.*?)</span>", block, re.S)
+    return html.unescape(m.group(1)) if m else "(no counts line)"
+
+
+def expect(what, ok, detail=""):
+    print(("ok   " if ok else "BAD  ") + what + (f" | {detail}" if detail else ""))
+    if not ok:
+        bad.append(what)
+
+
+FOREIGN = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "image"}
+NAV = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+
+proc = subprocess.Popen([PY, PYZ, "--no-browser", "--no-shortcut", "--port", str(PORT)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+try:
+    for _ in range(100):
+        try:
+            if call("GET", "/onepager", timeout=2)[0] == 200:
+                break
+        except Exception:
+            time.sleep(0.2)
+    print("python:", subprocess.run([PY, "--version"], capture_output=True, text=True).stdout.strip(), "| archive:", Path(PYZ).stat().st_size, "bytes")
+
+    # P1: every page opts out of the browser's translation
+    for path in ("/launch", "/onepager", "/onepager-compare"):
+        t = page(path)
+        expect(f"{path} opts out of translation", 'translate="no"' in t[:200] and 'name="google" content="notranslate"' in t[:600])
+
+    # the Timeline: a real .mpp, fields by form (the first flag x lane that selects tasks)
+    s, h, _b = upload("/onepager/upload", CURRENT)
+    expect("timeline upload of a .mpp", s == 303, f"{s}")
+    c = card(page("/onepager"), "lsFields")
+    lanes, flags = options(c, "lane"), options(c, "include")
+    picked = None
+    for fkey, flab in flags:
+        for lane in lanes[:4]:
+            form("/onepager/mapping", slot="list", lane=lane[0], include=fkey)
+            cc = counts(card(page("/onepager"), "lsFields"))
+            got = re.search(r"([\d,]+) selected", cc)
+            if got and int(got.group(1).replace(",", "")) > 0:
+                picked = (lane, (fkey, flab), cc)
+                break
+        if picked:
+            break
+    expect("fields chosen draw tasks", picked is not None, "" if not picked else picked[2])
+    lane_label, flag_label = picked[0][1], picked[1][1]
+    add = options(card(page("/onepager"), "lsFields"), "add")
+    form("/onepager/mapping", slot="list", add=add[0][0])
+    extra_label = add[0][1]
+    before = counts(card(page("/onepager"), "lsFields"))
+    print("     labels on the page (never to leave it):", repr(lane_label), repr(flag_label), repr(extra_label))
+
+    # A1: the NEXT month's file dropped on the same slot keeps the fields — and says so by counts only
+    s, got = 0, {}
+    s, h, _b = upload("/onepager/upload", PRIOR)
+    t = page("/onepager")
+    said = re.search(r"Read [^<]*?\. It keeps[^<]*", html.unescape(t))
+    after = counts(card(t, "lsFields"))
+    expect("a replacing schedule keeps its fields (A1)", said is not None and "selected" in after, f"{said.group(0)[:230] if said else 'NO SENTENCE'} || {after}")
+    st_s, st = api("state") if False else call("GET", "/api/state?page=timeline")[0], json.loads(call("GET", "/api/state?page=timeline")[2])
+    blob = json.dumps(st)
+    labels = [x for x in (lane_label, flag_label, extra_label) if len(x) > 3]
+    log = [str(x) for x in st.get("log", st.get("history", []))] if isinstance(st, dict) else []
+    sentence = said.group(0) if said else ""
+    expect("the load sentence names no field label (Law 1)", not any(x in sentence for x in labels), sentence[-160:])
+    print("     /api/state keys:", sorted(st)[:30] if isinstance(st, dict) else type(st))
+
+    # A10: a single-part mapping change is logged by KIND, never by a label
+    s, got = api("mapping", page="timeline", slot="list", remove=add[0][0])
+    expect("an extra removed is logged by kind (A10)", got.get("label") == "A field removed", f"{s} label={got.get('label')!r} toast={str(got.get('toast'))[:120]}")
+    expect("no label in the answer's label/toast", not any(x in json.dumps([got.get('label'), got.get('toast')]) for x in labels))
+
+    # D: a GET another origin made the browser send
+    for path in ("/api/state?page=timeline", "/export/xlsx/onepager", "/export/pptx/onepager", "/static/lodestar_studio.css", "/onepager"):
+        s, h, b = call("GET", path, headers=FOREIGN)
+        expect(f"cross-site image GET {path} refused", s == 403 and "no-store" in h.get("Cache-Control", ""), f"{s} {len(b)}B")
+    for path in ("/api/state?page=timeline", "/export/xlsx/onepager", "/static/lodestar_studio.css"):
+        s, h, b = call("GET", path, headers=NAV)
+        expect(f"cross-site NAVIGATION to {path} refused", s == 403, f"{s}")
+    s, h, b = call("GET", "/onepager", headers={**NAV, "Sec-Fetch-Site": "same-site"})
+    expect("a link from another local page opens the page", s == 200, f"{s}")
+    s, h, b = call("GET", "/export/xlsx/onepager", headers={"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"})
+    expect("the page's own export link still downloads", s == 200 and b[:2] == b"PK", f"{s} {len(b)}B")
+
+    # D: a repeated JSON key
+    title0 = json.loads(call("GET", "/api/state?page=timeline")[2]).get("title")
+    s, got = api("title", raw=b'{"page":"timeline","title":"one","title":"two"}')
+    title1 = json.loads(call("GET", "/api/state?page=timeline")[2]).get("title")
+    expect("a repeated JSON field is refused, nothing changed", s == 400 and title0 == title1, f"{s} {got} title {title0!r}->{title1!r}")
+
+    # Compare: the pair, a target of 18 digits (A3), the clear's words (V3)
+    for slot, f in (("prior", PRIOR), ("current", CURRENT)):
+        upload("/onepager-compare/upload", f, slot=slot)
+    t = html.unescape(page("/onepager-compare"))
+    m = re.search(r"Read [^<]*?CURRENT schedule[^<]*", t)
+    expect("CURRENT on Compare starts from fields and says whose", m is not None and ("starts from" in m.group(0) or "Nothing is drawn yet" in m.group(0) or "choose" in m.group(0).lower()), (m.group(0)[:260] if m else "NO SENTENCE"))
+    s, got = api("target", page="compare", target="9" * 18)
+    expect("an 18-digit target is read as a Unique ID (A3)", s == 200 and "Unique ID " + "9" * 18 in json.dumps(got), f"{s} {json.dumps(got)[:300]}")
+    s, got = api("target", page="compare", target="9" * 19)
+    expect("a 19-digit target is refused by name", "Unique ID" in json.dumps(got) and got.get("label") is None, f"{s} {json.dumps(got)[:200]}")
+    s, got = api("clear", page="compare")
+    expect("two schedules cleared are not 'lists' (V3)", got.get("label") == "Both schedules cleared", f"{got.get('label')!r}")
+    s, got = api("clear", page="timeline")
+    expect("a schedule cleared is not 'a list' (V3)", got.get("label") == "Schedule cleared", f"{got.get('label')!r}")
+finally:
+    proc.terminate()
+    try:
+        out = proc.communicate(timeout=20)[0]
+    except Exception:
+        proc.kill(); out = ""
+    print("     server console lines:", len(out.splitlines()))
+print("RESULT:", "ALL OK" if not bad else f"{len(bad)} BAD: {bad}")

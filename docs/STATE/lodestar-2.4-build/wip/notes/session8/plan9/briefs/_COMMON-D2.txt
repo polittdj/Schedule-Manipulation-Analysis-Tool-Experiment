@@ -1,0 +1,65 @@
+## Common to every brief of stage D2 (part of THIS brief: read it whole)
+B = `/tmp/claude-0/s/422178489013/scratchpad/build`. Read FIRST `$B/COMMON-S8.md`, then `docs/STATE/lodestar-2.4-build/STAGE-RULES.md`,
+then the CONTRACT parts your brief names (`docs/STATE/lodestar-2.4-build/CONTRACT.md`: always "### D6", G8, G34, G38, G43, G49), then
+`$B/plan9/D2-PLAN.md` (REVISED after two attacks; each change marked `[D2T-nn]`/`[D2B-nn]`, the rulings and their evidence in
+`$B/plan9/REVISION-D2.md`) — section (b) is THE DESIGN you build to; its facts are TESTIMONY (the tree is the truth).
+- CHECKOUT: `$B/wt/<your id>`, a worktree the LEAD makes at the head the lead names (your group's predecessors carried in). Absent or
+  not at that head: STOP and say so. Edit ONLY there, ONLY the files you OWN. A file you must touch and do not own (a pin included):
+  STOP and say so in your return. Never `git add/commit/push/stash/checkout/reset`.
+- IMPORT TRAP: every python / pytest / mypy is `cd $B/wt/<id> || exit 1; PYTHONPATH=$B/wt/<id>/src python …` (tests that import
+  `reports.…` or a sibling test module also need `$B/wt/<id>/tests` on the path, as the suite's conftest gives it); prove the import once.
+- NOTES `$B/notes/<id>.md`, AS YOU GO (done / each red-green pair with command and summary line / in progress / exact next step /
+  UNVERIFIED). Scratch `$B/scratch/<id>/`. If your notes exist a predecessor was stopped: read them, verify by running, continue.
+- QC-3 FIRST, before any edit: find every anchor of your brief BY NAME in your worktree; write down the assumptions your part rests on;
+  attack each with an executed check on the unchanged worktree; record what fell. A premise that falls changes your build: say so.
+- THE NAMES THE PLAN FIXES (use exactly these; other sub-stages build on them): layout fields `progress`, `progress_x`, `slack`
+  (`reports.onepager.ADDED_2_5_ITEMS`, `ADDED_2_5`); `CompareRow.current_percent`; functions `onepager.progress_x`,
+  `onepager.extras_text`, `onepager_compare.slack_run`, `onepager_compare.slack_legend`, `schedule_slack.format_value_days`;
+  constant `onepager.PROGRESS_LEGEND = "Shaded: % complete"`; legend kinds `progress`, `slack`; CSS classes `lss-done-span`,
+  `lss-done-mark`, `lss-slack` (LODESTAR), `op-done-span`, `op-done-mark` (Polaris² Timeline), `opc-done-span`, `opc-done-mark`,
+  `opc-slack` (Polaris² Compare); tone tokens `--viz-N-done` (LODESTAR, N 1..6), `--lane-K-done` (Polaris², K 1..10); export table
+  `reports.pptx.LANE_TONE` (10 hex, the order of `LANE_PALETTE`); oracle glyphs `done-span`, `done-mark` (NO oracle role for the
+  slack run: it is part of its label's text — REVISED [D2B-03]); deck/PDF shape names `Done: <item name>`, `Done mark: <item name>`,
+  `Legend: % complete`, `Legend: driving slack`.
+- THE DONE MARK (REVISED [D2T-02]; plan b.3): for every item with `progress_x < x1` (strictly), the bar's own shape clipped to
+  `max(x0, progress_x − 1) ≤ x ≤ progress_x`, filled in the bar's EXISTING inside ink (no new token), painted right after the span.
+  None at 100 % and none where a window cut the bar's right end. Its contrast to the hue and to the tone: ≥ 4.78:1 measured.
+- ONE COMPUTATION OF `progress_x` (REVISED [D2T-01]): the layout decides the legend entry `progress` from the same `progress_x`
+  values it writes on the items; `progress` on an item is the CLAMPED percent `min(100, percent)` [D2T-03].
+- THE TONE RULE (plan b.7; NUMBERS — the lead's model checks this): tone = the hue mixed 35 % per channel in sRGB toward `pole` =
+  white `#FFFFFF` when the bar's inside ink is darker (lower WCAG relative luminance) than the hue, else black `#000000`, each channel
+  rounded half-up IN INTEGERS: `tone_c = (13 * hue_c + 7 * pole_c + 10) // 20` (REVISED [D2B-04]: Python's `round` differs on four
+  `.5` ties — `lodestar:dark` hue 1 blue 223, `lodestar:bright` and `lodestar:print` hue 3 blue 249, `polaris:apollo` hue 7 green
+  171 are the half-up values). The inside ink stays the bar's existing inside ink.
+- LAW 1 (marked "LAW 1 — the lead's model checks this"): the slide carries an extra field's LABEL and VALUE only for a field the analyst
+  SELECTED (`extra_fields`); the target's NAME only while CURRENT's `SlackInfo.target_name` is non-empty (G49), else "Unique ID N";
+  nothing of a left-out or unflagged task (no item exists for it); nothing of slack in any alt text (G38/G27). Each sink is fed the
+  five marks `Area & "Team" <b>'s` and the sentinel `S1<b>&"'`: no element and no attribute is made by the data.
+- LAW 2: a missing value draws NOTHING on the slide (no run, no span, no mark) — never 0.
+- NO `assert` IN `src/` (REVISED [D2B-08]: bandit B101 fails the gate — `bandit -q -r` exits 1 on the planner's prototype).
+- A CLIPPED SVG ELEMENT'S BOX IS ITS UNCLIPPED BOX in Chromium (`getBBox` and `getBoundingClientRect` both; REVISED [D2B-01]): never
+  judge a clip by a box — judge its `clipPath` rect's attributes and the pixels.
+- AN EXCEL LIST'S WORLD DOES NOT MOVE: `tests/reports/test_record_2_2.py` is the tripwire (red = STOP). A schedule at 0 % with no
+  extras and no target is drawn as `254ea1f9` drew it (D2a pins it).
+- RED BEFORE GREEN: every test you add or re-pin is SEEN failing in the state where its claim is false (command + summary line in your
+  notes). At most 3 mutants of your own, each in a scratch COPY, each red BY NAME. Never skip, delete or loosen a test. A pin moves by
+  name, for a stated reason.
+- THE GATE (your brief adds its files): ONE pytest process at a time, `python -u -m pytest <files> -q -p no:cacheprovider`, the summary
+  line read; `python -m ruff check .`; `python -m ruff format --check .`; `python -m mypy src/`; `bandit -q -r src` (only a non-zero exit
+  fails); `node --check <file>` for each `.js` you touched, one per call. ARCHIVE: do NOT rebuild `lodestar/LODESTAR.pyz` (D2e or the
+  lead does, once); `tests/lodestar/test_lodestar_pyz.py`'s lockstep tests are EXPECTED red in your worktree when you touched an
+  archive member — name them, do not chase them; say "REBUILD NEEDED". For a changed archive module, run a std-lib probe of what you
+  changed under `/root/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/bin/python3.10` with `PYTHONPATH=<wt>/src` (3.10 syntax and
+  std-lib only). Environment-only reds (red on the pristine tree too): the two `pdfdetach` tests of `tests/reports/test_pdf_export.py`;
+  `tests/web/test_onepager_caption_browser.py::…[3]` / `[40]`.
+- THE MUST-HOLD LIST IN YOUR BRIEF IS THE PLANNER'S GUESS (S8-lead LESSON, paid three times): the lead's whole regression set decides.
+  Before you return, grep the tests for every name you changed (a field, a function, a class, a constant) and run each file that
+  names it.
+- RENDERS: a browser through `tests/web/browser_chrome.chrome_kwargs()`, ONE at a time; LODESTAR's four views (Dark, Bright, High
+  contrast, Console) and print (`page.emulate_media(media="print")`); save under `$B/scratch/<id>/shots/`; LOOK (Read tool) only at your
+  brief's budget and write what you saw. No port 8797-8813, not 47931.
+- FIXTURES: hand-built MS Project XML through the builders of `tests/reports/test_onepager_schedule_tables.py` (`_task`, `_mspdi`,
+  `_doc`, `_pair`, `_chain`, `APART`, `STAGE`, `PHASE`) — import by bare name, read-only. NEVER a new file under `tests/fixtures/`.
+- RETURN (under 300 words): status; what was built (names); each red / green pair (command + summary line); pins moved (file::test,
+  old → new, why); the tripwire's line; mutants; renders looked at; files changed; "REBUILD NEEDED" or not; the gate's lines; what fell
+  in your QC-3; UNVERIFIED; findings for the lead.

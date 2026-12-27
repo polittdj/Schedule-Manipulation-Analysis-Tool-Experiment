@@ -1,0 +1,74 @@
+"""DRAFT of Z's item 7b for the LEAD (not in the test file: the bound is the lead's to state).
+To land it: paste the function into tests/lodestar/test_lodestar_schedule_page.py and replace
+the two os.environ reads by the lead's constants WEIGHT_BYTES / WEIGHT_SWAP_S (and import
+gzip, time, Path)."""
+
+from __future__ import annotations
+
+import gzip
+import os
+import time
+from pathlib import Path
+
+from lodestar_probe import request
+from schedule_page import Server
+
+from schedule_forensics.web.lodestar_schedule import counts
+
+WEIGHT_BYTES = int(os.environ["LS_WEIGHT_BYTES"])  # the lead's bound on the page's bytes
+WEIGHT_SWAP_S = float(os.environ["LS_WEIGHT_SWAP_S"])  # the lead's bound on one swap's time
+_GOLDEN = Path("tests/fixtures/golden")
+# TYPED (G35: the page lists 100 left-out tasks a card at most), never read off the product
+LEFT_OUT_CAP = 100
+
+
+def test_an_answer_for_the_largest_pair_stays_within_its_bound() -> None:
+    """The SSI pair (2,126 tasks), mapped (Text10 / Flag18, extras Text2 and % Complete), target
+    152 (the picker drawn), then included by Active so the left-out list runs past its cap: the
+    Compare page's bytes and one swap's time stay within the bound; the cap holds on the page."""
+    prior, current = (
+        gzip.decompress((_GOLDEN / p).read_bytes())
+        for p in (
+            "ssi_uid152/Large_Test_File.mspdi.xml.gz",
+            "ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz",
+        )
+    )
+    s = Server.start()
+    try:
+        s.drop("Large_Test_File.xml", prior, "prior")
+        s.drop("Large_Test_File_Leveled.xml", current, "current")
+        assert s.state.onepager_prior is not None
+        key = {f.label: f.key for f in s.state.onepager_prior.schedule.fields}
+        lane, flag, text2 = (
+            next(k for label, k in key.items() if f"({code})" in label)
+            for code in ("Text10", "Flag18", "Text2")
+        )
+        for slot in ("prior", "current"):
+            s.press("/onepager-compare/mapping", {"slot": slot, "lane": lane, "include": flag})
+            s.press("/onepager-compare/mapping", {"slot": slot, "add": text2})
+            s.press("/onepager-compare/mapping", {"slot": slot, "add": "std:% Complete"})
+        s.post("/onepager-compare/target", {"target": "152"})
+        picker = [
+            c
+            for f in s.page("compare").forms
+            for c in f.controls
+            if c.name == "target" and c.tag == "select"
+        ]
+        assert picker and len(picker[0].options) > 1, "the picker is drawn"
+        for slot in ("prior", "current"):
+            s.post("/onepager-compare/mapping", {"slot": slot, "include": "std:Active"})
+        docs = (s.state.onepager_prior, s.state.onepager_current)
+        left = [counts(d) for d in docs if d is not None]
+        assert left and all(c.left_out > LEFT_OUT_CAP for c in left), left
+        page = request(s.port, "GET", "/onepager-compare", timeout=120)
+        assert page.status == 200
+        assert page.text.count(" — no swimlane value") <= 2 * LEFT_OUT_CAP, "the cap holds"
+        assert len(page.body) <= WEIGHT_BYTES, f"{len(page.body):,} B > {WEIGHT_BYTES:,} B"
+        start = time.monotonic()
+        s.post("/onepager-compare/swap", {})
+        took = time.monotonic() - start
+        assert took <= WEIGHT_SWAP_S, f"one swap took {took:.3f} s > {WEIGHT_SWAP_S} s"
+        after = request(s.port, "GET", "/onepager-compare", timeout=120)
+        assert len(after.body) <= WEIGHT_BYTES, f"after the swap {len(after.body):,} B"
+    finally:
+        s.close()

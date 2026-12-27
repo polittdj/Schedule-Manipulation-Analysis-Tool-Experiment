@@ -1,0 +1,11 @@
+import json
+a,b=(json.load(open(f"out/dump-{x}.json")) for x in("base","head")); assert a.keys()==b.keys(); tot={k:0 for k in("layout","pptx","pdf","parts","marks")}; bad=0
+for n in a:
+    for k in("layout","pptx","pdf"):
+        x,y=a[n][k],b[n][k]; tot[k]+=len(x)
+        tot["marks"]+=sum(1 for q in x if k!="layout" and q[0].startswith("CUI marking"))
+        if x!=y:
+            df=[(p,q) for p,q in zip(x,y) if p!=q]; bad+=1; print(n,k,len(x),len(y),len(df),str(df[:1])[:500])
+    dp=[p for p in a[n]["parts"] if a[n]["parts"][p]!=b[n]["parts"].get(p)]; 
+    if dp: print(n,"parts",dp)
+print(len(a),"decks",tot,"different",bad)

@@ -1,0 +1,69 @@
+import sys,os,subprocess
+C=os.path.dirname(os.path.abspath(__file__))+'/copy'
+R='src/schedule_forensics/reports/'; PX,PD=R+'pptx.py',R+'pdf.py'; JS='src/schedule_forensics/web/static/lodestar_slide.js'; CSS='src/schedule_forensics/web/static/lodestar_studio.css'
+M=[
+(JS,"< (run[1] - run[0]) / 2 ? ","< 1e9 ? "),
+(PX,'p.progress_x < p.x1:\n        mark','p.progress_x <= p.x1:\n        mark'),
+(PX,'mark = p.progress_x - 1, p.progress_x','mark = p.progress_x - 2, p.progress_x'),
+(PX,'mark = p.progress_x - 1, p.progress_x','mark = p.progress_x - 0.9, p.progress_x'),
+(PX,'max(mark[0], (a + b) / 2), b','mark[0], b'),
+(PX,'max(mark[0], (a + b) / 2), b','(a + b) / 2, b'),
+(PX,'max(mark[0], (a + b) / 2), b','max(mark[0], (2 * a + b) / 3), b'),
+(PX,'max(mark[0], (a + b) / 2), b','max(mark[0], (a + 2 * b) / 3), b'),
+(PX,'for a, b in finished_runs(p):\n        if mark','for a, b in finished_runs(p)[:1]:\n        if mark'),
+(PX,'if mark is not None and b == mark[1]:','if mark is not None:'),
+(PX,'clear[1][2] = clear[1][2] and pair[1] != DONE_PART','pass'),
+(PX,'clear[1][2] = clear[1][2] and pair[1] != DONE_PART','clear[1][2] = False'),
+(PX,'clear[1][2] = clear[1][2] and pair[1] != DONE_PART','clear[1][1] = clear[1][1] and pair[1] != DONE_PART'),
+(PX,'last = finished_mark(p)\n    mark = cut(last','last = p.mark\n    mark = cut(last'),
+(PX,'in ("R", "AL", "AN")','in ("R", "AL")'),
+(PX,'in ("R", "AL", "AN")','in ("AL", "AN")'),
+(PX,'in ("R", "AL", "AN")','in ("R", "AN")'),
+(PX,'if not any(unicodedata','if not all(unicodedata'),
+(PX,'if not any(unicodedata.bidirectional(ch) in ("R", "AL", "AN") for ch in name):','if not name:'),
+(PX,'out += [*mark, bit, *mark]','out += [*mark, bit]'),
+(PX,'out += [*mark, bit, *mark]','out += [bit, *mark]'),
+(PX,'_replace(text=_LTR, size=0.0, ground="")','_replace(text=_LTR, size=0.0)'),
+(PX,'_replace(text=_LTR, size=0.0, ground="")','_replace(text=_LTR, ground="")'),
+(PX,'_LTR = "\\u200e"','_LTR = "\\u200f"'),
+(PX,'    paras = [number_set_apart(line, p.name) for line in paras]\n',''),
+(PX,'    paras = [number_set_apart(line, p.name) for line in paras]\n','    paras = [number_set_apart(paras[0], p.name), *paras[1:]]\n'),
+(PX,'_run(t, pt or size_pt, c, b, glow and not ground, ground)','_run(t, pt or size_pt, c, b, glow, ground)'),
+(PX,'_calibri_places(line, lay.label_pt, x, w, align == "r")','_calibri_places(line, lay.label_pt, x, w, False)'),
+(PD,'places = _letter_places(line, x, w, lay.label_pt, align)','places = _letter_places(line, x, w, lay.label_pt, "l")'),
+(PD,'NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.85','NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 0.5, 0.85'),
+(PD,'NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.85','NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.35'),
+(PD,'NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.85','NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 0.8, 0.85'),
+(PD,'NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.85','NUMBER_PAD, NUMBER_H, NUMBER_UP = 0.1, 1.0, 0.7'),
+(PD,'return None if closes and seen < (run[1] - run[0]) / 2 else _WHITE','return _WHITE'),
+(PD,'return None if closes and seen < (run[1] - run[0]) / 2 else _WHITE','return None'),
+(PD,'closes = mark is not None and mark[1] == run[1]','closes = mark is not None'),
+(PD,'mark[0] - run[0] - 0.25','mark[0] - run[0]'),
+(PD,'edge = _done_edge((p.x0, px), last)','edge = _WHITE'),
+(PD,'DONE_PART, _done_edge(run, last)','DONE_PART, _WHITE'),
+(PD,'    last = finished_mark(p)\n    for n, run','    last = p.mark\n    for n, run'),
+(JS,'[Math.max(m[0], (q[0] + q[1]) / 2), q[1]]','[Math.max(m[0], (q[0] + 2 * q[1]) / 3), q[1]]'),
+(JS,'[Math.max(m[0], (q[0] + q[1]) / 2), q[1]]','[Math.max(m[0], q[0]), q[1]]'),
+(JS,'return m && q[1] === m[1];','return m;'),
+(JS,'p.progress_x < p.x1 ? [p.progress_x - 1','p.progress_x <= p.x1 ? [p.progress_x - 1'),
+(JS,'[p.progress_x - 1, p.progress_x]','[p.progress_x - 2, p.progress_x]'),
+(JS,'mark[0] - run[0] - 0.25 <','mark[0] - run[0] <'),
+(JS,'if (mark.length) copy(id + "-m", mark,','if (p.mark) copy(id + "-m", [p.mark],'),
+(JS,'box, p.x0, px, { fill: "var(--done-part)", class: doneClass(p)','box, p.x0, px, { fill: "var(--done-part)", class: "lss-glyph lss-shape lss-done-span"'),
+(JS,'p.shaded, { fill: "var(--done-part)", class: doneClass(p) }','p.shaded, { fill: "var(--done-part)", class: "lss-glyph lss-shape lss-done-span" }'),
+(CSS,'.lss-item .lss-done-span.is-short{stroke:none}\n',''),
+]
+E='tests/lodestar/test_lodestar_look_exports.py'; B='tests/lodestar/test_lodestar_look_browser.py'
+env={**os.environ,'PYTHONPATH':C+'/src','PYTHONDONTWRITEBYTECODE':'1'}
+k,n=int(sys.argv[1]),int(sys.argv[2]); C0=C; C=C+str(k); env['PYTHONPATH']=C+'/src'
+for i,(f,a,b) in enumerate(M):
+    if i%n!=k: continue
+    p=C+'/'+f; s=open(p,encoding='utf-8').read()
+    if s.count(a)<1: print(i,'NOT FOUND',repr(a),flush=True); continue
+    open(p,'w',encoding='utf-8').write(s.replace(a,b))
+    try:
+        web=f in (JS,CSS)
+        r=subprocess.run([sys.executable,'-m','pytest','-q','-x','-p','no:cacheprovider','-k','not mutation'+(' and (one_look or short)' if web else ''),B if web else E],cwd=C,env=env,capture_output=True,text=True)
+        hit=[l for l in r.stdout.split('\n') if l.startswith(('FAILED','ERROR'))]
+        print(i,'red' if hit else 'ALIVE',f.split('/')[-1],repr(b[:70]),hit[0].split(' - ')[0].split('::')[-1][:110] if hit else '',flush=True)
+    finally: open(p,'w',encoding='utf-8').write(s)

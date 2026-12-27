@@ -211,6 +211,40 @@ action's result renders where the browser lands after it (the links block), not 
 scrolled off above the slide — and lands clear of a sticky page header (daylight's top bar is
 224-458 px tall; a fixed scroll margin left the result under it).
 
+**A swimlane reads as a waterfall (LODESTAR 2.9, ADR-0582; the operator, 2026-12-22 and 23).** Its tasks, milestones and risks stand top to
+bottom by finish, then start (`reports.onepager.waterfall`, the one order of both slides; a REMOVED row by its prior finish), one to a
+row. Only where that needs more than one slide, or type under 7 pt, may two share a row, and only for a gain — fewer slides, or, where the
+type was under 7 pt, as many at a larger type (`paginate`, `Deck.per_row`: one choice for the whole deck): the first items of the rows still run down in order, and so do
+the second. A flagged summary stands directly above the first of its own tasks in its swimlane, never beside or under one.
+
+**A line between every two swimlanes (LODESTAR 2.9, ADR-0582; the operator, 2026-12-23)**, 0.6 pt, in the middle of the 2-pt gap, from the name
+column to the chart's right edge (Compare: to the CHANGE SUMMARY's). Under the last swimlane only when it is White, half a point below
+it, clear of the data-date caption. One rule says where (`reports/onepager.py` `lane_dividers`); its answer travels in the layout
+(`dividers`), so no painter works out a line. The colour is `5B6675` in the PowerPoint, the PDF, Bright and print (`--lane-divider`),
+the muted ink (`--text-muted`) in LODESTAR's dark views and `--muted` on Polaris²'s two pages.
+
+**The rows above the swimlanes (LODESTAR 2.10, ADR-0583; the operator, 2026-12-22 and 24).** Years over months is the usual timeline. The
+analyst may choose one to three rows instead, each slide its own: years, half years, quarters, months, weeks, days
+(`reports/onepager_tiers.py` `UNITS`, the one table of their words), calendar years or fiscal ones from October. They share the usual strip,
+y 48 to 72, so no swimlane moves: three rows of 8 pt in 6-pt type (a lower row may go to 5.5), two in the usual sizes. The longest unit is on
+top, in bold, and carries the shade and the solid lines; the lowest row carries the dotted ones; a hairline tells the rows apart.
+A row is written whole or it is not there: every whole band's name fits its own band with 1 pt of air, else a shorter form is tried,
+else the row is left out and the page says so. A period (a year to a month) is named in the middle of its band; a day's name stands ON its line
+and a week's just right of it, because a bar ends at the start of its finish day. A fiscal year always says FY. The top row's names
+carry their year; a name the data-date marker leaves no room for, or whose half year, quarter or month the slide's edge cuts too
+short, is written without it (`H1`), only beside a name that has its year, and where even that has no room the band is blank and the
+page says so, with which of the two causes it is. Years are never cut: the whole row takes `FY27`. The layout hands
+out finished labels and segments (`tiers`); no painter works out a date or a line. With no choice `tiers` is not in the layout at all.
+**The box, Format ▸ Timescale,** is one plain form: three lists (a unit and its wording in one entry), "Years run", and the way back, always there.
+One "Apply" sends all four lists, as "Apply dates" does in the Date window's box, and Enter in a list presses it: before it nothing is sent, sorted or refused
+(lead's ruling R-A195-32: while each list sent itself, the way from years, quarters and months to months, weeks and days met a refusal half way). The
+answer shows the rows as sorted, two rows as Top and Bottom, and the keyboard stays on Apply; a refusal leaves the lists as they were set. Each list
+carries what the slide holds (`data-ls-held`); while one says something else the box says that these choices are not on the slide yet, a redraw for
+any other reason keeps them, and a sentence about a row its list no longer shows is hidden. What became of a row stands
+under that row's list, tied to it with `aria-describedby`: a limit it names is true for the rows as chosen, and where only a year is
+missing above a row it names the cure ("Show Years above them"); a refusal is on the banner and in the box, since with scripting off the box
+covers the banner.
+
 **The slide fills the page (ADR-0540; operator rulings 2026-09-29), and every requested link is
 drawn (ADR-0543).** The rows always fill the lane area — fewer items, larger bars and text; more
 items, smaller — the row pitch never capped, the text capped at `LABEL_MAX` (14 pt; a label larger
@@ -220,8 +254,15 @@ than the 16-pt title would invert the slide's hierarchy — PROVISIONAL, the ope
 chart's edges. The slide is laid out ONCE: a link never moves an item, and there is no collision to
 resolve — ADR-0540's escalation (more room between the rows, the gutter lane, the reorder within a
 swimlane, the dashed last resort and the slide's footnote) is retired, because a shaft drawn under
-the items cannot hide one. Never a second slide. Three rulings live here: the marking switch feeds the page and every PowerPoint, never the
-Excel exports (their fixed CUI header over-marks, never under); **slide content drawn at the
+the items cannot hide one. ONE slide wherever the list fits at a 5.0-pt label or more; past that
+(LODESTAR 2.5, #738 — both programs) the fewest slides at the largest size that keeps every label at
+5.0 pt or more (`reports.onepager.build_deck` / `paginate`, the `Deck`): every item on exactly one
+slide, nothing left off, each subtitle ending `slide k of n` (`slide_of`), a swimlane that runs on
+to the next slide named again with `CONTINUED` (" (continued)"), and a link whose two ends stand on
+different slides not drawn but named (`ON_SLIDE_REASON`); the page shows one slide at a time
+(LODESTAR's pager ‹ ›) and every export and print carries every slide. Three rulings live here: the marking switch feeds the page, every PowerPoint and PDF, and the
+Excel exports' printed header and footer (the operator's answer of 2026-12-10 reversed ADR-0540's
+ruling (a); a writer handed no marking still prints the CUI header — over-marking, never under); **slide content drawn at the
 slide's own point size — the SS / FF / SF tag, 3.8–13.8 px at 1440 depending on the slide's density
 and the view's scale — is exempt from §1's 8 px floor; page-only chrome (the FROM / TO pick tag,
 8.15–10 px) is not**; ruling (c) — a collision drawn and disclosed —
@@ -230,7 +271,9 @@ sits in the SVG's empty strip under the legend: the lanes reach the legend on ev
 
 **The red line is the DATA DATE, and says so (ADR-0541).** Both One-Pager slides draw their red
 line at the operator's data date when one is set (the **Data date** control, one setting for both
-pages) and at the computer's date otherwise; the caption reads `DATA DATE m/d/yy`, the legend
+pages) and at the computer's date otherwise (in LODESTAR, otherwise at the status date of the
+schedule the page draws, where it has one — Compare: the later of the two schedules' status dates, since LODESTAR 2.6
+(the CURRENT's in 2.5; ADR-0577); DD, R-84 (3)); the caption reads `DATA DATE m/d/yy`, the legend
 `Data date (m/d/yy)`, the page's chip `DATA DATE yyyy-mm-dd` — never "today", which a chosen date
 would make false. The subtitle's "Prepared" stays the day the slide is made and names the data
 date beside it when the two differ (the deck's "generated" line likewise). The caption's baseline
@@ -251,7 +294,9 @@ LODESTAR 2.4) — its start date left of the bar's start and its finish date rig
 beside it, and its label then the name alone (`place_runs`; `start_label` … `finish_w`); a bar
 with no place for a date keeps ONE label, `Name (m/d/yy – m/d/yy)`; a diamond's label is
 `Name (m/d/yy)` — and **no variance run**: how far an item moved is content of
-the **CHANGE SUMMARY** column and the change log, not decoration beside a shape (a risk row keeps
+the **CHANGE SUMMARY** column and the change log, not decoration beside a shape — and so is what PUSHED it: since
+LODESTAR 2.8.1 a switch on Compare (off by default) ends each slipped line of that column with `pushed by UID 22, 23` or the
+reason, Unique IDs only, never a name and never a bare number (a risk row keeps
 its impact; it is a statement about the risk, not a delta). (3) **nothing leaves the slide and no
 text sits on another text or on a foreign shape**: a bar's date run stands beside its own end of
 the bar, else inside the bar at that end; a label goes right of its shape, left of it,
@@ -268,10 +313,11 @@ down and wrap (`title_lines`, `subtitle_lines`); the legend takes the rows it ne
 swimlane colour chips give way before a ROW does: when keeping them would leave a row off the
 slide they leave the legend (the swimlane column already carries every name on its colour), and
 the slide says so (`legend_note` — among its notes, in the deck's notes and on the PDF's page
-after the slide; one flag, `LEGEND_CHIPS_YIELD`); a list past
-capacity leaves its LAST rows off, BY NAME (`left_off` — a warning notice of its own on the page,
-never filed under "Read with an assumption", and the deck's notes / the PDF's page after the
-slide). Widths come from committed per-glyph advance tables
+after the slide; one flag, `LEGEND_CHIPS_YIELD`); the one-slide layout (`build_layout`) still
+names the LAST rows a list past its capacity cannot hold (`left_off` — a warning notice of its own
+on the page, never filed under "Read with an assumption", and the deck's notes / the PDF's page
+after the slide), but since LODESTAR 2.5 the deck draws those rows on the next slides, so no page,
+export or print leaves a row off for want of room; only a date window leaves items off, BY NAME. Widths come from committed per-glyph advance tables
 (`reports/onepager_metrics.py`: IBM Plex Sans 400 / 600, Space Grotesk 600, Helvetica), never a
 flat em factor; each painter's `textLength` squeeze is a BACKSTOP for a substituted face — a slide
 that needs it is a failure, and the browser proof asserts none of the seeded population does.
@@ -292,7 +338,7 @@ no code with the layout (`tests/reports/page_space_oracle.py`) judges the model,
 Chromium, poppler and LibreOffice actually paint, over a seeded population.
 
 **A text inside a bar takes that bar's contrast ink (ADR-0555; the operator's ask of
-2026-12-01).** A name or a date run set INSIDE a bar is drawn in whichever of three inks has the
+2026-12-01).** Over a finished part the rule below holds instead (ADR-0583). A name or a date run set INSIDE a bar is drawn in whichever of three inks has the
 highest WCAG 2 contrast against the bar's fill — the view's dark label ink (the darker of its label
 ink and the ink 2.2 set inside a bar), white, and its darkest ink (`--ink-darkest`: `#000000` where
 the view is light, that same dark ink where it is dark) — and it must reach 4.5:1: a hue and view
@@ -306,6 +352,61 @@ where the layout says the dates are at the bar (`date_runs`): a slide laid out w
 bar's two dates are text boxes of their own, named "Start date: …" and "Finish date: …", painted
 with their item.
 
+**The % complete has ONE look in every swimlane (LODESTAR 2.10, ADR-0583, R-A196-1 to 13; the operator, 2026-12-25: "uniformly shown the
+same way in all swimlanes in the same color").** A schedule's bar is shaded through its Stop date, to whole days (on a split
+bar, below, on the pieces only). The finished part is `--done-part`, one neutral a view, and what stands against it is
+`--done-opposite`: the mark at its end (its last point, never more than half of the finished run it closes; a run so
+short is drawn without the bar's edge, so half of it or more is seen: R-A196-7), every letter over it, and the ground of the number, which is written in `--done-part`. In Bright and print they are the exports' `DONE_PART` and `DONE_OPPOSITE` (`reports/pptx.py`), `#1A1A1A` and
+white; each dark view has a light neutral and a dark ground. The part is at least 2.5:1 from all ten bar colours, the opposite
+3:1 from them and 4.5:1 from the part (`tests/lodestar/test_lodestar_lane_tokens.py`).
+**Every letter takes the ink of the ground it stands on:** a text inside a bar is in the bar's contrast ink beyond the finished
+part and in the opposite over it. The page cuts the text exactly at the part's edge (a clipped copy, `aria-hidden`, with classes
+of its own; over the mark, which is the opposite, it is in the part's colour). A PowerPoint and a PDF give each letter one ink
+(R-A196-10), so there the mark is NOT drawn where a letter would stand on it, by more than 0.05 pt of its ink (`end_mark`; the
+number has its own ground and does not count), nor where a WHITE letter stands less than 0.5 pt from it, on either side, and would
+melt into it (R-A196-13: "Phase II" read as "Phase I"): the part simply meets the bar. A dark letter beyond the mark (Orange, Gold,
+Teal) may touch it, as it is the mark that parts it from the black. That leaves two grounds and no third ink. A letter is
+in the opposite, which is read on both, where the part would take a tenth of it from the bar's own ink, else in that ink
+(`over_finished`). A letter begins with its stem, so 3 % of its box is the limit. A PowerPoint's letter may stand anywhere between
+its tightest place (kerned) and its widest (not kerned), each with the 1.5 % by which LibreOffice was measured to round. A text with
+a letter of unknown width is in the opposite as a whole (white is 3.25:1 at least on every bar), and counts as its whole cell. The
+letters are judged by their pixels, too: `tests/lodestar/test_lodestar_letter_ink.py`, nine tenths of each at 3:1.
+**The number is a tag**, bold, 85 % of the text it stands in (never under 5 pt where that is as large), inside a bar and beside
+one alike: a highlighted run in the PowerPoint, a drawn rounded box in the PDF and on the page. In a program that does not draw
+highlights a number that stands on the finished part cannot be seen (the README says so). It is found by the place the
+layout tied it to (`onepager.number_at`), never by its digits. After a name with a letter written right to left the PowerPoint
+writes it between two left-to-right marks (R-A196-8); the page isolates it. What is painted is judged by
+`tests/reports/percent_look.py`.
+This replaces ruling 22's shade of the bar's own colour (2.5 to 2.9), which was lighter than its bar in three swimlane colours
+and darker in seven.
+
+**The % complete is a number after the name (LODESTAR 2.10, ADR-0583; the operator, 2026-12-24).** Every schedule's bar in progress, a
+task's and a summary's, carries the FILE's own percent as part of its name's text (`Review 58%`): it is measured, wrapped and packed
+with the name, never alone on a line and never cut from it, and it may cost a crowded slide type size or a row; no list tried gained a slide. None at 0 %, at
+100 % (the check says it), on a milestone, an Excel list's or a hand item; on Compare the current bar's alone. It is not where the
+shading ends: that is a date, the Stop, and a summary's bar is never shaded. One place decides it (`reports.onepager.percent_text`);
+painters write the layout's label and nothing more. The legend's key is a bare `%`, a tag like the number, never a sample number: "The file's own % complete".
+**Format ▸ Hide % complete** (each slide its own) takes away the number, the shading, the end mark and both entries together, and keeps the
+check and a stop's dotted line. The entry is there only where the bars drawn have a percent. It hides, it does not remove: the exports keep
+every percent in their hidden record, and the PowerPoint in each bar's alt text, and the README and the USER-GUIDE say so.
+
+**A stop in a task's work is a gap with a dotted line (LODESTAR 2.9, ADR-0582; the operator, 2026-12-23).** A
+schedule's task whose work stopped for a whole working day or more is drawn as its pieces, each a
+rounded box, joined by a dotted line in the muted ink; the task's own start and finish never move, a
+stop with no width on the day grid is one day wide, and a piece under 3 pt is widened toward 3 pt
+(the floor every bar has) into the wider gap beside it, every gap keeping at least 1 pt or half its
+true width. One geometry function (`reports/onepager_splits.py`) makes the lists the layout carries
+(`pieces`, `dots`, `shaded`, `mark`, and on Compare `ghost_pieces`); no painter computes a date.
+`pieces` absent is a solid bar, `pieces` empty (a date window inside a stop) is the dots alone. The
+done part is shaded on the pieces, and the mark (1 pt at most) stands only strictly inside one. A text stands
+whole on a piece, beside the bar or whole in a stop (the dots broken around it, at least one dot each
+side), never across an edge; the task's start date never heads a resumed piece at the day it resumed,
+as drawn (a date window that opens on that day gives the bar one label with both dates; one that
+opens on a later day of the piece cuts it, and keeps the plain bar's dates). A PowerPoint task stays
+ONE shape (`Activity: …`), its dots a separate shape under it (`Work stopped: …`). The legend's
+"Dotted: work stopped" stands only on a slide that shows a stop. On Compare the PRIOR outline is
+drawn in its own pieces, without dots.
+
 **A table that is the record gets its own panel, not a tooltip (ADR-0545).** The Compare page's
 **Change log** — one row per item that is not plainly unchanged — is a §3 table panel (head, a
 one-line description, `⤓ EXCEL`); LODESTAR lists the same rows in its DATA drawer. The slide's
@@ -315,13 +416,16 @@ rows whose Unique ID repeats are headed apart from DUPLICATE NAME rows — they 
 
 **LODESTAR 2.0 has a design system of its own (ADR-0543 — the operator's "Console" design
 handoff, adopted 2026-10-01).** LODESTAR no longer loads Polaris²'s sheets or scripts
-(`sf-themes.css`, `base.css`, `hud.css`, `theme.js`, `gantt.js`, `chartframe.js`, `launch.*`). Its
+(`sf-themes.css`, `base.css`, `hud.css`, `theme.js`, `gantt.js`, `chartframe.js`, `launch.*`) —
+with ONE exception since LODESTAR 2.5 (#738, lane P): Polaris²'s `printguard.js`, served unchanged
+as the first script of the studio's head and of the launch page's, so both programs decide by one
+rule whether a browser can mark every printed sheet (else ONE marked sheet that says so). Its
 tokens are the handoff's A1 "Command Deck" set in `static/lodestar_tokens.css` — verbatim except
 where WCAG 2.1 AA overrode it (Bright's text-bearing tokens darkened to reach 4.5:1 on its darkest
 ground, `--bg-void`; `--text-faint` kept for decoration, never for text that carries meaning) and
 for the inside-a-bar inks LODESTAR 2.4 added (`--ink-darkest`, `--viz-1-contrast` …
 `--viz-6-contrast`; ADR-0555) — four
-views (`dark` default · `bright` · `contrast` · `console`) on `html[data-theme]`, saved by
+views (`bright` default since LODESTAR 2.6 (ADR-0577; `dark` before) · `dark` · `contrast` · `console`) on `html[data-theme]`, saved by
 `static/lodestar_view.js` under its own key (`lodestar-view`; Polaris²'s `sf-theme` values are
 mapped once) — and **§0's law holds there unchanged in spirit: a hex lives once, as a token on
 `:root`, never at a call site** (the marking bars' fixed `#502b85` / `#007a33` stay the one
@@ -348,16 +452,42 @@ the data date, the stage; an em dash when empty) — and, on the right, the list
 shows what the program does. It has **no sound and no canvas** (§8 binds Polaris²'s hum; LODESTAR
 plays none). §7a's four rules hold: both marking bars and the drawer from the same functions, real
 facts or `—`, theme-following (the A1 views), reduced motion STILL not blank. LODESTAR's favicon and
-its Desktop shortcut carry the same ✦ (`desktop_icon.lodestar_ico_bytes`).
+its Desktop shortcut carry the same picture — a nautical compass since LODESTAR 2.5, the ✦ before
+it (`desktop_icon.lodestar_ico_bytes`).
 
-**The LODESTAR frame** — a 56-px header (the mark, the two pages as `nav` links with
+**A swimlane's background (LODESTAR 2.8.1, ADR-0581)** is its own tint (band 16 %, name block 28 %) or the analyst's choice of
+White or Grey, over the whole swimlane — band, name block, CHANGE SUMMARY box — while its bars, 3-pt edge and legend chip keep its
+colour. White `FFFFFF` and Grey `E2E2E2` in Bright, print, the PowerPoint and the PDF; on the page White paints nothing and Grey is an
+ALPHA token (`--lane-ground-grey`), so the month lines still show, and in the dark views it is the most that keeps every bar at 3:1. The background and the bar and milestone colour are two
+things, chosen in two panes, each named for what it colours (the operator, 2026-12-22): never "swimlane colour" for the bars.
+
+**The LODESTAR frame** — a header 56 px high (taller only in a window of 1,000 px or less, where it wraps: the command box
+gives way first, then the tagline, so the marking switch, Undo, Redo and Quit are in view down to 360 px — ADR-0581; the mark, the two pages as `nav` links with
 `aria-current=page` — not ARIA tabs, they navigate — the command palette, Undo / Redo, the view
-menu, the marking switch, the Tour, Quit), a 320-px side panel, a status bar — keeps the
-compliance chrome whole: the CUI bars top and bottom, the handling & export-control drawer from the
+menu, the marking switch, Quit), a menu bar under it, a side panel that holds only the REQUIRED
+fields, a status bar — keeps the compliance chrome whole. **The menu bar (LODESTAR 2.8, item 12)**
+is File · Edit · View · Format · Data · Help, each menu a `<details>` (the drawer's no-script
+pattern) holding real controls — a plain form per action, never a form in a form; the exports
+as download links; an entry that does not apply to the page or its state is left out. With the
+script: one menu open at a time, a click outside or Esc closes it, ↑ ↓ Home End move in it and
+← → to the next, choosing an entry closes it; an open menu draws over an open pane. A control
+that needs input (title, date window, timescale, swimlane background colour, bar and milestone colour, hand items, logic links, Excel columns,
+risks, restore, driving slack, the session log, the keys) is a **pane** under the bar — hidden
+unless it is the `:target` or holds it (so every 303 landing opens its pane with scripting off),
+a dialog with the script (Esc or its close link shuts it and the keyboard returns to its menu
+entry). The bar is the studio's third swapped region (`bar`, beside `main` and `rail`), sits
+UNDER both marking bars and every overlay in the stacking order, and is hidden in print; every
+id the header and side panel carried survives exactly once. **The side panel** shows the file
+chooser (PRIOR and CURRENT on Compare) and the example while nothing is drawn, and a schedule's
+swimlane-and-flag card while those are not chosen; once they are satisfied it is empty, gone
+(`.ls-rail:empty`), and the slide takes the full width — the keyboard that satisfied the card
+goes on to the next required field, else to the Data menu's head, never to the page's body. The
+frame keeps the compliance chrome whole: the CUI bars top and bottom, the handling & export-control drawer from the
 ONE copy of the prose (`htmlkit._DRAWER_HTML`, its `{where}` slot naming the frame's own marking
-switch), and the marking defaulting to CUI and feeding the page and every PowerPoint (the Excel
-exports keep the shared writer's fixed CUI print header — over-marking, never under; the switch's
-title says "page and PowerPoint", never "export"). The frame's banner is a `<header>` again:
+switch), and the marking defaulting to CUI and feeding the page, every PowerPoint and PDF, and the
+Excel exports' printed header and footer (the shared writer prints the CUI header whenever it is
+handed no marking — over-marking, never under; the switch's title names "the page, PowerPoint,
+PDF and Excel", never "export"). The frame's banner is a `<header>` again:
 `base.css`, which made every `<header>` the dark views' left rail, is no longer loaded. Its
 author's credit (name and a bare `mailto:` — never a web link, never pre-filled) is in the header
 strip and the status bar on every page, and never on the exported slide, the printed slide or in

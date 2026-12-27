@@ -1,0 +1,984 @@
+diff --git a/docs/DESIGN-SYSTEM.md b/docs/DESIGN-SYSTEM.md
+index 6f254df5..c090b553 100644
+--- a/docs/DESIGN-SYSTEM.md
++++ b/docs/DESIGN-SYSTEM.md
+@@ -349,7 +349,8 @@ the data date, the stage; an em dash when empty) — and, on the right, the list
+ shows what the program does. It has **no sound and no canvas** (§8 binds Polaris²'s hum; LODESTAR
+ plays none). §7a's four rules hold: both marking bars and the drawer from the same functions, real
+ facts or `—`, theme-following (the A1 views), reduced motion STILL not blank. LODESTAR's favicon and
+-its Desktop shortcut carry the same ✦ (`desktop_icon.lodestar_ico_bytes`).
++its Desktop shortcut carry the same picture (`desktop_icon.lodestar_ico_bytes`) — since LODESTAR 2.5
++a nautical compass, not the ✦ (the operator asked for an icon that is not a star).
+ 
+ **The LODESTAR frame** — a 56-px header (the mark, the two pages as `nav` links with
+ `aria-current=page` — not ARIA tabs, they navigate — the command palette, Undo / Redo, the view
+diff --git a/lodestar/README.md b/lodestar/README.md
+index ac3bd087..247cb6dc 100644
+--- a/lodestar/README.md
++++ b/lodestar/README.md
+@@ -135,11 +135,11 @@ window open while you work.** To stop, press **Quit** on the page, or close the
+ 
+ ### The Desktop shortcut
+ 
+-The first time it runs, LODESTAR puts a shortcut named **LODESTAR**, with its own ✦ icon, on your
+-Desktop — double-click it to start LODESTAR from then on. It is written once: delete it and it stays
+-deleted (start LODESTAR with `--shortcut` to make it again; `--no-shortcut` never makes one). It
+-carries nothing but the path to `LODESTAR.pyz` and the Python that made it, so keep the folder where
+-it is (move it and make the shortcut again). On Windows it is a `.lnk` that runs the Python launcher
++The first time it runs, LODESTAR puts a shortcut named **LODESTAR** on your Desktop, with its own
++icon: a nautical compass (LODESTAR 2.4 and earlier showed a ✦ star). Double-click it to start
++LODESTAR from then on. It is written once: delete it and it stays deleted (start LODESTAR with
++`--shortcut` to make it again; `--no-shortcut` never makes one). It carries nothing but the path
++to `LODESTAR.pyz` and the Python that made it, so keep the folder where it is (move it and make the shortcut again). On Windows it is a `.lnk` that runs the Python launcher
+ `py` where there is one; on macOS a `LODESTAR.app` that opens with no window of its own — stop it
+ with **Quit** on the page; on Linux a `LODESTAR.desktop` entry (a desktop that asks you to *allow
+ launching* the first time is being careful, not broken). The icon and a one-line record live in
+@@ -152,6 +152,17 @@ you had deleted it; with two such folders the shortcut points at whichever was s
+ `LODESTAR.pyz` put in the old one's place writes nothing: the shortcut you have still points there,
+ and a deleted one stays deleted (measured on Linux with LODESTAR 2.2 and 2.4).
+ 
++**Getting the compass on a shortcut an older LODESTAR made.** A newer LODESTAR started from a
++*new* folder replaces the old shortcut, compass and all. One put in the *old* one's place keeps the
++old shortcut — and its old star — so start it once with `--shortcut` (LODESTAR opens as usual;
++the shortcut is rewritten as it starts):
++
++* **Windows** — in PowerShell, in the folder that holds it: `py -3 .\LODESTAR.pyz --shortcut`
++* **macOS / Linux** — in a terminal, in that folder: `python3 LODESTAR.pyz --shortcut`
++
++The icon file is named for the compass (`lodestar-compass.ico`, `.icns` or `.png` in the folder
++above), so the Desktop shows the new picture rather than one it remembers for the old name.
++
+ ## The Excel list
+ 
+ One sheet, one row per item, with the header row in row 1:
+diff --git a/src/schedule_forensics/desktop_icon.py b/src/schedule_forensics/desktop_icon.py
+index b7370cf4..de868d42 100644
+--- a/src/schedule_forensics/desktop_icon.py
++++ b/src/schedule_forensics/desktop_icon.py
+@@ -11,13 +11,19 @@ macOS application bundle wants an ``.icns`` — which may carry PNG frames direc
+     python -m schedule_forensics.desktop_icon png  <out.png>
+     python -m schedule_forensics.desktop_icon icns <out.icns>
+ 
+-LODESTAR (ADR-0541) has an icon of its OWN — the ✦ lodestar in gold on a dark rounded square —
+-so the two programs are told apart on a Desktop that carries both. It is not a shipped picture
+-but a picture this module DRAWS (:func:`lodestar_ico_bytes`: a four-point star rasterised with
+-16x supersampling at 256 / 128 / 64 / 32 / 16 pixels, packed as a Windows icon of PNG frames),
+-committed as ``web/static/lodestar.ico`` so LODESTAR serves it as its favicon; a test decodes
+-the committed file and holds its pixels to a fresh render (the PNG's deflate stream is not
+-byte-pinned — zlib builds differ; the pixels cannot). The same three forms, from that picture:
++LODESTAR (ADR-0541) has an icon of its OWN — since LODESTAR 2.5 a nautical COMPASS in gold on a
++dark rounded square (the operator, 2026-12-17: a new icon "that is NOT a star"; 2.4 and earlier
++drew the ✦ lodestar) — so the two programs are told apart on a Desktop that carries both. It is
++an instrument, not a multi-point rose (a rose reads as a star): a bezel ring, four cardinal and
++four minor ticks, an "N" at north, a needle red at its north half and pale gold at its south,
++and a pivot; the "N" and the minor ticks are left out at 32 and 16 pixels, where they would
++smear. It is not a shipped picture but a picture this module DRAWS (:func:`lodestar_ico_bytes`:
++rasterised with 16x supersampling at 256 / 128 / 64 / 32 / 16 pixels, packed as a Windows icon
++of PNG frames), committed as ``web/static/lodestar.ico`` so LODESTAR serves it as its favicon;
++``tests/desktop/test_desktop_icon.py`` decodes the committed file and holds every frame's pixels
++to a fresh render (the PNG's deflate stream is not byte-pinned — zlib builds differ; the pixels
++cannot), and reads the picture as a compass and not a four-point star. The same three forms,
++from that picture:
+ 
+     python -m schedule_forensics.desktop_icon lodestar-ico  <out.ico>
+     python -m schedule_forensics.desktop_icon lodestar-png  <out.png>
+@@ -115,30 +121,27 @@ def icns_bytes(ico: bytes | None = None) -> bytes:
+     return b"icns" + struct.pack(">I", 8 + len(entries)) + entries
+ 
+ 
+-# ── LODESTAR's own icon, drawn here (ADR-0541) ───────────────────────────────────────────────
++# ── LODESTAR's own icon, drawn here (ADR-0541; a compass since LODESTAR 2.5) ─────────────────
+ 
+-#: The picture: the lodestar's gold on the boot screen's dark ground (the two colours of
+-#: LODESTAR's launch page), the square's corners rounded to a fifth of its side.
++#: The picture: a nautical compass in the lodestar's gold on the boot screen's dark ground (the
++#: two colours of LODESTAR's launch page), the square's corners rounded to a fifth of its side.
++#: The needle's north half is red, its south half a pale gold.
+ LODESTAR_GOLD = (0xF0, 0xC2, 0x4B)
+ LODESTAR_GROUND = (0x0B, 0x12, 0x20)
++LODESTAR_NORTH = (0xD9, 0x44, 0x2E)
++LODESTAR_SOUTH = (0xF7, 0xE6, 0xB4)
+ LODESTAR_SIZES = (256, 128, 64, 32, 16)
+ _SS = 4  # supersampling per axis (16 samples a pixel)
++#: The needle's heading, clockwise from north: a compass at rest, not a cross of four points.
++_NEEDLE_DEG = 35.0
++#: The smallest side the "N" and the four minor ticks are drawn at: at 32 pixels and below the
++#: letter smears into a blot and a minor tick into a grey dot, so they are left out there.
++_DETAIL_MIN_SIZE = 64
+ 
+-
+-def _star(size: float) -> list[tuple[float, float]]:
+-    """A four-point star (U+2726's shape): points at the compass headings, the waist between
+-    them — eight vertices about the square's centre."""
+-    cx = cy = size / 2
+-    outer, inner = size * 0.42, size * 0.13
+-    pts: list[tuple[float, float]] = []
+-    for k in range(8):
+-        r = outer if k % 2 == 0 else inner
+-        ang = math.pi / 4 * k - math.pi / 2
+-        pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+-    return pts
++_Point = tuple[float, float]
+ 
+ 
+-def _in_polygon(x: float, y: float, pts: list[tuple[float, float]]) -> bool:
++def _in_polygon(x: float, y: float, pts: list[_Point]) -> bool:
+     inside = False
+     n = len(pts)
+     for i in range(n):
+@@ -155,30 +158,124 @@ def _in_rounded_square(x: float, y: float, size: float) -> bool:
+     return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+ 
+ 
++def _bar(c: float, deg: float, r_from: float, r_to: float, width: float) -> list[_Point]:
++    """A radial bar about the centre ``(c, c)`` at heading ``deg`` (clockwise from north), from
++    radius ``r_from`` out to ``r_to``, ``width`` wide — a tick mark."""
++    ang = math.radians(deg)
++    ux, uy = math.sin(ang), -math.cos(ang)
++    hx, hy = -uy * width / 2, ux * width / 2
++    a = (c + ux * r_from, c + uy * r_from)
++    b = (c + ux * r_to, c + uy * r_to)
++    return [
++        (a[0] - hx, a[1] - hy),
++        (b[0] - hx, b[1] - hy),
++        (b[0] + hx, b[1] + hy),
++        (a[0] + hx, a[1] + hy),
++    ]
++
++
++def _stroke(p: _Point, q: _Point, width: float) -> list[_Point]:
++    """A straight stroke from ``p`` to ``q``, ``width`` wide (square ends)."""
++    dx, dy = q[0] - p[0], q[1] - p[1]
++    length = math.hypot(dx, dy)
++    hx, hy = -dy / length * width / 2, dx / length * width / 2
++    return [
++        (p[0] - hx, p[1] - hy),
++        (q[0] - hx, q[1] - hy),
++        (q[0] + hx, q[1] + hy),
++        (p[0] + hx, p[1] + hy),
++    ]
++
++
++def _compass(
++    size: int,
++) -> tuple[float, list[tuple[tuple[int, int, int], list[_Point]]], float, float]:
++    """The compass at ``size`` pixels: ``(centre, polygons, ring inner radius, ring outer
++    radius)``. ``polygons`` are drawn in order, each ``(colour, vertices)``: the four cardinal
++    ticks, the four minor ones and the "N" (those two at :data:`_DETAIL_MIN_SIZE` pixels and
++    up), the needle's pale south half and its red north half. Line widths keep a floor in
++    pixels so the small frames stay crisp rather than grey."""
++    s = float(size)
++    c = s / 2
++    ring_out = 0.44 * s
++    ring_in = ring_out - max(0.06 * s, 1.4)
++    shapes: list[tuple[tuple[int, int, int], list[_Point]]] = []
++    for k in range(8):
++        cardinal = k % 2 == 0
++        if not cardinal and size < _DETAIL_MIN_SIZE:
++            continue
++        length = (0.10 if cardinal else 0.055) * s
++        width = max((0.036 if cardinal else 0.022) * s, 1.0 if cardinal else 0.8)
++        shapes.append((LODESTAR_GOLD, _bar(c, 45.0 * k, ring_in - length, ring_in + 0.5, width)))
++    if size >= _DETAIL_MIN_SIZE:
++        top = c - (ring_in - 0.10 * s - 0.035 * s)  # just inside the north tick
++        h = 0.12 * s
++        w = 0.085 * s
++        sw = max(0.026 * s, 1.0)
++        left, right, bottom = c - w / 2, c + w / 2, top + h
++        shapes.append((LODESTAR_GOLD, _stroke((left, bottom), (left, top), sw)))
++        shapes.append((LODESTAR_GOLD, _stroke((right, bottom), (right, top), sw)))
++        shapes.append((LODESTAR_GOLD, _stroke((left, top), (right, bottom), sw)))
++    ang = math.radians(_NEEDLE_DEG)
++    ux, uy = math.sin(ang), -math.cos(ang)
++    length = 0.30 * s
++    half = max(0.075 * s, 1.6)
++    north = (c + ux * length, c + uy * length)
++    south = (c - ux * length, c - uy * length)
++    port = (c - uy * half, c + ux * half)
++    starboard = (c + uy * half, c - ux * half)
++    shapes.append((LODESTAR_SOUTH, [south, port, starboard]))
++    shapes.append((LODESTAR_NORTH, [north, starboard, port]))
++    return c, shapes, ring_in, ring_out
++
++
+ def lodestar_rgba(size: int) -> bytes:
+     """The picture at ``size`` pixels as RGBA rows (top to bottom), anti-aliased by sampling
+-    ``_SS x _SS`` points a pixel: the star's gold over the ground where the star is, the ground
+-    inside the rounded square, transparent outside it."""
+-    star = _star(float(size))
++    ``_SS x _SS`` points a pixel: inside the rounded square each sample takes the colour of the
++    topmost part of the compass it falls in — the gold bezel ring, a tick, the "N", the needle,
++    the pivot — or the ground; outside the square the pixel is transparent. A pixel is its
++    ground mixed with the mean colour of its inked samples by their share of the square's."""
++    c, shapes, ring_in, ring_out = _compass(size)
++    pivot = max(0.05 * size, 1.0)
++    hub = 0.45 * pivot
++    # squared radii: a sample is placed by + - * alone (IEEE-exact on every platform), so the
++    # committed frames' pixels are the same wherever the pin re-draws them
++    hub2, pivot2, in2, out2 = hub * hub, pivot * pivot, ring_in * ring_in, ring_out * ring_out
+     out = bytearray()
+     n = _SS * _SS
+     for py in range(size):
+         for px in range(size):
+-            ground = gold = 0
++            ground = inked = 0
++            ink = [0.0, 0.0, 0.0]
+             for sy in range(_SS):
+                 y = py + (sy + 0.5) / _SS
+                 for sx in range(_SS):
+                     x = px + (sx + 0.5) / _SS
+-                    if _in_rounded_square(x, y, size):
+-                        ground += 1
+-                        if _in_polygon(x, y, star):
+-                            gold += 1
++                    if not _in_rounded_square(x, y, size):
++                        continue
++                    ground += 1
++                    r2 = (x - c) * (x - c) + (y - c) * (y - c)
++                    colour: tuple[int, int, int] | None = None
++                    if r2 <= hub2 and size >= _DETAIL_MIN_SIZE:
++                        colour = LODESTAR_GROUND  # the pivot's hole, where it can be seen
++                    elif r2 <= pivot2 or in2 <= r2 <= out2:
++                        colour = LODESTAR_GOLD  # the pivot, the bezel ring
++                    elif r2 < in2:
++                        for fill, pts in reversed(shapes):
++                            if _in_polygon(x, y, pts):
++                                colour = fill
++                                break
++                    if colour is not None:
++                        inked += 1
++                        for i in range(3):
++                            ink[i] += colour[i]
+             if ground == 0:
+                 out += b"\x00\x00\x00\x00"
+                 continue
+-            t = gold / ground
++            t = inked / ground
+             rgb = tuple(
+-                round(g + (s - g) * t) for g, s in zip(LODESTAR_GROUND, LODESTAR_GOLD, strict=True)
++                round(g + (s - g) * t)
++                for g, s in zip(LODESTAR_GROUND, (v / max(inked, 1) for v in ink), strict=True)
+             )
+             out += bytes(rgb) + bytes((round(255 * ground / n),))
+     return bytes(out)
+diff --git a/src/schedule_forensics/lodestar/shortcut.py b/src/schedule_forensics/lodestar/shortcut.py
+index d53f9cc5..9dff4b26 100644
+--- a/src/schedule_forensics/lodestar/shortcut.py
++++ b/src/schedule_forensics/lodestar/shortcut.py
+@@ -3,15 +3,22 @@
+ program moving forward, if possible").
+ 
+ What is written, per desktop, each carrying LODESTAR's own icon (:mod:`schedule_forensics.
+-desktop_icon`, the ✦ lodestar) so it is told apart from Polaris²'s:
++desktop_icon`, a nautical compass — LODESTAR 2.5; 2.4 and earlier drew the ✦ lodestar) so it is
++told apart from Polaris²'s. The icon file is named for the picture (:data:`ICON_STEM`,
++``lodestar-compass.ico`` / ``.icns`` / ``.png``), never ``LODESTAR.ico`` as before: a shortcut
++rewritten by a newer LODESTAR then points at a file no desktop has cached a picture for, so the
++compass shows rather than a star remembered from the old path.
+ 
+ * **Windows** — ``Desktop\\LODESTAR.lnk``, made through PowerShell's ``WScript.Shell`` COM object
+   (the standard library has no shortcut writer): its target is the Python launcher ``py.exe``
+   with ``-3 "<LODESTAR.pyz>"`` where ``py`` exists, else the very interpreter running now with
+   the archive as its argument; its working folder is the archive's; its icon the ``.ico``.
++  ``CreateShortcut`` opens a ``.lnk`` that is already there and ``Save`` writes every property
++  set here over it, so an older LODESTAR's shortcut is replaced, icon included (by reading).
+ * **macOS** — ``Desktop/LODESTAR.app``, a minimal application bundle: an ``Info.plist``, a
+   ``MacOS/LODESTAR`` shell script that ``exec``\\s the interpreter on the archive, and the
+-  ``.icns`` — the same shape Polaris²'s installer writes (ADR-0540).
++  ``.icns`` (``Contents/Resources/lodestar-compass.icns``) — the same shape Polaris²'s
++  installer writes (ADR-0540).
+ * **Linux** — ``Desktop/LODESTAR.desktop`` (``Terminal=true``, so the console window that IS
+   LODESTAR's lifetime opens), executable, marked trusted through ``gio`` where a desktop asks
+   for that.
+@@ -20,7 +27,10 @@ Three rules keep it honest: it is written **once** — a marker in LODESTAR's ow
+ folder (``%LOCALAPPDATA%\\LODESTAR``, ``~/Library/Application Support/LODESTAR``,
+ ``$XDG_DATA_HOME/lodestar``) records the archive it was made for, so a shortcut the operator
+ deleted is never put back unbidden (``--shortcut`` makes it again, ``--no-shortcut`` never
+-makes one); it is **best-effort** — no Desktop folder, no archive (a source-tree run), a
++makes one). So a newer ``LODESTAR.pyz`` put in the old one's place writes NOTHING — the marker
++names that path already — and the shortcut keeps the old icon until ``--shortcut`` is run once;
++a newer archive started from another folder is a first run and replaces it (measured on Linux,
++session 19). It is **best-effort** — no Desktop folder, no archive (a source-tree run), a
+ refusal from the desktop — each is a sentence on the console, never a stopped program, never a
+ line on stderr; and it carries **nothing of the operator's data** — a path, an icon, a name.
+ Each desktop tool (``py``, ``powershell`` / ``pwsh``, ``gio``) is found by the Java bridge's ONE
+@@ -49,6 +59,9 @@ from schedule_forensics.web.lodestar_shell import AUTHOR, NAME, TAGLINE
+ 
+ #: The marker's name in the data folder: the archive path the shortcut was made for.
+ MARKER = "shortcut-made.txt"
++#: The icon files' name in the data folder (and the macOS bundle), for the picture they hold —
++#: a new name for a new picture, so no desktop shows a picture it cached for the old name.
++ICON_STEM = "lodestar-compass"
+ #: How long a desktop tool (PowerShell, gio) may take before the attempt is given up.
+ TOOL_TIMEOUT_S = 30.0
+ #: Windows-only ``CREATE_NO_WINDOW`` (0 on POSIX): a child console must never flash a window.
+@@ -191,7 +204,7 @@ def bundle_files(archive: Path, program: str, args: list[str]) -> dict[str, byte
+         "CFBundleVersion": "1",
+         "CFBundlePackageType": "APPL",
+         "CFBundleExecutable": NAME,
+-        "CFBundleIconFile": f"{NAME}.icns",
++        "CFBundleIconFile": f"{ICON_STEM}.icns",
+         "NSHighResolutionCapable": True,
+     }
+     launcher = (
+@@ -217,7 +230,7 @@ def write_macos(desktop: Path, archive: Path, program: str, args: list[str], icn
+     (app / "Contents" / "MacOS" / NAME).chmod(0o755)
+     resources = app / "Contents" / "Resources"
+     resources.mkdir(parents=True, exist_ok=True)
+-    shutil.copyfile(icns, resources / f"{NAME}.icns")
++    shutil.copyfile(icns, resources / f"{ICON_STEM}.icns")
+     return app
+ 
+ 
+@@ -286,13 +299,13 @@ def ensure(*, force: bool = False, skip: bool = False) -> Outcome:
+         data = data_dir()
+         data.mkdir(parents=True, exist_ok=True)
+         if sys.platform == "win32":
+-            ico = desktop_icon.write("lodestar-ico", data / f"{NAME}.ico")
++            ico = desktop_icon.write("lodestar-ico", data / f"{ICON_STEM}.ico")
+             path = write_windows(desktop, archive, program, args, ico)
+         elif sys.platform == "darwin":
+-            icns = desktop_icon.write("lodestar-icns", data / f"{NAME}.icns")
++            icns = desktop_icon.write("lodestar-icns", data / f"{ICON_STEM}.icns")
+             path = write_macos(desktop, archive, program, args, icns)
+         else:
+-            png = desktop_icon.write("lodestar-png", data / f"{NAME}.png")
++            png = desktop_icon.write("lodestar-png", data / f"{ICON_STEM}.png")
+             path = write_linux(desktop, archive, program, args, png)
+         marker.write_text(str(archive), encoding="utf-8")
+     except (OSError, ValueError, subprocess.SubprocessError) as exc:
+diff --git a/src/schedule_forensics/web/static/lodestar.ico b/src/schedule_forensics/web/static/lodestar.ico
+index 15471341ca0fff66169e871cb367441e5a10c3f3..2d2d61cf017d72762e531a998cd7bbfdef695f30 100644
+GIT binary patch
+literal 11359
+zcmaiaXHXPd)NRi&zz~EXCxIbH$w3jAAxV%VK|#q#Mxq1}VaPd%WRRQ%2?B}|Mxx{_
+zS&|4y8gd$#k9+TXRj=y(_`0g=?A@!+Iem7oUcGDA0RRwy5Bzh005~vC2LO+6Y!vE0
+z-<t#g_~-!uiTuysfB--)2LQm~|M`Ak0EplP02u5)-wbrq3IITquD0qeVn*Vdp>C<G
+zDeL`%{&PYJZW<GhGFt$k%T!lZFz}t-F?~^1Y)JD9cj-w47N~nBBPGKxP4k{H!^J+}
+zxmr;W0=%bo{R1pKi+no~hlKIC@TxJs9OVqoW>tr)`SMYM!-%$29X(W3lp<?|v9G=k
+zA2+Yww;SrYY<*qTGBta74}%(-fBh%>YWH}%A?LVO$qjRXCQM87uKgNwZ0fvi^*Z*w
+zX)KhT!~5x_yLGc_?UOXHdC0ARS9DI_rVHLu4fR?&HK(OH%pArA*wAH3_!hV+qFK!I
+zyV~|<tH(E@G<q#s`gAR~S6tnxV4W<D6;O(9muo53y9%0J-fx#dI{v|B6CCuV53~>R
+zDV2rMwo=XCE_u%2MC`;o^I`a_`nlu@@ZUAd-!W;t2Na<dYG0nutl3rSz%FLd(UPm?
+zt08QWMMj1DR1kHP6{~{o?V^1uYm<P@>(R*w^6llJXTr>HaPj@a=;~dBtl!`KNx7xA
+z(ks${&#zdUd8Sf1k)IcVlf6ZsOn2#U>=3JqTJWDmr*{x}s$4DnWgrf5<q+`uPs(U*
+zA>nE4ZbRwEhqfDUf`-F~BZs4hHLLSQDCtWtzKlep9cHutrpC1h^DW(9{<hEX!CIyN
+zEG>O~%6)zL0SDQs%eHCIUi98TjY5^Sg?b2Jw9K>dvqS5;pK8j$`sfo%68%)fB(aLV
+zXho-xhe1Rf{RQ#)b;5Mo14JxojW;Qk*cQlnb0;C|V_R88x_p=|N^<Sj-$f10DFlT)
+zw${^kmgj)D=I6X;Uq0G5md+4I=5o!!6cMd9^Gf56)gS}Q%OPSxayDQHvt@B6@uL||
+z@iI$PZ8;%ahdmGeBO7rmR~bEv>Z(Q1RdVgJNo%bh;LD0fhuK+V)CQ90nKV$llN0-;
+zk*ZAP9<tM}Fn9?2On|$OubqF~^GByp)W5!%lf%B_fnNuVzFxNDmdop%0S^j-bbj|d
+zDAG5|R0XygzFnrS`e)n6<rj*SxK`c|1-{yIoC)3%H9AShI5W@+Ru6Na-e-O|t$bmY
+zZ8BZIQI!U3lz>{$@-2z4etLFTgozcX=AXCx>$)=Wd1Xk7r#boiIy=fZ)S_1jEnYp%
+zWR&p$$dWxiG;Aooo8m!%uJ`(^D`#9QU1QvE>B{y~$L5HZ$bykUm+1#R!9?<<YW1s+
+zU#M|H$wwwxgY2Msbq1$*hcgCJ5f)8f6>_I7nzZRj9C-U7A{pU>YcvK1(lw8@_I1e8
+zSogUqMg>!f{n${AzLAoeRWt^al+K0}IBP1o%MC;ITZ@jvU!}q6*$s(F&>B19J-%ta
+z)(dh`(+Vx?8B7ZmQivVhrvF8#1_Cy^v)|9Qm;JXMBUapfAEZgCP_Z7<V!#Wkq&2?I
+z(%4qAjNy^4r3Twa_>|iU)AEyjq?0}s4x3(YXeyEbt1UE#wHVGfqm#k|?U@3p)?b_E
+z>JjB#UDY24wX0ctgMyKoWjn+L-t*u1O=Lh4mO<XGgeOng9NJ%;@*!oRgA(TIN?eX`
+zltG6{%{nnW=sj|^nupGW3RF}E;tPU+<J$a{%2I#}|GlT`=sO_$F032VLuOV(0gyxn
+zxGE8N{T8B&nl<-3w;P1yF;n^ul0g^)Ywwv+0;jshkUYcXCl5(@iBPY5Z~9K0aBvHL
+z8Onl;Sn4=zfOAfgNx(=|+WRePK#t6VmhGw~g)eUdkdlmnpHc_8SU>5mw)in}qD~KM
+zQcH-C0#n0V1(DR5s0c>TI3#aoUSEG(=XVyfrJOj-(du~;@YdQb)+RxGg8kwxBr;pS
+zu+mZcyVbn#z4`pjKO97`H?ihlvtX}h3s_(p@t1RsxB^0L%DjD@UHr{$l!_dh8nl$j
+zJ7{43f)lmZu~m~+c!H83GWr%HV&rkfMdz0)I)w!95UJ<fpY&jA3xAA~bBRhGgrR=Z
+zm#S1aIdG!%iMOUKlGGw{WQ-zCE*sw}P00A4H1)=ra|nbTbAWi8u1!}flhgnje?~)x
+zLyZXiVa>ZIn}@1C%x4C)t5YMTm7(B#&MDTECwfeUd#{bTQTe6u_~5%+O1abG*L2mb
+zzV&;RI%IwcuO^G$M445HO=|Eaz6Xkoyf*lx;~>p(ul_0mN{nwjsDM~puM*)&EG~^u
+z7$(fey0WHzQeyOj7(&kUnZ!!!c@{)=$am{g{2Qy&Y=~R0>M+9#)>gOSv!G`uJ258`
+zbDS`$72}!DyF|!}CDnp38m9IwRF6DUosNQr5E!+Oz@5ivGa#;?)ir4<F1}@yh+coh
+z1yU=o$g%Pg$eFm&$U#a#`=T4egv6`)va9EZ95M@9GCn&T^L!zi{I@`{lp83+zUwAO
+zbMU@;tfH+TLIPTXSeXZ!fj8<l^(c{rM>=2`<SkFgS3jFwBB0Xvsc4w$4HnJ^1vC)U
+z*ACs}^Q}19!!2RM&eV=9Ep33(0rB<PqvA+bSR)IVb!at44^N0S3aLI7@s+)DVlrV+
+z0^IJ<y%;hsSI`2d8(fqwFZT<%9g-H+fy>Domv)YZ-%IU30H)JpG^*@u^y;BY;W|0r
+zM$SOk?9z4k+n?Gy_z>69!1B`*2TCN}vR5XwSOFLx^JnQo41)8M&5)Rv7oQru?t)%s
+z)W|waj6pCVF{eIa0RUoa-&oD$Y1SACG)Fs-IIx2#ufMXZcOs7(RL|u1)yjS~0bgNc
+z+>G4pA9NowqEhMj+L-dD-ON?iT-D(Vw%`{=z6Urft}C@3?P~(22S2qOMN)yhqf^O%
+zsP0_Kr}O$d=SxAiUS0H4q6?b6^zA5=0Mjx5an#~|;-#?7;s+|Evtwv!o9xZQwL`wU
+z@q%6&UX*@!T-6~HhO6{FO940^yxBjRVnYed4m97AjRADO-k&(TBYpk*09>ycQBH|;
+z*0|{}1nM+t7mEWf_^-HrUpKS>I}@K7L25-x9$spbihyXBzzZ;PAii#ae)V+h>|NoZ
+zp*R=4;5Wp;<rWos#BLIXPLwcrXbRj3(G@2pd)$TCn&MAW29!$XmKJYU9KCkMs+$rP
+z@)1<PP@OximFGGSfj7^dwjFlGbj2=Ouj>3|0ae8q1$TXkU=G|Qvha{OkZnF*sz_gc
+zNOmRIq_6vsoP@SbQ1#8)%|bG=rrLbeCeGxfuZwOomw53K#OxyU1J9urW`F-Sd_!=!
+zV2h&z$A3;*(Zed6aMZX1N_73{{qv*a!Y8fX<<a{bA-esZ(KL9H?I?@EtIytnesPcy
+z?t?)2S5=w&X(MOv>ck#%kixi7)7d;GI*j$q*z4Ag!nD@<0$Xgc#PyMavrXR17n(Jk
+zFGsFE<7E#dIkYA*1?q)^#=uRypw6Gy<5!=pv6<nEOPHDU$DbQ(Em1FBQM{m$E8#qE
+zxw`z)pWV61mMC>_WR>>{dbl~!abuHs9?xj&X^&rDl3|?{1U84|aJLZ`oj)sP^h>`?
+z`|w3`^fu=Mp!T$|_E4C7WCYJgws=2n{_Gw5GwxTywl%P+niE9szLUUJ!}_)4UmMP2
+zF$!?x9h}WYwMlVXcXuxJCbGP4$%3uK5}Qj4Tk@a}yc37WaefdASZ(1LaA|3OK3Hzp
+zX)_}$gyFwwfef5Z>CtNU`|NIW{ndm<7j7;{_`G@OdEguPTB^*T>b}lr7UbV0(k4@e
+zp(|ni&D`)=#=v?fJ5I%Q`<rC}&#&58MC^v6_ot@M3K!_$k0|K1fLdl0HPEkdIC=L-
+zJnd9)l!4yko9H}rjql1Ct3Hn8p^#UlLTVBq>x$m`>TG_t#WqM^8-32LgrG@Ld*Lin
+z*S`lL>2SanaOS--jl)g4nu+?Ysy>PT6|ntx9EIpuRA)jslApzHhmRN&p$>85Mdu<@
+z<OK1XtuZ-70R#vENs`2-KvN1i0Z^wDX#b+xxB2=Aukiic$M+7X^tHt<OeuxJwjAJ$
+z9n~r9k-`tlX3c@XBC3D+uWl?z2Y!o?-ote>5JU<zTL~9NHW9=&1zt)ervScqy0_yI
+z0egI4;Mc1^L8Ahn{j~?qtkqF*h!~33*1C_uKbYGlViWwa*zwr5@3`yh&W$R<R(4yg
+zQZ>HyY63a)9pA?yA9gp}4u2SceNW?73w^G6b$}7b1vKRI9wK45SAqKu6UdF!=(d^P
+zb!|BWv)JY$XmV-C+TytP8+8d?YTLJq2_T;VNnKAflK;sBFqgBuwNp#c!)Eucjv~lv
+zmX31Q#e|4Am+&VzuPyhArV9-zk^IT&4rk{|r<w^k^8gVUGZSU7X>^!|12&4LNgoB#
+zWdI?umpw6UyF1q%U3(X<10;mBVIVHa>qLNhD_tGvz#PxHWNcpJE}Q05CRSdV0e#_4
+z3>TY0fYqf#0Tg~B2BSm<Vt1vpLZErWG6QpGG0?oCZdURee#4Z(7)}jS-(Jnt&q$#7
+zpE2pd>FqkZ-(HJ=il873C#)qDNim|byBG|O?9LtYz)^$L0dA&1TQ)n!n$B)kN`NG2
+zVEwv^8k{nH)}aVb1!uWnYxRf+@^c08ZN+utyIDB~k<QridWOgyv;$^d9I>MfV8GWW
+z*7)GFlZ`bdVY^lGxuAQnPL0)JS?v0-PZR^<m(!k{`B~S-r0bh=iPgX}F|w;lZ#Yyn
+zc!mO3ua+lzE%ocyg^(+DSxtltUn|Hs4$;yc#FmNP-COdpYuRhNKKe9D@>%akl^-u}
+zPw=`Eb~8*mzAcS;LlGi^UC8a)8+fe)qiUy;FO9x|AB#NfY3|O=N7lkfZ`*XdSQ^Io
+znEt{m;Ec<q3sIJa>^s&h$03@4RaH}P?pxA%^IP5h3SO9w*SjKiSQw`Rw$3f^9&b$0
+zfyDK1kpTI$x@eR#6#lrA*WKPO`bK0>^u6l^<4%dsloPm7(-PfUQ-{}gd*|CY^NvDd
+z&op16T5|8lv3Pu<7YB7P1=h#qYP9W;qC!t^bGH6)(lPDPL^aF@7L6qcLUJP(NC9W<
+z74gt{jgkqv@`im?#xl9Qv0MUC!cqeQtxzDISx${j#CnxH<@y4GoX%zd-}N}um`MA+
+z=czBqa#2n+!Hi)j3ZcoOU_(up<f%%Lx$8qEu0;md38xS5WucUb;8HouzBRHdtSJGx
+z)@V*IaZzw&3ulox^U~SsDYs;R0pr-&n{HeZ*U^naW{p=G6RItob%e7l?zcVPiKPd1
+zK8E}>Ay2H^C(I#;TXelP_e<1H#9E1(SN!oq8N?wp56_2j52Z)&9}YaWHb+ZN1q5jz
+zws4<b^%dMOlEKJYM)%u3p#~zZE&C|<h`z-_eWCIWDN^ub#-&|mwd|?6%rn}eHVe&w
+zPmLl-@zde(oP+tmI6nq=aO4h286WA0Bi1srTJzMr;@Ug~u<8$XY7$iwIMpd$<hF7J
+zk_2&vTtJjaUic+gf-w-2BO#R)N%NzjZ_N-2mm)38mqtFt7LJ*_?6jp`RzCnJEs?!b
+z;p${pkhgiMs0X%mwT5+1ciV3M$|7dHR(S@i<m3Kck%5^kwTw4%Mwl|o#>;j6XtTQT
+zQ0KLqOAWTGVI?Q~%hnKw^F}$e)-U};fnK7`-`N$YDA9OG)GhT-<OPoDo}HI2aDC7K
+zYEyKI7nor8kEnj(-RdXjY`56yo6c*2)>>Jpn;|v-neF)fHQ(6scRZ5RC4ABs*!(f`
+zz0F*!MM82-qhLCbqW?lSG>(|eA?Kszlp=o`Oow9fN&mCD=~_j`O>~n^K;)+Ij|Q)l
+z1oHN$vQBlHrj#ne-eSPbWMn(z|Gvpctv96~gKzyxAGJ<EPR%1y0)ApkPhKkZ;V0eP
+z=0)u7fDIZ;$StIpT-Z-5B;@vuO^_uDj$sT;|5J!b(_bepr_*RBK}L6mz@cmj8iCC1
+z=FYRiPY9iV)EZH0^1VVly^)0?d<U!z{KRY^+xTOm^><F0BH387EUxR?{D{KV%9pLS
+zY(SI--&Q`lvYT}tPpu<=%e8n+(${Y2MsNGH{)vPQ==Jb79wrZ=JmpzsegTv~);_X0
+z{ma6cQt_g8oP17gr{R%aMc{6|_hWD(e|F>@nB(G<kOFw8n{@+_2)N(9D7#KiSySh_
+zK!q}RD)NBbo~ezRNa7!g&PZI-Qzk}VR*|;eqGgGn2tJv_D`5z%Y#foeuF3CFt^Ab+
+zDOw2-xU>7c9WRNV`DdEpIzwP=3^XOzLH=2y-%q_?6~zzTLQ*0)4K+tq3@60`P-!od
+z)xmnk0!}K<-}SP&X^012=Vf;5++2(a7(RUY!D17n9u79z=-o=T$0{$%q2xGUi5R<I
+zX;GqHW>0d17!jj4lg2Hsc=`N+0=sVwf^?O@F)PxH2z86h_!}9T9;YRoBZwhaUGZKv
+zszSku)D*Y87ukuBPrZuwsqU$xJ*FIMux^~k03+gU2&B^7(=`*YO>s+=S4Hu5tR_1P
+zeMka|oT}H0p-!9Ts)xO@zAdlW9(#^WTeJKW^L>RJ+cx1Kdg)+!XH)8rNw=%<k*7NF
+z)SZ#VU+XDAv@{@BY>CY|F({MM{-90;2e}D1aRY+`D6fW82wF}VtQ&yReesa?yCV-E
+z`z)?9X&sN#_f0xwn#j-?zU(iA8rVp-`yt1#Q-6mlC-6uG1@8>ZkqamX<(PS1sZb(`
+zDS7X3mc;=Qrq`6QZEPs!B=m}lA|(ouV&1<d+;wJo2}ixyBWEI4d`M-V;C`@sYXS-Q
+zK1f<!v+cs-(<5q3A)q3A7RP4LFoB*7Xz7zv&INu+%qi3&<le9A4rW<fVht`pmZX<W
+zjAk<083p__UXz@sIijXbegGJ~-WjRJIF5S3(EP8PSM|eLtlIUUfKye*><4@APJXCG
+z)O$0J3zQ8zMjMD*F7+=7^NAJ0Z*DFHd;STQqX>EeR(o+KnH;uP3}j91;+#|Fu|c<z
+z6>n#A23xC=XU;1Bx*07(Qq$oqZu*H@rYlS1ETpEJR(Ii+4V%+a7*O-LoakG-ySvj1
+zu+c{cux51fXyp-`l+nlWE-{dWR*lrXTrC@_f>fnT!#XkxHqP`vG)1l4ee58MTY|DN
+z#3t99`++flloJy{)L@!SYjz1u5j&m$WQ4vYtl_iw6LWTFZ4OilF`ZSyd4p5WrL!7!
+zBYdxtjpYwJ;7{kz<Nta7!Q$>t+4h91HJ9e=NooS4BZ88y;=6psP&OKn1VO@ZjzGzJ
+z`C`YFD+SuGi^N)yX=8;AtyUX#nG{R_S`uISv~()?9us@Ko{Sq}LlyVY@i=%!72ThM
+z;UypaNlNG)ln(_kEQ6QJElf(EDWy{8n~R@bNk>2$zo<EcYZOTZ3l;r5UYE@)vJ_hB
+zLU=+gGDy5Gh$0>9DM<^smoi2d%o8tjmB4c*mEzW>{TIM~K(_hnRrvexz?W|(GbuSK
+zMlc^9UOgg#-xv&+!((7=kNvL{3Vc@ibnXe^iwr#Xd#?4>EJ8@8tL<8-@fRGqJNl2f
+z^gVG_X5U=hf@7xJDnuqLzcQj4Dx3XWd9_2Q>F~dQ!Jy0(<{fmT5&4)NU8D~g$YY!{
+z<orQ`WJRU$V#(I<ERY0>YYom0BnKN=Jx20qBAXnwGC{2Zt>O!>B_{*<?3>F7iyV{{
+zw_|LxDD`5_$j*e$w4HyrQ=bmA1xX5d%({VEj@{l>y;HQ_KC3(%c)2A`cEL%M%q&$u
+z=V|$pZ_YC-uzDdt)2Eek)y@_jF(oq7fru(8ZIgRwLAf&nmK_w(!>WTJ3afT^k+7GS
+z|C)QL?9bl=3LER^PlCIqz8FQ)gh28QmP;T1R&q~-^PZ?jK%BX_BY&iteG&>JcSX$t
+z3P%aY(uzdY`@W(>^qi6L;#h)&eGeF|E+=Q?4Ev%6@0Cgd3eJCb|9;6WceYJ3Y0x7E
+z@9x)ud>Ai&*=bG&SQyilEsaYnGO|X>J5CK6Y8SG|xVL8W)Z3)2M#eiss@tkpsy9f)
+z>i1y4JpJCNq438m97s=NyxX1V+UcfP52&kXD}Pk92>$;|`T*(%M*UmT?~u3b2LKYe
+z|69`6iey%S?S4yBffW>dRDUep)~TFi|J+#gPehp@JsaWoI0WG;TOv#udT|6-V<!&E
+zW5E)!uaL(mKq31<1$3UU=Jc{kNEBtVA@+X!-m^u)cS8d&y>xuMj<-pvw_BxMOTKMw
+zRa95_`6VCtnz*lR{6_lWWiY4(!i{;%iV(N;V|R*@UXn6O$T^#o@|t~5*Xhx__yLRi
+z^q#$-e_NN1BU?P+Ba^SY7~KRrsgV5a`SJ6!_A=Ks9j{OF_nbu5#((>SWR_@38wONs
+z;nlf!_%?c38CET2rv~MHF0;KpJ2Ude4N1<7UrO2Tv1I(vX3iZ5z&WSATl)Nk;A5E6
+z%4|$KCFz?0G2%tsNcbz2_lSlL;~9hRa&E%&;-W~+nVPG6n<dzd{J|M%R%eorZtwDL
+z**^q-w2r4{R=ailvDIY;Tlp^UNJb<t&i=y$O!Qt`LdNk^*BGPXCq%P?6a1P}#Xeo>
+z0U`(75bfwZ@{JggCnD@pzwv4vLst4x@JNZ1K0t(Nt|vq@jL{$3eormq;di_9)AMt-
+z*<g9%CFrLDe}t8@Ih)Bx`}BnhhKRkRMZ*jS6THPWG=@f_VA$#lveHl97Hs9nYMDNG
+z!^1q{8u@nJBe?>}bUrYgxYzUj@fovbqd=1*F>v+N{^7gUPWGrS8<R@u@OyC#c9#%T
+zwJd%&Cm70YJk$1}w<m9Rp=Id9@%}ATL0***GIEL1&-t45`QMn&yLD0t@-)NvD0Y~$
+zDPDJ^s7bb^`V~8e?R^+q2bU1=CHynJK#8E0xw^i*rk%ZBClP8z?!`Qq4w}rl=E<dQ
+z1)#ea-B3t%U3niXPFlc((mY=wPmx02kx;?!%Lm(9P@)cupRd~}oIRXBG^5a)biM0G
+zs5*d3u00?F9J5&;o}Z()Vic?!!-&DLRrbKN?U`cdSvgTR+_qacOyYx~cpIKV(?NME
+zy7Ze~>i~V&(VDIK-d#E<XVs(t6JEuAw9)0?n3aReufyvQkgaA;YL$4tjI>+JV$uhf
+z`p2zzcraar$qDH{B~vE}*{P|f=JaX2|GEsUnQc{@rpkTt&fezlN9hdapZ$2xOEzvk
+zHF6tLRvu9Y*lhk0qnf1#sHTL6hvu8O=NewV+Ie-JR4?;E^}UgnsR9R}JC=Dj!m2>&
+zVy?nwP99Wa=PY>to7an<xkg&v4^38?AixjJN5uCjBk3l^n!o@zYhT1|Bd<?S#x(fg
+zlD(8Nc&Iw0UZ0<@WAr3Gpz3N|o9F*yI;r^kr&JpfOJfky!9ahUni%+Me1|OO7Jxp|
+zaWVFaI#`@(7E`<A`-t|cD~Ekrw9Ed>1e~)Et=Jj$+u;EsZ%of&7?kcg3Dt~u1NbL^
+zj7)kO{e%#i;W{XtAOZsV2*;;V5{9ixV@)e6egYzLWl=#XsUCO4Q)Cj~`j0AAi<Ov{
+z_(Q)SHv-b3`44%koV6ZB<LB_3m(x`rk(wB%KjEq&r6g8u{5VAnU{cBluVnz_-?5K|
+zn&xzl+ryUl9`aNWpw(3f1bBT&Lm!#9c-d4PuqDJTcK)PWe5ZTP9ypecpaBd^ympU<
+z^h(UROIFBzlr5A9QmTz4o(mx)fTQR?)q5}cTNhh$iu{eByVvQFU$n>`oQvVwy}#EG
+zAXymAWNRhw`wYt@9k7+OlTT$ncp{AiqxklOQ?N6AYz4gu3fIm&oDK4M{xEWN2lFQi
+z6g>~l6Tf~9v=?o9&d<gJLf5aTqFv|)3C3Z645Rki6Nba?PS7ZE0_jF}716>18@gNu
+z%RQ<o;t74t0QxsBE1BJz*tYt^ff8+iKkXW?EK*WZ@~wBHJ*Oc)bH&o<?Ao?1PkQR9
+z%FJKN9%oOup>vtMxgRjA9Jh-!wI`E-l6vdL@;oJ)`1XVZOtvD#P#-bwT_VhP@|i1`
+zI-o>x5eXg_*1skvclj~I+Wf){BTWNjhq1CMyN%*49dVqR6`)yjr<1R|JuYqDe78H(
+z_ShaK1N8BA{U9|jE*ECn=;VilTK6ZK4+7+E&3a=!IcWkilV0lE=!V&5h^`&4My!K?
+z^VR<K9|;yujDzXJaz`FL<p6%qHOxY%GJ~94jNV>(oLqr{6B7cn0kTN>NH@ay82JxU
+zA4Q_dC2ms#LhUKizDLV)Bz-u$6RpCvF@-!TrTBK8*nO8fK<mX(3O;~6-idk8R(8m&
+zOgR6$8V^+s>HT|5(sv31CP+D-pU42PwKY02Gcc+|2=xK;?lw@Agl0c?(g5EhLG->w
+zMp-W5ecSt{d7jwTcK<<+B;wdRQUI$=gr~0wd2@DhSPY=B=f|MJ19!5a7PsH~uK<gw
+zgk;bNFGccGej}bh!&IaXA<RE~FM2&70IR-VzWb3@*JQdWu$lr;v5MRPg4>Sw-l`~z
+zIgH}Li#;$+;ygcqGAdp~ikJ_^!;POrQEDL|f^Ll?Bt81Tm^QSij<eF}%$*`MJ`%3?
+z^jCKsr(l>$zTa|>%6SdE{Emx_F?D8p9mZ<8=drFh@+fg-%sbU)nNODfpjTD+o&W;B
+zg!TA4Y%?MJkri$tBj8B2gA;MPf-ZpfV0-yZFJhqY!maFgPsa;uTyndtXhOup1$aRP
+zM!)N*R;~V4pWPx{@h`2YS6FTVTBC^mPt+{?gIVrJ7JD&4n=vz-8naUF$?fEV%2~;*
+zURie?m{c-<nE$oR`4Pun>`ddtkF5{ejG5zq+-Ey#7{)4c)yQw&X*)_S_QMjtj~G!-
+z`_g|XAa!SjPbD&uLcw^MP_u2YkM6h~`uE~kchj;3Gu|jN%thF7-A5ly1AWUpL4tT;
+zbJ6%N?yC4v@&z(-syjdOodBy!UZa5dk<)5fN$+|L$KiC_EltEZovL1MRP~dd0?c@7
+zu(p#Kv(xxUiEu)AuPffT>tugnxj?vovwW+TW}9Jk!e@8<dr;?;HhRkYXSo&rxvyxu
+z7(OPqWWEsPZzG0KuU(Q=rwo&2{46iU#4AMc{Yo6R<XvPgzyyhDqnXWnW?L#N?@VOu
+z_3shlqqHKdg7OATyNt$pEh`No<0o5UYb&jV3@ax<D0%&qgj&*L*hk_S1%9X-%X$Y_
+zEeO>*8>{t$s6eqWdv;W|s&|>v3Ix0<Eb?heX1xsv!IAqM^<q{4FjY$JeK#c+FHiUu
+zB)<y81325sl^*231}wszq)GTU`N)(bO+a+Oi1)K4>sWdp(+m*cmu*Qdsgw5&KNktT
+z1=LS=&(p2?|Ec*x2xw}|%@mM9jZS~POjHDb7m9Nx)U58MDe7SykBujO%F>!DwQ9X^
+z{^#42+I(2~Ce<LoZ67cfQus^^H<o%8S^}V3+;pa9SVn)F|HY92>G3UdVOym9&)`I!
+z#9@!$@-YERjAvw1MS`Iz>1P#*4u-M>tOMO<fCH1z42qqQplExO+dnlhH<z{Gj!Caj
+z$N>M<QY?YyvQ^pl1ip=Td7mr)$zQ}0@2NYj&jOGmh3U(b{8b7=@6JD9Lu2J}ymCtX
+z7k@r_$edqO!jABzzPe`*vb7#iE9keCSi6mtaX!(tq45v3Y)y`DgudVTy2)yoZ0)vU
+z!0+@ISt+sw)4wF<(qg;48}^!*-HSRyPbxxL9*GaJat`&>HK1aTT3liLLi;fzy?ryF
+zjR4Z3eBWeKM$>g!1Dz~Qeoh<0wNdnapn3`7xq#y4@cb#COV51t?K_R|8?iapB}y45
+zxaUtDfq3h5sogFixYt3TrCnJJ1<fk`)6fiU3hc3eBZDg_yqAs9PNsEfp?a9K$9t@F
+z=o;^(ju#?Ew1V+}$-0p@IP%}DyTZZ!7XU!2|4-KaOwOKKf%?}kZm6OGHjal*OEKvk
+zee7+X?lLH)E@v2wo!E*>bUNy3loh-HHlb*s7m0|2jJ<*zMFvqne)Joyc&9V>LBCfU
+z7uEV7Tc7J+f}wNh4z2n3uNI~E-na&MhamSqIUfJfc&`7}kb~q&q+y!>M@S=Lw4>wg
+z<YU+dCtkQE)zTdS=X$Mz0u}t$`*mT0xA|#FmMvb{Ie!_7gjj58Go9nJB75R}B2KHx
+zLOsV*FjHF`<>9a0gmd<l2ZALic{^C*&E==)S_9>aAeCbEL5-2UWqpw0Cd<&ncUd-e
+zBkJLeql6Sh9kL+FDT*l~SNVZO+1WPi{f}C?Jdu%%=Id2VioO+!z6Vx;zT0kgU%Zu`
+znbz05K6}(9_l0h_Ob`0zev&RxDmUrl!l8r$dstnoo~Wehb4X;k)W~B!1m-&%V@YKv
+zx%Qi!`<z}-j-G^i0g(Umycfo~7_PW&15t@L(6uObVJ)JOQKmE7Xr4U4^<7LOq^!Ot
+zITX#gZIf^JEY*a_;>8cWQBG#?Ld`ob<-GPG?ik2fMOOS%NTg!|nNg3_D^(jouH~4!
+zNK8g3z|bN1JOhuLbIEMtbbnNDVUf+*VJBJI<z2AdFow^DGCzp_$S|%Q^e)>vG`d(|
+zaQUqwTl1Kq^9bi#kr|6}J+>5}c7DmHFMF*+A_@S^Z*LQmR6T2$l|H^V^2otdN(*X%
+zv-05J$nzRZb*n3tBfxo}opTbC>mEQNKgj&yr2%2>Me7(q0Qm?&u0))E#5P19)D;OZ
+z#K??4(+3;9vLTMgZJ91UCJYELx6_PNXT=yw`{6OK^;m^|b?LWF6Q{ZowIE;#m#EoP
+zH9>L_RVD-O4314BBkZW+xvBdpGD`!U2X^;8@wxASJ25(biDTRvJ9?N&j|ly5E6Bbv
+zxb7X_vQFVgHGaRBEbXG_7G`NXb)`m$4Vpq07+BG4&ZpixY7kew%Xg%$AL<2lwK&Tr
+z%pt=9Ed$7SCxn$`qE<8`6xL5D>6?77<S17=)#@FE#na1onqfRCKy<mV>z0(tdBBx3
+z>BZ$Z4jkr`1BEG1meP-wLn3JaPcLtOuFN>`Qk}Taz_x*K#0Q>K&m;#jH48{23G2cj
+zMMl)aSGAOoiu1sv85m}Fasi{WV;KS$r8J_3Yndp?^>%*mk3}uKKIty3W=B6?R?<cd
+zQ-ATYX6FV@E_dveh_UH%e>np<`Iht{ZFl6KaRZOgYN%z#z)RoD=Kb~v1IU{c1@3?X
+zkOb)z9O|HG>K)ggmk>1)li{QXPFJ}7h`s##Gp*3F()O<SUj`U>525c?xyZ5AM*Eo&
+z`x)VQ8dj*@nO13{f0_I+p?FClcF(49(j(nN>G{SIh|f2&z!me8i9Pw571W*Oi*PZ|
+zB4yz;by&@Q1FJ?ZjqmzRYW>2!_2iP@^H*aRAK3#SlkZLHQZLy9llX3<ogOS=i^{sL
+zP&BRM5pY^{lyN(LmL;JOYjf;^np)k*;zwa=GO%3bSji?^-$!+u<|!{O(u%V#z0ON;
+z7VNm^+&FuFoU;(lO$_%^3g`Rv6(Sc$D2!)o@#DSlv;Rfs;5Rt@U!C*x^E(0nu)=>j
+zH~8e98lD36`x~7LCd^Ui%<;|7t5c37<b52ysXW^KU_@`<9$XNXk{1?i1Tk=i>_C{9
+z?kkMwscc)Z72Q6q%CHg3c>mrxSrP-^#-8sD;sUP+VC`4Y(M|>2LYhUIBjykISMO_d
+z=AMgMtZb00y$3!5!pInZ+k!Y2=cCbxPiz;j?q}lrchEb(RKZyKNC<u)9cu`4x$ux=
+z=SqnRy7R~4V@xD(?{5`Hn0RI#G-)opp<RvBIW7c(4*aK=ZxALQ=BAKMOg5BW_@Sjt
+zt1pBOjn|mo@kd}RiQVOQ%=r6w0XIrCs>y{tQgEBGui?A!gH$qh+S~n2j%)nMsS{)I
+z(RmV-m^-xG6iR&_yJ5FGr5}9aQoL;~$yOrx5SVkU3-%0oL{o5zcjskki-HVUu5*kA
+zevOGG)7nE8@`z3S%E@5*02b$%g9aNCB;BE&?^YE>*6rmfJ~g*Bs6|(r&KZTv1F`|t
+zzbPkzx0d=S(2dbT=f}wk=1(pJWfK~V!Oy#R6o2<p0ydRRWsC#AJMUikX-*Hpt=c|}
+zHdulL$MA{nBGi9F>8nU+gpfS=Ym>Jmt^(A@UDs2gOF~WM?`3+ZH)xl~Rt6GKq-3X$
+z8+ubz%D&yo-Aj0Juux^AvmX4C>90gV&aZ$he;277pAJ1K_V<rt-2!FbkL53aZ|*gH
+zRy$`Ix}tPOfiFy$^3$?NCSHM*!t6&wg7u;>XMkz1e_QfJz@5`m%azOVZF5=eEB~B8
+zyySev%{j94fd7SgH=9`j*uTtUJ;Yhw>|5pfk9pP>0N8~si~t@$-ieFqgg4wGRm)sX
+zVq~nq*-0AV+M2s}a1lzsEJ&?FI*}gs1d<}~xomnX;3vlZTMsTrF9tVPdJiQUd5aRS
+zH)sO>Efi!b{)1cH*rvwFG?jrqWEw7-c>60Gsfb;Ng!SR4(6SXA)G+eUG92C90Z>8i
+zQP_%$HNMk75A1$)+V(k#c%BR1AkvQ}K!J&V>%1IPnf;4%{kjn(`h!NqJ@IKG%NG!w
+zCkRaP#~dc47I%iTO<|%RmKY6=37J4m1RpI)TI?h>;#hUML)^c<WeLC=X@PT9pW`k+
+z-LaTAdKb1VNh+L2Xk{O{h@+E!g7fk8=^BZZgpC%8a`Az;iJc!sOEU6lsZsOT^odaw
+T&oBUWJl_VFoa<!%-{}4isj~QL
+
+literal 5230
+zcmai22{e@N+kW1e!HmKflEyanCD}q~nXzOkdrAu$OO}wO_z9V@l(9u*t7MWw+m9C6
+zs<BfFku4&-He1=6X1*77zW(Ps=ljn&Gjm<{{oLF2zVCCM82})_0ajlSAb``{033ob
+zmAcM%!>(r7Mk1~A!w3L4u>cSV>)a9ozzGKc7PhU%*TAv&1OSM$wlv}4#>0_-$IR5o
+zcGbK3Msvbn4uOU40C4M>8R^@F^nD#5Cb%9HZk&B@CGbT#hKk-Gg%UEtW<Yxd_kT^g
+zpVZN_FZBGBvQJdb`Cl2xs2@Vlsn8%}g|};$t470sxi;mS#T(t$i5mNcfrAex#=}py
+zF6ZpB>OSc2Sfwt$t<1sy3AuF0z4>d@X2zCs$1viXjOq4}e=q8FR|`Z`kt@ijQf~(8
+zwq#C^m1I9V_tr|t;p&X11A10GH*1!?yYG1RcT=V4yO;N$ACqSFUj=2Z*InX@!&_bi
+z)J7)tYnJbtiQ|(wCw16Zx^=*gtm^Wn<s_w_GH#48nY~wWqI&MY;A`ZH>!I2@iQZ8p
+z=YWi8I<v{|KHtU{JJb|?=d1>Vhw{xWBB&^z1xTA~73^9-W+3H=Bt*2)IZnJnX0vq~
+zMP`EQj*h$<-T+uGLFw0oACDw=&((WO4>&8!AiI8HmS-#ZzNrZ<AWJa}`%saw*1<jH
+zwTB=7Jm`|l>S?-ZGF`RwbFp=rmYWoJi*Z}SDfpMj*k@JwMFeay>nLI@VWActr%L8Z
+zZCV&q*V>TpHLlH?A+kbOrk;Ue4_6mM>+#%}<lL$-;<A0+zgt8+kcYe}$gU9P;zLju
+zsVIEx=SaQ8i}3I9V7NQcV(uAr>?{TOPR;N6kA<yil)cRB>L;(aYeNoO=(}bIU(t{U
+z{GV8Wr<{ep5!cTx(ZTRyqRo7NJgbf(!p|jl5w-b6h%dQs{8wYL_%-I%;a1_h<K+uW
+zxhc~x&a$5%Xhhe0soRilY~7HRjxlczET!SF>`npy8*Lt+maIgxQj2PdakQ7jN^Vj*
+z-7Pli9{Y47WtdU-6Iimx2ukcPO5k7=E{EHJIr5f7W5fNIpJDER1|xoi_(63P*DpBH
+z4bQC?t(fw>EicVylTlxGF53%NqV^h~NvpPPfS+9JbBFb4>m8IV4Z#z&T68nQGwa8=
+zL~NcH8Y0-h%VdCNP3U~GVY_AwuvUD3hy5j9NgqY!?(JlbSZne~0-1QYG>ZE2e+>z1
+zhJC$VzgO7R?0HAA!$<+7Bujt`2aXP<d?MaK@dLbb=6{y5tK0LM$h)@#iy++)J@CsU
+zoq(XiU73Qybk{rVLYxu6vg42#p!L?|hs41sG)NCL{nMLp!4>9}3s`__pbV4X`0q#l
+zj*pc5JN{OO$vmHhAsnw^w4P{Fo5#9km>58SNbANmOgF#a$+`i{@wbt1Zhgghb+^C5
+z=th?9OhdSP>iT?jYn^=hn{=&{H!X@+DW33yppf`h{>5!c6g6fxS0@Fe&{vXSdBHk)
+z@)z+}degg}drc4>E?G@>8+=XtZ#N&WoqFM0fH0$i;>J@HpX=|+#s^PW5m=|*LI}ow
+zdFJqtxrHu8VgfZh{iTio<umvBh2y%Ip2Rv^$%Z=nI1F7k&(bOU?cOKX%yZ`&cZt;<
+zuFon`HwEt^UYcZo!QEZ#GEQ_(yj6fiD1^?dtc=vl+nb4n9hGj-ZqRAybC-gy?aoU`
+zQqG;5IHyMoBb=0>rWv2vGxjQ6537Zv(s=WX5!iP9PE#PIN5f-CMqD<owh(QSaMD~3
+z@QWEG#i0m!(S_>Sz~~HCOKvTq!DuZc%N*RLy(!prG+a+X{p6Q7zZ6yT495#+`>nWg
+zXuM4#TEPW+H0eBKa5CO12wNo34xPPei~wi`4iuw`G3XwYAQIt1;)(=Zk)j-&q8tk+
+z2#n0ga53STATozOoj{8s?2FPjG6C^X1~%3RYa!8>Q3BKk0=Au>+C^Ud9H*~-7V=B!
+zA+TBo@X9=6+9aCPiRKrBXn4syX<&1c_9iR_7$r&RVM%j^B~Q#$VXG)stE<Y6)~&LN
+z6(f&wkmm$IDE$yr_793GUKn6SaC#JG0wyDScHOlAvsVUoB1l$KBws}Fdn+(`>B<{S
+zop(?x8tle#d7R`YRUKMP1a0$i)kjf7F%l3VKy=cHA8^ty9EhC74{Sw{-s)I0O@Q#s
+z-MU*F;N24g%tlDF5)hf3chs^7LF*nD=Le|`k;6m;gJG0YWy?XoAOQ`bE+6*QaY_p_
+z1Uit7T%{&d=N;&W{vA6MbGb88!6_lk0GQ&r;@M~*FSjz1E=3L5_6-9OywVBpD1X)x
+z0@j&FUd(ODD-`UXTG_fD9oW}IG>E&4Dq<M|Q_;0VX8*x{`xMZxi6juGd*XM*+5mqN
+zuaEPG#jW}1)|Ty>M)Q2|^h)}7*jT{r(X?J2*SI<<iDRRUtmzL41Zj9pox&K&EAZ2-
+z4`6U-y`A;B(%U`O+lRq=@%3_a+Z9iI-ZB>igF;;X3g4>m3M^@0*P?zf%8uPENj-*?
+z<P~J!8r4SmyAt}wvQ`_>Y~_JuNb`I?0*n^Y<JXcFhMH{CYGsuF2|``u@Qce1=Ya~3
+z(R)!_xVc<GhYP@%(*RDpzqv4BzhKXvpLQ7AU-D+CvI-%##ty<TY4*6%_-8~GKBcs`
+zz>796p_uhx1KEePn#(S+^2e(^q@Q2j!a^jweP(Mx4kE$<^d(h}?yD#@b+xaL?(c*5
+zTd%A$S5;n7`&T_vBkU_cbi=7@zH5yIGXF^c*SO7BuM94S^<D~!jlz2zSk)m_jMXaz
+zJP<Hl)d%O!J|;sqHLdkI39DifH7rr-BvtLOnls?Lhblq-^J>E41&XKYP<gdC5f(=4
+z^?Xh@OGJk5M80`%2TwcmrkDGGdiOA8riD;yX2-JmRp50!sL@Fq_5LEVo}$fC=19e*
+zQ|#EYlhZyRMQeW05J(pR>-q=mLXqKz5<uq2qTeMdB9D}9UU|Sl2FT<vQz81S7zGE+
+zBVIuaS0V<;u}|^eIE`S;=(6*-&K?yP3Ut8=PsR+AW5a!T5!ydjoN!A@>i(nlp$X?k
+z2S>aZA3!ntD5dL(za#UQlh3!?h@JeWPxL<t-j>Osjfsriu`K8KIa3}%sFr74EOFM9
+zdG<q&q;V>9`j^c_#c^?mGzg#jy<1UyKJ2iRd1kV44E2gUGkn=e{AzFGwoNLT$>xv7
+z+?#oH=_zK<L)T7jua1g;WkZ|yCC+zfcW1+gNnp0u(&&K!IqLr&IRO=RQ`e51wR@aj
+z0l<O!edKf`CUlZSfBn!-$T?q3sEI_^R7;{wNc{D3^k*f{8eSfH>+S38;UVdBb}VX0
+zeg>($#L?wfJbwNQ{?zI6>;WI`<!3u)$i2jWva@$=f3ageBJN1+Sl3rCTY{?ERyEaP
+zoL+U+$peplT@01#IZnK*FS@zH(YI^op#m!<ZIw=blg7MH31+#{5k(gyL^HT@_~VIt
+z-c{_m65`w!G*N*6aq}wATa|)vtxr0azP?{B#|M0G(waN(lc{x_XJUhw`C}{onSt`K
+ze^EAM9rz%T)ETxoZiA7FD-3#Z;os#nTs#-cZ`#)D7co<HANCu+`K0V%?^N@r=~jE$
+znJZ5Chhkr<C}9<n!0C|~q1~JHO11d{2(fs!gAsh4Z|dncrWS2<sKLrw9vmDy{vy0=
+zFQ{tl;tdk%j<;Yr%7PoB4(SUT4anR<;&nfMFl{3)SaP2&FTeOykHQmfyqT-GJp9w#
+zv=Vx3=$Z;(vZk0v5kuQ6NGbPgx`SAFDUi){&5X7~EipgNCZQPr7=ePNA77`|p~iBf
+zGM5(`Ojs#ESq=tr%Z=OqqJpT9U>2clzMJ7^1mu@O0)#98(-=iarQ8c_+YMdmC*C0Y
+zW3opjo{FBaqRK5=DG2}0;V3}A&MetlC7)C#N4ok`UhspX!2^u76{}~{hcsjJx#VNK
+z6|y86?6~f@UUdLRS6p_r53$4tm{Eln`6~A}$*{}D==%|MWt1LA0~JhL&_tLeUcH%k
+zN_X-ikZhKytZ{uyJBweQq@S~78(4D95_i2uX}cH2HZif#adR@wTlkTYC=XODk$frE
+zv0P=x*@}MUnkOIejc0<@JP||6;?nmL4m^7v>D};zZ@`LdC^9zl(OE_;aND#<;f7B!
+z6+FJdI(kqF72;#5bbT#B1ntd<O$m2tM1N4jVM%B4V?SGXJvTgVR*y3Kd>~IfY3`hR
+z?4Db<&!&4i`Fj?5ZN$Caz$>YhWRrJRf3s~zk1W2jQxGx&+n}QeL6j2u^2W;>JB?Gc
+zqaJU%cb_cAIi+UWSgpsKA!&30d!)t<lcs2Q+q$>r#0Gm88qV-C{&uIDY^;*5-PA`Z
+z>M5)wVp2#Q1~^&7q;>!d1QijJhe}`|v<)#CJS#;N7nVe96bN<Os0)2>QwT&%mIREV
+z+M=bKF<`R21ctRYn=$mp#xw!KAzqCpq8==DOjQM?5QCNG+A=C32DvyGI1LaxQRwt&
+z<+<ckAZaEoo<=mHqBB!G7WsBV2C2q9ebE<zZ(xcU>m5eT<BtE;{Y{lW3!u|ja)aHJ
+zwk~`Tm0C#DYrcKn`|z{ZnC(%bDAOLL52H92f3_w;U9dEMN3*{6vOOpDbBz#}W_gTo
+zKk?XSN)p&2^7FHq^oKO!1AX@&wpAtM^yrv5KWF<5SMi1NNg-A&&qS68T1~Oo?Ic=<
+zlGRV#)Yd5At>jYz@+EFCU){T}=F3yNTsz8Ad>Y}WRG)cUc|VjdafxY|Yq>37@VGhV
+z#HD}og$@WWa(Z_E62gt1+!dQ@wLQ`}LK$OQx*Nd-9Y5)qu}`e!U0H2rXmvYFe1DXC
+zwDZN4mKB9}r2%h(shXY9Id@d$f)j0Dqqhecu_u<FB`u*fWHyO-#BbI+-tBSly`1Ah
+zFR`e)s8E+By!zYx|JyuCu$#2DdEW5~_y7Px;`ioxta4wSH8$siT+b176xu6>Q6q)M
+zVU0>Ko~otVhe{Kk)dUL#2MaA6Q$cqLMNo$}FL8NW_QVul^$~ZUmMNF_CyeTz{^mCR
+zp*hjCy0oNxBvv>!>q1r#s-wK+dFMdQ)oARXn5`aPn`B{LSw~6x1D8#fm*$*kt>Q`&
+z$cnRfji0x^EHLwbh*mqb@St+D{>bU3z>o%x^5@^B6pk3A$dT&bzt|(Xw=JG`O6Omx
+zy4F$6s667#i9OD0thtYjoL|p#O&HH{kZXJV^3AKx24LaIIA`982np3j4Aj$|YIvS{
+z|LcI!vapUj4}?CKfbu+VxCwE6nlBU0Q1?bJh3-5e1sd-W2x2Uu8~nUU0{&rIO|oDj
+z)QU0M+`0-ZNQag>cw>z*WjgOwWkC1$3~FO#v;o53!VlBLP3imCCJZ$(1r;S~-7-x3
+zuq@5m8(A%^%d!lZcKI#{zgB|hV?6uJ63w5|Nmk>ua%%XP&T;*`$8fJjt3ZBS`EKKr
+z?>7GHHRKrLA>hqbwEgAbO4sGSQ3ZCR9$|yq9ak~i;LDeu?k_0m<8DG9d37{)R997v
+z+a%_3(EIc^NViztHrdwfR1kqU6SXn=8ahC!r5>AEYfe*>ZOB*X7-p*19Cu~vz8oA;
+zP9eu_Ovpbh=izuG|HrL|U7Pp6cU18^SBpC4-lJJxs;h1JFeu}7$3kf<8yX1m{T6(a
+zw)el>R|MEkSi7%IhlYNK{}kG^eqXtgNr-*}ZeCKAIBgI)OHmqGw0<Ne+y+@&1KLCf
+z!`4CAEfYLMPI~F~^EXvnW=N_8_mRybrA3A5vj!Q^?ps1ILw0SqP93_aa)#4&A5IQg
+zenm^uj!n@S<!K;jmyf4>rPg7QWk`}w#ZL0xr(*pOL3==K#<P-Z6*-EL-S0t9MK9>P
+zoH<Q$%-C`PNrDkj_<Un0wf{>KX<u=4c--qiHxp`S3Qla}(wweBSfs5^V3f2_^mpp_
+zs1}C3r5Zi+D?M*hu4;2VVY|Nj&2F*iR}fO1BU*`{x57uKkUI}jjpwS;zze>crS32-
+z?3EFjF`lCCc*RxfsxjpFNWWcItm&IB5G?Qa-~2|q{=cXR|L+E{Yidf&vz=iQ_eV{D
+zI3;<WlMumI$BwHbJmJ}BdZk3^^5uh^uDdw3)P^4Es@H+U+42}D_kf4i;b`?eS|L1T
+zRSi6e%^HlB!z1ii!w=+*E@^JS6xlST2218}L5*P`B6yf^o*-YVndh1!YRY4}O*y#G
+m71TS?LkYIBcr!CoLHQFeH3V+;ZUI`_|1>EMcQ^h$!T$hzM$7yF
+
+diff --git a/tests/desktop/test_desktop_icon.py b/tests/desktop/test_desktop_icon.py
+index dd782ecb..ebe332e5 100644
+--- a/tests/desktop/test_desktop_icon.py
++++ b/tests/desktop/test_desktop_icon.py
+@@ -5,6 +5,7 @@ writer's), and the ICO frames against the real shipped file."""
+ 
+ from __future__ import annotations
+ 
++import math
+ import struct
+ import subprocess
+ import sys
+@@ -130,3 +131,147 @@ def test_review_the_frames_are_sized_by_their_own_header_not_the_directory() ->
+         di.ico_frames(bytes(ico))
+     with pytest.raises(ValueError, match="directory"):
+         di.icns_bytes(bytes(ico))
++
++
++# ── LODESTAR's own icon: a nautical COMPASS, not the old ✦ star (session 19, R-186) ───────────
++#
++# The operator (2026-12-17): "a new unique Icon [on] my desktop, that is NOT a star" — "A nautical
++# compass". The oracle below is the TEST's own reading of a picture (the colours typed here as
++# the brand's hex, the geometry measured as fractions of the side), never the drawing module's
++# constants, so a drawing that drifts cannot carry its own check along with it.
++
++_GROUND = (0x0B, 0x12, 0x20)
++_GOLD = (0xF0, 0xC2, 0x4B)
++
++
++def _committed_lodestar_ico() -> bytes:
++    from importlib.resources import files
++
++    return files("schedule_forensics.web").joinpath("static", "lodestar.ico").read_bytes()
++
++
++def _px(rgba: bytes, side: int, x: int, y: int) -> tuple[int, int, int, int]:
++    at = 4 * (y * side + x)
++    r, g, b, a = rgba[at : at + 4]
++    return r, g, b, a
++
++
++def _near(c: tuple[int, ...], ref: tuple[int, int, int], tol: int) -> bool:
++    return all(abs(int(u) - v) <= tol for u, v in zip(c[:3], ref, strict=True))
++
++
++def _compass_problems(side: int, rgba: bytes) -> list[str]:
++    """What keeps ``rgba`` from reading as LODESTAR's compass at ``side`` pixels — ``[]`` when it
++    does. Four readings, each one a four-point star fails:
++
++    * a BEZEL RING — on every one of 72 headings some pixel between 0.36 and 0.45 of the side
++      from the centre is gold ink (a star is ink there only near its four points);
++    * a RED needle half — red ink (R high, G and B low), which a gold-on-dark star never has;
++    * NOT four-fold symmetric — a star (and any rose) maps onto itself turned a quarter turn;
++      a needle red at one end does not;
++    * the brand's ground — the centre of the left edge is the dark ground, fully opaque.
++    """
++    problems: list[str] = []
++    c = side / 2
++    gold_ring = 0
++    for k in range(72):
++        ang = 2 * math.pi * k / 72
++        hit = False
++        for i in range(19):
++            rad = side * (0.36 + 0.005 * i)
++            x, y = int(c + rad * math.sin(ang)), int(c - rad * math.cos(ang))
++            px = _px(rgba, side, x, y)
++            if px[3] == 255 and _near(px, _GOLD, 60):
++                hit = True
++                break
++        gold_ring += hit
++    if gold_ring < 70:
++        problems.append(f"no bezel ring: gold on {gold_ring} of 72 headings at 0.36-0.45")
++    red = sum(
++        1
++        for at in range(0, len(rgba), 4)
++        if rgba[at + 3] > 200
++        and rgba[at] >= 150
++        and rgba[at] - rgba[at + 1] >= 70
++        and rgba[at] - rgba[at + 2] >= 70
++    )
++    if red < max(2, side * side // 400):
++        problems.append(f"no red needle: {red} red pixels")
++    turned = sum(
++        1
++        for y in range(side)
++        for x in range(side)
++        if not _near(_px(rgba, side, x, y), _px(rgba, side, side - 1 - y, x)[:3], 40)
++    )
++    if turned < side * side // 100:
++        problems.append(f"four-fold symmetric like a star: {turned} pixels move a quarter turn")
++    edge = _px(rgba, side, 1, side // 2)
++    if edge[3] != 255 or not _near(edge, _GROUND, 3):
++        problems.append(f"the left edge is not the dark ground: {edge}")
++    return problems
++
++
++def _four_point_star(side: int) -> bytes:
++    """The OLD picture's shape, drawn here (one sample a pixel): a four-point star of gold, its
++    points 0.42 of the side out on the compass headings and its waist 0.13 — the negative
++    control the compass reading must refuse."""
++    c = side / 2
++    pts = []
++    for k in range(8):
++        r = side * (0.42 if k % 2 == 0 else 0.13)
++        ang = math.pi / 4 * k - math.pi / 2
++        pts.append((c + r * math.cos(ang), c + r * math.sin(ang)))
++    out = bytearray()
++    for py in range(side):
++        for px in range(side):
++            x, y, inside = px + 0.5, py + 0.5, False
++            for i in range(8):
++                (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % 8]
++                if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
++                    inside = not inside
++            out += bytes(_GOLD if inside else _GROUND) + b"\xff"
++    return bytes(out)
++
++
++def test_the_compass_reading_refuses_a_four_point_star() -> None:
++    """The negative control: the reading below is not one that agrees with anything — a gold
++    four-point star on the dark ground (the old icon's shape) fails three of its four parts."""
++    problems = _compass_problems(256, _four_point_star(256))
++    assert [p.split(":")[0] for p in problems] == [
++        "no bezel ring",
++        "no red needle",
++        "four-fold symmetric like a star",
++    ], problems
++
++
++@pytest.mark.parametrize("size", [256, 128, 64, 32])
++def test_lodestars_icon_is_a_compass_not_the_old_star(size: int) -> None:
++    """The drawn picture AND the committed favicon's frame read as a compass — a ring, a red
++    needle, no quarter-turn symmetry — at every size the reading can see (at 16 pixels the
++    ring's antialiased edge reaches the pixel the ground is read at; the pixel pin below holds
++    that frame)."""
++    assert _compass_problems(size, di.lodestar_rgba(size)) == []
++    frame = di.ico_frames(_committed_lodestar_ico())[size]
++    w, h, pixels = di.png_pixels(frame)
++    assert (w, h) == (size, size)
++    assert _compass_problems(size, pixels) == []
++
++
++def test_the_committed_lodestar_icon_is_the_drawing_pixel_for_pixel() -> None:
++    """``web/static/lodestar.ico`` — the favicon LODESTAR serves and the bytes the Desktop icon
++    is cut from — holds the five sizes, each frame decoding to exactly the pixels
++    :func:`lodestar_rgba` draws now (the deflate stream is not byte-pinned, zlib builds differ;
++    the pixels cannot). A drawing changed without regenerating the file goes red here, naming
++    the size."""
++    frames = di.ico_frames(_committed_lodestar_ico())
++    assert sorted(frames) == [16, 32, 64, 128, 256]
++    stale = []
++    for size, png in sorted(frames.items()):
++        w, h, pixels = di.png_pixels(png)
++        if (w, h) != (size, size) or pixels != di.lodestar_rgba(size):
++            stale.append(size)
++    assert stale == [], (
++        f"lodestar.ico frames {stale} are not the current drawing — regenerate it: "
++        "python -m schedule_forensics.desktop_icon lodestar-ico "
++        "src/schedule_forensics/web/static/lodestar.ico"
++    )
+diff --git a/tests/lodestar/test_lodestar_shortcut.py b/tests/lodestar/test_lodestar_shortcut.py
+index ea0a22e6..d650c163 100644
+--- a/tests/lodestar/test_lodestar_shortcut.py
++++ b/tests/lodestar/test_lodestar_shortcut.py
+@@ -55,8 +55,10 @@ def test_the_macos_bundle_launches_the_archive_with_the_interpreter_that_made_it
+     archive = tmp_path / "My Lists" / "LODESTAR.pyz"
+     files = shortcut.bundle_files(archive, "/usr/local/bin/python3", [])
+     plist = plistlib.loads(files["Contents/Info.plist"])
++    # the icon is named for the compass (session 19): a new name, so no cached star shows
+     assert (
+-        plist["CFBundleExecutable"] == "LODESTAR" and plist["CFBundleIconFile"] == "LODESTAR.icns"
++        plist["CFBundleExecutable"] == "LODESTAR"
++        and plist["CFBundleIconFile"] == "lodestar-compass.icns"
+     )
+     assert plist["CFBundlePackageType"] == "APPL" and plist["CFBundleName"] == "LODESTAR"
+     launcher = files["Contents/MacOS/LODESTAR"].decode("utf-8")
+@@ -67,11 +69,13 @@ def test_the_macos_bundle_launches_the_archive_with_the_interpreter_that_made_it
+     # written to a Desktop: the bundle's shape, the launcher executable, the icon in Resources
+     desktop = tmp_path / "Desktop"
+     desktop.mkdir()
+-    icns = desktop_icon.write("lodestar-icns", tmp_path / "LODESTAR.icns")
++    icns = desktop_icon.write("lodestar-icns", tmp_path / "lodestar-compass.icns")
+     app = shortcut.write_macos(desktop, archive, "/usr/local/bin/python3", [], icns)
+     assert app == desktop / "LODESTAR.app"
+     assert (app / "Contents" / "MacOS" / "LODESTAR").stat().st_mode & stat.S_IXUSR
+-    assert (app / "Contents" / "Resources" / "LODESTAR.icns").read_bytes() == icns.read_bytes()
++    resources = app / "Contents" / "Resources"
++    assert (resources / "lodestar-compass.icns").read_bytes() == icns.read_bytes()
++    assert sorted(p.name for p in resources.iterdir()) == ["lodestar-compass.icns"]
+ 
+ 
+ def test_the_desktop_entry_quotes_exec_per_the_specification(tmp_path: Path) -> None:
+@@ -117,8 +121,9 @@ def test_ensure_writes_once_and_honours_a_deleted_shortcut(
+     entry = desktop / "LODESTAR.desktop"
+     assert first.made and first.path == entry and "double-click it" in first.note
+     assert (data / "shortcut-made.txt").read_text(encoding="utf-8") == str(archive)
+-    png = data / "LODESTAR.png"
++    png = data / "lodestar-compass.png"  # named for the compass (session 19), not LODESTAR.png
+     assert png.read_bytes() == desktop_icon.png_bytes(desktop_icon.lodestar_ico_bytes())
++    assert sorted(p.name for p in data.iterdir()) == ["lodestar-compass.png", "shortcut-made.txt"]
+     text = entry.read_text(encoding="utf-8")
+     assert f'Exec="{sys.executable}" "{archive}"' in text and f"Icon={png}" in text
+     assert entry.stat().st_mode & stat.S_IXUSR
+@@ -136,6 +141,107 @@ def test_ensure_writes_once_and_honours_a_deleted_shortcut(
+     assert shortcut.ensure().made and str(other) in entry.read_text(encoding="utf-8")
+ 
+ 
++@pytest.mark.skipif(sys.platform != "linux", reason="the Linux writer runs for real on Linux")
++def test_an_older_lodestars_star_shortcut_is_replaced_by_the_compass(
++    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
++) -> None:
++    """Session 19 (the operator: "a new unique Icon [on] my desktop, that is NOT a star"): a
++    Desktop that carries an OLDER LODESTAR's shortcut — its entry pointing at ``LODESTAR.png``
++    (the star), its marker naming the old archive — gets the compass from a newer archive's
++    first run in ANOTHER folder: the entry is rewritten to start the new archive and to show
++    ``lodestar-compass.png``, a file of a new name holding the compass. The same archive path
++    (a newer ``LODESTAR.pyz`` put in the old one's place) writes nothing, as the marker rule
++    says — and ``--shortcut`` then brings the compass in: the documented step."""
++    old_dir, new_dir = tmp_path / "old", tmp_path / "new"
++    desktop, data = tmp_path / "Desktop", tmp_path / "data"
++    for folder in (old_dir, new_dir, desktop, data):
++        folder.mkdir()
++    old_archive, new_archive = old_dir / "LODESTAR.pyz", new_dir / "LODESTAR.pyz"
++    for archive in (old_archive, new_archive):
++        archive.write_bytes(b"#!x\n")
++    star_png = data / "LODESTAR.png"  # what LODESTAR 2.4 and earlier left in the data folder
++    star_png.write_bytes(b"the old star's picture")
++    entry = desktop / "LODESTAR.desktop"
++    entry.write_text(
++        shortcut.desktop_entry(old_archive, sys.executable, [], star_png), encoding="utf-8"
++    )
++    (data / shortcut.MARKER).write_text(str(old_archive), encoding="utf-8")
++    monkeypatch.setattr(shortcut, "desktop_dir", lambda: desktop)
++    monkeypatch.setattr(shortcut, "data_dir", lambda: data)
++
++    def shown() -> tuple[str, Path]:
++        text = entry.read_text(encoding="utf-8")
++        exec_line = next(ln for ln in text.splitlines() if ln.startswith("Exec="))
++        icon = next(ln for ln in text.splitlines() if ln.startswith("Icon="))
++        return exec_line, Path(icon.removeprefix("Icon="))
++
++    compass = data / "lodestar-compass.png"
++    # a newer archive's first run from another folder: replaced, icon and all
++    monkeypatch.setattr(shortcut, "archive_path", lambda: new_archive)
++    assert shortcut.ensure().made
++    exec_line, icon = shown()
++    assert str(new_archive) in exec_line and icon == compass and icon != star_png
++    width, _height, pixels = desktop_icon.png_pixels(compass.read_bytes())
++    assert width == 256 and pixels == desktop_icon.lodestar_rgba(256)
++    # the same path as the old archive (a newer LODESTAR.pyz in the old one's place): nothing
++    entry.write_text(
++        shortcut.desktop_entry(old_archive, sys.executable, [], star_png), encoding="utf-8"
++    )
++    (data / shortcut.MARKER).write_text(str(old_archive), encoding="utf-8")
++    compass.unlink()
++    monkeypatch.setattr(shortcut, "archive_path", lambda: old_archive)
++    assert shortcut.ensure() == shortcut.Outcome(False, None, "")
++    assert shown()[1] == star_png and not compass.exists()
++    # ... until --shortcut, which rewrites it with the compass
++    assert shortcut.ensure(force=True).made
++    assert shown()[1] == compass and compass.is_file()
++
++
++@pytest.mark.parametrize(
++    ("platform", "writer", "name"),
++    [
++        ("win32", "write_windows", "lodestar-compass.ico"),
++        ("darwin", "write_macos", "lodestar-compass.icns"),
++        ("linux", "write_linux", "lodestar-compass.png"),
++    ],
++)
++def test_each_desktop_is_handed_the_compass_under_its_new_file_name(
++    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, platform: str, writer: str, name: str
++) -> None:
++    """The icon file each desktop's writer is handed — the ``.ico`` a Windows ``.lnk`` names
++    (the operator's desktop), the ``.icns`` a macOS bundle copies, the ``.png`` a Linux entry
++    names — is ``lodestar-compass.*`` in the data folder, holding the compass; never
++    ``LODESTAR.*``, the name a desktop may have cached the old star's picture under. The
++    platform is swapped for this call alone and each writer is stood in for (no PowerShell,
++    no Finder here): what ``ensure`` hands it is what is checked."""
++    archive, desktop, data = tmp_path / "LODESTAR.pyz", tmp_path / "Desktop", tmp_path / "data"
++    archive.write_bytes(b"#!x\n")
++    desktop.mkdir()
++    monkeypatch.setattr(shortcut, "archive_path", lambda: archive)
++    monkeypatch.setattr(shortcut, "desktop_dir", lambda: desktop)
++    monkeypatch.setattr(shortcut, "data_dir", lambda: data)
++    monkeypatch.setattr(shortcut, "_interpreter", lambda: ("python", []))
++    handed: list[Path] = []
++
++    def stand_in(_desktop: Path, _archive: Path, _program: str, _args: list[str], icon: Path):
++        handed.append(icon)
++        return desktop / "LODESTAR.shortcut"
++
++    monkeypatch.setattr(shortcut, writer, stand_in)
++    monkeypatch.setattr(sys, "platform", platform)
++    made = shortcut.ensure()
++    monkeypatch.undo()
++    assert made.made and handed == [data / name]
++    lodestar_ico = desktop_icon.lodestar_ico_bytes()
++    expected = {
++        "lodestar-compass.ico": lodestar_ico,
++        "lodestar-compass.icns": desktop_icon.icns_bytes(lodestar_ico),
++        "lodestar-compass.png": desktop_icon.png_bytes(lodestar_ico),
++    }[name]
++    assert handed[0].read_bytes() == expected
++    assert not any(p.name.startswith("LODESTAR.") for p in data.iterdir())
++
++
+ def test_a_refusal_from_the_desktop_is_a_sentence_never_a_raise(
+     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+ ) -> None:
+@@ -228,7 +334,7 @@ def test_the_archives_first_run_puts_the_shortcut_on_the_desktop_and_the_second_
+     assert "A Desktop shortcut “LODESTAR” was created" in out and str(entry) in out
+     text = entry.read_text(encoding="utf-8")
+     assert f'Exec="{sys.executable}" "{PYZ}"' in text and "Terminal=true" in text
+-    png = home / ".local" / "share" / "lodestar" / "LODESTAR.png"
++    png = home / ".local" / "share" / "lodestar" / "lodestar-compass.png"
+     assert f"Icon={png}" in text and png.is_file()
+     w, h, pixels = desktop_icon.png_pixels(png.read_bytes())
+     assert (w, h) == (256, 256) and pixels == desktop_icon.lodestar_rgba(256)

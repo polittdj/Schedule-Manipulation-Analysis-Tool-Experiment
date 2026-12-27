@@ -1,0 +1,21 @@
+from judge import *
+from playwright.sync_api import sync_playwright
+P=[]
+for l in ("Orange","Blue"): P+=[(l,"Three days, one done",300,3,33,1,None),(l,"Not begun",300,3,0,0,None),(l,"A long one",30,600,1,1,None)]
+st=tl(P,"White"); d=kit.deck_of(st,"timeline").pages[0]
+def runs(a,k,p):
+    y=int(p.y*k); r=a[y,int((p.x0-1)*k):int((p.x0+4.5)*k)].astype(int).tolist(); out=[]
+    for c in r:
+        h="%02X%02X%02X"%tuple(c)
+        if out and out[-1][0]==h: out[-1][1]+=1
+        else: out.append([h,1])
+    return " ".join(f"{h}x{n/k:.2f}" for h,n in out if n/k>=.12)
+tag="base" if "base" in T else "head"
+imgs={"pdf":png_pdf(R["timeline","pdf"](d and kit.deck_of(st,"timeline"),marking="CUI",source="t"),"sl"+tag+"p",300)[0],"pptx":png_pptx(R["timeline","pptx"](kit.deck_of(st,"timeline"),marking="CUI",source="t"),"sl"+tag+"x",300)[0]}
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for v in ("bright","dark"):
+        with tb.served(b,st,"timeline",view=v) as (pg,L): big(pg); imgs[v]=shots(pg)[0]
+for n,a in imgs.items():
+    k=a.shape[1]/960
+    for p in d.items: print(tag,n,C and d.lanes[p.lane].name,p.name[:12],runs(a,k,p))

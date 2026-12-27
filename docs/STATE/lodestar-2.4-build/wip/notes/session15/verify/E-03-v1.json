@@ -1,0 +1,243 @@
+{
+ "area": "E-03",
+ "key": "XLATE",
+ "head": "c664873d418f0b754f4183f63d76899e805402d9",
+ "verifier": "E-03-v1 (Fable 5.2)",
+ "started": "2026-12-10T14:59Z",
+ "ended": "2026-12-10T15:20Z",
+ "entries": [
+  {
+   "id": "LAW1-160",
+   "verdict": "HOLDS",
+   "restated": "web/i18n.py:1008 holds a Spanish sentence for the CUI banner that says CLASSIFIED (no 'No'); line 88 is right. It is a RECORD (operator question Q5, POLARIS frozen), not fixed at this head; the question for stage E is whether the shield keeps it off every page and sheet.",
+   "oracle": "The wrong sentence typed in the probe from the note (STAGE-E-G5.md:47), never read from i18n.py; a Spanish session's 32 pages searched on screen (text nodes, attributes) and in each page's real print (page.pdf -> pdftotext); the server asked directly.",
+   "evidence": "p4_sweep.py: `server_answer {'Controlled Unclassified Information • CUI': 'Información Clasificada Controlada • CUI', ...(CUI): 'Información no clasificada controlada (CUI)'}` (the defect is live on POST /api/translate); all 32 pages `ok ... wrong [] [] english nodes [['cui-banner cui', True], ['cui-banner cui bottom', True]] pdf {... 'wrong': 0, 'clasificad': 0}`. P1's 8 one-pager prints: marking x2 per sheet in English. Mutants M3, M5, M14, M15 (a strip, translate.js, the top banner, the bottom banner unshielded) each RED by name. fr/de/pt carry the negation (read at i18n.py:1007-1012)."
+  },
+  {
+   "id": "LAW1-270",
+   "verdict": "HOLDS",
+   "restated": "On Polaris²'s two One-Pager pages in a non-English session the printed sheets' two marking strips, the source line and the pager's count carry data-no-i18n: none is rewritten by the page's catalog and none is handed to /api/translate; the sheet's slide is shielded exactly as the screen's (it is not: R-52 (1)). LODESTAR itself has no translator.",
+   "oracle": "A stub answering /api/translate that records every text (and rewrites it `<<MODEL …>>`); the English marking sentence, the source line and 'Slide k of K' typed in the probe; the real print (page.pdf) read back by poppler page by page. Hostile feed: five marks in a task, its swimlane and the file's name, the sentinel in an unselected column G, loaded through the page's own file input.",
+   "evidence": "p1_xlate.py, 8 cases through the page's own file input / language select / window form / pager / page.pdf(): tl K3 es, tl K1 es, tl ONE item fr, tl window es (120 of 130), tl K3 de UNCLASSIFIED, cmp K3 fr, cmp K1 es, cmp window es. Every case: `PDF pages K [(2, 0, 1, 1, n, …)]` = marking x2, other marking 0, source line x1 on EVERY sheet; `PDF source lines == served: [True…]`; counts `['Slide 1 of 3','Slide 2 of 3','Slide 3 of 3']`; handed 110-459 texts with `'marking': 0, 'generated': 0, 'by POLARIS': 0, 'Source:': 0, 'Prior:': 0, 'Slide ': 0, 'sentinel': 0`; `non-loopback []`. The slide's own texts come back rewritten in the PDF (`<<MODELRow000>>`): the stub was live in the print. Sentinel in no printed byte of the 8 PDFs; the marks as text. Mutants M1 (line), M2 (count), M3 (strips), M4 (sheet slide always shielded), M5 (translate.js ignores the attribute), M14, M15 all RED by name. LODESTAR: /static/translate.js 404, POST /api/translate 404 \"no studio action named 'translate'\", no translate/i18n member in LODESTAR.pyz (p3_lodestar.py)."
+  },
+  {
+   "id": "NUM-507",
+   "verdict": "HOLDS",
+   "restated": "The two One-Pager painters (onepager.js, onepager_compare.js) re-fit a slide's texts to their cells when the page translator rewrites them (a MutationObserver on childList / subtree / characterData, never attributes); an untranslated K = 1 screen slide is byte for byte what it was.",
+   "oracle": "(a) the SAME pages served from a copy whose painters lack the observer (= the painters before R-57: `git diff 8538ccb^ HEAD` of both files is the three observer lines) — host outerHTML compared with cmp; (b) the LAYOUT's own cell width label_w from the page's JSON blob, against each label's drawn length (its textLength when held, else its measured length).",
+   "evidence": "p2_refit.py: English K=1 both pages and slide 1 of K 2 / K 3: `IDENTICAL` x4. p2c_wide.py (letter-spacing .9px appended to the served app.css so 47 / 33 texts ARE held): `IDENTICAL` x2 (sha 8112985f… / 6a878002…). Spanish + stub: head `held_labels 58/58, 15/15, 20/20, drawn_wider_than_cell 0`; no-observer copy `held 0, drawn_wider_than_cell 58 / 15 / 20` (103.33 in a 35.05 cell). p2b_sheet.py: every printed sheet (K 2, 3, 1; both pages) `held == labels, wide 0`; at rest `rest_attr_muts 0, rest_other_muts 0` (no self-trigger). No number changes: the fit sets attributes only."
+  },
+  {
+   "id": "LAW1-034",
+   "verdict": "HOLDS",
+   "restated": "R-L1 (5): every HTML page LODESTAR serves says translate=\"no\" and carries Google's notranslate meta; every text box says autocomplete=off spellcheck=false writingsuggestions=false. R-L1 (6): on Windows the listening socket gets SO_EXCLUSIVEADDRUSE and never SO_REUSEADDR. R-L1 (7): page-only names are not printed (E-05's line LAW1-049; E-07 holds the bind as LAW1-054).",
+   "oracle": "The HTML standard's attribute names and values typed in the probe; a live LodestarServer asked by raw HTTP for every kind of answer, and Chromium's own DOM properties (html.translate, input.spellcheck, input.writingSuggestions) on the live pages in three states; winsock2.h's definition for the bind.",
+   "evidence": "p3_lodestar.py: HTML answers = /launch, /onepager, /onepager-compare, the 413 refusal page, the stopped page: each `'html_translate': ['no'], 'meta': True`; 404 / 405 / 400 answers are text/plain or JSON. Live DOM, empty / excel / schedule x Timeline / Compare (palette, data drawer, history opened): boxes lsPaletteQ, lsTitle, lsTarget each `('…', 'text', False, 'false', False)`, `BAD [] {}`, root `['no', False, False]`. LODESTAR.pyz current, its four page modules == src. Mutants M6, M7, M8, M12, M13 RED by name. (6): `_bind_options('nt') = ((1, -3, 1),)` (the stand-in for SO_EXCLUSIVEADDRUSE, no SO_REUSEADDR), `allow_reuse_address False`; M10, M11 RED (test_lodestar_does_not_share_its_port_where_a_second_bind_would_succeed). (7): the three page-only print tests green at head (run, not mutated here). p6_history.py: titles 'Timeline — LODESTAR' / 'Compare — LODESTAR' / 'Launch — LODESTAR', no URL or redirect holds content.",
+   "unverified": "Windows itself (a real second bind); Edge or Chrome honouring the opt-outs on a loopback page (headless Chromium has no translate offer, no enhanced spell check)."
+  },
+  {
+   "id": "LAW1-057",
+   "verdict": "UNVERIFIED",
+   "restated": "R-L1 (4): a browser's own features (Chrome first by ruling 21: translate offer, enhanced spell check, Help me write, history / sync; Edge second) can send what a LODESTAR page shows or what is typed; the operator is told, and the README and the ADR name it.",
+   "oracle": "None available here: no Edge, and the headless Chromium on this machine has none of those features.",
+   "evidence": "What could be run: the page's side holds (LAW1-034 above); a browser's history would keep only page labels and bare paths (p6_history.py). Not at this head: lodestar/README.md:192 still reads 'It serves its pages only to this computer's own browser' and no shipped file says a word about the browser's own features (grep InPrivate / translate / spell over lodestar/README.md, docs/USER-GUIDE.md: 0 hits) — stage F's STAGEF-013 / STAGEF-041.",
+   "settles": "The operator's own Chrome (then Edge) on a LODESTAR page: no translate offer with a non-English browser language; enhanced spell check and Help me write show nothing on the three boxes; or the operator's answer to Q17."
+  }
+ ],
+ "side_lists": [
+  {
+   "id": "ATTACK-222",
+   "said": "ruled by R-52 (1); at head the sheet's slide is shielded exactly as the screen's host (neither is): M4 red, shielded == [False, [False, False]]"
+  },
+  {
+   "id": "ATTACK-356",
+   "said": "its 'source line + pager under translation and F8a's teeth' is closed at head (LAW1-270 above); its other items are other areas'"
+  },
+  {
+   "id": "ZF09-031",
+   "said": "E-12's; seen in passing: pager 'Slide k of 3', subtitle 'slide k of 3', 3 printed sheets on the Timeline (p1 tl-k3-es)"
+  },
+  {
+   "id": "UNVER-011 / -059 / -064 / -072, ATTACK-005",
+   "said": "still UNVERIFIED: no Edge, no full Chrome here"
+  }
+ ],
+ "findings": [
+  {
+   "id": "E-03-F1",
+   "class": "TEETH",
+   "law": "2 (NUM-507)",
+   "title": "The painters' re-fit observer can be removed and test_a_translated_slide_keeps_its_texts_inside_it_on_screen stays green on this machine: it judges 'past the viewBox' only, never a text against its cell",
+   "repro": "scratch/E-03/mut.sh 'M9' static/onepager.js '<the observer line>' '' -- tests/web/test_onepager_deck_browser.py::test_a_translated_slide_keeps_its_texts_inside_it_on_screen ; the same for onepager_compare.js; again with FONTCONFIG_FILE=scratch/E-03/fc/fonts-ci.conf (Liberation Sans for Calibri); behaviour: python p2_refit.py m2 in the copy scratch/E-03/m2",
+   "printed": "M9 (Timeline painter): `1 passed in 4.00s` (local fonts) and `1 passed in 4.84s` (Liberation Sans). M9b (Compare painter): `1 passed in 5.60s` (local fonts), `1 failed` under Liberation Sans (op-legend-text 7.65 past). Both removed: `13 passed, 50 deselected` over the module's translat / pager / sheet tests. Behaviour changed: `held_labels 0, drawn_wider_than_cell 58` (Timeline), 15, 20 — a label 103.33 units long in a 35.05 cell.",
+   "files": [
+    "tests/web/test_onepager_deck_browser.py",
+    "src/schedule_forensics/web/static/onepager.js",
+    "src/schedule_forensics/web/static/onepager_compare.js"
+   ],
+   "not_established": "That CI's own font set kills the Timeline mutant (the test's docstring says a label 3.76 past there; my Liberation-only set is not CI's)."
+  },
+  {
+   "id": "E-03-F2",
+   "class": "TEXT",
+   "law": "1",
+   "title": "web/i18n.py:1008 — the catalog's Spanish for the CUI banner says CLASSIFIED ('Información Clasificada Controlada • CUI'); the server answers it on /api/translate; no page or sheet shows it at this head (known: Q5, POLARIS frozen)",
+   "repro": "cd $B/wt/E-03; PYTHONPATH=$B/wt/E-03/src:$B/wt/E-03/tests python -u $B/scratch/E-03/p4_sweep.py",
+   "printed": "server_answer {'translations': {'Controlled Unclassified Information • CUI': 'Información Clasificada Controlada • CUI', …}} ; 32 pages: wrong 0, pdf wrong 0",
+   "files": [
+    "src/schedule_forensics/web/i18n.py"
+   ],
+   "not_established": "Pages with a schedule loaded other than the two One-Pager pages (the sweep's session held no schedule)."
+  },
+  {
+   "id": "E-03-F3",
+   "class": "TEXT",
+   "law": "1",
+   "title": "lodestar/README.md:192 still says 'It serves its pages only to this computer's own browser' and no shipped text names the browser's own features (CONTRACT R-L1 (4): corrected in 2.5.0) — stage F's STAGEF-013 / -041, not yet done",
+   "repro": "sed -n 192p lodestar/README.md ; grep -n -i 'InPrivate\\|translate\\|spell' lodestar/README.md docs/USER-GUIDE.md",
+   "printed": "LODESTAR runs entirely on your own computer. It serves its pages only to this computer's own browser ; (grep: no line)",
+   "files": [
+    "lodestar/README.md"
+   ],
+   "not_established": "Nothing: it is a stage F item, listed so it is not lost."
+  },
+  {
+   "id": "E-03-N1",
+   "class": "NOTE",
+   "law": "-",
+   "title": "The pager's two button faces (‹ ›) are handed to the translator and replaced by its answer (translate.js's NON_TEXT holds « » but not ‹ ›); only the count is shielded",
+   "repro": "cd $B/wt/E-03; PYTHONPATH=$B/wt/E-03/src:$B/wt/E-03/tests python -u $B/scratch/E-03/p1_xlate.py tl-k3-es ; see pager_buttons in p1_tl-k3-es.json",
+   "printed": "\"pager_buttons\": [[\"<<MODEL ‹>>\", \"\", \"Previous slide\"], [\"<<MODEL ›>>\", \"\", \"Next slide\"]]",
+   "files": [
+    "src/schedule_forensics/web/static/onepager_links.js",
+    "src/schedule_forensics/web/static/translate.js"
+   ],
+   "not_established": "What a real local model answers for a lone glyph."
+  },
+  {
+   "id": "E-03-N2",
+   "class": "NOTE",
+   "law": "2",
+   "title": "The figures on a TRANSLATED Polaris² slide — on screen and, by R-52 (1), on its printed sheet — rest on the server's gate, which checks figures as a set: a re-paired answer passes ('slide 3 of 1'; '6 slipped … 0 unchanged' for 0 slipped, 6 unchanged)",
+   "repro": "cd $B/wt/E-03; PYTHONPATH=$B/wt/E-03/src:$B/wt/E-03/tests python -u $B/scratch/E-03/p5_figures.py",
+   "printed": "slide k altered kept=False ; count altered kept=False ; k and K swapped kept=True ; tip dates swapped kept=True ; counts re-paired kept=True",
+   "files": [
+    "src/schedule_forensics/web/app.py",
+    "src/schedule_forensics/web/static/onepager_links.js"
+   ],
+   "not_established": "Any real local model giving such an answer (a fake backend stood in for it); LODESTAR itself has no translator, so its slides and sheets are not reached."
+  }
+ ],
+ "mutants": [
+  {
+   "what": "M1 the sheet's source line loses data-no-i18n ('strips only')",
+   "file": "web/static/onepager_links.js",
+   "killed_by": "test_the_sheets_and_the_count_are_not_handed_to_the_translator; test_the_pages_own_catalog_rewrites_the_marking_only_where_it_is_not_shielded"
+  },
+  {
+   "what": "M2 the pager's count loses data-no-i18n",
+   "file": "web/static/onepager_links.js",
+   "killed_by": "test_the_sheets_and_the_count_are_not_handed_to_the_translator; test_the_pager_walks_the_deck[timeline], [compare]"
+  },
+  {
+   "what": "M3 the strips lose data-no-i18n",
+   "file": "web/static/onepager_links.js",
+   "killed_by": "both F8 tests"
+  },
+  {
+   "what": "M4 the sheet's slide is shielded though the screen's is not",
+   "file": "web/static/onepager_links.js",
+   "killed_by": "test_the_sheets_and_the_count_are_not_handed_to_the_translator"
+  },
+  {
+   "what": "M5 translate.js ignores data-no-i18n",
+   "file": "web/static/translate.js",
+   "killed_by": "both F8 tests"
+  },
+  {
+   "what": "M6 frame() drops translate=\"no\"",
+   "file": "web/lodestar_shell.py",
+   "killed_by": "test_every_page_opts_out_of_the_browsers_translation[timeline], [compare], [refusal]"
+  },
+  {
+   "what": "M7 the stopped page drops the notranslate meta",
+   "file": "web/lodestar_shell.py",
+   "killed_by": "test_every_page_opts_out_of_the_browsers_translation[stopped]"
+  },
+  {
+   "what": "M8 the palette box drops writingsuggestions=false",
+   "file": "web/lodestar_shell.py",
+   "killed_by": "test_every_text_box_of_both_pages_turns_off_autocomplete_spellcheck_and_writing_suggestions[empty], [excel], [schedule]"
+  },
+  {
+   "what": "M9 the Timeline painter's re-fit observer removed",
+   "file": "web/static/onepager.js",
+   "killed_by": "SURVIVED (this machine's fonts, and Liberation Sans for Calibri)"
+  },
+  {
+   "what": "M9b the Compare painter's re-fit observer removed",
+   "file": "web/static/onepager_compare.js",
+   "killed_by": "SURVIVED on this machine's fonts; red under Liberation Sans for Calibri (test_a_translated_slide_keeps_its_texts_inside_it_on_screen)"
+  },
+  {
+   "what": "M10 on nt the bind also sets SO_REUSEADDR",
+   "file": "lodestar/server.py",
+   "killed_by": "test_lodestar_does_not_share_its_port_where_a_second_bind_would_succeed"
+  },
+  {
+   "what": "M11 allow_reuse_address = True",
+   "file": "lodestar/server.py",
+   "killed_by": "test_lodestar_does_not_share_its_port_where_a_second_bind_would_succeed"
+  },
+  {
+   "what": "M12 the launch page drops translate=\"no\"",
+   "file": "web/lodestar_launch.py",
+   "killed_by": "test_every_page_opts_out_of_the_browsers_translation[launch]"
+  },
+  {
+   "what": "M13 the title box drops spellcheck=false",
+   "file": "web/lodestar_studio.py",
+   "killed_by": "test_every_text_box_…[excel], [schedule]"
+  },
+  {
+   "what": "M14 the page's top marking banner loses data-no-i18n",
+   "file": "web/chrome.py",
+   "killed_by": "both F8 tests"
+  },
+  {
+   "what": "M15 the page's bottom marking banner loses data-no-i18n",
+   "file": "web/chrome.py",
+   "killed_by": "both F8 tests"
+  }
+ ],
+ "unverified": [
+  "LAW1-057 whole: a real Chrome or Edge's own features on a LODESTAR page (translate offer, enhanced spell check, Help me write, sync); settles: the operator's machine, or Q17's answer.",
+  "LAW1-034 (6) on Windows itself (the option set is right by Winsock's definition; no Windows here).",
+  "F1: whether CI's own font set kills the Timeline painter's mutant.",
+  "LAW1-160's sweep ran in a session with no schedule loaded (the marking's sinks are the page chrome; the two One-Pager pages were swept with lists loaded in P1).",
+  "A real Firefox / Safari print (R-76: by construction).",
+  "Inspection only, no route found: squeeze() lifts a text's hold BEFORE it measures, so a re-fit while the slide is not laid out would drop every hold; the screen's slide is display:none only during the print's own synchronous layout.",
+  "LODESTAR.pyz was not started under Python 3.10 for this area (its members were compared with src byte for byte)."
+ ],
+ "probes": {
+  "dir": "/tmp/claude-0/s/563901153162/scratchpad/build/scratch/E-03",
+  "files": [
+   "p1_xlate.py",
+   "p1_sum.py",
+   "p1_*.json",
+   "p1_*.pdf",
+   "p2_refit.py",
+   "p2b_sheet.py",
+   "p2c_wide.py",
+   "p3_lodestar.py",
+   "p4_sweep.py",
+   "p5_figures.py",
+   "p6_history.py",
+   "mut.sh",
+   "fc/fonts-ci.conf",
+   "m1 (mutant copy, restored to head)",
+   "m2 (copy with both observers removed)"
+  ]
+ },
+ "tests_run_at_head": "tests/lodestar/test_lodestar_page_hygiene.py (13) + the three translation tests of tests/web/test_onepager_deck_browser.py: 16 passed; the bind and page-only print tests: 67 passed"
+}

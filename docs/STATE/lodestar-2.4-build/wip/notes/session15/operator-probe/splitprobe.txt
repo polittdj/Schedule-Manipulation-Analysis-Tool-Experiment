@@ -1,0 +1,83 @@
+status date 2025-02-07T17:00 | splitInProgressTasks true
+UID 6997 id 1238 summary false pct 51.0 start 2024-11-01T08:00 finish 2025-03-14T17:00 actualStart 2024-11-01T08:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 completeThrough 2024-12-09T16:55:12 dur 49.0d actDur 25.0d remDur 24.0d
+    task.getWorkSplits(): 2 [[LocalDateTimeRange start=2024-11-01T08:00 end=2024-11-01T17:00], [LocalDateTimeRange start=2025-01-06T08:00 end=2025-03-14T17:00]]
+    assignment res null start 2024-11-01T08:00 finish 2025-03-14T17:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 | ra.getWorkSplits(): 2 [[LocalDateTimeRange start=2024-11-01T08:00 end=2024-11-01T17:00], [LocalDateTimeRange start=2025-01-06T08:00 end=2025-03-14T17:00]] | rawActual n=3 rawRemaining n=1
+        ACT 2024-11-01T08:00 .. 2024-11-01T17:00 total 480.0m
+        ACT 2024-11-04T08:00 .. 2025-01-03T17:00 total 0.0m
+        ACT 2025-01-06T08:00 .. 2025-02-07T17:00 total 11520.0m
+        REM 2025-02-10T08:00 .. 2025-03-14T17:00 total 11520.0m
+UID 6446 id 1239 summary true pct 0.0 start 2025-03-03T08:00 finish 2025-04-15T17:00 actualStart null stop null resume null completeThrough null dur 32.0d actDur 0.0d remDur 32.0d
+    task.getWorkSplits(): 0 []
+UID 6533 id 1240 summary false pct 0.0 start 2025-03-03T08:00 finish 2025-04-15T17:00 actualStart null stop null resume null completeThrough null dur 32.0d actDur 0.0d remDur 32.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-03T08:00 end=2025-04-15T17:00]]
+    assignment res null start 2025-03-03T08:00 finish 2025-04-15T17:00 stop 2025-03-03T08:00 resume 2025-03-03T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-03T08:00 end=2025-04-15T17:00]] | rawActual n=0 rawRemaining n=1
+        REM 2025-03-03T08:00 .. 2025-04-15T17:00 total 15360.0m
+UID 6532 id 1241 summary false pct 0.0 start 2025-03-03T08:00 finish 2025-04-15T17:00 actualStart null stop null resume null completeThrough null dur 32.0d actDur 0.0d remDur 32.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-03T08:00 end=2025-04-15T17:00]]
+    assignment res null start 2025-03-03T08:00 finish 2025-04-15T17:00 stop 2025-03-03T08:00 resume 2025-03-03T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-03T08:00 end=2025-04-15T17:00]] | rawActual n=0 rawRemaining n=1
+        REM 2025-03-03T08:00 .. 2025-04-15T17:00 total 15360.0m
+UID 6534 id 1242 summary false pct 0.0 start 2025-03-03T08:00 finish 2025-04-15T17:00 actualStart null stop null resume null completeThrough null dur 32.0d actDur 0.0d remDur 32.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-03T08:00 end=2025-04-15T17:00]]
+    assignment res null start 2025-03-03T08:00 finish 2025-04-15T17:00 stop 2025-03-03T08:00 resume 2025-03-03T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-03T08:00 end=2025-04-15T17:00]] | rawActual n=0 rawRemaining n=1
+        REM 2025-03-03T08:00 .. 2025-04-15T17:00 total 15360.0m
+UID 6535 id 1243 summary false pct 0.0 start 2025-03-03T08:00 finish 2025-04-15T17:00 actualStart null stop null resume null completeThrough null dur 32.0d actDur 0.0d remDur 32.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-03T08:00 end=2025-04-15T17:00]]
+    assignment res null start 2025-03-03T08:00 finish 2025-04-15T17:00 stop 2025-03-03T08:00 resume 2025-03-03T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-03T08:00 end=2025-04-15T17:00]] | rawActual n=0 rawRemaining n=1
+        REM 2025-03-03T08:00 .. 2025-04-15T17:00 total 15360.0m
+UID 6528 id 1244 summary true pct 58.0 start 2024-10-08T08:00 finish 2025-03-31T17:00 actualStart 2024-10-08T08:00 stop 2024-11-01T17:00 resume 2024-11-01T17:00 completeThrough 2025-01-17T08:09:36 dur 119.0d actDur 68.819375d remDur 50.180625d
+    task.getWorkSplits(): 0 []
+UID 6530 id 1245 summary false pct 100.0 start 2024-10-08T08:00 finish 2024-11-01T17:00 actualStart 2024-10-08T08:00 stop 2024-11-01T17:00 resume 2024-11-01T17:00 completeThrough 2024-11-01T17:00 dur 19.0d actDur 19.0d remDur 0.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2024-10-08T08:00 end=2024-11-01T17:00]]
+    assignment res null start 2024-10-08T08:00 finish 2024-11-01T17:00 stop 2024-11-01T17:00 resume 2024-11-01T17:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2024-10-08T08:00 end=2024-11-01T17:00]] | rawActual n=1 rawRemaining n=0
+        ACT 2024-10-08T08:00 .. 2024-11-01T17:00 total 9120.0m
+UID 6531 id 1246 summary false pct 45.0 start 2024-12-27T08:00 finish 2025-03-31T17:00 actualStart 2024-12-27T08:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 completeThrough 2025-02-07T15:24 dur 64.0d actDur 29.0d remDur 35.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2024-12-27T08:00 end=2025-03-31T17:00]]
+    assignment res null start 2024-12-27T08:00 finish 2025-03-31T17:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2024-12-27T08:00 end=2025-03-31T17:00]] | rawActual n=1 rawRemaining n=1
+        ACT 2024-12-27T08:00 .. 2025-02-07T17:00 total 13920.0m
+        REM 2025-02-10T08:00 .. 2025-03-31T17:00 total 16800.0m
+UID 5542 id 1247 summary false pct 90.0 start 2024-07-22T08:00 finish 2025-03-03T17:00 actualStart 2024-07-22T08:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 completeThrough 2025-02-07T13:48 dur 154.0d actDur 139.0d remDur 15.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2024-07-22T08:00 end=2025-03-03T17:00]]
+    assignment res null start 2024-07-22T08:00 finish 2025-03-03T17:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2024-07-22T08:00 end=2025-03-03T17:00]] | rawActual n=1 rawRemaining n=1
+        ACT 2024-07-22T08:00 .. 2025-02-07T17:00 total 66720.0m
+        REM 2025-02-10T08:00 .. 2025-03-03T17:00 total 7200.0m
+UID 5541 id 1248 summary false pct 95.0 start 2024-07-22T08:00 finish 2025-03-03T17:00 actualStart 2024-07-22T08:00 stop 2025-01-10T17:00 resume 2025-02-25T08:00 completeThrough 2024-12-10T15:24 dur 104.0d actDur 99.0d remDur 5.0d
+    task.getWorkSplits(): 3 [[LocalDateTimeRange start=2024-07-22T08:00 end=2024-11-01T17:00], [LocalDateTimeRange start=2024-12-05T08:00 end=2025-01-10T17:00], [LocalDateTimeRange start=2025-02-25T08:00 end=2025-03-03T17:00]]
+    assignment res null start 2024-07-22T08:00 finish 2025-03-03T17:00 stop 2025-01-10T17:00 resume 2025-02-25T08:00 | ra.getWorkSplits(): 3 [[LocalDateTimeRange start=2024-07-22T08:00 end=2024-11-01T17:00], [LocalDateTimeRange start=2024-12-05T08:00 end=2025-01-10T17:00], [LocalDateTimeRange start=2025-02-25T08:00 end=2025-03-03T17:00]] | rawActual n=3 rawRemaining n=1
+        ACT 2024-07-22T08:00 .. 2024-11-01T17:00 total 35520.0m
+        ACT 2024-11-04T08:00 .. 2024-12-04T17:00 total 0.0m
+        ACT 2024-12-05T08:00 .. 2025-01-10T17:00 total 12000.0m
+        REM 2025-02-25T08:00 .. 2025-03-03T17:00 total 2400.0000000000005m
+UID 5540 id 1249 summary false pct 88.0 start 2024-07-22T08:00 finish 2025-03-03T17:00 actualStart 2024-07-22T08:00 stop 2025-01-10T17:00 resume 2025-02-11T08:00 completeThrough 2024-12-16T08:38:24 dur 116.0d actDur 102.0d remDur 14.0d
+    task.getWorkSplits(): 3 [[LocalDateTimeRange start=2024-07-22T08:00 end=2024-09-17T17:00], [LocalDateTimeRange start=2024-10-14T08:00 end=2025-01-10T17:00], [LocalDateTimeRange start=2025-02-11T08:00 end=2025-03-03T17:00]]
+    assignment res null start 2024-07-22T08:00 finish 2025-03-03T17:00 stop 2025-01-10T17:00 resume 2025-02-11T08:00 | ra.getWorkSplits(): 3 [[LocalDateTimeRange start=2024-07-22T08:00 end=2024-09-17T17:00], [LocalDateTimeRange start=2024-10-14T08:00 end=2025-01-10T17:00], [LocalDateTimeRange start=2025-02-11T08:00 end=2025-03-03T17:00]] | rawActual n=3 rawRemaining n=1
+        ACT 2024-07-22T08:00 .. 2024-09-17T17:00 total 19680.0m
+        ACT 2024-09-18T08:00 .. 2024-10-11T17:00 total 0.0m
+        ACT 2024-10-14T08:00 .. 2025-01-10T17:00 total 29280.0m
+        REM 2025-02-11T08:00 .. 2025-03-03T17:00 total 6720.0m
+UID 5543 id 1250 summary false pct 90.0 start 2024-07-22T08:00 finish 2025-03-03T17:00 actualStart 2024-07-22T08:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 completeThrough 2025-02-06T14:36 dur 153.0d actDur 138.0d remDur 15.0d
+    task.getWorkSplits(): 2 [[LocalDateTimeRange start=2024-07-22T08:00 end=2025-01-10T17:00], [LocalDateTimeRange start=2025-01-14T08:00 end=2025-03-03T17:00]]
+    assignment res null start 2024-07-22T08:00 finish 2025-03-03T17:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 | ra.getWorkSplits(): 2 [[LocalDateTimeRange start=2024-07-22T08:00 end=2025-01-10T17:00], [LocalDateTimeRange start=2025-01-14T08:00 end=2025-03-03T17:00]] | rawActual n=3 rawRemaining n=1
+        ACT 2024-07-22T08:00 .. 2025-01-10T17:00 total 57600.0m
+        ACT 2025-01-13T08:00 .. 2025-01-13T17:00 total 0.0m
+        ACT 2025-01-14T08:00 .. 2025-02-07T17:00 total 8640.0m
+        REM 2025-02-10T08:00 .. 2025-03-03T17:00 total 7200.0m
+UID 5570 id 1251 summary true pct 33.0 start 2024-11-18T08:00 finish 2025-07-30T17:00 actualStart 2024-11-18T08:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 completeThrough 2025-02-12T11:21:36 dur 174.0d actDur 58.0d remDur 116.0d
+    task.getWorkSplits(): 0 []
+UID 6998 id 1252 summary false pct 79.0 start 2024-11-18T08:00 finish 2025-03-03T17:00 actualStart 2024-11-18T08:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 completeThrough 2025-02-10T10:24 dur 70.0d actDur 55.0d remDur 15.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2024-11-18T08:00 end=2025-03-03T17:00]]
+    assignment res null start 2024-11-18T08:00 finish 2025-03-03T17:00 stop 2025-02-07T17:00 resume 2025-02-10T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2024-11-18T08:00 end=2025-03-03T17:00]] | rawActual n=1 rawRemaining n=1
+        ACT 2024-11-18T08:00 .. 2025-02-07T17:00 total 26400.0m
+        REM 2025-02-10T08:00 .. 2025-03-03T17:00 total 7200.0m
+UID 5571 id 1253 summary false pct 0.0 start 2025-03-17T08:00 finish 2025-04-14T17:00 actualStart null stop null resume null completeThrough null dur 21.0d actDur 0.0d remDur 21.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-17T08:00 end=2025-04-14T17:00]]
+    assignment res null start 2025-03-17T08:00 finish 2025-04-14T17:00 stop 2025-03-17T08:00 resume 2025-03-17T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-03-17T08:00 end=2025-04-14T17:00]] | rawActual n=0 rawRemaining n=1
+        REM 2025-03-17T08:00 .. 2025-04-14T17:00 total 10080.0m
+UID 5738 id 1254 summary false pct 0.0 start 2025-04-15T08:00 finish 2025-04-21T17:00 actualStart null stop null resume null completeThrough null dur 5.0d actDur 0.0d remDur 5.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-04-15T08:00 end=2025-04-21T17:00]]
+    assignment res null start 2025-04-15T08:00 finish 2025-04-21T17:00 stop 2025-04-15T08:00 resume 2025-04-15T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-04-15T08:00 end=2025-04-21T17:00]] | rawActual n=0 rawRemaining n=1
+        REM 2025-04-15T08:00 .. 2025-04-21T17:00 total 2400.0m
+UID 5739 id 1255 summary false pct 0.0 start 2025-04-22T08:00 finish 2025-04-22T17:00 actualStart null stop null resume null completeThrough null dur 1.0d actDur 0.0d remDur 1.0d
+    task.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-04-22T08:00 end=2025-04-22T17:00]]
+    assignment res null start 2025-04-22T08:00 finish 2025-04-22T17:00 stop 2025-04-22T08:00 resume 2025-04-22T08:00 | ra.getWorkSplits(): 1 [[LocalDateTimeRange start=2025-04-22T08:00 end=2025-04-22T17:00]] | rawActual n=0 rawRemaining n=1
+        REM 2025-04-22T08:00 .. 2025-04-22T17:00 total 480.0m
+tasks 2126 | tasks with >1 work split in the whole file: 34

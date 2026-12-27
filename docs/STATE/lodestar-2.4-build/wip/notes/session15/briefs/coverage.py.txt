@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Lead A181: does the inventory cover the population? (QC-1: an executable check of the readers' claim.)
+Population 1: every file on every assign list must have a line in <id>.files.txt.
+Population 2: every line of an assigned file matching STAGE_RE must have an item whose src is that file within +-WIN lines.
+Population 3 (RETURN files): every line matching MARK_RE ("NUMBERS"/"LAW 1") likewise.
+Prints counts and the first uncovered lines; exit 1 if anything is uncovered."""
+import glob, json, os, re, sys
+N = "/tmp/claude-0/s/563901153162/scratchpad/wt-738/docs/STATE/lodestar-2.4-build"
+O = "/tmp/claude-0/s/563901153162/scratchpad/notes/inv"
+WIN = int(sys.argv[1]) if len(sys.argv) > 1 else 8
+STAGE_RE = re.compile(r"[Ss]tage E\b|STAGE E\b|[Ss]tage F\b|STAGE F\b|[Rr]uling 16\b|ZF-09|real pair")
+MARK_RE = re.compile(r"NUMBERS|LAW 1\b")
+items, bad = {}, 0
+for p in sorted(glob.glob(f"{O}/*.jsonl")):
+    for i, l in enumerate(open(p, encoding="utf-8"), 1):
+        if not l.strip():
+            continue
+        try:
+            o = json.loads(l)
+        except Exception:
+            bad += 1
+            continue
+        m = re.match(r"(.+?):(\d+)", str(o.get("src", "")))
+        if not m:
+            bad += 1
+            continue
+        items.setdefault(os.path.normpath(m.group(1)), []).append(int(m.group(2)))
+total = sum(len(v) for v in items.values())
+print(f"items {total} in {len(items)} source files; unparsable lines {bad}")
+unc_files, unc = [], []
+hits = cov = 0
+for a in sorted(glob.glob(f"{O}/assign/*.txt")):
+    rid = os.path.basename(a)[:-4]
+    listed = open(f"{O}/{rid}.files.txt", encoding="utf-8").read() if os.path.exists(f"{O}/{rid}.files.txt") else ""
+    specs = []
+    for spec in open(a).read().split():
+        d = f"{N}/{spec}"
+        if os.path.isdir(d):
+            specs += sorted(os.path.relpath(os.path.join(r, f), N) for r, _, fs in os.walk(d) for f in fs)
+        else:
+            specs.append(spec)
+    for spec in specs:
+        path, _, rng = spec.partition(":")
+        lo, hi = (int(x) for x in rng.split("-")) if rng else (1, 10**9)
+        if path not in listed:
+            unc_files.append(f"{rid}:{spec}")
+        rx = [STAGE_RE] + ([MARK_RE] if rid.startswith("R") else [])
+        got = sorted(items.get(os.path.normpath(path), []))
+        for n, line in enumerate(open(f"{N}/{path}", encoding="utf-8", errors="replace"), 1):
+            if lo <= n <= hi and any(r.search(line) for r in rx):
+                hits += 1
+                if any(abs(g - n) <= WIN for g in got):
+                    cov += 1
+                else:
+                    unc.append(f"{rid} {path}:{n}: {line.strip()[:110]}")
+print(f"marker lines {hits}; covered within +-{WIN}: {cov}; UNCOVERED {len(unc)}; files not in a files.txt: {len(unc_files)}")
+for u in unc_files[:20]:
+    print("  NOFILE", u)
+by = {}
+for u in unc:
+    by.setdefault(u.split()[0], []).append(u)
+for rid, us in by.items():
+    print(f"  {rid}: {len(us)} uncovered")
+open(f"{O}/coverage-uncovered.txt", "w").write("\n".join(unc) + "\n")
+sys.exit(1 if unc or unc_files else 0)

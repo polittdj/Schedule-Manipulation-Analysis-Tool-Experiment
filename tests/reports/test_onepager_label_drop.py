@@ -133,26 +133,27 @@ def test_on_rows_too_small_for_the_gap_nothing_moves() -> None:
 
 
 def test_the_operators_boots_2_stands_just_under_its_diamond() -> None:
-    """The lead's own slide. One row pitch is 67 pt here; the label stood 67 pt under its
-    diamond's centre, 48.4 pt of empty slide between the diamond's tip and the label's ink."""
+    """The lead's own slide. One row pitch is 57.5 pt here; the label stood a pitch under its
+    diamond's centre, 38.8 pt of empty slide between the diamond's tip and the label's ink.
+    (Lead note: 67.083 and 48.383 until LODESTAR 2.9 — one task per row is one row more.)"""
     lay = _op6()
     (p,) = (q for q in lay.items if q.name == "Boots 2")
-    assert p.lines == ["Boots 2 (5/15/28)"] and lay.row_h == pytest.approx(67.083, abs=1e-3)
+    assert p.lines == ["Boots 2 (5/15/28)"] and lay.row_h == pytest.approx(57.5)
     assert (lay.bar_h, lay.ms, lay.label_pt) == (pytest.approx(27.2), pytest.approx(24.8), 14.0)
     assert p.label_y - p.y == pytest.approx(13.6 + GAP + (HALO + RISE) * 14.0)  # 25.84
     # between the diamond's lowest point and the label's ink: 7.14 pt (the bar a row can hold is
-    # 1.2 pt taller than the diamond; 3 pt of air; the 2.94-pt halo) — it was 48.38
+    # 1.2 pt taller than the diamond; 3 pt of air; the 2.94-pt halo) — it was 38.8
     tip, ink = p.y + p.ms / 2, p.label_y - RISE * lay.label_pt
     assert ink - tip == pytest.approx(7.14) and ink - tip < lay.row_h / 8
-    assert (p.y + lay.row_h - RISE * lay.label_pt) - tip == pytest.approx(48.383, abs=1e-3)
+    assert (p.y + lay.row_h - RISE * lay.label_pt) - tip == pytest.approx(38.8)
     # every OTHER label of the slide is on its shape's own row, where it was
     assert all(q.label_y == q.y for q in lay.items if not q.lines)
 
 
 def test_the_timeline_takes_the_same_rule() -> None:
-    lay = _slide("timeline", 33)  # rows 50 pt apart, one label wrapped onto two lines
+    lay = _slide("timeline", 33)  # rows 45 pt apart (50 until 2.9), a label wrapped on two lines
     (p,) = _own(lay)
-    assert len(p.lines) == 2 and lay.row_h == pytest.approx(50.3125)
+    assert len(p.lines) == 2 and lay.row_h == pytest.approx(44.7222, abs=1e-4)
     assert p.label_y - p.y == pytest.approx(25.84)
     # a wrapped label keeps its pitch, and its LAST line ends no lower than it did when the
     # first stood a row pitch under the shape
@@ -188,9 +189,13 @@ def test_every_label_of_a_slide_drops_by_the_one_amount_and_clears_its_rows_ink(
 #: compare-0's place among the roomy slides, and compare-68 (rows 3.6 pt apart, 26 rows left
 #: off) compare-305's in the pitch-cap mutation. The two old witnesses are KEPT, as what they
 #: are — slides of the switch-off layout (``_AS_2_2``: laid out with ``DATE_RUNS`` off).
+#:
+#: Lead note (LODESTAR 2.9): with one task per row timeline-193 sets no label on rows of its own;
+#: timeline-267 (six of them, a logic link, rows 25 pt apart) takes its place. compare-47's rows
+#: are 83 pt apart now.
 _MOVING = (
     ("timeline", 33),
-    ("timeline", 193),
+    ("timeline", 267),
     ("compare", 47),
     ("compare", 27),
     ("compare", 245),
@@ -253,7 +258,7 @@ def test_an_export_restored_is_the_same_slide(kind: str, what: str) -> None:
         exports = {"pptx": act.compare_pptx, "pdf": act.compare_pdf}
         book: Any = act.compare_workbook
     else:
-        case = pop.timeline_cases()[193]  # three such labels, two logic links
+        case = pop.timeline_cases()[267]  # six such labels, a logic link
         layout = page_timeline.onepager_layout
         exports = {"pptx": act.onepager_pptx, "pdf": act.onepager_pdf}
         book = act.onepager_workbook
@@ -274,9 +279,9 @@ def test_the_slides_this_module_names_are_what_it_says() -> None:
     lay = _slide("compare", 245)
     assert lay.row_h == pytest.approx(138.833, abs=1e-3), "the population's largest row pitch"
     roomy = _slide("compare", 47)  # the witness that took compare-0's place (dates at the bar)
-    assert roomy.row_h == pytest.approx(104.125) and len(_own(roomy)) == 1
+    assert roomy.row_h == pytest.approx(83.3) and len(_own(roomy)) == 1
     assert not _own(_slide("compare", 0)), "compare-0 sets no label on rows of its own now"
-    assert _slide("timeline", 193).links and _slide("compare", 27).links
+    assert _slide("timeline", 267).links and _slide("compare", 27).links
     for kind, index in _AT_CAPACITY:
         lay = _slide(kind, index)
         assert lay.left_off and _own(lay) and lay.row_h < 4
@@ -294,14 +299,14 @@ def test_mutation_a_label_left_a_row_pitch_under_is_named(monkeypatch: pytest.Mo
     found = faults(pop.build(case)[0])
     assert [f.kind for f in found] == ["label_far_under_shape"]
     assert "'Boots 2 (5/15/28)'" in found[0].detail
-    assert "begins 47.2 pt under the ink of its shape's row" in found[0].detail
+    assert "begins 37.6 pt under the ink of its shape's row" in found[0].detail
     assert "at most 6.9 pt of empty slide" in found[0].detail
     # ... and on the Timeline: the wrapped label, by its first line
     lay = _slide("timeline", 33)
     found = faults(lay)
     assert [f.kind for f in found] == ["label_far_under_shape"]
     assert repr(_own(lay)[0].lines[0][:20])[:-1] in found[0].detail
-    assert "begins 30.4 pt under" in found[0].detail
+    assert "begins 24.8 pt under" in found[0].detail
 
 
 def test_mutation_a_label_pulled_onto_its_rows_shapes_is_named(
@@ -319,19 +324,25 @@ def test_mutation_a_label_pulled_onto_its_rows_shapes_is_named(
     # compare-0, which sets no label on rows of its own any more (compare-47 does); and the
     # classes were the first three — a label pulled into its row now also lands on that row's
     # DATE RUNS, which the oracle names by the run's own class, ``date_run_on_text``.
-    for kind, index in (("timeline", 33), ("compare", 47)):
+    # Lead note (LODESTAR 2.9): rows hold two items at most, so little stands beside a label pulled
+    # into its row. timeline-33 and compare-47 name nothing now; timeline-9 lands on date runs, and
+    # compare-9 and -33 on the shapes and labels of their rows.
+    for kind, index, says in (
+        ("timeline", 9, "date_run_on_text"),
+        ("compare", 9, "label_row_shared"),
+        ("compare", 33, "label_row_shared"),
+    ):
         found = by_kind(faults(_slide(kind, index)))
-        assert found.get("label_row_shared", 0) >= 1, (kind, found)
+        assert found.get(says, 0) >= 1, (kind, found)
         assert set(found) <= {
             "label_row_shared",
             "label_on_glyph",
             "text_on_text",
             "date_run_on_text",
         }, found
-    assert by_kind(faults(_slide("timeline", 33))).get("date_run_on_text", 0) >= 1
-    # ... and the two slides as they were pinned, on the switch-off layout: the three classes
+    # ... and on the switch-off layout (timeline-33 and compare-0 until 2.9): the three classes
     monkeypatch.setattr(op, "DATE_RUNS", False)
-    for kind, index in (("timeline", 33), ("compare", 0)):
+    for kind, index in (("timeline", 207), ("timeline", 261), ("compare", 9)):
         found = by_kind(faults(_slide(kind, index)))
         assert found.get("label_row_shared", 0) >= 1, (kind, found)
         assert set(found) <= {"label_row_shared", "label_on_glyph", "text_on_text"}, found

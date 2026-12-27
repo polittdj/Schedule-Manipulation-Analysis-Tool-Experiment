@@ -1,0 +1,200 @@
+## Common to every brief of PLAN-R, GROUP G4 onward (LODESTAR 2.5.0, session 12 / A178) — part of THIS brief: read it whole
+## (`_COMMON-R3.txt` plus THE A178 G5 BLOCK at the very end — THE A178 G5 BLOCK WINS wherever it differs, then THE A178 BLOCK)
+B = `/tmp/claude-0/s/140378229121/scratchpad/build`. M = `/home/user/Schedule-Manipulation-Analysis-Tool-Experiment` (the MAIN tree:
+READ-ONLY to you). Read FIRST `$B/COMMON-S8.md` (its paths are this session's; its "A174" lines are history), then
+`docs/STATE/lodestar-2.4-build/STAGE-RULES.md`, then `$B/planR/PLAN-R.md` WHOLE (section 1 is THE DESIGN; it names the sections of
+the older plans it keeps — read those where your brief says so). Facts in any plan are TESTIMONY: the tree is the truth.
+CONTRACT (`docs/STATE/lodestar-2.4-build/CONTRACT.md`, read by heading, `grep -n '^#\|^[0-9]*\. \*\*'`): ALWAYS rulings 22-28
+VERBATIM and "### D6"; plus what your brief names. Where PLAN-R and an older plan disagree, PLAN-R wins; where PLAN-R and CONTRACT D6's
+literal words disagree ("Shaded: % complete", "when any item carries a percent", "35 % toward the theme's ink"), PLAN-R wins and the
+lead amends the CONTRACT.
+THE OPERATOR'S RULINGS IN FORCE (CONTRACT 19-28 and the answers of 2026-12-06 in `wip/notes/session9/S9-lead.md`): the finished part
+ends "At the Stop date" — "match how Microsoft project does it" (24); its look: a lighter shade of the bar's colour plus a thin line
+where "done" ends (22); NO task is ever left off for space, a label never loses a field, as many slides as the tasks need, Excel lists
+too, the text stops shrinking at a 5.0-pt LABEL (23, 25-28); POLARIS²'s One-Pager gets extra slides too, inside 2.5.0; a continued
+swimlane reads "(continued)"; 11 x 17 paper "Later". Ruling 16 (the delta basis) is OUT.
+- CHECKOUT: `$B/wt/<your id>`, a worktree the LEAD makes (`git -C $M worktree add --detach $B/wt/<id> <H>`) at the head H the lead
+  names in your launch message (your group's predecessors carried in). Absent, or `git -C $B/wt/<id> rev-parse HEAD` is not that
+  head: STOP and say so. Edit ONLY there, ONLY the files you OWN. A file you must touch and do not own (a pin included): STOP and
+  say so in your return. Never `git add/commit/push/stash/checkout/reset/rebase`.
+- YOUR RUN: ONE python / java / browser process at a time; never a whole test directory; never end your turn on a background run
+  (finish it or say it did not finish). CPU is shared by every agent.
+- IMPORT TRAP: every python / pytest / mypy is `cd $B/wt/<id> || exit 1; PYTHONPATH=$B/wt/<id>/src:$B/wt/<id>/tests python …`
+  (never `-I` for this); prove the import once in your notes (`python -c "import schedule_forensics as s; print(s.__file__)"` prints a
+  path under your worktree).
+- NOTES `$B/notes/<id>.md`, AS YOU GO (done / each red-green pair with command and summary line / in progress / exact next step /
+  UNVERIFIED). Scratch `$B/scratch/<id>/` (mutant copies: `git -C $B/wt/<id> diff > …` applied to a `git -C $M archive <H> …` copy, or
+  a `cp -r` of your worktree — never a mutant in the worktree itself). If your notes exist a predecessor was stopped: read them,
+  verify by running, continue.
+- QC-3 FIRST, before any edit: find every anchor of your brief BY NAME (never by line number) in your worktree; write down the
+  assumptions your part rests on; attack each with an executed check on the unchanged worktree; record what fell. A premise that
+  falls changes your build: say so, and if it changes another member's file, STOP and say so.
+- THE NAMES PLAN-R FIXES (use exactly these; later sub-stages build on them):
+  * D2 (stage D2): `reports.onepager.ADDED_2_5_ITEMS = ("progress", "progress_x", "slack", "done_part")`, `ADDED_2_5 =
+    ADDED_2_5_ITEMS`; `OnePagerItem.done_part: float | None = None` (LAST); `CompareRow.current_percent`, `current_done_part` (LAST);
+    `onepager.shade_part`, `onepager.shade_shows`, `onepager.progress_x`, `onepager.extras_text`, `onepager.PROGRESS_LEGEND`
+    (default words `"Shaded: work done through the Stop date"` — the operator's to change); `onepager_compare.current_shade`,
+    `onepager_compare.slack_run`, `onepager_compare.slack_legend`; `schedule_slack.format_value_days`;
+    `web.lodestar_schedule._done_part`; `session_payload.VALUES_WIDTH = 12`, header
+    `"Done part"`; legend kinds `progress`, `slack`; CSS classes `lss-done-span`, `lss-done-mark`, `lss-slack` (LODESTAR),
+    `op-done-span`, `op-done-mark` (POLARIS² Timeline), `opc-done-span`, `opc-done-mark`, `opc-slack` (POLARIS² Compare); tone tokens
+    `--viz-N-done` (LODESTAR, N 1..6), `--lane-K-done` (POLARIS², K 1..10); export table `reports.pptx.LANE_TONE`; oracle glyphs
+    `done-span`, `done-mark`; deck/PDF shape names `Done part: <item name>` (the SPAN — A177 R-2; HEAD's CHECK keeps `Done: <item name>`), `Done mark: <item name>`, `Legend: % complete` → renamed with
+    the legend words by D2c, `Legend: driving slack`.
+  * P (pages): `reports.onepager.Deck` (frozen: `pages`, `size`, `continued`, `more`), `DECK_FLOOR` (= `FLOORS[0]`, read at call
+    time), `DECK_LADDER`, `CONTINUED = " (continued)"`, `slide_of(k, n)` → `" · slide k of n"`, `build_deck`, `deck_json`,
+    `deck_lanes`, `deck_links`, `deck_link_notes`, `deck_notes`, `ON_SLIDE_REASON = "is on slide {m}"`;
+    `reports.onepager_compare.build_compare_deck`, `compare_deck_json`; `web.onepager.onepager_deck(st, today, prepared=None)`,
+    `web.onepager_compare.onepager_compare_deck(st, today, prepared=None)`, their `cached_layout` slots `"onepager-deck"` /
+    `"onepager-compare-deck"`; `slide_sentences(…, slides=1, lanes=None)`; `/api/state` keys `pages`, `continued`, `more`.
+    THE OLD export action names (`onepager_pptx`, `onepager_pdf`, `onepager_workbook`, `compare_pptx`, `compare_pdf`,
+    `compare_workbook`) become the deck's for BOTH programs (no `deck_*` twins). NO new field on `Layout`, `CompareLayout`, `Lane`
+    for PAGES (a page's place is its index; "slide k of K" is in its subtitle).
+- THE OLD SEAM: `build_layout`, `build_compare_layout`, `settle_capacity`, `web.onepager.onepager_layout`,
+  `web.onepager_compare.onepager_compare_layout` keep their behaviour (the home of `SWITCH_OFF_POPULATION_SHA256`, `_MAIN_BYTES` and
+  the 38 behaviour pins PLAN-10 (f) lists) — D2a adds its per-item fields to them (stripped by the digests through `ADDED_2_5`); no
+  sub-stage changes their one-slide answer.
+- AN EXCEL LIST THAT FITS ONE SLIDE AT 5.0 PT DOES NOT MOVE: `tests/reports/test_record_2_2.py` is the tripwire ("22 passed" at HEAD;
+  red = STOP), in EVERY sub-stage that touches the layout, an exporter, the actions or the record. A schedule at 0 % with no extras
+  and no target is drawn AND exported as HEAD draws it (D2a's Z1/Z2/Z3 pins).
+- NUMBERS (marked "NUMBERS — the lead's model checks this") and LAW 1 (marked "LAW 1 — the lead's model checks this"): build to the
+  plan, test with a red twin, list each such item in your return — none is final before the lead's own model (Fable, stage E)
+  re-checks it.
+- LAW 1: a slide, an export, a page or the record carries an extra field's label and value only for a field the analyst SELECTED;
+  nothing of a left-out or unflagged task (no item exists for it) — except what HEAD already writes (a link's STORED end label in
+  the link notes and the Excel links table, `reports/onepager_links.py` `names.get(ln.pred) or ln.pred_label`: not ours to change,
+  no test is written against it); nothing of slack in any alt text; counts and Unique IDs only in any sentence about tasks NOT
+  drawn; the marking strips and the source line on EVERY exported slide, page and printed sheet. Feed each new sink the five marks
+  `Area & "Team" <b>'s` and the sentinel `S1<b>&"'` (in an UNSELECTED field): no element and no attribute is made by the data, and the
+  sentinel reaches no part.
+- LAW 2: a missing value draws NOTHING (no span, no mark, no run) — never 0, never a guess (no percent × length).
+- NO `assert` IN `src/` (bandit B101 fails the gate). Std-lib only; Python 3.10 syntax in every archive module.
+- RED BEFORE GREEN: every test you add or re-pin is SEEN failing in the state where its claim is false (command + summary line in your
+  notes). At most 3 mutants of your own (a brief may raise it), each in a scratch COPY, each red BY NAME. Never skip, delete or loosen a
+  test — except deleting a skip line that names YOUR id ("deleted by <id> when …"). A pin moves by name, for a stated reason.
+- THE GATE (your brief adds its files): ONE pytest process at a time, `python -u -m pytest <files> -q -p no:cacheprovider`, the summary
+  line read; `python -m ruff check .`; `python -m ruff format --check .`; `python -m mypy src/`; `bandit -q -r src` (only a non-zero
+  exit fails); `node --check <file>` for each `.js` you touched, one per call. ARCHIVE: do NOT rebuild `lodestar/LODESTAR.pyz` (the
+  lead does at each carry-in); `tests/lodestar/test_lodestar_pyz.py`'s lockstep tests are EXPECTED red in your worktree when you
+  touched an archive member — name them, say "REBUILD NEEDED". For a changed archive module, run a std-lib probe of what you changed
+  under `/root/.local/share/uv/python/cpython-3.10-linux-x86_64-gnu/bin/python3.10` with `PYTHONPATH=<wt>/src`. Environment-only reds
+  (red on the pristine tree too; name them, never chase them): the two `pdfdetach` tests of `tests/reports/test_pdf_export.py`;
+  `tests/web/test_onepager_caption_browser.py::test_the_data_date_captions_box_clears_the_last_band_on_both_pages[3]` / `[40]`.
+  [RA-08] In a `git archive … src tests tools pyproject.toml lodestar` COPY (a probe tree, a mutant copy) there is no
+  `00_REFERENCE_INTAKE/`, so `tests/lodestar/test_lodestar_server.py` reads `34 failed, 162 passed, 1 skipped` on HEAD itself
+  (`FileNotFoundError … 00_REFERENCE_INTAKE/mpp/Jacked Up Schedule 1.mpp` — R-attack, re-run by R-fold in 187 s): environment-only
+  THERE. Your WORKTREE carries the intake (the file is tracked: `git ls-files` prints it), so in the worktree that file must be
+  green; a mutant copy that must run it is a `cp -r` of the worktree, or an archive that adds `00_REFERENCE_INTAKE`.
+- THE MUST-HOLD LIST IN YOUR BRIEF IS THE PLANNER'S GUESS (S8-lead LESSON, paid three times): the lead's whole regression set
+  (PLAN-R section 3) decides. Before you return, grep `tests/` for EVERY name you changed (a field, a function, a class, a constant,
+  a sentence) and run each file that names it, one at a time.
+- RENDERS: only if your brief gives a budget; a browser through `tests/web/browser_chrome.chrome_kwargs()`, ONE at a time; LODESTAR's
+  four views (Dark, Bright, High contrast, Console) and print; POLARIS²'s four themes (console, daylight, apollo, jarvis); save under
+  `$B/scratch/<id>/shots/`; LOOK (Read tool) and write what you saw. No port 8797-8813, not 47931.
+- FIXTURES: Excel lists through `tests/reports/page_space_population.py` (`session`, `build`, `timeline_cases`, `compare_cases`);
+  schedules through the builders of `tests/reports/test_onepager_schedule_tables.py` (`_task`, `_mspdi`, `_doc`, `_pair`, `_chain`,
+  `_defs`, `_ext`, `_at`, `_ssi`, `APART`, `PHASE`) — imported read-only by bare name; a Stop is added by string insertion
+  (`xml.replace("</Finish>", "</Finish><Stop>…</Stop>", 1)`), a summary by `<Summary>1</Summary>` the same way. `_at` is March 2026
+  only and `_ext` does NOT escape. THE COMMITTED SSI PAIR (`_ssi()`: Large Test File as PRIOR, its leveled twin as CURRENT; read
+  with no Java) is the in-suite real-data witness. NEVER a new file under `tests/fixtures/`. The real `.mpp` files only in PROBES
+  under `$B/scratch/<id>/` (MSPDI already made: `$B/scratch/R-judgeD/xml/`, `$B/scratch/P-plan/x/L1.xml`, `L2.xml`), never in a test.
+- RETURN (under 300 words): status; what was built (names); each red / green pair (command + summary line); pins moved (file::test,
+  old → new, why); the tripwire's line; mutants; renders looked at; files changed; "REBUILD NEEDED" or not; the gate's lines; what fell
+  in your QC-3; UNVERIFIED; NUMBERS and LAW 1 lines for the lead; findings for the lead.
+
+## THE A177 BLOCK (session 11, lead A177 on Opus — NOT Fable; 2026-12-06). WINS over everything above and over every plan/brief.
+- HEAD for G2 = `e3c2e81` (G1 carried in: D2a + P0 + D2t; = `git ls-remote origin claude/nice-fermi-vwsjau` at 08:05Z). Main tree
+  M is checked out there. A177's lead notes: `$B/notes/S11-lead.md`. A176's spine: `docs/STATE/lodestar-2.4-build/wip/notes/
+  session10/S10-lead.md`; G1's builder/verifier RETURNs: `…/session10/notes/` (testimony).
+- `$B/planR/LEAD-RULINGS-A176.md` OVERRIDES PLAN-R and every brief (read it WHOLE). In short — NUMBERS, stage E for each:
+  * L-1 REVERSED: NO SUMMARY IS EVER SHADED, at any percent (ruling 24; MS Project's Gantt Chart draws no summary progress).
+    `web.lodestar_schedule._done_part`: summary / milestone / percent None / percent <= 0 -> None; percent >= 100 -> 1.0 (a complete
+    non-summary task: the whole bar); else the share (L-15/L-15a).
+  * `reports.onepager.shade_part(milestone, percent, done_part, schedule)` takes FOUR arguments: a schedule's item
+    (`schedule=bool(item.shape)`) is shaded ONLY from its done part; an Excel list's item (shape "") at >= 100 % whole, else nothing.
+    Compare shades CURRENT from CURRENT's `current_done_part` / `current_percent` / CURRENT's shape.
+  * THE RECORD: the 12th cell "Done part" is on EVERY row whose item carries a done part — now also each complete non-summary,
+    non-milestone task (`"1.0"`). An ELEVEN-cell (2.4.0) row restores with no done part: its complete tasks draw NOTHING.
+  * L-15 / L-15a: the done part is ROUNDED TO WHOLE DRAWN DAYS (the operator: "round it to whole days for now" — the lead's
+    definition, UNVERIFIED against MS Project's drawing): num/den in EXACT MICROSECONDS, days = finish.date() - start.date(), k =
+    half-up integer; same-day bar whole-or-nothing; k >= days -> 1.0; a part that rounds to 0 at 6 places -> None (draws nothing).
+  * L-16: `onepager.shade_shows` decides a left-cut bar in WHOLE DAYS: `int(part * (finish - start).days + 0.5) > (window[0] -
+    start).days`; a done point exactly on the window's first day shows NOTHING (no span, no legend).
+  * EVERY witness value in PLAN-R 1.1 and in older briefs (0.002597, 0.737582, 0.712773, 0.275048, 0.276462, 0.75, 0.091498) is
+    SUPERSEDED: a test computes its expected value BY HAND from the dates it prints (start, finish, Stop, drawn days, k), literals with
+    the arithmetic beside them — never by calling the rule under test. Census counts moved (k = 0 carries none): compute, print.
+- THE OPERATOR'S ANSWERS (2026-12-06, A176's question box): the key reads `"Shaded: work done through the Stop date"`
+  (`PROGRESS_LEGEND`); more than one slide -> ONE AT A TIME WITH ARROWS (planP b.6's pager); POLARIS² daylight's finished part DARKER
+  (THE TONE RULE as written, D2t built it); "round it to whole days for now" (L-15).
+- P0 (built, at HEAD): `tests/reports/deck_oracle.py`, `deck_population.py`, `test_onepager_deck.py` — "42 passed, 6 skipped" at G1;
+  the six skips read "deleted by Pa when the deck seam exists": ONLY Pa deletes them. P0's population on the OLD layouts: 526 green /
+  122 red (PLAN-R's 531 / 117 counts the five AT_THE_FLOOR cases — `timeline-228`, `compare-030`, `-066`, `-084`, `-282` — drawn at 4.6
+  pt as one page: UNVERIFIED that they fit at 5.0 until Pa measures it).
+- G1's LAST GREEN (A176, the pushed tree `e3c2e81`): regression set "4433 passed, 7 skipped, 2 deselected in 1274.24s" (7 skips =
+  baseline 1 + P0's six); POLARIS² twelve "313 passed in 38.11s"; ruff / format / mypy ("no issues in 195") / bandit clean.
+- ENVIRONMENT-ONLY, add to the list above: `tests/lodestar/test_lodestar_schedule_page_browser.py::
+  test_mutation_schedule_forms_left_to_navigate_are_counted` hangs "timed out: CURRENT loaded" about 3 runs in 50 on `cc165f5` too
+  (an older race in the test helper; cause UNVERIFIED) — re-run it ALONE before calling it yours.
+- A FINDING, not ours to fix in G2: `cc165f5`'s reader (2.4.x) refuses a 2.5 export with any complete task ("wider than eleven
+  cells"); the released 2.4.0 binary is UNVERIFIED. Do not "fix" the record for it.
+- `$B/planR/LEAD-RULINGS-A177.md` (R-1 … R-5) WINS over every G2 brief: read it WHOLE.
+- MODEL: your agent runs on Opus, not Fable. Every NUMBERS / LAW 1 line you build is listed in your RETURN for stage E.
+- RETURN FILE: write your return (the RETURN list above, <= 300 words) to `$B/notes/<your id>-RETURN.md` AND give it as your answer.
+
+## THE A178 BLOCK (session 12, lead A178 on Opus — NOT Fable; 2026-12-07). WINS over everything above and over every plan/brief.
+- HEAD for G4 = `d20f393d` (G3 carried in: Px + D2p on top of G2 {Pa, D2b, D2c} and G1 {D2a, P0, D2t}; = `git ls-remote origin
+  claude/nice-fermi-vwsjau` at 12:30Z; CI's own result on it: all 11 checks success). The main tree M is checked out there. Where
+  THE A177 BLOCK above says "HEAD for G2 = e3c2e81", read `d20f393d`. A178's lead notes: `$B/notes/S12-lead.md`. A177's spine:
+  `docs/STATE/lodestar-2.4-build/wip/notes/session11/S11-lead.md`; its G2/G3 builder / verifier RETURNs `…/session11/notes/`
+  (testimony); the G3 briefs `$B/planR/briefs/G3/Px.md`, `D2p.md` (the FORMAT a G4 brief follows).
+- RULINGS IN FORCE, read WHOLE, they WIN over PLAN-R and every brief: `$B/planR/LEAD-RULINGS-A176.md`, `$B/planR/LEAD-RULINGS-A177.md`
+  (R-1 … R-26), and — once written — `$B/planR/LEAD-RULINGS-A178.md` (WINS over the G4 briefs). Those that bite in G4: R-17 (the deck's
+  ONE name column), R-21 (the "past what one slide holds" clause: dropped for a schedule's deck only), R-22 (POLARIS²'s painter half
+  DROPPED: no POLARIS² route loads a schedule or a record with a percent), R-25 / R-26 (Px's export halves: from G3 on, POLARIS²'s
+  EXPORTS write K slides while its PAGE still lists left-off rows until Pq; LODESTAR's exports write K slides while its STUDIO still
+  shows page 1 and the left-off notice until Pb).
+- WHAT G2 / G3 BUILT (read the code, not this line): the seams `web.onepager.onepager_deck(st, today, prepared=None)` /
+  `web.onepager_compare.onepager_compare_deck(...)` (cached slots "onepager-deck" / "onepager-compare-deck"), `reports.onepager.Deck`,
+  `deck_json`, `deck_lanes`, `deck_links`, `deck_link_notes`, `deck_notes`, `slide_sentences(…, slides=, lanes=)` (Pa); the six OLD
+  export action names write the deck for BOTH programs (Px); LODESTAR's slide painter `web/static/lodestar_slide.js` paints the span,
+  mark, slack run, legend keys and F-2 on ANY layout it is handed (D2p) — it does not change in G4.
+- HEADLINE COUNTS (ZF-09) ARE NUMBERS: wiring `slides=K, lanes=<the deck's distinct swimlanes>` is built to the plan with a red twin and
+  listed for stage E (as Pa's `slide_sentences` was in G2); the final word on ZF-09 is the lead's Fable check after 2026-12-10 05:00Z.
+- THE LESSON OF G1 (S11-lead 19:40Z): a subset is not the suite. Before you return, ALSO run `tests/guards` and `tests/installer`
+  ONE FILE AT A TIME where your change could reach them (any `src/` change reaches the installer lockstep: "REBUILD NEEDED" there is
+  EXPECTED and named; a ledger / census red is a DEFECT). New `round(` in `src/` needs a ledger row and the audit census (grep first).
+- ENVIRONMENT-ONLY, add to the list above (red on the pristine tree too, playwright absent on CI): `tests/web/
+  test_r10_performance_contract.py` `[jarvis]`. The hang `test_mutation_schedule_forms_left_to_navigate_are_counted`: re-run it
+  ALONE before calling it yours.
+- A worktree WITHOUT `PYTHONPATH=<tree>/src:<tree>/tests` imports the MAIN checkout (the editable install): print the import.
+- TIME: `date -u`. Your notes are your memory: a container restart has happened twice in A177's session; /tmp survived both.
+- MODEL: your agent runs on Opus, not Fable. Every NUMBERS / LAW 1 line you build is listed in your RETURN for stage E.
+- RETURN FILE: `$B/notes/<your id>-RETURN.md` AND your answer (<= 300 words unless your brief says otherwise).
+
+## THE A178 G5 BLOCK (session 12, 2026-12-07 evening; the lead and every agent now run on Fable 5.2). WINS over everything above.
+- HEAD for G5 = the commit the lead names in your launch message as H5: the LOCAL commit of stage Ps (G5a, R-42) on top of
+  `584fba9b` (G4 = {Pb, Pq} carried in and pushed; CI on 584fba9b: every check green). Where THE A178 BLOCK says "HEAD for G4 =
+  d20f393d", read H5. `git -C $B/wt/<id> rev-parse HEAD` must print H5, else STOP. The archive, wheel and installers at H5 are in
+  lockstep with its src (the lead rebuilt them): a lockstep red in YOUR worktree after YOUR src change is "REBUILD NEEDED" (expected,
+  named); a lockstep red before your first edit is a finding — say so.
+- RULINGS IN FORCE, read WHOLE: `$B/planR/LEAD-RULINGS-A178.md` R-27 … R-48 (R-42 … R-47 are G5's), A177, A176. For G5 each brief
+  has an ADDENDUM (`$B/planR/briefs/G5/<id>-ADDENDUM.md`): the brief is a DRAFT written before G4; the addendum is the rulings and
+  the accepted attack items applied to it, line by line. ORDER OF AUTHORITY: the rulings, then the addendum, then the brief. Where
+  the addendum and a ruling seem to differ: the ruling wins, and you say so in your RETURN.
+- WHAT G4 AND Ps BUILT (read the code, not this line): the studio shows the deck (`#lsPager`, `#lsPagePrev`, `#lsPageOf`,
+  `#lsPageNext`, keys per R-36, `#lsPrintPages` / `.ls-print-page` on `beforeprint`, `PageModel.deck`, `deck_blob`, `/api/state`
+  keys `pages` / `continued` / `more`); POLARIS²'s pages serve the deck (`#opPages` / `#opcPages` at K >= 2 only, `#opDeckNote` /
+  `#opcDeckNote`, `links_list(…, slides=)`); Ps: `web.onepager_common.timeline_source(doc, made, generator)`,
+  `compare_source(doc, made, generator)`, `PAGE_GENERATOR`; the four export actions call them; `#opHost` / `#opcHost` carry
+  `data-source="…"` (escaped) at EVERY K; `tests/web/test_onepager_source.py` holds the page word to the exports' line.
+- EVERY "AFTER-G4" LINE of a brief is now a premise to EXECUTE at H5 before the first edit (QC-3), with its printed line in your notes.
+- THE LESSONS OF Ps (five verify rounds, product clean in every one, the TESTS short in every one):
+  * A producer held at one K, one count or one route is open at the others. A test of a line, a count or a word holds it at K = 1
+    AND K >= 2, with a date window set AND without, at ONE item, and through the route the program really takes.
+  * A stand-in or a patch that agrees with any argument proves nothing about the argument: assert the real, unpatched answer once.
+  * A comment or docstring is a claim (QC-2): write what is true at YOUR head; a sentence about what a later stage will do names the
+    stage, and never says "is" for it.
+  * A verifier names each defect PRODUCT, TEETH (a mutant that changes behaviour and survives) or TEXT (a false sentence).
+- CONCURRENCY: Pj and D2e run side by side, each in its own worktree; they share NO file. Browser runs are timing-sensitive on four
+  cores: ONE browser process at a time per agent, and a browser timeout is re-run ALONE once before it is called a defect.
+- MODEL: you run on Fable 5.2. NUMBERS / LAW 1 lines are still listed in your RETURN: stage E re-checks every one, G1-G6.

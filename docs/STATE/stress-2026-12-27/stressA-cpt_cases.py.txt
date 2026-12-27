@@ -1,0 +1,33 @@
+"""Check 12 hand cases: for each, the tool's verdict and the raw moves of every activity's finish."""
+import datetime as dt
+from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.task import Task, ConstraintType as CT
+from schedule_forensics.model.relationship import Relationship, RelationshipType as RT
+from schedule_forensics.model.calendar import Calendar
+from schedule_forensics.engine.cpm import compute_cpm, _offset_to_wall
+from schedule_forensics.engine.metrics.dcma14 import _critical_path_test
+D=dt.datetime; P=D(2026,1,5,8); d=480
+def T(u,dur=5,**k): return Task(unique_id=u,name=f"T{u}",duration_minutes=int(dur*d),is_milestone=k.pop('ms',dur==0),**k)
+def R(a,b,t=RT.FS,lag=0): return Relationship(predecessor_id=a,successor_id=b,type=t,lag_minutes=int(lag*d))
+def S(ts,rel,cals=()): return Schedule(name="w",project_start=P,status_date=D(2026,3,2,8),tasks=tuple(ts),relationships=tuple(rel),calendars=cals)
+def show(name,s,expect):
+    c=compute_cpm(s); r=_critical_path_test(s,c)
+    print(f"{name}\n   tool {r.status.value} offenders {r.offender_uids} | expected {expect} | critical {c.critical_path}")
+    return s,c,r
+w=lambda s,c,u: c.timings[u].early_finish_wall or _offset_to_wall(s.project_start,c.timings[u].early_finish,s.calendar,role="finish")
+def moves(s,uid,ov):
+    a=compute_cpm(s); b=compute_cpm(s,duration_overrides={uid:ov})
+    print("   override",ov/480,"d ->",{u:(str(w(s,a,u)),str(w(s,b,u)),(b.timings[u].early_finish-a.timings[u].early_finish)/480) for u in a.timings},"finish moved",(b.project_finish-a.project_finish)/480)
+if __name__=="__main__":
+    base=dict(percent_complete=50.0,actual_start=P)
+    show("1 control 1->2",S([T(1),T(2)],[R(1,2)]),"PASS")
+    for dur,rem in ((40,20),(150,60),(300,100)):
+        stop=P+dt.timedelta(days=28)
+        s,c,r=show(f"2 started {dur} d, {rem} d left, resume == stop, 1->2",S([T(1,dur,remaining_duration_minutes=rem*d,stop=stop,resume=stop,**base),T(2)],[R(1,2)]),"PASS (sound: FS chain)")
+        moves(s,1,(rem+100)*d)
+    s,c,r=show("3 started 300 d, 100 d left, resume > stop",S([T(1,300,remaining_duration_minutes=100*d,stop=P+dt.timedelta(days=28),resume=P+dt.timedelta(days=280),**base),T(2)],[R(1,2)]),"PASS"); moves(s,1,200*d)
+    s,c,r=show("4 predecessor of a SUMMARY: 1 -> summary 2 (child 3)",S([T(1,wbs="1"),T(2,0,ms=False,is_summary=True,wbs="2"),T(3,wbs="2.1")],[R(1,2)]),"PASS (the child moves the full 100 d)"); moves(s,1,105*d)
+    show("4b same logic drawn to the child: 1 -> 3",S([T(1,wbs="1"),T(2,0,ms=False,is_summary=True,wbs="2"),T(3,wbs="2.1")],[R(1,3)]),"PASS")
+    s,c,r=show("5 1->2 (dangling) beside 3->4 completion milestone",S([T(1),T(2),T(3,2),T(4,0)],[R(1,2),R(3,4)]),"FAIL by the check's own cut-logic rule (4 does not move)"); moves(s,1,105*d)
+    show("5b without activity 1: 2 (dangling) beside 3->4",S([T(2),T(3,2),T(4,0)],[R(3,4)]),"FAIL")
+    s,c,r=show("6 successor already finished: 1 -> 2 (done), other open end 3",S([T(1),T(2,1,percent_complete=100.0,actual_start=P,actual_finish=D(2026,1,5,17)),T(3,2)],[R(1,2)]),"FAIL (drives nothing)"); moves(s,1,105*d)

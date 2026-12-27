@@ -1,9 +1,10 @@
 """Where the tool takes a program from: only a folder named by an ABSOLUTE path (ADR-0561).
 
-Every program the tool's own code runs by name — ``ollama``, ``nvidia-smi``, ``pkill``,
-``sysctl``, ``vm_stat``, ``taskkill``, ``powershell``, and LODESTAR's ``py``, ``pwsh`` and ``gio`` —
-is found here. (The Java converter's lookup is ADR-0556's own, in ``importers/mpp_mpxj.py``; the
-standard library's ``webbrowser`` keeps its own lookup — ADR-0561, "Deliberately NOT done".)
+Every program POLARIS's own code runs by name — ``ollama``, ``nvidia-smi``, ``pkill``,
+``sysctl``, ``vm_stat``, ``taskkill``, ``powershell`` — is found here. (The Java converter's lookup
+is ADR-0556's own, in ``importers/mpp_mpxj.py``; LODESTAR's ``py``, ``pwsh``, ``gio`` and
+``xdg-open`` are found by the same rule in ``lodestar/mpp_bridge.py``; the standard library's
+``webbrowser`` keeps its own lookup — ADR-0561, "Deliberately NOT done".)
 The standard library's lookups read the folder the tool was started in: on POSIX ``shutil.which``
 and ``subprocess`` both walk ``PATH`` as written, so a ``.``, an EMPTY entry (POSIX reads it as the
 working folder) or a relative folder hands them a program planted in whatever folder the tool was
@@ -40,9 +41,6 @@ The programs the tool starts inherit its environment, so :func:`absolute_path_en
 ``PATH`` holding only its absolute folders: measured, a real ``gio`` that was a ``#!/usr/bin/env
 sh`` wrapper made ``env`` run a ``sh`` planted in the working folder when the tool's own ``PATH``
 began with ``.``.
-
-Python 3.10-compatible on purpose: LODESTAR (``lodestar/LODESTAR.pyz``) carries this module and
-promises 3.10 (ADR-0548).
 """
 
 from __future__ import annotations
