@@ -369,6 +369,7 @@ def test_lodestar_bat_starts_only_a_python_that_runs(py310: str, tmp_path: Path)
         "the stand-in first, and a good py": ([python, py], "store", py310),
         "a py without a Python, and a good python": ([py, real], "", "none"),
         "a python that is a .bat file": ([shim], "", ""),
+        "a good python, and PYTHONINSPECT set": ([real], "", ""),
     }
     refused = {
         "nothing at all": ([], "", ""),
@@ -386,6 +387,8 @@ def test_lodestar_bat_starts_only_a_python_that_runs(py310: str, tmp_path: Path)
             "LS_FAKE_PYTHON": as_python,
             "LS_FAKE_PY": as_py,
         }
+        if "PYTHONINSPECT" in case:  # a Python so set does not end when it is told to
+            env["PYTHONINSPECT"] = "1"
         got = subprocess.run(
             [str(system / "cmd.exe"), "/d", "/c", str(home / "LODESTAR.bat"), "--version"],
             env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
@@ -394,7 +397,7 @@ def test_lodestar_bat_starts_only_a_python_that_runs(py310: str, tmp_path: Path)
         said = got.stdout + got.stderr
         started = f"LODESTAR {VERSION}" in said
         told = all(w in said for w in pyz.BAT_SAYS)
-        handed_over = "LODESTAR.pyz" in got.stderr  # the stand-in was given the program to run
+        handed_over = "run without arguments" in said  # the stand-in was given LODESTAR to run
         if (started, told, handed_over) != (case in starts, case in refused, False):
             wrong[case] = (got.returncode, said)
     assert wrong == {}

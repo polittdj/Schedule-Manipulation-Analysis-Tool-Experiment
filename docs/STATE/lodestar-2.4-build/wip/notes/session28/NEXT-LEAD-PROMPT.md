@@ -43,6 +43,7 @@ These are the leads' readings, not the operator's words.
 Part E (Marco) and Part F (the .exe, last): `session22/NEXT-LEAD-PROMPT.md`, whole. Both start in plan mode.
 
 ## Backlog (ADR-0583 §9 has the list)
+First of it, one sentence (R-A197-4): the note "N risk(s) dated outside the window are left off the slide:" does not say that an exported file still holds them; it does. Ask the operator for the yes, then do it as 2.10.1 did the tasks' note.
 V3-1; the demo's late preview; the Date window box's unsent dates; messages that go after 4.2 s; a lone surrogate to `/api/*`; a format 9 line written twice; three keyboard points (Ctrl+Z after Enter in the Timescale box, focus after Hide, Escape in a box opened from a menu); ADR-0582's V2-7 and very long list; ADR-0581's list; finish variance (ruling 16, its own build).
 
 ## Environment steps that worked

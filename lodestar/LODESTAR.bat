@@ -4,14 +4,15 @@ rem Double-click to start LODESTAR. Keep the window open while you work; close i
 title LODESTAR - One-Pager Studio
 rem A program that is only NAMED python is not enough: Windows has a stand-in, python.exe, that
 rem starts no Python and only names the Microsoft Store. So each one is asked to end with code 10,
-rem which only a Python that runs can do ("cmd /c": the python of some tools is a .bat file).
+rem which only a Python that runs can do ("cmd /c": the python of some tools is a .bat file;
+rem -E: whatever this computer's PYTHON... settings say).
 rem What py says is left in view (it may be fetching a Python); what the stand-in says is not.
 where py >nul 2>&1
 if errorlevel 1 goto :trypython
-cmd /d /c py -3 -c "raise SystemExit(10)"
+cmd /d /c py -3 -E -c "raise SystemExit(10)"
 if %errorlevel%==10 goto :withpy
 :trypython
-cmd /d /c python -c "raise SystemExit(10)" >nul 2>&1
+cmd /d /c python -E -c "raise SystemExit(10)" >nul 2>&1
 if %errorlevel%==10 goto :withpython
 echo.
 echo LODESTAR needs Python 3.10 or newer, and found none that works on this computer.

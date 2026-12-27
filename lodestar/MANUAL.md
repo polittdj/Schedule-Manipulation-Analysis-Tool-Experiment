@@ -292,7 +292,7 @@ LODESTAR keeps nothing when it stops. To go on later, keep an export.
 The slide comes back on the page it came from, with its title, dates, links, risks, colours and rows. Before you restore, export what is on the page: the restored slide takes its place.
 
 - **Check the marking.** A slide saved as CUI marks both pages CUI. A slide saved as Unclassified does not change a page that is marked CUI: press **Mark Unclassified** yourself if that is right.
-- **Check the data date.** Only a date that you had set comes back. Without one, the red line stands at the schedule's status date or, for a list, at today's date.
+- **Check the data date.** Only a date that you had set comes back. Without one, the red line stands at the schedule's status date or, for a list or a schedule without one, at today's date.
 - A PowerPoint that you opened and saved in PowerPoint restores too. What you changed there by hand does not come back: LODESTAR draws the slide from its own record.
 - To choose other fields, or to see "Pushed by / Why" again, load the schedule files again. An export does not carry the whole schedule.
 - A PDF made in the browser's print box cannot be restored.

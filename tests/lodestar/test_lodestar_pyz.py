@@ -837,7 +837,7 @@ BAT_SAYS = (
     "Microsoft Store",
 )
 #: A program that is only NAMED python ends with a code of its own (the Store's stand-in), or 0.
-_BAT_ASKS = 'cmd /d /c {} -c "raise SystemExit(10)"'
+_BAT_ASKS = 'cmd /d /c {} -E -c "raise SystemExit(10)"'
 
 
 def _unasked_starts(bat: str) -> list[str]:
@@ -874,7 +874,8 @@ def test_the_windows_starter_asks_a_python_to_run_before_it_starts_lodestar() ->
     # the check has teeth: asked nothing, asked another, or not judged by the answer
     for old, new in (
         ("if %errorlevel%==10 goto :withpython", "goto :withpython"),
-        ("cmd /d /c python -c", "cmd /d /c py -c"),
+        ("cmd /d /c python -E -c", "cmd /d /c py -E -c"),
+        ("cmd /d /c python -E -c", "cmd /d /c python -c"),
         ("if %errorlevel%==10 goto :withpy\n", "if not errorlevel 1 goto :withpy\n"),
     ):
         assert old in bat and _unasked_starts(bat.replace(old, new)) != [], new

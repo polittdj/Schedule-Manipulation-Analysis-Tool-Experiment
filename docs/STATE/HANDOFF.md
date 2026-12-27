@@ -32,7 +32,7 @@ STATUS (current) — Highest ADR on disk **ADR-0584**. Version **1.0.328** (pypr
 
 - **2.11.0:** `session23/PART-G-ONEPAGER-REQUESTS.md`, item 4, verbatim. **Parts E and F** (Marco, the .exe): `session22/NEXT-LEAD-PROMPT.md`.
 - **Finish variance:** the operator's ruling 16 (2026-12-04), deferred by them on 2026-12-05. A numbers build of its own.
-- **Backlog:** ADR-0583 §9, all of it; ADR-0584 §5 (Apple's own `python3` stand-in, not looked at); ADR-0582 §9 (V2-7, a very long list); a control character in the slide Title breaks the PowerPoint; the one-block (24 h) calendar
+- **Backlog:** ADR-0583 §9, all of it; ADR-0584 (the note of risks outside the window does not say that a file holds them, R-A197-4; Apple's own `python3` stand-in, not looked at); ADR-0582 §9 (V2-7, a very long list); a control character in the slide Title breaks the PowerPoint; the one-block (24 h) calendar
   ruler (ADR-0578 §8); with scripting off, a refused choice's sentence lies under its pane (ADR-0581 §7.9).
 - **Old branches:** `claude/upbeat-cori-q5zp6f` after the merge.
 - Everything in the archive's top four sections still stands, except what 2.10.0 and 2.10.1 did.
