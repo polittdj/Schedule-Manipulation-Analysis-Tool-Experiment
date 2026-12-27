@@ -985,6 +985,50 @@ def test_a_holiday_moved_far_behind_a_milestone_is_told(moved_to: dt.date, told:
         assert "taken back later" in found.detail
 
 
+@pytest.mark.parametrize(
+    ("holiday", "told"),
+    [
+        (dt.date(2025, 1, 20), False),  # the Monday of the data date's week, five days gone
+        (dt.date(2025, 1, 24), True),  # the data date itself
+        (dt.date(2025, 1, 27), True),
+        (dt.date(2025, 2, 18), True),  # the day on which the 32 days of work end
+        (dt.date(2025, 2, 19), False),  # the day after, in the same week
+    ],
+)
+def test_a_holiday_counts_between_the_data_date_and_the_finish_to_the_day(
+    holiday: dt.date, told: bool
+) -> None:
+    status = dt.datetime(2025, 1, 24, 8, 0)
+    found = _calendar_finding(Calendar(holidays=(holiday,)), Calendar(), 32, status)
+    assert (found is not None) is told
+
+
+def test_a_project_start_moved_later_leaves_nothing_to_gain_before_it() -> None:
+    was = Schedule(
+        name="v",
+        project_start=dt.datetime(2025, 1, 6, 8, 0),
+        calendar=Calendar(holidays=(_JAN_20,)),
+        tasks=(Task(unique_id=1, name="A", duration_minutes=30 * 480),),
+    )
+    now = was.model_copy(
+        update={"calendar": Calendar(), "project_start": dt.datetime(2025, 3, 3, 8, 0)}
+    )
+    assert "MANIP_CALENDAR_LOOSENED" not in {f.metric_id for f in detect_manipulation(now, was)}
+
+
+def test_hours_taken_back_later_are_those_that_stand_on_the_day_named() -> None:
+    """Five holidays gone in January, four put back in the week of 10 February and two in May: one
+    day more until May, and not the five of the first weeks."""
+    january = tuple(dt.date(2025, 1, 13) + dt.timedelta(days=n) for n in range(5))
+    back = tuple(dt.date(2025, 2, 10) + dt.timedelta(days=n) for n in range(4))
+    may = (dt.date(2025, 5, 12), dt.date(2025, 5, 13))
+    found = _calendar_finding(Calendar(holidays=january), Calendar(holidays=back + may), 120)
+    assert found is not None
+    told = found.detail.split("; ")[-1]
+    # January 13 to February 9 is four weeks with 40 hours more
+    assert "40.0 more working hours in the weeks from 2025-01-06 to 2025-02-09" in told
+
+
 # ── ADR-0595 (S9): a calendar, a leveling delay, a budget, a link on a summary ───────────
 
 _TWENTY_FOUR = Calendar(
