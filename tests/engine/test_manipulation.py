@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.engine.diff import diff_versions
 from schedule_forensics.engine.manipulation import detect_manipulation, trend_across_versions
 from schedule_forensics.engine.recommendations import Finding, Severity
