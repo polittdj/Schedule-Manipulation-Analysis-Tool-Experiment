@@ -21882,3 +21882,8 @@ commit, not a rebase. The resolution:
 
 - **S7 re-proved:** ten tests red.
 - **The tester:** the part of the last week still decided on 20 of 25 finish days; a shutdown was called a gain; a finish before the project start emptied the page. All fixed, and time given back later is told again.
+
+## 2026-12-28 (S8) — POLARIS: a date taken off, progress taken back and days hidden in another clock are told (stress item S8, ADR-0593) · v1.0.337
+
+- **S8 re-proved:** twelve tests red.
+- **The tester:** start limits compared with finish limits, a Monday start printed as Friday, a milestone turned into work called a roll-back. A limit counts now only when nothing else the activity carries holds the same date.
