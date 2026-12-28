@@ -158,7 +158,8 @@ def work_to_go_census(schedule: Schedule, critical_uids: frozenset[int]) -> Work
     ) = counters
     for t in schedule.tasks:
         sp = _span(t)
-        if sp is None:
+        # inactive work is not going to be done: no metric counts it (ADR-0128, ADR-0596)
+        if sp is None or not t.is_active:
             continue
         lo = max(0, _idx(_month(sp[0].date())))
         hi = min(n - 1, _idx(_month(sp[1].date())))

@@ -21897,3 +21897,12 @@ commit, not a rebase. The resolution:
 
 - **S10 re-proved:** 442 of 1,038 links called redundant on random networks moved a date when deleted; now none of 12,561.
 - **The tester:** a must date in the middle of the path, and 24 seconds a page on a dense network. Two cures were too slow or dropped too many; the record of who waited decides now, in about a second at the most.
+
+## 2026-12-28 (S11) — POLARIS: six small false statements corrected (stress item S11, ADR-0596) · v1.0.340
+
+- **S11 re-proved:** ten tests red.
+- **The tester:** leads of crews on hours of their own, a forecast left behind the data date, two crews that changed places in a rebuilt file. All fixed. One verdict moves on the operator's files.
+- **The stress list S1 to S11 is closed with this.**
+- **How S2 to S10 landed:** #774 to #782, each squash-merged on 27 of 27 green checks, each tree on `main` equal to its green head. `main`'s own runs: S2, S5, S6 and S7 green; S3 and S4 red on the LODESTAR test helper that S5 repaired; S8 and S9 without a macOS machine (cancelled with no step run; no test failed). S10's was not finished when this was written.
+- **Tried on the operator's files at the landing:** S5's 10 and 45 recounted from the raw XML; S8's four rolled-back activities and one lost date, and S9's three calendars, read from the raw XML; all 753 links that S10 calls redundant in three files deleted one by one, and no date moved (the code before it: 14 of 852 did). S11 against S10 on 30 files and 12 pairs: 629 → 630 of the Large Test File family is no longer out of sequence, and nothing else moves.
+- **S11's first local gate ran in the wrong folder** and was green on old code; it was run again on S11 before anything was pushed (17,058 tests collected, S10's 17,021 and its own 37).

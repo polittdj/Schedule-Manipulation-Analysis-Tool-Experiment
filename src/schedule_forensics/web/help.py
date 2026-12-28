@@ -1338,7 +1338,7 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
         "elapsed_since_last_finish",
         "% Schedule Elapsed Since Latest Actual Finish",
         "Share of the elapsed schedule that has passed since anything actually finished.",
-        "(status - max(actual_finish)) / (status - project_start)",
+        "(status - max(actual_finish)) / (status - project_start), at most 100 %",
         _PBIX,
     ),
     "forecast_cpm": _doc(
@@ -1505,7 +1505,8 @@ _USE_CASES: dict[str, str] = {
         "logic."
     ),
     "elapsed_since_last_finish": (
-        "Working days since the most recent actual finish flags a stalled schedule — a long gap "
+        "The share of the elapsed calendar days since the most recent actual finish flags a "
+        "stalled schedule — a long gap "
         "means no work has completed lately, prompting a check that status is current."
     ),
 }

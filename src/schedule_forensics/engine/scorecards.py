@@ -283,7 +283,7 @@ def compute_nasa_stat(schedule: Schedule, cpm: CPMResult, audit: ScheduleAudit) 
         ScorecardCheck(
             "out_of_sequence",
             "Out-of-sequence logic (progressed against the logic)",
-            _zero_bar(oos.count),
+            _zero_bar(oos.count) if oos.population else NA,  # no FS link, nothing passed (ADR-0596)
             _pct(oos.count, oos.population),
             "Logic-integrity check (engine/metrics/logic_integrity)",
             # drill-down: the activities behind the offending edges (the only scored, FAIL-capable

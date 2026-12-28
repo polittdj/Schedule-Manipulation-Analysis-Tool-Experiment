@@ -36,8 +36,8 @@ dashboard charts.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 
 from schedule_forensics.engine.cpm import (
     CPMResult,
@@ -49,7 +49,11 @@ from schedule_forensics.engine.cpm import (
 )
 from schedule_forensics.engine.dcma_audit import Citation
 from schedule_forensics.engine.diff import LinkKey, VersionDiff, diff_versions
-from schedule_forensics.engine.metrics._common import effective_critical_incomplete
+from schedule_forensics.engine.metrics._common import (
+    effective_critical_incomplete,
+    minutes_worked_between,
+    to_offset,
+)
 from schedule_forensics.engine.recommendations import (
     SEVERITY_ORDER,
     Category,
@@ -111,7 +115,7 @@ def detect_manipulation(
         _progress_rolled_back(diff, prior_by_id, cur_by_id, current.source_file, per_day=per_day)
     )
     findings.extend(
-        _constraint_tightening(diff, prior_by_id, cur_by_id, cpm_current, current.source_file)
+        _constraint_tightening(diff, prior_by_id, current, cpm_current, current.source_file)
     )
     findings.extend(
         _calendar_loosening(prior, current, cpm_prior, cpm_current, current.source_file)
@@ -754,10 +758,33 @@ def _progress_rolled_back(
     ]
 
 
+def _has_room(schedule: Schedule, task: Task, timing: TaskTiming) -> bool:
+    """Is there still working time between the activity and its no-later-than date? Then that date
+    is not where its zero float comes from. A Must-Start-On / Must-Finish-On date never has room:
+    it freezes the activity where it is, so that a later slip will not show in its dates."""
+    if task.has_mandatory_constraint:
+        return False
+    limit = task.constraint_date
+    if limit is None:
+        return False
+    starts = task.constraint_type is ConstraintType.SNLT
+    # an activity on hours of its own has room on those hours: a round-the-clock crew done on
+    # Tuesday at 17:00 is eleven hours early for Wednesday at 04:00, and on the project's day shift
+    # the two are the same moment
+    reached = timing.early_start_wall if starts else timing.early_finish_wall
+    if reached is not None:
+        calendar = None if task.duration_is_elapsed else _own_calendar(schedule, task)[0]
+        if calendar is None:
+            return limit > reached
+        return minutes_worked_between(schedule, calendar, reached, limit) > 0
+    at = to_offset(schedule, limit)
+    return at is not None and at > (timing.early_start if starts else timing.early_finish)
+
+
 def _constraint_tightening(
     diff: VersionDiff,
     prior_by_id: dict[int, Task],
-    cur_by_id: dict[int, Task],
+    current: Schedule,
     current_cpm: CPMResult,
     current_file: str | None,
 ) -> list[Finding]:
@@ -768,8 +795,13 @@ def _constraint_tightening(
     schedules add benign contractual constraints all the time), this fires ONLY when the new hard
     constraint coincides with ≤ 0 total float in the current network — i.e. the constraint is
     actually what is holding the date, the masking signature — not on every constraint edit.
+
+    ≤ 0 total float alone is not proof of that: an activity on the critical path has it anyway, and
+    a finish-no-later-than date a year away holds nothing. One that still has room is not told
+    (ADR-0596).
     """
     tf = current_cpm.timings
+    cur_by_id = current.tasks_by_id
     offenders: list[Citation] = []
     for td in diff.changed_tasks:
         if td.changed("constraint_type") is None:
@@ -783,6 +815,7 @@ def _constraint_tightening(
             and cur.percent_complete < 100.0
             and timing is not None
             and timing.total_float <= 0  # the constraint is binding / clamping the date
+            and not _has_room(current, cur, timing)
         ):
             offenders.append(_cite(current_file, cur))
     if not offenders:
@@ -1433,15 +1466,20 @@ class AssignmentChange:
     total_work_changed: bool = False
 
 
-def _assignment_map(schedule: Schedule) -> dict[tuple[int, str], tuple[int, int | None]]:
-    """(task_uid, resource display name) → (total work, remaining work), leaf tasks only."""
-    name_by_id = {r.unique_id: r.name.strip() for r in schedule.resources}
+def _resource_names(schedule: Schedule) -> dict[int, str]:
+    return {r.unique_id: r.name.strip() for r in schedule.resources}
+
+
+def _assignment_map(
+    schedule: Schedule, who: Mapping[int, str]
+) -> dict[tuple[int, str], tuple[int, int | None]]:
+    """(task_uid, who is booked) → (total work, remaining work), leaf tasks only."""
     out: dict[tuple[int, str], tuple[int, int | None]] = {}
     for t in schedule.tasks:
         if t.is_summary:  # rollups (incl. the project summary) — Fuse excludes them too
             continue
         for a in t.resource_assignments:
-            key = (t.unique_id, name_by_id.get(a.resource_id, f"UID {a.resource_id}"))
+            key = (t.unique_id, who.get(a.resource_id, f"UID {a.resource_id}"))
             prev_work, prev_rem = out.get(key, (0, None))
             rem = a.remaining_work_minutes
             merged_rem = prev_rem if rem is None else (rem if prev_rem is None else prev_rem + rem)
@@ -1449,16 +1487,10 @@ def _assignment_map(schedule: Schedule) -> dict[tuple[int, str], tuple[int, int 
     return out
 
 
-def assignment_change_rows(prior: Schedule, current: Schedule) -> tuple[AssignmentChange, ...]:
-    """Per-(task, resource) booking changes prior → current — the Fuse-parity tracker.
-
-    A row exists when the assignment appeared/disappeared or its REMAINING work changed —
-    verified row-exact vs the Fuse Forensic Analysis 'Resources' sheets on the operator's
-    Hard_File_updated series (32 and 17 rows), which follow exactly this rule (Fuse likewise
-    excludes the project summary's budget-resource rows). ``total_work_changed`` separates
-    plan edits (re-booked effort / membership) from pure statusing (remaining work burned
-    down by progress)."""
-    pa, ca = _assignment_map(prior), _assignment_map(current)
+def _booking_rows(
+    prior: Schedule, current: Schedule, was: Mapping[int, str], now: Mapping[int, str]
+) -> list[AssignmentChange]:
+    pa, ca = _assignment_map(prior, was), _assignment_map(current, now)
     rows: list[AssignmentChange] = []
     for key in sorted(set(pa) | set(ca), key=lambda k: (k[0], k[1])):
         before = pa.get(key)
@@ -1485,7 +1517,75 @@ def assignment_change_rows(prior: Schedule, current: Schedule) -> tuple[Assignme
                     total_work_changed=before[0] != after[0],
                 )
             )
-    return tuple(rows)
+    return rows
+
+
+def _bookings_compared(
+    prior: Schedule, current: Schedule
+) -> tuple[tuple[AssignmentChange, ...], dict[int, tuple[str, str]]]:
+    """The booking changes, and the resources that only changed their name: id → (was, is).
+
+    What says that a booking is still the same crew's, the name or the resource's UniqueID?
+    Fuse matches by name, and a file whose ids were dealt out anew can be matched no other way. But
+    a crew that is renamed keeps its id, and by name it reads as one crew taken off and another put
+    on. So both readings are made, and the one that leaves fewer bookings changed is taken, the
+    name's where they agree (ADR-0596). Only where the ids can be trusted, though: once a name that
+    both files know sits under another id, or an id has gone from a crew to a material, the ids were
+    dealt out anew, and "nothing was edited" would cover two crews that changed places."""
+    was, now = _resource_names(prior), _resource_names(current)
+    by_name = _booking_rows(prior, current, was, now)
+    holders: tuple[dict[str, set[int]], dict[str, set[int]]] = ({}, {})
+    for ids, names in zip(holders, (was, now), strict=True):
+        for uid, name in names.items():
+            ids.setdefault(name.casefold(), set()).add(uid)
+    moved = any(holders[0][n].isdisjoint(holders[1][n]) for n in set(holders[0]) & set(holders[1]))
+    kinds = [{r.unique_id: r.type for r in s.resources} for s in (prior, current)]
+    if moved or any(kinds[0][uid] is not kinds[1][uid] for uid in set(kinds[0]) & set(kinds[1])):
+        return tuple(by_name), {}
+    label = {uid: f"{(was | now)[uid]}\0{uid}" for uid in was | now}
+    by_id = _booking_rows(prior, current, label, label)
+    if len(by_id) >= len(by_name):
+        return tuple(by_name), {}
+    booked = {a.resource_id for t in current.tasks for a in t.resource_assignments}
+    renamed = {
+        uid: (was[uid], now[uid])
+        for uid in sorted(set(was) & set(now) & booked)
+        if was[uid].casefold() != now[uid].casefold()
+    }
+    return tuple(replace(r, resource=r.resource.split("\0")[0]) for r in by_id), renamed
+
+
+def assignment_change_rows(prior: Schedule, current: Schedule) -> tuple[AssignmentChange, ...]:
+    """Per-(task, resource) booking changes prior → current — the Fuse-parity tracker.
+
+    A row exists when the assignment appeared/disappeared or its REMAINING work changed —
+    verified row-exact vs the Fuse Forensic Analysis 'Resources' sheets on the operator's
+    Hard_File_updated series (32 and 17 rows), which follow exactly this rule (Fuse likewise
+    excludes the project summary's budget-resource rows). ``total_work_changed`` separates
+    plan edits (re-booked effort / membership) from pure statusing (remaining work burned
+    down by progress). A resource that was only renamed changed no booking (ADR-0596)."""
+    return _bookings_compared(prior, current)[0]
+
+
+def _renamed_resources(
+    current: Schedule, renamed: dict[int, tuple[str, str]]
+) -> tuple[str, tuple[Citation, ...]]:
+    """The renames in words, and the activities the renamed resources are booked on."""
+    told: list[str] = []
+    seen: dict[int, Citation] = {}
+    for uid, (was, now) in renamed.items():
+        on = [
+            t
+            for t in current.tasks
+            if not t.is_summary and any(a.resource_id == uid for a in t.resource_assignments)
+        ]
+        told.append(
+            f"resource {uid} '{was}' is called '{now}' now, on {len(on)} "
+            f"activit{'y' if len(on) == 1 else 'ies'}"
+        )
+        seen.update({t.unique_id: _cite(current.source_file, t) for t in on})
+    more = f"; +{len(told) - 6} more" if len(told) > 6 else ""
+    return "; ".join(told[:6]) + more, tuple(seen.values())
 
 
 def _resource_assignment_edits(
@@ -1496,10 +1596,24 @@ def _resource_assignment_edits(
     Fires on membership changes (a resource added to / removed from a task) and on bookings
     whose TOTAL work moved — the plan edits. Rows whose remaining work simply burned down
     with progress are statusing, disclosed in the detail but never flagged as manipulation."""
-    rows = assignment_change_rows(prior, current)
-    if not rows:
-        return []
+    rows, renamed = _bookings_compared(prior, current)
     plan_rows = [r for r in rows if r.kind in ("added", "removed") or r.total_work_changed]
+    names, on_them = _renamed_resources(current, renamed)
+    if not plan_rows and on_them:
+        # a name typed over is also how one crew is put in another's place: said, not accused
+        count = len(renamed)
+        return [
+            Finding(
+                category=Category.CONCERN,
+                severity=Severity.LOW,
+                metric_id="MANIP_RESOURCE_CHANGE",
+                title=f"{count} resource{'s' if count != 1 else ''} renamed, bookings unchanged",
+                detail=f"No booking was edited: {names}.",
+                course_of_action="Confirm that it is the same crew under another name, and not "
+                "another crew typed over it.",
+                citations=on_them,
+            )
+        ]
     if not plan_rows:
         return []
     # MAN-03 (ADR-0467): a remaining-work row with NO figure on one side is a column that
@@ -1549,6 +1663,8 @@ def _resource_assignment_edits(
             f" ({figure_moved} booking(s) gained or lost a remaining-work figure between the two "
             "exports — a column change, not a work change.)"
         )
+    if names:
+        detail += f" (Renamed, which is no edit of a booking: {names}.)"
     return [
         Finding(
             category=Category.CONCERN,

@@ -7,7 +7,9 @@ gate-locked DCMA audit so they can never disturb either, exactly like ``health_e
 
 * **Out-of-sequence logic** — a finish-to-start successor that *recorded progress* before its
   predecessor finished: ``successor.actual_start`` precedes ``predecessor.actual_finish`` (or the
-  predecessor has no recorded finish at all while the successor has already started). Restricted to
+  predecessor has no recorded finish at all while the successor has already started). A LEAD on the
+  link is part of the logic: a successor that started no earlier than its lead allows did what the
+  link says (ADR-0596). Restricted to
   FS links, where the rule is unambiguous (the dominant link type). This is the classic "broken
   logic / status override" signature: the team worked the network in an order the logic forbids.
 * **Redundant logic** — a direct link ``A → C`` when a longer path ``A → … → C`` (length ≥ 2)
@@ -27,11 +29,13 @@ assessment Deck-1 slides 58-72 (Acumen metric-library names / definitions).
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 from schedule_forensics.engine.cpm import datetime_to_offset, is_recorded_complete
-from schedule_forensics.engine.metrics._common import non_summary
+from schedule_forensics.engine.metrics._common import minutes_worked_between, non_summary
+from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
@@ -104,9 +108,29 @@ def _topo_order(nodes: set[int], adj: dict[int, set[int]]) -> tuple[list[int], b
     return order, len(order) != len(nodes)
 
 
+def _within_lead(
+    schedule: Schedule, lag: int, pred: Task, started: dt.datetime, own: Calendar | None
+) -> bool:
+    """Did the successor start no earlier than the link's lead allows? The lead is working time of
+    the successor's calendar. Where the predecessor is still running it is counted to the finish
+    the file forecasts, and that is never before the data date: a forecast left behind says that
+    nobody moved it, not that the work was done. Between two instants on which that calendar does
+    not work at all, the clock decides."""
+    finish = pred.actual_finish
+    if finish is None:
+        if pred.finish is None:
+            return False
+        finish = max(pred.finish, schedule.status_date or pred.finish)
+    if started >= finish:
+        return True
+    ahead = minutes_worked_between(schedule, own or schedule.calendar, started, finish)
+    return (ahead or (finish - started).total_seconds() / 60) <= -lag
+
+
 def _out_of_sequence(schedule: Schedule, ns_ids: set[int]) -> LogicCheck:
     """FS successors that started before their predecessor finished (out-of-sequence progress)."""
     by_id = schedule.tasks_by_id
+    calendars = {c.uid: c for c in schedule.calendars}
     fs_links = 0
     offenders: list[tuple[int, int]] = []
     for r in schedule.relationships:
@@ -117,8 +141,12 @@ def _out_of_sequence(schedule: Schedule, ns_ids: set[int]) -> LogicCheck:
         fs_links += 1
         pred = by_id[r.predecessor_id]
         succ = by_id[r.successor_id]
+        own = calendars.get(succ.calendar_uid) if succ.calendar_uid is not None else None
         # only progressed work can be out of sequence: the successor must have actually started
         if succ.actual_start is None:
+            continue
+        lead = r.lag_minutes < 0
+        if lead and _within_lead(schedule, r.lag_minutes, pred, succ.actual_start, own):
             continue
         # violated if the predecessor has no recorded finish, or finished after the successor began
         if pred.actual_finish is None or succ.actual_start < pred.actual_finish:
@@ -137,7 +165,8 @@ def _out_of_sequence(schedule: Schedule, ns_ids: set[int]) -> LogicCheck:
             "Finish-to-start successors that recorded progress before their predecessor finished "
             "(the successor's actual start precedes the predecessor's actual finish, or the "
             "predecessor has no recorded finish while the successor has already started) — work "
-            "done in an order the logic forbids, a status-override / broken-logic signature."
+            "done in an order the logic forbids, a status-override / broken-logic signature. A "
+            "start that the link's own lead allows is in sequence."
         ),
         offender_uids=offender_uids,
     )

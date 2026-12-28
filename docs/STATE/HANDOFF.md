@@ -1,25 +1,26 @@
-# Handoff — 2026-12-28 (S10) (POLARIS: a link is redundant only where the other path really holds the date · stress item S10 · ADR-0594 · v1.0.339)
+# Handoff — 2026-12-28 (S11) (POLARIS: six small false statements corrected · stress item S11 · ADR-0596 · v1.0.340)
 
-> **Next-session card:** the last item of the stress test (S11, on `claude/stress-s11-small-false-verdicts`), then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **Next-session card:** the five pull requests of 2026-12-04 (#752, #750, #748, #751, #753, in that order, by the session that landed S2 to S11), then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
 > **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
 
-> Written on `claude/stress-s10-redundant-links`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+> Written on `claude/stress-s11-small-false-verdicts`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0595**. Version **1.0.339** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `4c154388` (#781) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0596**. Version **1.0.340** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `bf7378d8` (#782) when this was written. QC-1 / QC-2 / QC-3 bind every session.
 
-## What this did (ADR-0594 is the record)
+## What this did (ADR-0596 is the record)
 
-- **S10:** a lagged link that drives the finish was called redundant because another path existed. The other path has to guarantee as much, by types and lags, through links that really placed their successor. Large Test File: 426 → 375.
+- **S11:** a date with room left is not what holds an activity; a start within the link's lead is in sequence; inactive work is not work to go; nobody tested is N/A, not PASS; staleness ends at 100 %; a renamed resource edited no booking.
 
 ## How it was checked
 
 - The defect was red on `main` first, and each case that must be told has a twin that must not.
-- An independent tester attacked the first version and the corrected one. ADR-0594 lists what fell.
+- An independent tester attacked the first version and the corrected one. ADR-0596 lists what fell.
 
 ## NOT done — and where each is recorded
 
-- ADR-0594's last section.
-- **S11** is coded and tested on its branch and becomes the next pull request.
+- ADR-0596's last section.
+- **The five pull requests of 2026-12-04** (#752, #750, #748, #751, #753) are merged with `main` and tested locally, not pushed yet; each lands in its turn (`docs/STATE/stress-2026-12-27/landing/`). Their defects are still live on `main`.
+- **The stress list is closed.** Found on the way and open: the solver finds the children of a summary by WBS only (ADR-0591, last section).
 - **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
 - Everything in the archive's top sections still stands, except what this did.
 
