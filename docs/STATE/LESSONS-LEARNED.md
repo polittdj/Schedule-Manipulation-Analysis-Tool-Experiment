@@ -435,6 +435,10 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (S7) — A window that cuts a week in two measures the cut
+
+* **Lesson:** compare periodic things over whole periods. The first version was right on the one finish day its test used; 25 finish days showed it.
+
 ### 2026-12-28 (S6) — Zero found is not zero there
 
 * "Its 0 child activities take 0 wd" was printed as a fact and graded HIGH. **Lesson:** where a lookup can come back empty for want of data, say that it does not know, and never let the empty answer feed a comparison.

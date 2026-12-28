@@ -21877,3 +21877,8 @@ commit, not a rebase. The resolution:
 - **Found on the way, not fixed:** the solver finds a summary's children by WBS too (ADR-0591, last section).
 - **At the landing,** the session that landed this attacked the last fixes that no fresh tester had seen (S6 to S9): the rule that excuses a heading typed before its tasks also excused twenty days of started, budgeted work. Red first, fixed, each condition broken once and red by name. 84,664 random pairs: no exception, no file that accuses itself.
 - **`main`'s run for S4 (52187714157) was red on the same LODESTAR stop test** as its run for S3: S4 was merged without the helper's fix, which came with S5. S5's own floor job, with the fix, was green.
+
+## 2026-12-28 (S7) — POLARIS: the calendar finding measures working time, not settings (stress item S7, ADR-0592) · v1.0.336
+
+- **S7 re-proved:** ten tests red.
+- **The tester:** the part of the last week still decided on 20 of 25 finish days; a shutdown was called a gain; a finish before the project start emptied the page. All fixed, and time given back later is told again.
