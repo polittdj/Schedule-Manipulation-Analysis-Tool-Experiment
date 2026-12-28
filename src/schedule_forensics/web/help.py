@@ -692,11 +692,14 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
         "To-Complete Performance Index (N/A unless cost-loaded — a data limitation, not a "
         "missing threshold). ACWP as for CPI; the started, budgeted activities with no actual "
         "cost are counted and named beside the figure (ADR-0473).",
-        "(BAC - BCWP) / (BAC - ACWP)  (pass <= 1.0 when cost-loaded); BCWP and ACWP as for SPI "
+        "(BAC - BCWP) / (BAC - ACWP)  (pass <= 1.0 when cost-loaded, and never once ACWP is over "
+        "BAC, where the index turns negative); BCWP and ACWP as for SPI "
         "and CPI (ADR-0511); disclosed: started budgeted activities with no actual cost",
         _EVM,
         threshold="TCPI <= 1.0 means the remaining work can complete within budget at the "
-        "current efficiency; > 1.0 requires better-than-planned performance. N/A without cost.",
+        "current efficiency; > 1.0 requires better-than-planned performance. A negative value "
+        "means the budget is already overspent: FAIL. N/A without cost, or with exactly the budget "
+        "spent (nothing to divide by).",
     ),
     "cei_finish": _doc(
         "cei_finish",
@@ -737,8 +740,10 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
         "the baseline finish curve is the completed work vs the time actually elapsed' — it sees "
         "stalled work (AT keeps growing while ES freezes). Reported alongside the Acumen "
         "per-activity SPI(t) below; the two methods answer different questions and can "
-        "legitimately disagree in direction (ADR-0176).",
-        "Earned Schedule / Actual Time",
+        "legitimately disagree in direction (ADR-0176). Only baselined activities count: finished "
+        "work that was never baselined earns nothing on the baseline curve (ADR-0588).",
+        "Earned Schedule / Actual Time; Earned Schedule = the Nth baseline finish, N = completed "
+        "activities that have a baseline finish",
         _EVM,
     ),
     "spi_t_acumen": _doc(

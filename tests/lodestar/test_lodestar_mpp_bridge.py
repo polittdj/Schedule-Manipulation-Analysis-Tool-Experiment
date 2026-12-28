@@ -3020,16 +3020,41 @@ def _running(pid: int) -> bool:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    stat_file = Path(f"/proc/{pid}/stat")
-    if stat_file.is_file():
-        try:
-            state = stat_file.read_text().rsplit(")", 1)[-1].split()[0]
-        except (FileNotFoundError, ProcessLookupError):
-            # reaped between is_file() and the read: procfs answers ESRCH (R-150; CI floor job,
-            # 2026-12-11) — a process whose stat is gone is not running
-            return False
-        return state != "Z"
-    return True
+    if not Path("/proc/self/stat").is_file():  # no procfs here (macOS): the signal is all there is
+        return True
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[-1].split()[0]
+    except (FileNotFoundError, ProcessLookupError):
+        # reaped since the signal, or while it was read (procfs answers ESRCH: R-150, CI's floor
+        # job, 2026-12-11) — a process whose stat is gone is not running. It was ASKED for first
+        # until 2026-12-27, and a "no such file" there read as "running": main's floor job for
+        # 0e6e6a79 said that a killed JVM had outlived stop()
+        return False
+    return state != "Z"
+
+
+@pytest.mark.skipif(not Path("/proc/self/stat").is_file(), reason="needs procfs (Linux)")
+def test_a_process_reaped_while_it_is_looked_at_is_not_running(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The helper's own teeth: a killed child is reaped at any moment, also right after the signal
+    found it. Then its file in /proc is gone, and the answer is "not running", not the opposite."""
+    pid = os.fork()
+    if pid == 0:
+        os._exit(0)
+    deadline = time.monotonic() + 10
+    while _running(pid) and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not _running(pid)  # the control: a zombie nobody has reaped
+    real_kill, reaped = os.kill, []
+
+    def found_then_reaped(target: int, signum: int) -> None:
+        real_kill(target, signum)
+        if target == pid and not reaped:
+            reaped.append(os.waitpid(pid, 0))
+
+    monkeypatch.setattr(os, "kill", found_then_reaped)
+    assert not _running(pid) and reaped
 
 
 def _gone(pid: int) -> bool:
