@@ -53,11 +53,12 @@ At S11 this folder goes into `main` with the rest, as the record of how it was d
 
 ## How the landing went on (the session of 2026-12-27, 20:17 UTC)
 
-S2 to S5: #774 to #777. What changed in the tools and why:
+S2 to S10 are #774 to #782, merged; S11 is the pull request that brings this folder into `main`. The table at the top is of the day it was written. What changed in the tools and why:
 
 - **`land.py` merges the branch of the item before, not `main`,** when that branch's tree is `main`'s tree. After a squash git no longer knows that S9 holds S8, and the same code on both sides conflicts (S9 did, in `diff.py` and `manipulation.py`). `main` is then recorded as merged with `-s ours`, which drops nothing because the two trees are the same.
 - **`tests/engine/test_manipulation.py`** gets a block from S6, S7, S8, S9 and S11. Each branch took the one before it in; the script takes the branch's version only if no definition of `main`'s is missing from it.
 - S5 to S11 were landed one after another against a copy of the repository before S5 was, and nothing was left to do by hand.
+- **`land_old.py`, `old_data.py` and `gate_old.sh`** are the same for the five pull requests of 2026-12-04 (#752, #750, #748, #751, #753), which the operator asked to have resolved: "Whatever it is do it as long as it makes sense." They land after S11, in that order.
 - **S6's last fix was attacked** and fell (ADR-0591, "the last by the session that landed this").
 
 ## Traps this session paid for
