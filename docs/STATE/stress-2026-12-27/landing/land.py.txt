@@ -1,0 +1,129 @@
+"""land.py N — take in main, write item N's documents on top of main's, bump, rebuild. Run inside the item's worktree."""
+import re, subprocess, sys, pathlib, glob
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from data import ITEMS
+n = int(sys.argv[1]); adr, ver, slug, branch, title, what, log, ltitle, lesson = ITEMS[n]
+HERE = pathlib.Path(__file__).resolve().parent
+def sh(*a, ok=True):
+    r = subprocess.run(a, capture_output=True, text=True)
+    if ok and r.returncode: sys.exit(f"{a}: {r.stdout}{r.stderr}")
+    return r.stdout
+g = lambda p: sh("git", "show", f"origin/main:{p}")
+def rd(p): return pathlib.Path(p).read_text(encoding="utf-8")
+def wr(p, s): pathlib.Path(p).write_text(s, encoding="utf-8")
+def one(s, a, b):
+    assert s.count(a) == 1, (s.count(a), a[:90]); return s.replace(a, b)
+sh("git", "fetch", "-q", "origin", "main")
+# A squash makes git forget that this branch already holds the items before it, and code that both sides know conflicts.
+# The branch of the item before, as it was tested and landed, is remembered: merge THAT, and then record main as merged,
+# which drops nothing because main's tree is that branch's tree, to the byte (checked here; else main itself is merged).
+before = f"local/s{n - 1}"
+STACKED = sh("git", "rev-parse", f"{before}^{{tree}}") == sh("git", "rev-parse", "origin/main^{tree}")
+print("merging", before if STACKED else "origin/main (main has moved past the item before)")
+sh("git", "merge", "--no-commit", "--no-ff", before if STACKED else "origin/main", ok=False)
+DOCS = ["docs/STATE/HANDOFF.md","docs/STATE/HANDOFF-ARCHIVE.md","docs/STATE/SESSION-LOG.md","docs/STATE/LESSONS-LEARNED.md","docs/STATE/NEXT-SESSION-PROMPT.md","docs/STATE/stress-2026-12-27/README.md","docs/STATE/AUDIT-2026-08-27-REPORT.md","tests/guards/round_site_ledger.tsv","pyproject.toml"] + sorted(glob.glob("installer/install-tier*"))
+# the one test file that S6, S7, S8, S9 and S11 all add a block to: the branch's own version holds every block
+# (each branch took the one before it in); it is taken only if no definition of main's is missing from it
+BLOCKS = "tests/engine/test_manipulation.py"
+if BLOCKS in sh("git", "diff", "--name-only", "--diff-filter=U").split():
+    import ast
+    def defs(src): return {getattr(x, "name", None) or ast.unparse(x)[:60]: ast.dump(x) for x in ast.parse(src).body if not isinstance(x, (ast.Import, ast.ImportFrom, ast.Expr))}
+    mine, main_ = defs(sh("git", "show", f"HEAD:{BLOCKS}")), defs(g(BLOCKS))
+    lost = [k for k in main_ if k not in mine]
+    if lost: sys.exit(f"{BLOCKS}: main has what the branch lacks: {lost}")
+    print(f"{BLOCKS}: the branch's version, {len(mine)} definitions, main's {len(main_)} all in it; reworded: {[k for k in main_ if main_[k] != mine[k]]}")
+    sh("git", "checkout", "HEAD", "--", BLOCKS)
+for c in sh("git", "diff", "--name-only", "--diff-filter=U").split():
+    if c not in DOCS and c != "docs/METRIC-DICTIONARY.md": sys.exit(f"conflict to resolve by hand: {c}")
+sh("git", "checkout", "origin/main", "--", *DOCS, "docs/METRIC-DICTIONARY.md")  # the dictionary is written anew below
+if STACKED:
+    left = sh("git", "diff", "--name-only", "--diff-filter=U").split()
+    if left: sys.exit(f"still in conflict: {left}")
+    trailer = (HERE / "trailer.txt").read_text(encoding="utf-8").strip()
+    sh("git", "add", "-A"); sh("git", "commit", "-q", "-m", f"Merge {before}, whose tree is main's, into S{n}\n\n{trailer}")
+    sh("git", "merge", "-s", "ours", "--no-commit", "origin/main")
+assert pathlib.Path(f"docs/adr/{adr}-{slug}.md").exists(), "the write-up is on the item's branch"
+high = max(re.match(r"(\d{4})", pathlib.Path(p).name).group(1) for p in glob.glob("docs/adr/0*.md"))
+base = sh("git", "rev-parse", "--short=8", "origin/main").strip()
+subject = sh("git", "log", "-1", "--format=%s", "origin/main").strip()
+pr = re.findall(r"\(#(\d+)\)", subject)
+# stress README
+s = rd("docs/STATE/stress-2026-12-27/README.md")
+s = one(s, f"| S{n} |", f"| **S{n} — fixed, ADR-{adr}** |")
+done = sorted({int(x) for x in re.findall(r"\| \*\*S(\d+) — fixed", s)})
+open_ = [i for i in range(2, 12) if i not in done]
+said = "S" + ", S".join(map(str, done)) + (" is" if len(done) == 1 else " are") + " fixed (each row names its ADR)" + ("; the rest is open on `main`." if open_ else ".")
+s, c = re.subn(r"\*\*(S1 is fixed|S\d[^*]*fixed \(each|Nothing below is fixed)[^*]*\*\*", f"**{said}**", s); assert c == 1, c
+wr("docs/STATE/stress-2026-12-27/README.md", s)
+# handoff
+rest_txt = ", ".join(f"S{i}" for i in open_) if open_ else ""
+card = (f"the rest of the stress test ({rest_txt}), one pull request each, on the branches `claude/stress-s…`, then " if open_ else "") + "POLARIS as separate modules, then the One-Pager swap"
+h = g("docs/STATE/HANDOFF.md"); k = h.index("# (prior) handoffs"); cur, tail = h[:k], h[k:]
+a = g("docs/STATE/HANDOFF-ARCHIVE.md"); m = a.index("# (prior) Handoff")
+old = re.sub(r"^# Handoff", "# (prior) Handoff", cur.rstrip().removesuffix("---").rstrip(), count=1)
+wr("docs/STATE/HANDOFF-ARCHIVE.md", a[:m] + old + "\n\n---\n\n" + a[m:])
+import datetime
+today = datetime.datetime.now(datetime.UTC).date().isoformat(); tag = f"S{n}"
+sec = f"""# Handoff — {today} ({tag}) (POLARIS: {title} · stress item S{n} · ADR-{adr} · v{ver})
+
+> **Next-session card:** {card} → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `{branch}`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-{high}**. Version **{ver}** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `{base}`{f" (#{pr[-1]})" if pr else ""} when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-{adr} is the record)
+
+""" + "\n".join(f"- {w}" for w in what) + f"""
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-{adr} lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-{adr}'s last section.
+""" + (f"- **{rest_txt}** are coded and tested on their branches; each becomes a pull request of its own, in order. Take in `main` after each merge, then rebuild the installers.\n" if open_ else "- **The stress list is closed.** Found on the way and open: the solver finds the children of a summary by WBS only (ADR-0591, last section).\n") + """- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+"""
+wr("docs/STATE/HANDOFF.md", sec + tail)
+s = g("docs/STATE/SESSION-LOG.md").rstrip("\n")
+wr("docs/STATE/SESSION-LOG.md", s + f"\n\n## {today} ({tag}) — POLARIS: {title} (stress item S{n}, ADR-{adr}) · v{ver}\n\n" + "\n".join(f"- {x}" for x in log) + "\n")
+if high != adr:
+    wr("docs/STATE/SESSION-LOG.md", rd("docs/STATE/SESSION-LOG.md"))
+s = g("docs/STATE/LESSONS-LEARNED.md"); t = "## Part VIII — Daily update entries (newest first)\n\n"
+wr("docs/STATE/LESSONS-LEARNED.md", one(s, t, t + f"### {today} ({tag}) — {ltitle}\n\n" + "\n".join(f"* {x}" for x in lesson) + "\n\n"))
+s = g("docs/STATE/NEXT-SESSION-PROMPT.md"); i = s.index("# Kickoff prompt")
+s = f"""> **Next-session card (ADR-0564), written {today} with stress item S{n} (ADR-{adr}):** {card} → model
+> **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. LODESTAR 2.11.0 stays queued:
+> `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md (ADR-{adr}) wins over this file.
+
+""" + s[i:]
+s, c = re.subn(r"Highest ADR 0\d{3}\.(\s+)Version(\s+)1\.0\.\d+\.", rf"Highest ADR {high}.\g<1>Version\g<2>{ver}.", s); assert c == 1, c
+wr("docs/STATE/NEXT-SESSION-PROMPT.md", s)
+s = g("pyproject.toml"); s, c = re.subn(r'(?m)^version = "1\.0\.\d+"', f'version = "{ver}"', s, count=1); assert c == 1
+wr("pyproject.toml", s)
+print(f"S{n}: ADR-{adr}, v{ver}, on main {base}; highest ADR {high}; open {rest_txt or 'none'}")
+# the rounding ledger and its census, the dictionary, then the wheel and the nine installers
+import os
+env = os.environ | {"PYTHONPATH": str(pathlib.Path("src").resolve())}
+def run(*a):
+    r = subprocess.run(a, capture_output=True, text=True, env=env)
+    if r.returncode: sys.exit(f"{a}: {r.stdout[-1500:]}{r.stderr[-1500:]}")
+    return r.stdout.strip()
+print(run(sys.executable, str(HERE / "ledger.py"), "fix") or "no new round() site")
+print(run(sys.executable, str(HERE / "census.py"), adr))
+run(sys.executable, "-c", "from schedule_forensics.web.help import render_dictionary_markdown as r; open('docs/METRIC-DICTIONARY.md','w',encoding='utf-8').write(r())")
+import tempfile, shutil
+with tempfile.TemporaryDirectory() as d:
+    shutil.rmtree("build", ignore_errors=True)
+    run(sys.executable, "-m", "build", "--wheel", "--outdir", d)
+    shutil.rmtree("build", ignore_errors=True)
+    print(run(sys.executable, "tools/installer/build_installers.py", *glob.glob(f"{d}/schedule_forensics-{ver}-*.whl")).splitlines()[-1])
+sh("git", "add", "-A")
+print("staged:", len(sh("git", "diff", "--cached", "--name-only").split()), "files; conflicts left:", sh("git", "diff", "--name-only", "--diff-filter=U").split())

@@ -1,0 +1,41 @@
+"""ship.py N — commit the landed tree, push its branch, open the draft pull request. Run inside the item's worktree."""
+import sys, subprocess, pathlib, json, re
+P = pathlib.Path(__file__).parent; sys.path.insert(0, str(P)); from data import ITEMS
+n = int(sys.argv[1]); adr, ver, slug, branch, title, what, log, lt, lesson = ITEMS[n]
+R = "repos/polittdj/schedule-manipulation-analysis-tool-experiment"
+def sh(*a, inp=None):
+    r = subprocess.run(a, capture_output=True, text=True, input=inp)
+    if r.returncode: sys.exit(f"{a[:4]}: {r.stdout[-600:]}{r.stderr[-900:]}")
+    return r.stdout.strip()
+T = (P / "trailer.txt").read_text(encoding="utf-8").strip()  # this session's own two commit lines
+FOOT = (P / "footer.txt").read_text(encoding="utf-8").strip()  # and its pull request footer
+cap = title[0].upper() + title[1:]
+plain = re.sub(r"\*\*", "", " ".join(what)); plain = re.sub(r"^S\d+: ", "", plain)
+sh("git", "commit", "-q", "-F", "-", inp=f"{cap} (S{n}, ADR-{adr}) · v{ver}\n\n{plain}\n\n{T}\n")
+sh("git", "push", "origin", f"HEAD:refs/heads/{branch}")
+adrtxt = pathlib.Path(f"docs/adr/{adr}-{slug}.md").read_text(encoding="utf-8")
+def sec(name):
+    m = re.search(rf"## {name}\n(.*?)(?=\n## |\Z)", adrtxt, re.S); return m.group(1).strip() if m else ""
+body = f"""Stress item S{n} of 2026-12-27. The record is `docs/adr/{adr}-{slug}.md`.
+
+## What changes
+
+""" + "\n".join(f"- {w}" for w in what) + f"""
+
+## Checked
+
+- Each defect was red on `main` first; each case that must be told has a twin that must not.
+- Attacked by independent testers. What fell:
+
+{sec("What was attacked, and what fell")}
+
+{sec("How it is held")}
+
+## Deliberately not done
+
+{sec("Deliberately NOT done")}
+
+{FOOT}
+"""
+out = sh("gh", "api", "-X", "POST", f"{R}/pulls", "--input", "-", inp=json.dumps({"title": f"S{n}: {title} (ADR-{adr}) · v{ver}", "head": branch, "base": "main", "body": body, "draft": True}))
+d = json.loads(out); print(d["number"], d["html_url"], "draft" if d["draft"] else "", sh("git", "rev-parse", "--short", "HEAD"))

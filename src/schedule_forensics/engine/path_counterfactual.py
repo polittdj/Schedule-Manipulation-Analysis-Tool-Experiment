@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from schedule_forensics.engine.change_effects import duration_text
 from schedule_forensics.engine.cpm import CPMError, CPMResult, compute_cpm, offset_to_datetime
 from schedule_forensics.engine.duration_restore import restored_duration
 from schedule_forensics.engine.path_evolution import effective_critical_set
@@ -98,6 +99,12 @@ def _wd(minutes: int, per_day: int) -> str:
     return f"{minutes / (per_day or 1):g}wd"
 
 
+def _occupied(cpm: CPMResult, uid: int) -> int:
+    """The working time of the project's calendar between an activity's start and finish."""
+    timing = cpm.timings.get(uid)
+    return 0 if timing is None else timing.early_finish - timing.early_start
+
+
 def compute_path_counterfactual(
     prior: Schedule,
     current: Schedule,
@@ -129,7 +136,8 @@ def compute_path_counterfactual(
             continue  # removed from the schedule entirely — not a "changed" activity
         if cur_t.is_complete:
             continue  # excluded by construction — completed work is not reverted
-        dur_changed = cur_t.duration_minutes != prior_t.duration_minutes
+        clocks = prior_t.duration_is_elapsed, cur_t.duration_is_elapsed
+        dur_changed = cur_t.duration_minutes != prior_t.duration_minutes or clocks[0] != clocks[1]
         con_changed = (cur_t.constraint_type, cur_t.constraint_date) != (
             prior_t.constraint_type,
             prior_t.constraint_date,
@@ -151,12 +159,20 @@ def compute_path_counterfactual(
             overrides.update(restore.overrides)
             note = restore.note(per_day)
             verb = "cut" if cur_t.duration_minutes < prior_t.duration_minutes else "raised"
-            changes.append(
-                f"duration {verb} {_wd(cur_t.duration_minutes, per_day)} "
-                f"→ restored {_wd(prior_t.duration_minutes, per_day)}"
-                + (f" ({note})" if note else "")
+            now_txt, was_txt = (
+                duration_text(t.duration_minutes, per_day, elapsed=True)
+                if t.duration_is_elapsed
+                else _wd(t.duration_minutes, per_day)
+                for t in (cur_t, prior_t)
             )
-            if cur_t.duration_minutes < prior_t.duration_minutes:
+            shorter = cur_t.duration_minutes < prior_t.duration_minutes
+            if clocks[0] != clocks[1]:  # minutes of two clocks: the time each occupies decides
+                verb = "changed"
+                shorter = _occupied(current_cpm, uid) < _occupied(prior_cpm, uid)
+            changes.append(
+                f"duration {verb} {now_txt} → restored {was_txt}" + (f" ({note})" if note else "")
+            )
+            if shorter:
                 reason = "duration_cut"
         if con_changed:
             update["constraint_type"] = prior_t.constraint_type

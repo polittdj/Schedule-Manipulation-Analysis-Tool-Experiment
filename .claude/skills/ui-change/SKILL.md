@@ -67,7 +67,8 @@ position for one:
 
 - **`--bad` is the red token. `--danger` does not exist.**
 - **The missing-value sentinel in `app.py` is the literal `—`, never `&mdash;`.**
-- **`node --check` PER FILE** — a glob checks only the first match and exits 0.
+- **`node --check` PER FILE, failing on any file** — a glob checks only the first match, and a loop
+  ending in `|| echo` exits 0 too.
 - **Counting `<div class=panel` misses the quoted form** `<div class="panel"`. A grep count is not a
   census, in either direction.
 - **A class read-back is not a proof of effect.** `.is-big` is only `grid-column:1/-1`, inert on a
@@ -86,7 +87,7 @@ position for one:
 
 1. Read `docs/DESIGN-SYSTEM.md` and the page's existing shell — match it, do not invent a variant.
 2. Edit. One page shell / one panel family per PR — **never big-bang** (ADR-0195 phasing).
-3. `for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || echo "JS FAIL: $f"; done`
+3. `(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)`
 4. **Render** the page and diff against the pristine tree (`render-verify`), in all four themes.
 5. New behavioral assertion? **Prove it can fail** (`prove-able-to-fail`).
 6. Run the `full-gate`.
