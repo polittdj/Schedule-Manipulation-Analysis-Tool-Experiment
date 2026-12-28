@@ -1,4 +1,4 @@
-> **Next-session card (ADR-0564), written 2026-12-28 with #752 (ADR-0560):** the rest of the pull requests of 2026-12-04 (#750, #748, #751, #753), in that order, then POLARIS as separate modules, then the One-Pager swap → model
+> **Next-session card (ADR-0564), written 2026-12-28 with #750 (ADR-0556):** the rest of the pull requests of 2026-12-04 (#748, #751, #753), in that order, then POLARIS as separate modules, then the One-Pager swap → model
 > **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. LODESTAR 2.11.0 stays queued:
 > `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md wins over this file.
 
