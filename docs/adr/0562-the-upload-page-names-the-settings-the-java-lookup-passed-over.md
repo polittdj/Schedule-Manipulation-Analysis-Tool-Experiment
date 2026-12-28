@@ -5,7 +5,7 @@ it there is a UI change under the design system") · **Depends on:** pull reques
 exists only from it on, so this pull request was red until #746 was on `main`, on purpose (#746 merged 2026-12-04
 17:38:05Z as `34fdf5a4`; this branch merged `main` there) · **Relates:** ADR-0293 (the
 `.mpp` capability is a property of the machine, probed once per ingest), ADR-0195 (the design system),
-ADR-0304/0305 (the measured-box proof) · **Ships:** v1.0.314 (number and ADR assigned by the merge coordinator, A172) · **Amended the same day** at the operator's rulings
+ADR-0304/0305 (the measured-box proof) · **Ships:** v1.0.342 (landed on 2026-12-28, last section; first numbered v1.0.314) · **Amended the same day** at the operator's rulings
 (below): the whole reason behind a closed disclosure; no grouping; session A172 merges
 
 ## Context — the testimony, re-proved
@@ -165,3 +165,8 @@ failed / 8,236 passed (the 3 + the 2; coverage 96.06 %), `browser` 4 failed / 80
   the nine installers, and opens its description with `READY FOR A172 TO MERGE` once CI is green.
 * If ADR-0556's naming is reworded, `test_upload_passed_over*.py` go red: they transcribe decision 5's text.
 * Every refusal longer than 160 characters now ends in `…` on the upload page.
+
+## At the landing (2026-12-28)
+
+Held back while LODESTAR was built, then landed as **v1.0.342**. Before that the claim was run again on `main` @ `6e46af4c`:
+22 of the 23 server tests were red there. The code merged without a conflict, and the four browser tests pass on it.
