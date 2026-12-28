@@ -1,5 +1,5 @@
-> **Next-session card (ADR-0564), written 2026-12-28 with Marco 3.0.0 (ADR-0597):** the last of the pull requests of 2026-12-04 (#753), if it is not in yet, then POLARIS as separate modules, then the One-Pager swap → model
-> **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. Moving tasks by hand stays queued, as Marco 3.1.0 (LODESTAR is Marco now):
+> **Next-session card (ADR-0564), written 2026-12-28 with Marco 3.0.0 (ADR-0597):** Marco 3.1.0 (`claude/lucid-ritchie-sht2g0`) lands, then POLARIS as separate modules, then the One-Pager swap → model
+> **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. Moving tasks by hand stays queued, as Marco 3.2.0 (LODESTAR is Marco now):
 > `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md wins over this file.
 
 # Kickoff prompt — next session (handed over 2026-09-30, after AUDIT-2026-09-23 session 8 — WP-CPM round 4: the scheduling options a file declares are never read; 5 classes confirmed, WP-CPM CLOSED on the evidence, the next lane is MET, ADR-0542)
