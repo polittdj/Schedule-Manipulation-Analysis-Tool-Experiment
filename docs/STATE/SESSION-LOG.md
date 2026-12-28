@@ -21916,3 +21916,8 @@ commit, not a rebase. The resolution:
 
 - **#750, written on 2026-12-04, landed now.** The operator, asked whether to run it on their own PC first: "yes. go ahead and merge 750".
 - The workflow file said that the operator had run the census on their own machine once. They had not; the sentence is gone.
+
+## 2026-12-28 (#748) — an MSPDI file's text is established from its bytes or refused by name (ADR-0558) · v1.0.341
+
+- **#748, written on 2026-12-04, landed now.** Run again first: 367 of its 406 encoding tests were red on `main`.
+- The docstring of the Java lookup names its Windows run (#750) instead of saying that there was none.
