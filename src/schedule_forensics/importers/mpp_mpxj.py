@@ -155,8 +155,8 @@ def _java_on_path() -> str | None:
 
     On Windows the lookup is left as it was — it reads ``PATHEXT``, and asking a folder directly
     does that differently from one Python version to the next — and there the std-lib looks in
-    the working folder BEFORE ``PATH`` (read in its source, 3.11 and 3.13; UNVERIFIED by
-    execution: no Windows host). So an answer that is not an absolute path is never used: nothing
+    the working folder BEFORE ``PATH`` (read in its source, and executed on Windows Server 2025
+    with 3.11 and 3.13: ADR-0556). So an answer that is not an absolute path is never used: nothing
     is run from the working folder, though on Windows it is still looked in, and a ``java`` there
     hides ``PATH``'s own from this step (the install folders are still scanned)."""
     if _WINDOWS:

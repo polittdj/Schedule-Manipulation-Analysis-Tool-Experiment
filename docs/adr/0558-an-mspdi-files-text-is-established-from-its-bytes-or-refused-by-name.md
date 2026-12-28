@@ -2,7 +2,7 @@
 
 **Status:** Accepted · **Date:** 2026-12-04 · **Extends:** ADR-0008 (the XXE guard), ADR-0550 (the import
 path hardened) — and **reverses one of ADR-0550's pins** (below) · **Closes:** audit finding A0923-IMP-004
-(repair unit U11 of `docs/STATE/AUDIT-2026-09-23-REPAIR-PLAN.md`) · **Ships:** v1.0.313 (first built as v1.0.310;
+(repair unit U11 of `docs/STATE/AUDIT-2026-09-23-REPAIR-PLAN.md`) · **Ships:** v1.0.341 (landed on 2026-12-28, last amendment; first built as v1.0.310;
 renumbered 1.0.312 when this branch merged `main` @ `5b907599`, which is v1.0.311, and 1.0.313 when it merged `main` @
 `34fdf5a4`, which is v1.0.312 — see the amendments at the end — the wheel and the nine installers rebuilt from each
 merged tree; LODESTAR is not touched — neither `importers/` nor `web/app.py` is an archive member) ·
@@ -273,3 +273,10 @@ What that changes above:
 - **Two corrections to the amendment above**, both found by the first merge's independent verifier and re-measured
   here: its red-on-`main` figure (427 / 162 / 8 → 419 / 170 / 8) and its native-name paragraph (whether a declared
   8-bit file under `.mpp` / `.mpt` loads garbled or is refused depends on the document). Both are corrected in place.
+
+## Amendment — landed three weeks later (2026-12-28)
+
+Held back while LODESTAR was built, then landed as **v1.0.341** on the `main` that holds the stress fixes S1 to S11. Before
+that the claim was run again on `main` @ `6e46af4c`: 367 of this pull request's 406 encoding tests were red there, so the
+garbled names were still shown. The code merged without a conflict. In the same change, the docstring of
+`importers/mpp_mpxj.py::_java_on_path` names the Windows run of ADR-0556 (#750) instead of saying that there was none.
