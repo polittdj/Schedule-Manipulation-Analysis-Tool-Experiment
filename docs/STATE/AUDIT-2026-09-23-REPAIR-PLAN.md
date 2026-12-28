@@ -1769,6 +1769,7 @@ FINAL MESSAGE (five lines): the unit's status; each reproducer's state (XFAIL ->
 | dependencies | U05 (`web/app.py`) and U07 (`importers/mspdi.py`): start from a base that contains both. |
 | findings covered | A0923-IMP-004 (T2) — `tests/audit/test_audit_20260923_imp.py::test_a0923_imp_004_a_windows_1252_mspdi_keeps_its_names_or_is_refused` |
 | pull requests | One pull request. |
+| status | **LANDED — ADR-0558 (v1.0.341; written 2026-12-04, landed 2026-12-28)**, with the alternative below (refuse any non-UTF-8 declaration by name), widened to UTF-16 without a byte-order mark; the JSON divergence recorded there, not changed |
 
 **Proven root cause.** `src/schedule_forensics/importers/mspdi.py:135` and `web/app.py:8166` decode every MSPDI as UTF-8 with `errors="replace"`, whatever its XML declaration says. A windows-1252 (or ISO-8859-1) file therefore loads with task names mangled to U+FFFD, no import note, and an upload summary of '1 loaded, 0 rejected'. The 2026-07-13 audit named this decode (L7); it was never registered. A sibling at the same boundary: an uploaded tool `.json` is decoded strictly (`web/app.py:8164`) while the file path decodes it with `errors="replace"` (`importers/json_schedule.py:113`).
 
@@ -13291,7 +13292,7 @@ F-LEADS-005 (ARTIFACT-GATED) are not queue entries (the Session 6 note).
 | Q43 | T2 | **U33** | unit | A0923-CPM-011 | session 6: CONFIRMED-DEFERRED (P1; the lead's teeth); live on committed pairs; 1 pin by accommodation (the `path_evolution.js` md5); T1 only on an ADR-0062 revert-scope ruling |
 | Q44 | T2 | **U34** | unit | A0923-CPM-012, 013 | session 6: CONFIRMED-DEFERRED ×2 (P1; the lead's teeth); CPM-012 live on committed pairs, CPM-013 latent (a target line on one committed pair); 0 pins; after U33 (a measured conflict) and U22 |
 | Q45 | T2 | **U35** | unit | A0923-CPM-014 | session 6: CONFIRMED-DEFERRED (P1; the lead's teeth); latent; 0 pins; after U34 and U22 |
-| Q46 | T2 | **U36** | unit | A0923-CPM-015 | session 6: CONFIRMED-DEFERRED (P3; the lead's teeth); latent; 0 pins; after U35 |
+| Q46 | T2 | **U36** | unit | A0923-CPM-015 | FIXED (ADR-0593, 2026-12-27); session 6: CONFIRMED-DEFERRED (P3; the lead's teeth); latent; 0 pins; after U35 |
 | Q47 | T2 | **U41** | unit | A0923-CPM-023 | session 6: CONFIRMED-DEFERRED (P4; the lead's teeth); in the committed corpus (47 counted at '0 days' for 41); blast radius NOT measured (UNVERIFIED); U42 next (a measured conflict) |
 | Q48 | T2 | **U42** | unit | A0923-CPM-024 | session 6: CONFIRMED-DEFERRED (P4; the lead's teeth); in the committed corpus (Project2 + Project5 summary targets); 0 pins (bounded); after U41; takes the `/api/evolution?tier=` sibling |
 | Q49 | T2 | **F2-H3** | campaign HELD | task-level LevelingDelay truncated where the booking's is rounded (HELD-BY ADR-0502:64-66) | not an R-row; first measurement mixed (8 of 11 nearer, 2 farther); WP-CPM |

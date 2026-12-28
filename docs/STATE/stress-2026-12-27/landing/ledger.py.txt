@@ -1,0 +1,18 @@
+"""ledger.py [fix] — the round() sites a tree adds or drops against its ledger; fix = write them, with the family named here."""
+import sys; sys.path.insert(0,"tests/guards")
+from test_round_site_ledger import _tree_sites,_ledger,LEDGER
+from collections import Counter
+FAM=[("sum( margin_left_minutes","days_dp"),("held_at_minutes","days_dp"),("budget_left","value_dp"),("total_budget - acwp","value_dp"),("was, 2","value_dp"),("now, 2","value_dp"),("done_s / due_s","value_dp"),("done_f / due_f","value_dp"),("margin_left_minutes(t) / axis","days_dp"),("mt.remaining_days","days_dp"),("sum(margin_left_minutes","days_dp"),("sum((margin_left_minutes","days_dp"),("tcpi","value_dp"),
+("duration_minutes *","quantize"),("percent_complete) / 100.0)","quantize"),("done / now","quantize"),("worked / total","quantize"),("1440 * 5 / 7","quantize")]
+t=_tree_sites(); l=Counter((f,c) for f,_,c in _ledger()); new=sorted((t-l).items()); gone=sorted((l-t).items())
+for k,n in new: print("NEW",n,*k,next((f for s,f in FAM if s in k[1]),"?"),sep=" | ")
+for k,n in gone: print("GONE",n,*k,sep=" | ")
+if len(sys.argv)>1 and (new or gone):
+    lines=LEDGER.read_text(encoding="utf-8").splitlines(); head=[x for x in lines if x.startswith("#")]; rows=[x for x in lines if x and not x.startswith("#")]
+    for (f,c),n in gone:
+        for _ in range(n): rows.remove(next(r for r in rows if r.split("\t")[0]==f and r.split("\t",2)[2]==c))
+    for (f,c),n in new:
+        fam=next(g for s,g in FAM if s in c)
+        for _ in range(n):
+            row=f"{f}\t{fam}\t{c}"; at=next((i for i,r in enumerate(rows) if r>row and r.split("\t")[0]>=f),len(rows)); rows.insert(at,row)
+    LEDGER.write_text("\n".join(head+rows)+"\n",encoding="utf-8"); print("written")

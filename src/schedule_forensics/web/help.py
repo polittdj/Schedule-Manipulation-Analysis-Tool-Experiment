@@ -740,8 +740,10 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
         "the baseline finish curve is the completed work vs the time actually elapsed' — it sees "
         "stalled work (AT keeps growing while ES freezes). Reported alongside the Acumen "
         "per-activity SPI(t) below; the two methods answer different questions and can "
-        "legitimately disagree in direction (ADR-0176).",
-        "Earned Schedule / Actual Time",
+        "legitimately disagree in direction (ADR-0176). Only baselined activities count: finished "
+        "work that was never baselined earns nothing on the baseline curve (ADR-0588).",
+        "Earned Schedule / Actual Time; Earned Schedule = the Nth baseline finish, N = completed "
+        "activities that have a baseline finish",
         _EVM,
     ),
     "spi_t_acumen": _doc(
@@ -1336,7 +1338,7 @@ METRIC_DICTIONARY: dict[str, MetricDoc] = {
         "elapsed_since_last_finish",
         "% Schedule Elapsed Since Latest Actual Finish",
         "Share of the elapsed schedule that has passed since anything actually finished.",
-        "(status - max(actual_finish)) / (status - project_start)",
+        "(status - max(actual_finish)) / (status - project_start), at most 100 %",
         _PBIX,
     ),
     "forecast_cpm": _doc(
@@ -1503,7 +1505,8 @@ _USE_CASES: dict[str, str] = {
         "logic."
     ),
     "elapsed_since_last_finish": (
-        "Working days since the most recent actual finish flags a stalled schedule — a long gap "
+        "The share of the elapsed calendar days since the most recent actual finish flags a "
+        "stalled schedule — a long gap "
         "means no work has completed lately, prompting a check that status is current."
     ),
 }

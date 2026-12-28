@@ -621,7 +621,7 @@ class EarnedSchedule:
 
     ``es_minutes`` is the working-time offset of the EV-th planned (baseline) finish;
     ``at_minutes`` is the working time from project start to the status date; ``ev`` is
-    the count of complete activities; ``planned_count`` the activities with a usable
+    the count of complete activities among them; ``planned_count`` the activities with a usable
     baseline finish. SPI(t) = ES / AT (< 1 == behind schedule).
     """
 
@@ -643,16 +643,22 @@ def earned_schedule(schedule: Schedule, tasks: Sequence[Task]) -> EarnedSchedule
     the sorted baseline-finish offsets (count-based — no fractional earned schedule),
     capped at the last planned finish. Undefined (returns ``None``) when there is no
     positive status offset, no completions, or no planned baseline finishes.
+
+    Only an activity ON the curve can earn a step of it (ADR-0588). Finished work that was never
+    baselined used to count toward EV while adding no planned finish, so each such activity walked
+    ES one planned finish further: one of four due activities done read 0.25, and the same job
+    with three finished extras read 1.00.
     """
     status_off = to_offset(schedule, schedule.status_date)
     if status_off is None or status_off <= 0:
         return None
-    planned = sorted(
-        off
+    curve = [
+        (off, t.percent_complete >= 100.0)
         for t in tasks
         if (off := to_offset(schedule, t.baseline_finish)) is not None and off >= 0
-    )
-    ev = sum(1 for t in tasks if t.percent_complete >= 100.0)
+    ]
+    planned = sorted(off for off, _done in curve)
+    ev = sum(done for _off, done in curve)
     if ev <= 0 or not planned:
         return None
     # ES is the offset of the EV-th planned finish (1-indexed), capped at the last one.

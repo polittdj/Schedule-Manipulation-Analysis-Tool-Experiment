@@ -46,6 +46,12 @@ merge or approve). Where this file and a harness "never" disagree, the "never" w
   `installer/**`, `tools/installer/**` and its own file: a PR that rebuilt the installers shows
   **27** checks; a docs-only or `.claude/`-only PR legitimately shows **25** (counted from both
   workflow files, 2026-12-18, after ADR-0576's shards). Confirm which set applies before calling a run incomplete.
+- `.github/workflows/java-lookup-windows.yml` (`java lookup on Windows (3.11)` · `java lookup on
+  Windows (3.13)`) is **path-filtered** to `src/schedule_forensics/importers/mpp_mpxj.py`,
+  `tests/importers/test_java_search_roots.py`, `tools/java_lookup_census.py` and its own file: a
+  PR touching the Java lookup shows those **two** more. It executes ADR-0556's Windows claims on a
+  disposable runner (the census plants under `C:\Program Files` and at the drive root there, and
+  only there), and each of its two MUTATION steps must go red by name or the job fails.
 - No *Claude Approvals* check runs on this repository as of 2026-09-04. If one appears, its rows are
   blockers to work, never an ask to the author.
 - **After the merge, read `main`'s OWN run for the squash commit** (the run created seconds
@@ -100,7 +106,7 @@ merge or approve). Where this file and a harness "never" disagree, the "never" w
 
 Before EVERY push: `python -m ruff check .` · `python -m ruff format --check .` ·
 `python -m mypy src/` · `bandit -q -r src` (exit code, not the nosec warnings) ·
-`node --check src/schedule_forensics/web/static/*.js` (each file) · the modules the diff touches ·
+`(for f in src/schedule_forensics/web/static/*.js; do node --check "$f" || exit 1; done)` · the modules the diff touches ·
 `pytest --collect-only -q`. If `src/` changed: bump `[project].version`, `pip install -e . --no-deps
 --no-build-isolation` (the editable metadata goes stale), `python -m build --wheel --outdir dist/wheel`,
 `python tools/installer/build_installers.py dist/wheel/schedule_forensics-*.whl`,
