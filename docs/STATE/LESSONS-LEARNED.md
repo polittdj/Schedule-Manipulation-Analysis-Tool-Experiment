@@ -435,6 +435,11 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (S11) — Small statements need twins too
+
+* The quickest way to remove a false alarm is to stop looking. **Lesson:** each of the six has a case that must still fire, and two first attempts failed on it.
+* A gate was run in the wrong folder, on the code of ten pull requests before, and every lane of it was green. The number of collected tests gave it away: 16,728 where 17,058 stand. **Lesson:** a gate names the tree it measured and refuses any other (`gate.sh` does now), and a test count that falls is a failure, whatever the colour.
+
 ### 2026-12-28 (S10) — "Superfluous" is a claim that can be tried: delete it and solve again
 
 * **Lesson:** where a finding says that something does not matter, the test is to take it away, on random data, with everything the solver honours drawn at random.

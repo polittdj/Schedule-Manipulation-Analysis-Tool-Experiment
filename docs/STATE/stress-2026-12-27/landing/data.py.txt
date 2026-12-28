@@ -85,7 +85,8 @@ ITEMS = {
   "**How S2 to S10 landed:** #774 to #782, each squash-merged on 27 of 27 green checks, each tree on `main` equal to its green head. `main`'s own runs: S2, S5, S6 and S7 green; S3 and S4 red on the LODESTAR test helper that S5 repaired; S8 and S9 without a macOS machine (cancelled with no step run; no test failed). S10's was not finished when this was written.",
   "**Tried on the operator's files at the landing:** S5's 10 and 45 recounted from the raw XML; S8's four rolled-back activities and one lost date, and S9's three calendars, read from the raw XML; all 753 links that S10 calls redundant in three files deleted one by one, and no date moved (the code before it: 14 of 852 did)."],
  "Small statements need twins too",
- ["The quickest way to remove a false alarm is to stop looking. **Lesson:** each of the six has a case that must still fire, and two first attempts failed on it."]),
+ ["The quickest way to remove a false alarm is to stop looking. **Lesson:** each of the six has a case that must still fire, and two first attempts failed on it.",
+  'A gate was run in the wrong folder, on the code of ten pull requests before, and every lane of it was green. The number of collected tests gave it away: 16,728 where 17,058 stand. **Lesson:** a gate names the tree it measured and refuses any other (`gate.sh` does now), and a test count that falls is a failure, whatever the colour.']),
 }
 
 #: the tests that hold each item, for gate.sh
