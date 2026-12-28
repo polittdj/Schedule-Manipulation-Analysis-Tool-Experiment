@@ -1145,13 +1145,13 @@ BENT_SHEETS: dict[str, tuple[str, str, Callable[[Lines], Lines], str]] = {
     ),
     "the-count-deleted": (
         "timeline",
-        "Marco",
+        "LODESTAR",
         lambda ls_: [(n, c) for n, c in ls_ if c[0] != "list split tasks"],
         COUNTED.format(**SPLIT),
     ),
     "the-count-changed": (
         "timeline",
-        "Marco",
+        "LODESTAR",
         lambda ls_: [(n, [c[0], "3"] if c[0] == "list split tasks" else c) for n, c in ls_],
         COUNTED.format(**SPLIT),
     ),

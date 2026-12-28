@@ -490,7 +490,7 @@ def test_a_file_exported_while_it_is_hidden_still_holds_every_number(page: str, 
     if kind == "pptx":
         with zipfile.ZipFile(io.BytesIO(files["pptx"])) as z:
             slide = z.read("ppt/slides/slide1.xml").decode("utf-8")
-        bars = re.findall(r'<p:cNvPr id="\d+" name="(?!Marco)[^"]*" descr="([^"]*)"', slide)
+        bars = re.findall(r'<p:cNvPr id="\d+" name="(?!LODESTAR)[^"]*" descr="([^"]*)"', slide)
         held = [m for d in bars for m in re.findall(r"&quot;percent&quot;: &quot;(\d+)", d)]
         for number in want:
             assert number.rstrip("%") in held
