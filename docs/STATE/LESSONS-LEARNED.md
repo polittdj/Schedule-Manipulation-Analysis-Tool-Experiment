@@ -435,6 +435,12 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (Marco 3.1.0) — Two choices offered can both be wrong
+
+* The lead drew two versions of a summary's black part and asked which. The operator knew a third, and it was the right one. **Lesson:** before offering a choice, ask what the thing MEANS to the person who reads it, and test that rule on their own file first.
+* A field that sounds right can hold something else: a summary's Stop is the earliest of its tasks' Stops. **Lesson:** count what a field holds over the whole file before a picture is drawn from it.
+* The manual's example project was made up in a session and never saved, so one changed line of a legend meant building it again from the pictures. **Lesson:** a picture in a guide is committed with what drew it.
+
 ### 2026-12-28 (Marco) — A name is three things: what people read, what files are found by, and what the code calls itself
 
 * Renaming a program looked like one search and replace. It was three questions with three answers: change what a person reads, keep what a restore looks for, leave what only the code says. **Lesson:** before a rename, list who READS each use of the name (a person, a file on someone's disk, a compiler), and prove the middle group with the old released program, not with your own reader.
