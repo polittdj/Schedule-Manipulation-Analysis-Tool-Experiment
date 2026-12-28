@@ -606,6 +606,7 @@ from schedule_forensics.web.htmlkit import UNCLASSIFIED_MARKING as UNCLASSIFIED_
 # ADR-0358 (phase 3, slice 4): the /integrity page family - the chapter header and the page body
 # (findings table + drill, per-change effects, counterfactual) - lives in ``web/integrity.py``
 # now, extracted verbatim. Same ``X as X`` re-export idiom.
+from schedule_forensics.web.integrity import _duration_cells as _duration_cells
 from schedule_forensics.web.integrity import _integrity_body as _integrity_body
 from schedule_forensics.web.integrity import _integrity_header as _integrity_header
 from schedule_forensics.web.integrity import _integrity_ledger_tables as _integrity_ledger_tables

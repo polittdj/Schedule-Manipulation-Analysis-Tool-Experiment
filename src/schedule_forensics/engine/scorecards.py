@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from schedule_forensics.engine.cpm import CPMResult, offset_to_datetime
 from schedule_forensics.engine.dcma_audit import ScheduleAudit
 from schedule_forensics.engine.metrics._common import CheckStatus, is_incomplete, non_summary
-from schedule_forensics.engine.metrics.logic_integrity import compute_logic_integrity
+from schedule_forensics.engine.metrics.logic_integrity import out_of_sequence_check
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.schedule import Schedule
 
@@ -236,10 +236,7 @@ def compute_nasa_stat(schedule: Schedule, cpm: CPMResult, audit: ScheduleAudit) 
     missing_pred = tuple(sorted(t.unique_id for t in incomplete if t.unique_id not in has_pred))
     missing_succ = tuple(sorted(t.unique_id for t in incomplete if t.unique_id not in has_succ))
     summaries_tied = _summaries_with_logic(schedule)
-    oos = next(
-        (c for c in compute_logic_integrity(schedule).checks if c.key == "out_of_sequence"),
-        None,
-    )
+    oos = out_of_sequence_check(schedule)
     actuals_after = _actuals_after_status(schedule)
     forecast_past = _forecast_in_past(schedule)
     no_date = _no_forecast_date(schedule)
@@ -286,12 +283,12 @@ def compute_nasa_stat(schedule: Schedule, cpm: CPMResult, audit: ScheduleAudit) 
         ScorecardCheck(
             "out_of_sequence",
             "Out-of-sequence logic (progressed against the logic)",
-            NA if oos is None or not oos.evaluated else _zero_bar(oos.count),
-            "not evaluated" if oos is None else _pct(oos.count, oos.population),
+            _zero_bar(oos.count) if oos.population else NA,  # no FS link, nothing passed (ADR-0596)
+            _pct(oos.count, oos.population),
             "Logic-integrity check (engine/metrics/logic_integrity)",
             # drill-down: the activities behind the offending edges (the only scored, FAIL-capable
             # STAT line that previously shipped no offenders — the UIDs are computed upstream).
-            oos.offender_uids if oos is not None else (),
+            oos.offender_uids,
         ),
         ScorecardCheck(
             "actuals_after_status",

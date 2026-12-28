@@ -331,7 +331,8 @@ def _pct_result(
         population,
         value,
         "%",
-        evaluate(value, threshold, direction),
+        # 0 of 0 has passed nothing (ADR-0596): with nobody to test there is no verdict
+        evaluate(value, threshold, direction) if population else CheckStatus.NOT_APPLICABLE,
         threshold,
         direction,
         offenders,
