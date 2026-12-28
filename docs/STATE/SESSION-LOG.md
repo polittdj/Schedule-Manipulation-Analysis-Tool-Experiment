@@ -21911,3 +21911,8 @@ commit, not a rebase. The resolution:
 
 - **#752, written on 2026-12-04, landed now** at the operator's ask of 2026-12-27 to resolve the open pull requests. Run again first: on `main` the documented line still exits 0 on a tree whose middle file is broken.
 - Its earlier red checks were `main`'s own then (`opentelemetry-api` 1.46.0; the bound of ADR-0563 ended them).
+
+## 2026-12-28 (#750) — ADR-0556's Java lookup is executed on Windows, by a job that runs whenever the lookup changes (ADR-0556) · v1.0.340
+
+- **#750, written on 2026-12-04, landed now.** The operator, asked whether to run it on their own PC first: "yes. go ahead and merge 750".
+- The workflow file said that the operator had run the census on their own machine once. They had not; the sentence is gone.

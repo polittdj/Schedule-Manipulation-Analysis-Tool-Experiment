@@ -435,6 +435,10 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (#750) — A sentence written ahead of the event stays behind when the event does not come
+
+* A comment said that a run had happened, because it was about to. **Lesson:** write what was done after it is done; until then, write who has to do it.
+
 ### 2026-12-28 (#752) — A gate is a claim that it can fail
 
 * Three weeks on, the documented command still passed on a broken file. **Lesson:** a pull request that is green, correct and unmerged protects nobody; land small ones the week they are written.
