@@ -240,7 +240,7 @@ def test_the_opt_out_goes_straight_to_the_studio_next_time(browser: Any, base: s
     page.wait_for_selector("#lsNeverWrap")
     page.click("#lsNeverWrap")  # the A1 check's label (its box is the visible control)
     assert page.is_checked("#lsNever")
-    assert page.evaluate("localStorage.getItem('sf-boot-skip')") == "1"  # v1's key, kept
+    assert page.evaluate("localStorage.getItem('marco-launch-skip')") == "1"  # Marco's own key
     page.goto(base + "/launch")
     page.wait_for_url("**/onepager")
     assert page.url.endswith("/onepager")
@@ -249,8 +249,22 @@ def test_the_opt_out_goes_straight_to_the_studio_next_time(browser: Any, base: s
     assert page.url.endswith("/launch?replay=1")
     assert page.is_checked("#lsNever")  # the box says what is saved
     page.click("#lsNeverWrap")
-    assert page.evaluate("localStorage.getItem('sf-boot-skip')") == "0"
+    assert page.evaluate("localStorage.getItem('marco-launch-skip')") == "0"
     page.goto(base + "/launch")
     page.wait_for_selector("#lsHeroK:not(:empty)")
     assert page.url.endswith("/launch")
     ctx.close()
+
+
+def test_an_opt_out_made_in_lodestar_does_not_hide_marco(browser: Any, base: str) -> None:
+    """ADR-0597: the two programs share an address, so LODESTAR's stored "go straight to the
+    studio" is there when Marco starts. It was a choice about another page: Marco's shows. His own
+    opt-out, the same way stored, is honoured (the twin: the redirect still works)."""
+    for key, lands in (("sf-boot-skip", "/launch"), ("marco-launch-skip", "/onepager")):
+        ctx = browser.new_context(viewport={"width": 1366, "height": 768})
+        ctx.add_init_script(f"localStorage.setItem('{key}', '1')")
+        page = ctx.new_page()
+        page.goto(base + "/launch")
+        page.wait_for_url("**" + lands)
+        assert page.locator("#lsMarco").count() == (1 if lands == "/launch" else 0), key
+        ctx.close()

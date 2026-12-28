@@ -21,6 +21,8 @@ The program has no log-in. What a person meets first is the launch page, so that
 8. **The icon** is his head, drawn by `desktop_icon.py` at five sizes. Drawing it takes 5.1 s where the compass took 2.2 s, and the first run did that before it opened the browser. The shortcut now copies the committed file instead, which takes no time.
 9. The hero's headline punned on the old name ("One star to steer by"); it is "One guide to follow". "Take a star fix" stays: navigators take them.
 
+10. **The launch page's opt-out starts afresh.** Both programs use the same address, so a "go straight to the studio" ticked in LODESTAR would have hidden Marco from the very person who asked for him. Marco has a key of his own; ticking the box again passes the page by.
+
 ## 3. QC-3 — premises attacked
 
 | Premise | Result |
@@ -36,9 +38,13 @@ The program has no log-in. What a person meets first is the launch page, so that
 
 - **Whether the picture may ship in a NASA tool, and whether the name is free.** The lead cannot know either. The operator was told on 2026-12-28; it is theirs or their organisation's to settle before the kit goes to others.
 - Windows and macOS: the shortcut, the icon and the starter are the same code as in 2.10.1 with other names; CI runs the starter on Windows, nobody has double-clicked it.
-- Firefox and Safari: not tried, as before.
+- Firefox and Safari: not tried, as before. A browser may show the old tab icon for a while: its address did not change.
 
-## 5. Consequences
+## 5. The independent review
+
+Blind, on a frozen clone. It found no fault in an export, a restore or the CUI marking: 18 richer exports, equal both ways. It found nine smaller things, all mended: the inherited opt-out (decision 10), his head on the printed page after Quit, a portable `jre` the guide left behind, two tests that could not fail for what they claimed (a press, an invisible hand), and four texts.
+
+## 6. Consequences
 
 - `test_lodestar_name.py` holds decisions 1, 2 and 4: a string that calls the program LODESTAR is red, and so is a mark that no longer does. `test_lodestar_marco_browser.py` holds 6 and 7.
 - An old link to `lodestar/LODESTAR.pyz` on `main` is dead; links fixed to a commit still work.

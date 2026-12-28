@@ -447,7 +447,7 @@ them** — the hero holds, the transit steps without pauses, the reveal and the 
 boot screen: two columns on the graticule — the name, Marco himself (below), a hero that cycles Marco's three
 stories (6.5 s; still under reduced motion), **Take a star fix** (six stages, 650 ms apart, ending
 on a welcome panel that opens either page), **Skip to the studio**, the "go straight to the studio
-next time" opt-out (v1's `sf-boot-skip` key, read before paint), three real tiles (lists aboard,
+next time" opt-out (`marco-launch-skip`, read before paint), three real tiles (lists aboard,
 the data date, the stage; an em dash when empty) — and, on the right, the list→slide animation that
 shows what the program does. It has **no sound and no canvas** (§8 binds Polaris²'s hum; Marco
 plays none). §7a's four rules hold: both marking bars and the drawer from the same functions, real

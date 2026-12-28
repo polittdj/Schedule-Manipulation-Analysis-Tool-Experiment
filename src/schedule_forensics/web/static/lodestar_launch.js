@@ -1,15 +1,15 @@
 // lodestar_launch.js — Marco's launch page, LODESTAR 2.0's (ADR-0543, the "Console" design handoff).
 //
 // Loaded in <head>, synchronously, so the operator's opt-out ("go straight to the studio next
-// time") redirects before anything paints — the same storage key v1 used (sf-boot-skip), so the
-// choice survives the upgrade; ?replay=1 (the header's mark) shows the page anyway. Then, once the
+// time") redirects before anything paints — under a key of Marco's own (ADR-0597): a
+// LODESTAR on this computer shares the address, and its choice was made before Marco was on the page; ?replay=1 (the header's mark) shows the page anyway. Then, once the
 // page is parsed: the hero cycles every 6.5 s while idle (a dot picks one), TAKE A STAR FIX walks
 // the six stages 650 ms apart and opens the welcome panel, Escape skips to the studio.
 //
 // Strict CSP (script-src 'self'): no inline script; the copy arrives in #lsBoot (JSON, not code).
 (function () {
   "use strict";
-  var SKIP_KEY = "sf-boot-skip";
+  var SKIP_KEY = "marco-launch-skip";
   function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function persist(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* in-page only */ } }
   function boot() {
@@ -76,6 +76,8 @@
     var marco = document.getElementById("lsMarco");
     if (marco && !reduced) {
       marco.disabled = false;
+      marco.title = "Watch Marco again";
+      marco.setAttribute("aria-label", marco.getAttribute("aria-label") + " Press to watch again.");
       marco.addEventListener("click", function () {
         marco.classList.remove("is-on"); void marco.offsetWidth; marco.classList.add("is-on");
       });

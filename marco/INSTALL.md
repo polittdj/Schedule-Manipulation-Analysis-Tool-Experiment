@@ -30,7 +30,7 @@ Marco itself needs no internet, no administrator rights and no installer. On a c
 
 ### Start it
 
-7. Open the folder and double-click `Marco.bat`. **You see** a small text window that says *Marco 3.0.0*, and then your browser with the page *One list. One slide. One guide to follow.* and Marco, the robot, who points at his clipboard and then at you **Leave the small window open while you work.**
+7. Open the folder and double-click `Marco.bat`. **You see** a small text window that says *Marco 3.0.0*, and then your browser with the page *One list. One slide. One guide to follow.* and Marco, the robot, who points at his clipboard and then at you. **Leave the small window open while you work.**
 8. Look at your Desktop. **You see** a new shortcut named **Marco**. From now on, start Marco with it. (If it is missing, see the table at the end.)
 
 ### Test it
@@ -65,8 +65,9 @@ Marco is the new name of LODESTAR. It is the same program, with a new name, a ne
 
 1. Press **Quit** in LODESTAR.
 2. Unpack Marco and start it (steps 4 to 8). **You see** a second shortcut on your Desktop, **Marco**. The small text window says that the older one, **LODESTAR**, is still there.
-3. Drop an old export on **File ▸ Restore a slide…** to see that it opens. Every PowerPoint, PDF and Excel file that LODESTAR 2.1 or later exported does.
-4. When you no longer need LODESTAR, delete three things: its folder, the **LODESTAR** shortcut on the Desktop, and the folder **LODESTAR** in `%LOCALAPPDATA%` (see *Remove it* below).
+3. Only if the LODESTAR folder has a folder `jre` (a portable Java): copy that folder into the Marco folder, beside `Marco.pyz`. Marco does not look for it in the old place.
+4. Drop an old export on **File ▸ Restore a slide…** to see that it opens. Every PowerPoint, PDF and Excel file that LODESTAR 2.1 or later exported does.
+5. When you no longer need LODESTAR, delete three things: its folder, the **LODESTAR** shortcut on the Desktop, and the folder **LODESTAR** in `%LOCALAPPDATA%` (see *Remove it* below).
 
 ### Update an older Marco
 

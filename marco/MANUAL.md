@@ -299,7 +299,7 @@ The slide comes back on the page it came from, with its title, dates, links, ris
 - To choose other fields, or to see "Pushed by / Why" again, load the schedule files again. An export does not carry the whole schedule.
 - A PDF made in the browser's print box cannot be restored.
 - A file to restore can be up to 20 MB.
-- An older version (Marco) refuses a slide that uses something it does not know. Use the same version, or a newer one.
+- An older version, LODESTAR, refuses a slide that uses something it does not know. Use the same version, or a newer one.
 
 ## 20. Undo, Clear and a new file
 

@@ -230,7 +230,8 @@ slider need scripting.
 
 1. **Marco the robot is on the launch page.** As the page opens he points at the plan on his clipboard, then
    at you, and winks. It takes under five seconds, once; press him to see it again. If your computer asks
-   for less motion, he stands still. His head is the mark at the top left of every page, the browser tab's
+   for less motion, he stands still. The page shows once more even if you had told LODESTAR to go straight to
+   the studio: tick the box again to pass it by. His head is the mark at the top left of every page, the browser tab's
    icon and the Desktop icon. He is on no slide, no export and no print.
 2. **The files have new names:** `Marco.pyz`, `Marco.bat`, `Marco.command` and `marco.sh`, in a zip and a folder
    named Marco.
@@ -246,7 +247,7 @@ slider need scripting.
 
 ## What changed in 2.10.1
 
-A small correction of what Marco **says**. No slide, date or number changes: from the same list and the
+A small correction of what the program **says**. No slide, date or number changes: from the same list and the
 same choices every export is, byte for byte, what 2.10.0 writes.
 
 1. **The note of the date window tells the truth about a file.** It said that the tasks outside the window
@@ -256,8 +257,8 @@ same choices every export is, byte for byte, what 2.10.0 writes.
    flag, load the file again, and export.
 2. **The Restore box promises only what comes back.** A file marked Unclassified never takes the CUI
    marking off a page, and a data date comes back only if you had set one.
-3. **`Marco.bat` starts only a Python that runs.** Windows ships a stand-in named `python.exe` that is no
-   Python and only names the Microsoft Store. Until now Marco handed itself to it, and nothing started.
+3. **The Windows starter starts only a Python that runs.** Windows ships a stand-in named `python.exe` that is no
+   Python and only names the Microsoft Store. Until then LODESTAR handed itself to it, and nothing started.
    Now the small window says that no working Python was found, and what to do, step by step.
 
 ## What changed in 2.10.0
@@ -353,7 +354,7 @@ does. The box gives the limit for your slide and the rows you chose.
 brings both back, from a PowerPoint, an Excel file or a PDF, and says so. LODESTAR 2.9.0 and 2.8.1 refuse such a file
 by name (2.9.0: "the record is format 9; this program reads formats 1, 2, 4, 5, 6, 7 and 8"). With the usual timeline and
 the % complete shown, the record is the one 2.9.0 writes, and 2.9.0 opens it. It then draws the slide without the
-numbers. An export of an older Marco shows the numbers when 2.10 restores it.
+numbers. An export of an older LODESTAR shows the numbers when 2.10 restores it.
 
 ## What changed in 2.9.0
 

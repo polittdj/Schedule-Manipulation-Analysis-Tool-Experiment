@@ -15,9 +15,9 @@ stages, and the sentence that matters most — nothing leaves this computer, and
 The v1 page borrowed Polaris²'s boot screen (its particle field and its Boot Audio Hum); the
 design replaces that column with the teaching animation and has no sound, so LODESTAR 2.0 loads
 nothing of Polaris²'s here but ONE file, ``/static/printguard.js`` (lane P, R-100 Q3: the rule
-that says whether a browser can mark every printed sheet, served unchanged). The opt-out keeps
-v1's storage key (``sf-boot-skip``, read by ``static/lodestar_launch.js`` before the page paints)
-so an operator who chose it keeps it.
+that says whether a browser can mark every printed sheet, served unchanged). The opt-out has a
+key of its own since ADR-0597 (``marco-launch-skip``, read by ``static/lodestar_launch.js`` before the
+page paints): a LODESTAR opt-out was a choice about another page, so Marco is seen once at least.
 
 §7a's rules hold: the compliance chrome is not optional off the shell (the marking bars top and
 bottom, the handling drawer, the credit); no invented number (an empty studio shows an em dash);
@@ -227,7 +227,7 @@ def lodestar_launch_html(
 </div>
 </div>
 <div class=ls-launch-right>
-<button type=button class="ls-marco is-on" id=lsMarco disabled title="Watch Marco again" aria-label="Marco the robot points at the plan on his clipboard, then at you. Press to watch again.">{figure()}</button>
+<button type=button class="ls-marco is-on" id=lsMarco disabled aria-label="Marco the robot points at the plan on his clipboard, then at you.">{figure()}</button>
 <div class=ls-launch-card>
 <div class=ls-tel-k style="margin-bottom:12px">HOW IT WORKS · WATCH THE LIST BECOME THE SLIDE</div>
 {list_to_slide()}

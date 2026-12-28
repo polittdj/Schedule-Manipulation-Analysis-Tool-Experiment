@@ -361,6 +361,7 @@ _STOPPED_STYLE = (
     ".ls-stop{max-width:560px;display:flex;flex-direction:column;gap:14px}"
     ".ls-stop-brand{display:flex;align-items:center;gap:10px}"
     ".ls-stop-brand span{color:GrayText;line-height:0}"
+    "@media print{.ls-stop-brand span{display:none}}"
     ".ls-stop-brand b{font-size:22px}h1{margin:0;font-size:30px;font-weight:600;line-height:1.2}"
     "p{margin:0}a{color:LinkText}.ls-credit{font-size:12px;color:GrayText}"
     ".cui-banner{text-align:center;font-weight:700;font-size:11px;letter-spacing:2px;"

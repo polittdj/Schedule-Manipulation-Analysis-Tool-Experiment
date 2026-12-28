@@ -246,7 +246,7 @@ def test_the_script_keeps_polaris_defaults_when_a_page_gives_no_tables() -> None
     assert '"DECK ONLINE"' in js and "Every schedule, under one light." in js
     assert "STUDIO OPEN" not in js and "One-Pager Studio" not in js and "STAR FIX" not in js
     own = _STATIC.joinpath("lodestar_launch.js").read_text(encoding="utf-8")
-    assert "B.heroes" in own and "B.stages" in own and "sf-boot-skip" in own
+    assert "B.heroes" in own and "B.stages" in own and "marco-launch-skip" in own
     for word in ("DECK ONLINE", "Every schedule, under one light.", "POLARIS", "IGNITION"):
         assert word not in own, word
     for copy in ('"PRE-FLIGHT"', '"STUDIO OPEN"', "guide to follow", "01 — MARCO"):
