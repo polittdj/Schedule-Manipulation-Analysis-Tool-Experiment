@@ -435,6 +435,10 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (S10) — "Superfluous" is a claim that can be tried: delete it and solve again
+
+* **Lesson:** where a finding says that something does not matter, the test is to take it away, on random data, with everything the solver honours drawn at random.
+
 ### 2026-12-28 (S9) — Try a new accusation on a file where one harmless thing was changed
 
 * 880 false accusations from one holiday, and every hand-made case was right. **Lesson:** before a finding ships, change one innocent thing in the largest real file and count.
