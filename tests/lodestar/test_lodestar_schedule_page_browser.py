@@ -724,10 +724,21 @@ def _session_loads(
             loads: list[str] = []
             pg.on("load", lambda p: loads.append(p.url))
             pg.evaluate("() => { window.lsSameDocument = true; }")
+
+            def _landed(n: int, what: str) -> None:
+                """Step ``n`` is done on the server AND shown on the page. Waited for on the server
+                alone, the next act could meet the page in the middle of its swap: a file dropped on
+                a box that has just been taken out is lost (CI, 2026-12-28; here 33 of 67 within
+                8 ms of the server's step, and 0 of 298 with this wait)."""
+                _until(lambda: steps() == n, what)
+                pg.wait_for_function(
+                    "(n) => !!window.LSStudio && LSStudio.state().history.length === n", arg=n
+                )
+
             pg.set_input_files("#lsFilePrior", str(march))
-            _until(lambda: steps() == 1, "PRIOR loaded")
+            _landed(1, "PRIOR loaded")
             pg.set_input_files("#lsFileCurrent", str(april))
-            _until(lambda: steps() == 2, "CURRENT loaded")
+            _landed(2, "CURRENT loaded")
             n = 2
             for sel, value in (
                 ("#lsLanePrior", LANE),
@@ -742,7 +753,7 @@ def _session_loads(
                 reveal(pg, sel)
                 pg.select_option(sel, value)
                 n += 1
-                _until(lambda n=n: steps() == n, sel)
+                _landed(n, sel)
 
             # PAGE RE-HOMED (item 12): each control is opened from its menu first (``_at``): the
             # chip in Data ▸ Excel columns…, the target and the switches in Data ▸ Driving
@@ -764,13 +775,13 @@ def _session_loads(
                 pg.wait_for_load_state()
                 act()
                 n += 1
-                _until(lambda n=n: steps() == n, what)
+                _landed(n, what)
             pg.wait_for_load_state()
             pg.click("#lsUndo")
-            _until(lambda: steps() == n - 1, "undo")
+            _landed(n - 1, "undo")
             pg.wait_for_load_state()
             pg.click("#lsRedo")
-            _until(lambda: steps() == n, "redo")
+            _landed(n, "redo")
             pg.wait_for_load_state()
             gone = not pg.evaluate("() => window.lsSameDocument === true")
             assert pg.url.split("#")[0].endswith("/onepager-compare")
