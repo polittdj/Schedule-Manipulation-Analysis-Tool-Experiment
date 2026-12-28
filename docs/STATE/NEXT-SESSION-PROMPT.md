@@ -1,6 +1,6 @@
-> **Next-session card (ADR-0564), written 2026-12-28 with stress item S11 (ADR-0596):** the five pull requests of 2026-12-04 (#752, #750, #748, #751, #753, in that order, by the session that landed S2 to S11), then POLARIS as separate modules, then the One-Pager swap → model
+> **Next-session card (ADR-0564), written 2026-12-28 with #752 (ADR-0560):** the rest of the pull requests of 2026-12-04 (#750, #748, #751, #753), in that order, then POLARIS as separate modules, then the One-Pager swap → model
 > **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. LODESTAR 2.11.0 stays queued:
-> `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md (ADR-0596) wins over this file.
+> `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md wins over this file.
 
 # Kickoff prompt — next session (handed over 2026-09-30, after AUDIT-2026-09-23 session 8 — WP-CPM round 4: the scheduling options a file declares are never read; 5 classes confirmed, WP-CPM CLOSED on the evidence, the next lane is MET, ADR-0542)
 

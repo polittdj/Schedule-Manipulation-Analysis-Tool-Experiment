@@ -21906,3 +21906,8 @@ commit, not a rebase. The resolution:
 - **How S2 to S10 landed:** #774 to #782, each squash-merged on 27 of 27 green checks, each tree on `main` equal to its green head. `main`'s own runs: S2, S5, S6 and S7 green; S3 and S4 red on the LODESTAR test helper that S5 repaired; S8 and S9 without a macOS machine (cancelled with no step run; no test failed). S10's was not finished when this was written.
 - **Tried on the operator's files at the landing:** S5's 10 and 45 recounted from the raw XML; S8's four rolled-back activities and one lost date, and S9's three calendars, read from the raw XML; all 753 links that S10 calls redundant in three files deleted one by one, and no date moved (the code before it: 14 of 852 did). S11 against S10 on 30 files and 12 pairs: 629 → 630 of the Large Test File family is no longer out of sequence, and nothing else moves.
 - **S11's first local gate ran in the wrong folder** and was green on old code; it was run again on S11 before anything was pushed (17,058 tests collected, S10's 17,021 and its own 37).
+
+## 2026-12-28 (#752) — the documented node --check gate fails on any broken file (ADR-0560) · v1.0.340
+
+- **#752, written on 2026-12-04, landed now** at the operator's ask of 2026-12-27 to resolve the open pull requests. Run again first: on `main` the documented line still exits 0 on a tree whose middle file is broken.
+- Its earlier red checks were `main`'s own then (`opentelemetry-api` 1.46.0; the bound of ADR-0563 ended them).

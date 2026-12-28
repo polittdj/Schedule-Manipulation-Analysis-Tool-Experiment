@@ -435,6 +435,10 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (#752) — A gate is a claim that it can fail
+
+* Three weeks on, the documented command still passed on a broken file. **Lesson:** a pull request that is green, correct and unmerged protects nobody; land small ones the week they are written.
+
 ### 2026-12-28 (S11) — Small statements need twins too
 
 * The quickest way to remove a false alarm is to stop looking. **Lesson:** each of the six has a case that must still fire, and two first attempts failed on it.

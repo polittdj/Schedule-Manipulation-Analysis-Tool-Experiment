@@ -1,26 +1,25 @@
-# Handoff — 2026-12-28 (S11) (POLARIS: six small false statements corrected · stress item S11 · ADR-0596 · v1.0.340)
+# Handoff — 2026-12-28 (#752) (POLARIS: the documented node --check gate fails on any broken file · pull request #752 · ADR-0560 · v1.0.340)
 
-> **Next-session card:** the five pull requests of 2026-12-04 (#752, #750, #748, #751, #753, in that order, by the session that landed S2 to S11), then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **Next-session card:** the rest of the pull requests of 2026-12-04 (#750, #748, #751, #753), in that order, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
 > **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
 
-> Written on `claude/stress-s11-small-false-verdicts`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+> Written on `claude/serene-lamport-pkqsnp` (#752). CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0596**. Version **1.0.340** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `bf7378d8` (#782) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0596**. Version **1.0.340** (unchanged: no product code). LODESTAR **2.10.1**, unchanged. `main` was `db1fdb12` (#783) when this was written. QC-1 / QC-2 / QC-3 bind every session.
 
-## What this did (ADR-0596 is the record)
+## What this did (ADR-0560 is the record)
 
-- **S11:** a date with room left is not what holds an activity; a start within the link's lead is in sequence; inactive work is not work to go; nobody tested is N/A, not PASS; staleness ends at 100 %; a renamed resource edited no booking.
+- **The gate that could not fail:** `node --check a.js b.js` reads only `a.js` and exits 0, and the loops that ended in `|| echo` named a broken file and exited 0 too. All six documented gate lines check one file per call and fail (A0923-TST-001). Documents, `.claude/` and one test; no product code.
 
 ## How it was checked
 
-- The defect was red on `main` first, and each case that must be told has a twin that must not.
-- An independent tester attacked the first version and the corrected one. ADR-0596 lists what fell.
+- Written and attacked on 2026-12-04; ADR-0560 has the record. Its tests were run on `main` as it is now before anything was landed, and were red there.
 
 ## NOT done — and where each is recorded
 
-- ADR-0596's last section.
-- **The five pull requests of 2026-12-04** (#752, #750, #748, #751, #753) are merged with `main` and tested locally, not pushed yet; each lands in its turn (`docs/STATE/stress-2026-12-27/landing/`). Their defects are still live on `main`.
-- **The stress list is closed.** Found on the way and open: the solver finds the children of a summary by WBS only (ADR-0591, last section).
+- ADR-0560's last section.
+- **#750, #748, #751, #753:** merged with `main` and tested on their branches; each lands in its turn.
+- **The stress list S1 to S11 is closed** (`docs/STATE/stress-2026-12-27/README.md`). Found on the way and open: the solver finds the children of a summary by WBS only (ADR-0591, last section).
 - **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
 - Everything in the archive's top sections still stands, except what this did.
 
