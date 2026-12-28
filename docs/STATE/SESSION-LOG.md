@@ -21892,3 +21892,8 @@ commit, not a rebase. The resolution:
 
 - **S9 re-proved:** seven tests red.
 - **The tester:** one holiday taken out of the project calendar accused 880 activities, because most files name that calendar on every activity. Rewritten: only a calendar of its own, only the weeks in which the activity is scheduled.
+
+## 2026-12-28 (S10) — POLARIS: a link is redundant only where the other path really holds the date (stress item S10, ADR-0594) · v1.0.339
+
+- **S10 re-proved:** 442 of 1,038 links called redundant on random networks moved a date when deleted; now none of 12,561.
+- **The tester:** a must date in the middle of the path, and 24 seconds a page on a dense network. Two cures were too slow or dropped too many; the record of who waited decides now, in about a second at the most.
