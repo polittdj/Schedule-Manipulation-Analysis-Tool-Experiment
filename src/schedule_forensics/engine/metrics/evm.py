@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from schedule_forensics.engine.cpm import CPMResult, booking_calendar, working_minutes_between
 from schedule_forensics.engine.metrics._common import (
@@ -333,20 +333,33 @@ def compute_evm_indices(
             disclosed=actuals_missing,
             population=len(started_budgeted),
         )
-        tcpi_denom = total_budget - acwp
+        # What is left of the budget, to the cent, as money is recorded: work priced at 33.3333 on
+        # a budget of 33.33 is on its budget, and a sum of decimals which lands on the budget is
+        # neither a hair above nor below it.
+        budget_left = round(total_budget - acwp, 2)
         # TCPI is the efficiency the REMAINING work must achieve, so the pass bar runs the
         # other way from SPI/CPI: <= 1.0 means the programme has room, > 1.0 means it must
         # outperform its own plan to land on budget. Published that way in help.py; scored
         # GE until MF-01 (ADR-0410), which reported PASS on programmes that could not
         # afford to finish.
-        out["tcpi"] = _index(
+        tcpi = _index(
             "tcpi",
             "TCPI",
-            (total_budget - bcwp) / tcpi_denom if tcpi_denom else None,
+            (total_budget - bcwp) / budget_left if budget_left else None,
             1.0,
             Direction.LE,
             disclosed=actuals_missing,
             population=len(started_budgeted),
+        )
+        # Once more than the budget is spent the divisor is negative, and so is the index: the
+        # reference library's own figure (-1.21 on the 24-hour Hard_File), and "<= 1.0" is true of
+        # every negative number. The bar asks whether the rest can still land on budget, and
+        # nothing can: the verdict is FAIL whatever the quotient reads (ADR-0587).
+        # + 0.0: next to nothing over a negative rest rounds to "-0.0"
+        out["tcpi"] = (
+            tcpi
+            if budget_left >= 0
+            else replace(tcpi, value=tcpi.value + 0.0, status=CheckStatus.FAIL)
         )
     else:
         out["spi"] = _na_index("spi", "SPI")
@@ -608,7 +621,7 @@ class EarnedSchedule:
 
     ``es_minutes`` is the working-time offset of the EV-th planned (baseline) finish;
     ``at_minutes`` is the working time from project start to the status date; ``ev`` is
-    the count of complete activities; ``planned_count`` the activities with a usable
+    the count of complete activities among them; ``planned_count`` the activities with a usable
     baseline finish. SPI(t) = ES / AT (< 1 == behind schedule).
     """
 
@@ -630,16 +643,22 @@ def earned_schedule(schedule: Schedule, tasks: Sequence[Task]) -> EarnedSchedule
     the sorted baseline-finish offsets (count-based — no fractional earned schedule),
     capped at the last planned finish. Undefined (returns ``None``) when there is no
     positive status offset, no completions, or no planned baseline finishes.
+
+    Only an activity ON the curve can earn a step of it (ADR-0588). Finished work that was never
+    baselined used to count toward EV while adding no planned finish, so each such activity walked
+    ES one planned finish further: one of four due activities done read 0.25, and the same job
+    with three finished extras read 1.00.
     """
     status_off = to_offset(schedule, schedule.status_date)
     if status_off is None or status_off <= 0:
         return None
-    planned = sorted(
-        off
+    curve = [
+        (off, t.percent_complete >= 100.0)
         for t in tasks
         if (off := to_offset(schedule, t.baseline_finish)) is not None and off >= 0
-    )
-    ev = sum(1 for t in tasks if t.percent_complete >= 100.0)
+    ]
+    planned = sorted(off for off, _done in curve)
+    ev = sum(done for _off, done in curve)
     if ev <= 0 or not planned:
         return None
     # ES is the offset of the EV-th planned finish (1-indexed), capped at the last one.

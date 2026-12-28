@@ -21838,3 +21838,57 @@ commit, not a rebase. The resolution:
 - **Pure-logic mode:** over 34 files only DCMA-12 changed, on six.
 - **Previous merge:** #771 as `58cb2a6e`, tree equal to the green head `79e86797`; `main`'s run 52059387696 was still in progress at this writing.
 - **Not run here:** the whole test suite; CI runs it.
+
+## 2026-12-27 (c) — POLARIS: a restored duration reaches the solver (stress item S1, ADR-0586) · v1.0.330
+
+- **Asked:** S1 to S11 of the stress test, one pull request each, each re-proved by a failing test first, with a pass and a fail case and an independent tester. The stress README lay on #772's branch; at the operator's word this session squash-merged #772 as `f63fb178` (tree equal to its green head) and took it in.
+- **S1 re-proved:** three of four hand networks read 0 for +5 or +6 working days; 1,528 of 2,930 random "undo everything" checks were wrong. `path_counterfactual.py` had the same line, and the audit's A0923-CPM-010 was the started half.
+- **Plans that fell** (QC-3): giving the prior bookings back wholesale (charges leveling splits and crew swaps to the duration), the solver's override alone (moves a material booking whose window never changed), and FX03 / FX04 as judges (neither holds a changed duration).
+- **The tester, round one:** six defects, 39 of 62 mutants alive. Fixed red first. Its objection to a booking's leveling delay going back was put to MS Project's stored dates: 23 of 23 version pairs of UID 398 agree in direction with the delay, none without it. The row now says so.
+- **Round two:** the correction for pauses had turned one sign, and three more corners. Now every pause keeps its place by the work before it. 59 of 60 deliberate breaks are caught; the last changes nothing.
+- **Suites before round two's last corrections:** 2,185 (engine, AI, model, half of the web tests that read these modules) and 341 (the other half, two audit modules) green.
+
+## 2026-12-27 (d) — POLARIS: TCPI fails once more than the budget is spent (stress item S2, ADR-0587) · v1.0.331
+
+- **S2 re-proved:** five tests red on the tree before. One verdict moves on the operator's files.
+- **The tester:** the library text and the arithmetic hold; a "-0.0", a failing 0.6 without a sentence and five unnoticed breaks fixed.
+
+## 2026-12-27 (S3) — POLARIS: only baselined work earns its place on the SPI(t) curve (stress item S3, ADR-0588) · v1.0.332
+
+- **S3 re-proved** red; SVt, the forecast and the WBS breakdown share the function and follow.
+- **The tester** recounted 358 of 358 groups with its own code.
+- **On the way there:** #773 went red once, because five new `round()` calls were not in the rounding ledger (`tests/guards/round_site_ledger.tsv`). The local runs before that push had left `tests/guards` out.
+
+## 2026-12-27 (S4) — POLARIS: margin that has been used is not margin (stress item S4, ADR-0589) · v1.0.333
+
+- **S4 re-proved:** eleven of the first 22 cases red.
+- **The first fix fell to the tester:** it let what follows a used margin pass a predecessor that was still running, and "protected" 8.5 days with 6 left. The rule now lives in the solver's override.
+
+## 2026-12-27 (S5) — POLARIS: past due means due by the data date, not in its month (stress item S5, ADR-0590) · v1.0.334
+
+- **S5 re-proved** red. The tester recounted 6,304 cells, none wrong, and showed that the hints had become untrue; they are rewritten.
+- **`main`'s run for S3 (52177249108) was red once,** on `test_stop_ends_a_java_wrapper_and_the_jvm_it_runs_at_once`: "the wrapper's JVM outlived stop()". 27 runs under load did not show it here; forcing the reaping between the signal and the look into /proc did (`_running` answered "running" about a dead process). The helper reads the file at once now, and has a test of its own that is red on the old helper. That this is what happened on the runner fits the message and cannot be proved from its log.
+- **S4's macOS check never got a machine** (cancelled with no steps); re-run once, under the operator's standing OK.
+
+## 2026-12-28 (S6) — POLARIS: an activity that gained children was not deleted (stress item S6, ADR-0591) · v1.0.335
+
+- **S6 re-proved** red.
+- **The tester:** children were looked for by WBS only (a real summary with 21 children had "0"), finished work was accused, a gap hid a cut, and the compare page called two different versions identical. All rewritten.
+- **Found on the way, not fixed:** the solver finds a summary's children by WBS too (ADR-0591, last section).
+- **At the landing,** the session that landed this attacked the last fixes that no fresh tester had seen (S6 to S9): the rule that excuses a heading typed before its tasks also excused twenty days of started, budgeted work. Red first, fixed, each condition broken once and red by name. 84,664 random pairs: no exception, no file that accuses itself.
+- **`main`'s run for S4 (52187714157) was red on the same LODESTAR stop test** as its run for S3: S4 was merged without the helper's fix, which came with S5. S5's own floor job, with the fix, was green.
+
+## 2026-12-28 (S7) — POLARIS: the calendar finding measures working time, not settings (stress item S7, ADR-0592) · v1.0.336
+
+- **S7 re-proved:** ten tests red.
+- **The tester:** the part of the last week still decided on 20 of 25 finish days; a shutdown was called a gain; a finish before the project start emptied the page. All fixed, and time given back later is told again.
+
+## 2026-12-28 (S8) — POLARIS: a date taken off, progress taken back and days hidden in another clock are told (stress item S8, ADR-0593) · v1.0.337
+
+- **S8 re-proved:** twelve tests red.
+- **The tester:** start limits compared with finish limits, a Monday start printed as Friday, a milestone turned into work called a roll-back. A limit counts now only when nothing else the activity carries holds the same date.
+
+## 2026-12-28 (S9) — POLARIS: a longer calendar, a reduced leveling delay, a changed budget and a summary's deleted link are told (stress item S9, ADR-0595) · v1.0.338
+
+- **S9 re-proved:** seven tests red.
+- **The tester:** one holiday taken out of the project calendar accused 880 activities, because most files name that calendar on every activity. Rewritten: only a calendar of its own, only the weeks in which the activity is scheduled.

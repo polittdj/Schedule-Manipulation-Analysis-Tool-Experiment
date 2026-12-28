@@ -538,8 +538,10 @@ _EXPLAINERS: dict[str, tuple[str, str, str]] = {
     ),
     "Schedule Integrity": (
         "Version-over-version change forensics: every manipulation-pattern signal the engine "
-        "detects between consecutive files (deleted tasks or logic, shortened in-progress "
-        "durations, added hard constraints, loosened calendars, baseline-date changes, edited "
+        "detects between consecutive files (deleted tasks or logic, activities turned into "
+        "summaries, shortened in-progress durations, deadlines and hard constraints added or "
+        "loosened, progress rolled back, project or activity calendars with more working time, "
+        "leveling delays reduced, baseline-date, budget, cost, work and booking changes, edited "
         "or erased actuals), each cited to file + UniqueID + task — plus a counterfactual that "
         "reverts the path-shedding changes and re-runs CPM to show what the finish would have "
         "been without them.",

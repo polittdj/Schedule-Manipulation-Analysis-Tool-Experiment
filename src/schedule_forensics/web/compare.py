@@ -60,11 +60,13 @@ def _what_changed_header(
     changed = len(diff.changed_tasks)
     links_added = len(diff.added_links)
     links_removed = len(diff.removed_links)
+    # rows that are in both versions but changed kind: neither added, removed nor changed (ADR-0591)
+    rolled, unrolled = len(diff.became_summary), len(diff.became_activity)
     # Count on the SAME population diff_versions uses (non-summary, INCLUDING inactive tasks —
     # deactivation is a tracked change). compute_activity_makeup drops inactive tasks, so mixing it
     # with the diff counts miscounts "Unchanged" whenever a version carries deactivated activities.
     total_current = sum(1 for t in current.tasks if not t.is_summary)
-    in_both = max(total_current - added, 0)
+    in_both = max(total_current - added - unrolled, 0)
     unchanged = max(in_both - changed, 0)
 
     prior_fin = offset_to_datetime(prior.project_start, prior_cpm.project_finish, prior.calendar)
@@ -83,7 +85,14 @@ def _what_changed_header(
         fin = f"; the finish pulled in {n} day{'s' if n != 1 else ''}"
     else:
         fin = "; the finish held"
-    if added + removed + changed + links_added + links_removed == 0:
+    kinds: list[str] = []
+    if rolled:
+        into = "a summary" if rolled == 1 else "summaries"
+        kinds.append(f"{rolled} {_acts(rolled)} turned into {into}")
+    if unrolled:
+        was, into = ("summary", "an activity") if unrolled == 1 else ("summaries", "activities")
+        kinds.append(f"{unrolled} {was} turned into {into}")
+    if added + removed + changed + links_added + links_removed + rolled + unrolled == 0:
         takeaway = (
             f"Nothing changed between {_e(prior.source_file or prior.name)} and "
             f"{_e(current.source_file or current.name)} — the two versions are identical."
@@ -92,7 +101,7 @@ def _what_changed_header(
         takeaway = (
             f"Between the two versions, {changed} {_acts(changed)} changed, {added} added and "
             f"{removed} removed, with {links_added} logic links added and {links_removed} "
-            f"removed{fin}."
+            f"removed{fin}." + (f" {' and '.join(kinds)}." if kinds else "")
         )
 
     kpi = _stat_cards(
@@ -100,6 +109,8 @@ def _what_changed_header(
             ("Activities changed", str(changed)),
             ("Added", str(added)),
             ("Removed", str(removed)),
+            *([("Turned into summaries", str(rolled))] if rolled else []),
+            *([("Summaries turned into activities", str(unrolled))] if unrolled else []),
             ("Logic added", str(links_added)),
             ("Logic removed", str(links_removed)),
             ("Finish move", f"{fin_delta:+d} d" if fin_delta else "0 d"),
@@ -112,6 +123,7 @@ def _what_changed_header(
             ("Added", added, "--ok"),
             ("Changed", changed, "--warn"),
             ("Removed", removed, "--bad"),
+            *([("Was a summary", unrolled, "--accent")] if unrolled else []),
             ("Unchanged", unchanged, "--muted"),
         ],
         f"{total_current} activities in the newer version",

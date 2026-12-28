@@ -1515,16 +1515,7 @@ def _a0923_cpm_010_committed_witness() -> tuple[int | None, int]:
     return pc.target_delta_days, round((r_prior - r_cur) / per_day)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "A0923-CPM-010: a duration revert on a STARTED activity restores duration_minutes alone, "
-        "which the CPM never reads for it (Resume + stored RemainingDuration, ADR-0517), so the "
-        "listed 'duration cut 7wd → restored 10wd' is inert: the counterfactual, the per-change "
-        "effect and /integrity, /evolution and the Ask fact read +0 working days for +2"
-    ),
-)
+# A0923-CPM-010 (fixed: ADR-0586; it was a strict xfail until then)
 def test_a0923_cpm_010_a_started_activitys_restored_duration_reaches_the_counterfactual() -> None:
     """A0923-CPM-010 (finder id F-PCF-001) · CPM · T1 (latent on the served figures of committed
     data; engine-level witness).
@@ -2677,17 +2668,6 @@ def _a0923_cpm_015_labels(
     return parsed
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "A0923-CPM-015: when an elapsed-duration activity (10 ed -> 2 ed) leaves the critical "
-        "path, the counterfactual's reverted-change label divides its wall-clock minutes by the "
-        "project's 480-minute working day and reads 'duration cut 6wd → restored 30wd' on "
-        "/evolution (whose duration_days column beside it reads 2.0) and in the Ask-the-AI fact, "
-        "instead of 2 ed -> 10 ed"
-    ),
-)
 def test_a0923_cpm_015_an_elapsed_duration_cut_is_labelled_in_elapsed_days() -> None:
     """A0923-CPM-015 (finder id F-PCF-006) · CPM · T2 (latent).
 
