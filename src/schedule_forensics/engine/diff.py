@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from schedule_forensics.model.relationship import RelationshipType
+from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
 
@@ -81,15 +81,24 @@ class VersionDiff:
     changed_tasks: tuple[TaskDiff, ...]  # present in both, with >=1 field delta
     added_links: tuple[LinkKey, ...]  # logic in current, not prior
     removed_links: tuple[LinkKey, ...]  # logic in prior, not current (deleted logic)
+    #: activities in prior that are SUMMARY rows in current: broken down into child activities,
+    #: not deleted — the UniqueID is still in the file (ADR-0591)
+    became_summary: tuple[int, ...] = ()
+    #: the way back: SUMMARY rows of prior that are activities in current
+    became_activity: tuple[int, ...] = ()
 
     def task_diff(self, unique_id: int) -> TaskDiff | None:
         return next((t for t in self.changed_tasks if t.unique_id == unique_id), None)
 
 
+def _key(r: Relationship) -> LinkKey:
+    return (r.predecessor_id, r.successor_id, r.type, r.lag_minutes)
+
+
 def _links(schedule: Schedule) -> set[LinkKey]:
     real = {t.unique_id for t in schedule.tasks if not t.is_summary}
     return {
-        (r.predecessor_id, r.successor_id, r.type, r.lag_minutes)
+        _key(r)
         for r in schedule.relationships
         if r.predecessor_id in real and r.successor_id in real
     }
@@ -108,12 +117,18 @@ def _task_deltas(prior: Task, current: Task) -> tuple[FieldDelta, ...]:
 def diff_versions(prior: Schedule, current: Schedule) -> VersionDiff:
     """Compute the UniqueID-keyed structural diff from ``prior`` to ``current``.
 
-    Summary activities are excluded (they are roll-ups); matching is by UniqueID only.
+    Summary activities are excluded (they are roll-ups); matching is by UniqueID only. Added and
+    deleted mean what they say: the UniqueID, or the link, is in one file and not in the other
+    AT ALL. A row that changed from an activity into a summary (or back) is in both, and so are the
+    links on it (ADR-0591).
     """
     prior_by_id = {t.unique_id: t for t in prior.tasks if not t.is_summary}
     cur_by_id = {t.unique_id: t for t in current.tasks if not t.is_summary}
-    added = tuple(sorted(set(cur_by_id) - set(prior_by_id)))
-    deleted = tuple(sorted(set(prior_by_id) - set(cur_by_id)))
+    prior_rows, cur_rows = ({t.unique_id for t in s.tasks} for s in (prior, current))
+    added = tuple(sorted(set(cur_by_id) - prior_rows))
+    deleted = tuple(sorted(set(prior_by_id) - cur_rows))
+    became_summary = tuple(sorted((set(prior_by_id) & cur_rows) - set(cur_by_id)))
+    became_activity = tuple(sorted((set(cur_by_id) & prior_rows) - set(prior_by_id)))
 
     changed: list[TaskDiff] = []
     for uid in sorted(set(prior_by_id) & set(cur_by_id)):
@@ -128,6 +143,8 @@ def diff_versions(prior: Schedule, current: Schedule) -> VersionDiff:
         added_tasks=added,
         deleted_tasks=deleted,
         changed_tasks=tuple(changed),
-        added_links=tuple(sorted(cur_links - prior_links)),
-        removed_links=tuple(sorted(prior_links - cur_links)),
+        added_links=tuple(sorted(cur_links - {_key(r) for r in prior.relationships})),
+        removed_links=tuple(sorted(prior_links - {_key(r) for r in current.relationships})),
+        became_summary=became_summary,
+        became_activity=became_activity,
     )

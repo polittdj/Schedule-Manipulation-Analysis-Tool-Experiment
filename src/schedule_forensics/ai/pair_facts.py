@@ -54,6 +54,7 @@ from schedule_forensics.model.schedule import Schedule
 #: one — a hand-maintained list of another module's constants goes stale silently.
 _SIGNAL_LABELS: dict[str, str] = {
     "MANIP_DELETED_TASK": "task deleted from the critical path",
+    "MANIP_BROKEN_DOWN": "activity turned into a summary",
     "MANIP_DEACTIVATED_TASK": "task deactivated",
     "MANIP_DELETED_LOGIC": "logic link removed",
     "MANIP_ADDED_LOGIC": "logic link added",

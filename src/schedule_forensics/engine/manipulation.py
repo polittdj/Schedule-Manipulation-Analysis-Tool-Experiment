@@ -7,6 +7,8 @@ two snapshots — each as a cited :class:`~schedule_forensics.engine.recommendat
 
 * **deleted tasks** that were on the prior critical/driving path (work removed to keep the
   finish from slipping);
+* **activities turned into summaries** — not a deletion, the row is still there; HIGH where the
+  children of one that was on the prior critical path hold less time than it did (ADR-0591);
 * **deleted logic** (relationships removed — breaking ties that would otherwise push dates);
 * **shortened durations** on still-incomplete activities (compressing to hold a date);
 * **constraint tightening** — a hard date constraint (MSO/MFO/SNLT/FNLT) added to an
@@ -75,6 +77,11 @@ def detect_manipulation(
 
     per_day = current.calendar.working_minutes_per_day or 480
     findings.extend(_deleted_tasks(diff, prior_by_id, prior_critical, prior.source_file))
+    findings.extend(
+        _broken_down_tasks(
+            diff, prior, current, cpm_prior, cpm_current, prior_critical, per_day=per_day
+        )
+    )
     findings.extend(_deactivated_tasks(diff, cur_by_id, prior_critical, current.source_file))
     findings.extend(_deleted_logic(diff, prior_by_id, prior.source_file, per_day=per_day))
     findings.extend(
@@ -119,6 +126,191 @@ def _deleted_tasks(
             course_of_action="Confirm each deletion is authorized scope removal, not work "
             "removed to keep the critical path or a target date from slipping.",
             citations=citations,
+        )
+    ]
+
+
+def _leaves_below(schedule: Schedule, uids: tuple[int, ...]) -> dict[int, list[Task]]:
+    """The activities under each of the summary rows ``uids``. MS Project's outline number says who
+    is under whom; the WBS column may be empty or hold a code of the project's own, so it is asked
+    only where a file has no outline numbers (Primavera)."""
+    by_id = schedule.tasks_by_id
+
+    def path(task: Task, *, outline: bool) -> tuple[str, ...]:
+        code = task.outline_number if outline else task.wbs
+        if not code:
+            return ()
+        # MS Project's own row for the whole project is outline 0, above "1", "2" and all others
+        return ("0",) if outline and code == "0" else ("0", *code.split("."))
+
+    out: dict[int, list[Task]] = {}
+    for uid in uids:
+        outline = by_id[uid].outline_number is not None
+        top = path(by_id[uid], outline=outline)
+        out[uid] = [
+            t
+            for t in schedule.tasks
+            if top
+            and not t.is_summary
+            and len(below := path(t, outline=outline)) > len(top)
+            and below[: len(top)] == top
+        ]
+    return out
+
+
+def _time_covered(spans: list[tuple[int, int]]) -> int:
+    """Working minutes covered by at least one of the ``spans``: neither the gaps nor what two of
+    them share is counted."""
+    covered, reached = 0, None
+    for start, finish in sorted(spans):
+        if reached is None or start > reached:
+            reached = start
+        covered += max(finish - reached, 0)
+        reached = max(reached, finish)
+    return covered
+
+
+def _broken_down_tasks(
+    diff: VersionDiff,
+    prior: Schedule,
+    current: Schedule,
+    prior_cpm: CPMResult,
+    current_cpm: CPMResult,
+    prior_critical: set[int],
+    *,
+    per_day: int,
+) -> list[Finding]:
+    """Activities that became summary rows: their work now lies in child activities (ADR-0591).
+
+    Breaking work down is ordinary planning, so by itself it is a LOW review item. It is also a way
+    to shorten an activity without a duration change to show for it, because a summary's duration is
+    a roll-up. So the durations of its children are set beside the duration it had. Together less:
+    time was taken out, MEDIUM, and HIGH when the activity was on the prior critical path. Together
+    enough but side by side, so that they cover less time: MEDIUM, the critical path can shrink by
+    it. An activity that was finished, or whose children all are, holds no time to take out; and
+    where one child is finished its duration is what it took, so the item stays at MEDIUM.
+    """
+    from schedule_forensics.engine.change_effects import _wd_text  # deferred: import cycle
+
+    if not diff.became_summary:
+        return []
+
+    prior_by_id = prior.tasks_by_id
+
+    def held(task: Task, cpm: CPMResult) -> int:
+        """Its duration; for an elapsed one the working time it occupies, to compare like units."""
+        timing = cpm.timings.get(task.unique_id)
+        if not task.duration_is_elapsed:
+            return task.duration_minutes
+        if timing is None:  # not scheduled (inactive): five working days to the elapsed week
+            return round(task.duration_minutes / 1440 * 5 / 7 * per_day)
+        return timing.early_finish - timing.early_start
+
+    children = _leaves_below(current, diff.became_summary)
+    linked = {uid for r in prior.relationships for uid in (r.predecessor_id, r.successor_id)}
+    timings = current_cpm.timings
+    told: list[str] = []
+    shorter: list[int] = []
+    overlapped: list[int] = []
+    severe: list[int] = []
+    for uid in diff.became_summary:
+        task = prior_by_id[uid]
+        below = children[uid]
+        before = held(task, prior_cpm)
+        line = f"UID {uid} '{task.name}' took {_wd_text(before, per_day)} wd"
+        if not below:
+            told.append(f"{line} → the file does not tell which activities are under it now")
+            continue
+        active = [t for t in below if t.is_active]
+        together = sum(held(t, current_cpm) for t in active)
+        # what a child already held as an activity of its own was never this one's
+        brought = sum(
+            min(held(prior_by_id[t.unique_id], prior_cpm), held(t, current_cpm))
+            for t in active
+            if t.unique_id in prior_by_id and prior_by_id[t.unique_id].is_active
+        )
+        idle = len(below) - len(active)
+        told.append(
+            f"{line} → its {len(below)} child activit{'y holds' if len(below) == 1 else 'ies hold'}"
+            f" {_wd_text(together, per_day)} wd"
+            + (f", {_wd_text(brought, per_day)} of them their own before" if brought else "")
+            + (f" ({idle} inactive)" if idle else "")
+        )
+        done = task.is_complete or (active and all(t.is_complete for t in active))
+        # an untouched row without a link, a crew, a budget or a place on the critical path was a
+        # heading typed before its tasks: the ONE day that MS Project gives such a row was never
+        # work. More than that day, or anything reported on it, was
+        heading = before <= per_day and not (
+            uid in linked
+            or task.resource_assignments
+            or uid in prior_critical
+            or task.actual_start
+            or task.percent_complete
+            or task.budgeted_cost
+        )
+        if done or heading or not task.is_active:
+            continue
+        spans = [
+            (timings[t.unique_id].early_start, timings[t.unique_id].early_finish)
+            for t in active
+            if t.unique_id in timings
+        ]
+        # a child on hours of its own has no true length on the project's axis: then only the sum
+        same_clock = len(spans) == len(active) and all(
+            finish - start == held(t, current_cpm)
+            for t, (start, finish) in zip(active, spans, strict=True)
+        )
+        # durations are typed to a tenth of a day or shown to a hundredth: 3 x 3.33 are 10. Half a
+        # day is no rounding any more, however many the children are
+        rounding = min(len(active) * per_day // 20, per_day // 2)
+        if together - brought < before - rounding:
+            shorter.append(uid)
+            if uid in prior_critical and not any(
+                t.is_complete and t.duration_minutes for t in active
+            ):
+                severe.append(uid)
+        elif same_clock and (covered := _time_covered(spans)) < before - rounding:
+            overlapped.append(uid)
+            told[-1] += f", side by side in {_wd_text(covered, per_day)} wd"
+    count = len(diff.became_summary)
+    rows = "activity" if count == 1 else "activities"
+    detail = (
+        f"{count} {rows} of the prior version {'is a summary row' if count == 1 else 'are summary'}"
+        f"{'' if count == 1 else ' rows'} now: the work lies in child activities. "
+        + "; ".join(told[:6])
+    )
+    if len(told) > 6:
+        detail += f"; +{len(told) - 6} more, all cited"
+    detail += "."
+    if shorter:
+        on_path = [u for u in shorter if u in prior_critical]
+        detail += (
+            f" Under {len(shorter)} of them less working time is planned than before (UIDs "
+            f"{shorter[:12]}), and no shortened duration shows for it, because a summary's "
+            "duration is a roll-up"
+        )
+        if on_path:
+            detail += f"; {len(on_path)} on the prior critical path (UIDs {on_path[:12]})"
+        detail += "."
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=(
+                Severity.HIGH
+                if severe
+                else Severity.MEDIUM
+                if shorter or overlapped
+                else Severity.LOW
+            ),
+            metric_id="MANIP_BROKEN_DOWN",
+            title=f"{count} {rows} turned into {'a summary' if count == 1 else 'summaries'} since "
+            "the prior version",
+            detail=detail,
+            course_of_action="Confirm that the child activities carry the whole scope of the "
+            "activity they replace, and that any time taken out of it has a basis.",
+            citations=tuple(
+                _cite(current.source_file, current.tasks_by_id[u]) for u in diff.became_summary
+            ),
         )
     ]
 

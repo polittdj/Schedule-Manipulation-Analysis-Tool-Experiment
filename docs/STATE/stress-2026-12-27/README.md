@@ -1,6 +1,6 @@
 # The stress test of 2026-12-27: every metric attacked
 
-The operator: "do a rigorous stress test. And try to break every one of the metrics." Two independent testers and the lead, on v1.0.329's tree. The DCMA-14 half is in ADR-0585 and is fixed. **S1, S2, S3, S4, S5 are fixed (each row names its ADR); the rest is open on `main`.** Each item is a claim to re-run on the current tree before any code changes (QC-1); one class per pull request.
+The operator: "do a rigorous stress test. And try to break every one of the metrics." Two independent testers and the lead, on v1.0.329's tree. The DCMA-14 half is in ADR-0585 and is fixed. **S1, S2, S3, S4, S5, S6 are fixed (each row names its ADR); the rest is open on `main`.** Each item is a claim to re-run on the current tree before any code changes (QC-1); one class per pull request.
 
 `stressB-defects.py.txt` prints D1 to D18. `lead-*.py.txt` are the lead's own cases. Copy them out of this folder with a `.py` name; the lead's cases read `/tmp` paths of that session for the Hard_File `.mpp` conversions.
 
@@ -19,7 +19,7 @@ No exception, NaN or infinity on 9,955 random schedules and 30 fixtures. Reorder
 | **S3 — fixed, ADR-0588** | SPI(t) 0.25 FAIL turns 1.00 PASS when three finished, never baselined activities are added | `metrics/evm.py::earned_schedule` | Lead + tester |
 | **S4 — fixed, ADR-0589** | A 20-day margin, 90 % used, still counts as 20 days, total and effective | `metrics/margin.py` | Lead + tester |
 | **S5 — fixed, ADR-0590** | Work due later this month counts as missed: Hard_File_updated 45 past-due finishes where 10 are due by the data date | `metrics/performance_summary.py` | Lead + tester |
-| S6 | HIGH "deleted" for a critical activity that only gained a child; its UID is still in the file | `engine/diff.py` | Lead + tester |
+| **S6 — fixed, ADR-0591** | HIGH "deleted" for a critical activity that only gained a child; its UID is still in the file | `engine/diff.py` | Lead + tester |
 | S7 | "Calendar gained working time" for 5×8 → 4×10, for a week that LOST hours, for a holiday moved a day | `engine/manipulation.py::_calendar_loosening` | Lead + tester |
 | S8 | No finding at all when a deadline or an FNLT is removed, percent complete falls from 90 to 10, or 3 working days become 1 elapsed day | `engine/diff.py` | Lead + tester |
 | S9 | No finding for a task moved to a 24 × 7 calendar, a leveling delay removed, a budget × 10, a link into a summary deleted | `engine/diff.py` | Tester |
