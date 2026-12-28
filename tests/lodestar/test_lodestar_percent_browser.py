@@ -55,6 +55,33 @@ def test_the_page_says_what_the_file_says(browser: Any, name: str) -> None:
     assert pk.problems(name, slides) == [] and faults == []
 
 
+#: Of each bar: its label, its x extent, and the right edge of what is painted dark (the rectangle
+#: its finished part is cut to), or ``null``.
+_DARK = """(sel) => [...document.querySelectorAll(sel + ' g.lss-item')].map(g => {
+  const bar = g.querySelector('.lss-shape:not(.lss-done-span)').getBBox();
+  const done = g.querySelector('.lss-done-span'), label = g.querySelector('.lss-label');
+  const cut = done && document.getElementById(done.getAttribute('clip-path').slice(5, -1));
+  const box = cut && cut.querySelector('rect').getBBox();
+  return [label.textContent, bar.x, bar.x + bar.width, box && box.x + box.width]; })"""
+
+
+@pytest.mark.parametrize("name", ["his 18 tasks", "his pair"])
+def test_the_page_paints_a_summarys_dark_part(browser: Any, name: str) -> None:
+    """3.1.0 (ADR-0598): his three summaries, against the file's own XML: two dark to the day the
+    file gives, one at 0 % not at all. On his pair, the CURRENT schedule's."""
+    held = pk._marked(pk.TWIN if name == "his 18 tasks" else pk.LTF2)
+    data = pk.kit._operators(pk.TWIN if name == "his 18 tasks" else pk.LTF2)
+    with served(browser, pk.made(name), pk.DECKS[name].page) as (page, _):
+        bars = page.evaluate(_DARK, SVG)
+    for uid in ("6528", "5570", "6446"):
+        ((_label, x0, x1, end),) = [b for b in bars if b[0].startswith(held[uid].name.strip())]
+        want = po.black(data)[uid]
+        if want is None:
+            assert uid == "6446" and end is None
+        else:
+            assert (end - x0) / (x1 - x0) == pytest.approx(want[0] / want[1], abs=0.002), uid
+
+
 #: Each way the painter may go wrong: ``(what the script says, what it is changed to, the rule)``.
 BROKEN = {
     "the hover forgets it": (

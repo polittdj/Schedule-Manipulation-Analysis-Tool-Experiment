@@ -594,7 +594,9 @@ MARKS = {
     "split bars, timeline": {"pptx": (0, 20), "pdf": (10, 10)},
     "short parts, timeline": {"pptx": (50, 10), "pdf": (50, 10)},
     "right to left, timeline": {"pptx": (13, 3), "pdf": (14, 2)},
-    "his 18 tasks": {"pptx": (5, 0), "pdf": (5, 0)},
+    # lead note (2026-12-28, ADR-0598): WAS (5, 0) in both; his two summaries in progress have an
+    # end mark each, and in the PDF a letter of 5570's name stands on it
+    "his 18 tasks": {"pptx": (7, 0), "pdf": (6, 1)},
 }
 
 

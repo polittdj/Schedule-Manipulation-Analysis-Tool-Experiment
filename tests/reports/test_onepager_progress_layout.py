@@ -5,9 +5,10 @@ The finished part is the share of the task's own Start-to-Finish span, in the fi
 its stored Stop says is done — MS Project's Gantt progress bar ends at Stop (ruling 24: "match how
 Microsoft project does it") — ROUNDED TO WHOLE DRAWN DAYS (the operator's "round it to whole days
 for now", A176's L-15): ``k`` of the bar's ``days`` calendar days, half up. A complete task is
-the whole bar; a SUMMARY is never shaded, at any percent (MS Project's Gantt Chart view draws no
-progress on a summary — ruling L-1 of A176); a task in progress whose file stores no Stop draws
-nothing (LAW 2). The legend and the span are ONE
+the whole bar, and so is a complete SUMMARY since 3.1.0 (ADR-0598; to 3.0.0 no summary was shaded at
+any percent, ruling L-1 of A176; one in progress:
+``tests/lodestar/test_lodestar_summary_black.py``); a task in progress whose file stores no Stop
+draws nothing (LAW 2). The legend and the span are ONE
 computation, decided in DAYS (:func:`~.onepager.shade_shows`), the x only where the slide is drawn.
 
 Every expected x is the TEST's own arithmetic on the slide's ``t0`` / ``t1`` / ``x0`` / ``x1`` and
@@ -39,6 +40,7 @@ from typing import Any
 
 import pytest
 
+from reports import percent_oracle as po
 from reports import splits_oracle as so
 from reports.page_space_oracle import faults
 from reports.test_onepager_schedule_tables import (
@@ -812,15 +814,18 @@ def _census_done_point(t: sr.SchedTask) -> dt.date | None:
     return t.start.date() + dt.timedelta(days=min(_whole_days(t) or 0, days))
 
 
-def test_only_non_summary_tasks_with_a_done_day_carry_a_done_part() -> None:
+def test_only_tasks_with_a_done_day_carry_a_done_part() -> None:
     """Over BOTH documents of the SSI pair, the items carrying a done part are exactly the set
     the TEST computes from the reader: not a summary, not a milestone, and either in progress with
     a Stop whose share rounds to at least one whole drawn day (the test's own rationals, L-15) or
     complete — 107 in progress (108 carry a Stop; UID 4593's rounds to no day) and 609 complete in
-    each. No summary item carries one: 161 in-progress summary items (of 162 in-progress summary
-    TASKS: UID 0, the project summary, is left out [RA-06]) and the 117 COMPLETE summary items —
-    never shaded, at any percent (A176's L-1: MS Project's Gantt Chart draws no progress on a
-    summary).
+    each. The summary items that carry one are those the file's own XML gives one
+    (``percent_oracle.black``): of the 161 in progress (of 162 in-progress summary TASKS: UID 0, the
+    project summary, is left out [RA-06]) and the 117 COMPLETE, all but 2 (1249 and
+    6688: UID 7551 under them, 0 %, starts with them) and 12, which are milestones to the file.
+
+    Lead note (2026-12-28, ADR-0598): RENAMED, was ``..._only_non_summary_tasks_...``: to 3.0.0 no
+    summary item carried one (0 of 161, 0 of 117: A176's L-1).
 
     Of those, 23 in each document have a stop before the drawn done point — the start date plus the
     test's own whole days, the finish date for a complete task — by S0's table and each task's own
@@ -843,7 +848,7 @@ def test_only_non_summary_tasks_with_a_done_day_carry_a_done_part() -> None:
             for u in want_progress | want_complete
             if _table_stop(rel, int(u), _census_done_point(tasks[u])) is not None
         }
-        got = {u for u, it in items.items() if it.done_part is not None}
+        got = {u for u, it in items.items() if it.done_part is not None and not tasks[u].summary}
         assert got == want_progress | want_complete
         assert not so.MPXJ_W[TABLE[rel]].withheld
         counts = (len(with_stop), len(want_progress), len(want_complete))
@@ -858,7 +863,13 @@ def test_only_non_summary_tasks_with_a_done_day_carry_a_done_part() -> None:
         complete = [u for u in summaries if tasks[u].percent >= 100]
         busy = [t for t in tasks.values() if t.summary and 0 < t.percent < 100]
         assert (len(in_progress), len(busy), len(complete)) == (161, 162, 117)
-        assert all(items[u].done_part is None for u in summaries)
+        black = po.black(gzip.decompress((FIXTURES / rel).read_bytes()))
+        assert {u for u in summaries if items[u].done_part is not None} == {
+            u for u in summaries if black[u] is not None
+        }
+        without = [[u for u in s if black[u] is None] for s in (in_progress, complete)]
+        assert [len(s) for s in without] == [2, 12]
+        assert all(tasks[u].milestone for u in without[1])
         assert op.shade_part(False, 100.0, None, True) is None
 
 
@@ -887,9 +898,10 @@ NOTHING = {
 @pytest.mark.parametrize("case", [*NOTHING, "excel-item-no-percent"])
 def test_no_stop_no_span(case: str) -> None:
     """50 % with no Stop stored: nothing drawn, never a guess (LAW 2); 0 %; an Excel list's item
-    (no percent); an in-progress SUMMARY with a Stop; a task of no length (Start == Finish), not a
-    milestone, in progress with a Stop — each: no done part, no span, no ``progress``, no legend
-    entry.
+    (no percent); an in-progress SUMMARY with a Stop, in a file that says nothing of the work under
+    it (its Stop is the earliest under it, no measure of it: ADR-0598); a task of no length (Start
+    == Finish), not a milestone, in progress with a Stop — each: no done part, no span, no
+    ``progress``, no legend entry.
 
     Red under mutant 3 (the calendar guess ``percent / 100`` where no Stop is stored) and lens B's
     MU (``finish < start`` in the guard: ``zero-length-in-progress-with-stop``)."""
@@ -930,8 +942,9 @@ COMPLETE = ("complete", "complete-summary", "ninety-nine-stop-at-finish", "compl
 
 @pytest.mark.parametrize("case", COMPLETE)
 def test_complete_is_the_whole_bar_exactly(case: str) -> None:
-    """A complete task is shaded to EXACTLY its drawn right end, its check drawn; a COMPLETE
-    SUMMARY is never shaded (A176's L-1 — its check is HEAD's, unchanged); a task 99 % done whose
+    """A complete task is shaded to EXACTLY its drawn right end, its check drawn, and a COMPLETE
+    SUMMARY as it (lead note, 2026-12-28, ADR-0598: WAS no done part, no span and no legend entry
+    to 3.0.0; its check is unchanged); a task 99 % done whose
     Stop is its Finish instant (the 24 h file's 302 / 385) is the whole bar with no check.
 
     TEETH: a complete bar whose right end lies within 3 pt of a window's LEFT edge is RELOCATED
@@ -939,13 +952,10 @@ def test_complete_is_the_whole_bar_exactly(case: str) -> None:
     ``part >= 1.0`` branch in ``progress_x`` (the builder's notes name which cases went red)."""
     it, lay, window = _complete_slide(case)
     (p,) = lay.items
-    if case == "complete-summary":
-        assert it.done_part is None and p.progress_x is None and p.done_part is None
-        assert p.done is True and "progress" not in _kinds(lay)
-        return
     assert it.done_part == 1.0 and p.done_part == 1.0
     assert p.progress_x == p.x1
     assert p.done is (case != "ninety-nine-stop-at-finish")
+    assert "progress" in _kinds(lay)
     if case == "complete-relocated":
         assert window is not None
         assert _x(lay, it.finish) == lay.x0 and p.x0 == lay.x0 and p.x1 == lay.x0 + 3
@@ -1112,7 +1122,7 @@ COMPARE_CASES: dict[str, tuple[str, float | None]] = {
     "added": ("3", 0.5),
     "removed": ("4", None),
     "current-milestone": ("5", None),
-    "complete-summary": ("6", None),  # never shaded, at any percent (A176's L-1)
+    "complete-summary": ("6", 1.0),  # lead note (2026-12-28, ADR-0598): WAS None (A176's L-1)
     "complete": ("7", 1.0),  # the whole bar, exactly
 }
 
@@ -1121,9 +1131,9 @@ COMPARE_CASES: dict[str, tuple[str, float | None]] = {
 def test_the_compare_slide_shades_the_current_bar_only(case: str) -> None:
     """The Compare slide shades the CURRENT bar only: an ADDED row at its done part; a MATCHED row
     — moved or unchanged — at CURRENT's done part (PRIOR's Stop differs, so a row built from
-    PRIOR fails); a REMOVED row (a ghost only), a current milestone and a COMPLETE SUMMARY nothing
-    (A176's L-1); a complete task exactly its drawn right end. The compared row carries CURRENT's
-    percent and done part, the matched rows too (built by keyword).
+    PRIOR fails); a REMOVED row (a ghost only) and a current milestone nothing; a complete task, and
+    a COMPLETE SUMMARY since 3.1.0 (ADR-0598), exactly its drawn right end. The compared row carries
+    CURRENT's percent and done part, the matched rows too (built by keyword).
 
     Red on the tree before D2a."""
     _p, current, lay, doc = _shaded_pair()
@@ -1131,13 +1141,12 @@ def test_the_compare_slide_shades_the_current_bar_only(case: str) -> None:
     p = _placed(lay, uid)
     (row,) = [r for r in doc.rows if r.uid == uid]
     cur = {it.uid: it for it in current.items}
-    if case in ("removed", "current-milestone", "complete-summary"):
+    if case in ("removed", "current-milestone"):
         assert p.progress_x is None and p.progress is None and p.done_part is None
         if case == "removed":
             assert row.current_percent is None and row.current_done_part is None
         else:
-            want = 100.0 if case == "complete-summary" else 50.0
-            assert row.current_percent == want and row.current_done_part is None
+            assert row.current_percent == 50.0 and row.current_done_part is None
         return
     assert row.current_done_part == part == cur[uid].done_part
     assert row.current_percent == cur[uid].percent
@@ -1204,15 +1213,17 @@ def test_a_matched_row_whose_start_moved_is_shaded_from_the_current_start() -> N
 
 
 def test_the_shading_legend_says_the_operators_words() -> None:
-    """E-10-F3: the legend's entry for a shaded bar reads "Shaded: work done through the Stop
-    date" — the words the operator settled (A176; PLAN-R 1.1), NOT "% complete": the shading ends
-    at the file's Stop, so a task 51 % complete can be 74 % shaded. The sentence is written HERE,
-    from the ruling, never read from the product; it is pinned on the Timeline slide, on the
-    Compare slide and as the constant the exporters and the page read.
+    """E-10-F3: the legend's entry for a shaded bar reads "Shaded: work done" — NOT "% complete":
+    the shading ends at a date of the file, so a task 51 % complete can be 74 % shaded. The sentence
+    is written HERE, from the ruling, never read from the product; it is pinned on the Timeline
+    slide, on the Compare slide and as the constant the exporters and the page read.
 
     Red under ``PROGRESS_LEGEND = "Shaded: % complete"`` (the wording PLAN-R rejects), which the
-    345 tests of the report area all passed."""
-    words = "Shaded: work done through the Stop date"
+    345 tests of the report area all passed.
+
+    Lead note (2026-12-28, ADR-0598): WAS "Shaded: work done through the Stop date", the words the
+    operator settled (A176; PLAN-R 1.1); a summary's shading does not end at its Stop."""
+    words = "Shaded: work done"
     assert words == op.PROGRESS_LEGEND
     timeline = _one(_hand_task("ten-day-90-stop-1300-last-day"))[1]
     compare = _shaded_pair()[2]

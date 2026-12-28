@@ -1,4 +1,4 @@
-# Marco 3.0.0: User Manual
+# Marco 3.1.0: User Manual
 
 ## 1. What Marco is
 
@@ -162,9 +162,13 @@ About how much time a slide can show in each unit, in its shortest spelling: yea
 For a schedule, a bar in progress shows two different things:
 
 - **The number** after the name, such as **70%**, is the file's own % complete. Marco works nothing out.
-- **The dark part** of the bar is the finished part. It ends at the task's Stop date in the file.
+- **The dark part** of the bar is the finished part. On a task it ends at the task's Stop date in the file.
 
-The two can differ. The dark part ends at a date, and it counts time in which the work stood still. A summary task shows its number but no dark part.
+**A summary task** has both too. Its dark part runs from its start to the file's status date when no work before that date is left undone under it. If a task or a milestone under it should have been done by then and is not, the dark part ends earlier: on the day that undone work begins. Work that the schedule has moved past the status date does not count as undone.
+
+The two can differ. The dark part ends at a date, and it counts time in which the work stood still. The percent of a summary weighs the tasks under it by how long each one is. So a summary that is 58 % complete can be dark for 70 % of its length: everything planned so far is done, and the days that are left are busier than the days that are over.
+
+If a summary in progress has no dark part, the note *Bars drawn without shading* under the slide says why. For example, the file has no status date, or it does not say how far a task under the summary is done.
 
 A task at 0 % shows no number. A finished task is dark as a whole and has a check. An Excel list has no % complete. On Compare the number is the CURRENT schedule's.
 
@@ -375,7 +379,11 @@ On a Mac use ⌘ in place of Ctrl. The page itself writes ⌘ on every computer.
 
 Questions or issues: David Politte, [david.j.politte@nasa.gov](mailto:david.j.politte@nasa.gov). Name the version, at the bottom right of the page.
 
-## 25. What is new in 3.0
+## 25. What is new in 3.1
+
+**A summary task has a dark part**, as a task has: to the status date when all work up to that date is done, or to the first day of work left undone under it (chapter 9). The words beside the dark key under the slide are now *Shaded: work done*. A file you exported before 3.1 keeps its plain summaries when you restore it. Load the schedule again to see them dark.
+
+What was new in 3.0:
 
 The program is called **Marco**. It was LODESTAR. The slides, the menus and your exports are the same, and everything LODESTAR 2.1 or later exported can be restored. An Excel export still has a sheet named **LODESTAR**: a restore looks for it, so do not rename it.
 

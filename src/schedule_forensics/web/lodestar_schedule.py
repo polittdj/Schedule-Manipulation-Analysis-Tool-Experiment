@@ -52,7 +52,9 @@ IDs alone (``OnePagerDoc.unread``, R-A193-24), never the reader's reason, so the
 after a restore too, and cannot say why. (LODESTAR 2.5.0 to 2.8.1 drew no stop, and left a bar
 unshaded wherever the shading would have crossed one: lead rulings R-86 and R-90.) Since
 LODESTAR 2.7 (build 2, debt A) the page also names a task IN PROGRESS whose file records no Stop
-date (:data:`NO_STOP`): it was never shaded — no span is derived — and is now said, page only.
+date (:data:`NO_STOP`): it was never shaded — no span is derived — and is now said, page only. A
+SUMMARY in progress is shaded since 3.1.0 to the day through which nothing under it is left undone
+(:func:`_done_through`, ADR-0598), and is named the same way when the file does not say which.
 
 **The pair's driving-slack state** (G23) lives in the documents, as IDENTICAL copies in a Compare
 pair's two: the target's Unique ID and the two switches. Each document then derives its own side
@@ -74,6 +76,7 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from itertools import zip_longest
 
 from schedule_forensics.reports.onepager import (
     START_FINISH,
@@ -219,6 +222,7 @@ def document(
     rows: list[tuple[int, tuple[str, ...]]] = [(1, HEADINGS)]
     items: list[OnePagerItem] = []
     above = _summaries(schedule, {task.uid for task in chosen.tasks})
+    through = _done_through(schedule)
     for row, (task, lane) in enumerate(zip(chosen.tasks, chosen.lanes, strict=True), start=2):
         start, finish = _stored_dates(task)
         name = value(task, "std:Name")
@@ -237,7 +241,7 @@ def document(
                 percent=task.percent,
                 shape="milestone" if task.milestone else "task",
                 extras=tuple((key, display(schedule, task, key)) for key in mapping.extras),
-                done_part=_done_part(task),
+                done_part=_done_part(task, through.get(task.uid, "")),
                 parent=above.get(task.uid, ""),
                 pieces=_pieces(task),
             )
@@ -284,6 +288,46 @@ def _summaries(schedule: Schedule, drawn: set[int]) -> dict[int, str]:
         if task.summary:
             open_.append((task.outline_level, str(task.uid) if task.uid in drawn else over))
     return out
+
+
+def _done_through(schedule: Schedule) -> dict[int, dt.datetime | str]:
+    """The instant through which NOTHING under each summary task is left undone (3.1.0, ADR-0598),
+    by its Unique ID, or why the file does not say (:data:`NO_STATUS_DATE`,
+    :data:`NOT_SAID_UNDER`): the file's status date, or the earliest instant an unfinished task
+    under it is undone from (:func:`_undone_from`). Under it by the file's outline, at any depth, a
+    milestone too; never an inactive task, and never a summary's own dates, which only repeat
+    those of its tasks: MS Project stores the EARLIEST of their Stops as a summary's Stop."""
+    status = schedule.status_date
+    if status is None:
+        return {task.uid: NO_STATUS_DATE for task in schedule.tasks if task.summary}
+    out: dict[int, dt.datetime | str] = {}
+    open_: list[SchedTask] = []  # the tasks this one stands under
+    for task, after in zip_longest(schedule.tasks, schedule.tasks[1:]):
+        while open_ and open_[-1].outline_level >= task.outline_level:
+            open_.pop()
+        if after is not None and after.outline_level > task.outline_level:
+            open_.append(task)
+        elif task.active:
+            end = status if task.percent >= 100 else _undone_from(task)
+            for over in open_:
+                held = out.get(over.uid, status)
+                if isinstance(held, str) or isinstance(end, str):
+                    out[over.uid] = NOT_SAID_UNDER
+                else:
+                    out[over.uid] = min(held, end)
+    return {task.uid: out.get(task.uid, NOT_SAID_UNDER) for task in schedule.tasks if task.summary}
+
+
+def _undone_from(task: SchedTask) -> dt.datetime | str:
+    """Where the undone work of an unfinished task begins: its Start when it is not started; in
+    progress, its Resume (where MS Project has put the work that remains, so work moved past the
+    status date is not undone before it), or its Stop where the file stores no Resume. Never a
+    guess: :data:`NOT_SAID_UNDER` where that date is missing or no date, where the task's work
+    records could not be read, and for a summary with no task under it."""
+    at = task.start
+    if task.percent > 0:
+        at = _parse_datetime(value(task, "std:Resume") or value(task, "std:Stop") or None)
+    return NOT_SAID_UNDER if at is None or task.summary or task.segments_withheld else at
 
 
 def _pieces(task: SchedTask) -> tuple[tuple[dt.date, dt.date], ...]:
@@ -1253,8 +1297,20 @@ NO_STOP = "it is in progress and the file records no Stop date"
 #: what the file records.
 STOP_NOT_AFTER = "it is in progress and the Stop date the file records is not after its Start"
 
+#: ...and why a SUMMARY task in progress is (3.1.0, ADR-0598): the file holds no status date; it
+#: does not say how far a task under the summary is done; or the instant :func:`_done_through`
+#: gives is not after the summary's Start.
+NO_STATUS_DATE = "it is a summary task in progress and the file records no status date"
+NOT_SAID_UNDER = (
+    "it is a summary task in progress and the file does not say how far the work under it is done"
+)
+UNDONE_AT_START = (
+    "it is a summary task in progress and the status date, or work left undone under it, is not "
+    "after its Start"
+)
 
-def unshaded_why(task: SchedTask) -> str:
+
+def unshaded_why(task: SchedTask, through: dt.datetime | str = "") -> str:
     """Why the page must name ``task``: it is drawn WITHOUT the shading a reader would look for, or
     solid though nobody could read where its work stops — or ``""``. The ONE answer
     :func:`_done_part` and the studio's notice both read, so the slide and the page cannot
@@ -1269,6 +1325,8 @@ def unshaded_why(task: SchedTask) -> str:
     never shaded (:func:`_shading`'s LAW 2 ``None``) and the page said nothing of it until
     LODESTAR 2.7. It answers :data:`NO_STOP` (debt A) — :data:`STOP_NOT_AFTER` where the file
     stores a Stop that is not after the Start (verify F6) — and its done part stays ``None``.
+    A SUMMARY in progress (3.1.0) answers what ``through``, its :func:`_done_through`, says is
+    missing, or :data:`UNDONE_AT_START`.
 
     A WITHHELD task is asked for FIRST, whatever its percent (LODESTAR 2.9, R-A193-13): from 2.9
     on a solid bar says the file records no stop, so a bar whose records could not be read is
@@ -1276,28 +1334,38 @@ def unshaded_why(task: SchedTask) -> str:
     summary or a milestone.)"""
     if task.segments_withheld:
         return task.segments_withheld
-    if _shading(task) is not None or not _in_progress_without_stop(task):
+    if _shading(task, through) is not None or not _in_progress_without_end(task, through):
         return ""
+    if task.summary:
+        return through if isinstance(through, str) else UNDONE_AT_START
     stop = _parse_datetime(value(task, "std:Stop") or None)
     return NO_STOP if stop is None or task.start is None else STOP_NOT_AFTER
 
 
-def _in_progress_without_stop(task: SchedTask) -> bool:
-    """Whether ``task`` is in progress — not a summary, not a milestone, a percent above 0 and
-    below 100 — with no Stop that :func:`_shading` can shade to: none stored, or one not after
-    the stored Start (a task with no stored Start is never drawn: ``select`` leaves it out)."""
-    if task.summary or task.milestone or task.percent is None or not 0 < task.percent < 100:
+def _in_progress_without_end(task: SchedTask, through: dt.datetime | str) -> bool:
+    """Whether ``task`` is in progress — not a milestone, a percent above 0 and below 100 — with no
+    end that :func:`_shading` can shade to: none stored, or one not after the stored Start (a task
+    with no stored Start is never drawn: ``select`` leaves it out)."""
+    if task.milestone or task.percent is None or not 0 < task.percent < 100:
         return False
-    stop = _parse_datetime(value(task, "std:Stop") or None)
-    return stop is None or task.start is None or stop <= task.start
+    end = _done_end(task, through)
+    return end is None or task.start is None or end <= task.start
+
+
+def _done_end(task: SchedTask, through: dt.datetime | str) -> dt.datetime | None:
+    """The instant the finished part of a bar in progress ends at, or ``None``: a task's stored
+    Stop; a summary's ``through`` (:func:`_done_through`)."""
+    if task.summary:
+        return None if isinstance(through, str) else through
+    return _parse_datetime(value(task, "std:Stop") or None)
 
 
 def unshaded_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, str, str], ...]:
     """``(Unique ID, name, why)`` of each item of ``doc`` whose ``key`` is in ``keys`` — the
     items a slide DRAWS — that :func:`unshaded_why` leaves without shading: for the PAGE only.
-    ``why`` is :data:`NO_STOP`, :data:`STOP_NOT_AFTER` or the reader's reason; the name is the one
-    the file stores, ``""`` when it stores none — a drawn task's, whose name is on the slide
-    already. An item not drawn is neither named nor counted.
+    ``why`` is :data:`NO_STOP`, :data:`STOP_NOT_AFTER`, a summary's reason (:data:`NO_STATUS_DATE`
+    …) or the reader's; the name is the one the file stores, ``""`` when it stores none — a drawn
+    task's, whose name is on the slide already. An item not drawn is neither named nor counted.
 
     A document that holds no schedule (restored, or let go) names the tasks whose work records
     could not be read, which it carries (``OnePagerDoc.unread``; R-A193-24), by its own rows'
@@ -1306,10 +1374,11 @@ def unshaded_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, st
         return unread_named(doc, keys)
     drawn = set(keys)
     tasks = {str(task.uid): task for task in doc.schedule.tasks}
+    through = _done_through(doc.schedule)
     out: list[tuple[int, str, str]] = []
     for it in doc.items:
         task = tasks.get(it.uid) if it.key in drawn else None
-        why = "" if task is None else unshaded_why(task)
+        why = "" if task is None else unshaded_why(task, through.get(task.uid, ""))
         if task is not None and why:
             out.append((task.uid, value(task, "std:Name"), why))
     return tuple(out)
@@ -1329,11 +1398,11 @@ def unread_named(doc: OnePagerDoc, keys: Iterable[str]) -> tuple[tuple[int, str,
     )
 
 
-def _done_part(task: SchedTask) -> float | None:
+def _done_part(task: SchedTask, through: dt.datetime | str = "") -> float | None:
     """``OnePagerItem.done_part``: :func:`_shading`'s share of the bar, or ``None`` — no span, no
     mark, an eleven-cell record row — for a task :func:`unshaded_why` leaves without shading
     (its work records could not be read). Every other task's answer is :func:`_shading`'s."""
-    return None if unshaded_why(task) else _shading(task)
+    return None if unshaded_why(task, through) else _shading(task, through)
 
 
 #: The done part of a split task of which one piece is over and no whole day: the smallest share
@@ -1351,7 +1420,7 @@ def _piece_over(task: SchedTask, stop: dt.datetime) -> dt.date | None:
     return min(max(max(ends).date(), task.start.date()), task.finish.date())
 
 
-def _shading(task: SchedTask) -> float | None:
+def _shading(task: SchedTask, through: dt.datetime | str = "") -> float | None:
     """The share of ``task``'s bar that is DONE, as a slide shades it; ``None``: nothing shaded.
 
     The share (``OnePagerItem.done_part``): MS Project's Gantt progress bar runs from the bar's
@@ -1366,25 +1435,29 @@ def _shading(task: SchedTask) -> float | None:
     same-day bar is whole or nothing. The shading then ends at the start DATE plus ``k`` days; on
     a task whose work stopped it covers the pieces up to that day, and no stop.
 
-    ``None`` — nothing shaded — for a summary at ANY percent (MS Project's Gantt Chart view draws
-    no progress on a summary, ruling 24), a milestone, a task not started, a task in progress
-    whose file stores no Stop or whose Stop is not past its Start (LAW 2: no span, never a
-    guess), one whose share rounds to no whole day, and one whose ``k / days`` rounds to nothing
-    at six places (one day of a bar of more than about 2,000,000 days: a part of ``0.0`` would
-    draw nothing yet write a cell no door restores). A COMPLETE task is ``1.0``, the whole bar,
-    and so is a share that rounds to every day of the bar.
+    A SUMMARY (3.1.0, ADR-0598: the operator's "color the portion black on the summary task that
+    is done"; to 3.0.0 it was never shaded, as in MS Project's Gantt Chart view) is measured the
+    same way, to ``through`` (:func:`_done_through`) in place of its Stop, and never past its own
+    finish. So its share can differ from its percent, which weighs its tasks by their durations.
+
+    ``None`` — nothing shaded — for a milestone, a task or a summary not started, a task in progress
+    whose file stores no Stop or whose Stop is not past its Start, a summary in progress the file
+    does not say enough of (LAW 2: no span, never a guess), one whose share rounds to no whole day,
+    and one whose ``k / days`` rounds to nothing at six places (one day of a bar of more than about
+    2,000,000 days: a part of ``0.0`` would draw nothing yet write a cell no door restores). A
+    COMPLETE task is ``1.0``, the whole bar, and so is a share that rounds to every day of the bar.
 
     A PIECE that was over by the Stop (LODESTAR 2.9, :func:`_piece_over`) is finished whatever the
     share rounds to: the done day is never before the day it ended. Where that is the bar's own
     first day the part is :data:`LEAST_PART`: that one piece, and no day of the bar beside it."""
-    if task.summary or task.milestone or task.percent is None or task.percent <= 0:
+    if task.milestone or task.percent is None or task.percent <= 0:
         return None
     if task.percent >= 100:  # complete: the whole bar
         return 1.0
-    stop = _parse_datetime(value(task, "std:Stop") or None)
+    stop = _done_end(task, through)
     start, finish = task.start, task.finish
     if stop is None or start is None or finish is None or finish <= start:
-        return None  # LAW 2: no Stop stored -> no span, never a guess
+        return None  # LAW 2: no end stored -> no span, never a guess
     num = (stop - start) // dt.timedelta(microseconds=1)  # exact: timedelta's own resolution
     den = (finish - start) // dt.timedelta(microseconds=1)  # > 0 exactly when finish > start
     days = (finish.date() - start.date()).days  # the drawn bar's length in calendar days

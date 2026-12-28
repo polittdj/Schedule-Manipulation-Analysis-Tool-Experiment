@@ -18,10 +18,12 @@ written, and where the bar stands.
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from itertools import accumulate
 from typing import Any
 
@@ -101,6 +103,57 @@ def active(xml: bytes) -> set[str]:
         for node in ET.fromstring(xml).iter(f"{NS}Task")
         if node.findtext(f"{NS}Active") != "0"
     }
+
+
+def black(xml: bytes) -> dict[str, tuple[int, int] | None]:
+    """The dark part each SUMMARY of the file must have (3.1.0, ADR-0598), by Unique ID, as
+    ``(days done, days of the bar)``; ``None``: none. From the XML alone, and by the file's
+    OutlineNumber (the program goes by OutlineLevel): a finished summary is dark whole; one in
+    progress to the file's status date, or to the first day work under it is left undone; one
+    whose file does not say has no dark part."""
+    root = ET.fromstring(xml)
+    said = [{f.tag[len(NS) :]: f.text or "" for f in node} for node in root.iter(f"{NS}Task")]
+    status = root.findtext(f"{NS}StatusDate")
+    out: dict[str, tuple[int, int] | None] = {}
+    for one in said:
+        if one.get("Summary") != "1" or not one.get("Start") or not one.get("Finish"):
+            continue
+        start, finish = (dt.datetime.fromisoformat(one[k]) for k in ("Start", "Finish"))
+        days, percent = (finish.date() - start.date()).days, int(one.get("PercentComplete") or 0)
+        out[one["UID"]] = None
+        if percent == 100 and one.get("Milestone") != "1":
+            out[one["UID"]] = (max(days, 1), max(days, 1))
+        if not 0 < percent < 100 or one.get("Milestone") == "1" or not status:
+            continue
+        number = one["OutlineNumber"]
+        under = [
+            t
+            for t in said
+            if (number == "0" or t.get("OutlineNumber", "").startswith(f"{number}."))
+            and t is not one
+            and t.get("Summary") != "1"
+            and t.get("Active") != "0"
+        ]
+        undone = [t for t in under if int(t.get("PercentComplete") or 0) < 100]
+        since = [
+            (t.get("Resume") or t.get("Stop"))
+            if int(t.get("PercentComplete") or 0)
+            else t.get("Start")
+            for t in undone
+        ]
+        if not under or not all(since):
+            continue
+        end = min(dt.datetime.fromisoformat(d) for d in [status, *since] if d)
+        if end > start and finish > start:
+            k = _days(end - start, finish - start, days)
+            out[one["UID"]] = (min(k, days), days) if k else None
+    return out
+
+
+def _days(done: dt.timedelta, whole: dt.timedelta, days: int) -> int:
+    """``done`` of ``whole`` in whole days of a bar of ``days``, half a day counting as one."""
+    second = dt.timedelta(seconds=1)
+    return math.floor(Fraction(done // second, whole // second) * days + Fraction(1, 2))
 
 
 def due(task: Task) -> Due:

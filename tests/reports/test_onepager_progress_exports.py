@@ -18,9 +18,9 @@ What is pinned, by name:
 * the legend's two glyphs, and LAW 1: no alt text gains a byte; names and extras escaped; an
   unselected field's value reaches no byte.
 
-LAW 2: an item with no ``progress_x`` (0 %, in progress with no Stop, a summary at any percent)
-gets no span and no mark; a row with no ``slack`` no run. The PDF's content streams are Flate
-coded (read inflated) and y-up (``540 - y``: unflipped before any comparison).
+LAW 2: an item with no ``progress_x`` (0 %, in progress with no Stop) gets no span and no mark; a
+row with no ``slack`` no run. The PDF's content streams are Flate coded (read inflated) and y-up
+(``540 - y``: unflipped before any comparison).
 """
 
 from __future__ import annotations
@@ -95,7 +95,7 @@ def _tl() -> op.Layout:
     3  100 %, a task: 1.0 (the whole bar), and the check
     4  0 %: nothing
     5  99 %, Stop == Finish 3/27 17:00: num = den -> k = 4 = days -> 1.0 (no mark, NO check)
-    6  a COMPLETE SUMMARY: nothing (L-1), and the check."""
+    6  a COMPLETE SUMMARY: 1.0 and the check (lead note, 2026-12-28, ADR-0598: WAS nothing, L-1)."""
     tasks = (
         _with(_task(1, 2, last=9, percent=60), stop=_at(5, "17:00:00"))
         + _with(_task(2, 9, last=13, percent=70, lane="Lane B"), stop=_at(12, "12:00:00"))
@@ -112,8 +112,8 @@ def _cmp() -> oc.CompareLayout:
     """CMP: D2a's shaded pair re-typed. CURRENT's parts by hand: 1 0.428571 (as TL 1); 2 0.75
     (as TL 2; PRIOR's Stop 3/10 17:00 would give 118800 / 378000 x 4 = 1.26 -> k 1 -> 0.25);
     3 3/16 08:00 .. 3/20 17:00, Stop 3/18 17:00: 205200 / 378000 x 4 = 2.17 -> k 2 -> 0.5;
-    4 REMOVED (no current bar); 5 a milestone; 6 a complete SUMMARY (nothing, the check); 7 a
-    complete task 3/16 .. 3/18: 1.0 and the check."""
+    4 REMOVED (no current bar); 5 a milestone; 6 a complete SUMMARY (1.0, the check; ADR-0598, WAS
+    nothing); 7 a complete task 3/16 .. 3/18: 1.0 and the check."""
     complete = _with(_task(6, 23, last=27, percent=100), summary=True) + _task(
         7, 16, last=18, percent=100
     )
@@ -219,17 +219,22 @@ FIXTURES: dict[str, Any] = {
 #: Lead note: LODESTAR 2.9 draws the stops, and 3849 and 3858 are back, each shaded and marked on
 #: the pieces it was worked in (WAS ``{"6673", "7195", "7199"}``): :data:`SSI_SPLIT`.
 SSI_SPLIT = {"3849", "3858"}
-SSI_SPANS = {"6673", "7195", "7199"} | SSI_SPLIT
+#: ... and since 3.1.0 (lead note, 2026-12-28, ADR-0598) the slides' summaries in progress, each
+#: dark to a day short of its end: the 16 to which the file's own XML gives a part
+#: (``percent_oracle.black``: to 2025-02-07, three of them to 02-04, where 5540's work resumes). The
+#: 17th, 1249, has none: UID 7551 under it, 0 %, starts with it.
+SSI_SUMMARIES = {"147", "158", "179", "3848", "3850", "3857", "3863", "4180", "6289", "6636"}
+SSI_SUMMARIES |= {"7186", "7188", "7189", "7190", "7193", "7196"}
+SSI_SPANS = {"6673", "7195", "7199"} | SSI_SPLIT | SSI_SUMMARIES
 #: 7195 is complete; 3849's work ended on 2025-01-10 and began again on 2025-02-25, so its done
 #: point, 2025-02-07, lies in a stop: neither has a mark.
 SSI_MARKS = SSI_SPANS - {"7195", "3849"}
 #: ``(spans, marks, checks)`` by Unique ID — each from the hand work above (TL, CMP), D2c-attack's
 #: printed census (SSI: ``spans 5 marks 4`` — all but 7195, 100 % — before C', and again since
-#: LODESTAR 2.9), and LAW 2 (SLK 2 / INS 1: 50 % with no Stop; TL 4: 0 %;
-#: TL 6 / CMP 6: a complete summary).
+#: LODESTAR 2.9), and LAW 2 (SLK 2 / INS 1: 50 % with no Stop; TL 4: 0 %).
 EXPECTED: dict[str, tuple[set[str], set[str], set[str] | None]] = {
-    "TL": ({"1", "2", "3", "5"}, {"1", "2"}, {"3", "6"}),
-    "CMP": ({"1", "2", "3", "7"}, {"1", "2", "3"}, {"6", "7"}),
+    "TL": ({"1", "2", "3", "5", "6"}, {"1", "2"}, {"3", "6"}),
+    "CMP": ({"1", "2", "3", "6", "7"}, {"1", "2", "3"}, {"6", "7"}),
     "SSI-T": (SSI_SPANS, SSI_MARKS, None),
     "SSI-C": (SSI_SPANS, SSI_MARKS, None),
     "SLK": ({"1"}, set(), {"1"}),
@@ -694,8 +699,8 @@ def test_each_exporter_paints_one_done_span_per_shaded_item(fmt: str, case: str)
     ``progress_x`` — exactly — from the bar's drawn left end to ``progress_x`` within 0.01 pt,
     inside the bar's height, in the one finished colour, painted RIGHT AFTER its ``Activity:`` bar
     (so before its check, its label and its dates). HEAD's CHECK keeps its name ``Done: <name>``
-    and stays a disc (never clipped): TL 3 / 6, CMP 6 / 7 — 6, the complete SUMMARY, has a check
-    and NO span (L-1). Seen red: no span painted."""
+    and stays a disc (never clipped): TL 3 / 6, CMP 6 / 7 — 6, the complete SUMMARY, has
+    both (lead note, 2026-12-28, ADR-0598: WAS a check and NO span). Seen red: no span painted."""
     lay = FIXTURES[case]()
     spans, _marks, checks = EXPECTED[case]
     # lead note: a split bar (LODESTAR 2.9) has no ``progress_x``: its finished runs run from its
@@ -711,14 +716,14 @@ def test_each_exporter_paints_one_done_span_per_shaded_item(fmt: str, case: str)
             "3": 1.0,
             "4": None,
             "5": 1.0,
-            "6": None,
+            "6": 1.0,
         }
     if case == "CMP":
         assert {p.uid: p.done_part for p in lay.items if p.x0 is not None and not p.milestone} == {
             "1": 0.428571,
             "2": 0.75,
             "3": 0.5,
-            "6": None,
+            "6": 1.0,
             "7": 1.0,
         }
     data = _render(lay, fmt)

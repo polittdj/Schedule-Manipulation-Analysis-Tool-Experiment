@@ -481,7 +481,8 @@ def test_beside_the_three_keys_the_record_is_2_8_1s(name: str, old_rules: Any) -
     out) — but, on the row of a task whose work stopped before its done point, the done part.
 
     Lead note: LODESTAR 2.9's drawing stage gives such a task its done part again (2.8.1: none),
-    so the session itself is made a second time with 2.8.1's rules."""
+    and Marco 3.1.0 a summary (2026-12-28, ADR-0598: WAS a split task's row alone), so the session
+    itself is made a second time with 2.8.1's rules."""
     page, make, base, _slots = SESSIONS[name]
     st, _files = _made(name)
     now = _record(st, page)
@@ -490,14 +491,17 @@ def test_beside_the_three_keys_the_record_is_2_8_1s(name: str, old_rules: Any) -
     digest = hashlib.sha256(sp.payload_bytes({"lodestar": was})).hexdigest()[:16]
     assert digest == RECORDS_OF_2_8_1[name]
     stripped = copy.deepcopy(now)
+    docs = _docs(st, page)
     news: list[Any] = []
     for slot, item in stripped["lists"].items():
         split = {uid for _row, uid, _runs in item.get("pieces", [])}
+        tasks = docs[slot].schedule.tasks
+        summaries = {str(t.uid) for t in tasks if t.summary}  # lead note: ADR-0598 (2026-12-28)
         for at, (mine, old) in enumerate(
             zip(item["values"], was["lists"][slot]["values"], strict=True)
         ):
-            if mine != old:  # one cell more, the last, on a split task's row
-                assert mine[:-1] == old and item["rows"][at + 1][1][1] in split
+            if mine != old:  # one cell more, the last, on a split task's row or a summary's
+                assert mine[:-1] == old and item["rows"][at + 1][1][1] in split | summaries
                 assert 0 < float(mine[-1]) <= 1
                 item["values"][at] = old
         rows = {(str(n), cells[1]) for n, cells in item["rows"][1:]}

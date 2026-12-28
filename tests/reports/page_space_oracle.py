@@ -164,14 +164,14 @@ states) and ``progress_x``, and a Compare row's ``slack`` run. These rules
   current bar is no fault (the layout keeps it: it is the item's, not the slide's).
 * ``progress_legend``: ONE legend entry of kind ``progress`` exactly when some item is shaded.
   Its WORDS are not checked: they are the operator's one constant (``PROGRESS_LEGEND``).
-* ``summary_shaded`` (L-1): an item whose Unique ID the caller names in ``Expect.summaries`` — a
-  task the FILE marks Summary — carries no done part, no percent and no span, at any percent (MS
-  Project's Gantt Chart draws no progress on a summary). The layout cannot say which item is a
-  summary (its ``done_part`` is ``None`` either way), so only a caller who read the file can.
+* ``summary_shaded``: an item whose Unique ID the caller names in ``Expect.summaries`` — a task the
+  FILE marks Summary — carries the done part the file gives it there, or none. The layout cannot
+  say which item is a summary, so only a caller who read the file can. (Lead note, 2026-12-28,
+  ADR-0598: to 3.0.0 it had none at any percent, A176's L-1.)
 * THE DATA DATE (plan10 [P10T-02]): a span past the data-date line is what the file says (a Stop
   after the status date) — NO rule reads ``today_x`` against ``progress_x``.
 * LAW 2: a missing value draws NOTHING. With no done part (a task in progress whose file stores
-  no Stop, a summary, every Excel list's bar) the expected span is NONE; a percent with no span
+  no Stop, every Excel list's bar) the expected span is NONE; a percent with no span
   is ``progress_field``.
 * THE SLACK RUN (``slack_text``; NUMBERS, LAW 1) follows the label's delta in the label's mono
   run — part of the label's BOX, so it is judged for overlap with the label — and reads ``DS v d``,
@@ -378,7 +378,7 @@ PROGRESS_FAULT_KINDS: tuple[str, ...] = (
     "progress_field",  # the progress fields disagree with one another, or sit where none may
     "progress_x",  # the span does not end where the done part, the dates and the scale say
     "progress_legend",  # a shaded bar and no "progress" entry, or the entry and nothing shaded
-    "summary_shaded",  # an item the FILE marks Summary carries a finished part (L-1)
+    "summary_shaded",  # an item the FILE marks Summary carries another part than it gives
     "slack_text",  # a slack run not as written, off by more than 0.01, or where none may be
     "slack_legend",  # a run and not exactly one slack entry, or an entry with no name
 )
@@ -525,11 +525,11 @@ class Expect:
     items: tuple[tuple[str, str], ...] = ()
     #: the title the caller asked for ("" = not checked): the painted line(s) must spell it
     title: str = ""
-    #: LODESTAR 2.5 — the UNIQUE IDs (``uid``) of the drawn items the FILE marks Summary: never
-    #: shaded at any percent (A176's L-1). By Unique ID, never by name (a name can repeat). The
-    #: layout cannot say which item is a summary (its ``done_part`` is ``None`` either way), so
-    #: the caller, who read the file, does.
-    summaries: tuple[str, ...] = ()
+    #: LODESTAR 2.5 — the UNIQUE IDs (``uid``) of the drawn items the FILE marks Summary, each
+    #: with the done part the file gives it (3.1.0, ADR-0598; ``None``: none, as every one was to
+    #: 3.0.0). By Unique ID, never by name (a name can repeat). The layout cannot say which item is
+    #: a summary, so the caller, who read the file, does.
+    summaries: tuple[tuple[str, float | None], ...] = ()
     #: LODESTAR 2.5 (A177's R-6) — the extras run a bar's label ends with when it has NO date runs:
     #: per drawn item, by its INDEX in the layout's ``items`` (its identity on this slide — two
     #: rows sharing swimlane AND name never share one: R-7's lesson), the runs it may carry, each
@@ -1707,7 +1707,7 @@ def _slack_number(text: str) -> Decimal:
 def _progress_faults(sc: Scene, expect: Expect | None, out: list[Fault]) -> None:
     """The finished part, its legend entry, the slack run and its legend entry (the module
     docstring, THE FINISHED PART AND THE SLACK RUN). No rule reads the data date."""
-    summaries = set(expect.summaries) if expect is not None else set()
+    summaries = dict(expect.summaries) if expect is not None else {}
     targets: list[str] = []
     for s in sc.shading:
         who = f"{s.name!r} (UID {s.uid or '-'})"
@@ -1747,11 +1747,10 @@ def _progress_faults(sc: Scene, expect: Expect | None, out: list[Fault]) -> None
         ) > PROGRESS_TOL:
             detail = f"{who}: progress_x {px!r}, done_part {s.done_part!r} gives {float(want)!r}"
             out.append(Fault("progress_x", s.owner, detail))
-        # ── a summary is never shaded (L-1) ──
-        carries = s.done_part is not None or s.progress is not None or px is not None
-        if s.uid and s.uid in summaries and carries:
+        # ── a summary has the part its file gives it (ADR-0598; to 3.0.0 none: L-1) ──
+        if s.uid and s.uid in summaries and s.done_part != summaries[s.uid]:
             detail = f"{who} is a summary and carries done_part {s.done_part!r}, "
-            detail += f"progress {s.progress!r}, progress_x {px!r}"
+            detail += f"the file gives {summaries[s.uid]!r}"
             out.append(Fault("summary_shaded", s.owner, detail))
         # ── the slack run ──
         if not s.slack:

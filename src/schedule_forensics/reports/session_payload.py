@@ -1684,8 +1684,8 @@ def _values_of(
     writes, refused by name like any other (G29) — and so is a percent outside 0 to 100, a percent
     written as no export writes it, and a done part that is not a number in ``(0, 1]``, is written
     as no export writes it, stands on a row not in progress or complete, or on a milestone. A
-    COMPLETE row's done part is ``1.0`` or none (a summary carries none). The done part is never
-    checked against the row's dates."""
+    COMPLETE row's done part is ``1.0`` or none (a summary's, to 3.0.0, was none). The done part is
+    never checked against the row's dates."""
     where = f"the record's {slot} schedule"
     if not isinstance(value, list) or not all(
         isinstance(cells, list) and all(isinstance(c, str) for c in cells) for cells in value

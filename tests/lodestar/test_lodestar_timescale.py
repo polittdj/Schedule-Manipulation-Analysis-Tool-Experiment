@@ -614,6 +614,11 @@ RECORDS_OF_2_9_0: dict[str, tuple[int, str]] = {
 }
 
 
+#: The sessions of those that select a summary with a finished part.
+WITH_SUMMARIES = {"timeline", "windowed", "several", "second-only", "compare", "prior-only"}
+WITH_SUMMARIES |= {"swapped", "dressed", "dressed-pair", "unread", "unread-prior"}
+
+
 def _session(name: str) -> tuple[LodestarState, str]:
     """A session of :data:`RECORDS_OF_2_9_0`, made afresh, and its page."""
     if name in rp.SESSIONS:
@@ -627,16 +632,32 @@ def _session(name: str) -> tuple[LodestarState, str]:
     return st, "timeline"
 
 
+def _without_summaries_parts(rec: dict[str, Any], st: LodestarState, page: str) -> dict[str, Any]:
+    """The record with the done part of every summary taken off its row: the one thing a record of
+    3.1.0 holds that 2.9.0's does not (lead note, 2026-12-28, ADR-0598; WAS the record as it is)."""
+    bare = copy.deepcopy(rec)
+    for slot, doc in rp._docs(st, page).items():
+        tasks = doc.schedule.tasks if doc is not None and doc.schedule is not None else ()
+        summaries = {str(t.uid) for t in tasks if t.summary}
+        for row in bare["lists"][slot].get("values", []):
+            if row[1] in summaries:
+                del row[11:]
+    return bare
+
+
 @pytest.mark.parametrize("name", list(RECORDS_OF_2_9_0))
 def test_a_session_without_a_choice_writes_2_9_0s_record_and_with_one_a_9(name: str) -> None:
-    """No choice for THIS slide, even with one for the other: 2.9.0's record, byte for byte. With
+    """No choice for THIS slide, even with one for the other: 2.9.0's record, byte for byte, but
+    for the finished part of a summary (:func:`_without_summaries_parts`). With
     one: format 9, its ``base`` the lists' own, the choice, and nothing else of it moves."""
     st, page = _session(name)
     number, digest = RECORDS_OF_2_9_0[name]
     other = PAGES[page == "timeline"]
     for _ in range(2):
         was = record(st, page, "LODESTAR 2.9.0")
-        raw = sp.payload_bytes({"lodestar": was})
+        bare = _without_summaries_parts(was, st, page)
+        assert (bare != was) == (name in WITH_SUMMARIES)
+        raw = sp.payload_bytes({"lodestar": bare})
         assert (was["format"], hashlib.sha256(raw).hexdigest()[:16]) == (number, digest)
         act(st, "timescale", other, **FYQM_FORM)
     act(st, "timescale", page, **FYQM_FORM)

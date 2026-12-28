@@ -452,13 +452,17 @@ progress, tasks and summaries (`58%`). It looks the same in every swimlane: the 
 finished part of a bar is almost black with a thin white line where it ends, whatever colour the bar has (in the three dark views
 the other way round: almost white, with a dark line and a dark tag). A name that runs over it changes colour there;
 in the PowerPoint and the PDF the line is left out where a name or a date crosses or touches it. The number can differ from the shading, which ends at the task's Stop date and counts the
-time the work stood still; a summary has the number and no shading. **Format ▸ Hide % complete** takes the number and the
+time the work stood still; a summary has both since 3.1, below. **Format ▸ Hide % complete** takes the number and the
 shading off the slide, the PowerPoint and the PDF; each slide has its own switch, and a finished bar keeps its check. **The
 exported file still holds every % complete**: the PowerPoint and the PDF in their hidden record, the Excel file in its open "(restore)" sheet, the
 PowerPoint also in the alt text of each bar. Restore needs them, and anyone who has the file can read them. A slide with rows of
 its own, or with the % complete hidden, is record format 9, which 2.9.0 refuses by name.
 **Marco 3.0** (ADR-0597) is the new name, the robot and the new file names. No slide, date or number changes; every export of
 LODESTAR 2.1 or later restores in it, and 2.10.1 restores its exports. LODESTAR's own Desktop shortcut is left alone.
+**Marco 3.1** (ADR-0598) shades a summary task's bar: from its start to the file's status date when no work under it is left
+undone before that date, else to the first day such work begins (the Start of a task not started, the day the rest of a task in
+progress resumes). A finished summary is shaded whole. Where the file does not say enough, there is no shading and the page names
+the bar. The legend's words are "Shaded: work done". An older export keeps its plain summaries.
 `marco/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)

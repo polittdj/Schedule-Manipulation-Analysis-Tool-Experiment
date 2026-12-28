@@ -224,6 +224,28 @@ each one, showing the pane the form was in; a menu opens and closes by a click o
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
 
+## What changed in 3.1.0
+
+**A summary task's bar shows how much of it is done.** Up to 3.0.0 a summary had its % complete and no dark
+part. No other bar, date or number changes.
+
+1. **A summary in progress is dark from its start to the file's status date**, when no work before that date is left
+   undone under it. If a task or a milestone under it should have been done and is not, the dark part ends on the
+   day that undone work begins: the Start of a task that has not started, or the day on which the rest of a task
+   in progress resumes. Work the schedule has moved past the status date is not undone before it. A finished
+   summary is dark as a whole, one at 0 % not at all. "Under it" goes by the outline of the file; inactive tasks do
+   not count.
+2. **The number beside the bar is still the file's own % complete**, and the two can differ. The dark part ends at a
+   date; the percent weighs the tasks under the summary by how long each one is. In the Large Test File the summary
+   with Unique ID 6528 is 58 % complete and dark for 70 % of its length: all the work up to the status date is done,
+   and the days that are left are busier than the days that are over.
+3. **Nothing is guessed.** If the file has no status date, or does not say how far a task under the summary is done,
+   there is no dark part, and the page names the bar under "Bars drawn without shading" and says why.
+4. **The legend says "Shaded: work done"**, without "through the Stop date": a summary's dark part does not end there.
+5. **It is in every export, and on Compare on the CURRENT bars.** *Hide % complete* takes it off with the rest. An
+   export of 3.0.0 or older keeps its plain summaries when you restore it: load the schedule again to see them
+   dark. LODESTAR 2.10.1 can restore an export of 3.1.0, and draws the dark part it finds there.
+
 ## What changed in 3.0.0
 
 **The program is called Marco, and it has a face.** It was LODESTAR. No slide, date or number changes.
@@ -325,7 +347,7 @@ What the operator asked for from 2026-12-22 to 26. In plain words:
 9. **The number and the shading are two different things.** The shading ends at the task's Stop date, and it
    counts the time in which the work stood still. So the two can differ: in the Large Test File, the task with
    Unique ID 6997 is 51 % complete, and its bar is shaded 74 % of the way. A summary has the number and no
-   shading, because the Stop date a file gives a summary is nearly always the earliest one among its tasks. It is
+   shading (until 3.1.0, above), because the Stop date a file gives a summary is nearly always the earliest one among its tasks. It is
    not where the summary's work stands.
 10. **You can hide the % complete.** **Format ▸ Hide % complete** takes the number, the shading and their two
     legend entries off the slide, and off its PowerPoint and PDF. A finished bar keeps its check, and a bar whose
@@ -655,7 +677,8 @@ where a list goes (on Compare, in either slot). You choose its swimlane field fr
 and you may add up to 6 more fields to show beside each task. The slide draws those tasks with the
 start and finish dates the schedule stores — a diamond for a task the file marks as a milestone, a
 check beside a task at 100 % complete — and shades the part of a task's bar done through its Stop
-date, to whole days (the whole bar once the task is complete; a summary's bar never). A bar in progress, a
+date, to whole days (the whole bar once the task is complete). A summary's bar is shaded to the file's status date, or
+to the first day work under it was left undone ("What changed in 3.1.0"). A bar in progress, a
 summary's too, has the file's own % complete after its name. Both look the same in every swimlane ("What changed in
 2.10.0", items 8 to 10). A task whose work
 stopped is drawn in pieces ("What changed in 2.9.0", item 5). A task is known
@@ -882,4 +905,4 @@ Known, and left for a later version:
 
 Marco is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 3.0.0.
+carried inside the program under their own open licences — nothing is fetched. Version 3.1.0.
