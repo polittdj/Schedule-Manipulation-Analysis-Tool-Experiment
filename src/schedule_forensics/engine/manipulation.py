@@ -46,6 +46,7 @@ from schedule_forensics.engine.recommendations import (
     Finding,
     Severity,
 )
+from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
 
@@ -90,7 +91,9 @@ def detect_manipulation(
     findings.extend(
         _constraint_tightening(diff, prior_by_id, cur_by_id, cpm_current, current.source_file)
     )
-    findings.extend(_calendar_loosening(prior, current, current.source_file))
+    findings.extend(
+        _calendar_loosening(prior, current, cpm_prior, cpm_current, current.source_file)
+    )
     findings.extend(_baseline_date_changes(diff, cur_by_id, current.source_file))
     findings.extend(_actual_date_changes(diff, cur_by_id, current.source_file))
     findings.extend(_added_logic(diff, cur_by_id, current.source_file, per_day=per_day))
@@ -509,8 +512,40 @@ def _constraint_tightening(
     ]
 
 
+def _calendar_minutes(cal: Calendar, first: dt.date, last: dt.date) -> int:
+    """Working minutes ``cal`` holds in the weeks that ``first`` to ``last`` touch: its week in
+    whole weeks (:func:`_whole_weeks`), its holidays and extra worked dates only from ``first``
+    through ``last`` themselves. Counted here and not with the solver's ruler, which leaves the
+    extra worked dates (``Calendar.working_days``) out: an added Saturday shift is working time
+    gained, whoever schedules on it."""
+    holidays, worked = set(cal.holidays), set(cal.working_days)
+    monday, sunday = _whole_weeks(first, last)
+    days = 0
+    for n in range((sunday - monday).days + 1):
+        day = monday + dt.timedelta(days=n)
+        dated = first <= day <= last
+        days += (dated and day in worked) or (
+            day.weekday() in cal.work_weekdays and not (dated and day in holidays)
+        )
+    return days * cal.working_minutes_per_day
+
+
+def _whole_weeks(first: dt.date, last: dt.date) -> tuple[dt.date, dt.date]:
+    """From the Monday of the first week to the Sunday of the last. A part of a week weighs a
+    calendar by the days it happens to hold: Monday to Thursday are 40 hours of a four-day week of
+    ten and 32 of a five-day week of eight, which are the same week."""
+    return (
+        first - dt.timedelta(days=first.weekday()),
+        last + dt.timedelta(days=6 - last.weekday()),
+    )
+
+
 def _calendar_loosening(
-    prior: Schedule, current: Schedule, current_file: str | None
+    prior: Schedule,
+    current: Schedule,
+    prior_cpm: CPMResult,
+    current_cpm: CPMResult,
+    current_file: str | None,
 ) -> list[Finding]:
     """The project calendar gained working time between snapshots.
 
@@ -518,8 +553,45 @@ def _calendar_loosening(
     added worked-day exceptions) can absorb a slip so the finish holds without any activity
     reading late — calendar gaming (audit F-05). Project-level signal, cited to the project
     calendar (UID 0). Compares the project default calendar only (the schedule-wide axis).
+
+    The question is whether the calendar holds MORE working time, not whether one of its settings
+    went up (ADR-0592): a five-day week of 8 hours turned into four days of 10 is the same 40
+    hours, 5 x 10 turned into 6 x 8 is fewer, and a holiday moved by a day is still one holiday.
+    So both calendars are measured over the same whole weeks, from the data date (else the project
+    start) to the later finish of the two versions. Time before the data date is spent: a past
+    holiday cleared out at an update absorbs nothing, nor does one behind the finish. Time gained
+    for a month or more and given back later counts too, since a milestone in between is met with
+    it.
     """
     pc, cc = prior.calendar, current.calendar
+    finish = max(
+        # a Must-Finish-On date can put the finish before the project start, which has no offset
+        offset_to_datetime(s.project_start, max(c.project_finish, 0), s.calendar).date()
+        for s, c in ((prior, prior_cpm), (current, current_cpm))
+    )
+    begin = current.project_start.date()
+    if current.status_date is not None:
+        begin = max(begin, current.status_date.date())
+    if all(t.is_complete or t.is_summary or not t.is_active for t in current.tasks):
+        return []  # nothing is still to be done, so there is no slip to absorb
+    finish = max(begin, finish)  # work left behind the data date is still to come
+    start, end = _whole_weeks(begin, finish)
+    # the balance at the end of each week: more time in the end, or for a month or longer on the
+    # way there (a holiday moved behind the milestone it stood before is still one holiday)
+    balance: list[int] = []
+    for n in range(0, (end - start).days, 7):
+        monday = start + dt.timedelta(days=n)
+        week = max(monday, begin), min(monday + dt.timedelta(days=6), finish)
+        more = _calendar_minutes(cc, *week) - _calendar_minutes(pc, *week)
+        balance.append((balance[-1] if balance else 0) + more)
+    gained, until = balance[-1], len(balance)
+    if gained <= 0:
+        ahead = [n for n, held in enumerate(balance) if held > 0]
+        runs = [ahead[i : i + 4] for i in range(len(ahead) - 3) if ahead[i + 3] - ahead[i] == 3]
+        if not runs:
+            return []
+        run = max(runs, key=lambda weeks: (min(balance[n] for n in weeks), weeks[-1]))
+        gained, until = balance[run[-1]], run[-1] + 1
     signals: list[str] = []
     if cc.working_minutes_per_day > pc.working_minutes_per_day:
         signals.append(
@@ -537,6 +609,18 @@ def _calendar_loosening(
         signals.append(f"{len(added_exceptions)} extra worked-day exception(s) added")
     if not signals:
         return []
+    # what went the other way is said too: the reader is shown the trade, not half of it
+    against: list[str] = []
+    if cc.working_minutes_per_day < pc.working_minutes_per_day:
+        against.append(
+            f"work day shortened {pc.working_minutes_per_day}→{cc.working_minutes_per_day} min"
+        )
+    if len(cc.work_weekdays) < len(pc.work_weekdays):
+        against.append(f"working week cut {len(pc.work_weekdays)}→{len(cc.work_weekdays)} day(s)")
+    if added_holidays := set(cc.holidays) - set(pc.holidays):
+        against.append(f"{len(added_holidays)} holiday(s) added")
+    if against:
+        signals.append("more than offsetting: " + ", ".join(against))
     cite = Citation(
         source_file=current_file, unique_id=0, task_name=f"project calendar '{cc.name}'"
     )
@@ -548,6 +632,9 @@ def _calendar_loosening(
             title="Project calendar gained working time since the prior version",
             detail="Available working time was increased ("
             + "; ".join(signals)
+            + f"; {gained / 60:,.1f} more working hours in the weeks from {start.isoformat()} to "
+            + (start + dt.timedelta(days=7 * until - 1)).isoformat()
+            + (", taken back later" if until < len(balance) else "")
             + ") — adding working time can absorb a slip so the finish holds without any "
             "activity appearing late.",
             course_of_action="Confirm the calendar change reflects an authorized resourcing "
