@@ -435,6 +435,10 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (#751) — The useful half of a message is often its end
+
+* The remedy began at character 445 of a reason cut at 160. **Lesson:** where a message is shortened, mark the cut and give a way to the rest.
+
 ### 2026-12-28 (#748) — A file that opens is not yet a file that was read right
 
 * Every one of those files loaded without a word, with the wrong letters in the names a report quotes. **Lesson:** `errors="replace"` on an input is a decision to misquote; refuse, and say what would fix the file.

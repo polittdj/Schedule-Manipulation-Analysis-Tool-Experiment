@@ -21923,3 +21923,7 @@ commit, not a rebase. The resolution:
 - The docstring of the Java lookup names its Windows run (#750) instead of saying that there was none.
 - **Red on its first push:** six cases of `tests/reports/test_schedule_read.py` stood in for this importer with its old decoding. They were written after this pull request, and the local runs before the push had left `tests/reports` out. Re-derived by name; no product code changed for it.
 - **Neither program shows a wrong name now** in any of 168 files (3 names, 8 declarations, 7 ways to write them); POLARIS did in 48 before. **Owed to a LODESTAR release:** LODESTAR and POLARIS still differ on which UTF-16 files they take (ADR-0558, last amendment).
+
+## 2026-12-28 (#751) — the upload page names the settings the Java lookup passed over, and the whole reason behind a disclosure (ADR-0562) · v1.0.342
+
+- **#751, written on 2026-12-04, landed now.** Run again first: 22 of its 23 server tests were red on `main`; its four browser tests pass on the merged tree.
