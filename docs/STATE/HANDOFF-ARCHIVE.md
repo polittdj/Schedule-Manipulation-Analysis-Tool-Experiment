@@ -1,5 +1,251 @@
 # HANDOFF archive
 
+# (prior) Handoff — 2026-12-28 (S10) (POLARIS: a link is redundant only where the other path really holds the date · stress item S10 · ADR-0594 · v1.0.339)
+
+> **Next-session card:** the last item of the stress test (S11, on `claude/stress-s11-small-false-verdicts`), then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/stress-s10-redundant-links`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0595**. Version **1.0.339** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `4c154388` (#781) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0594 is the record)
+
+- **S10:** a lagged link that drives the finish was called redundant because another path existed. The other path has to guarantee as much, by types and lags, through links that really placed their successor. Large Test File: 426 → 375.
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-0594 lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-0594's last section.
+- **S11** is coded and tested on its branch and becomes the next pull request.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+# (prior) Handoff — 2026-12-28 (S9) (POLARIS: a longer calendar, a reduced leveling delay, a changed budget and a summary's deleted link are told · stress item S9 · ADR-0595 · v1.0.338)
+
+> **Next-session card:** the rest of the stress test (S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/stress-s9-calendars-leveling-budget`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0595**. Version **1.0.338** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `bed1f981` (#780) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0595 is the record)
+
+- **S9:** four edits that left no finding are told: an activity's own calendar with more working time, a leveling delay taken out, a budget changed, a link deleted from a summary. Three Hard_File activities were moved to a 24-hour calendar.
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-0595 lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-0595's last section.
+- **S10, S11** are coded and tested on their branches; each becomes a pull request of its own, in order. Take in `main` after each merge, then rebuild the installers.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+# (prior) Handoff — 2026-12-28 (S8) (POLARIS: a date taken off, progress taken back and days hidden in another clock are told · stress item S8 · ADR-0593 · v1.0.337)
+
+> **Next-session card:** the rest of the stress test (S9, S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/stress-s8-dates-and-progress-taken-back`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0593**. Version **1.0.337** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `3998fca8` (#779) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0593 is the record)
+
+- **S8:** a deadline or constraint removed or moved later, a percent complete that fell, and 3 working days turned into 1 elapsed day left no finding. All three are told, and the last has its row in the per-change table.
+- **On the operator's files:** four Large Test File activities went from 100 % to 0 %, one Must-Start-On was removed.
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-0593 lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-0593's last section.
+- **S9, S10, S11** are coded and tested on their branches; each becomes a pull request of its own, in order. Take in `main` after each merge, then rebuild the installers.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+# (prior) Handoff — 2026-12-28 (S7) (POLARIS: the calendar finding measures working time, not settings · stress item S7 · ADR-0592 · v1.0.336)
+
+> **Next-session card:** the rest of the stress test (S8, S9, S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/stress-s7-calendar-working-time`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0592**. Version **1.0.336** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `58abb3e6` (#778) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0592 is the record)
+
+- **S7:** four tens for five eights, a week that lost hours and a holiday moved by a day read as working time gained. Both calendars are measured over the same whole weeks, from the data date to the finish.
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-0592 lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-0592's last section.
+- **S8, S9, S10, S11** are coded and tested on their branches; each becomes a pull request of its own, in order. Take in `main` after each merge, then rebuild the installers.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+# (prior) Handoff — 2026-12-28 (S6) (POLARIS: an activity that gained children was not deleted · stress item S6 · ADR-0591 · v1.0.335)
+
+> **Next-session card:** the rest of the stress test (S7, S8, S9, S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/stress-s6-broken-down-not-deleted`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0591**. Version **1.0.335** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `8a727b03` (#777) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0591 is the record)
+
+- **S6:** an activity broken down into children was reported as deleted, HIGH. Deleted now means that the UniqueID is gone. A finding of its own sets the children's durations beside the one it had. The compare page tells rows that changed kind.
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-0591 lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-0591's last section.
+- **S7, S8, S9, S10, S11** are coded and tested on their branches; each becomes a pull request of its own, in order. Take in `main` after each merge, then rebuild the installers.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+# (prior) Handoff — 2026-12-27 (S5) (POLARIS: past due means due by the data date, not in its month · stress item S5 · ADR-0590 · v1.0.334)
+
+> **Next-session card:** the rest of the stress test (S6, S7, S8, S9, S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/stress-s5-due-by-the-data-date`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0590**. Version **1.0.334** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `bc85c38f` (#776) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0590 is the record)
+
+- **S5:** the performance page called work due later in the data date's month past due: 45 finishes on Hard_File_updated where 10 are. Past due and both terms of the BEI / HMI curves stop at the data date; the monthly bars stay whole months, and the hints say what they hold.
+- **Also here, tests only:** `main`'s floor job for `0e6e6a79` went red on LODESTAR's stop test, on a tree that had been green. The test's own helper called a process running that was reaped while it was looked at. No product code changed for it.
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-0590 lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-0590's last section.
+- **S6, S7, S8, S9, S10, S11** are coded and tested on their branches; each becomes a pull request of its own, in order. Take in `main` after each merge, then rebuild the installers.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+# (prior) Handoff — 2026-12-27 (S4) (POLARIS: margin that has been used is not margin · stress item S4 · ADR-0589 · v1.0.333)
+
+> **Next-session card:** the rest of the stress test (S5, S6, S7, S8, S9, S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/stress-s4-margin-left`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0589**. Version **1.0.333** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `0e6e6a79` (#775) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0589 is the record)
+
+- **S4:** a 20-day margin of which 18 were used counted as 20, total and effective. Both count what is left, on the panel, the dashboard, the risk bounds and the zero-margin curve.
+- **The solver** reads a zero override of a started activity as "nothing left": it ends where it would have resumed and waits for its predecessors. A stored zero is read as before.
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-0589 lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-0589's last section.
+- **S5, S6, S7, S8, S9, S10, S11** are coded and tested on their branches; each becomes a pull request of its own, in order. Take in `main` after each merge, then rebuild the installers.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+# (prior) Handoff — 2026-12-27 (S3) (POLARIS: only baselined work earns its place on the SPI(t) curve · stress item S3 · ADR-0588 · v1.0.332)
+
+> **Next-session card:** the rest of the stress test (S4, S5, S6, S7, S8, S9, S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/stress-s3-spi-t-baselined-only`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0588**. Version **1.0.332** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `6e46af4c` (#774) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0588 is the record)
+
+- **S3:** three finished activities that were never baselined turned SPI(t) from 0.25 FAIL into 1.00 PASS. Only work on the baseline curve earns a step of it now. TP4_FX01 0.81 → 0.73; the Large Test Files by one and three activities.
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-0588 lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-0588's last section.
+- **S4, S5, S6, S7, S8, S9, S10, S11** are coded and tested on their branches; each becomes a pull request of its own, in order. Take in `main` after each merge, then rebuild the installers.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
+# (prior) Handoff — 2026-12-27 (d) (POLARIS: TCPI fails once more than the budget is spent · stress item S2 · ADR-0587 · v1.0.331)
+
+> **Next-session card:** the rest of the stress test (S3, S4, S5, S6, S7, S8, S9, S10, S11), one pull request each, on the branches `claude/stress-s…`, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/stress-s2-tcpi-overspent`; the pull request is found by that branch name. CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0587**. Version **1.0.331** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `97035daa` (#773) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0587 is the record)
+
+- **S2:** the operator's 24-hour Hard_File had spent more than its budget and read TCPI −1.21 PASS. The figure stays the reference library's; the verdict is FAIL and the page says why in words. Exactly the budget spent stays N/A.
+
+## How it was checked
+
+- The defect was red on `main` first, and each case that must be told has a twin that must not.
+- An independent tester attacked the first version and the corrected one. ADR-0587 lists what fell.
+
+## NOT done — and where each is recorded
+
+- ADR-0587's last section.
+- **S3, S4, S5, S6, S7, S8, S9, S10, S11** are coded and tested on their branches; each becomes a pull request of its own, in order. Take in `main` after each merge, then rebuild the installers.
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
 # (prior) Handoff — 2026-12-27 (c) (POLARIS: undoing a duration change moves the finish it hid, also on crew-driven and started work · stress item S1 · ADR-0586 · v1.0.330)
 
 > **Next-session card:** the rest of `docs/STATE/stress-2026-12-27/README.md` (S2 to S11, one pull request each, in order), then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,

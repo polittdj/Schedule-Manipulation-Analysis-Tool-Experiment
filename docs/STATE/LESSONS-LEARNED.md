@@ -435,6 +435,48 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (S11) — Small statements need twins too
+
+* The quickest way to remove a false alarm is to stop looking. **Lesson:** each of the six has a case that must still fire, and two first attempts failed on it.
+* A gate was run in the wrong folder, on the code of ten pull requests before, and every lane of it was green. The number of collected tests gave it away: 16,728 where 17,058 stand. **Lesson:** a gate names the tree it measured and refuses any other (`gate.sh` does now), and a test count that falls is a failure, whatever the colour.
+
+### 2026-12-28 (S10) — "Superfluous" is a claim that can be tried: delete it and solve again
+
+* **Lesson:** where a finding says that something does not matter, the test is to take it away, on random data, with everything the solver honours drawn at random.
+
+### 2026-12-28 (S9) — Try a new accusation on a file where one harmless thing was changed
+
+* 880 false accusations from one holiday, and every hand-made case was right. **Lesson:** before a finding ships, change one innocent thing in the largest real file and count.
+
+### 2026-12-28 (S8) — Ask whether it is still held, not whether the field changed
+
+* A constraint traded for a deadline on the same day is the advice every guide gives, and it was accused twice. **Lesson:** a finding about a protection must look at all the protections there are.
+
+### 2026-12-28 (S7) — A window that cuts a week in two measures the cut
+
+* **Lesson:** compare periodic things over whole periods. The first version was right on the one finish day its test used; 25 finish days showed it.
+
+### 2026-12-28 (S6) — Zero found is not zero there
+
+* "Its 0 child activities take 0 wd" was printed as a fact and graded HIGH. **Lesson:** where a lookup can come back empty for want of data, say that it does not know, and never let the empty answer feed a comparison.
+* A new red test can be red for the wrong reason: twenty days in a network of twenty were critical and read HIGH, whatever the heading rule said. It showed only because the case stayed red after the fix. **Lesson:** after the fix, read which cases are still red, by name; and a probe that reports "0 found" must also print how many of its runs reached the code (844,135 of the first fuzz died in its own generator).
+
+### 2026-12-27 (S5) — When a figure is corrected, the sentence beside it becomes a claim too
+
+* The counts were right and the hint still called every bar below the axis a broken promise. **Lesson:** after changing a population, read every text on the page that names it.
+* "Ask whether it is there, then read it" is two looks, and the thing can go in between. **Lesson:** read at once and handle the refusal; and before a red cell is called a slow machine, read the helper that made the claim.
+
+### 2026-12-27 (S4) — A shortcut that ends an activity also cuts what it was waiting for
+
+* Marking the used margin as finished gave the right figure on every tidy network and a wrong one as soon as work ran out of order. **Lesson:** to take a duration away, tell the solver that nothing is left; do not rewrite the record.
+* The same question was answered in four places (panel, dashboard, bounds, curve). The tester found the one that had not followed.
+
+### 2026-12-27 (S3) — The two counts of a ratio have to come from the same people
+
+* The numerator counted everyone who was finished, the curve only those with a baseline. **Lesson:** write the population once and take both terms from it.
+* `tests/guards` belongs in every run before a push: CI needed 49 minutes to say what the folder says in two.
+* A suite was running on a tree when fixes were merged into that tree; the run was worth nothing and was thrown away. **Lesson:** a measured tree is a copy of its own (QC-1 says so, and it still happened).
+
 ### 2026-12-27 (d) — A threshold on a ratio needs a word about the sign of its divisor
 
 * "At most 1.0" was true of −1.21. **Lesson:** for every index, ask what its verdict reads once the denominator crosses zero, not only when it is zero.
