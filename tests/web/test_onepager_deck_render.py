@@ -449,7 +449,7 @@ def test_both_programs_paint_every_page_of_one_deck_alike(
         one = ls_sheets[n]
         assert one["kids"] == ["mark", "slide", "source", "mark"], (n, one["kids"])
         assert one["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], (n, one["marks"])
-        assert one["sources"] == [[True, line + "LODESTAR"]], (n, one["sources"])
+        assert one["sources"] == [[True, line + "Marco"]], (n, one["sources"])
         assert one["keys"] == keys[n] and one["slide"], n
         sheet = op_sheets[n]
         assert sheet["order"] == ["mark", "slide", "source", "mark"], (n, sheet["order"])
@@ -523,7 +523,7 @@ def test_both_programs_print_an_unclassified_deck_with_the_unclassified_marking(
         one = ls_sheets[n]
         assert one["kids"] == ["mark", "slide", "source", "mark"], (n, one["kids"])
         assert one["marks"] == [[True, want_ls], [True, want_ls]], (n, one["marks"])
-        assert one["sources"] == [[True, line + "LODESTAR"]], (n, one["sources"])
+        assert one["sources"] == [[True, line + "Marco"]], (n, one["sources"])
         sheet = op_sheets[n]
         assert sheet["order"] == ["mark", "slide", "source", "mark"], (n, sheet["order"])
         assert [s[1] for s in sheet["strips"]] == [want_pol, want_pol], (n, sheet["strips"])
@@ -621,7 +621,7 @@ def test_both_programs_print_a_one_slide_list_with_the_sessions_marking(
     assert shown == ["mark", "slide", "source", "mark"], zone["kids"]
     assert zone["marks"] == [[True, typed], [True, typed]], zone["marks"]
     assert other not in zone["all"], "the other marking is on the sheet"
-    assert zone["sources"] == [[True, line + "LODESTAR"]], zone["sources"]
+    assert zone["sources"] == [[True, line + "Marco"]], zone["sources"]
     assert zone["keys"] == keys and zone["slide"], ident
     assert pop.SENTINEL not in zone["all"] and pop.ESCAPED_SENTINEL not in zone["all"]
     assert ls_paper == {"Letter": 1, "A4": 1}, ls_paper
