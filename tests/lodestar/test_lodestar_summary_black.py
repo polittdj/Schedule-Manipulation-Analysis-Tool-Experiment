@@ -191,6 +191,23 @@ CASES: dict[str, tuple[bytes, Any]] = {
         plan(phase(1, 1, 50), task(4, 2, 100, 3, 4), LATER, bookings=UNREADABLE),
         (11, 25),
     ),
+    # the four below: the independent check of 2026-12-28 (one untrue reason, three quiet mutants)
+    "work not started that cannot be read begins at its Start": (
+        plan(phase(1, 1, 50), DONE, task(4, 2, 0, 10, 20), LATER, bookings=UNREADABLE),
+        (8, 25),
+    ),
+    "a milestone left undone with a length counts from its Start": (
+        plan(phase(1, 1, 50), DONE, UP_TO_DATE, task(5, 2, 0, 10, 12, Milestone=1)),
+        (8, 25),
+    ),
+    "one day long, two hours of nine done": (
+        plan(phase(1, 1, 20, 13, 13), task(4, 2, 20, 13, 13, Stop=_at(13, "10:00"))),
+        NOTHING,
+    ),
+    "one day long, seven hours of nine done": (
+        plan(phase(1, 1, 80, 13, 13), task(4, 2, 80, 13, 13, Stop=_at(13, "15:00"))),
+        WHOLE,
+    ),
     "nothing under it": (plan(phase(1, 1, 50), task(3, 1, 0, 16, 27)), NOTHING),
     "a summary under it with nothing under IT": (
         plan(phase(1, 1, 50), DONE, phase(6, 2, 30, 3, 27, Stop=STATUS)),

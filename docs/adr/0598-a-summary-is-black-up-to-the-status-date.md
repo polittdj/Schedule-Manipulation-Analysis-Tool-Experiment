@@ -15,7 +15,7 @@ To 3.0.0 a summary was never shaded, at any percent: MS Project's Gantt Chart vi
 2. **In progress, it is black from its start to the day through which nothing under it is left undone:** the file's status date, or the earliest day an unfinished task under it is undone from, whichever is first. That day is the Start of a task not started; of one in progress its Resume, or its Stop where the file stores no Resume. (`web/lodestar_schedule.py` `_done_through`, `_undone_from`.)
 3. **Under it** goes by the file's outline (OutlineLevel in file order), at any depth, milestones too. Never by WBS; never an inactive task; never a summary's own dates.
 4. **From there on it is a task:** the end is made whole drawn days, half up, six places, by the arithmetic a Stop gets, and never past the bar's own finish.
-5. **Never a guess (LAW 2).** No status date; an unfinished task under it whose date is missing or is no date, or whose work records could not be read; no task under it at all: no black. The page then names the bar under "Bars drawn without shading", with a reason of its own, and so it does where the end is not after the summary's Start. A *finished* task whose work records could not be read stops nothing: it leaves nothing undone.
+5. **Never a guess (LAW 2).** No status date; an unfinished task under it whose date is missing or is no date, or, in progress, whose work records could not be read; no task under it at all: no black. The page then names the bar under "Bars drawn without shading", with a reason of its own, and so it does where the end is not after the summary's Start. A *finished* task whose work records could not be read stops nothing: it leaves nothing undone. One *not started* is undone from its Start, whatever its records say.
 6. **The number beside the bar stays the file's own percent.** The two can differ (UID 6528: 58 %, black for 70 %), and the guides say why.
 7. **The legend says "Shaded: work done".** "Through the Stop date" is not true of a summary, and neither the layout nor a record knows which bar is one, so the words cannot follow the slide. The legend's height is still reckoned with the longer words: with the shorter ones a slide of many swimlanes would win a row, and its bars would move.
 8. **No new record format.** The done part is the twelfth cell a task's row already has. An older export has none for a summary and keeps its plain bar.
@@ -45,6 +45,8 @@ To 3.0.0 a summary was never shaded, at any percent: MS Project's Gantt Chart vi
 - **17 mutants of the rule, the notice and the legend's zone, all red by name**; among them the summary's own Stop used, Resume ignored, milestones ignored, the status date ignored.
 - **The older tests:** those that said a summary is never shaded were each worked out again, with a dated note that names the old value. The pins of old bytes hold with the old rule put back (`tests/conftest.py`), and 2.9.0's records with the summaries' cell taken off.
 
+- **An independent check** (a second model, blind, its own reader of the XML): GO. 531 summaries in progress of 12 files and 60 rigged ones, on the page and in the PowerPoint: 0 wrong. 15 sessions of 3.0.0 against 3.1.0: nothing else moved. 120 restores over three versions: the same black. It found one untrue reason (a task not started whose records cannot be read: decision 5, mended), one sentence of the manual that promised too much, and three mutants the tests let live; four cases by hand catch them now.
+
 ## 5. UNVERIFIED
 
 - MS Project's own screen: its "Summary Progress" bar style was not compared (ADR-0583 §8 says so of the number too).
@@ -56,4 +58,4 @@ To 3.0.0 a summary was never shaded, at any percent: MS Project's Gantt Chart vi
 
 - A slide of a schedule with a summary in progress or finished looks different from 3.0.0's. The PowerPoint, the PDF, the page, print and Compare's CURRENT bars all draw it, by the one done part.
 - `tests/reports/percent_oracle.py` `black()` reads the rule from the file's XML; `tests/lodestar/test_lodestar_summary_black.py` holds the branches by hand, the real files, what is painted, the restore and the page's words. Tests that said "a summary is never shaded" say, with a dated note, what holds now.
-- Pictures of the guides: `marco/manual/timeline.png`, `compare.png` and `extras.png` show the legend's old words, `launch.png` and `page.png` the number 3.0.0. No picture has a summary. They are to be taken again before the kit is built.
+- The guides' pictures were taken again, and `marco/manual/summary.png` is new: one summary up to date, one with a task left undone. The made-up library they show, lost since 2.10.0, is kept now with its script (`docs/STATE/lodestar-2.4-build/wip/notes/session29-marco/manual-pictures/`).

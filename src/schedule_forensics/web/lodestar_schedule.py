@@ -322,12 +322,13 @@ def _undone_from(task: SchedTask) -> dt.datetime | str:
     """Where the undone work of an unfinished task begins: its Start when it is not started; in
     progress, its Resume (where MS Project has put the work that remains, so work moved past the
     status date is not undone before it), or its Stop where the file stores no Resume. Never a
-    guess: :data:`NOT_SAID_UNDER` where that date is missing or no date, where the task's work
-    records could not be read, and for a summary with no task under it."""
+    guess: :data:`NOT_SAID_UNDER` where that date is missing or no date, where the work records of
+    a task in progress could not be read, and for a summary with no task under it."""
     at = task.start
     if task.percent > 0:
-        at = _parse_datetime(value(task, "std:Resume") or value(task, "std:Stop") or None)
-    return NOT_SAID_UNDER if at is None or task.summary or task.segments_withheld else at
+        said = value(task, "std:Resume") or value(task, "std:Stop")
+        at = None if task.segments_withheld else _parse_datetime(said or None)
+    return NOT_SAID_UNDER if at is None or task.summary else at
 
 
 def _pieces(task: SchedTask) -> tuple[tuple[dt.date, dt.date], ...]:

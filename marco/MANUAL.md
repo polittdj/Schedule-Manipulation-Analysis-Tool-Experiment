@@ -72,7 +72,7 @@ A schedule needs two choices before anything is drawn. They are in the panel at 
 
 Marco shows each field by the name it has in your schedule. If the one you need is not in the list, the file does not use it: fill it in MS Project, save, and load the file again.
 
-The slide then shows every flagged task with the start and finish the schedule stores. Marco calculates no dates. A flagged task without a swimlane is left out, and the page says so. A flagged summary task stands directly above its own tasks in the swimlane.
+The slide then shows every flagged task with the start and finish the schedule stores. Marco calculates no dates. A flagged task without a swimlane is left out, and the page says so. A flagged summary task stands directly above the first of its own tasks in the swimlane.
 
 **Change the choice later** in **Data ▸ Excel columns…**. The same box has **Add an Excel column**: up to six more fields, such as the duration. They go to the Excel export and the DATA table, not to the slide.
 
@@ -88,7 +88,7 @@ The slide then shows every flagged task with the start and finish the schedule s
 - **A diamond** is a milestone, with its name and date.
 - **A check** marks what is complete.
 - **The red dashed line** is the data date.
-- **Inside a swimlane** the items run from top to bottom by finish date, the earliest first. On a long list two items may share a row. Then read the left run from top to bottom first, and the right run after it.
+- **Inside a swimlane** the items run from top to bottom by finish date, the earliest first. A summary task is the exception: it stands above the first of its own tasks. On a long list two items may share a row. Then read the left run from top to bottom first, and the right run after it.
 - **The legend** at the foot explains only what this slide shows.
 
 The slide fills the page: a short list gets large type, a long one smaller type. When a list is too long for one readable slide, Marco makes several slides. Step through them with ‹ and › under the slide, or with the left and right arrow keys. The PowerPoint, the PDF and Print carry them all. A swimlane that runs on is named again with "(continued)".
@@ -168,7 +168,9 @@ For a schedule, a bar in progress shows two different things:
 
 The two can differ. The dark part ends at a date, and it counts time in which the work stood still. The percent of a summary weighs the tasks under it by how long each one is. So a summary that is 58 % complete can be dark for 70 % of its length: everything planned so far is done, and the days that are left are busier than the days that are over.
 
-If a summary in progress has no dark part, the note *Bars drawn without shading* under the slide says why. For example, the file has no status date, or it does not say how far a task under the summary is done.
+![Two summaries in one swimlane: Reading room is dark up to the red line; Story garden stops earlier, where Plant the trees, left undone, begins](manual/summary.png)
+
+If a summary in progress has no dark part, the note *Bars drawn without shading* under the slide says why. For example, the file has no status date, or it does not say how far a task under the summary is done. One case goes unsaid: a done part of less than half a day is too short to draw.
 
 A task at 0 % shows no number. A finished task is dark as a whole and has a check. An Excel list has no % complete. On Compare the number is the CURRENT schedule's.
 
