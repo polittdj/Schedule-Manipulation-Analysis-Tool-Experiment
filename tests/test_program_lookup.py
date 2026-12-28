@@ -156,8 +156,8 @@ def test_the_mac_memory_read_out_runs_no_planted_program(bad_path: SimpleNamespa
 def test_the_lodestar_shortcut_runs_no_planted_gio(bad_path: SimpleNamespace) -> None:
     desk = bad_path.tmp / "desk"
     desk.mkdir()
-    sc.write_linux(desk, bad_path.tmp / "L.pyz", sys.executable, [], bad_path.tmp / "L.png")
-    assert (desk / "LODESTAR.desktop").is_file()
+    entry = sc.write_linux(desk, bad_path.tmp / "L.pyz", sys.executable, [], bad_path.tmp / "L.png")
+    assert entry == desk / f"{sc.NAME}.desktop" and entry.is_file()  # whatever it is called
     assert _ran(bad_path.marker) == []
 
 

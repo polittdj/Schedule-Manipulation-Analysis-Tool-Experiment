@@ -178,6 +178,8 @@ started from were found as `./nvidia-smi` and `./ollama`. What changed since:
   `PATH` as it is, so a `gio` that is itself a `#!/usr/bin/env sh` wrapper still runs an `sh` from the working folder
   when `PATH` begins with `.`. `lodestar/__main__.py` already hands a clean `PATH` to `xdg-open`.
 - The sections above and below describe 2026-12-04 where they speak of LODESTAR's archive or its 55 members.
+- **LODESTAR is becoming Marco** (pull request #784, ADR-0597). The test that plants a `gio` asks the program what its
+  shortcut is called instead of naming `LODESTAR.desktop`, so it holds before and after the new name.
 
 ## Deliberately NOT done
 
