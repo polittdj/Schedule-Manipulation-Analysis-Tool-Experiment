@@ -17,7 +17,7 @@ STATUS (current) — Highest ADR on disk **ADR-0596**. Version **1.0.341** (pypr
 
 ## NOT done — and where each is recorded
 
-- ADR-0558's last section.
+- ADR-0558's last section: which UTF-16 files LODESTAR takes is owed to a LODESTAR release.
 - **#751, #753:** merged with `main` and tested on their branches; each lands in its turn.
 - **The stress list S1 to S11 is closed** (`docs/STATE/stress-2026-12-27/README.md`). Found on the way and open: the solver finds the children of a summary by WBS only (ADR-0591, last section).
 - **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).

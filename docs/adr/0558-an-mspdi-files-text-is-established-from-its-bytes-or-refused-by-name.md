@@ -280,3 +280,15 @@ Held back while LODESTAR was built, then landed as **v1.0.341** on the `main` th
 that the claim was run again on `main` @ `6e46af4c`: 367 of this pull request's 406 encoding tests were red there, so the
 garbled names were still shown. The code merged without a conflict. In the same change, the docstring of
 `importers/mpp_mpxj.py::_java_on_path` names the Windows run of ADR-0556 (#750) instead of saying that there was none.
+
+**What the landing missed first, and what it settled: LODESTAR.** The first push was red on CI: `tests/reports/test_schedule_read.py`
+(6 cases), written with LODESTAR 2.5 after this ADR, stood in for this importer with the decoding it had before. The local
+runs had left `tests/reports` out. Re-derived there, each pin by name: a declared encoding and a stray byte are refused by
+both programs now (LODESTAR did so first, rulings R-89 / R-177); UTF-16 with a mark is read here and refused by LODESTAR.
+
+The invariant is held whole by `test_no_encoding_makes_either_program_show_a_name_that_is_not_the_files`: 3 names x 8
+declarations x 7 ways to write them, 168 files. Before this ADR POLARIS showed a wrong name in 48 of them; now neither
+program does in any. **Owed to a LODESTAR release** (G14, "LODESTAR reads exactly the files POLARIS reads"; its archive does
+not change here): LODESTAR still reads UTF-16 without a mark that does not declare UTF-16 where the text is ASCII throughout
+(6 of the 168, each read right), and refuses UTF-16 with a mark, which this importer reads. The comments in
+`reports/schedule_read.py` that say that the product replaces a byte are of the time before.

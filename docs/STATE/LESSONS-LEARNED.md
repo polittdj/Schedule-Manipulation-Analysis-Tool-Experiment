@@ -438,6 +438,7 @@ those fixed defects in earlier "closed" fixes:
 ### 2026-12-28 (#748) — A file that opens is not yet a file that was read right
 
 * Every one of those files loaded without a word, with the wrong letters in the names a report quotes. **Lesson:** `errors="replace"` on an input is a decision to misquote; refuse, and say what would fix the file.
+* A pull request that waited three weeks met a test written in the meantime. The tests it touches had been run, the tests that touch IT had not. **Lesson:** before landing old work, run every folder that imports what it changes, and the whole suite once.
 
 ### 2026-12-28 (#750) — A sentence written ahead of the event stays behind when the event does not come
 

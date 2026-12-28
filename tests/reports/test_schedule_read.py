@@ -21,6 +21,7 @@ where there is no Java, as ``test_schedule_splits.py``'s do).
 from __future__ import annotations
 
 import ast
+import contextlib
 import dataclasses
 import datetime as dt
 import gzip
@@ -42,7 +43,7 @@ from reports import test_schedule_splits as splits
 from schedule_forensics.importers import _common as product_common
 from schedule_forensics.importers import mspdi as product_mspdi
 from schedule_forensics.importers._common import ImporterError
-from schedule_forensics.importers.mspdi import parse_mspdi_text
+from schedule_forensics.importers.mspdi import decode_mspdi_bytes, parse_mspdi_text
 from schedule_forensics.model.schedule import Schedule as ProductSchedule
 from schedule_forensics.model.units import minutes_to_days
 from schedule_forensics.reports import onepager
@@ -1291,10 +1292,10 @@ _LONG_SPAN = "P" + "9" * 29 + "D"  # more minutes than the product can round to 
 
 
 def _product_reads_bytes(data: bytes) -> ProductSchedule:
-    """The product on BYTES, as its upload and its file importer give them to the parser
-    (``web/app.py:8046``, ``importers/mspdi.py:138``): UTF-8, a leading mark dropped, a byte that
-    is not UTF-8 replaced."""
-    return parse_mspdi_text(data.decode("utf-8-sig", errors="replace"))
+    """The product on BYTES, as its upload and its file importer give them to the parser: through
+    its one decoder, ``importers/mspdi.py::decode_mspdi_bytes``. (Until ADR-0558, landed
+    2026-12-28, that was UTF-8 with every other byte REPLACED, and this helper did the same.)"""
+    return parse_mspdi_text(decode_mspdi_bytes(data))
 
 
 def _resource(uid: object, *children: str, name: str | None = "Crew") -> str:
@@ -1356,17 +1357,8 @@ _CREW = _resource(1)
 #: name -> (the document, a phrase the reader's sentence must carry, what the PRODUCT raises —
 #: ``ImporterError`` where it refuses, a bare arithmetic error where it breaks)
 _G14_REFUSED: dict[str, tuple[str | bytes, str, type[Exception]]] = {
-    # the bytes: the product reads the file as UTF-8, whatever it declares
-    "UTF-16 little-endian with a byte-order mark": (
-        _wide("utf-16-le", b"\xff\xfe"),
-        "begins with a UTF-16 or UTF-32 byte-order mark",
-        ImporterError,
-    ),
-    "UTF-16 big-endian with a byte-order mark": (
-        _wide("utf-16-be", b"\xfe\xff"),
-        "begins with a UTF-16 or UTF-32 byte-order mark",
-        ImporterError,
-    ),
+    # the bytes: UTF-32 is refused by both. (UTF-16 with a mark LEFT this table by name with
+    # ADR-0558: the product reads it now. It stands in ``_G14_STRICTER``, below.)
     "UTF-32 little-endian with a byte-order mark": (
         _wide("utf-32-le", b"\xff\xfe\x00\x00"),
         "begins with a UTF-16 or UTF-32 byte-order mark",
@@ -1718,15 +1710,33 @@ _OTHER_ENCODING = (
     "The file declares a text encoding other than UTF-8; an MS Project XML file is read as "
     "UTF-8 only. Save it as XML again from MS Project, which writes UTF-8."
 )
-_G14_OVERRULED: dict[str, tuple[bytes, str]] = {
-    "a declared encoding, which the product does not read": (
+#: What the product passed over until ADR-0558 and refuses now: R-89 / R-177 had this reader
+#: refuse each first, against G14; since 2026-12-28 the two agree.
+_G14_AGREED_SINCE_0558: dict[str, tuple[bytes, str]] = {
+    "a declared encoding, which is not one": (
         _doc(_task(1, _S, _F)).replace('encoding="UTF-8"', 'encoding="no-such-code"').encode(),
         _OTHER_ENCODING,
     ),
-    "a byte that is not UTF-8, which the product replaces": (
+    "a byte that is not UTF-8": (
         _doc(_task(1, _S, _F, name="Caf\xe9")).encode("latin-1"),
         _NOT_UTF8,
     ),
+}
+_WIDE_MARK = (
+    "The file begins with a UTF-16 or UTF-32 byte-order mark; an MS Project XML file is read as "
+    "UTF-8, so save it as UTF-8."
+)
+#: What the product reads since ADR-0558 and this reader refuses: the safe direction.
+_G14_STRICTER: dict[str, tuple[bytes, str]] = {
+    f"UTF-16 {order}-endian with a byte-order mark": (
+        mark
+        + _doc(_task(1, _S, _F, name="Caf\xe9")).replace(' encoding="UTF-8"', "").encode(codec),
+        _WIDE_MARK,
+    )
+    for order, codec, mark in (
+        ("little", "utf-16-le", b"\xff\xfe"),
+        ("big", "utf-16-be", b"\xfe\xff"),
+    )
 }
 
 
@@ -1741,8 +1751,8 @@ def test_a_bad_value_where_the_product_passes_over_it_refuses_nothing(name: str)
     every blank row's Unique ID; the rate of every row, not the one in force; ...). (This
     paragraph once also named the declared encoding and the stray byte, seen red against the reader
     as stage A left it; those two cases LEFT this population by R-89 / R-177 — the product still
-    reads them, this reader now refuses them by name — and stand in :data:`_G14_OVERRULED`, whose
-    twin below is where they are witnessed.)"""
+    reads them, this reader now refuses them by name — and stand in :data:`_G14_AGREED_SINCE_0558`,
+    where they are witnessed below: the product refuses them too since ADR-0558.)"""
     document = _G14_READ_BY_BOTH[name]
     data = document if isinstance(document, bytes) else document.encode("utf-8")
     product = _product_reads_bytes(data)
@@ -1751,21 +1761,93 @@ def test_a_bad_value_where_the_product_passes_over_it_refuses_nothing(name: str)
     assert not differs and compared >= 9 + 13 * len(product.tasks), differs
 
 
-@pytest.mark.parametrize("name", list(_G14_OVERRULED))
-def test_a_bad_value_where_the_product_passes_over_it_is_refused_by_name_where_r_89_overrules_g14(
-    name: str,
-) -> None:
-    """The two cases that left :data:`_G14_READ_BY_BOTH` BY NAME (E-08-F2, lead rulings R-89 and
-    R-177): the product still reads each — the contrast, asserted — and this reader refuses it by
-    the exact sentence, which quotes nothing of the file.
+@pytest.mark.parametrize("name", list(_G14_AGREED_SINCE_0558))
+def test_an_encoding_nobody_can_vouch_for_is_refused_by_both(name: str) -> None:
+    """A PIN MOVED BY NAME: until ADR-0558 (landed 2026-12-28) this was
+    ``test_a_bad_value_where_the_product_passes_over_it_is_refused_by_name_where_r_89_overrules_g14``,
+    with the product READING each as its contrast. The product refuses both now, so the case is an
+    agreement; this reader's exact sentence, which quotes nothing of the file, is held as before.
 
-    Seen red: on the reader as it stood (f197e16) both were READ (the old twin above passed)."""
-    data, sentence = _G14_OVERRULED[name]
-    product = _product_reads_bytes(data)
-    assert [task.unique_id for task in product.tasks] == [1]
+    Seen red: on the reader as it stood (f197e16) both were READ; on the product before ADR-0558
+    both were read (the second with a replacement character in the name)."""
+    data, sentence = _G14_AGREED_SINCE_0558[name]
+    with pytest.raises(ImporterError, match="Save it as XML again from Microsoft Project"):
+        _product_reads_bytes(data)
     with pytest.raises(ScheduleError) as refusal:
         sr.read_mspdi(data, "synthetic.xml")
     assert str(refusal.value) == sentence
+
+
+@pytest.mark.parametrize("name", list(_G14_STRICTER))
+def test_utf16_with_a_mark_is_read_by_the_product_and_refused_here_by_name(name: str) -> None:
+    """Since ADR-0558 the product reads UTF-16 that carries its mark, letter for letter; this
+    reader still refuses it by name. It refuses more, never less: the safe direction, and a
+    LODESTAR release's to close (ADR-0558, "At the landing").
+
+    Seen red: on the product before ADR-0558, which refused these as malformed."""
+    data, sentence = _G14_STRICTER[name]
+    assert [task.name for task in _product_reads_bytes(data).tasks] == ["Caf\xe9"]
+    with pytest.raises(ScheduleError) as refusal:
+        sr.read_mspdi(data, "synthetic.xml")
+    assert str(refusal.value) == sentence
+
+
+_DECLARES = {
+    "no declaration": "",
+    "a declaration naming no encoding": '<?xml version="1.0"?>',
+    **{
+        name: f'<?xml version="1.0" encoding="{name}"?>'
+        for name in ("UTF-8", "UTF-16", "UTF-16LE", "windows-1252", "ISO-8859-1", "US-ASCII")
+    },
+}
+_WRITTEN_IN: dict[str, tuple[bytes, str]] = {
+    "UTF-8": (b"", "utf-8"),
+    "UTF-8 with a mark": (b"\xef\xbb\xbf", "utf-8"),
+    "UTF-16LE": (b"", "utf-16-le"),
+    "UTF-16BE": (b"", "utf-16-be"),
+    "UTF-16LE with a mark": (b"\xff\xfe", "utf-16-le"),
+    "UTF-16BE with a mark": (b"\xfe\xff", "utf-16-be"),
+    "windows-1252": (b"", "cp1252"),
+}
+
+
+def test_no_encoding_makes_either_program_show_a_name_that_is_not_the_files() -> None:
+    """The invariant behind both rules: whatever a file is written in and whatever it declares, a
+    name is read right or the file is refused, in POLARIS and in LODESTAR. And what is left of
+    G14 is pinned whole: the ONLY files LODESTAR reads that the product refuses are UTF-16
+    without a mark that does not declare UTF-16 (ADR-0558) and is ASCII throughout, which it
+    reads right. When a LODESTAR release refuses them, this set becomes empty.
+
+    Seen red: on the product before ADR-0558, 48 of the 168 show a wrong name."""
+    wrong: list[tuple[str, ...]] = []
+    only_here: set[tuple[str, str, str]] = set()
+    tried = 0
+    for name in ("Plain", "Caf\xe9", "\u0141\xf3d\u017a \u8ba1\u5212"):
+        body = _doc(_task(1, _S, _F, name=name)).split("?>", 1)[1]
+        for declares, declaration in _DECLARES.items():
+            for written, (mark, codec) in _WRITTEN_IN.items():
+                data = mark + (declaration + body).encode(codec, "replace")
+                there: str | None = None
+                here: str | None = None
+                with contextlib.suppress(ImporterError):
+                    there = _product_reads_bytes(data).tasks[0].name
+                with contextlib.suppress(ScheduleError):
+                    here = sr.read_mspdi(data, "synthetic.xml").tasks[0].name
+                shown = name.encode(codec, "replace").decode(codec)  # what the file really holds
+                wrong += [
+                    (program, name, declares, written)
+                    for program, read in (("POLARIS", there), ("LODESTAR", here))
+                    if read not in (None, shown)
+                ]
+                if there is None and here is not None:
+                    only_here.add((name, declares, written))
+                tried += 1
+    assert tried == 168 and wrong == []
+    assert only_here == {
+        ("Plain", declares, written)
+        for declares in ("no declaration", "a declaration naming no encoding", "UTF-8")
+        for written in ("UTF-16LE", "UTF-16BE")
+    }
 
 
 def test_a_text_the_products_parser_reads_as_a_date_always_begins_as_one() -> None:
@@ -1984,26 +2066,32 @@ _ENCODINGS = {
 _DECLARATION = "document type or entity declaration"
 
 
+def _declaring_utf16(document: str) -> str:
+    return document.replace('version="1.0"', 'version="1.0" encoding="UTF-16"')
+
+
 @pytest.mark.parametrize("encoding", list(_ENCODINGS))
 def test_a_declaration_is_refused_in_every_encoding_and_a_plain_document_is_read(
     encoding: str,
 ) -> None:
-    """A document type / entity declaration is refused whatever the bytes' encoding, and the same
-    document without one is read exactly where the PRODUCT reads it: in UTF-8 with or without a
-    mark, and in UTF-16 WITHOUT a byte-order mark (expat sees the NUL bytes of ``<?xml`` and reads
-    UTF-16 even under the product's UTF-8 decoding). A PIN MOVED BY NAME (G14) for UTF-16 WITH a
-    mark: stage A's reader read it; the product's decoding turns the mark into two replacement
-    characters before the first tag and refuses the file — so both documents are refused here, by
-    the sentence that says why.
+    """A document type / entity declaration is refused whatever the bytes' encoding, by the product
+    and by this reader; the same document without one is read by each where its encoding is one it
+    takes. PINS MOVED BY NAME with ADR-0558 (landed 2026-12-28), for UTF-16 only: with a mark the
+    product READS the plain document (it refused it as malformed), without one it reads it only
+    when it declares UTF-16. This reader is as it was: it refuses the mark by name, and reads the
+    unmarked form (both named whole in ``test_no_encoding_makes_either_program_...``).
 
     Seen red: the parser hook removed (the UTF-16 declarations without a mark are then read, the
     entity expanded — the keyword test cannot see them); against the reader as stage A left it,
     the two plain documents with a mark (read)."""
     encode = _ENCODINGS[encoding]
-    if "with a mark" in encoding:
+    wide = "UTF-16" in encoding
+    theirs = _declaring_utf16 if wide else str
+    with pytest.raises(ImporterError, match="DTD or entity declaration"):
+        _product_reads_bytes(encode(theirs(_DTD_DOCUMENT)))
+    assert _product_reads_bytes(encode(theirs(_PLAIN_DOCUMENT))).project_title == "Plain"
+    if wide and "with a mark" in encoding:
         for document in (_DTD_DOCUMENT, _PLAIN_DOCUMENT):
-            with pytest.raises(ImporterError, match="malformed"):
-                _product_reads_bytes(encode(document))
             with pytest.raises(ScheduleError, match="UTF-16 or UTF-32 byte-order mark"):
                 sr.read_mspdi(encode(document))
         return
@@ -2011,23 +2099,22 @@ def test_a_declaration_is_refused_in_every_encoding_and_a_plain_document_is_read
         sr.read_mspdi(encode(_DTD_DOCUMENT))
     plain = sr.read_mspdi(encode(_PLAIN_DOCUMENT))
     assert (plain.title, [t.uid for t in plain.tasks]) == ("Plain", [1])
-    assert _product_reads_bytes(encode(_PLAIN_DOCUMENT)).project_title == "Plain"
 
 
 @pytest.mark.parametrize(
     "encoding", ["UTF-16 little-endian, no mark", "UTF-16 big-endian, no mark"]
 )
 def test_a_utf16_declaration_the_keyword_test_cannot_see_is_refused_by_both(encoding: str) -> None:
-    """G14 on the one case the keyword test cannot see: a UTF-16 document with no byte-order mark
-    hides the declaration from the decoded text (the precondition, asserted, so a keyword refusal
-    can never make this green), and the product and this reader each refuse it by expat's own
-    document-type callback (``importers/mspdi.py:307-317``).
+    """The one case this reader's keyword test cannot see: a UTF-16 document with no byte-order
+    mark hides the declaration from the text read as UTF-8 (the precondition, asserted, so a
+    keyword refusal can never make this green), and expat's own document-type callback refuses it.
 
-    A PIN MOVED BY NAME. Until ADR-0550 (pull request #741, ``main`` @ ``b5c6aae5``) this was the
-    RED CONTROL ``test_red_control_the_products_substring_test_lets_utf16_through``, which pinned
-    the product READING this document, its title the expanded entity — the reader refusing more,
-    the safe direction. The product now refuses it too, so the control is retired and the case
-    becomes an agreement: the hook is no longer this reader refusing more, it is G14 itself.
+    PINS MOVED BY NAME. Until ADR-0550 this was the RED CONTROL
+    ``test_red_control_the_products_substring_test_lets_utf16_through`` (the product READ this
+    document, its title the expanded entity). From ADR-0550 to ADR-0558 the product refused it by
+    the same callback. Since ADR-0558 it refuses it one step sooner, for its encoding: UTF-16
+    without a mark has to declare itself, and the one that does is decoded as UTF-16, where the
+    keyword test sees the declaration.
 
     Seen red: against the product as it was at ``92d64277`` (it reads the document; the title is
     the entity's text), and against this reader with its document-type hook removed (it reads
@@ -2035,8 +2122,10 @@ def test_a_utf16_declaration_the_keyword_test_cannot_see_is_refused_by_both(enco
     data = _ENCODINGS[encoding](_DTD_DOCUMENT)
     text = data.decode("utf-8-sig", errors="replace")
     assert "<!DOCTYPE" not in text and "<!ENTITY" not in text
-    with pytest.raises(ImporterError, match="DTD or entity declaration"):
+    with pytest.raises(ImporterError, match="without a byte-order mark must declare UTF-16"):
         _product_reads_bytes(data)
+    with pytest.raises(ImporterError, match="DTD or entity declaration"):
+        _product_reads_bytes(_ENCODINGS[encoding](_declaring_utf16(_DTD_DOCUMENT)))
     with pytest.raises(ScheduleError, match=_DECLARATION):
         sr.read_mspdi(data)
 
@@ -2524,15 +2613,16 @@ def test_a_declared_encoding_is_not_read_and_a_byte_that_is_not_utf_8_is_refused
     (``importers/mspdi.py:138``) — what POLARIS² shows: ``Caf\\ufffd fa\\ufffdade``, the
     replacement character where each cp1252 byte stood. MOVED AGAIN BY NAME (E-08-F2, lead rulings
     R-89 / R-177; was ``..._is_replaced``): this reader no longer shows that garbling — it refuses
-    the file by name; the product's reading stays here as the stated contrast. The old line, kept:
+    the file by name. AND AGAIN BY NAME (ADR-0558, landed 2026-12-28): the product's garbled
+    reading stood here as the stated contrast; the product refuses the file too now. The old line:
     ``assert product.tasks[0].name == sr.read_mspdi(data).tasks[0].name == "Caf� fa�ade"``.
 
     Seen red: against the reader as stage A left it (``Café façade``); against f197e16's reader
     (``Caf� fa�ade``, read)."""
     document = _doc(_task(1, name="Café façade")).replace("UTF-8", "windows-1252")
     data = document.encode("cp1252")
-    product = _product_reads_bytes(data)
-    assert product.tasks[0].name == "Caf� fa�ade"
+    with pytest.raises(ImporterError, match="declaring the encoding 'windows-1252' is refused"):
+        _product_reads_bytes(data)
     with pytest.raises(ScheduleError) as refusal:
         sr.read_mspdi(data)
     assert str(refusal.value) == _NOT_UTF8
