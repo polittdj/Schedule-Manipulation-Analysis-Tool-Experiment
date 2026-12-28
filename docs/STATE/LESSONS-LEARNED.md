@@ -435,6 +435,11 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-27 (S5) — When a figure is corrected, the sentence beside it becomes a claim too
+
+* The counts were right and the hint still called every bar below the axis a broken promise. **Lesson:** after changing a population, read every text on the page that names it.
+* "Ask whether it is there, then read it" is two looks, and the thing can go in between. **Lesson:** read at once and handle the refusal; and before a red cell is called a slow machine, read the helper that made the claim.
+
 ### 2026-12-27 (S4) — A shortcut that ends an activity also cuts what it was waiting for
 
 * Marking the used margin as finished gave the right figure on every tidy network and a wrong one as soon as work ran out of order. **Lesson:** to take a duration away, tell the solver that nothing is left; do not rewrite the record.

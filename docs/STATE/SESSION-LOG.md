@@ -21863,3 +21863,9 @@ commit, not a rebase. The resolution:
 
 - **S4 re-proved:** eleven of the first 22 cases red.
 - **The first fix fell to the tester:** it let what follows a used margin pass a predecessor that was still running, and "protected" 8.5 days with 6 left. The rule now lives in the solver's override.
+
+## 2026-12-27 (S5) — POLARIS: past due means due by the data date, not in its month (stress item S5, ADR-0590) · v1.0.334
+
+- **S5 re-proved** red. The tester recounted 6,304 cells, none wrong, and showed that the hints had become untrue; they are rewritten.
+- **`main`'s run for S3 (52177249108) was red once,** on `test_stop_ends_a_java_wrapper_and_the_jvm_it_runs_at_once`: "the wrapper's JVM outlived stop()". 27 runs under load did not show it here; forcing the reaping between the signal and the look into /proc did (`_running` answered "running" about a dead process). The helper reads the file at once now, and has a test of its own that is red on the old helper. That this is what happened on the runner fits the message and cannot be proved from its log.
+- **S4's macOS check never got a machine** (cancelled with no steps); re-run once, under the operator's standing OK.
