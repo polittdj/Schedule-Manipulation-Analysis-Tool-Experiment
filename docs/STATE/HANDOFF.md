@@ -1,12 +1,12 @@
 # Handoff — 2026-12-28 (Marco) (LODESTAR is Marco 3.0.0: the new name, the robot who taps his clipboard and then points at you, the new file names · ADR-0597 · v1.0.344)
 
-> **Next-session card:** when this is merged, the last of the pull requests of 2026-12-04 (#753), if it is not in yet, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
-> **START IN PLAN MODE** for the modules and the swap. Moving tasks by hand stays queued, as **Marco 3.1.0** (the kickoff that calls it LODESTAR 2.11.0: `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change Marco.
+> **Next-session card:** the pull requests of 2026-12-04 are all in. Marco 3.1.0 (a summary's bar is black up to the status date; branch `claude/lucid-ritchie-sht2g0`) lands next, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. Moving tasks by hand stays queued, as **Marco 3.2.0** (the kickoff that calls it LODESTAR 2.11.0: `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change Marco.
 > The operator, 2026-12-28: this is "the last request for Lodstar for a bit".
 
 > Written on `claude/peaceful-galileo-i5n434`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0597**. Version **1.0.344** (1.0.342 is #751's, on `main`). The standalone program is **Marco 3.0.0** (it was LODESTAR 2.10.1). `main` was `18642279` (#751) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0597**. Version **1.0.344** (1.0.342 is #751's, on `main`). The standalone program is **Marco 3.0.0** (it was LODESTAR 2.10.1). `main` was `4c60e496` (#753) when this was written. QC-1 / QC-2 / QC-3 bind every session.
 
 ## What this did (ADR-0597 is the record)
 
@@ -24,9 +24,9 @@ STATUS (current) — Highest ADR on disk **ADR-0597**. Version **1.0.344** (1.0.
 ## NOT done — and where each is recorded
 
 - **For the operator, before the kit goes to others:** may the picture ship in a NASA tool, and is the name free to use? Nobody here can know (ADR-0597 §4).
-- Not double-clicked on a real Windows or macOS (ADR-0597 §4).
+- The operator tested the kit on Windows (2026-12-28): all four lines PASS. Not started on a real macOS (ADR-0597 §4).
 - Small things the last reviewer measured and nobody changed: ADR-0597 §5 (the rotating headline, STAR FIX as a stage's name, the button's place in a narrow window, the tick box in forced colours).
-- **#753** was written before the rename. It changes no file that `Marco.pyz` carries; where it lands after this it merges `main`, takes a version above 1.0.344 and rebuilds the nine installers.
+- **Two small things of Marco's** that #748 and #753 wrote down: which UTF-16 MSPDI files it takes (ADR-0558, last section), and that `shortcut.py` hands `gio` and PowerShell the PATH as it is (ADR-0561, "At the landing").
 - **The .exe** (Part F, `docs/STATE/lodestar-2.4-build/wip/notes/session22/NEXT-LEAD-PROMPT.md`) and the backlog of ADR-0583 §9 and ADR-0584.
 - Everything in the archive's top sections still stands, except what this did.
 

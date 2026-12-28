@@ -17,7 +17,7 @@ The program has no log-in. What a person meets first is the launch page, so that
 2. **The marks inside an export do not change.** The record's key `lodestar`, the namespace `urn:lodestar:session`, the attachment `lodestar-session.json`, the alt text "LODESTAR slide:" / "LODESTAR item:" and the Excel sheet **LODESTAR**. Restore finds a slide by them. Polaris² writes the same marks. Renaming them would close every file already exported to the new program, or every new file to the old one, for a word that few will see. The one a person can see is the Excel sheet's tab; the guides say why it is there.
 3. **The code keeps `lodestar`** in its package, module, class and style names, its tools and its tests, and a comment that dates a change names the version it was made in. Renaming them changes nothing for a person and would touch some 300 files that other open pull requests also touch.
 4. **A computer set up for LODESTAR keeps working.** `MARCO_JAVA` / `MARCO_MPXJ` are read first, `LODESTAR_JAVA` / `LODESTAR_MPXJ` next, Polaris²'s last. The old Desktop shortcut starts the old program, is the person's own file, and is named in the console, never removed.
-5. **3.0.0, not 2.11.0.** File names, folder and shortcut change, and 2.11.0 is promised to moving tasks by hand (it becomes 3.1.0).
+5. **3.0.0, not 2.11.0.** File names, folder and shortcut change, and 2.11.0 is promised to moving tasks by hand (it takes a later number).
 6. **Marco is redrawn as shapes with joints** (`web/lodestar_marco.py`), not traced: a picture of pixels cannot bend an elbow. He hops in, taps the clipboard while the route on it draws itself, points out of the page, and ends in the operator's picture's pose: 9 s, once; a click plays it again. The arm that points is three drawings, because a hand seen end-on is another picture. The drawing is B's, shape for shape (one invisible shape left out); his paints are fixed and stand in it, most of them stops of gradients. The motion is CSS alone (`static/lodestar_launch.css`), and the rules outside it are the last pose.
 7. **He stands where he disturbs nothing:** whole on the launch page, his small head as the header's mark, in one colour on the page after Quit. Never on a slide, an export or a print.
 8. **The icon** is his head on an orange square, drawn from the page's own drawing by a developer's tool (`tools/lodestar/build_icon.py`, Chromium) and committed. A drawing with gradients is past what `desktop_icon.py` could draw with the standard library, so its painter went, 200 lines of it: the program only copies the committed file, which takes no time in the seconds before the browser opens.
@@ -45,7 +45,7 @@ The program has no log-in. What a person meets first is the launch page, so that
 ## 4. UNVERIFIED
 
 - **Whether the picture may ship in a NASA tool, and whether the name is free.** The lead cannot know either. The operator was told on 2026-12-28; it is theirs or their organisation's to settle before the kit goes to others.
-- Windows and macOS: the shortcut, the icon and the starter are the same code as in 2.10.1 with other names; CI runs the starter on Windows, nobody has double-clicked it.
+- Windows and macOS: the shortcut, the icon and the starter are the same code as in 2.10.1 with other names; CI runs the starter on Windows, and the operator tested the kit there (2026-12-28: robot and Pause, both shortcuts, an old file restored, the version, all PASS). Nobody has started it on macOS.
 - Firefox and Safari: not tried, as before. A browser may show the old tab icon for a while: its address did not change.
 
 ## 5. The independent review
@@ -64,4 +64,4 @@ Blind, on a frozen clone. It found no fault in an export, a restore or the CUI m
 - `test_lodestar_name.py` holds decisions 1, 2 and 4: a string that calls the program LODESTAR is red, and so is a mark that no longer does. `test_lodestar_marco_browser.py` holds 6, 7 and 11 to 13; `test_marco_icon_browser.py` holds 8.
 - An old link to `lodestar/LODESTAR.pyz` on `main` is dead; links fixed to a commit still work.
 - The .exe (Part F of `session22/NEXT-LEAD-PROMPT.md`) can now carry the final name.
-- Pull requests #751 and #753 were written before the rename and change no file that `Marco.pyz` carries; #751 landed before this.
+- Pull requests #751 and #753 were written before the rename and change no file that `Marco.pyz` carries; both landed before this.
