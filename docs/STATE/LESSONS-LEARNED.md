@@ -435,6 +435,10 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (#753) — Two programs with one weakness get two fixes unless somebody looks across
+
+* LODESTAR closed this in its own code while the shared fix waited. **Lesson:** before landing old work, ask which part of it somebody has done since, and drop that part.
+
 ### 2026-12-28 (#751) — The useful half of a message is often its end
 
 * The remedy began at character 445 of a reason cut at 160. **Lesson:** where a message is shortened, mark the cut and give a way to the rest.

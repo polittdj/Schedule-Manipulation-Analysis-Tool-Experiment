@@ -21927,3 +21927,10 @@ commit, not a rebase. The resolution:
 ## 2026-12-28 (#751) — the upload page names the settings the Java lookup passed over, and the whole reason behind a disclosure (ADR-0562) · v1.0.342
 
 - **#751, written on 2026-12-04, landed now.** Run again first: 22 of its 23 server tests were red on `main`; its four browser tests pass on the merged tree.
+
+## 2026-12-28 (#753) — every program POLARIS runs is taken only from a folder named by an absolute path (ADR-0561) · v1.0.343
+
+- **#753, written on 2026-12-04, landed now,** without its LODESTAR half. Run again first: 31 of its 71 tests were red on `main`, and a planted `nvidia-smi` was found as `./nvidia-smi`.
+- **Checked together with #784** (LODESTAR becomes Marco, ADR-0597): one test here named the old shortcut file and would have gone red once both were in; it asks the program for the name now.
+- **Open, for a LODESTAR release:** `lodestar/shortcut.py` hands `gio` and PowerShell the `PATH` as it is (ADR-0561, "At the landing").
+- **Open, the operator's to rule on:** POLARIS opens the browser through the standard library's `webbrowser`, which looks its program up by itself (ADR-0561, "Deliberately NOT done").
