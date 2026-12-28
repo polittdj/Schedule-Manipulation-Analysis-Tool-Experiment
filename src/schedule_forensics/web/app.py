@@ -218,6 +218,7 @@ from schedule_forensics.engine.trend import (
 )
 from schedule_forensics.importers import (
     ImporterError,
+    decode_mspdi_bytes,
     decode_xer_bytes,
     load_schedule,
     parse_json,
@@ -606,6 +607,7 @@ from schedule_forensics.web.htmlkit import UNCLASSIFIED_MARKING as UNCLASSIFIED_
 # ADR-0358 (phase 3, slice 4): the /integrity page family - the chapter header and the page body
 # (findings table + drill, per-change effects, counterfactual) - lives in ``web/integrity.py``
 # now, extracted verbatim. Same ``X as X`` re-export idiom.
+from schedule_forensics.web.integrity import _duration_cells as _duration_cells
 from schedule_forensics.web.integrity import _integrity_body as _integrity_body
 from schedule_forensics.web.integrity import _integrity_header as _integrity_header
 from schedule_forensics.web.integrity import _integrity_ledger_tables as _integrity_ledger_tables
@@ -8117,7 +8119,8 @@ def _refusal_parts(reason: str) -> tuple[str, str, str]:
 def _parse_upload(name: str, data: bytes) -> Schedule:
     """Parse uploaded bytes by extension — text formats in memory, .mpp via a temp file."""
     # decode EXACTLY like the file-path importers so the same file can never parse
-    # differently (or reject) depending on whether it was opened or uploaded
+    # differently (or reject) depending on whether it was opened or uploaded — for MSPDI with
+    # the importer's own decoder, the one every route uses (ADR-0558)
     suffix = Path(name).suffix.lower()
     if suffix in {".mpp", ".mpt"} and is_xer_content(data):
         # ADR-0559: an XER under a native name IS an XER -- read here, before the Java probe, never
@@ -8127,7 +8130,7 @@ def _parse_upload(name: str, data: bytes) -> Schedule:
     if suffix == ".json":
         return parse_json_text(data.decode("utf-8-sig"))
     if suffix in {".xml", ".mspdi"}:
-        return parse_mspdi_text(data.decode("utf-8-sig", errors="replace"))
+        return parse_mspdi_text(decode_mspdi_bytes(data))
     if suffix == ".xer":
         return parse_xer_text(decode_xer_bytes(data))
     # native .mpp / .mpt — needs the MPXJ runner + a JRE. ADR-0293: ask the ingest-scoped

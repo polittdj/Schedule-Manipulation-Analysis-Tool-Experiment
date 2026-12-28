@@ -978,3 +978,69 @@ def test_undoing_every_duration_change_is_the_prior_version_to_the_minute() -> N
         project = before.project_finish - after.project_finish
         assert report.aggregate_project_finish_delta_minutes == project, f"seed {seed}"
     assert changed > 250
+
+
+# ── ADR-0593 (S8): three working days and one elapsed day are the same 1,440 minutes ──────
+
+
+def _clocked(days: int, *, elapsed: bool) -> Task:
+    return Task(
+        unique_id=1,
+        name="A",
+        duration_minutes=days * (1440 if elapsed else DAY),
+        duration_is_elapsed=elapsed,
+    )
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "hidden", "label", "cell"),
+    [
+        (
+            (3, False),
+            (1, True),
+            2 * DAY,
+            "restore UID 1 duration (changed 1 elapsed day → 3 wd)",
+            "was 3 wd → now 1 elapsed day (another clock; 0% complete)",
+        ),
+        (
+            (10, True),
+            (3, True),
+            5 * DAY,
+            "restore UID 1 duration (cut 3 elapsed days → 10 elapsed days)",
+            "was 10 elapsed days → now 3 elapsed days (-7 elapsed days removed; 0% complete)",
+        ),
+        (
+            (10, False),
+            (4, False),
+            6 * DAY,
+            "restore UID 1 duration (cut 4→10 wd)",
+            "was 10 wd → now 4 wd (-6 wd removed; 0% complete)",
+        ),
+    ],
+)
+def test_a_duration_moved_to_another_clock_is_undone_and_told_in_its_own_days(
+    was: tuple[int, bool], now: tuple[int, bool], hidden: int, label: str, cell: str
+) -> None:
+    """Monday 5 January, 08:00. The row was missing where the minutes were equal, and one elapsed
+    day read as 3 wd."""
+    from schedule_forensics.web.integrity import _ledger_was_now, _was_now
+
+    prior, current = (_schedule(_clocked(d, elapsed=e), 0) for d, e in (was, now))
+    truth = compute_cpm(prior).project_finish - compute_cpm(current).project_finish
+    assert truth == hidden
+    (row,) = [e for e in _effects(prior, current).per_change if e.kind == "duration_restored"]
+    assert row.project_finish_delta_minutes == truth
+    assert row.label == label and _was_now(row, DAY) == cell
+    before, after, _delta, _percent = _ledger_was_now(row, DAY)
+    assert f"was {before} → now {after} (" in cell
+
+
+def test_the_what_if_undoes_a_changed_clock_too() -> None:
+    prior, current = (_schedule(_clocked(d, elapsed=e), 2) for d, e in ((3, False), (1, True)))
+    result = compute_path_counterfactual(
+        prior, current, compute_cpm(prior), compute_cpm(current), target_uid=3
+    )
+    assert result is not None
+    (row,) = [r for r in result.reverted if r.uid == 1]
+    assert row.reason == "duration_cut"
+    assert row.changes == ("duration changed 1 elapsed day → restored 3wd",)

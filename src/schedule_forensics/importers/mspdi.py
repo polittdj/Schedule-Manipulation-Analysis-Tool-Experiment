@@ -11,8 +11,14 @@ a typed home (M5-M11). No conversion, no network — only the standard-library
 DTD or entity declaration — the precondition for both XXE and "billion laughs" expansion —
 is rejected, making the stdlib parser safe on untrusted input (see ADR-0008): first by a
 search of the text for the keyword, then (ADR-0550) by expat's own document-type callback,
-which sees what the parser parses in whatever encoding expat settles on — a UTF-16 file
-hides the keyword from the search — and stops the parse at the declaration's first byte.
+which sees what the parser parses in whatever encoding expat settles on, and stops the parse at
+the declaration's first byte.
+
+**The text (ADR-0558).** A file's bytes become text only through :func:`decode_mspdi_bytes`:
+UTF-8 or UTF-16 where the mark, the bytes and the XML declaration establish it, every other case
+refused by name — never a replacement character. :func:`parse_mspdi_text` refuses a NUL, the
+trace of UTF-16 or UTF-32 read as UTF-8 and the one way a ``str`` can make expat re-read its
+text as UTF-16, so the keyword search and expat read the same text.
 
 **UniqueID is the sole identity.** Tasks/resources are keyed by ``UID``; relationships
 reference endpoints by ``UID`` only. A duplicate UID makes the schedule *unconstructable*
@@ -32,6 +38,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import os
+import re
 import xml.etree.ElementTree as ET  # nosec B405  # builds the tree only; _parse_document parses
 from decimal import ROUND_HALF_UP, Decimal
 from xml.parsers import expat
@@ -123,11 +130,181 @@ _LINKLAG_TENTHS_PER_MINUTE = Decimal(10)
 _PERCENT_LAG_FORMATS = frozenset({19, 20})
 
 
+# --- the text: UTF-8 or UTF-16, established — or refused by name (ADR-0558) ---------
+
+#: What every encoding refusal tells the analyst to do: MS Project's own XML is UTF-8. Each
+#: refusal is one line that fits the 160 characters the upload's notice shows (``web/app.py``,
+#: the upload loop), so the remedy is never cut off.
+_RESAVE = "Save it as XML again from Microsoft Project, which writes UTF-8"
+#: The most of a declared encoding name a refusal repeats — the grammar sets no limit, and a
+#: longer name would push the remedy out of the notice.
+_NAME_SHOWN = 20
+
+#: The byte-order marks this importer reads. UTF-32's are refused, and ``FF FE 00 00`` (UTF-32
+#: little-endian) is tested before ``FF FE`` (UTF-16 little-endian), which it begins with.
+_MARKS: tuple[tuple[bytes, str], ...] = (
+    (b"\xef\xbb\xbf", "utf-8"),
+    (b"\xfe\xff", "utf-16-be"),
+    (b"\xff\xfe", "utf-16-le"),
+)
+_UTF32_MARKS = (b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00")
+_UTF32_REFUSED = "MSPDI in UTF-32 is refused: this importer reads UTF-8 and UTF-16"
+
+#: A codec as the analyst is told it; a UTF-16 byte order as a declaration may name it.
+_CODEC_NAMES = {
+    "utf-8": "UTF-8",
+    "utf-16-le": "UTF-16 little-endian",
+    "utf-16-be": "UTF-16 big-endian",
+}
+_UTF16_ORDERS = {"utf-16-le": "UTF-16LE", "utf-16-be": "UTF-16BE"}
+_NON_ASCII = re.compile(rb"[\x80-\xff]")
+
+_XML_S = "[ \t\r\n]"  # XML 1.0 production [3] S
+_XML_EQ = f"{_XML_S}*={_XML_S}*"  # [25] Eq
+_XML_ENC_NAME = "[A-Za-z][A-Za-z0-9._-]*"  # [81] EncName
+#: XML 1.0 [23] XMLDecl, whole: [24] VersionInfo, then [80] EncodingDecl and [32] SDDecl, each
+#: optional and in that order, then ``S? '?>'``.
+_XML_DECLARATION = re.compile(
+    rf"<\?xml{_XML_S}+version{_XML_EQ}(?:\"1\.[0-9]+\"|'1\.[0-9]+')"
+    rf"(?:{_XML_S}+encoding{_XML_EQ}(?:\"(?P<dq>{_XML_ENC_NAME})\"|'(?P<sq>{_XML_ENC_NAME})'))?"
+    rf"(?:{_XML_S}+standalone{_XML_EQ}(?:\"(?:yes|no)\"|'(?:yes|no)'))?"
+    rf"{_XML_S}*\?>"
+)
+
+
+def _refused(situation: str) -> ImporterError:
+    """An encoding refusal: the situation by name, then what to do about it."""
+    return ImporterError(f"{situation}. {_RESAVE}.")
+
+
+def _shown(declared: str) -> str:
+    """A declared encoding name as a refusal repeats it: at most :data:`_NAME_SHOWN` characters."""
+    if len(declared) <= _NAME_SHOWN:
+        return declared
+    return declared[: _NAME_SHOWN - 3] + "..."
+
+
+def decode_mspdi_bytes(data: bytes) -> str:
+    """The text of an MSPDI file's bytes — or :class:`ImporterError` naming why it is not read.
+
+    XML 1.0 requires every processor to read UTF-8 and UTF-16 (§4.3.3), and this importer reads
+    exactly those two, where the bytes establish them (ADR-0558):
+
+    - **A byte-order mark decides:** ``EF BB BF`` UTF-8; ``FE FF`` / ``FF FE`` UTF-16 big- /
+      little-endian (the mark is not part of the text); ``00 00 FE FF`` / ``FF FE 00 00`` UTF-32,
+      refused. A declaration naming another encoding contradicts the mark: refused.
+    - **No mark, a ``00`` among the first two bytes:** UTF-16 in that byte order — UTF-32 or
+      UCS-4, refused, when both are ``00`` or three of the first four are. Read only when its XML
+      declaration names UTF-16, or UTF-16LE / UTF-16BE agreeing with the order — XML 1.0 reads an
+      entity with neither a mark nor an encoding declaration as UTF-8, so a UTF-16 file with
+      neither is refused, never guessed.
+    - **Otherwise the UTF-8 family:** UTF-8 when the declaration names UTF-8 or no encoding (or
+      there is none); the ASCII it must then be when it names US-ASCII or ISO-8859-1 — every
+      byte below ``0x80``, where all three readings agree — and refused when it names anything
+      else (windows-1252, Shift_JIS, UTF-16 on 8-bit bytes, …).
+
+    The declaration is read by XML 1.0's grammar; text that begins as one (``<?xml`` then a space
+    or ``?``) but is not one is refused — nothing is guessed past it. Decoding is strict: a byte
+    the encoding cannot decode is refused with its offset, never replaced. Each refusal names its
+    situation and the remedy. This is the one decoder of every route a file's bytes take to
+    :func:`parse_mspdi_text`: a file opened, a file uploaded, the converter's output.
+    """
+    if data[:4] in _UTF32_MARKS:
+        raise _refused(_UTF32_REFUSED)
+    by_mark = next(((codec, len(mark)) for mark, codec in _MARKS if data.startswith(mark)), None)
+    if by_mark is not None:
+        codec, start = by_mark
+    elif data[:2] == b"\x00\x00" or data[:4].count(0) >= 3:
+        raise _refused(_UTF32_REFUSED)
+    elif len(data) >= 2 and (data[0] == 0) != (data[1] == 0):
+        codec, start = ("utf-16-be" if data[0] == 0 else "utf-16-le"), 0
+    else:
+        codec, start = "utf-8", 0
+    declared = _declared_encoding(data, start, codec)
+    _require_established(data, codec, marked=by_mark is not None, declared=declared)
+    try:
+        return data[start:].decode(codec)
+    except UnicodeDecodeError as exc:
+        raise _refused(
+            f"MSPDI is not valid {_CODEC_NAMES[codec]} at byte {start + exc.start}"
+        ) from exc
+
+
+def _declared_encoding(data: bytes, start: int, codec: str) -> str | None:
+    """The encoding named by the XML declaration at ``start``, read in ``codec``: ``None`` when
+    the text does not begin with one, ``""`` when it names no encoding. One more mark after the
+    first is passed over, as expat passes it over when it parses the text."""
+    unit = len("<".encode(codec))
+    second_mark = "\ufeff".encode(codec)
+    if data.startswith(second_mark, start):
+        start += len(second_mark)
+    if not data.startswith("<?xml".encode(codec), start):
+        return None
+    if data[start + 5 * unit : start + 6 * unit] not in {c.encode(codec) for c in " \t\r\n?"}:
+        return None  # another processing instruction (``<?xml-stylesheet …?>``), not a declaration
+    # The first "?>" closes it. In UTF-16 one that straddles two characters can come first only
+    # when a character before it is not ASCII — which no declaration holds, so it is refused
+    # either way (a split character does not decode; a whole one does not match the grammar).
+    close = "?>".encode(codec)
+    end = data.find(close, start)
+    try:
+        head = data[start : end + len(close)].decode(codec) if end >= 0 else ""
+    except UnicodeDecodeError:
+        head = ""
+    found = _XML_DECLARATION.fullmatch(head)
+    if found is None:
+        raise _refused("MSPDI whose XML declaration cannot be read is refused")
+    return found.group("dq") or found.group("sq") or ""
+
+
+def _require_established(data: bytes, codec: str, *, marked: bool, declared: str | None) -> None:
+    """Refuse, by name, an encoding the mark, the bytes and the declaration do not establish."""
+    name = (declared or "").upper()  # "" = no declaration, or one that names no encoding
+    if marked:
+        agreeing = {"", "UTF-8"} if codec == "utf-8" else {"", "UTF-16", _UTF16_ORDERS[codec]}
+        if name not in agreeing:
+            raise _refused(
+                f"MSPDI with a {_CODEC_NAMES[codec]} byte-order mark declaring "
+                f"'{_shown(declared or '')}' is refused"
+            )
+        return
+    if codec != "utf-8":
+        if name in {"UTF-16", _UTF16_ORDERS[codec]}:
+            return
+        must = "MSPDI in UTF-16 without a byte-order mark must declare UTF-16"
+        if declared is None:
+            raise _refused(f"{must}; it has no XML declaration")
+        if not declared:
+            raise _refused(f"{must}; it declares no encoding")
+        if name in {"UTF-16LE", "UTF-16BE"}:
+            raise _refused(f"{must}; '{declared}' is the wrong order")
+        raise _refused(f"{must}, not '{_shown(declared)}'")
+    if name in {"", "UTF-8"}:
+        return
+    if name in {"US-ASCII", "ISO-8859-1"}:
+        high = _NON_ASCII.search(data)
+        if high is None:
+            return
+        raise _refused(
+            f"MSPDI declaring the encoding '{declared}' is read only as ASCII; byte "
+            f"{high.start()} is 0x{data[high.start()]:02X}"
+        )
+    if name in {"UTF-16", "UTF-16LE", "UTF-16BE"}:
+        raise _refused(
+            f"MSPDI declaring the encoding '{declared}' is refused: its bytes are not UTF-16"
+        )
+    raise _refused(
+        f"MSPDI declaring the encoding '{_shown(declared or '')}' is refused: only UTF-8 and "
+        "UTF-16 are read"
+    )
+
+
 def parse_mspdi(path: str | os.PathLike[str]) -> Schedule:
     """Parse an MSPDI ``.xml`` file at ``path`` into a :class:`Schedule`.
 
-    The file name (not its path) becomes ``Schedule.source_file`` for citations.
-    Raises :class:`ImporterError` on any malformed input.
+    The file name (not its path) becomes ``Schedule.source_file`` for citations. The bytes are
+    decoded by :func:`decode_mspdi_bytes` (ADR-0558). Raises :class:`ImporterError` on any
+    malformed input.
     """
     file_path = os.fspath(path)
     try:
@@ -135,17 +312,23 @@ def parse_mspdi(path: str | os.PathLike[str]) -> Schedule:
             data = handle.read()
     except OSError as exc:
         raise ImporterError(f"cannot read MSPDI file: {exc}") from exc
-    text = data.decode("utf-8-sig", errors="replace")
-    return parse_mspdi_text(text, source_file=os.path.basename(file_path))
+    return parse_mspdi_text(decode_mspdi_bytes(data), source_file=os.path.basename(file_path))
 
 
 def parse_mspdi_text(text: str, *, source_file: str | None = None) -> Schedule:
-    """Parse an MSPDI document already held as a string.
+    """Parse an MSPDI document already held as a string — decoded from a file's bytes by
+    :func:`decode_mspdi_bytes`, which every route of the product uses.
 
     ``source_file`` is recorded on the schedule for citations. Raises
     :class:`ImporterError` if the document is not well-formed MSPDI or does not
-    form a valid schedule.
+    form a valid schedule, and (ADR-0558) for a text that holds a NUL (U+0000): no XML document
+    can hold one, it is the trace of UTF-16 or UTF-32 read as UTF-8, and it is the one way a
+    ``str`` makes expat re-read its text as UTF-16 (expat sniffs a ``00`` among the first two
+    bytes even of the UTF-8 that ``pyexpat`` makes of a ``str``).
     """
+    nul = text.find("\x00")
+    if nul >= 0:
+        raise _refused(f"MSPDI that holds a NUL character (U+0000) at character {nul} is refused")
     root = _parse_document(text)
     _strip_namespaces(root)
     if root.tag != "Project":
@@ -290,14 +473,17 @@ def _parse_document(text: str) -> ET.Element:
     importer has always refused), and LODESTAR's reader refuses exactly what this importer
     refuses, keyword test included (pull request #738, its ruling G14).
 
-    **Why a parser callback as well (ADR-0550).** The callers decode a file's bytes as UTF-8, so
-    a UTF-16 document with no byte-order mark arrives with a NUL between every character and the
-    keyword test finds nothing — while expat, which sniffs the first two bytes for UTF-16 even
-    after Python declares a ``str`` to be UTF-8, decodes it, reads the declaration and expands its
+    **Why a parser callback as well (ADR-0550).** The callers decoded a file's bytes as UTF-8, so
+    a UTF-16 document with no byte-order mark arrived with a NUL between every character and the
+    keyword test found nothing — while expat, which sniffs the first two bytes for UTF-16 even
+    after Python declares a ``str`` to be UTF-8, decoded it, read the declaration and expanded its
     entities (measured: the title came back as the entity's text). The callback sees what the
     parser parses, whatever the encoding, and a callback that raises stops expat at once (measured
     on 3.11, 3.12 and 3.13: the parse ends at the declaration's first byte), so nothing is
-    declared, expanded or built — independently of expat's own amplification limit.
+    declared, expanded or built — independently of expat's own amplification limit. Since
+    ADR-0558 every route decodes through :func:`decode_mspdi_bytes` and :func:`parse_mspdi_text`
+    refuses a NUL before this function runs, so the keyword test sees the text expat parses; the
+    callback stays as the parser's own layer, and still refuses such a text handed here directly.
 
     The tree is the one ``ET.fromstring`` built: the same C ``TreeBuilder``, the same ``}``
     namespace separator (tags arrive as ``uri}name`` and :func:`_strip_namespaces` drops the

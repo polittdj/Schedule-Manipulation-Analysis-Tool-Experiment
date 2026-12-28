@@ -1,0 +1,22 @@
+"""merge.py N PR — squash-merge item N's pull request, only if every check is green on its present head, the head is up to date with main, and nobody commented. Run inside the item's worktree."""
+import sys, subprocess, pathlib, json, re, time
+P = pathlib.Path(__file__).parent; sys.path.insert(0, str(P)); from data import ITEMS
+n, pr = int(sys.argv[1]), sys.argv[2]; adr, ver, slug, branch, title, what, *_ = ITEMS[n]
+R = "repos/polittdj/schedule-manipulation-analysis-tool-experiment"
+def sh(*a, inp=None, ok=True):
+    r = subprocess.run(a, capture_output=True, text=True, input=inp)
+    if ok and r.returncode: sys.exit(f"{a[:5]}: {r.stdout[-600:]}{r.stderr[-900:]}")
+    return r.stdout.strip() if ok else r.returncode
+sh("git", "fetch", "-q", "origin", "main", branch)
+p = json.loads(sh("gh", "api", f"{R}/pulls/{pr}")); head = p["head"]["sha"]
+runs = json.loads(sh("gh", "api", f"{R}/commits/{head}/check-runs?per_page=100"))["check_runs"]
+bad = [(c["name"], c["conclusion"] or c["status"]) for c in runs if c["conclusion"] != "success"]
+print(f"#{pr} {p['state']} {p['mergeable_state']} head {head[:8]} checks {len(runs)} not green {bad} comments {p['comments']}+{p['review_comments']}")
+if p["head"]["ref"] != branch or p["state"] != "open" or bad or len(runs) < 25 or p["comments"] or p["review_comments"]: sys.exit("NOT merged: look first")
+if sh("git", "merge-base", "--is-ancestor", "origin/main", head, ok=False): sys.exit("NOT merged: main has moved")
+if sh("git", "rev-parse", "HEAD") != head: sys.exit("NOT merged: the head is not the commit made here")
+sh("gh", "api", "-X", "POST", f"repos/polittdj/schedule-manipulation-analysis-tool-experiment/pulls/{pr}/ccr/ready_for_review"); time.sleep(3)
+plain = re.sub(r"^S\d+: ", "", re.sub(r"\*\*", "", " ".join(what)))
+msg = f"{plain}\n\n" + (P / "trailer.txt").read_text(encoding="utf-8").strip()
+print(sh("gh", "api", "-X", "PUT", f"{R}/pulls/{pr}/merge", "--input", "-", inp=json.dumps({"merge_method": "squash", "sha": head, "commit_title": f"{title[0].upper()+title[1:]} (S{n}, ADR-{adr}) · v{ver} (#{pr})", "commit_message": msg})))
+sh("git", "fetch", "-q", "origin", "main"); print(sh("git", "log", "--oneline", "-1", "origin/main")); print("trees equal:", sh("git", "rev-parse", "origin/main^{tree}") == sh("git", "rev-parse", f"{head}^{{tree}}"))

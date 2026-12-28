@@ -65,6 +65,9 @@ class ChangeEffect:
     lag_minutes: int | None = None
     prior_duration_minutes: int | None = None
     current_duration_minutes: int | None = None
+    #: whether each of the two runs on elapsed time (ADR-0593)
+    prior_duration_elapsed: bool = False
+    current_duration_elapsed: bool = False
     prior_constraint: str | None = None
     current_constraint: str | None = None
     percent_complete: float | None = None
@@ -174,6 +177,15 @@ def _wd_text(minutes: int, per_day: int) -> str:
     return f"{minutes / per_day:.2f}".rstrip("0").rstrip(".")
 
 
+def duration_text(minutes: int, per_day: int, *, elapsed: bool) -> str:
+    """A duration in days of the clock it runs on: "3 wd", "1 elapsed day" (ADR-0593). The two hold
+    the same 1,440 minutes, so the minutes alone say nothing."""
+    if not elapsed:
+        return f"{_wd_text(minutes, per_day)} wd"
+    text = _wd_text(minutes, 1440)
+    return f"{text} elapsed day{'' if text == '1' else 's'}"
+
+
 def compute_change_effects(
     prior: Schedule,
     current: Schedule,
@@ -259,6 +271,8 @@ def compute_change_effects(
         lag_minutes: int | None = None,
         prior_duration_minutes: int | None = None,
         current_duration_minutes: int | None = None,
+        prior_duration_elapsed: bool = False,
+        current_duration_elapsed: bool = False,
         prior_constraint: str | None = None,
         current_constraint: str | None = None,
         percent_complete: float | None = None,
@@ -300,6 +314,8 @@ def compute_change_effects(
                 lag_minutes=lag_minutes,
                 prior_duration_minutes=prior_duration_minutes,
                 current_duration_minutes=current_duration_minutes,
+                prior_duration_elapsed=prior_duration_elapsed,
+                current_duration_elapsed=current_duration_elapsed,
                 prior_constraint=prior_constraint,
                 current_constraint=current_constraint,
                 percent_complete=percent_complete,
@@ -359,8 +375,8 @@ def compute_change_effects(
         cur_t = cur_by_id.get(uid)
         if prior_t is None or cur_t is None:
             continue
-        dur = td.changed("duration_minutes")
-        if dur is not None and prior_t.duration_minutes != cur_t.duration_minutes:
+        clocks = prior_t.duration_is_elapsed, cur_t.duration_is_elapsed
+        if td.changed("duration_minutes") or clocks[0] != clocks[1]:
             verb = "cut" if cur_t.duration_minutes < prior_t.duration_minutes else "raised"
             # sub-day fidelity (audit F7): the old floor-divided label rendered a 240→60 min cut
             # as "cut 0→0 wd". Whole-day pairs stay byte-identical; a fractional side renders to
@@ -375,7 +391,14 @@ def compute_change_effects(
             restore = restored_duration(prior_t, cur_t, current.resources_by_id)
             # performed work stays, and a leveling delay can go back with the duration: said here
             note = f"; {said}" if (said := restore.note(per_day)) else ""
-            label = f"restore UID {uid} duration ({verb} {cur_wd}→{prior_wd} wd{exact}{note})"
+            moved = f"{verb} {cur_wd}→{prior_wd} wd{exact}"
+            if any(clocks):  # each in the days of its own clock, and no verb across the two
+                now_txt, was_txt = (
+                    duration_text(t.duration_minutes, per_day, elapsed=t.duration_is_elapsed)
+                    for t in (cur_t, prior_t)
+                )
+                moved = f"{verb if all(clocks) else 'changed'} {now_txt} → {was_txt}"
+            label = f"restore UID {uid} duration ({moved}{note})"
             aggregate = _try_revert(
                 "duration_restored",
                 label,
@@ -385,6 +408,8 @@ def compute_change_effects(
                 overrides=restore.overrides,
                 prior_duration_minutes=prior_t.duration_minutes,
                 current_duration_minutes=cur_t.duration_minutes,
+                prior_duration_elapsed=prior_t.duration_is_elapsed,
+                current_duration_elapsed=cur_t.duration_is_elapsed,
                 percent_complete=cur_t.percent_complete,
             )
         # a DATE-only constraint move (same type, new date) is just as real as a type flip —

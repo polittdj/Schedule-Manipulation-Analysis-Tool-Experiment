@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 
-from schedule_forensics.engine.cpm import CPMResult, datetime_to_offset
+from schedule_forensics.engine.cpm import CPMResult, datetime_to_offset, working_minutes_between
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
@@ -245,6 +245,18 @@ def to_offset(schedule: Schedule, when: dt.datetime | None) -> int | None:
     if when is None:
         return None
     return datetime_to_offset(schedule.project_start, when, schedule.calendar)
+
+
+def minutes_worked_between(
+    schedule: Schedule, calendar: Calendar, start: dt.datetime, finish: dt.datetime
+) -> int:
+    """Working minutes of ``calendar`` between two instants. A calendar that declares no hours of
+    the day is read as the project axis reads it, a block from the project's start time."""
+    if calendar.day_segments:
+        return working_minutes_between(calendar, start, finish)
+    return datetime_to_offset(schedule.project_start, finish, calendar) - datetime_to_offset(
+        schedule.project_start, start, calendar
+    )
 
 
 def evaluate(value: float, threshold: float | None, direction: Direction | None) -> CheckStatus:

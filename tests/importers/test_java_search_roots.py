@@ -407,12 +407,14 @@ def test_each_platforms_folders_are_absolute_on_that_platform_only() -> None:
 def test_on_windows_an_answer_from_the_working_folder_is_never_used(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """SIMULATED — there is no Windows host here. On Windows the standard library's lookup looks
-    in the working folder BEFORE ``PATH`` (read in its source, Python 3.11.18 and 3.13.18; not
-    executed), and the product leaves that lookup as it is there. What the product adds is the
-    rule on its answer: one that is not an absolute path is never used. The stand-in lookup
-    answers as Windows' would, first from the working folder, then from a folder of ``PATH``.
-    ``main`` has no such seam to be red on; seen red here with the rule on the answer removed."""
+    """SIMULATED here: the stand-in lookup answers as Windows' does. On Windows the standard
+    library's lookup looks in the working folder BEFORE ``PATH`` (read in its source, Python
+    3.11.18 and 3.13.18; executed since by ``tools/java_lookup_census.py`` on windows-latest, 3.11.9
+    and 3.13.17: ``shutil.which("java")`` answered ``.\\java.EXE``), and the product leaves that
+    lookup as it is there. What the product adds is the rule on its answer: one that is not an
+    absolute path is never used. The stand-in lookup answers as Windows' would, first from the
+    working folder, then from a folder of ``PATH``. ``main`` has no such seam to be red on; seen
+    red with the rule on the answer removed, here and in java-lookup-windows.yml's mutation step."""
     monkeypatch.setattr(mpp_mpxj, "_WINDOWS", True)
     asked: list[str] = []
 
@@ -431,12 +433,19 @@ def test_on_windows_an_answer_from_the_working_folder_is_never_used(
 def test_on_windows_the_posix_scans_start_nowhere(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """SIMULATED — there is no Windows host here. On Windows ``/`` names no drive: it is the root
-    of whatever drive the tool was started from (a USB stick, a share), so the POSIX scans would
-    walk a folder the operator never named. The judgment is ``pathlib``'s own Windows flavour,
-    stood in for the platform's; the scan's root stands in for ``/``. The control: with this
-    platform's own judgment the same scan finds the stand-in, so the plant is reachable. ``main``
-    has no such seam to be red on; seen red here with the gate on the POSIX scans removed."""
+    """On Windows ``/`` names no drive: it is the root of whatever drive the tool was started from
+    (a USB stick, a share), so the POSIX scans would walk a folder the operator never named. The
+    scan's root is stood in by a root that names NO DRIVE, under which the stand-in is planted.
+
+    On POSIX (SIMULATED): ``tmp_path`` is that root, and ``pathlib``'s Windows flavour stands in
+    for the platform's judgment; the control: this platform's own judgment scans it. On Windows
+    (EXECUTED): ``tmp_path`` written without its drive is that root (``\\Users\\...``, the
+    class ``/`` belongs to); the control: with nothing gating the scan, Windows reads it from the
+    working folder's drive and reaches the plant; then the platform's own judgment refuses it, and
+    ``/`` itself. Seen red: on POSIX with the gate on the POSIX scans removed; on windows-latest
+    (3.11, 3.13, 2026-12-04) in this test's first form, which took ``tmp_path`` for a root with no
+    drive there (it is ``C:\\...``); the Windows form with the gate removed, in
+    ``java-lookup-windows.yml``'s mutation step."""
     planted = _program(tmp_path / "usr" / "lib" / "jvm" / "jdk-999" / "bin" / "java")
     monkeypatch.delenv("SF_JAVA", raising=False)
     monkeypatch.delenv("JAVA_HOME", raising=False)
@@ -445,6 +454,21 @@ def test_on_windows_the_posix_scans_start_nowhere(
     monkeypatch.setattr(mpp_mpxj, "_portable_jre_dir", lambda: tmp_path / "no-jre-here")
     monkeypatch.setattr(mpp_mpxj, "_WINDOWS_JAVA_ROOTS", ())
     monkeypatch.setattr(mpp_mpxj, "_POSIX_JAVA_GLOBS", ("usr/lib/jvm/*/bin/java",))
+    if os.name == "nt":
+        monkeypatch.chdir(tmp_path)  # the working folder's drive is the plant's
+        root = Path(str(tmp_path)[len(tmp_path.drive) :])
+        assert root.root and not root.drive  # rooted, with no drive: the class `/` belongs to
+        monkeypatch.setattr(mpp_mpxj, "_POSIX_ROOT", root)
+        judgment = mpp_mpxj._absolute_here
+        monkeypatch.setattr(mpp_mpxj, "_absolute_here", lambda _place: True)
+        found = mpp_mpxj._find_java()  # the control: ungated, the working drive is read
+        assert found is not None
+        assert os.path.normcase(os.path.abspath(found)) == os.path.normcase(str(planted))
+        monkeypatch.setattr(mpp_mpxj, "_absolute_here", judgment)
+        assert not mpp_mpxj._absolute_here(root)
+        assert not mpp_mpxj._absolute_here(Path("/"))  # and `/` itself, on this platform
+        assert mpp_mpxj._find_java() is None
+        return
     monkeypatch.setattr(mpp_mpxj, "_POSIX_ROOT", tmp_path)
     assert mpp_mpxj._find_java() == str(planted)  # the control: this platform scans it
     windows = PureWindowsPath(str(tmp_path))
