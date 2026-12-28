@@ -6,6 +6,10 @@ G6/G7 to-go quad ingredients. Synthetic schedule, every count hand-checkable."""
 from __future__ import annotations
 
 import datetime as dt
+import gzip
+from pathlib import Path
+
+import pytest
 
 from schedule_forensics.engine.metrics.performance_summary import (
     activity_flow,
@@ -15,6 +19,7 @@ from schedule_forensics.engine.metrics.performance_summary import (
     work_to_go_census,
     workoff_burden,
 )
+from schedule_forensics.importers.mspdi import parse_mspdi_text
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
 
@@ -365,3 +370,119 @@ def test_bucketed_census_equals_the_per_month_scan_oracle() -> None:
         got = work_to_go_census(tricky, crit)
         assert got == _census_reference(tricky, crit)
     assert work_to_go_census(tricky, frozenset()).truncated is True  # the cap case was exercised
+
+
+# ── ADR-0590 (S5): work due later in the data date's month has not been missed ────────────
+
+
+def _mid_month(
+    due_day: int, *, done: bool = False, forecast: dt.datetime | None = None
+) -> Schedule:
+    """Data date Wed 15 Jan 2025, 17:00. UID 1 was due on the 10th and is done; UID 2 is due on
+    ``due_day`` January and forecast for ``forecast``, by default on its baseline."""
+    status = dt.datetime(2025, 1, 15, 17, 0)
+    first, due = dt.datetime(2025, 1, 10, 17, 0), dt.datetime(2025, 1, due_day, 17, 0)
+    ends = forecast or due
+
+    def task(uid: int, baseline: dt.datetime, finish: dt.datetime, finished: bool) -> Task:
+        day = lambda d: d.replace(hour=8)  # noqa: E731
+        return Task(
+            unique_id=uid,
+            name=f"T{uid}",
+            duration_minutes=DAY,
+            percent_complete=100.0 if finished else 0.0,
+            baseline_start=day(baseline),
+            baseline_finish=baseline,
+            start=day(finish),
+            finish=finish,
+            actual_start=day(finish) if finished else None,
+            actual_finish=finish if finished else None,
+        )
+
+    tasks = (task(1, first, first, True), task(2, due, ends, done))
+    return Schedule(name="S", project_start=JAN, status_date=status, tasks=tasks)
+
+
+@pytest.mark.parametrize(
+    ("due_day", "past_due", "index", "hit"),
+    [
+        (14, 1, 0.5, 0.5),  # due the day before the data date, not done: missed
+        (15, 1, 0.5, 0.5),  # due at the data date itself, not done: missed
+        (16, 0, 1.0, 1.0),  # due the day after: nothing has been missed
+        (31, 0, 1.0, 1.0),
+    ],
+)
+def test_only_work_due_by_the_data_date_counts_as_missed(
+    due_day: int, past_due: int, index: float, hit: float
+) -> None:
+    schedule = _mid_month(due_day)
+    january = workoff_burden(schedule).months[0]
+    assert (january.s_past_due, january.f_past_due) == (past_due, past_due)
+    assert january.f_past_due_uids == ((2,) if past_due else ())
+    flow = activity_flow(schedule).months[0]
+    assert (flow.bei_starts, flow.bei_finishes) == (index, index)
+    assert (flow.hmi_starts, flow.hmi_finishes) == (hit, hit)
+    # the month's bars and cumulative counts are the whole month's, as they were
+    assert (flow.baselined_finishes, flow.cum_baselined_finishes) == (2, 2)
+
+
+def test_work_due_later_this_month_and_forecast_for_the_next_is_delayed_not_past_due() -> None:
+    schedule = _mid_month(31, forecast=dt.datetime(2025, 2, 14, 17, 0))
+    february = workoff_burden(schedule).months[1]
+    assert (february.f_delayed, february.f_past_due) == (1, 0)
+    late = _mid_month(14, forecast=dt.datetime(2025, 2, 14, 17, 0))
+    february = workoff_burden(late).months[1]
+    assert (february.f_delayed, february.f_past_due) == (0, 1)
+
+
+def test_work_finished_before_it_is_due_lifts_bei_and_is_no_hit_or_miss_yet() -> None:
+    flow = activity_flow(_mid_month(31, done=False)).months[0]
+    ahead = activity_flow(_mid_month(31, done=True, forecast=dt.datetime(2025, 1, 14, 17, 0)))
+    assert (flow.bei_finishes, ahead.months[0].bei_finishes) == (1.0, 2.0)
+    assert (flow.hmi_finishes, ahead.months[0].hmi_finishes) == (1.0, 1.0)
+
+
+def test_an_actual_dated_after_the_data_date_is_no_performance_yet() -> None:
+    """UID 2 was due on the 14th and carries an actual finish on the 20th; the data date is the
+    15th. The bars show the date the file holds, the indices do not count it."""
+    january = activity_flow(_mid_month(14, done=True, forecast=dt.datetime(2025, 1, 20, 17, 0)))
+    flow = january.months[0]
+    assert (flow.actual_finishes, flow.cum_actual_finishes) == (2, 2)
+    assert (flow.bei_starts, flow.bei_finishes) == (0.5, 0.5)
+    assert (flow.hmi_starts, flow.hmi_finishes) == (0.5, 0.5)
+    in_time = activity_flow(_mid_month(14, done=True, forecast=dt.datetime(2025, 1, 15, 17, 0)))
+    assert (in_time.months[0].bei_finishes, in_time.months[0].hmi_finishes) == (1.0, 1.0)
+
+
+def test_the_data_date_is_a_time_and_not_a_day() -> None:
+    """Statused at 08:00 on the 15th, work due at 17:00 that day has nine hours to go."""
+    schedule = _mid_month(15)
+    morning = schedule.model_copy(update={"status_date": dt.datetime(2025, 1, 15, 8, 0)})
+    assert workoff_burden(morning).months[0].f_past_due == 0
+    assert activity_flow(morning).months[0].bei_finishes == 1.0
+    # done at 17:00 that day it is ahead of the clock on both sides of the index, not on one: 2.0
+    done = _mid_month(15, done=True).model_copy(update={"status_date": morning.status_date})
+    assert activity_flow(done).months[0].bei_finishes == 1.0
+    assert workoff_burden(schedule).months[0].f_past_due == 1
+    assert activity_flow(schedule).months[0].bei_finishes == 0.5
+
+
+def test_the_operators_file_carries_ten_past_due_finishes_not_forty_five() -> None:
+    """Hard_File_updated: counted here from the task fields, not by the module."""
+    golden = Path(__file__).resolve().parents[2] / "fixtures" / "golden" / "fuse_hardfile"
+    raw = gzip.decompress((golden / "Hard_File_updated.mspdi.xml.gz").read_bytes())
+    schedule = parse_mspdi_text(raw.decode("utf-8-sig"))
+    status = schedule.status_date
+    assert status is not None
+    due = [
+        t.unique_id
+        for t in schedule.tasks
+        if not t.is_summary
+        and t.is_active
+        and t.baseline_finish is not None
+        and t.baseline_finish <= status
+        and t.actual_finish is None
+    ]
+    months = workoff_burden(schedule).months
+    assert sorted(u for m in months for u in m.f_past_due_uids) == sorted(due)
+    assert len(due) == sum(m.f_past_due for m in months) == 10
