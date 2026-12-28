@@ -21869,3 +21869,11 @@ commit, not a rebase. The resolution:
 - **S5 re-proved** red. The tester recounted 6,304 cells, none wrong, and showed that the hints had become untrue; they are rewritten.
 - **`main`'s run for S3 (52177249108) was red once,** on `test_stop_ends_a_java_wrapper_and_the_jvm_it_runs_at_once`: "the wrapper's JVM outlived stop()". 27 runs under load did not show it here; forcing the reaping between the signal and the look into /proc did (`_running` answered "running" about a dead process). The helper reads the file at once now, and has a test of its own that is red on the old helper. That this is what happened on the runner fits the message and cannot be proved from its log.
 - **S4's macOS check never got a machine** (cancelled with no steps); re-run once, under the operator's standing OK.
+
+## 2026-12-28 (S6) — POLARIS: an activity that gained children was not deleted (stress item S6, ADR-0591) · v1.0.335
+
+- **S6 re-proved** red.
+- **The tester:** children were looked for by WBS only (a real summary with 21 children had "0"), finished work was accused, a gap hid a cut, and the compare page called two different versions identical. All rewritten.
+- **Found on the way, not fixed:** the solver finds a summary's children by WBS too (ADR-0591, last section).
+- **At the landing,** the session that landed this attacked the last fixes that no fresh tester had seen (S6 to S9): the rule that excuses a heading typed before its tasks also excused twenty days of started, budgeted work. Red first, fixed, each condition broken once and red by name. 84,664 random pairs: no exception, no file that accuses itself.
+- **`main`'s run for S4 (52187714157) was red on the same LODESTAR stop test** as its run for S3: S4 was merged without the helper's fix, which came with S5. S5's own floor job, with the fix, was green.

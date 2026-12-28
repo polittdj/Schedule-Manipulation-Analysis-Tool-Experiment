@@ -435,6 +435,11 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (S6) — Zero found is not zero there
+
+* "Its 0 child activities take 0 wd" was printed as a fact and graded HIGH. **Lesson:** where a lookup can come back empty for want of data, say that it does not know, and never let the empty answer feed a comparison.
+* A new red test can be red for the wrong reason: twenty days in a network of twenty were critical and read HIGH, whatever the heading rule said. It showed only because the case stayed red after the fix. **Lesson:** after the fix, read which cases are still red, by name; and a probe that reports "0 found" must also print how many of its runs reached the code (844,135 of the first fuzz died in its own generator).
+
 ### 2026-12-27 (S5) — When a figure is corrected, the sentence beside it becomes a claim too
 
 * The counts were right and the hint still called every bar below the axis a broken promise. **Lesson:** after changing a population, read every text on the page that names it.
