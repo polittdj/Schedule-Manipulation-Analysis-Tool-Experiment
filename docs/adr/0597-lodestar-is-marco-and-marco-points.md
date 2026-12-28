@@ -1,6 +1,6 @@
 # ADR-0597 — LODESTAR is Marco (3.0.0): the new name everywhere a person reads it, the old marks inside every export, and a robot who points at his clipboard and then at you
 
-**Status:** Accepted · **Date:** 2026-12-28 · **Branch:** `claude/peaceful-galileo-i5n434` (base `main` 0b12e7d8) · **Ships:** Marco **3.0.0** (`web/lodestar_shell.py` `VERSION`), package **1.0.342**
+**Status:** Accepted · **Date:** 2026-12-28 · **Branch:** `claude/peaceful-galileo-i5n434` (base `main` 0b12e7d8) · **Ships:** Marco **3.0.0** (`web/lodestar_shell.py` `VERSION`), package **1.0.344**
 **Extends:** ADR-0539 (the program), ADR-0541 (launch page, shortcut, icon), ADR-0543 (the frame), ADR-0544 (Restore) · **Operator:** David Politte
 
 ## 1. Context
@@ -49,4 +49,4 @@ Blind, on a frozen clone. It found no fault in an export, a restore or the CUI m
 - `test_lodestar_name.py` holds decisions 1, 2 and 4: a string that calls the program LODESTAR is red, and so is a mark that no longer does. `test_lodestar_marco_browser.py` holds 6 and 7.
 - An old link to `lodestar/LODESTAR.pyz` on `main` is dead; links fixed to a commit still work.
 - The .exe (Part F of `session22/NEXT-LEAD-PROMPT.md`) can now carry the final name.
-- Pull requests #748, #751 and #753 were written on the old folder: the one that lands after this merges `main` and rebuilds `marco/Marco.pyz`.
+- Pull requests #751 and #753 were written on the old folder: the one that lands after this merges `main` and rebuilds `marco/Marco.pyz`.

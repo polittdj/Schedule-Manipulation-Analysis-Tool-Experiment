@@ -441,6 +441,11 @@ those fixed defects in earlier "closed" fixes:
 * "Points at the clipboard" was true in the plan and false on the page: the arm was too short. **Lesson:** measure the thing the sentence says (the finger's tip against the board's edge), not the class that is meant to do it.
 * The new icon was drawn 2.3 times slower than the old one, in the first seconds a new user sees. **Lesson:** time what runs before the first window opens, and copy what was already made.
 
+### 2026-12-28 (#748) — A file that opens is not yet a file that was read right
+
+* Every one of those files loaded without a word, with the wrong letters in the names a report quotes. **Lesson:** `errors="replace"` on an input is a decision to misquote; refuse, and say what would fix the file.
+* A pull request that waited three weeks met a test written in the meantime. The tests it touches had been run, the tests that touch IT had not. **Lesson:** before landing old work, run every folder that imports what it changes, and the whole suite once.
+
 ### 2026-12-28 (#750) — A sentence written ahead of the event stays behind when the event does not come
 
 * A comment said that a run had happened, because it was about to. **Lesson:** write what was done after it is done; until then, write who has to do it.

@@ -21917,10 +21917,17 @@ commit, not a rebase. The resolution:
 - **#750, written on 2026-12-04, landed now.** The operator, asked whether to run it on their own PC first: "yes. go ahead and merge 750".
 - The workflow file said that the operator had run the census on their own machine once. They had not; the sentence is gone.
 
-## 2026-12-28 (Marco) — LODESTAR is Marco 3.0.0, and Marco points at his clipboard and then at you (ADR-0597) · v1.0.342
+## 2026-12-28 (#748) — an MSPDI file's text is established from its bytes or refused by name (ADR-0558) · v1.0.341
+
+- **#748, written on 2026-12-04, landed now.** Run again first: 367 of its 406 encoding tests were red on `main`.
+- The docstring of the Java lookup names its Windows run (#750) instead of saying that there was none.
+- **Red on its first push:** six cases of `tests/reports/test_schedule_read.py` stood in for this importer with its old decoding. They were written after this pull request, and the local runs before the push had left `tests/reports` out. Re-derived by name; no product code changed for it.
+- **Neither program shows a wrong name now** in any of 168 files (3 names, 8 declarations, 7 ways to write them); POLARIS did in 48 before. **Owed to a LODESTAR release:** LODESTAR and POLARIS still differ on which UTF-16 files they take (ADR-0558, last amendment).
+
+## 2026-12-28 (Marco) — LODESTAR is Marco 3.0.0, and Marco points at his clipboard and then at you (ADR-0597) · v1.0.344
 
 - **The operator's ask,** 2026-12-21 and again today: the new name, and their robot, animated, "first pointing at the clipboard and then at the viewer when they log in". The launch page is where that is; there is no log-in.
 - **The robot** is a new drawing with joints, not the picture traced. Three first tries fell on looking at them: a front hand that read as a porthole, a finger that never reached the board, a name that read "Ma roo".
 - **The rename** stops at the marks inside an export. The released 2.10.1 and the new program restored each other's 12 files.
 - **The first rule for the tests was too greedy:** it renamed an identifier inside an f-string and two settings in the README (`Marco_JAVA`). The linter found the first, reading found the second.
-- The package goes to 1.0.342, because 1.0.341 is #748's.
+- The package goes to 1.0.344: #748 landed with 1.0.341 while this was in CI, and #751 has 1.0.342. A pull request in conflict gets no CI run at all, and says so nowhere but in its merge state.

@@ -5,7 +5,11 @@ agents (pull request 738) and reproduced red on ``main`` before any fix.
    UTF-8, so a UTF-16 document with no byte-order mark hid ``<!DOCTYPE`` between NULs from the
    keyword search while expat (which sniffs the first two bytes for UTF-16 even when Python hands
    it a ``str``) read the declaration and expanded its entity into the schedule's title. The
-   keyword search stays in front: hardening refuses more, never less.
+   keyword search stays in front: hardening refuses more, never less. Since ADR-0558 no route
+   hands the parser that text: every route decodes with ``decode_mspdi_bytes`` (UTF-16 is read
+   as UTF-16 where its mark or its declaration establishes it, and refused by name where neither
+   does) and the text API refuses a NUL by name — so the callback is tested at the parser itself,
+   with the very text it was built for.
 2. **The converter is looked for only where the operator put it** — ``SF_MPXJ_HOME``, a checkout's
    ``tools/mpxj``, or ``tools/mpxj`` beside the installer's ``venv`` — never in any enclosing
    folder; on POSIX one another user could change is refused by name.
@@ -32,6 +36,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import shutil
 import stat
 import struct
@@ -69,23 +74,50 @@ _PLAIN_DOCUMENT = _DTD_DOCUMENT.replace(
     f'<!DOCTYPE Project [<!ENTITY e "{_ENTITY_TEXT}">]>', ""
 ).replace("&e;", "Plain")
 
-#: The four encodings a document is READ in today (decoded as UTF-8, re-sniffed by expat) …
+_NO_ENCODING = '<?xml version="1.0"?>'
+
+
+def _declaring_utf16(text: str) -> str:
+    """``text`` with its declaration naming UTF-16 — how a UTF-16 file without a mark says so."""
+    assert text.startswith(_NO_ENCODING), "the document's declaration moved; re-aim this helper"
+    return '<?xml version="1.0" encoding="UTF-16"?>' + text[len(_NO_ENCODING) :]
+
+
+#: The six encodings a document is READ in since ADR-0558: UTF-8 with or without a mark, UTF-16
+#: with a mark, and UTF-16 without one when its declaration names UTF-16. (ADR-0550 pinned four:
+#: the two UTF-16 forms below without a mark were read whatever their declaration said, decoded
+#: as UTF-8 and re-sniffed by expat — exactly, only because these documents are ASCII — and the
+#: two marked forms were refused as malformed: the decode turned the mark into two U+FFFD.)
 _READ_ENCODINGS = {
     "UTF-8": lambda text: text.encode("utf-8"),
     "UTF-8 with a byte-order mark": lambda text: b"\xef\xbb\xbf" + text.encode("utf-8"),
+    "UTF-16 little-endian with a mark": lambda text: b"\xff\xfe" + text.encode("utf-16-le"),
+    "UTF-16 big-endian with a mark": lambda text: b"\xfe\xff" + text.encode("utf-16-be"),
+    "UTF-16 little-endian, no mark, declared UTF-16": (
+        lambda text: _declaring_utf16(text).encode("utf-16-le")
+    ),
+    "UTF-16 big-endian, no mark, declared UTF-16": (
+        lambda text: _declaring_utf16(text).encode("utf-16-be")
+    ),
+}
+#: … and the two refused by name since ADR-0558: UTF-16 with no mark whose declaration names no
+#: encoding — XML 1.0 §4.3.3 reads such an entity as UTF-8, so its bytes establish nothing.
+_NO_MARK_UNDECLARED = {
     "UTF-16 little-endian, no mark": lambda text: text.encode("utf-16-le"),
     "UTF-16 big-endian, no mark": lambda text: text.encode("utf-16-be"),
 }
-#: … and two it is refused in as malformed, before and after ADR-0550 (the decode turns the mark
-#: into two U+FFFD; reading UTF-16 WITH a mark is an open item of the ADR, not changed here).
-_ALL_ENCODINGS = {
-    **_READ_ENCODINGS,
-    "UTF-16 little-endian with a mark": lambda text: b"\xff\xfe" + text.encode("utf-16-le"),
-    "UTF-16 big-endian with a mark": lambda text: b"\xfe\xff" + text.encode("utf-16-be"),
-}
+_ALL_ENCODINGS = {**_READ_ENCODINGS, **_NO_MARK_UNDECLARED}
 
 
 def _route_text(data: bytes, _tmp: Path) -> Any:
+    """The text API, given the text the importer's one decoder makes of the bytes (ADR-0558);
+    ADR-0550's route decoded them as UTF-8 with replacement, the decode every route used then."""
+    return parse_mspdi_text(mspdi.decode_mspdi_bytes(data))
+
+
+def _route_naive_text(data: bytes, _tmp: Path) -> Any:
+    """The text API, given what a caller that decodes the bytes as UTF-8 would hand it — the text
+    ADR-0550's routes made (``utf-8-sig`` with replacement)."""
     return parse_mspdi_text(data.decode("utf-8-sig", errors="replace"))
 
 
@@ -109,8 +141,16 @@ def test_a_declaration_is_refused_by_name_whatever_the_encoding(
     encoding: str, route: str, tmp_path: Path
 ) -> None:
     """The headline defect. Seen red on ``main`` @ 78685917: both UTF-16 no-mark encodings, on
-    all three routes, returned a schedule titled 'EXPANDED BY THE ENTITY'. Also red with the
-    parser callback removed (the six UTF-16 cases are read again)."""
+    all three routes, returned a schedule titled 'EXPANDED BY THE ENTITY'. At ADR-0550 it was
+    also red with the parser callback removed (the six UTF-16 cases were read again). ADR-0558
+    changed the set of encodings, not the claim: in every encoding the importer READS, the
+    declaration is refused by name. Seen red on ``main`` @ bb33bd23 for 10 of the 18: the marked
+    UTF-16 forms on file and upload (refused only as "malformed …") and every text-route case
+    (no decoder yet); the no-mark forms declared UTF-16 were refused there already, by the
+    callback. Since ADR-0558 the decoder hands the keyword search real text, so it refuses all
+    18 before the parser runs — green with the callback removed (measured); the callback's teeth
+    are pinned at the parser itself (``_WAYS_TO_THE_GUARD``, below). The no-mark forms that
+    declare no encoding are refused by the encoding rule instead (the test below)."""
     data = _READ_ENCODINGS[encoding](_DTD_DOCUMENT)
     with pytest.raises(ImporterError, match="DTD or entity declaration"):
         _ROUTES[route](data, tmp_path)
@@ -118,9 +158,11 @@ def test_a_declaration_is_refused_by_name_whatever_the_encoding(
 
 @pytest.mark.parametrize("encoding", list(_ALL_ENCODINGS))
 def test_the_entitys_text_never_reaches_a_schedule(encoding: str, tmp_path: Path) -> None:
-    """Whatever the encoding, the declared entity's text is never part of anything read — the
-    two marked UTF-16 forms are refused as malformed (unchanged), the rest by name. Seen red on
-    ``main`` for the two no-mark forms."""
+    """Whatever the encoding, the declared entity's text is never part of anything read — since
+    ADR-0558 the two no-mark forms that declare no encoding are refused by the encoding rule, the
+    rest by the DTD guard, each by name. Seen red on ``main`` @ 78685917 for the two no-mark
+    forms; on ``main`` @ bb33bd23 red for all eight on the text route, the first it tries (no
+    decoder yet) — file and upload refused every form there, the marked ones as malformed."""
     data = _ALL_ENCODINGS[encoding](_DTD_DOCUMENT)
     for route in _ROUTES.values():
         with pytest.raises(ImporterError):
@@ -129,13 +171,52 @@ def test_the_entitys_text_never_reaches_a_schedule(encoding: str, tmp_path: Path
 
 @pytest.mark.parametrize("route", list(_ROUTES))
 @pytest.mark.parametrize("encoding", list(_READ_ENCODINGS))
-def test_a_plain_document_is_read_in_every_encoding_it_was_read_in(
+def test_a_plain_document_is_read_in_every_encoding_the_importer_reads(
     encoding: str, route: str, tmp_path: Path
 ) -> None:
-    """The guard is not "refuse UTF-16": the same document without a declaration is read exactly
-    as before in all four encodings. Seen red with a fix that refuses a NUL in the text."""
+    """The guard is not "refuse UTF-16": the same document without a declaration is read in all
+    six encodings the importer reads. Seen red (ADR-0550) with a fix that refused a NUL in the
+    text while the routes still decoded UTF-16 as UTF-8. Renamed by ADR-0558 from "…in every
+    encoding it was read in": the four ADR-0550 pinned became these six (UTF-16 with a mark is
+    now read; UTF-16 without one is read when it declares UTF-16, refused by name when it does
+    not — the test below). Seen red on ``main`` @ bb33bd23 for 10 of the 18: the marked forms on
+    file and upload (refused as "malformed …") and every text-route case (no decoder yet); the
+    no-mark forms declared UTF-16 were read there too — exactly, because the document is ASCII."""
     schedule = _ROUTES[route](_READ_ENCODINGS[encoding](_PLAIN_DOCUMENT), tmp_path)
     assert (schedule.project_title, [t.unique_id for t in schedule.tasks]) == ("Plain", [1])
+
+
+#: the ``main`` @ bb33bd23 routes plus a caller that decodes the bytes as UTF-8 itself
+_ROUTES_AND_NAIVE_TEXT = {**_ROUTES, "naive text": _route_naive_text}
+
+
+@pytest.mark.parametrize("route", list(_ROUTES_AND_NAIVE_TEXT))
+@pytest.mark.parametrize("encoding", list(_NO_MARK_UNDECLARED))
+@pytest.mark.parametrize(
+    "document",
+    [_DTD_DOCUMENT, _PLAIN_DOCUMENT],
+    ids=["with a document type", "plain"],
+)
+def test_utf16_with_no_mark_and_no_encoding_declared_is_refused_by_name(
+    document: str, encoding: str, route: str, tmp_path: Path
+) -> None:
+    """ADR-0558: with neither a mark nor an encoding declaration an entity is UTF-8 (XML 1.0
+    §4.3.3), so UTF-16 bytes that say neither are refused by name on every route — a file, an
+    upload, the decoder — whatever they hold; and a caller that hands the text API the bytes
+    decoded as UTF-8 is refused by the NUL rule. These are the cases ADR-0550 pinned as read
+    (the plain document) and as refused by its callback (the document type): the reading was
+    exact only because the document is ASCII — a non-ASCII name came back garbled. Seen red on
+    ``main`` @ bb33bd23 for all 16: the plain document READ, the document type refused as a
+    "DTD or entity declaration", the text route without its decoder."""
+    data = _NO_MARK_UNDECLARED[encoding](document)
+    phrase = (
+        "MSPDI that holds a NUL character (U+0000) at character"
+        if route == "naive text"
+        else "MSPDI in UTF-16 without a byte-order mark must declare UTF-16; it declares no "
+        "encoding."
+    )
+    with pytest.raises(ImporterError, match=f"^{re.escape(phrase)}"):
+        _ROUTES_AND_NAIVE_TEXT[route](data, tmp_path)
 
 
 _DECLARATION_FORMS = {
@@ -148,18 +229,39 @@ _DECLARATION_FORMS = {
 }
 
 
+#: How a document reaches the DTD guard. ``UTF-8``: through the text API. ``… declared UTF-16``:
+#: through the decoder and the text API (ADR-0558). ``… decoded as UTF-8, to the parser``: the
+#: text ADR-0550's callback was built for — the keyword search cannot see a declaration whose
+#: characters stand between NULs, expat re-sniffs the text as UTF-16 and reads it — handed to the
+#: parser itself, because since ADR-0558 the text API refuses its NULs by name before the parser
+#: runs (so through the text API this test could no longer reach the callback at all).
+_WAYS_TO_THE_GUARD = {
+    "UTF-8": lambda document: parse_mspdi_text(document),
+    "UTF-16 little-endian, no mark, declared UTF-16": lambda document: parse_mspdi_text(
+        mspdi.decode_mspdi_bytes(_declaring_utf16(document).encode("utf-16-le"))
+    ),
+    "UTF-16 little-endian, no mark, decoded as UTF-8, to the parser": lambda document: (
+        mspdi._parse_document(document.encode("utf-16-le").decode("utf-8-sig", errors="replace"))
+    ),
+}
+
+
 @pytest.mark.parametrize("form", list(_DECLARATION_FORMS))
-@pytest.mark.parametrize("encoding", ["UTF-8", "UTF-16 little-endian, no mark"])
-def test_every_form_of_document_type_is_refused(form: str, encoding: str) -> None:
+@pytest.mark.parametrize("way", list(_WAYS_TO_THE_GUARD))
+def test_every_form_of_document_type_is_refused(form: str, way: str) -> None:
     """Every document type is refused, not only one with an internal subset. Seen red on
-    ``main``: all six forms in UTF-16 were read (ElementTree never fetches an external subset)."""
+    ``main``: all six forms in UTF-16 were read (ElementTree never fetches an external subset).
+    ADR-0558 re-aimed the UTF-16 half (it handed the text API the UTF-16-as-UTF-8 text, which the
+    text API now refuses by its NULs before the guard): that text now goes to the parser, and
+    UTF-16 that declares itself comes through the decoder. Seen red on ``main`` @ bb33bd23 only
+    for the decoder way (no decoder yet); the parser way is green there — it is ADR-0550's
+    callback — and red with the callback removed."""
     document = (
         f'<?xml version="1.0"?>{_DECLARATION_FORMS[form]}'
         f"<Project {NS}><StartDate>2026-03-02T08:00:00</StartDate></Project>"
     )
-    text = _READ_ENCODINGS[encoding](document).decode("utf-8-sig", errors="replace")
     with pytest.raises(ImporterError, match="DTD or entity declaration"):
-        parse_mspdi_text(text)
+        _WAYS_TO_THE_GUARD[way](document)
 
 
 def _bomb(depth: int = 9) -> str:
@@ -171,14 +273,18 @@ def _bomb(depth: int = 9) -> str:
     )
 
 
-@pytest.mark.parametrize("encoding", ["UTF-8", "UTF-16 little-endian, no mark"])
+@pytest.mark.parametrize("way", list(_WAYS_TO_THE_GUARD))
 def test_a_bomb_is_refused_at_the_declaration_before_anything_is_built(
-    encoding: str, monkeypatch: pytest.MonkeyPatch
+    way: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The refusal is the document-type callback's, which stops expat at once: no element and no
+    """The refusal comes before anything is built — the keyword search's where it can see the
+    declaration, else the document-type callback's, which stops expat at once: no element and no
     character reaches the tree builder, and the bomb is refused whatever expat's own limits are.
     Seen red on ``main`` (UTF-16): refused only by expat's amplification limit, as 'malformed',
-    after ~147 ms of expansion. Seen red with the callback removed (the same)."""
+    after ~147 ms of expansion. Seen red with the callback removed (the same). ADR-0558 moved the
+    UTF-16-as-UTF-8 text to the parser itself (``_WAYS_TO_THE_GUARD``; through the text API its
+    NULs are now refused first) and added UTF-16 that declares itself, through the decoder — red
+    on ``main`` @ bb33bd23 (no decoder yet), the keyword search's refusal once it exists."""
     seen: list[str] = []
 
     class Watching(ET.TreeBuilder):
@@ -191,9 +297,8 @@ def test_a_bomb_is_refused_at_the_declaration_before_anything_is_built(
             super().data(data)
 
     monkeypatch.setattr(mspdi.ET, "TreeBuilder", Watching)
-    text = _READ_ENCODINGS[encoding](_bomb()).decode("utf-8-sig", errors="replace")
     with pytest.raises(ImporterError, match="DTD or entity declaration"):
-        parse_mspdi_text(text)
+        _WAYS_TO_THE_GUARD[way](_bomb())
     assert seen == []
 
 

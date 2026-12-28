@@ -80,7 +80,7 @@ from pathlib import Path
 
 from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.msp_views import parse_views_json_text
-from schedule_forensics.importers.mspdi import parse_mspdi_text
+from schedule_forensics.importers.mspdi import decode_mspdi_bytes, parse_mspdi_text
 from schedule_forensics.model import Schedule
 
 logger = logging.getLogger("schedule_forensics.importers.mpp_mpxj")
@@ -155,8 +155,8 @@ def _java_on_path() -> str | None:
 
     On Windows the lookup is left as it was — it reads ``PATHEXT``, and asking a folder directly
     does that differently from one Python version to the next — and there the std-lib looks in
-    the working folder BEFORE ``PATH`` (read in its source, 3.11 and 3.13; UNVERIFIED by
-    execution: no Windows host). So an answer that is not an absolute path is never used: nothing
+    the working folder BEFORE ``PATH`` (read in its source, and executed on Windows Server 2025
+    with 3.11 and 3.13: ADR-0556). So an answer that is not an absolute path is never used: nothing
     is run from the working folder, though on Windows it is still looked in, and a ``java`` there
     hides ``PATH``'s own from this step (the install folders are still scanned)."""
     if _WINDOWS:
@@ -1202,7 +1202,9 @@ def parse_mpp(path: str | os.PathLike[str]) -> Schedule:
         # via the active batch JVM if a session is open (a big folder ingest), else a one-shot
         # subprocess — same result either way (see `_convert` / `mpxj_batch_session`).
         _convert(file_path, output_path, cap, work_dir)
-        mspdi_text = output_path.read_text(encoding="utf-8-sig", errors="replace")
+        # the converter writes UTF-8; its output is decoded by the importer's one decoder,
+        # strictly, like a file opened or uploaded (ADR-0558)
+        mspdi_text = decode_mspdi_bytes(output_path.read_bytes())
         # The converter also writes the saved VIEWS (filters/groups — feature #10) to a
         # sidecar, since MSPDI XML cannot carry them. Absent = an older converter → no views.
         sidecar = Path(str(output_path) + ".views.json")
