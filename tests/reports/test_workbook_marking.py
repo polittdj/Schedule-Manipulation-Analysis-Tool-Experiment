@@ -378,7 +378,7 @@ def _shipped_copy() -> dict[str, str]:
     assert len(steps) == 1, steps
     return {
         "the tour": steps[0],
-        "lodestar/README.md": (ROOT / "lodestar" / "README.md").read_text(encoding="utf-8"),
+        "lodestar/README.md": (ROOT / "marco" / "README.md").read_text(encoding="utf-8"),
         "README.md": (ROOT / "README.md").read_text(encoding="utf-8"),
     }
 

@@ -1,27 +1,31 @@
-# Handoff — 2026-12-28 (#750) (POLARIS: ADR-0556's Java lookup is executed on Windows, by a job that runs whenever the lookup changes · pull request #750 · ADR-0556 · v1.0.340)
+# Handoff — 2026-12-28 (Marco) (LODESTAR is Marco 3.0.0: the new name, the robot who points at his clipboard and then at you, the new file names · ADR-0597 · v1.0.342)
 
-> **Next-session card:** the rest of the pull requests of 2026-12-04 (#748, #751, #753), in that order, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
-> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+> **Next-session card:** when this is merged, the rest of the pull requests of 2026-12-04 (#748, #751, #753), in that order, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. Moving tasks by hand stays queued, as **Marco 3.1.0** (the kickoff that calls it LODESTAR 2.11.0: `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change Marco.
+> The operator, 2026-12-28: this is "the last request for Lodstar for a bit".
 
-> Written on `claude/magical-gauss-z6xlzq` (#750). CI's result and the merge are read off the pull request, never off this file.
+> Written on `claude/peaceful-galileo-i5n434`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0596**. Version **1.0.340** (unchanged: no product code). LODESTAR **2.10.1**, unchanged. `main` was `f2479c93` (#752) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0597**. Version **1.0.342** (1.0.341 is #748's). The standalone program is **Marco 3.0.0** (it was LODESTAR 2.10.1). `main` was `0b12e7d8` (#750) when this was written. QC-1 / QC-2 / QC-3 bind every session.
 
-## What this did (ADR-0556 is the record)
+## What this did (ADR-0597 is the record)
 
-- **ADR-0556 on Windows, executed:** `tools/java_lookup_census.py` plants a `java` in every place the lookup must not look, and `java-lookup-windows.yml` runs it on `windows-latest` under Python 3.11 and 3.13, with two deliberate breaks that must go red. It runs when the lookup, its tests, the census or the workflow change. No product code.
-- **Not run on the operator's own PC,** by their ruling: GitHub's Windows machines are enough.
+- **The name:** a person reads Marco everywhere: pages, messages, console, guides, exports, `Marco.pyz` / `Marco.bat` / `Marco.command` / `marco.sh`, the shortcut, the data folder. The kit's folder `lodestar/` is `marco/`. The code keeps `lodestar` in its modules, tests and tools, on purpose.
+- **What stays LODESTAR inside an export, on purpose:** the marks a restore looks for (the sheet "LODESTAR", the alt text, the record's key). **Never rename them:** every exported file would stop opening.
+- **Marco the robot:** redrawn as jointed shapes (`web/lodestar_marco.py`). On the launch page he points at the plan on his clipboard, then at the reader, and winks: 4.8 s, once; a press plays it again; still under reduced motion. His head is the header's mark, the favicon and the Desktop icon.
+- **An older set-up keeps working:** the `LODESTAR_…` settings are still read, the old shortcut is named and left alone.
 
 ## How it was checked
 
-- The census and its two deliberate breaks run on this pull request itself, on GitHub's Windows machines.
+- The released 2.10.1 archive against the new one, both ways: 6 exports each, restored and exported again, equal in every part but the name.
+- What he points at is measured in a browser (the finger's tip against the clipboard's edge), in `tests/lodestar/test_lodestar_marco_browser.py`; the name in `test_lodestar_name.py`.
 
 ## NOT done — and where each is recorded
 
-- ADR-0556's last section.
-- **#748, #751, #753:** merged with `main` and tested on their branches; each lands in its turn.
-- **The stress list S1 to S11 is closed** (`docs/STATE/stress-2026-12-27/README.md`). Found on the way and open: the solver finds the children of a summary by WBS only (ADR-0591, last section).
-- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- **For the operator, before the kit goes to others:** may the picture ship in a NASA tool, and is the name free to use? Nobody here can know (ADR-0597 §4).
+- Not double-clicked on a real Windows or macOS (ADR-0597 §4).
+- **#748, #751, #753** were written on the old folder: each merges `main` and rebuilds `marco/Marco.pyz` before it lands.
+- **The .exe** (Part F, `docs/STATE/lodestar-2.4-build/wip/notes/session22/NEXT-LEAD-PROMPT.md`) and the backlog of ADR-0583 §9 and ADR-0584.
 - Everything in the archive's top sections still stands, except what this did.
 
 ---

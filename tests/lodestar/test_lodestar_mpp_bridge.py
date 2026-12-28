@@ -108,7 +108,16 @@ fake_jvm = pytest.mark.skipif(
 #: Owner and mode bits are what the POSIX rule reads; Windows ACLs are not read (UNVERIFIED).
 posix_only = pytest.mark.skipif(os.name == "nt", reason="POSIX owner and mode bits")
 
-PINS = ("LODESTAR_JAVA", "SF_JAVA", "JAVA_HOME", "LODESTAR_MPXJ", "SF_MPXJ_HOME", "LOCALAPPDATA")
+PINS = (
+    "MARCO_JAVA",
+    "LODESTAR_JAVA",
+    "SF_JAVA",
+    "JAVA_HOME",
+    "MARCO_MPXJ",
+    "LODESTAR_MPXJ",
+    "SF_MPXJ_HOME",
+    "LOCALAPPDATA",
+)
 #: Synthetic bytes that begin the way an OLE2 document does — not a schedule.
 MPP = bytes.fromhex("d0cf11e0a1b11ae1") + b"synthetic bytes, not a schedule. " * 64
 #: What the fake converter "converts" them to.
@@ -311,19 +320,19 @@ class Machine:
     def ready(self, monkeypatch: pytest.MonkeyPatch, **spec: Any) -> tuple[Path, Path]:
         """A machine that can convert: the converter beside LODESTAR, a Java 21 pinned."""
         java = self.java(self.root / "pinned java" / "bin" / "java", **spec)
-        monkeypatch.setenv("LODESTAR_JAVA", str(java))
+        monkeypatch.setenv("MARCO_JAVA", str(java))
         return java, self.mpxj(self.app / "mpxj")
 
     def as_checkout(self, monkeypatch: pytest.MonkeyPatch) -> Path:
         """LODESTAR.pyz in a checkout of THIS repository: ``<root>/lodestar/LODESTAR.pyz``, with
         the archive's builder at ``<root>/tools/lodestar/build_lodestar.py``. Returns ``<root>``."""
-        self.app = self.root / "lodestar"
+        self.app = self.root / "marco"
         self.app.mkdir(exist_ok=True)
-        (self.app / "LODESTAR.pyz").write_bytes(b"PK\x05\x06" + bytes(18))
+        (self.app / "Marco.pyz").write_bytes(b"PK\x05\x06" + bytes(18))
         builder = self.root / "tools" / "lodestar" / "build_lodestar.py"
         builder.parent.mkdir(parents=True, exist_ok=True)
         builder.write_text("# the archive's builder\n", encoding="utf-8")
-        inside = self.app / "LODESTAR.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+        inside = self.app / "Marco.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
         monkeypatch.setattr(mpp_bridge, "_HERE", inside)
         return self.root
 
@@ -437,8 +446,8 @@ def machine(
     for folder in (box.app, box.systmp, box.cwd):
         folder.mkdir()
     monkeypatch.chdir(box.cwd)
-    (box.app / "LODESTAR.pyz").write_bytes(b"PK\x05\x06" + bytes(18))
-    inside = box.app / "LODESTAR.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+    (box.app / "Marco.pyz").write_bytes(b"PK\x05\x06" + bytes(18))
+    inside = box.app / "Marco.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
     monkeypatch.setattr(mpp_bridge, "_HERE", inside)
     monkeypatch.setattr(mpp_bridge, "_PIN", FAKE_PIN)  # lane CONV: this machine's converter
     monkeypatch.setattr(mpp_bridge, "_WINDOWS_JAVA_ROOTS", (tmp_path / "Program Files" / "Java",))
@@ -513,7 +522,7 @@ def test_the_converter_is_looked_for_in_the_documented_order(
     nowhere else (LODESTAR 2.5: no folder above LODESTAR is searched any more)."""
     root = machine.as_checkout(monkeypatch)  # <root>/lodestar/LODESTAR.pyz in a checkout
     java = machine.java(root / "pinned java" / "bin" / "java")
-    monkeypatch.setenv("LODESTAR_JAVA", str(java))
+    monkeypatch.setenv("MARCO_JAVA", str(java))
     monkeypatch.setenv("LOCALAPPDATA", str(root / "LocalAppData"))
     installs = {
         "the Windows install": root / "LocalAppData",
@@ -521,7 +530,7 @@ def test_the_converter_is_looked_for_in_the_documented_order(
         "the macOS install": root / "home" / "Library" / "Application Support",
     }
     places = {
-        "LODESTAR_MPXJ": machine.mpxj(root / "pinned for lodestar"),
+        "MARCO_MPXJ": machine.mpxj(root / "pinned for lodestar"),
         "SF_MPXJ_HOME": machine.mpxj(root / "pinned for the product"),
         "beside": machine.mpxj(machine.app / "mpxj"),
         "tools beside": machine.mpxj(machine.app / "tools" / "mpxj"),
@@ -531,7 +540,7 @@ def test_the_converter_is_looked_for_in_the_documented_order(
             for which, under in installs.items()
         },
     }
-    monkeypatch.setenv("LODESTAR_MPXJ", str(places["LODESTAR_MPXJ"]))
+    monkeypatch.setenv("MARCO_MPXJ", str(places["MARCO_MPXJ"]))
     monkeypatch.setenv("SF_MPXJ_HOME", str(places["SF_MPXJ_HOME"]))
     for source, expected in places.items():
         assert mpp_bridge.capability().mpxj == expected, source
@@ -541,7 +550,7 @@ def test_the_converter_is_looked_for_in_the_documented_order(
     nothing = mpp_bridge.capability()
     assert (nothing.available, nothing.java, nothing.mpxj) == (False, None, None)
     assert nothing.reason.startswith(
-        "The .mpp converter was not found: there is no mpxj folder beside LODESTAR"
+        "The .mpp converter was not found: there is no mpxj folder beside Marco"
     )
 
 
@@ -556,7 +565,7 @@ def test_from_a_source_checkout_the_vendored_converter_is_found(
 
 
 @fake_jvm
-@pytest.mark.parametrize("pin", ["LODESTAR_MPXJ", "SF_MPXJ_HOME"])
+@pytest.mark.parametrize("pin", ["MARCO_MPXJ", "LODESTAR_MPXJ", "SF_MPXJ_HOME"])
 def test_a_pinned_converter_that_is_not_there_is_refused_never_passed_over(
     pin: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
 ) -> None:
@@ -578,7 +587,7 @@ def test_a_converter_folder_without_its_jars_is_refused_by_name(
     machine: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     machine.java(machine.root / "java", version="21")
-    monkeypatch.setenv("LODESTAR_JAVA", str(machine.root / "java"))
+    monkeypatch.setenv("MARCO_JAVA", str(machine.root / "java"))
     home = machine.mpxj(machine.app / "mpxj", jars=False)
     cap = mpp_bridge.capability()
     assert not cap.available and cap.mpxj is None
@@ -595,7 +604,7 @@ def test_a_converter_whose_path_would_split_the_class_path_is_refused_by_name(
     or load main class" — which would read as an incomplete folder. It is named for what it is."""
     machine.ready(monkeypatch)
     home = machine.mpxj(machine.root / f"odd{os.pathsep}dir" / "mpxj")
-    monkeypatch.setenv("LODESTAR_MPXJ", str(home))
+    monkeypatch.setenv("MARCO_MPXJ", str(home))
     cap = mpp_bridge.capability()
     assert (cap.available, cap.mpxj) == (False, None)
     assert cap.reason.startswith(
@@ -622,7 +631,7 @@ def test_nothing_in_a_folder_above_lodestar_is_looked_at_and_nothing_there_runs(
     cap = mpp_bridge.capability()
     assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
     assert cap.reason.startswith(
-        "The .mpp converter was not found: there is no mpxj folder beside LODESTAR"
+        "The .mpp converter was not found: there is no mpxj folder beside Marco"
     )
     assert spy.calls == [] and calls(planted) == []
     # the converter beside LODESTAR: the jre folders above it are still never asked
@@ -641,12 +650,12 @@ def test_a_pinned_converter_brings_no_java_of_its_neighbours(
     one of LODESTAR's own places — not beside a converter a setting points to, wherever that is."""
     pinned = machine.mpxj(machine.root / "somewhere" / "mpxj")
     beside_it = machine.java(machine.root / "somewhere" / "jre" / "bin" / "java")
-    monkeypatch.setenv("LODESTAR_MPXJ", str(pinned))
+    monkeypatch.setenv("MARCO_MPXJ", str(pinned))
     cap = mpp_bridge.capability()
     assert (cap.available, cap.mpxj) == (False, pinned)
     assert cap.reason.startswith("No Java runtime was found")
     assert spy.calls == [] and calls(beside_it) == []
-    monkeypatch.delenv("LODESTAR_MPXJ")
+    monkeypatch.delenv("MARCO_MPXJ")
     own = machine.mpxj(machine.app / "tools" / "mpxj")
     with_it = machine.java(machine.app / "tools" / "jre" / "bin" / "java")
     assert (mpp_bridge.capability().mpxj, mpp_bridge.capability().java) == (own, str(with_it))
@@ -669,9 +678,9 @@ def test_a_checkout_is_recognised_by_its_exact_layout_and_nothing_else(
     assert mpp_bridge.capability().mpxj is None
     builder.write_text("# the archive's builder\n", encoding="utf-8")
     for archive in (
-        root / "lodestar" / "PROBE.pyz",  # the archive under another name
-        root / "elsewhere" / "LODESTAR.pyz",  # in a folder of another name
-        root / "deeper" / "lodestar" / "LODESTAR.pyz",  # one folder deeper: <root> is not its repo
+        root / "marco" / "PROBE.pyz",  # the archive under another name
+        root / "elsewhere" / "Marco.pyz",  # in a folder of another name
+        root / "deeper" / "marco" / "Marco.pyz",  # one folder deeper: <root> is not its repo
     ):
         archive.parent.mkdir(parents=True, exist_ok=True)
         archive.write_bytes(b"PK\x05\x06" + bytes(18))
@@ -1222,11 +1231,11 @@ def test_a_java_an_acl_lets_another_user_change_is_never_run(
     machine.mpxj(machine.app / "mpxj")
     java = machine.java(machine.root / "acl java" / "bin" / "java")
     _set_acl(java, _writable_by(OTHER_ID, folder=True))
-    monkeypatch.setenv("LODESTAR_JAVA", str(java))
+    monkeypatch.setenv("MARCO_JAVA", str(java))
     cap = mpp_bridge.capability()
     assert (cap.available, cap.java) == (False, None)
     assert cap.reason.startswith(
-        f"LODESTAR_JAVA points to {java}, but {java} can be changed by another user of this "
+        f"MARCO_JAVA points to {java}, but {java} can be changed by another user of this "
         "computer, so it was not run; "
     ), cap.reason
     assert spy.calls == [] and calls(java) == []
@@ -1361,19 +1370,19 @@ def test_a_java_another_user_can_change_is_never_run_not_even_asked_its_version(
     (machine.root / "safe").mkdir()
     (machine.root / "safe" / "java").symlink_to(unsafe)  # a safe folder, an unsafe program
     for pinned in (unsafe, machine.root / "safe" / "java"):
-        monkeypatch.setenv("LODESTAR_JAVA", str(pinned))
+        monkeypatch.setenv("MARCO_JAVA", str(pinned))
         spy.calls.clear()
         cap = mpp_bridge.capability()
         assert (cap.available, cap.java) == (False, None)
         assert cap.reason.startswith(
-            f"LODESTAR_JAVA points to {unsafe}, but {shared} can be changed by another user of "
+            f"MARCO_JAVA points to {unsafe}, but {shared} can be changed by another user of "
             "this computer, so it was not run; the .mpp converter needs Java 17 or newer. "
             "Correct or remove that setting. "
         )
         assert spy.calls == [] and calls(unsafe) == []
     shared.chmod(0o755)
     unsafe.chmod(0o757)  # the program itself, writable by anyone
-    monkeypatch.delenv("LODESTAR_JAVA")
+    monkeypatch.delenv("MARCO_JAVA")
     assert mpp_bridge.capability().java == str(good) and calls(unsafe) == []
 
 
@@ -1387,7 +1396,7 @@ def test_java_is_looked_for_in_the_documented_order(
     root = machine.root
     machine.mpxj(machine.app / "tools" / "mpxj")  # tools/mpxj beside LODESTAR: tools/jre with it
     javas = {
-        "LODESTAR_JAVA": machine.java(root / "pin lodestar" / "java"),
+        "MARCO_JAVA": machine.java(root / "pin lodestar" / "java"),
         "SF_JAVA": machine.java(root / "pin product" / "java"),
         "JAVA_HOME": machine.java(root / "java home" / "bin" / "java"),
         "PATH": machine.java(root / "on path" / "java"),
@@ -1397,7 +1406,7 @@ def test_java_is_looked_for_in_the_documented_order(
             root / "Program Files" / "Java" / "jdk-21.0.4+7" / "bin" / "java.exe"
         ),
     }
-    monkeypatch.setenv("LODESTAR_JAVA", str(javas["LODESTAR_JAVA"]))
+    monkeypatch.setenv("MARCO_JAVA", str(javas["MARCO_JAVA"]))
     monkeypatch.setenv("SF_JAVA", str(javas["SF_JAVA"]))
     monkeypatch.setenv("JAVA_HOME", str(root / "java home"))
     monkeypatch.setenv("PATH", str(root / "on path"))
@@ -1410,8 +1419,8 @@ def test_java_is_looked_for_in_the_documented_order(
     assert (gone.available, gone.java) == (False, None)
     assert gone.mpxj == machine.app / "tools" / "mpxj"  # the converter WAS found
     assert gone.reason.startswith(
-        "No Java runtime was found (checked LODESTAR_JAVA, SF_JAVA, JAVA_HOME, PATH, a jre "
-        "folder beside LODESTAR and the standard install folders); the .mpp converter needs "
+        "No Java runtime was found (checked MARCO_JAVA, SF_JAVA, JAVA_HOME, PATH, a jre "
+        "folder beside Marco and the standard install folders); the .mpp converter needs "
         "Java 17 or newer."
     )
 
@@ -1422,11 +1431,11 @@ def test_a_pin_may_name_the_java_folder_and_a_relative_one_is_made_absolute(
 ) -> None:
     machine.mpxj(machine.app / "mpxj")
     java = machine.java(machine.root / "jdk-21" / "bin" / "java")
-    monkeypatch.setenv("LODESTAR_JAVA", str(machine.root / "jdk-21"))  # the folder, JAVA_HOME-style
+    monkeypatch.setenv("MARCO_JAVA", str(machine.root / "jdk-21"))  # the folder, JAVA_HOME-style
     assert mpp_bridge.capability().java == str(java)
     monkeypatch.chdir(machine.root)
-    monkeypatch.setenv("LODESTAR_JAVA", os.path.join("jdk-21", "bin", "java"))
-    monkeypatch.setenv("LODESTAR_MPXJ", os.path.join("app", "mpxj"))
+    monkeypatch.setenv("MARCO_JAVA", os.path.join("jdk-21", "bin", "java"))
+    monkeypatch.setenv("MARCO_MPXJ", os.path.join("app", "mpxj"))
     cap = mpp_bridge.capability()
     assert (cap.java, cap.mpxj) == (str(java), machine.app / "mpxj")
     # the converter is started in ANOTHER working directory, where a relative path means nothing
@@ -1476,7 +1485,7 @@ def test_an_old_java_early_in_the_order_does_not_hide_a_usable_one_later(
 
 
 @fake_jvm
-@pytest.mark.parametrize("pin", ["LODESTAR_JAVA", "SF_JAVA"])
+@pytest.mark.parametrize("pin", ["MARCO_JAVA", "LODESTAR_JAVA", "SF_JAVA"])
 @pytest.mark.parametrize(
     ("spec", "said"),
     [
@@ -1521,17 +1530,17 @@ def test_a_pinned_java_that_cannot_be_used_is_refused_by_name_never_passed_over(
 def test_the_first_java_pin_that_is_set_is_the_answer(
     machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
 ) -> None:
-    """``LODESTAR_JAVA`` set: ``SF_JAVA`` is not consulted, however good the Java it names."""
+    """``MARCO_JAVA`` set: ``SF_JAVA`` is not consulted, however good the Java it names."""
     machine.mpxj(machine.app / "mpxj")
     old = machine.java(machine.root / "old" / "java", version="1.8.0_292")
     good = machine.java(machine.root / "good" / "java")
-    monkeypatch.setenv("LODESTAR_JAVA", str(old))
+    monkeypatch.setenv("MARCO_JAVA", str(old))
     monkeypatch.setenv("SF_JAVA", str(good))
     assert mpp_bridge.capability().reason.startswith(
-        f"LODESTAR_JAVA points to {old}, which is Java 8; "
+        f"MARCO_JAVA points to {old}, which is Java 8; "
     )
     assert spy.asked() == [str(old)] and calls(good) == []
-    monkeypatch.delenv("LODESTAR_JAVA")
+    monkeypatch.delenv("MARCO_JAVA")
     assert mpp_bridge.capability().java == str(good)
 
 
@@ -1642,10 +1651,10 @@ def test_a_file_that_is_no_program_is_named_and_a_pin_that_names_nothing_is_name
         f"Java was found at {machine.root / 'on path' / 'java'}, but its version could not be "
         "read (it could not be started); "
     )
-    monkeypatch.setenv("LODESTAR_JAVA", str(machine.root / "nowhere"))
+    monkeypatch.setenv("MARCO_JAVA", str(machine.root / "nowhere"))
     reason = mpp_bridge.capability().reason  # the FIRST thing in the order is what is named
     assert reason.startswith(
-        f"LODESTAR_JAVA points to {machine.root / 'nowhere'}, which is not a Java program; the "
+        f"MARCO_JAVA points to {machine.root / 'nowhere'}, which is not a Java program; the "
         ".mpp converter needs Java 17 or newer. "
     )
 
@@ -1658,17 +1667,17 @@ def test_nonsense_in_every_setting_is_a_sentence_never_an_exception(
     answers with a ``Capability``."""
     machine.mpxj(machine.app / "mpxj")
     (machine.root / "a file").write_text("x", encoding="utf-8")
-    for var in ("LODESTAR_JAVA", "SF_JAVA", "JAVA_HOME", "LOCALAPPDATA"):
+    for var in ("MARCO_JAVA", "SF_JAVA", "JAVA_HOME", "LOCALAPPDATA"):
         monkeypatch.setenv(var, str(machine.root / "a file" / "below a file"))
     monkeypatch.setenv("PATH", f"{machine.root / 'a file'}{os.pathsep}relative{os.pathsep}")
     cap = mpp_bridge.capability()
     assert (cap.available, cap.java, cap.mpxj) == (False, None, machine.app / "mpxj")
-    assert cap.reason.startswith("LODESTAR_JAVA points to ")
-    for var in ("LODESTAR_MPXJ", "SF_MPXJ_HOME"):
+    assert cap.reason.startswith("MARCO_JAVA points to ")
+    for var in ("MARCO_MPXJ", "SF_MPXJ_HOME"):
         monkeypatch.setenv(var, str(machine.root / "a file" / "below a file"))
     cap = mpp_bridge.capability()
     assert (cap.available, cap.mpxj) == (False, None)
-    assert cap.reason.startswith("The .mpp converter was not found: LODESTAR_MPXJ points to ")
+    assert cap.reason.startswith("The .mpp converter was not found: MARCO_MPXJ points to ")
 
 
 @fake_jvm
@@ -1691,7 +1700,7 @@ def test_a_version_banner_on_stdout_is_read_and_nothing_reaches_the_console(
     own = hashlib.sha256(FAKE_CLASS).hexdigest()[:16]
     assert capfd.readouterr() == (
         f"Read with the .mpp converter at {home} (MpxjToMspdi.class sha256 {own}…), the "
-        "converter this LODESTAR was built with.\n",
+        "converter this Marco was built with.\n",
         "",
     )  # LODESTAR's console says which converter ran — and nothing whatever a JVM says
 
@@ -1706,13 +1715,11 @@ def test_every_reason_tells_the_operator_both_ways_forward(
     machine.java(machine.root / "on path" / "java", version="11.0.20")
     monkeypatch.setenv("PATH", str(machine.root / "on path"))
     reasons.append(mpp_bridge.capability().reason)  # a java too old
-    monkeypatch.setenv("LODESTAR_MPXJ", str(machine.root / "nowhere"))
+    monkeypatch.setenv("MARCO_MPXJ", str(machine.root / "nowhere"))
     reasons.append(mpp_bridge.capability().reason)  # a pinned converter that is not there
     assert len(set(reasons)) == 4
     for reason in reasons:
-        assert (
-            "Java 17 or newer" in reason and "mpxj folder" in reason and "beside LODESTAR" in reason
-        )
+        assert "Java 17 or newer" in reason and "mpxj folder" in reason and "beside Marco" in reason
         assert reason.endswith(
             "Or load the schedule with none of this: in MS Project choose File > Save As > XML "
             "Format and load that .xml file, which needs nothing but Python."
@@ -1728,8 +1735,8 @@ def test_every_reason_tells_the_operator_both_ways_forward(
 #: the working folder gone — the two controls below), or a working folder that exists to read the
 #: relative path from, which is what a RELATIVE path needs.
 _NO_FOLDER = (
-    ", which is read from the folder LODESTAR was started in, and that folder cannot be read "
-    f"({os.strerror(errno.ENOENT)}) — write it as a full path, or start LODESTAR again from a "
+    ", which is read from the folder Marco was started in, and that folder cannot be read "
+    f"({os.strerror(errno.ENOENT)}) — write it as a full path, or start Marco again from a "
     "folder that exists"
 )
 _XML_WAY = (
@@ -1741,14 +1748,14 @@ _XML_WAY = (
 #: LODESTAR's voice — each setting as written, and the one thing to do.
 _PASSED_OVER = (
     "Passed over: {named} — each names a folder by a path that is not a full path on this "
-    "system, which would be read from whatever folder LODESTAR was started in. Give the full "
+    "system, which would be read from whatever folder Marco was started in. Give the full "
     "path. "
 )
 #: The way forward every refusal of the Java search gives before the way that needs none of it.
 _JAVA_WAY = (
-    "Install Java 17 or newer, or set LODESTAR_JAVA to its java program (no admin rights? "
-    "extract a portable Java 17+ zip into a folder named jre beside LODESTAR), and keep the "
-    "mpxj folder beside LODESTAR. "
+    "Install Java 17 or newer, or set MARCO_JAVA to its java program (no admin rights? "
+    "extract a portable Java 17+ zip into a folder named jre beside Marco), and keep the "
+    "mpxj folder beside Marco. "
 )
 
 
@@ -1781,7 +1788,7 @@ def _one_line_both_ways_and_no_more_of_a_path(reason: str, box: Machine) -> None
 
 @fake_jvm
 @posix_only
-@pytest.mark.parametrize("pin", ["LODESTAR_MPXJ", "SF_MPXJ_HOME"])
+@pytest.mark.parametrize("pin", ["MARCO_MPXJ", "LODESTAR_MPXJ", "SF_MPXJ_HOME"])
 def test_a_relative_converter_pin_is_refused_by_name_when_the_working_folder_is_gone(
     pin: str, machine: Machine, monkeypatch: pytest.MonkeyPatch, spy: Spy
 ) -> None:
@@ -1801,7 +1808,7 @@ def test_a_relative_converter_pin_is_refused_by_name_when_the_working_folder_is_
         assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
         assert cap.reason.startswith(
             f"The .mpp converter was not looked for: {pin} is set to a relative path ({written})"
-            f"{_NO_FOLDER}. Keep the whole mpxj folder (classes and lib) beside LODESTAR.pyz, "
+            f"{_NO_FOLDER}. Keep the whole mpxj folder (classes and lib) beside Marco.pyz, "
         )
         _one_line_both_ways_and_no_more_of_a_path(cap.reason, machine)
         with pytest.raises(BridgeError) as refused:
@@ -1814,7 +1821,7 @@ def test_a_relative_converter_pin_is_refused_by_name_when_the_working_folder_is_
 
 @fake_jvm
 @posix_only
-@pytest.mark.parametrize("pin", ["LODESTAR_JAVA", "SF_JAVA"])
+@pytest.mark.parametrize("pin", ["MARCO_JAVA", "LODESTAR_JAVA", "SF_JAVA"])
 @pytest.mark.parametrize(
     "written",
     [
@@ -1931,7 +1938,7 @@ def test_a_relative_unpinned_java_is_passed_over_and_named_when_the_working_fold
 @pytest.mark.parametrize(
     ("converter_pin", "java_pin"),
     [
-        pytest.param("LODESTAR_MPXJ", "LODESTAR_JAVA", id="lodestar-pins"),
+        pytest.param("MARCO_MPXJ", "MARCO_JAVA", id="lodestar-pins"),
         pytest.param("SF_MPXJ_HOME", "SF_JAVA", id="product-pins"),
     ],
 )
@@ -2021,9 +2028,9 @@ def test_where_lodestar_is_cannot_be_told_nothing_beside_it_is_looked_for_and_it
     cap = mpp_bridge.capability()
     assert (cap.available, cap.java, cap.mpxj) == (False, None, None)
     assert cap.reason == (
-        "The .mpp converter was not looked for: LODESTAR was started by a relative path from a "
+        "The .mpp converter was not looked for: Marco was started by a relative path from a "
         f"folder that cannot be read ({os.strerror(errno.ENOENT)}), so it cannot tell which "
-        f"folder it is in — start LODESTAR again from a folder that exists. {_XML_WAY}"
+        f"folder it is in — start Marco again from a folder that exists. {_XML_WAY}"
     )
     _one_line_both_ways_and_no_more_of_a_path(cap.reason, machine)
     with pytest.raises(BridgeError) as refused:
@@ -2036,8 +2043,8 @@ def test_where_lodestar_is_cannot_be_told_nothing_beside_it_is_looked_for_and_it
 
 #: The sentence for no Java at all, up to its two ways forward.
 _NO_JAVA = (
-    "No Java runtime was found (checked LODESTAR_JAVA, SF_JAVA, JAVA_HOME, PATH, a jre folder "
-    "beside LODESTAR and the standard install folders); the .mpp converter needs Java 17 or "
+    "No Java runtime was found (checked MARCO_JAVA, SF_JAVA, JAVA_HOME, PATH, a jre folder "
+    "beside Marco and the standard install folders); the .mpp converter needs Java 17 or "
     "newer. "
 )
 
@@ -2411,12 +2418,12 @@ def test_every_refusal_of_the_java_search_names_every_setting_passed_over(
         f"{all_three}{_JAVA_WAY}{_XML_WAY}"
     )
     assert spy.asked() == [str(old)]
-    monkeypatch.setenv("LODESTAR_JAVA", str(old))  # a pin: the answer; nothing passed over
+    monkeypatch.setenv("MARCO_JAVA", str(old))  # a pin: the answer; nothing passed over
     assert mpp_bridge.capability().reason == (
-        f"LODESTAR_JAVA points to {old}, which is Java 11; the .mpp converter needs Java 17 or "
+        f"MARCO_JAVA points to {old}, which is Java 11; the .mpp converter needs Java 17 or "
         f"newer. Correct or remove that setting. {_JAVA_WAY}{_XML_WAY}"
     )
-    monkeypatch.delenv("LODESTAR_JAVA")
+    monkeypatch.delenv("MARCO_JAVA")
     old.unlink()
     monkeypatch.setenv("PATH", "")  # set, but empty: no folder at all
     monkeypatch.delenv("LOCALAPPDATA")
@@ -2921,7 +2928,7 @@ def test_a_second_conversion_is_refused_by_name_while_one_runs(
         mpp_bridge.convert(MPP, NAME)
     took = time.monotonic() - began
     assert str(refused.value) == (
-        f"{NAME} was not converted: another .mpp is being converted right now, and LODESTAR "
+        f"{NAME} was not converted: another .mpp is being converted right now, and Marco "
         "converts one at a time. Load it again once that one is done."
     )
     assert took < 1.0, took  # at once — not once the first is done
@@ -2939,10 +2946,10 @@ def test_a_second_conversion_is_refused_by_name_while_one_runs(
 #: ``/convert`` runs one conversion in the server's own request thread — the shape the upload
 #: route of a later stage has. ``argv``: the bytes to convert (hex), then, optionally, the sweep
 #: age to start with.
-_CONVERTING_LODESTAR = r"""
+_CONVERTING_MARCO = r"""
 import signal, sys
 # as from a terminal, however this test run was started (a background job inherits SIGINT and
-# a nohup'd one SIGHUP ignored — LODESTAR leaves an ignored signal ignored)
+# a nohup'd one SIGHUP ignored — Marco leaves an ignored signal ignored)
 signal.signal(signal.SIGINT, signal.default_int_handler)
 signal.signal(signal.SIGTERM, signal.SIG_DFL)
 signal.signal(signal.SIGHUP, signal.SIG_DFL)
@@ -2972,7 +2979,7 @@ def _lodestar(machine: Machine, *args: str) -> tuple[subprocess.Popen[bytes], in
         env.setdefault("PYTHONUSERBASE", site.USER_BASE)
     with out.open("wb") as sink:
         proc = _REAL_POPEN(
-            [sys.executable, "-c", _CONVERTING_LODESTAR, *args],
+            [sys.executable, "-c", _CONVERTING_MARCO, *args],
             cwd=machine.cwd,
             env=env,
             stdin=subprocess.DEVNULL,
@@ -2989,7 +2996,7 @@ def _lodestar(machine: Machine, *args: str) -> tuple[subprocess.Popen[bytes], in
             break
         time.sleep(0.05)
     _end(proc)
-    pytest.fail(f"LODESTAR never printed its address: {out.read_text(errors='replace')!r}")
+    pytest.fail(f"Marco never printed its address: {out.read_text(errors='replace')!r}")
 
 
 def _get(port: int, path: str) -> None:
@@ -3100,9 +3107,9 @@ def test_a_lodestar_stopped_mid_conversion_leaves_no_folder_and_no_converter(
         if pid and _running(pid):
             os.kill(pid, signal.SIGKILL)  # never leave a stray converter behind this test
     said = out.read_text(encoding="utf-8", errors="replace")
-    assert (code, said.splitlines()[-1]) == (0, "LODESTAR stopped."), said
+    assert (code, said.splitlines()[-1]) == (0, "Marco stopped."), said
     assert not private.exists() and machine.left() == []
-    assert not outlived, "the converter outlived LODESTAR"
+    assert not outlived, "the converter outlived Marco"
 
 
 @fake_jvm
@@ -3133,10 +3140,10 @@ def test_a_lodestar_stopped_while_a_java_wrapper_converts_leaves_no_jvm_and_does
             if _running(pid):
                 os.kill(pid, signal.SIGKILL)
     said = out.read_text(encoding="utf-8", errors="replace")
-    assert (code, said.splitlines()[-1]) == (0, "LODESTAR stopped."), said
+    assert (code, said.splitlines()[-1]) == (0, "Marco stopped."), said
     assert took < 5, took  # not the 10 s stop wait
     assert not private.exists() and machine.left() == []
-    assert outlived == [], "the wrapper's JVM outlived LODESTAR"
+    assert outlived == [], "the wrapper's JVM outlived Marco"
 
 
 @fake_jvm
@@ -3176,9 +3183,9 @@ def test_a_second_signal_cannot_cut_lodestars_clean_up_short(
         if pid and _running(pid):
             os.kill(pid, signal.SIGKILL)
     said = out.read_text(encoding="utf-8", errors="replace")
-    assert (code, said.splitlines()[-1]) == (0, "LODESTAR stopped."), said
+    assert (code, said.splitlines()[-1]) == (0, "Marco stopped."), said
     assert not private.exists() and machine.left() == []
-    assert not outlived, "the converter outlived LODESTAR"
+    assert not outlived, "the converter outlived Marco"
 
 
 @fake_jvm
@@ -3326,7 +3333,7 @@ def test_a_ctrl_c_during_a_clean_up_that_quit_began_cannot_cut_it_short(
     finally:
         signal.signal(signal.SIGINT, before)
     assert (code, done) == (0, ["stopped", "closed"])
-    assert capsys.readouterr().out.splitlines()[-1] == "LODESTAR stopped."
+    assert capsys.readouterr().out.splitlines()[-1] == "Marco stopped."
     assert restored is signal.default_int_handler  # main() put it back as it found it
 
 
@@ -3369,7 +3376,7 @@ def test_main_names_each_folder_stop_left_on_the_way_out_after_a_ctrl_c(
     assert code == 0 and all((folder / "input.mpp").is_file() for folder in folders)
     assert printed[-3:] == [
         *(_LEFT_BEHIND.format(folder=folder, why="it is still there") for folder in folders),
-        "LODESTAR stopped.",
+        "Marco stopped.",
     ]
 
 
@@ -3536,7 +3543,7 @@ def test_stop_ends_a_conversion_running_in_another_thread_and_starts_no_new_one(
     assert not worker.is_alive() and len(failed) == 1 and isinstance(failed[0], BridgeError)
     assert not Path(seen["argv"][-2]).parent.exists() and machine.left() == []
     assert _gone(seen["pid"])
-    with pytest.raises(BridgeError, match=r"LODESTAR is stopping, so the \.mpp was not converted"):
+    with pytest.raises(BridgeError, match=r"Marco is stopping, so the \.mpp was not converted"):
         mpp_bridge.convert(MPP, NAME)
     assert len(conversions(java)) == 1
 
@@ -3670,7 +3677,7 @@ def test_a_conversion_that_quit_stopped_says_lodestar_is_stopping(
     asked for once LODESTAR is stopping starts anything — not even ``java -version`` — however
     close the two come: a ``stop()`` that lands between ``convert()``'s first look and the moment
     it holds its lock is caught by the second look, before ``capability()``."""
-    stopping = "LODESTAR is stopping, so the .mpp was not converted."
+    stopping = "Marco is stopping, so the .mpp was not converted."
     java, _home = machine.ready(monkeypatch, sleep=30)
     told: list[BaseException] = []
 
@@ -4240,7 +4247,7 @@ def test_an_output_over_the_cap_is_said_in_bytes_that_read_as_more_than_the_cap(
     with pytest.raises(BridgeError) as refused:
         mpp_bridge.convert(MPP, NAME)
     said = re.match(
-        rf"{re.escape(NAME)} converts to ([0-9,]+) bytes of XML, more than the 64 MB LODESTAR "
+        rf"{re.escape(NAME)} converts to ([0-9,]+) bytes of XML, more than the 64 MB Marco "
         r"reads as one schedule\. ",
         str(refused.value),
     )
@@ -4265,7 +4272,7 @@ def test_an_output_over_the_cap_is_refused_by_size_and_one_at_the_cap_is_read(
     with pytest.raises(BridgeError) as refused:
         mpp_bridge.convert(MPP, NAME)
     assert str(refused.value).startswith(
-        f"{NAME} converts to 67,108,865 bytes of XML, more than the 64 MB LODESTAR reads as one "
+        f"{NAME} converts to 67,108,865 bytes of XML, more than the 64 MB Marco reads as one "
         "schedule. "
     )
     assert machine.left() == []
@@ -4297,8 +4304,7 @@ def test_a_converter_past_the_cap_that_ends_before_the_next_look_is_judged_by_wh
     with pytest.raises(BridgeError) as refused:
         mpp_bridge.convert(MPP, NAME)
     assert str(refused.value).startswith(
-        f"{NAME} converts to 4,097 bytes of XML, more than the 0 MB LODESTAR reads as one "
-        "schedule. "
+        f"{NAME} converts to 4,097 bytes of XML, more than the 0 MB Marco reads as one schedule. "
     ), str(refused.value)
     assert machine.left() == []
 
@@ -4306,7 +4312,7 @@ def test_a_converter_past_the_cap_that_ends_before_the_next_look_is_judged_by_wh
 #: How the watch's refusal begins: the size it SAW, a lower bound of what the file converts to.
 _WATCHED = re.compile(
     rf"{re.escape(NAME)} converts to at least ([0-9,]+) bytes of XML, more than the 0 MB "
-    r"LODESTAR reads as one schedule, so the converter was stopped\. Save the part of the "
+    r"Marco reads as one schedule, so the converter was stopped\. Save the part of the "
     r"schedule the slide needs as a file of its own in MS Project and load that\."
 )
 
@@ -4486,9 +4492,9 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
     from site-packages — ``__file__`` is then INSIDE the archive. And the stage-A attack's
     reproducer in its real form, on every interpreter: a ``tools/mpxj`` and ``tools/jre`` in the
     folders above an archive that is not in a checkout are never looked at, nothing there runs."""
-    folder = machine.root / "Desk Top" / "lodestar"
+    folder = machine.root / "Desk Top" / "marco"
     folder.mkdir(parents=True)
-    with zipfile.ZipFile(folder / "LODESTAR.pyz", "w", zipfile.ZIP_STORED) as archive:
+    with zipfile.ZipFile(folder / "Marco.pyz", "w", zipfile.ZIP_STORED) as archive:
         for member, source in sorted(_archive_members().items()):
             archive.writestr(member, source)
         archive.writestr(
@@ -4522,7 +4528,7 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
             "FAKE_PIN": json.dumps(FAKE_PIN),  # lane CONV: the archive pins Machine.mpxj's fake
         }
         done = _REAL_RUN(
-            [python, "-I", "-S", "LODESTAR.pyz", MPP.hex()],
+            [python, "-I", "-S", "Marco.pyz", MPP.hex()],
             cwd=folder,
             env=env,
             stdin=subprocess.DEVNULL,
@@ -4542,14 +4548,14 @@ def test_inside_an_archive_the_folders_beside_it_are_found_and_a_file_converts(
         own = hashlib.sha256(FAKE_CLASS).hexdigest()[:16]
         line = (
             f"Read with the .mpp converter at {result['mpxj']} (MpxjToMspdi.class sha256 "
-            f"{own}…), the converter this LODESTAR was built with."
+            f"{own}…), the converter this Marco was built with."
         )
         assert said == [line] * conversions, said
         return result
 
     nothing = run(0)
     assert nothing["file"] == str(
-        folder / "LODESTAR.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+        folder / "Marco.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
     )
     assert nothing["foreign"] == [] and nothing["mpxj"] == "None"
     assert nothing["reason"].startswith("The .mpp converter was not found: there is no mpxj folder")
@@ -4603,10 +4609,10 @@ def test_started_by_a_relative_name_from_a_folder_already_gone_lodestar_says_so(
     By a RELATIVE name Python keeps the name as given, the module cannot tell which folder it
     is in, and it says exactly that: it imports, looks beside itself for nothing, converts
     nothing, and still sweeps."""
-    folder = machine.root / "Desk Top" / "lodestar"
+    folder = machine.root / "Desk Top" / "marco"
     folder.mkdir(parents=True)
     beside = machine.mpxj(folder / "mpxj")
-    with zipfile.ZipFile(folder / "LODESTAR.pyz", "w", zipfile.ZIP_STORED) as archive:
+    with zipfile.ZipFile(folder / "Marco.pyz", "w", zipfile.ZIP_STORED) as archive:
         for member, source in sorted(_archive_members().items()):
             archive.writestr(member, source)
         archive.writestr(
@@ -4642,7 +4648,7 @@ def test_started_by_a_relative_name_from_a_folder_already_gone_lodestar_says_so(
             "TMPDIR": str(machine.systmp),
             "HOME": str(machine.root / "home"),
             "FAKE_PIN": json.dumps(FAKE_PIN),  # lane CONV: the archive pins Machine.mpxj's fake
-            "LODESTAR_JAVA": str(no_java),  # a pin: no Java of the real machine is looked for
+            "MARCO_JAVA": str(no_java),  # a pin: no Java of the real machine is looked for
         }
         done = _REAL_RUN(
             [python, "-I", "-S", "-c", _START_IN_A_FOLDER_ALREADY_GONE, name, MPP.hex()],
@@ -4660,20 +4666,20 @@ def test_started_by_a_relative_name_from_a_folder_already_gone_lodestar_says_so(
         return result
 
     inside = Path("schedule_forensics") / "lodestar" / "mpp_bridge.py"
-    full = run(str(folder / "LODESTAR.pyz"))
-    assert full["file"] == str(folder / "LODESTAR.pyz" / inside)
+    full = run(str(folder / "Marco.pyz"))
+    assert full["file"] == str(folder / "Marco.pyz" / inside)
     assert (full["mpxj"], full["java"]) == (str(beside), None)
-    assert full["reason"].startswith(f"LODESTAR_JAVA points to {no_java}, which is not a Java")
+    assert full["reason"].startswith(f"MARCO_JAVA points to {no_java}, which is not a Java")
     assert full["convert"] == full["reason"] and full["swept"] == []
 
-    relative = os.path.join(os.pardir, "Desk Top", "lodestar", "LODESTAR.pyz")
+    relative = os.path.join(os.pardir, "Desk Top", "marco", "Marco.pyz")
     lost = run(relative)
     assert lost["file"] == os.path.join(relative, inside)  # Python kept the name as given
     assert (lost["mpxj"], lost["java"]) == ("None", None)
     assert lost["reason"] == (
-        "The .mpp converter was not looked for: LODESTAR was started by a relative path from a "
+        "The .mpp converter was not looked for: Marco was started by a relative path from a "
         f"folder that cannot be read ({os.strerror(errno.ENOENT)}), so it cannot tell which "
-        f"folder it is in — start LODESTAR again from a folder that exists. {_XML_WAY}"
+        f"folder it is in — start Marco again from a folder that exists. {_XML_WAY}"
     )
     assert lost["convert"] == lost["reason"] and lost["swept"] == []
     assert machine.left() == []
@@ -4864,8 +4870,8 @@ def test_a_real_java_named_by_a_full_path_converts_when_the_working_folder_is_go
     converts to the committed golden with the working folder gone."""
     assert _REAL_JAVA is not None
     java = os.path.realpath(_REAL_JAVA)
-    monkeypatch.setenv("LODESTAR_JAVA", java)
-    monkeypatch.setenv("LODESTAR_MPXJ", str(VENDORED))
+    monkeypatch.setenv("MARCO_JAVA", java)
+    monkeypatch.setenv("MARCO_MPXJ", str(VENDORED))
     monkeypatch.setattr(mpp_bridge, "_PIN", _SHIPPED_PIN)  # lane CONV: the REAL converter here
     with _working_folder_gone(machine):
         assert mpp_bridge.capability() == Capability(True, java, VENDORED, "")
@@ -4900,7 +4906,7 @@ def test_a_real_java_is_asked_its_version_in_a_folder_of_its_own_never_the_worki
         pytest.skip("this JVM does not say that it saw a .hotspotrc: no witness here")
     spy.calls.clear()  # the spy saw the control start too (run's own Popen): no question of ours
     home = machine.mpxj(machine.app / "mpxj")
-    monkeypatch.setenv("LODESTAR_JAVA", java)
+    monkeypatch.setenv("MARCO_JAVA", java)
     assert mpp_bridge.capability() == Capability(True, java, home, "")
     (answer,) = spy.answers
     assert answer.returncode == 0 and b".hotspotrc" not in answer.stderr + answer.stdout

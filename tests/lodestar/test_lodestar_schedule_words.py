@@ -983,7 +983,7 @@ HELPER = "answers through the helper"
 READER = (
     "never: the sheet reader — a schedule's document is written from select(), never parsed (G29)"
 )
-POLARIS = "never: Polaris²'s own page, which LODESTAR does not serve and which holds no schedule"
+POLARIS = "never: Polaris²'s own page, which Marco does not serve and which holds no schedule"
 EXCEL_UPLOAD = (
     "never: a workbook's upload — a schedule is handed to perform() already read, and lands "
     "through lodestar_actions._schedule_loaded"
@@ -1023,7 +1023,7 @@ TABLE: dict[str, str] = {
     # by stage Pb (G4, LEAD-RULINGS-A178 R-30): LODESTAR draws every slide on the DECK, where the
     # chips never yield [PT-01], so no schedule's slide reaches it — the census holds it to that
     "reports.onepager.legend_chips_note": (
-        "never: only the OLD one-slide seam's legend gives up its chips, and LODESTAR draws every "
+        "never: only the OLD one-slide seam's legend gives up its chips, and Marco draws every "
         "slide on the deck, where they never yield [PT-01]"
     ),
     # LODESTAR 2.5 P (A177 R-10): build_layout's draw is now _timeline's (shared with the deck),
@@ -1090,13 +1090,13 @@ TABLE: dict[str, str] = {
     "web.onepager_compare._slots": POLARIS,
     "web.onepager_compare._RULES": (
         "excel: shown verbatim for two Excel lists — lodestar_studio.rule_paras gives a pair of "
-        "schedules LODESTAR's own seven"
+        "schedules Marco's own seven"
     ),
     "web.onepager_compare.EMPTY_SUB": (
         "excel: said with no schedule in a slot — lodestar_schedule.compare_waits speaks for one"
     ),
     "web.onepager_compare.empty_head": (
-        "never: handed a count — LODESTAR's studio asks lodestar_schedule.compare_waits first"
+        "never: handed a count — Marco's studio asks lodestar_schedule.compare_waits first"
     ),
     "web.onepager_compare.matching_notice": HELPER,
     "web.onepager_compare._schedule_matching": HELPER,
@@ -1132,7 +1132,7 @@ TABLE: dict[str, str] = {
         "excel: Polaris²'s — lodestar_studio.compare_explainer gives a pair with a schedule its own"
     ),
     "web.onepager_common.uid_card": (
-        "never: LODESTAR's studio asks the helper first (_card_said, _slot_info), and Polaris² "
+        "never: Marco's studio asks the helper first (_card_said, _slot_info), and Polaris² "
         "holds no schedule"
     ),
     # web/lodestar_studio.py — the studio
@@ -1695,7 +1695,7 @@ def test_a_schedule_the_log_let_go_is_not_said_to_be_restored_from_a_record() ->
     let_go = _texts(seen, "timeline let go", "answer to a mapping")
     assert (
         # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the sentence names the bound, now eight
-        "The schedule on the list slot is not held: LODESTAR keeps at most 8 schedules in memory "
+        "The schedule on the list slot is not held: Marco keeps at most 8 schedules in memory "
         "at a time, and this one was let go. Drop its file on the list slot again to change its "
         "fields."
     ) in let_go
@@ -2167,7 +2167,7 @@ def test_the_helper_gives_each_kind_of_document_its_own_words() -> None:
     )
     assert lodestar_schedule.not_held(let_go) == (
         # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the sentence names the bound, now eight
-        "LODESTAR keeps at most 8 schedules in memory at a time, and this one was let go"
+        "Marco keeps at most 8 schedules in memory at a time, and this one was let go"
     )
 
 

@@ -580,7 +580,7 @@ jobs:
       - name: MUTATION — the guard must be able to fail (a staged .mpp must be refused)
         run: bash tools/ci_cui_guard.sh --self-test
 
-  # LODESTAR's floor, executed (ADR-0548). `lodestar/README.md`, its three launchers and the
+  # LODESTAR's floor, executed (ADR-0548). `marco/README.md`, its three launchers and the
   # archive's own `__main__` promise "Python 3.10 or newer", but the `test` matrix runs 3.11 and
   # 3.13 and the archive's import scan judged "std-lib" by the Python running it: `import tomllib`
   # (3.11+) and `datetime.UTC` in a function body passed every check, and nothing ever ran the
@@ -644,7 +644,7 @@ jobs:
         env:
           LODESTAR_PYTHON310: ${{ steps.py310.outputs.python-path }}
         run: |
-          python -c "import os, subprocess; exe = os.environ['LODESTAR_PYTHON310']; subprocess.run([exe, '--version'], check=True); subprocess.run([exe, 'lodestar/LODESTAR.pyz', '--version'], check=True)"
+          python -c "import os, subprocess; exe = os.environ['LODESTAR_PYTHON310']; subprocess.run([exe, '--version'], check=True); subprocess.run([exe, 'marco/Marco.pyz', '--version'], check=True)"
 
       - name: Install (package + test harness)
         run: |

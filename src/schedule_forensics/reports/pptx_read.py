@@ -48,7 +48,7 @@ _SLIDE_RE = re.compile(r"^ppt/slides/slide(\d+)\.xml$")
 #: A custom XML item part (its properties and rels parts are not candidates).
 _CUSTOM_XML_RE = re.compile(r"^customXml/item\d*\.xml$")
 _PML_CNVPR = "{http://schemas.openxmlformats.org/presentationml/2006/main}cNvPr"
-_NO_DATA = "the deck carries no LODESTAR data (no session part and no LODESTAR alt text)"
+_NO_DATA = "the deck carries no Marco data (no session part and no Marco alt text)"
 
 
 class PptxReadError(ValueError):
@@ -231,5 +231,5 @@ def _alt_text(
                 else:
                     items.append(got)
     if unread:
-        notes.append(f"{unread} LODESTAR alt-text record(s) could not be read and were skipped")
+        notes.append(f"{unread} Marco alt-text record(s) could not be read and were skipped")
     return settings, items

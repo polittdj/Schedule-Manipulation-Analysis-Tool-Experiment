@@ -616,7 +616,7 @@ def test_mutation_portrait_sheets_are_named_by_size(browser: Any, slides: str, h
 
 #: The not-loaded sentence — TYPED (R-199's default words, the operator's to change).
 NOT_LOADED = (
-    "LODESTAR has not finished loading this deck's slides. Nothing of the deck was printed. "
+    "Marco has not finished loading this deck's slides. Nothing of the deck was printed. "
     "Wait a moment, or reload the page, and print again."
 )
 #: Records each ``window.print()`` the Print button makes (the dialog cannot open headless):
@@ -629,7 +629,7 @@ window.print = function () { __printed.push({
 
 
 #: The server's own error shape, as a refused ``/api/state`` answers it (HTTP 503, a JSON body).
-_BUSY = '{"error": "LODESTAR is busy."}'
+_BUSY = '{"error": "Marco is busy."}'
 
 
 def open_unheld(

@@ -180,7 +180,7 @@ WHY = {5: sr.SEGMENTS_REVERSED, 10: sr.SEGMENTS_OUTSIDE}
 #: ...and the withheld task at 0 % (LODESTAR 2.9, R-A193-13): nothing to lose, but a solid bar now
 #: says the file records no stop, which cannot be said of it.
 IDLE = {11: sr.SEGMENTS_REVERSED}
-IDLE_WORDS = "LODESTAR could not read where work stops on this bar."
+IDLE_WORDS = "Marco could not read where work stops on this bar."
 
 
 def plan_xml(
@@ -531,7 +531,7 @@ def test_the_first_piece_starts_at_the_tasks_start_and_not_at_its_first_work_rec
     (drawn,) = page.items
     said = [["2025-03-03", "2025-03-07"], ["2025-03-17", "2025-03-21"]]
     assert [list(run) for run in drawn.worked] == said
-    rec = sp.build_payload(LodestarState(onepager=doc), "timeline", program="LODESTAR")["lodestar"]
+    rec = sp.build_payload(LodestarState(onepager=doc), "timeline", program="Marco")["lodestar"]
     assert [entry[2] for entry in rec["lists"]["list"]["pieces"]] == [said]
 
 
@@ -811,7 +811,7 @@ def test_a_schedule_let_go_past_the_bound_of_eight_still_names_its_unread_bars()
         assert [line.split(" — ")[0] for line in shading[1]] == ["Unique ID 5", "Unique ID 10"]
         assert [line.split(" — ")[0] for line in idle[1]] == ["Unique ID 11"]
         assert f"2 {UNREAD_WORDS}" in shading[0] and IDLE_WORDS in idle[0]
-        rec = sp.build_payload(s.state, "timeline", program="LODESTAR")["lodestar"]
+        rec = sp.build_payload(s.state, "timeline", program="Marco")["lodestar"]
         assert rec["lists"]["list"]["unread"] == ["5", "10", "11"]
     finally:
         s.close()
@@ -843,7 +843,7 @@ def test_compare_names_the_current_schedule_s_bars_only(stopped: str) -> None:
 
 #: What the page says of the PRIOR's outlines (LODESTAR 2.9, the second verifier's V2-1).
 PRIOR_WORDS = (
-    "LODESTAR could not read where work stopped on this prior outline, so it is drawn whole. "
+    "Marco could not read where work stopped on this prior outline, so it is drawn whole. "
     "A stop that looks new beside it may not be."
 )
 
@@ -1029,7 +1029,7 @@ def test_the_withheld_bars_at_0_percent_are_counted_and_only_the_drawn_ones() ->
         markup = s.page("timeline").text
         notice = _notice(markup, "stops-unread")
         assert [n.split(" — ")[0] for n in _named(notice)] == ["Unique ID 1", "Unique ID 2"]
-        assert "LODESTAR could not read where work stops on these 2 bars." in notice
+        assert "Marco could not read where work stops on these 2 bars." in notice
         assert _notice(markup) == ""
     finally:
         s.close()

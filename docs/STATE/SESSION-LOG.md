@@ -21916,3 +21916,11 @@ commit, not a rebase. The resolution:
 
 - **#750, written on 2026-12-04, landed now.** The operator, asked whether to run it on their own PC first: "yes. go ahead and merge 750".
 - The workflow file said that the operator had run the census on their own machine once. They had not; the sentence is gone.
+
+## 2026-12-28 (Marco) — LODESTAR is Marco 3.0.0, and Marco points at his clipboard and then at you (ADR-0597) · v1.0.342
+
+- **The operator's ask,** 2026-12-21 and again today: the new name, and their robot, animated, "first pointing at the clipboard and then at the viewer when they log in". The launch page is where that is; there is no log-in.
+- **The robot** is a new drawing with joints, not the picture traced. Three first tries fell on looking at them: a front hand that read as a porthole, a finger that never reached the board, a name that read "Ma roo".
+- **The rename** stops at the marks inside an export. The released 2.10.1 and the new program restored each other's 12 files.
+- **The first rule for the tests was too greedy:** it renamed an identifier inside an f-string and two settings in the README (`Marco_JAVA`). The linter found the first, reading found the second.
+- The package goes to 1.0.342, because 1.0.341 is #748's.

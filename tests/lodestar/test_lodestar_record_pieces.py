@@ -1094,7 +1094,7 @@ COUNTED = (
     "{slot} schedule"
 )
 UNNUMBERED = (
-    "the pieces in the workbook's “Work pieces (restore)” sheet are not numbered as LODESTAR "
+    "the pieces in the workbook's “Work pieces (restore)” sheet are not numbered as Marco "
     "writes them — a line was deleted, added or moved"
 )
 SPLIT = {"sheet": PIECES_SHEET, "what": "split tasks", "slot": "list"}
@@ -1145,13 +1145,13 @@ BENT_SHEETS: dict[str, tuple[str, str, Callable[[Lines], Lines], str]] = {
     ),
     "the-count-deleted": (
         "timeline",
-        "LODESTAR",
+        "Marco",
         lambda ls_: [(n, c) for n, c in ls_ if c[0] != "list split tasks"],
         COUNTED.format(**SPLIT),
     ),
     "the-count-changed": (
         "timeline",
-        "LODESTAR",
+        "Marco",
         lambda ls_: [(n, [c[0], "3"] if c[0] == "list split tasks" else c) for n, c in ls_],
         COUNTED.format(**SPLIT),
     ),
@@ -1212,7 +1212,7 @@ def test_a_workbook_whose_stops_were_edited_is_refused_by_name(
     assert got.label is None and got.toast == f"Nothing restored from export.xlsx: {said}."
     assert capture(back) == before
     listed = oa.read_list(data, "export.xlsx", max_bytes=20 << 20)
-    assert isinstance(listed, str) and listed.startswith("That workbook is a LODESTAR export")
+    assert isinstance(listed, str) and listed.startswith("That workbook is a Marco export")
 
 
 def test_the_sheet_sorted_by_another_column_is_refused() -> None:

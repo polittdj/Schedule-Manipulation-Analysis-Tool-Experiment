@@ -236,10 +236,10 @@ python -m pytest -q                                    # coverage gates (CI-enfo
 - Parity gate only: `python -m pytest -m parity`
 - Run the app: `schedule-forensics` (or `python -m schedule_forensics.launcher`) — binds 127.0.0.1 and opens the browser.
 - `.mpp` → MSPDI XML (needs Java 17+): `java -cp tools/mpxj/classes:tools/mpxj/lib/* MpxjToMspdi <in.mpp> <out.xml>`
-- Rebuild **LODESTAR** (the standalone One-Pager program, `lodestar/LODESTAR.pyz`, ADR-0539) after
-  editing any file it carries: `python tools/lodestar/build_lodestar.py` (`--check` to verify) —
+- Rebuild **Marco** (the standalone One-Pager program, `marco/Marco.pyz`, ADR-0539; it was LODESTAR
+  until 3.0.0, and its modules, tests and tools keep that name, ADR-0597) after editing any file it carries: `python tools/lodestar/build_lodestar.py` (`--check` to verify) —
   `tests/lodestar/test_lodestar_pyz.py` holds it byte-identical to `src/` and names this command.
-- LODESTAR on the **Python 3.10** its README promises (ADR-0548; CI's `lodestar-py310` job, in `check`'s
+- Marco on the **Python 3.10** its README promises (ADR-0548; CI's `lodestar-py310` job, in `check`'s
   `needs`): `uv python install 3.10`, then
   `LODESTAR_PYTHON310=$(uv python find 3.10) python -m pytest tests/lodestar/test_lodestar_py310.py`.
   With no 3.10 the module SKIPS, and CI turns that skip into a failure.

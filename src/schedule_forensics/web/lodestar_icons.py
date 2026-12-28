@@ -155,7 +155,7 @@ def icon(name: str, size: int = 16, cls: str = "") -> str:
     (2 units, round caps and joins, ``currentColor``). An unknown name is a ``KeyError``: a typo
     must fail the page's test, never ship an empty square."""
     if name not in GLYPHS:
-        raise KeyError(f"no LODESTAR icon named {name!r}")
+        raise KeyError(f"no Marco icon named {name!r}")
     extra = f" {cls}" if cls else ""
     return (
         f'<svg class="aismat-icon{extra}" width="{size}" height="{size}" viewBox="0 0 24 24" '

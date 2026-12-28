@@ -134,7 +134,7 @@ def test_review_the_frames_are_sized_by_their_own_header_not_the_directory() -> 
         di.icns_bytes(bytes(ico))
 
 
-# ── LODESTAR's own icon: the committed file IS the render, and the render is a COMPASS ───────
+# ── Marco's own icon: the committed file IS the render, and the render is Marco's HEAD ────────
 
 
 def _committed_lodestar_ico() -> bytes:
@@ -199,56 +199,88 @@ def _old_star_rgba(size: int) -> bytes:
     return bytes(out)
 
 
-def _compass_misses(rgba: bytes, size: int) -> list[str]:
-    """What a COMPASS instrument shows that a star does not, read from the pixels alone (no
-    geometry of the module's): (1) a BEZEL — every ray from the centre, at every 5 degrees away
-    from the north gap the letter stands in, crosses an opaque GOLD pixel between 0.30 and 0.47
-    of the side (a star is gold only on its four points: its diagonals are ground); (2) a
-    NEEDLE — RED above the centre and PALE below it, on the north-south line (a star has
-    neither). Colours by channel ranges, not by the module's constants."""
+def _head_misses(rgba: bytes, size: int) -> list[str]:
+    """What MARCO'S HEAD shows, read from the pixels alone (no geometry of the module's): two
+    bright EYES side by side with dark GLASS between them, a tan CAP above them and the pale
+    SHELL below. Colours by channel ranges, not by the module's constants."""
 
-    def px(x: float, y: float) -> tuple[int, ...]:
-        i = (int(y) * size + int(x)) * 4
+    def px(x: int, y: int) -> tuple[int, ...]:
+        i = (y * size + x) * 4
         return tuple(rgba[i : i + 4])
 
-    def gold(p: tuple[int, ...]) -> bool:  # the bezel's gold, at least 90 % of the way to it
-        return p[3] == 255 and p[0] > 200 and p[2] < 120 and (p[1] - 0x12) >= 0.9 * (0xC2 - 0x12)
+    def cyan(p: tuple[int, ...]) -> bool:
+        return p[3] == 255 and p[0] < 160 and p[1] > 180 and p[2] > 190
 
-    misses = []
-    for deg in range(30, 335, 5):
-        th = math.radians(deg)
-        steps = [0.30 + k * 0.25 / size for k in range(int(0.17 * size / 0.25) + 1)]
-        ray = [
-            px(size / 2 + r * size * math.sin(th), size / 2 - r * size * math.cos(th))
-            for r in steps
-        ]
-        if not any(gold(p) for p in ray):
-            misses.append(f"no bezel at {deg} degrees")
-    column = [px(size / 2 + dx, y) for y in range(size) for dx in (-0.5, 0.0)]
-    north, south = column[:size], column[size:]  # rows above / below the centre, 2 a row
+    def dark(p: tuple[int, ...]) -> bool:
+        return p[3] == 255 and max(p[:3]) < 110
 
-    def red(p: tuple[int, ...]) -> bool:
-        return p[3] == 255 and p[0] > 170 and p[1] < 110 and p[2] < 90
+    def tan(p: tuple[int, ...]) -> bool:
+        return p[3] == 255 and p[0] > 180 and 130 < p[1] < 190 and p[2] < 140
 
     def pale(p: tuple[int, ...]) -> bool:
-        return p[3] == 255 and min(p[:3]) > 170 and p[2] > 160
+        return p[3] == 255 and min(p[:3]) > 175
 
-    if not any(red(p) for p in north):
-        misses.append("no red needle north of the centre")
-    if not any(pale(p) for p in south):
-        misses.append("no pale needle south of the centre")
+    for y in range(size):  # a row through both eyes: bright, dark, bright
+        row = "".join(
+            "e" if cyan(px(x, y)) else "d" if dark(px(x, y)) else "." for x in range(size)
+        )
+        runs = "".join(c for i, c in enumerate(row) if i == 0 or row[i - 1] != c)
+        if "ede" in runs.replace(".", ""):
+            break
+    else:
+        return ["no two eyes on dark glass"]
+    misses = []
+    if not any(tan(px(x, up)) for up in range(y) for x in range(size)):
+        misses.append("no cap above the eyes")
+    if not any(pale(px(x, low)) for low in range(y + 1, size) for x in range(size)):
+        misses.append("no pale shell below the eyes")
     return misses
 
 
 @pytest.mark.parametrize("size", di.LODESTAR_SIZES)
-def test_the_lodestar_icon_is_a_compass_and_not_the_old_star(size: int) -> None:
-    """The operator's ask (2026-12-17): a NEW Desktop icon, "A nautical compass", NOT a star. At
-    every frame size the picture has a bezel all the way round and a red-north / pale-south
-    needle — and the SAME checks fail on LODESTAR 2.4's star (frozen above), so this witness is
-    shown, every run, to refuse the star; and the pixels are not the star's."""
+def test_the_icon_is_marcos_head_and_not_the_old_star(size: int) -> None:
+    """The operator's ask (2026-12-21 and 28): the program is Marco and wears the robot. At every
+    frame size, 16 pixels too, the picture shows two eyes on dark glass, a cap and a pale shell —
+    and the SAME checks fail on LODESTAR 2.4's star (frozen above), so this witness is shown, every
+    run, to refuse another picture. (Until ADR-0597 this test held the compass of 2026-12-17.)"""
     star = _old_star_rgba(size)
-    assert _compass_misses(star, size), "the witness cannot tell the star from a compass"
-    assert any("bezel" in m for m in _compass_misses(star, size))
-    new = di.lodestar_rgba(size)
-    assert new != star
-    assert _compass_misses(new, size) == []
+    assert _head_misses(star, size) == ["no two eyes on dark glass"]
+    assert _head_misses(di.lodestar_rgba(size), size) == []
+
+
+def test_the_icons_colours_are_the_pages_own() -> None:
+    """One robot: each colour of the drawn icon is the ``--marco-*`` token of the same name."""
+    css = (
+        files("schedule_forensics.web").joinpath("static", "lodestar_tokens.css").read_text("utf-8")
+    )
+    pairs = {
+        "cobalt": di.MARCO_GROUND,
+        "ink": di.MARCO_INK,
+        "shell": di.MARCO_SHELL,
+        "shade": di.MARCO_SHADE,
+        "visor": di.MARCO_VISOR,
+        "eye": di.MARCO_EYE,
+        "tan": di.MARCO_TAN,
+        "blue": di.MARCO_BLUE,
+        "red": di.MARCO_RED,
+        "steel": di.MARCO_STEEL,
+    }
+    for name, rgb in pairs.items():
+        assert f"--marco-{name}: #{bytes(rgb).hex().upper()};" in css, name
+
+
+def test_the_shortcuts_icon_is_copied_not_drawn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first run writes the shortcut BEFORE it opens the browser, and drawing takes seconds:
+    the three forms come from the committed file, with the drawing never called."""
+
+    def drawn(*_a: object) -> bytes:
+        raise AssertionError("the icon was drawn again")
+
+    monkeypatch.setattr(di, "lodestar_rgba", drawn)
+    for kind in ("lodestar-ico", "lodestar-png", "lodestar-icns"):
+        assert di.write(kind, tmp_path / kind).stat().st_size > 0
+    assert (tmp_path / "lodestar-ico").read_bytes() == _committed_lodestar_ico()
+    with pytest.raises(AssertionError, match="drawn again"):  # the seam is the one that draws
+        di.write("lodestar-drawn", tmp_path / "again.ico")

@@ -7,8 +7,8 @@ the skip, Escape and the opt-out land on the Timeline — with ``?replay=1`` the
 Re-aimed by ADR-0543 from v1's Polaris² boot screen (``#sfBoot*``, ``window.SFBoot``, the
 ``sf-theme`` themes console / daylight / apollo / jarvis). v1's particle canvas and its
 ``--boot-accent`` gold were retired by the design — the page has no canvas and no sound (pinned
-absent below), and its gold is the view's ``--accent-gold`` token, which the ✦ mark must wear in
-every view.
+absent below). Since ADR-0597 the brand is the name as the operator's picture writes it, whose
+letters must wear the view's ``--marco-word`` token in every view (the ✦ wore ``--accent-gold``).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ TODAY = dt.date(2026, 9, 1)
 VIEWS = ("dark", "bright", "contrast", "console")
 WIDTHS = (1440, 390)
 #: The stories the hero tells, by their kickers' openings (typed from the handoff).
-KICKERS = ("01 — LODESTAR", "02 — PRIOR AND CURRENT", "03 — YOUR LOGIC")
+KICKERS = ("01 — MARCO", "02 — PRIOR AND CURRENT", "03 — YOUR LOGIC")
 
 
 @pytest.fixture(scope="module")
@@ -64,11 +64,11 @@ _STATE = """() => {
       && el.getClientRects().length > 0; };
   const bars = [...document.querySelectorAll('.cui-banner')];
   const credits = [...document.querySelectorAll('a[href^="mailto:"]')];
-  const mark = document.querySelector('.ls-launch-mark');
+  const mark = document.querySelector('.ls-launch-brand .mk-word-ink');
   const probe = document.createElement('span');
-  probe.style.color = 'var(--accent-gold)';
+  probe.style.color = 'var(--marco-word)';
   document.body.appendChild(probe);
-  const gold = getComputedStyle(probe).color;
+  const word = getComputedStyle(probe).color;
   probe.remove();
   return {
     theme: document.documentElement.dataset.theme,
@@ -83,7 +83,7 @@ _STATE = """() => {
     stages: document.querySelectorAll('[data-ls-stage]').length,
     star: shown(document.getElementById('lsStarFix')),
     skip: shown(document.getElementById('lsSkip')),
-    mark: getComputedStyle(mark).color, gold: gold,
+    mark: getComputedStyle(mark).stroke, word: word,
     hscroll: document.documentElement.scrollWidth > vw + 1,
   };
 }"""
@@ -117,25 +117,25 @@ def test_the_page_paints_as_lodestar_with_its_chrome_on_screen(
     assert got["bars"] == 2 and got["barsInside"], got
     assert got["credits"] == 2 and got["creditsShown"], got  # the credit top and bottom (§7c)
     assert got["noisy"] == 0, got  # no canvas, no sound (ADR-0543 retired v1's)
-    assert got["brandInside"] and got["brand"] == "✦ LODESTAR One-Pager Studio", got
-    assert got["kicker"].startswith(KICKERS[0]) and "star to steer by" in got["h1"]
+    assert got["brandInside"] and got["brand"] == "One-Pager Studio", got
+    assert got["kicker"].startswith(KICKERS[0]) and "guide to follow" in got["h1"]
     assert got["stages"] == 6 and got["seq"] == "PRE-FLIGHT"
     assert got["star"] and got["skip"], got  # scripting on: the star fix shows beside the skip
     assert not got["hscroll"], f"{view}@{width}: the page scrolls sideways"
-    # the ✦ wears this view's gold (a logotype: WCAG 1.4.3 sets it no contrast minimum)
-    assert got["mark"] == got["gold"], (view, got["mark"], got["gold"])
+    # the name wears this view's own ink (a logotype: WCAG 1.4.3 sets it no contrast minimum)
+    assert got["mark"] == got["word"], (view, got["mark"], got["word"])
 
 
-def test_mutation_a_mark_off_its_gold_is_named(browser: Any, base: str) -> None:
-    """MUTATION: the ✦ painted in the faint text token — the same probe sees it is not the
-    view's gold."""
+def test_mutation_a_name_off_its_ink_is_named(browser: Any, base: str) -> None:
+    """MUTATION: the name painted in the faint text token — the same probe sees it is not the
+    view's own ink."""
     ctx = _context(browser, "dark", 1440)
     page = ctx.new_page()
     page.goto(base + "/launch")
-    page.add_style_tag(content=".ls-launch-mark{color:var(--text-faint)!important}")
+    page.add_style_tag(content=".mk-word-ink{stroke:var(--text-faint)!important}")
     got = page.evaluate(_STATE)
     ctx.close()
-    assert got["mark"] != got["gold"]
+    assert got["mark"] != got["word"]
 
 
 def _hero_story(browser: Any, base: str, steps: tuple[int, ...], *, reduced: bool) -> list[str]:
@@ -244,7 +244,7 @@ def test_the_opt_out_goes_straight_to_the_studio_next_time(browser: Any, base: s
     page.goto(base + "/launch")
     page.wait_for_url("**/onepager")
     assert page.url.endswith("/onepager")
-    page.goto(base + "/launch?replay=1")  # the way back in (the header's ✦ links here)
+    page.goto(base + "/launch?replay=1")  # the way back in (the header's mark links here)
     page.wait_for_selector("#lsHeroK:not(:empty)")
     assert page.url.endswith("/launch?replay=1")
     assert page.is_checked("#lsNever")  # the box says what is saved

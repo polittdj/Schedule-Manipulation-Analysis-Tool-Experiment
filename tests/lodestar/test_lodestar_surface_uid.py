@@ -534,7 +534,7 @@ def test_the_rails_link_picker_never_cuts_the_swimlanes_name(page: str) -> None:
 def _lodestar_corpus() -> dict[str, str]:
     """Every sentence LODESTAR itself authors about restoring: both pages' regions (empty and
     loaded), the studio's config, and the README shipped beside the archive."""
-    out = {"README": (ROOT / "lodestar" / "README.md").read_text(encoding="utf-8")}
+    out = {"README": (ROOT / "marco" / "README.md").read_text(encoding="utf-8")}
     for page in ("timeline", "compare"):
         for name, st in (
             ("empty", LodestarState()),
@@ -744,15 +744,19 @@ def test_the_program_is_2_4_0_and_its_readme_says_what_2_1_does_with_its_exports
     # lead note: RE-DERIVED 2026-12-26 (LODESTAR 2.10, ADR-0583; was 2.9.0): up to three timeline
     # rows, the file's % complete in one look (record format 9), so a different number.
     # was: assert lodestar_shell.VERSION == "2.9.0"
-    assert lodestar_shell.VERSION == "2.10.1"
-    readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
+    # RE-DERIVED 2026-12-28 (ADR-0597; was 2.10.1): the program is Marco — other file names, another
+    # shortcut, the robot on the launch page — so a different number, and a first one of its own.
+    # was: assert lodestar_shell.VERSION == "2.10.1"
+    assert (lodestar_shell.NAME, lodestar_shell.VERSION) == ("Marco", "3.0.0")
+    readme = " ".join((ROOT / "marco" / "README.md").read_text(encoding="utf-8").split())
     # was: assert "Version 2.4.0." in readme
     # was: assert "Version 2.5.0." in readme
     # was: assert "Version 2.6.0." in readme
     # was: assert "Version 2.7.0." in readme
     # was: assert "Version 2.8.1." in readme
     # was: assert "Version 2.9.0." in readme
-    assert "Version 2.10.1." in readme
+    # was: assert "Version 2.10.1." in readme
+    assert "Version 3.0.0." in readme
     assert all(old not in readme for old in ("2.2.2", "2.2.1", "2.2.0", "2.1.0"))
     # the note the data stage asked for: what a 2.1 program does with a 2.2 export
     assert "**Opening a 2.2 export in LODESTAR 2.1.**" in readme
@@ -761,7 +765,7 @@ def test_the_program_is_2_4_0_and_its_readme_says_what_2_1_does_with_its_exports
     # the matching rule, and the column table's six rows
     assert "matched by its **Unique ID** — whatever row it sits on" in readme
     table = re.findall(
-        r"^\| \*\*([A-F])\*\* \|", (ROOT / "lodestar" / "README.md").read_text("utf-8"), re.M
+        r"^\| \*\*([A-F])\*\* \|", (ROOT / "marco" / "README.md").read_text("utf-8"), re.M
     )
     assert table == list("ABCDEF")
 
@@ -771,7 +775,7 @@ def test_the_readmes_claim_about_a_record_without_the_column_is_what_is_written(
     it" — the record's format is 1 for such a slide and 2 only when a list carries the column."""
     from schedule_forensics.reports import session_payload as sp
 
-    readme = " ".join((ROOT / "lodestar" / "README.md").read_text(encoding="utf-8").split())
+    readme = " ".join((ROOT / "marco" / "README.md").read_text(encoding="utf-8").split())
     assert (
         "A slide whose lists have no Unique ID column is recorded exactly as 2.1 recorded it, "
         "and 2.1 restores it." in readme

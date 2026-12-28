@@ -47,7 +47,7 @@ from schedule_forensics.web.onepager import onepager_deck, onepager_view
 from schedule_forensics.web.onepager_compare import onepager_compare_deck
 
 TODAY = dt.date(2026, 12, 20)
-GEN = "LODESTAR"
+GEN = "Marco"
 MAX = 20 << 20
 LEGEND = "Added by hand (dashed outline)"
 NOTHING = "Nothing changed."
@@ -593,9 +593,7 @@ def test_with_the_mark_off_the_source_line_says_no_added_by_hand() -> None:
     act(st, "manual", action="mark", mark="off")
     exports = _exports(st)
     line = lodestar_studio.source_line(st, "timeline", onepager_deck(st, TODAY), TODAY)
-    assert (
-        line == f"Source: example-list.xlsx · 7 items · generated {TODAY.isoformat()} by LODESTAR"
-    )
+    assert line == f"Source: example-list.xlsx · 7 items · generated {TODAY.isoformat()} by Marco"
     assert "added by hand" not in _slide_text(exports["pptx"]).lower()
     assert "7 items · generated" in _slide_text(exports["pptx"])
     assert "added by hand" not in _pdf_ops(exports["pdf"]).lower()

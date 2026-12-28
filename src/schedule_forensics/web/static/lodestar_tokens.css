@@ -733,6 +733,38 @@
 }
 
 /* Entrance for altitude transitions between Acts. */
+/* ── Marco's paints (ADR-0597): the robot is an ILLUSTRATION, not chrome, so it keeps the
+   operator's picture's own colours in every view, as the marking bars keep theirs. Two change
+   with the view: the name's letters, and the pale edge that holds the dark outline on a dark
+   ground. Read by .mk-* in lodestar_studio.css alone. ── */
+:root {
+  --marco-ink: #12294A;
+  --marco-shell: #EDF1F6;
+  --marco-shade: #B4C4D4;
+  --marco-steel: #9DB1C0;
+  --marco-steel-deep: #6F8799;
+  --marco-steel-pale: #BCCBD6;
+  --marco-blue: #3E8FCB;
+  --marco-cobalt: #2458A6;
+  --marco-red: #EA5140;
+  --marco-tan: #D3AA74;
+  --marco-tan-deep: #B4824E;
+  --marco-paper: #FBF4E4;
+  --marco-gold: #E9AC4A;
+  --marco-visor: #16304A;
+  --marco-glass: #4F7D95;
+  --marco-eye: #79D3E3;
+  --marco-route: #7FAAB9;
+  --marco-word: #0B3AA2;
+  --marco-edge: transparent;
+}
+[data-theme="dark"],
+[data-theme="contrast"],
+[data-theme="console"] {
+  --marco-word: #8DB8FF;
+  --marco-edge: rgba(220, 234, 250, 0.75);
+}
+
 @keyframes aismat-fade-up {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }

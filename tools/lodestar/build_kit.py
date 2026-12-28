@@ -1,12 +1,12 @@
-"""Build LODESTAR's release kit: the zip for another computer, and the two guides as PDFs.
+"""Build Marco's release kit: the zip for another computer, and the two guides as PDFs.
 
 Usage (from the repo root)::
 
     python tools/lodestar/build_kit.py --out DIR     # DIR gets the four files below
 
-* ``LODESTAR-<version>-Install-Guide.pdf`` from ``lodestar/INSTALL.md``
-* ``LODESTAR-<version>-User-Manual.pdf`` from ``lodestar/MANUAL.md``
-* ``LODESTAR-<version>.zip``: ONE top folder with ``LODESTAR.pyz`` and its three starters, the
+* ``Marco-<version>-Install-Guide.pdf`` from ``marco/INSTALL.md``
+* ``Marco-<version>-User-Manual.pdf`` from ``marco/MANUAL.md``
+* ``Marco-<version>.zip``: ONE top folder with ``Marco.pyz`` and its three starters, the
   ``.mpp`` converter (``mpxj/``: what git tracks of ``tools/mpxj``), the README and both PDFs
 * ``SHA256.txt``: the sums of those three
 
@@ -34,18 +34,22 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-KIT = ROOT / "lodestar"
+KIT = ROOT / "marco"
 STATIC = ROOT / "src" / "schedule_forensics" / "web" / "static"
 SHELL = ROOT / "src" / "schedule_forensics" / "web" / "lodestar_shell.py"
 #: The day each release was made: the zip members' date and the PDFs' stamp. A new version has to
 #: be named here, so that a kit is never stamped with the day of the one before.
-DAYS: dict[str, tuple[int, int, int]] = {"2.10.0": (2026, 12, 26), "2.10.1": (2026, 12, 27)}
+DAYS: dict[str, tuple[int, int, int]] = {
+    "2.10.0": (2026, 12, 26),
+    "2.10.1": (2026, 12, 27),
+    "3.0.0": (2026, 12, 28),
+}
 #: What the zip's top folder holds beside the PDFs and ``mpxj/``, and whether it can be run.
 FILES: tuple[tuple[str, bool], ...] = (
-    ("LODESTAR.pyz", False),
-    ("LODESTAR.bat", False),
-    ("LODESTAR.command", True),
-    ("lodestar.sh", True),
+    ("Marco.pyz", False),
+    ("Marco.bat", False),
+    ("Marco.command", True),
+    ("marco.sh", True),
     ("README.md", False),
 )
 #: Chromium where this project's containers keep it; elsewhere Playwright's own.
@@ -255,7 +259,7 @@ def page(source: Path, *, contents: dict[str, int] | None = None) -> str:
         )
         rest = (
             '<p class="by">Created by David Politte. For the program that says '
-            f"LODESTAR {version()} at the bottom right of its page.</p>"
+            f"Marco {version()} at the bottom right of its page.</p>"
             f'<h2 id="contents">Contents</h2><nav class="toc">{rows}</nav>'
             f'<div class="next">{rest}</div>'
         )
@@ -345,15 +349,15 @@ def guides() -> dict[str, bytes]:
     """The two PDFs, by file name."""
     from playwright.sync_api import sync_playwright
 
-    name = f"LODESTAR-{version()}"
+    name = f"Marco-{version()}"
     manual = KIT / "MANUAL.md"
     with sync_playwright() as p:
         path = str(CHROMIUM) if CHROMIUM.exists() else None
         browser = p.chromium.launch(executable_path=path)
         install = _printed(
-            browser, page(KIT / "INSTALL.md"), f"LODESTAR {version()} · Install Guide", tight=True
+            browser, page(KIT / "INSTALL.md"), f"Marco {version()} · Install Guide", tight=True
         )
-        foot = f"LODESTAR {version()} · User Manual"
+        foot = f"Marco {version()} · User Manual"
         draft = _printed(browser, page(manual, contents={}), foot, tight=False)
         where = _pages(draft)
         final = _printed(browser, page(manual, contents=where), foot, tight=False)
@@ -387,16 +391,16 @@ def archive(pdfs: dict[str, bytes]) -> bytes:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import build_lodestar
 
-    pyz = (KIT / "LODESTAR.pyz").read_bytes()
+    pyz = (KIT / "Marco.pyz").read_bytes()
     if pyz != build_lodestar.build():
-        raise SystemExit(f"lodestar/LODESTAR.pyz is stale: run {build_lodestar.REBUILD}")
+        raise SystemExit(f"marco/Marco.pyz is stale: run {build_lodestar.REBUILD}")
     members = [(name, (KIT / name).read_bytes(), run) for name, run in FILES]
     members += [(name, data, False) for name, data in pdfs.items()]
     members += [(name, path.read_bytes(), run) for name, path, run in converter_files()]
     buf = BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for name, data, run in members:
-            info = zipfile.ZipInfo(f"LODESTAR-{version()}/{name}", (*DAYS[version()], 0, 0, 0))
+            info = zipfile.ZipInfo(f"Marco-{version()}/{name}", (*DAYS[version()], 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3  # "UNIX": the two starters keep the right to run
             info.external_attr = (0o100755 if run else 0o100644) << 16
@@ -405,12 +409,12 @@ def archive(pdfs: dict[str, bytes]) -> bytes:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build LODESTAR's release kit.")
+    parser = argparse.ArgumentParser(description="Build Marco's release kit.")
     parser.add_argument("--out", type=Path, required=True, help="the folder the files go to")
     out: Path = parser.parse_args(argv).out
     out.mkdir(parents=True, exist_ok=True)
     made = guides()
-    made[f"LODESTAR-{version()}.zip"] = archive(made)
+    made[f"Marco-{version()}.zip"] = archive(made)
     sums = "".join(f"{hashlib.sha256(b).hexdigest()}  {n}\n" for n, b in sorted(made.items()))
     made["SHA256.txt"] = sums.encode("ascii")
     for name, data in made.items():

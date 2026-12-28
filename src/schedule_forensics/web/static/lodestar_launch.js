@@ -1,4 +1,4 @@
-// lodestar_launch.js — LODESTAR 2.0's launch page (ADR-0543, the "Console" design handoff).
+// lodestar_launch.js — Marco's launch page, LODESTAR 2.0's (ADR-0543, the "Console" design handoff).
 //
 // Loaded in <head>, synchronously, so the operator's opt-out ("go straight to the studio next
 // time") redirects before anything paints — the same storage key v1 used (sf-boot-skip), so the
@@ -71,6 +71,15 @@
         }, reduced ? 0 : (B.stageMs || 650) * (i + 1));
       });
     });
+    // Marco: the style sheet plays him once as the page opens; a press plays him again (under
+    // reduced motion there is nothing to play, so he stays a picture)
+    var marco = document.getElementById("lsMarco");
+    if (marco && !reduced) {
+      marco.disabled = false;
+      marco.addEventListener("click", function () {
+        marco.classList.remove("is-on"); void marco.offsetWidth; marco.classList.add("is-on");
+      });
+    }
     var never = document.getElementById("lsNever");
     if (never) {
       never.checked = stored(SKIP_KEY) === "1";

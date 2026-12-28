@@ -965,7 +965,7 @@ def test_a_format_4_workbook_on_a_list_slot_is_an_export_and_its_sheet_is_not_of
     for page, st in (("timeline", _timeline()), ("compare", _pair())):
         got = actions.read_list(_export(st, page, "xlsx"), "x.xlsx", max_bytes=CAP)
         assert got == (
-            "That workbook is a LODESTAR export, not a list — drop it on “Restore a slide” to "
+            "That workbook is a Marco export, not a list — drop it on “Restore a slide” to "
             "bring its slide back."
         ), page
     mixed = Session(onepager_prior=_twin_excel(), onepager_current=_pair().onepager_current)
@@ -974,7 +974,7 @@ def test_a_format_4_workbook_on_a_list_slot_is_an_export_and_its_sheet_is_not_of
     excel = Session(onepager=_twin_excel())
     got = actions.read_list(_export(excel, "timeline", "xlsx"), "x.xlsx", max_bytes=CAP)
     assert got == (
-        "That workbook is a LODESTAR export, not a list — drop it on “Restore a slide” to bring "
+        "That workbook is a Marco export, not a list — drop it on “Restore a slide” to bring "
         "its slide back, or drop its “List (restore)” sheet as a list of its own."
     )
 
@@ -1046,7 +1046,7 @@ def test_a_list_slot_still_recognises_an_export_whose_format_is_not_whole() -> N
     (:func:`test_mutation_a_sheet_door_that_refuses_a_fraction_reads_the_export_as_a_list`)."""
     data = _workbook(Session(onepager=_twin_excel()), "timeline", _setting("format", "2.9"))
     got = actions.read_list(data, "x.xlsx", max_bytes=CAP)
-    assert isinstance(got, str) and got.startswith("That workbook is a LODESTAR export, not a list")
+    assert isinstance(got, str) and got.startswith("That workbook is a Marco export, not a list")
 
 
 def test_mutation_a_sheet_door_that_refuses_a_fraction_reads_the_export_as_a_list(

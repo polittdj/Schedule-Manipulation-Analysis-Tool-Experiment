@@ -115,9 +115,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 
 /* the header (56px; taller where it wraps, below) */
 .ls-header{flex:none;height:56px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--bg-panel);border-bottom:1px solid var(--border)}
-.ls-brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap;flex:none;text-decoration:none;color:var(--text-primary)}
-.ls-brand-mark{color:var(--accent-gold);font-size:20px;line-height:1}
-.ls-brand-name{font:700 16px var(--font-mono);letter-spacing:.2em}
+.ls-brand{display:flex;align-items:center;gap:8px;white-space:nowrap;flex:none;text-decoration:none;color:var(--text-primary)}
+.ls-brand-mark{line-height:0}.ls-brand-mark .mk{height:32px;width:35px}
+.ls-brand-name{font:700 20px var(--font-display);letter-spacing:0}
 .ls-brand-tag{font-size:12px;color:var(--text-muted)}
 .ls-header .aismat-tabs{border-bottom:0;align-self:stretch;align-items:stretch}
 .ls-header .aismat-tab{margin-bottom:0}
@@ -612,6 +612,28 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-l2s-cap{fill:var(--text-muted);font-family:var(--font-mono);font-size:6px;letter-spacing:1px}
 .ls-v1{fill:var(--viz-3)}.ls-v2{fill:var(--viz-1)}.ls-v3{fill:var(--viz-2)}.ls-v4{fill:var(--viz-5)}
 .ls-l2s-edge.ls-v1,.ls-l2s-edge.ls-v2,.ls-l2s-edge.ls-v3,.ls-l2s-edge.ls-v4{fill-opacity:1}
+
+/* ═══ Marco, the robot (web/lodestar_marco.py): a paint per class, the outline on .mk-l ═══════ */
+.mk{display:block;overflow:visible;fill:none;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 1px var(--marco-edge))}
+.mk-l,.mk-l3{stroke:var(--marco-ink);stroke-width:5.5}.mk-l3{stroke-width:3.5}
+.mk-line,.mk-line3{stroke:var(--marco-ink);stroke-width:4.5}.mk-line3{stroke-width:3.5}
+.mk-ring{stroke:var(--marco-ink);stroke-width:3}
+.mk-seam{stroke:var(--marco-steel-deep);stroke-width:2.6}
+.mk-stitch{stroke:var(--marco-tan-deep);stroke-width:3}
+.mk-route{stroke:var(--marco-route);stroke-width:4.5}.mk-route-dot{fill:var(--marco-route)}
+.mk-ground{fill:var(--marco-tan);fill-opacity:.38}
+.mk-shell{fill:var(--marco-shell)}.mk-shade{fill:var(--marco-shade);fill-opacity:.75}.mk-gloss{fill:var(--marco-shell);fill-opacity:.75}
+.mk-steel{fill:var(--marco-steel)}.mk-steel-deep{fill:var(--marco-steel-deep)}.mk-steel-pale{fill:var(--marco-steel-pale)}
+.mk-blue{fill:var(--marco-blue)}.mk-cobalt{fill:var(--marco-cobalt)}.mk-red{fill:var(--marco-red)}
+.mk-tan{fill:var(--marco-tan)}.mk-tan-deep{fill:var(--marco-tan-deep)}.mk-paper{fill:var(--marco-paper)}
+.mk-gold{fill:var(--marco-gold)}.mk-gold-deep{fill:var(--marco-tan-deep);fill-opacity:.7}
+.mk-visor{fill:var(--marco-visor)}.mk-glass{fill:var(--marco-glass)}
+.mk-eye{fill:var(--marco-eye)}.mk-glint{fill:var(--marco-paper)}
+.mk-lid{stroke:var(--marco-eye);stroke-width:7;opacity:0}
+.mk-rivet circle{fill:var(--marco-steel-deep)}
+.mk-word{display:block;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.mk-word-ink{stroke:var(--marco-word);stroke-width:19}
+.mk-word-wire{stroke:var(--marco-red);stroke-width:5}.mk-word-node{fill:var(--marco-red)}
 
 /* ═══ motion (all stilled under prefers-reduced-motion by lodestar_tokens.css) ══════════════ */
 @keyframes ls-grow{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}

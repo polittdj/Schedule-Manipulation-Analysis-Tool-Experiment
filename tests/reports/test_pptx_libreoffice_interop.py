@@ -816,7 +816,7 @@ def test_mutation_a_resaved_deck_that_lost_its_record_is_caught_as_its_version_s
     if _resave_keeps_alt_text(_lo_version(soffice)):
         how = f"fell back to the shapes: .*{_REBUILT}"
     else:
-        how = "not restored at all: Nothing restored from deck.pptx: the deck carries no LODESTAR"
+        how = "not restored at all: Nothing restored from deck.pptx: the deck carries no Marco"
     with pytest.raises(AssertionError, match=how):
         _check_restore(stripped, carried.written, carried.session, carried.page)
 

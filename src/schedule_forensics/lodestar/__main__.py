@@ -118,7 +118,7 @@ def _parser() -> argparse.ArgumentParser:
     # ASCII only: argparse writes --help straight to the console, and a console that cannot show
     # an em dash (an ASCII or cp437 one) would crash the help with a UnicodeEncodeError
     parser = argparse.ArgumentParser(
-        prog="LODESTAR",
+        prog="Marco",
         description=f"{NAME} {VERSION} - {TAGLINE}. Created by {AUTHOR} ({CONTACT}).",
     )
     parser.add_argument("--no-browser", action="store_true", help="do not open a browser tab")

@@ -1,7 +1,7 @@
 @echo off
-rem LODESTAR - One-Pager Studio. Created by David Politte (david.j.politte@nasa.gov).
-rem Double-click to start LODESTAR. Keep the window open while you work; close it to stop.
-title LODESTAR - One-Pager Studio
+rem Marco - One-Pager Studio. Created by David Politte (david.j.politte@nasa.gov).
+rem Double-click to start Marco. Keep the window open while you work; close it to stop.
+title Marco - One-Pager Studio
 rem A program that is only NAMED python is not enough: Windows has a stand-in, python.exe, that
 rem starts no Python and only names the Microsoft Store. So each one is asked to end with code 10,
 rem which only a Python that runs can do ("cmd /c": the python of some tools is a .bat file;
@@ -15,13 +15,13 @@ if %errorlevel%==10 goto :withpy
 cmd /d /c python -E -c "raise SystemExit(10)" >nul 2>&1
 if %errorlevel%==10 goto :withpython
 echo.
-echo LODESTAR needs Python 3.10 or newer, and found none that works on this computer.
+echo Marco needs Python 3.10 or newer, and found none that works on this computer.
 echo.
 echo What to do:
 echo   1. Open  https://www.python.org/downloads/windows/  in your browser.
 echo   2. Under a version of 3.10 or higher, click "Windows installer (64-bit)", and run it.
 echo      Clear the box "Use admin privileges when installing py.exe": then it needs none.
-echo   3. Double-click LODESTAR again.
+echo   3. Double-click Marco again.
 echo.
 echo If Windows names the Microsoft Store when you type "python": that is a stand-in that comes
 echo with Windows, not Python. Do the three steps above.
@@ -30,9 +30,9 @@ echo.
 pause
 goto :eof
 :withpy
-py -3 "%~dp0LODESTAR.pyz" %*
+py -3 "%~dp0Marco.pyz" %*
 goto :done
 :withpython
-python "%~dp0LODESTAR.pyz" %*
+python "%~dp0Marco.pyz" %*
 :done
 if errorlevel 1 pause

@@ -752,10 +752,8 @@ def test_the_source_line_names_every_file() -> None:
     assert view is not None
     from schedule_forensics.web.onepager_common import timeline_source
 
-    line = timeline_source(view, TODAY, GEN)
-    assert line == (
-        f"Sources: {V1} + {V2} + {V1} (2) · 45 items · generated 2026-06-01 by LODESTAR"
-    )
+    line = timeline_source(view, TODAY, "Marco")
+    assert line == f"Sources: {V1} + {V2} + {V1} (2) · 45 items · generated 2026-06-01 by Marco"
     state = studio_state(st, st.history, "timeline", TODAY, TODAY)
     assert state["source"] == line
 
@@ -1073,7 +1071,7 @@ def test_a_capture_past_the_bound_lets_its_parts_schedules_go_but_draws_the_same
     assert [p.doc.items for p in st.onepager_parts] == first
     gone = [p.doc for p in st.onepager_parts if p.doc.schedule is None]
     assert gone and all(d.schedule_digest for d in gone)
-    assert ls.not_held(gone[0]).startswith("LODESTAR keeps at most 8 schedules")
+    assert ls.not_held(gone[0]).startswith("Marco keeps at most 8 schedules")
 
 
 def test_every_timeline_step_undoes_and_redoes_with_several_parts() -> None:
@@ -1391,6 +1389,15 @@ def without_restore_words(bar: str) -> str:
     return bar.replace(new, old)
 
 
+def without_the_new_name(state: dict[str, Any]) -> dict[str, Any]:
+    """The studio state as it read while the program was LODESTAR (until ADR-0597): the name put
+    back wherever the page says it. A pin read through this says "the name and nothing else"."""
+    text = json.dumps(state, ensure_ascii=False)
+    assert "Marco" in text and "LODESTAR" not in text
+    named: dict[str, Any] = json.loads(text.replace("Marco", "LODESTAR"))
+    return named
+
+
 def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     """The studio state split by item 12's move (class PAGE RE-HOMED): its REST — every key, and
     the MAIN region with item 12's one word taken back by name — and its CONTROLS, the side panel
@@ -1400,8 +1407,9 @@ def item12_split(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]
     bar is read with LODESTAR 2.8.1's named moves undone (:func:`without_push`,
     :func:`without_grounds`), and 2.10's (:func:`without_timescale`, :func:`without_percent`), whose
     words of the % complete are taken back too (lead note: :func:`without_percent_words`), and
-    2.10.1's of the Restore box (:func:`without_restore_words`)."""
-    out = dict(state)
+    2.10.1's of the Restore box (:func:`without_restore_words`). FIRST of all the program's name is
+    put back (:func:`without_the_new_name`, ADR-0597)."""
+    out = without_the_new_name(state)
     regions = out.pop("regions")
     new, old = ITEM12_MAIN
     main = without_percent_words(str(regions["main"]))

@@ -528,13 +528,13 @@ def _s120() -> Any:
 #: list's and the 120-task schedule's — and the line of the 131-row list the session is handed
 #: afterwards (a state change that MOVES the line).
 _SHEET_SOURCE = {
-    "cap130": "Source: long.xlsx · 130 items · generated 2026-09-30 by LODESTAR",
+    "cap130": "Source: long.xlsx · 130 items · generated 2026-09-30 by Marco",
     "s120": (
         "Source: schedule-120-tasks-8-lanes-6-extras.xml · 120 items · generated 2026-09-30 by "
-        "LODESTAR"
+        "Marco"
     ),
 }
-_LONGER_SOURCE = "Source: longer.xlsx · 131 items · generated 2026-09-30 by LODESTAR"
+_LONGER_SOURCE = "Source: longer.xlsx · 131 items · generated 2026-09-30 by Marco"
 
 
 def _longer() -> LodestarState:

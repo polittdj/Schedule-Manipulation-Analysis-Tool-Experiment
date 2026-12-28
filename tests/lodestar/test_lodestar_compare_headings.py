@@ -31,7 +31,7 @@ from schedule_forensics.web import lodestar_schedule as ls
 DURATION = "std:Duration"
 NOTICE_TITLE = "Fields headed differently"
 NOTICE_TEXT = (
-    "LODESTAR pairs a field of the two files by MS Project's field number, not by its name. "
+    "Marco pairs a field of the two files by MS Project's field number, not by its name. "
     "These fields are headed differently in the two files, so check that each holds the same "
     "thing on both sides; every table heads each side's values with its own file's heading."
 )

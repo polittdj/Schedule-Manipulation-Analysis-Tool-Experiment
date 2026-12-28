@@ -435,6 +435,12 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (Marco) — A name is three things: what people read, what files are found by, and what the code calls itself
+
+* Renaming a program looked like one search and replace. It was three questions with three answers: change what a person reads, keep what a restore looks for, leave what only the code says. **Lesson:** before a rename, list who READS each use of the name (a person, a file on someone's disk, a compiler), and prove the middle group with the old released program, not with your own reader.
+* "Points at the clipboard" was true in the plan and false on the page: the arm was too short. **Lesson:** measure the thing the sentence says (the finger's tip against the board's edge), not the class that is meant to do it.
+* The new icon was drawn 2.3 times slower than the old one, in the first seconds a new user sees. **Lesson:** time what runs before the first window opens, and copy what was already made.
+
 ### 2026-12-28 (#750) — A sentence written ahead of the event stays behind when the event does not come
 
 * A comment said that a run had happened, because it was about to. **Lesson:** write what was done after it is done; until then, write who has to do it.

@@ -1,25 +1,25 @@
-"""LODESTAR's Desktop shortcut — written the FIRST time the program runs (ADR-0541, operator ask
+"""Marco's Desktop shortcut — written the FIRST time the program runs (ADR-0541, operator ask
 2026-09-30: "when run for the first time, create a shortcut on the desktop which launches the
 program moving forward, if possible").
 
 What is written, per desktop, each carrying LODESTAR's own icon (:mod:`schedule_forensics.
-desktop_icon`, a nautical compass since LODESTAR 2.5 — the ✦ star before it) so it is told apart
+desktop_icon`: Marco's head since ADR-0597, a compass and a ✦ star before it) so it is told apart
 from Polaris²'s:
 
-* **Windows** — ``Desktop\\LODESTAR.lnk``, made through PowerShell's ``WScript.Shell`` COM object
+* **Windows** — ``Desktop\\Marco.lnk``, made through PowerShell's ``WScript.Shell`` COM object
   (the standard library has no shortcut writer): its target is the Python launcher ``py.exe``
-  with ``-3 "<LODESTAR.pyz>"`` where ``py`` exists, else the very interpreter running now with
+  with ``-3 "<Marco.pyz>"`` where ``py`` exists, else the very interpreter running now with
   the archive as its argument; its working folder is the archive's; its icon the ``.ico``.
-* **macOS** — ``Desktop/LODESTAR.app``, a minimal application bundle: an ``Info.plist``, a
-  ``MacOS/LODESTAR`` shell script that ``exec``\\s the interpreter on the archive, and the
+* **macOS** — ``Desktop/Marco.app``, a minimal application bundle: an ``Info.plist``, a
+  ``MacOS/Marco`` shell script that ``exec``\\s the interpreter on the archive, and the
   ``.icns`` — the same shape Polaris²'s installer writes (ADR-0540).
-* **Linux** — ``Desktop/LODESTAR.desktop`` (``Terminal=true``, so the console window that IS
+* **Linux** — ``Desktop/Marco.desktop`` (``Terminal=true``, so the console window that IS
   LODESTAR's lifetime opens), executable, marked trusted through ``gio`` where a desktop asks
   for that.
 
 Three rules keep it honest: it is written **once** — a marker in LODESTAR's own per-user data
-folder (``%LOCALAPPDATA%\\LODESTAR``, ``~/Library/Application Support/LODESTAR``,
-``$XDG_DATA_HOME/lodestar``) records the archive it was made for, so a shortcut the operator
+folder (``%LOCALAPPDATA%\\Marco``, ``~/Library/Application Support/Marco``,
+``$XDG_DATA_HOME/marco``) records the archive it was made for, so a shortcut the operator
 deleted is never put back unbidden (``--shortcut`` makes it again, ``--no-shortcut`` never
 makes one); it is **best-effort** — no Desktop folder, no archive (a source-tree run), a
 refusal from the desktop — each is a sentence on the console, never a stopped program, never a
@@ -51,12 +51,12 @@ from schedule_forensics.web.lodestar_shell import AUTHOR, NAME, TAGLINE
 #: The marker's name in the data folder: the archive path the shortcut was made for.
 MARKER = "shortcut-made.txt"
 #: The icon files' name in the data folder (``.ico`` / ``.icns`` / ``.png``) and in the macOS
-#: bundle. NEW with the compass (LODESTAR 2.5): the star was ``LODESTAR.*``, and a desktop may
-#: cache an icon by its file's path (Windows' icon cache does; UNVERIFIED here — no Windows host
-#: builds this), so a shortcut rewritten to point at the SAME path could go on showing the star.
-#: A new name is a path no cache has seen the star under. (The old files are left where they
-#: are: a shortcut an older LODESTAR wrote may still point at them.)
-ICON = f"{NAME}-compass"
+#: bundle. A new picture needs a new path: a desktop may cache an icon by its file's path
+#: (Windows' icon cache does; UNVERIFIED here — no Windows host builds this). Marco's is new.
+ICON = NAME
+#: The shortcut's name while the program was LODESTAR (until 2.10.1). It starts the OLD program,
+#: which still works, and it is the person's own file by now: it is named, never removed.
+OLD_NAME = "LODESTAR"
 #: How long a desktop tool (PowerShell, gio) may take before the attempt is given up.
 TOOL_TIMEOUT_S = 30.0
 #: Windows-only ``CREATE_NO_WINDOW`` (0 on POSIX): a child console must never flash a window.
@@ -128,7 +128,7 @@ def _xdg_desktop() -> Path | None:
 
 
 def archive_path() -> Path | None:
-    """The ``LODESTAR.pyz`` this program was started from, or ``None`` (a source-tree run, which
+    """The ``Marco.pyz`` this program was started from, or ``None`` (a source-tree run, which
     no shortcut could start again)."""
     candidate = Path(sys.argv[0]) if sys.argv and sys.argv[0] else None
     if candidate is None or candidate.suffix.lower() != ".pyz" or not candidate.is_file():
@@ -190,12 +190,12 @@ def write_windows(desktop: Path, archive: Path, program: str, args: list[str], i
 
 
 def bundle_files(archive: Path, program: str, args: list[str]) -> dict[str, bytes]:
-    """The members of the macOS application bundle, relative to ``LODESTAR.app`` — the
+    """The members of the macOS application bundle, relative to ``Marco.app`` — the
     ``Info.plist``, the launcher script and ``PkgInfo`` (the icon is written beside them)."""
     plist = {
         "CFBundleName": NAME,
         "CFBundleDisplayName": NAME,
-        "CFBundleIdentifier": "studio.onepager.lodestar",
+        "CFBundleIdentifier": "studio.onepager.marco",
         "CFBundleVersion": "1",
         "CFBundlePackageType": "APPL",
         "CFBundleExecutable": NAME,
@@ -204,7 +204,7 @@ def bundle_files(archive: Path, program: str, args: list[str]) -> dict[str, byte
     }
     launcher = (
         "#!/bin/sh\n"
-        f"# {NAME} — {TAGLINE}. Created by {AUTHOR}. Written by LODESTAR itself on its first run.\n"
+        f"# {NAME} — {TAGLINE}. Created by {AUTHOR}. Written by Marco itself on its first run.\n"
         f"cd {shlex.quote(str(archive.parent))} || exit 1\n"
         f"exec {shlex.quote(program)} {' '.join(shlex.quote(a) for a in args)} "
         f'{shlex.quote(str(archive))} "$@"\n'
@@ -268,6 +268,17 @@ def write_linux(desktop: Path, archive: Path, program: str, args: list[str], png
     return entry
 
 
+def _old_shortcut(made: Path) -> str:
+    """The sentence about a LODESTAR shortcut beside the one just made (``""``: there is none)."""
+    old = made.with_name(f"{OLD_NAME}{made.suffix}")
+    if not old.exists():
+        return ""
+    return (
+        f" The older shortcut “{OLD_NAME}” is still on the Desktop and starts the older program: "
+        f"delete it when you no longer need it."
+    )
+
+
 # ── the once-only attempt ─────────────────────────────────────────────────────────────────────
 
 
@@ -309,5 +320,5 @@ def ensure(*, force: bool = False, skip: bool = False) -> Outcome:
         True,
         path,
         f"A Desktop shortcut “{NAME}” was created ({path}) — double-click it to start {NAME} "
-        "from now on.",
+        f"from now on.{_old_shortcut(path)}",
     )

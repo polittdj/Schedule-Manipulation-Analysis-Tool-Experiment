@@ -227,14 +227,14 @@ SOURCES: dict[str, tuple[Any, str, str, int, int]] = {
     "list, window": (
         lambda: _lists(True, "short"),
         "timeline",
-        "Source: list.xlsx · 2 items · generated 2026-03-09 by LODESTAR",
+        "Source: list.xlsx · 2 items · generated 2026-03-09 by Marco",
         1,
         3,
     ),
     "list, all dates": (
         lambda: _lists(False, "short"),
         "timeline",
-        "Source: list.xlsx · 3 items · generated 2026-03-09 by LODESTAR",
+        "Source: list.xlsx · 3 items · generated 2026-03-09 by Marco",
         1,
         3,
     ),
@@ -242,7 +242,7 @@ SOURCES: dict[str, tuple[Any, str, str, int, int]] = {
         lambda: _lists(True, "short"),
         "compare",
         "Prior: before.xlsx · Current: after.xlsx · 2 rows · moves in calendar days · "
-        "generated 2026-03-09 by LODESTAR",
+        "generated 2026-03-09 by Marco",
         1,
         3,
     ),
@@ -250,14 +250,14 @@ SOURCES: dict[str, tuple[Any, str, str, int, int]] = {
         lambda: _lists(False, "short"),
         "compare",
         "Prior: before.xlsx · Current: after.xlsx · 3 rows · moves in calendar days · "
-        "generated 2026-03-09 by LODESTAR",
+        "generated 2026-03-09 by Marco",
         1,
         3,
     ),
     "ONE item": (
         lambda: _lists(False, "one"),
         "timeline",
-        "Source: one-list.xlsx · 1 items · generated 2026-03-09 by LODESTAR",
+        "Source: one-list.xlsx · 1 items · generated 2026-03-09 by Marco",
         1,
         1,
     ),
@@ -265,14 +265,14 @@ SOURCES: dict[str, tuple[Any, str, str, int, int]] = {
         lambda: _lists(False, "one"),
         "compare",
         "Prior: one-before.xlsx · Current: one-after.xlsx · 1 rows · moves in calendar days · "
-        "generated 2026-03-09 by LODESTAR",
+        "generated 2026-03-09 by Marco",
         1,
         1,
     ),
     "ONE item left by a window": (
         lambda: _lists(True, "short", LAST_WINDOW),
         "timeline",
-        "Source: list.xlsx · 1 items · generated 2026-03-09 by LODESTAR",
+        "Source: list.xlsx · 1 items · generated 2026-03-09 by Marco",
         1,
         3,
     ),
@@ -280,21 +280,21 @@ SOURCES: dict[str, tuple[Any, str, str, int, int]] = {
         lambda: _lists(True, "short", LAST_WINDOW),
         "compare",
         "Prior: before.xlsx · Current: after.xlsx · 1 rows · moves in calendar days · "
-        "generated 2026-03-09 by LODESTAR",
+        "generated 2026-03-09 by Marco",
         1,
         3,
     ),
     "deck of a list, window": (
         lambda: _lists(True, "long"),
         "timeline",
-        "Source: long-list.xlsx · 130 items · generated 2026-03-09 by LODESTAR",
+        "Source: long-list.xlsx · 130 items · generated 2026-03-09 by Marco",
         2,
         137,
     ),
     "deck of a list, all dates": (
         lambda: _lists(False, "long"),
         "timeline",
-        "Source: long-list.xlsx · 137 items · generated 2026-03-09 by LODESTAR",
+        "Source: long-list.xlsx · 137 items · generated 2026-03-09 by Marco",
         2,
         137,
     ),
@@ -302,7 +302,7 @@ SOURCES: dict[str, tuple[Any, str, str, int, int]] = {
         lambda: _lists(True, "long"),
         "compare",
         "Prior: long-before.xlsx · Current: long-after.xlsx · 130 rows · moves in calendar days "
-        "· generated 2026-03-09 by LODESTAR",
+        "· generated 2026-03-09 by Marco",
         2,
         137,
     ),
@@ -310,21 +310,21 @@ SOURCES: dict[str, tuple[Any, str, str, int, int]] = {
         lambda: _lists(False, "long"),
         "compare",
         "Prior: long-before.xlsx · Current: long-after.xlsx · 137 rows · moves in calendar days "
-        "· generated 2026-03-09 by LODESTAR",
+        "· generated 2026-03-09 by Marco",
         2,
         137,
     ),
     "schedule, window": (
         lambda: _schedules(True),
         "timeline",
-        "Source: plan.xml · 2 items · generated 2026-03-09 by LODESTAR",
+        "Source: plan.xml · 2 items · generated 2026-03-09 by Marco",
         1,
         4,
     ),
     "schedule, all dates": (
         lambda: _schedules(False),
         "timeline",
-        "Source: plan.xml · 4 items · generated 2026-03-09 by LODESTAR",
+        "Source: plan.xml · 4 items · generated 2026-03-09 by Marco",
         1,
         4,
     ),
@@ -332,7 +332,7 @@ SOURCES: dict[str, tuple[Any, str, str, int, int]] = {
         lambda: _schedules(True),
         "compare",
         "Prior: prior.xml · Current: current.xml · 3 rows · moves in calendar days · "
-        "generated 2026-03-09 by LODESTAR",
+        "generated 2026-03-09 by Marco",
         1,
         4,
     ),
@@ -340,7 +340,7 @@ SOURCES: dict[str, tuple[Any, str, str, int, int]] = {
         lambda: _schedules(False),
         "compare",
         "Prior: prior.xml · Current: current.xml · 4 rows · moves in calendar days · "
-        "generated 2026-03-09 by LODESTAR",
+        "generated 2026-03-09 by Marco",
         1,
         4,
     ),
@@ -779,7 +779,7 @@ def test_a_deck_of_a_pair_of_schedules_says_its_windows_count(
     March). 60 + 4 + 1 = 65 of the 121 rows."""
     typed = (
         "Prior: March.xml · Current: April.xml · 65 rows · moves in calendar days · "
-        "generated 2026-09-01 by LODESTAR"
+        "generated 2026-09-01 by Marco"
     )
     with pr.pair_served() as live:
         live.state.onepager_today = dt.date(2026, 3, 20)
@@ -811,8 +811,8 @@ def test_a_deck_of_a_schedule_says_its_count_with_a_window_and_without(
     under the window 16 to 31 March 2026 task i (working days ``i % 10`` to ``i % 10 + 5``) ends
     on or after the 16th (working day 10) when ``i % 10`` is 5 to 9 — 12 x 5 = 60 tasks — and
     the target is on the 30th: 61 of the 121, still more than one slide holds."""
-    whole = "Source: March.xml · 121 items · generated 2026-03-09 by LODESTAR"
-    windowed = "Source: March.xml · 61 items · generated 2026-03-09 by LODESTAR"
+    whole = "Source: March.xml · 121 items · generated 2026-03-09 by Marco"
+    windowed = "Source: March.xml · 61 items · generated 2026-03-09 by Marco"
     t = "timeline"
     with _serving(LodestarState(onepager_today=None)) as live:
         cc._drop(live, "March.xml", pr.pair_xml(slipped=False))
@@ -886,11 +886,11 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         t = "timeline"
         book = twin_xlsx(ROWS, omit_blank=True)
         line = after(live, t, upload(live, "list.xlsx", book), "upload")
-        assert line == "Source: list.xlsx · 3 items · generated 2026-03-09 by LODESTAR"
+        assert line == "Source: list.xlsx · 3 items · generated 2026-03-09 by Marco"
         assert after(live, t, _call(live, "title", page=t, title="Renamed"), "title") == line
         windowed = _call(live, "window", page=t, start="2026-03-08", end="2026-04-30")
         line = after(live, t, windowed, "window")
-        assert line == "Source: list.xlsx · 2 items · generated 2026-03-09 by LODESTAR"
+        assert line == "Source: list.xlsx · 2 items · generated 2026-03-09 by Marco"
         # the data date is the operator's; the line's day stays the clock's
         dated = _call(live, "today", page=t, today="2026-03-20")
         assert dated["dataDate"] == "2026-03-20" and after(live, t, dated, "today") == line
@@ -903,7 +903,7 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         assert after(live, t, _call(live, "redo", page=t), "redo") == line
         assert after(live, t, _call(live, "clear", page=t), "clear") is None
         line = after(live, t, _call(live, "example", page=t), "example")
-        assert line == "Source: example-list.xlsx · 6 items · generated 2026-03-09 by LODESTAR"
+        assert line == "Source: example-list.xlsx · 6 items · generated 2026-03-09 by Marco"
         # LODESTAR 2.8 (build 3, item 11): a swimlane's colour changes no word of the line
         coloured = _call(live, "colours", page=t, lane1="Dallas", colour1="Rose")
         assert after(live, t, coloured, "colours") == line
@@ -925,19 +925,17 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
             lane="Dallas",
         )
         assert after(live, t, handed_in, "manual") == (
-            "Source: example-list.xlsx · 7 items (1 added by hand) · generated 2026-03-09 by "
-            "LODESTAR"
+            "Source: example-list.xlsx · 7 items (1 added by hand) · generated 2026-03-09 by Marco"
         )
         # ... said while the mark is ON only: with it OFF the line counts the item and says no
         # "added by hand" (lead ruling R-A190-2 on V-A190-5) — and says it again once it is on
         hidden = _call(live, "manual", page=t, action="mark", mark="off")
         assert after(live, t, hidden, "manual") == (
-            "Source: example-list.xlsx · 7 items · generated 2026-03-09 by LODESTAR"
+            "Source: example-list.xlsx · 7 items · generated 2026-03-09 by Marco"
         )
         shown = _call(live, "manual", page=t, action="mark", mark="on")
         assert after(live, t, shown, "manual") == (
-            "Source: example-list.xlsx · 7 items (1 added by hand) · generated 2026-03-09 by "
-            "LODESTAR"
+            "Source: example-list.xlsx · 7 items (1 added by hand) · generated 2026-03-09 by Marco"
         )
         assert after(live, t, _call(live, "manual", page=t, action="clear"), "manual") == line
         # LODESTAR 2.7 (build 2, item 9): a Timeline of TWO schedules names both files, and the
@@ -945,11 +943,9 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         upload(live, "March.xml", cc.PRIOR_XML)
         _call(live, "mapping", page=t, lane=cc.LANE, include=cc.FLAG)
         line = after(live, t, upload(live, "April.xml", cc.CURRENT_XML, add="1"), "upload")
-        assert line == (
-            "Sources: March.xml + April.xml · 8 items · generated 2026-03-09 by LODESTAR"
-        )
+        assert line == ("Sources: March.xml + April.xml · 8 items · generated 2026-03-09 by Marco")
         line = after(live, t, _call(live, "parts", page=t, action="remove", part="2"), "parts")
-        assert line == "Source: March.xml · 4 items · generated 2026-03-09 by LODESTAR"
+        assert line == "Source: March.xml · 4 items · generated 2026-03-09 by Marco"
         # Compare: a pair of schedules through the forms' API twins
         c = "compare"
         assert (
@@ -961,7 +957,7 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
             line = after(live, c, mapped, "mapping")
         assert line == (
             "Prior: March.xml · Current: April.xml · 4 rows · moves in calendar days · "
-            "generated 2026-03-09 by LODESTAR"
+            "generated 2026-03-09 by Marco"
         )
         assert after(live, c, _call(live, "target", page=c, target="4"), "target") == line
         assert after(live, c, _call(live, "slack", page=c, show="on"), "slack") == line
@@ -970,7 +966,7 @@ def test_every_studio_call_answers_the_line_the_exports_would_hand_right_now(
         swapped = after(live, c, _call(live, "swap", page=c), "swap")
         assert swapped == (
             "Prior: April.xml · Current: March.xml · 4 rows · moves in calendar days · "
-            "generated 2026-03-09 by LODESTAR"
+            "generated 2026-03-09 by Marco"
         )
     assert done == set(studio_actions.ACTIONS) | {"undo", "redo"}, sorted(
         done ^ (set(studio_actions.ACTIONS) | {"undo", "redo"})
@@ -989,9 +985,9 @@ def test_a_preview_answers_the_previewed_slides_own_line() -> None:
     with _serving(_lists(False, "short")) as live:
         t = "timeline"
         before = live.api(t)["source"]
-        assert before == "Source: list.xlsx · 3 items · generated 2026-03-09 by LODESTAR"
+        assert before == "Source: list.xlsx · 3 items · generated 2026-03-09 by Marco"
         got = _call(live, "preview", page=t, window=["2026-03-08", "2026-04-30"])
-        assert got["source"] == "Source: list.xlsx · 2 items · generated 2026-03-09 by LODESTAR"
+        assert got["source"] == "Source: list.xlsx · 2 items · generated 2026-03-09 by Marco"
         assert len(got["layout"]["items"]) == 2
         keys = list(got)
         assert keys[keys.index("source") + 1 :] == ["pages", "continued", "more"]
@@ -1000,7 +996,7 @@ def test_a_preview_answers_the_previewed_slides_own_line() -> None:
         pair = _call(live, "preview", page="compare", window=["2026-03-08", "2026-04-30"])
         assert pair["source"] == (
             "Prior: before.xlsx · Current: after.xlsx · 2 rows · moves in calendar days · "
-            "generated 2026-03-09 by LODESTAR"
+            "generated 2026-03-09 by Marco"
         )
         far = _call(live, "preview", page=t, window=["2031-01-01", "2031-12-31"])
         assert far["layout"] is None and far["source"] is None
@@ -1008,16 +1004,16 @@ def test_a_preview_answers_the_previewed_slides_own_line() -> None:
     with _serving(LodestarState(onepager_today=None)) as live:
         got = _call(live, "preview", page="timeline", example=True)
         assert got["source"] == (
-            "Source: example-list.xlsx · 6 items · generated 2026-03-09 by LODESTAR"
+            "Source: example-list.xlsx · 6 items · generated 2026-03-09 by Marco"
         )
         assert live.state.onepager is None and live.api("timeline")["source"] is None
     with _serving(_lists(False, "long")) as live:
         got = _call(live, "preview", page="timeline", window=["2026-03-08", "2026-04-30"])
         assert len(got["pages"]) >= 2 and got["source"] == (
-            "Source: long-list.xlsx · 130 items · generated 2026-03-09 by LODESTAR"
+            "Source: long-list.xlsx · 130 items · generated 2026-03-09 by Marco"
         )
         assert live.api("timeline")["source"] == (
-            "Source: long-list.xlsx · 137 items · generated 2026-03-09 by LODESTAR"
+            "Source: long-list.xlsx · 137 items · generated 2026-03-09 by Marco"
         )
 
 
@@ -1364,8 +1360,8 @@ def test_a_slide_printed_while_it_shows_a_preview_says_the_previews_line(browser
     to 60 % of the slide's span; whatever the span, the test holds the proposed window to start
     after ``Design`` ends (6 March) and to take in ``Build`` (9 to 20 March) and ``Ship`` (1
     April), so the previewed slide draws those two. Red on 7c0fed12: no line at all."""
-    state_line = "Source: list.xlsx · 3 items · generated 2026-03-09 by LODESTAR"
-    preview_line = "Source: list.xlsx · 2 items · generated 2026-03-09 by LODESTAR"
+    state_line = "Source: list.xlsx · 3 items · generated 2026-03-09 by Marco"
+    preview_line = "Source: list.xlsx · 2 items · generated 2026-03-09 by Marco"
     with _serving(_lists(False, "short")) as live, _on(browser, live, "/onepager") as page:
         assert sb._state(page)["source"] == state_line
         with page.expect_response(
@@ -1400,7 +1396,7 @@ def test_a_deck_printed_while_its_slide_box_shows_a_preview_prints_the_states_sl
     a preview (stage Pb's print) — so they say the STATE's line, the line of the slides they
     show: mid "window" demo the preview counts fewer items (its own answer says so), and every
     sheet still draws its state page and says "137 items"."""
-    state_line = "Source: long-list.xlsx · 137 items · generated 2026-03-09 by LODESTAR"
+    state_line = "Source: long-list.xlsx · 137 items · generated 2026-03-09 by Marco"
     with _serving(_lists(False, "long")) as live, _on(browser, live, "/onepager") as page:
         page.wait_for_selector("#lsPager")
         pages = sb._state(page)["pages"]
@@ -1649,7 +1645,7 @@ def test_mutation_a_source_line_that_puts_no_ink_on_its_sheet_is_named(
     where it belongs. Both readers (this file's, and the two print pins' in
     ``test_lodestar_studio_browser.py``) name every sheet."""
     make, path = PRINT_ONLY[which]
-    typed = "Source: {} · {} items · generated 2026-03-09 by LODESTAR".format(
+    typed = "Source: {} · {} items · generated 2026-03-09 by Marco".format(
         *(("list.xlsx", 3) if which == "one-slide" else ("long-list.xlsx", 137))
     )
     patch = {"lodestar_studio.css": (PRINT_INK, ink)}
@@ -1689,23 +1685,23 @@ WHOLE = {
         "short",
         "compare",
         f"Prior: {LONG_PRIOR} · Current: {LONG_CURRENT} · 3 rows · moves in calendar days"
-        " · generated 2026-03-09 by LODESTAR",
+        " · generated 2026-03-09 by Marco",
     ),
     "deck-of-a-pair": (
         "long",
         "compare",
         f"Prior: {LONG_PRIOR} · Current: {LONG_CURRENT} · 137 rows · moves in calendar days"
-        " · generated 2026-03-09 by LODESTAR",
+        " · generated 2026-03-09 by Marco",
     ),
     "one-slide": (
         "short",
         "timeline",
-        f"Source: {LONG_LIST} · 3 items · generated 2026-03-09 by LODESTAR",
+        f"Source: {LONG_LIST} · 3 items · generated 2026-03-09 by Marco",
     ),
     "deck": (
         "long",
         "timeline",
-        f"Source: {LONG_LIST} · 137 items · generated 2026-03-09 by LODESTAR",
+        f"Source: {LONG_LIST} · 137 items · generated 2026-03-09 by Marco",
     ),
 }
 #: THE PAPER, stood in for by a viewport: the printable box of a LANDSCAPE sheet under the
@@ -1911,7 +1907,7 @@ def test_law_1_a_file_named_with_the_five_marks_reaches_every_sheet_as_text(
     bold = {}
     for file in ("plain.xlsx", name):
         st = LodestarState(onepager=_list(rows, file), onepager_today=DATA)
-        typed = f"Source: {file} · {count} items · generated 2026-03-09 by LODESTAR"
+        typed = f"Source: {file} · {count} items · generated 2026-03-09 by Marco"
         with _serving(st) as live, _on(browser, live, "/onepager") as page:
             if kind == "long":
                 page.wait_for_selector("#lsPager")

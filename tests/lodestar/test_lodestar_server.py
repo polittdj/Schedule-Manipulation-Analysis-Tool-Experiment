@@ -731,7 +731,7 @@ def _stdlib_reply_problems(port: int, head: str, status: int | tuple[int, ...]) 
     fields, _sep, body = raw.partition(b"\r\n\r\n")
     problems = _security_problems_in(fields.decode("latin-1").lower())
     if got[0] == 405 and body != _OWN_405:
-        problems.append(f"not LODESTAR's own 405: {body[:60]!r}")
+        problems.append(f"not Marco's own 405: {body[:60]!r}")
     return problems
 
 
@@ -1670,7 +1670,7 @@ def test_an_unexpected_error_is_a_generic_500(live: Live, monkeypatch: pytest.Mo
     monkeypatch.setattr(_H, "_get", _raise_on("/onepager", RuntimeError(SECRET)))
     got = request(live.port, "GET", "/onepager")
     assert got.status == 500
-    assert got.body == b"LODESTAR hit an unexpected error."
+    assert got.body == b"Marco hit an unexpected error."
     assert got.headers.get("connection") == "close"
 
 
@@ -1816,7 +1816,7 @@ def test_every_export_lodestar_serves_is_lodestars_never_polaris(
     assert [n for n, b in parts.items() if re.search(rb"(?i)polaris", b)] == []
     if fmt == "pptx":
         core = ET.fromstring(parts["docProps/core.xml"])
-        assert core.findtext("{http://purl.org/dc/elements/1.1/}creator") == "LODESTAR"
+        assert core.findtext("{http://purl.org/dc/elements/1.1/}creator") == "Marco"
 
 
 def test_links_are_drawn_on_the_deck_through_the_lodestar_routes(live: Live) -> None:
@@ -1871,7 +1871,7 @@ def test_quit_answers_then_stops_serve_forever(live: Live) -> None:
     or link (review SLA-6, 2026-09-29: the server's half; the page function is pinned beside
     ``lodestar_shell``)."""
     bye = form(live.port, "/quit", {})
-    assert bye.status == 200 and "LODESTAR has stopped" in bye.text and AUTHOR in bye.text
+    assert bye.status == 200 and "Marco has stopped" in bye.text and AUTHOR in bye.text
     assert _requests_made_by(bye.text) == []
     live.thread.join(timeout=10)
     assert not live.thread.is_alive()
@@ -1904,7 +1904,7 @@ def test_quits_stopped_page_carries_the_marking_the_session_was_set_to(live: Liv
     hands the page its marking)."""
     assert form(live.port, "/marking", {"marking": "unclassified"}).status == 303
     bye = form(live.port, "/quit", {})
-    assert bye.status == 200 and "LODESTAR has stopped" in bye.text
+    assert bye.status == 200 and "Marco has stopped" in bye.text
     assert _Tags(bye.text).banners == [
         ("unclassified top", UNCLASSIFIED_MARKING),
         ("unclassified bottom", UNCLASSIFIED_MARKING),
@@ -1924,7 +1924,7 @@ def test_quits_stopped_page_of_a_cui_session_says_cui(live: Live, flipped_and_ba
         assert form(live.port, "/marking", {"marking": "unclassified"}).status == 303
         assert form(live.port, "/marking", {"marking": "cui"}).status == 303
     bye = form(live.port, "/quit", {})
-    assert bye.status == 200 and "LODESTAR has stopped" in bye.text
+    assert bye.status == 200 and "Marco has stopped" in bye.text
     assert _Tags(bye.text).banners == [("cui top", CUI_MARKING), ("cui bottom", CUI_MARKING)]
     assert UNCLASSIFIED_MARKING not in bye.text
 
@@ -1971,7 +1971,7 @@ def test_the_stopped_page_names_a_folder_still_on_disk_and_says_gone_only_when_n
     if removal == "fails":
         monkeypatch.setattr(shutil, "rmtree", lambda *_args, **_kwargs: None)
     bye = form(live.port, "/quit", {})
-    assert bye.status == 200 and "LODESTAR has stopped" in bye.text and AUTHOR in bye.text
+    assert bye.status == 200 and "Marco has stopped" in bye.text and AUTHOR in bye.text
     sentence = html.escape(_LEFT_BEHIND.format(folder=folder))
     if removal == "works":
         assert not folder.exists()  # stop() ran, and removed it
@@ -1999,7 +1999,7 @@ def test_a_stopped_page_that_names_folders_escapes_them_and_requests_nothing(
     ]
     monkeypatch.setattr(shutil, "rmtree", lambda *_args, **_kwargs: None)
     bye = form(live.port, "/quit", {})
-    assert bye.status == 200 and "LODESTAR has stopped" in bye.text
+    assert bye.status == 200 and "Marco has stopped" in bye.text
     assert _requests_made_by(bye.text) == []
     assert [tag for tag, _attrs in _Tags(bye.text).tags if tag in ("img", "link")] == ["link"]
     for folder in folders:
@@ -2059,7 +2059,7 @@ def test_a_quit_in_this_process_does_not_stop_a_later_tests_conversion(tmp_path:
     (inner / "conftest.py").write_text(
         "import importlib.util, pathlib\n"
         f"_REAL = pathlib.Path({str(conftest)!r})\n"
-        "if _REAL.is_file():  # the LODESTAR tests' own conftest, as pytest would load it\n"
+        "if _REAL.is_file():  # the Marco tests' own conftest, as pytest would load it\n"
         "    _spec = importlib.util.spec_from_file_location('lodestar_tests_conftest', _REAL)\n"
         "    _mod = importlib.util.module_from_spec(_spec)\n"
         "    _spec.loader.exec_module(_mod)\n"
@@ -2275,7 +2275,7 @@ def test_an_error_while_a_schedule_is_read_is_the_500_page_and_frees_the_gate(
     monkeypatch.setattr(mpp_bridge, "convert", convert)
     capfd.readouterr()
     got = _send(live.port, "/onepager/upload", f"{SECRET}.mpp", _MPP.read_bytes())
-    assert got.status == 500 and got.body == b"LODESTAR hit an unexpected error."
+    assert got.status == 500 and got.body == b"Marco hit an unexpected error."
     out, err = capfd.readouterr()
     assert (out, err) == ("", "")
     assert live.state.onepager is None and not live.server.gate.locked()
@@ -2491,7 +2491,7 @@ def test_a_mpp_whose_xml_passes_the_cap_is_refused_by_name(
     got = _send(live.port, "/onepager/upload", "Jacked.mpp", _MPP.read_bytes(), json_=False)
     assert got.status == 303 and live.state.onepager is None
     page = html.unescape(request(live.port, "GET", "/onepager").text)
-    said = "bytes of XML, more than the 0 MB LODESTAR reads as one schedule"
+    said = "bytes of XML, more than the 0 MB Marco reads as one schedule"
     assert "Jacked.mpp converts to " in page and said in page, page[:400]
 
 

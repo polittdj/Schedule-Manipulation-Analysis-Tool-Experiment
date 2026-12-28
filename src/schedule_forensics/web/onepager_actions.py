@@ -263,11 +263,11 @@ def read_list(
             # a schedule's slide: its "List (restore)" sheet is a schedule's rows, which the
             # sheet parser misreads (G29) — so no invitation to drop it as a list (G45 d)
             return (
-                "That workbook is a LODESTAR export, not a list — drop it on “Restore a slide” "
+                "That workbook is a Marco export, not a list — drop it on “Restore a slide” "
                 "to bring its slide back."
             )
         return (
-            "That workbook is a LODESTAR export, not a list — drop it on “Restore a slide” to "
+            "That workbook is a Marco export, not a list — drop it on “Restore a slide” to "
             "bring its slide back, or drop its “List (restore)” sheet as a list of its own."
         )
     return parse_numbered_workbook(
@@ -732,9 +732,9 @@ def clear_risks(st: OnePagerSession, page: str) -> None:
 
 #: What a browser-printed PDF — or any file that is none of LODESTAR's exports — is told.
 _NOT_AN_EXPORT = (
-    "That file carries no slide record — drop a PowerPoint, PDF or Excel file that LODESTAR 2.1 "
-    "or later exported (an older export, or a PDF saved from the browser's Print dialog, carries "
-    "none; load the original list instead)."
+    "That file carries no slide record — drop a PowerPoint, PDF or Excel file that Marco, or "
+    "LODESTAR 2.1 or later, exported (an older export, or a PDF saved from the browser's Print "
+    "dialog, carries none; load the original list instead)."
 )
 #: The header rows a list REBUILT from a deck's alt text is written under (the alt-text
 #: fallback, ADR-0544): the template's own when any shape names a Unique ID (ADR-0545), else the

@@ -11,12 +11,12 @@ macOS application bundle wants an ``.icns`` — which may carry PNG frames direc
     python -m schedule_forensics.desktop_icon png  <out.png>
     python -m schedule_forensics.desktop_icon icns <out.icns>
 
-LODESTAR (ADR-0541) has an icon of its OWN — since LODESTAR 2.5 a nautical compass in gold on a
-dark rounded square (a bezel, tick marks, an "N", a red-and-pale needle on a pivot; the ✦ star
-before it), so the two programs are told apart on a Desktop that carries both. It is not a
-shipped picture but a picture this module DRAWS (:func:`lodestar_ico_bytes`: the compass
+Marco, the standalone One-Pager program (ADR-0541; LODESTAR until ADR-0597, and still so named in
+the code), has an icon of its OWN: the robot's head on a cobalt rounded square — a compass, and a ✦
+star before that — so the two programs are told apart on a Desktop that carries both. It is not a
+shipped picture but a picture this module DRAWS (:func:`lodestar_ico_bytes`: the head
 rasterised with 16x supersampling at 256 / 128 / 64 / 32 / 16 pixels, packed as a Windows icon of
-PNG frames), committed as ``web/static/lodestar.ico`` so LODESTAR serves it as its favicon;
+PNG frames), committed as ``web/static/lodestar.ico`` so Marco serves it as its favicon;
 ``tests/desktop/test_desktop_icon.py`` decodes the committed file and holds its pixels to a fresh
 render (the PNG's deflate stream is not byte-pinned — zlib builds differ; the pixels cannot). The
 same three forms, from that picture:
@@ -25,12 +25,18 @@ same three forms, from that picture:
     python -m schedule_forensics.desktop_icon lodestar-png  <out.png>
     python -m schedule_forensics.desktop_icon lodestar-icns <out.icns>
 
+They are made from the COMMITTED file, never drawn again: drawing takes seconds, and the first run
+of Marco writes its Desktop shortcut before it opens the browser. After a change to the drawing,
+write the committed file anew:
+
+    python -m schedule_forensics.desktop_icon lodestar-drawn \\
+        src/schedule_forensics/web/static/lodestar.ico
+
 Standard library only, as everything the deployed tool runs (Law 1); nothing here reads a schedule.
 """
 
 from __future__ import annotations
 
-import math
 import struct
 import sys
 import zlib
@@ -45,6 +51,11 @@ _ICNS_TYPES = {128: b"ic07", 256: b"ic08", 512: b"ic09"}
 def favicon_bytes() -> bytes:
     """The shipped ``favicon.ico``, from the installed package."""
     return files("schedule_forensics.web").joinpath("static", "favicon.ico").read_bytes()
+
+
+def lodestar_icon_bytes() -> bytes:
+    """The shipped ``lodestar.ico`` — Marco's icon, already drawn."""
+    return files("schedule_forensics.web").joinpath("static", "lodestar.ico").read_bytes()
 
 
 def _png_size(png: bytes) -> tuple[int, int]:
@@ -117,116 +128,129 @@ def icns_bytes(ico: bytes | None = None) -> bytes:
     return b"icns" + struct.pack(">I", 8 + len(entries)) + entries
 
 
-# ── LODESTAR's own icon, drawn here (ADR-0541; a compass since LODESTAR 2.5) ──────────────────
+# ── Marco's own icon, drawn here (ADR-0541; Marco's head since ADR-0597) ──────────────────────
 
-#: The picture: a nautical compass in the lodestar's gold on the boot screen's dark ground (the
-#: two colours of LODESTAR's launch page), the square's corners rounded to a fifth of its side —
-#: a round bezel, its tick marks, an "N" in a gap of the bezel above the north tick, and a
-#: two-tone needle (north red, south pale) on a centre pivot. An INSTRUMENT, not a rose: the
-#: operator asked for "A nautical compass" that is NOT a star (2026-12-17), and a many-pointed
-#: rose reads as a star.
-LODESTAR_GOLD = (0xF0, 0xC2, 0x4B)
-LODESTAR_GROUND = (0x0B, 0x12, 0x20)
-LODESTAR_RED = (0xD9, 0x44, 0x2E)
-LODESTAR_PALE = (0xF3, 0xEA, 0xD2)
-#: The needle's shaded (west) halves, on the frames large enough to show a bevel.
-_RED_SHADE = (0xA6, 0x2F, 0x1E)
-_PALE_SHADE = (0xC9, 0xBE, 0xA3)
+#: The picture: Marco's head — cap, antennae, ear pieces, dark visor, two bright eyes and a smile —
+#: on a cobalt square whose corners are rounded to a fifth of its side. The colours are the page's
+#: own ``--marco-*`` tokens (``static/lodestar_tokens.css``; a test holds the two equal).
+MARCO_GROUND = (0x24, 0x58, 0xA6)
+MARCO_INK = (0x12, 0x29, 0x4A)
+MARCO_SHELL = (0xED, 0xF1, 0xF6)
+MARCO_SHADE = (0xB4, 0xC4, 0xD4)
+MARCO_VISOR = (0x16, 0x30, 0x4A)
+MARCO_EYE = (0x79, 0xD3, 0xE3)
+MARCO_TAN = (0xD3, 0xAA, 0x74)
+MARCO_BLUE = (0x3E, 0x8F, 0xCB)
+MARCO_RED = (0xEA, 0x51, 0x40)
+MARCO_STEEL = (0x9D, 0xB1, 0xC0)
 LODESTAR_SIZES = (256, 128, 64, 32, 16)
 _SS = 4  # supersampling per axis (16 samples a pixel)
-#: A sample's paint, by index: the ground, the gold, the needle's two colours, their shades.
+#: A sample's paint, by index.
 _PAINT = (
-    LODESTAR_GROUND,
-    LODESTAR_GOLD,
-    LODESTAR_RED,
-    LODESTAR_PALE,
-    _RED_SHADE,
-    _PALE_SHADE,
+    MARCO_GROUND,
+    MARCO_INK,
+    MARCO_SHELL,
+    MARCO_SHADE,
+    MARCO_VISOR,
+    MARCO_EYE,
+    MARCO_TAN,
+    MARCO_BLUE,
+    MARCO_RED,
+    MARCO_STEEL,
 )
-_GROUND, _GOLD, _RED, _PALE, _RED_DARK, _PALE_DARK = range(6)
+_GROUND, _INK, _SHELL, _SHADE, _VISOR, _EYE, _TAN, _BLUE, _RED, _STEEL = range(10)
 
 
-class _Compass:
-    """The compass's geometry at one size, every length a fraction of the square's side and
-    measured from its centre. Small frames drop what would smear: below 128 pixels the needle's
-    shading; below 64 the four minor ticks and the pivot's gold ring (a dark pivot only); below 32
-    the "N", the north and south ticks and the pivot — and the needle, the bezel and the "N" grow
-    bolder as the frame shrinks."""
+class _Head:
+    """Marco's head at one size, in the units of his drawing (``web/lodestar_marco.py``: the head
+    spans about 350 to 700 across, 80 to 400 down), every part an ellipse or a band. Small frames
+    drop what would smear: below 64 pixels the eyes' glints, the shade and the antennae's stems;
+    below 32 the antennae, the ears' red and the smile — and the eyes, the outline and the head
+    itself grow as the frame shrinks."""
 
     def __init__(self, size: int) -> None:
-        #: the bezel: inner and outer radius
-        self.ring_in, self.ring_out = 0.365, 0.43
-        #: a cardinal tick: inner and outer radius, width
-        cardinal = (0.295, 0.36, 0.045)
-        #: the north tick, under the letter: inner and outer radius (None: as the others)
-        north: tuple[float, float] | None = (0.272, 0.318)
-        #: the letter: centre radius, half width, half height, stroke, half the bezel's gap
-        self.letter: tuple[float, float, float, float, float] | None = (
-            0.40, 0.05, 0.062, 0.026, 0.075,
-        )  # fmt: skip
-        minor, north_south = size >= 64, True
-        #: the needle: half its length, half its width at the pivot
-        self.needle = (0.245, 0.075)
-        #: the pivot: the gold disc's radius, the dark centre's radius
-        self.pivot = (0.05, 0.022)
-        if size < 64:  # 32 pixels: a bolder bezel, needle and letter; a dark pivot only
-            self.ring_in, self.ring_out = 0.35, 0.44
-            cardinal, north = (0.29, 0.35, 0.07), (0.26, 0.30)
-            self.letter = (0.395, 0.07, 0.075, 0.04, 0.10)
-            self.needle, self.pivot = (0.27, 0.105), (0.045, 0.045)
-        if size < 32:  # 16 pixels: no letter, no pivot, east and west ticks only
-            self.ring_in, self.ring_out = 0.33, 0.445
-            cardinal, north, self.letter, north_south = (0.27, 0.33, 0.09), None, None, False
-            self.needle, self.pivot = (0.31, 0.15), (0.0, 0.0)
-        self.shade = size >= 128
-        #: each tick: unit x, unit y, inner radius, outer radius, half width (clockwise from N)
-        self.ticks: list[tuple[float, float, float, float, float]] = []
-        for k in range(8):
-            ux, uy = math.sin(math.pi / 4 * k), -math.cos(math.pi / 4 * k)
-            if k % 2:
-                if minor:
-                    self.ticks.append((ux, uy, 0.32, 0.36, 0.015))
-            elif k in (0, 4) and not north_south:
-                continue  # the needle runs north-south; on 16 pixels a tick there would merge
-            elif k == 0 and north is not None:
-                self.ticks.append((ux, uy, north[0], north[1], cardinal[2] / 2))
-            else:
-                self.ticks.append((ux, uy, cardinal[0], cardinal[1], cardinal[2] / 2))
+        self.fine, self.mid = size >= 64, size >= 32
+        #: how many of the drawing's units the square's side is, and its centre
+        self.side = 400.0 if self.fine else 376.0 if self.mid else 336.0
+        self.at = (524.0, 243.0) if self.mid else (526.0, 252.0)
+        #: the outline's width
+        self.edge = 8.0 if self.fine else 11.0 if self.mid else 0.0
+        #: each eye: centre x, centre y, half width, half height
+        grow = 0.0 if self.fine else 4.0 if self.mid else 10.0
+        self.eyes = (
+            (504.0, 284.0, 21.0 + grow, 29.0 + grow),
+            (610.0, 278.0, 21.0 + grow, 29.0 + grow),
+        )
+
+    def _covers(
+        self, x: float, y: float, cx: float, cy: float, rx: float, ry: float, power: float = 2.0
+    ) -> int:
+        """0 outside an ellipse (fuller for a higher ``power``), 1 on its outline, 2 inside it."""
+        dx, dy = abs(x - cx), abs(y - cy)
+        if (dx / (rx + self.edge)) ** power + (dy / (ry + self.edge)) ** power > 1:
+            return 0
+        return 2 if (dx / rx) ** power + (dy / ry) ** power <= 1 else 1
+
+    def _face(self, x: float, y: float) -> int:
+        """The visor's own paint: the eyes with their glints, the smile, the dark glass."""
+        for cx, cy, rx, ry in self.eyes:
+            if self.fine and (x - cx + 6) ** 2 + (y - cy + 12) ** 2 <= 64:
+                return _SHELL
+            if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1:
+                return _EYE
+        if self.mid and y >= 318 and ((x - 559) / 29) ** 2 + ((y - 318) / 23) ** 2 <= 1:
+            return _EYE
+        return _VISOR
 
     def paint(self, u: float, v: float) -> int:
         """The paint at ``(u, v)`` — a point of the square, from its centre, ``v`` downwards —
-        top layer first: the pivot, the needle, the letter, the bezel, the ticks, the ground."""
-        r = math.hypot(u, v)
-        gold_pivot, dark_pivot = self.pivot
-        if r <= dark_pivot:
-            return _GROUND
-        if r <= gold_pivot:
-            return _GOLD
-        half_len, half_wid = self.needle
-        if abs(u) / half_wid + abs(v) / half_len <= 1:
-            if v <= 0:
-                return _RED_DARK if self.shade and u < 0 else _RED
-            return _PALE_DARK if self.shade and u < 0 else _PALE
-        letter = self.letter
-        if letter is not None:
-            centre, half_w, half_h, stroke, gap = letter
-            dy = v + centre
-            if abs(u) <= half_w and abs(dy) <= half_h:
-                # the two stems, and the diagonal from the top of the left one to the foot of
-                # the right one (its distance from that line, the stroke's half and a fifth)
-                diagonal = abs((u + half_w) * half_h - (dy + half_h) * half_w) / math.hypot(
-                    half_w, half_h
-                )
-                if u <= stroke - half_w or u >= half_w - stroke or diagonal <= stroke * 0.6:
-                    return _GOLD
-            if v < 0 and abs(u) < gap and r >= self.ring_in:
-                return _GROUND  # the bezel's gap the letter stands in
-        if self.ring_in <= r <= self.ring_out:
-            return _GOLD
-        for ux, uy, inner, outer, half in self.ticks:
-            along = u * ux + v * uy
-            if inner <= along <= outer and abs(v * ux - u * uy) <= half:
-                return _GOLD
+        nearest part first: the cap's brim, its crown with the band, the ear in front, the visor,
+        the head, the ear behind, the antennae, the ground."""
+        x, y = self.at[0] + u * self.side, self.at[1] + v * self.side
+        #: the cap's edge, a line rising to the right
+        rim = 206 - (x - 405) * 0.33
+        turned_x, turned_y = (x - 552) * 0.956 - (y - 170) * 0.292, (x - 552) * 0.292
+        turned_y += (y - 170) * 0.956
+        brim = self._covers(turned_x, turned_y, 0, 0, 90, 17)
+        if brim:
+            return _TAN if brim == 2 else _INK
+        crown = self._covers(x, y, 500, 193, 94, 98)
+        if crown and y <= rim:
+            if crown == 1:
+                return _INK
+            if y > rim - 20:
+                return _GROUND
+            return _TAN
+        ear = self._covers(x, y, 393, 300, 28, 50)
+        if ear:
+            if self.mid and ((x - 379) / 15) ** 2 + ((y - 301) / 33) ** 2 <= 1:
+                return _RED
+            return _BLUE if ear == 2 else _INK
+        head = self._covers(x, y, 528, 282, 142, 112, 2.35)
+        if head:
+            if head == 1:
+                return _INK
+            if self._covers(x, y, 549, 288, 104, 72, 3.0):
+                return self._face(x, y)
+            if self.fine and ((x - 520) / 150) ** 2 + ((y - 262) / 112) ** 2 > 1 and y > 300:
+                return _SHADE
+            return _SHELL
+        behind = self._covers(x, y, 668, 280, 23, 44)
+        if behind:
+            return _BLUE if behind == 2 else _INK
+        if self.mid:
+            for bx, by in ((367, 172), (657, 150)):
+                ball = self._covers(x, y, bx, by, 16, 16)
+                if ball:
+                    return _RED if ball == 2 else _INK
+            if self.fine:
+                for near, far, top, foot in ((370, 384, 172, 256), (656, 660, 150, 240)):
+                    if top <= y <= foot:
+                        off = abs(x - (near + (far - near) * (y - top) / (foot - top)))
+                        if off <= 6:
+                            return _STEEL
+                        if off <= 6 + self.edge * 0.7:
+                            return _INK
         return _GROUND
 
 
@@ -239,10 +263,10 @@ def _in_rounded_square(x: float, y: float, size: float) -> bool:
 
 def lodestar_rgba(size: int) -> bytes:
     """The picture at ``size`` pixels as RGBA rows (top to bottom), anti-aliased by sampling
-    ``_SS x _SS`` points a pixel: each sample takes the compass's paint where it falls inside
+    ``_SS x _SS`` points a pixel: each sample takes the drawing's paint where it falls inside
     the rounded square, and a pixel is the mean of its samples' colours, its alpha the share of
     its samples inside the square — transparent outside it."""
-    compass = _Compass(size)
+    head = _Head(size)
     out = bytearray()
     n = _SS * _SS
     for py in range(size):
@@ -255,7 +279,7 @@ def lodestar_rgba(size: int) -> bytes:
                     x = px + (sx + 0.5) / _SS
                     if _in_rounded_square(x, y, size):
                         inside += 1
-                        colour = _PAINT[compass.paint(x / size - 0.5, y / size - 0.5)]
+                        colour = _PAINT[head.paint(x / size - 0.5, y / size - 0.5)]
                         for channel in range(3):
                             totals[channel] += colour[channel]
             if inside == 0:
@@ -285,7 +309,7 @@ def png_encode(rgba: bytes, size: int) -> bytes:
 
 
 def lodestar_ico_bytes() -> bytes:
-    """LODESTAR's icon: a Windows icon holding one PNG frame per size in :data:`LODESTAR_SIZES`,
+    """Marco's icon: a Windows icon holding one PNG frame per size in :data:`LODESTAR_SIZES`,
     the same package shape as the shipped favicon (:func:`ico_frames` reads it back)."""
     frames = [(size, png_encode(lodestar_rgba(size), size)) for size in LODESTAR_SIZES]
     head = b"\x00\x00\x01\x00" + struct.pack("<H", len(frames))
@@ -322,11 +346,13 @@ def png_pixels(png: bytes) -> tuple[int, int, bytes]:
 
 def write(kind: str, out: Path) -> Path:
     """Write the icon as ``kind`` — ``ico`` / ``png`` / ``icns`` of the shipped favicon, or
-    ``lodestar-ico`` / ``lodestar-png`` / ``lodestar-icns`` of LODESTAR's own picture — to
-    ``out``; returns ``out``."""
+    ``lodestar-ico`` / ``lodestar-png`` / ``lodestar-icns`` of Marco's own picture, or
+    ``lodestar-drawn`` (that picture drawn anew, as an ``.ico``) — to ``out``; returns ``out``."""
     source: bytes | None = None
-    if kind.startswith("lodestar-"):
-        source, kind = lodestar_ico_bytes(), kind[len("lodestar-") :]
+    if kind == "lodestar-drawn":
+        source, kind = lodestar_ico_bytes(), "ico"
+    elif kind.startswith("lodestar-"):
+        source, kind = lodestar_icon_bytes(), kind[len("lodestar-") :]
     if kind == "ico":
         data = favicon_bytes() if source is None else source
         ico_frames(data)  # a shipped icon that no longer parses (any chunk's CRC) is refused
@@ -346,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(args) != 2:
         print(
             "usage: python -m schedule_forensics.desktop_icon "
-            "{ico|png|icns|lodestar-ico|lodestar-png|lodestar-icns} <out>",
+            "{ico|png|icns|lodestar-ico|lodestar-png|lodestar-icns|lodestar-drawn} <out>",
             file=sys.stderr,
         )
         return 2

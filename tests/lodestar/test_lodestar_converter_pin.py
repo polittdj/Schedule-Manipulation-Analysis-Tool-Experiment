@@ -17,7 +17,7 @@ The oracles, none of them the module's output:
   CONV-D / CONV-A: the July XML equals the new one minus those elements, 29 of 29 files) — and
   the four bars the operator showed stopped (6997, 5541, 5540, 5543).
 
-A fake ``java`` (a script; ``LODESTAR_JAVA`` points to it) answers ``-version`` and "converts" by
+A fake ``java`` (a script; ``MARCO_JAVA`` points to it) answers ``-version`` and "converts" by
 copying a payload — so which converter FOLDER the bridge chose is the thing under test, and a
 log beside the fake says whether anything ran. Red first on #738's head daee665 (before the
 pin), each test; each mutant of the builder's notes red by name.
@@ -60,8 +60,8 @@ PROJECT5 = REPO / "00_REFERENCE_INTAKE" / "mpp" / "Project5.mpp"
 TWIN_LANE, TWIN_FLAG = "ext:188744015", "ext:188743979"
 #: The four bars the operator showed stopped (MS Project's screenshot, R-77 / R-80).
 STOPPED = (6997, 5541, 5540, 5543)
-FIX = "Keep the mpxj folder that came with LODESTAR beside LODESTAR.pyz."
-BUILT_WITH = "the converter this LODESTAR was built with"
+FIX = "Keep the mpxj folder that came with Marco beside Marco.pyz."
+BUILT_WITH = "the converter this Marco was built with"
 #: The one other way the bridge offers whenever no .mpp can be converted (its words, written out).
 XML_WAY = (
     "Or load the schedule with none of this: in MS Project choose File > Save As > XML Format "
@@ -69,7 +69,16 @@ XML_WAY = (
 )
 #: Bytes that are no file of the pinned converter (an empty zip).
 FAKE_OTHER_JAR = b"PK\x05\x06" + bytes(18)
-PINS = ("LODESTAR_MPXJ", "SF_MPXJ_HOME", "LODESTAR_JAVA", "SF_JAVA", "JAVA_HOME", "LOCALAPPDATA")
+PINS = (
+    "MARCO_MPXJ",
+    "LODESTAR_MPXJ",
+    "SF_MPXJ_HOME",
+    "MARCO_JAVA",
+    "LODESTAR_JAVA",
+    "SF_JAVA",
+    "JAVA_HOME",
+    "LOCALAPPDATA",
+)
 #: The interpreter of the archive's floor (CI's ``lodestar-py310`` job names it).
 PY310 = os.environ.get("LODESTAR_PYTHON310") or shutil.which("python3.10")
 _REAL_JAVA = shutil.which("java")
@@ -153,15 +162,15 @@ class Box:
         monkeypatch.setenv("PATH", str(root / "empty path"))
         monkeypatch.setenv("HOME", str(self.home))
         self.app.mkdir()
-        (self.app / "LODESTAR.pyz").write_bytes(b"PK\x05\x06" + bytes(18))
-        inside = self.app / "LODESTAR.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
+        (self.app / "Marco.pyz").write_bytes(b"PK\x05\x06" + bytes(18))
+        inside = self.app / "Marco.pyz" / "schedule_forensics" / "lodestar" / "mpp_bridge.py"
         monkeypatch.setattr(mpp_bridge, "_HERE", inside)
         self.java = root / "java" / "bin" / "java"
         self.java.parent.mkdir(parents=True)
         self.java.write_text(_FAKE_JAVA.format(python=sys.executable), encoding="utf-8")
         self.java.chmod(0o755)
         self.payload(b"<Project/>")
-        monkeypatch.setenv("LODESTAR_JAVA", str(self.java))
+        monkeypatch.setenv("MARCO_JAVA", str(self.java))
 
     def payload(self, xml: bytes) -> None:
         """What the fake converter writes."""
@@ -220,19 +229,19 @@ def test_the_operators_case_an_install_roots_other_converter_is_refused_by_name(
 def test_a_pinned_converter_that_is_not_ours_is_refused_and_nothing_else_is_tried(
     box: Box, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """T7 — a pin is the answer (R-139 Q2): LODESTAR_MPXJ at another converter is refused by
+    """T7 — a pin is the answer (R-139 Q2): MARCO_MPXJ at another converter is refused by
     name, saying what differs, though OUR converter stands beside LODESTAR; at a byte-identical
     copy it is used, and named by its class's hash."""
     ours(box.app / "mpxj")
     other = july_like(box.root / "pinned")
-    monkeypatch.setenv("LODESTAR_MPXJ", str(other))
+    monkeypatch.setenv("MARCO_MPXJ", str(other))
     cap = mpp_bridge.capability()
     assert not cap.available
-    assert "LODESTAR_MPXJ" in cap.reason and str(other) in cap.reason
+    assert "MARCO_MPXJ" in cap.reason and str(other) in cap.reason
     assert "classes/MpxjToMspdi.class differs" in cap.reason
     assert str(box.app / "mpxj") not in cap.reason
     copy = ours(box.root / "copy")
-    monkeypatch.setenv("LODESTAR_MPXJ", str(copy))
+    monkeypatch.setenv("MARCO_MPXJ", str(copy))
     cap = mpp_bridge.capability()
     assert (cap.available, cap.mpxj) == (True, copy)
     assert cap.fingerprint == sha(VENDORED / "classes" / "MpxjToMspdi.class")
@@ -412,10 +421,10 @@ def test_a_converter_that_is_ours_but_for_one_file_is_not_ours(
     assert callable(change)
     pinned = ours(box.root / "pinned")
     said = change(pinned)
-    monkeypatch.setenv("LODESTAR_MPXJ", str(pinned))
+    monkeypatch.setenv("MARCO_MPXJ", str(pinned))
     cap = mpp_bridge.capability()
     assert not cap.available and said in cap.reason, cap.reason
-    monkeypatch.delenv("LODESTAR_MPXJ")
+    monkeypatch.delenv("MARCO_MPXJ")
     change(ours(box.install))
     cap = mpp_bridge.capability()
     assert not cap.available and f"Passed over: {box.install} (" in cap.reason
@@ -432,7 +441,7 @@ def test_on_windows_a_jar_is_one_name_in_any_case(
     are ours there — and not on POSIX, where the JVM would load both spellings as two."""
     copy = ours(box.root / "copy")
     (copy / "lib" / "mpxj-16.2.0.jar").rename(copy / "lib" / "MPXJ-16.2.0.JAR")
-    monkeypatch.setenv("LODESTAR_MPXJ", str(copy))
+    monkeypatch.setenv("MARCO_MPXJ", str(copy))
     if os.name != "nt":
         assert not mpp_bridge.capability().available
     monkeypatch.setattr(os.path, "normcase", ntpath.normcase)
@@ -458,7 +467,7 @@ def test_two_spellings_of_one_name_under_the_case_rule_are_not_ours(
     shutil.copy(lower, upper)
     (pinned / "lib" / other_bytes_under).write_bytes(FAKE_OTHER_JAR)
     monkeypatch.setattr(os.path, "normcase", ntpath.normcase)
-    monkeypatch.setenv("LODESTAR_MPXJ", str(pinned))
+    monkeypatch.setenv("MARCO_MPXJ", str(pinned))
     cap = mpp_bridge.capability()
     assert not cap.available, cap
     # PIN MOVED BY NAME (R-146, CONV-RV1's NOTE-a): the sentence called OUR correctly spelled jar
@@ -469,7 +478,7 @@ def test_two_spellings_of_one_name_under_the_case_rule_are_not_ours(
         "(lib/MPXJ-16.2.0.JAR and lib/mpxj-16.2.0.jar are spellings of one name)" in cap.reason
     ), cap.reason
     assert "is extra" not in cap.reason
-    monkeypatch.delenv("LODESTAR_MPXJ")
+    monkeypatch.delenv("MARCO_MPXJ")
     box.install.parent.mkdir(parents=True)
     pinned.rename(box.install)
     cap = mpp_bridge.capability()
@@ -502,10 +511,10 @@ def test_each_pinned_file_with_other_bytes_makes_the_folder_not_ours(
     assert len(tracked_names(VENDORED)) == 25
     pinned = ours(box.root / "pinned")
     (pinned / name).write_bytes((pinned / name).read_bytes() + b"\x00")
-    monkeypatch.setenv("LODESTAR_MPXJ", str(pinned))
+    monkeypatch.setenv("MARCO_MPXJ", str(pinned))
     cap = mpp_bridge.capability()
     assert not cap.available and f"({name} differs)" in cap.reason, cap.reason
-    monkeypatch.delenv("LODESTAR_MPXJ")
+    monkeypatch.delenv("MARCO_MPXJ")
     box.install.parent.mkdir(parents=True)
     pinned.rename(box.install)
     cap = mpp_bridge.capability()
@@ -725,13 +734,13 @@ def test_the_console_says_at_start_which_converter_would_run(
     elif which == "another":
         digest = sha(found / "classes" / "MpxjToMspdi.class")
         assert said[0] == (
-            "The .mpp converter was not used: LODESTAR converts a .mpp only with "
+            "The .mpp converter was not used: Marco converts a .mpp only with "
             f"{BUILT_WITH}, and the converters found are not it, so none was run. Passed over: "
             f"{found} (its MpxjToMspdi.class sha256 {digest[:16]}…). {FIX}"
         )
     else:
         assert said[0] == (
-            "The .mpp converter was not found: there is no mpxj folder beside LODESTAR (the "
+            "The .mpp converter was not found: there is no mpxj folder beside Marco (the "
             "folder that holds classes/MpxjToMspdi.class and lib)."
         )
     assert box.ran() == [] and not Path(f"{box.java}.log").exists()  # no Java asked
@@ -741,13 +750,13 @@ def test_the_console_says_at_start_which_converter_would_run(
 def test_the_passed_over_refusal_names_one_fix_and_never_invites_a_pin(box: Box) -> None:
     """R-143 X1 (CONV-V1): when the converters found are not ours, the refusal gives ONE fix —
     keep the mpxj folder that came with LODESTAR beside LODESTAR.pyz — and not, beside it, the
-    old general advice that invites setting LODESTAR_MPXJ (a pin at a converter that is not ours
+    old general advice that invites setting MARCO_MPXJ (a pin at a converter that is not ours
     is refused anyway); then the one other way, the .xml. The words pinned whole."""
     other = july_like(box.install)
     digest = sha(other / "classes" / "MpxjToMspdi.class")
     cap = mpp_bridge.capability()
     assert cap.reason == (
-        "The .mpp converter was not used: LODESTAR converts a .mpp only with "
+        "The .mpp converter was not used: Marco converts a .mpp only with "
         f"{BUILT_WITH}, and the converters found are not it, so none was run. Passed over: "
         f"{other} (its MpxjToMspdi.class sha256 {digest[:16]}…). {FIX} {XML_WAY}"
     )
@@ -764,7 +773,7 @@ def test_the_start_line_of_a_lodestar_that_cannot_tell_where_it_is_says_it_once(
     refusal's own sentence, not "No .mpp converter: The .mpp converter was not looked for: …"."""
     monkeypatch.setattr(mpp_bridge, "_HERE", None)
     said = mpp_bridge.converter_at_start()
-    assert said.startswith("The .mpp converter was not looked for: LODESTAR was started by a ")
+    assert said.startswith("The .mpp converter was not looked for: Marco was started by a ")
     assert said.count(".mpp converter") == 1, said
 
 
@@ -867,7 +876,7 @@ def test_a_java_option_that_loads_another_class_fails_loudly_never_silently(
     (other / "MpxjToMspdi.class").write_bytes(bytes.fromhex("cafebabe0000003d") + bytes(8))
     for var in PINS:
         monkeypatch.delenv(var, raising=False)
-    monkeypatch.setenv("LODESTAR_MPXJ", str(VENDORED))
+    monkeypatch.setenv("MARCO_MPXJ", str(VENDORED))
     monkeypatch.setenv("JAVA_TOOL_OPTIONS", f"-Xbootclasspath/a:{other}")
     assert mpp_bridge.capability().mpxj == VENDORED
     # PIN TIGHTENED BY NAME (R-143 N4, CONV-V1: no mutant was red here): the refusal is the one a

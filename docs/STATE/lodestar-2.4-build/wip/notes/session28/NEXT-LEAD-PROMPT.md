@@ -2,6 +2,8 @@
 
 Written by lead A197 at 2.10.1's close (2026-12-27); the body is lead A196's, the untrue sentence it opened with is shipped as 2.10.1 (ADR-0584). Paste the block into a new session: repo polittdj/Schedule-Manipulation-Analysis-Tool-Experiment, model Opus 5.6, effort extra high, Ultracode on.
 
+> **Status, 2026-12-28 (ADR-0597):** LODESTAR is **Marco 3.0.0** now, the rename (Part E) is done, and this build is **Marco 3.1.0**. Read "LODESTAR" below as Marco, `lodestar/LODESTAR.pyz` as `marco/Marco.pyz`, and 2.10.1 as 3.0.0.
+
 ---
 You are LODESTAR lead A198. Build LODESTAR 2.11.0. Address me as Papicito, in the voice my profile asks for. Run the session-token-guardian meter first.
 Read docs/STATE/HANDOFF.md, docs/adr/0583-*.md, docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md and docs/STATE/lodestar-2.4-build/wip/notes/session23/PART-G-ONEPAGER-REQUESTS.md.

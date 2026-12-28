@@ -1,7 +1,11 @@
-"""LODESTAR's launch page — the front door the program opens on (ADR-0541; rebuilt to the
+"""Marco's launch page — the front door the program opens on (ADR-0541; rebuilt to the
 "Console" design handoff by ADR-0543, LODESTAR 2.0).
 
-Two columns on the graticule. On the left: the mark, a hero that cycles through LODESTAR's three
+**Marco himself stands on the right-hand card (ADR-0597, the operator's ask of 2026-12-28):** once, as
+the page opens, he points at the plan on his clipboard and then at the reader, and winks; pressing
+him plays it again; ``prefers-reduced-motion`` shows the last pose, still.
+
+Two columns on the graticule. On the left: the name, a hero that cycles through LODESTAR's three
 stories every 6.5 s, **Take a star fix** (a six-stage transit — PRE-FLIGHT to STUDIO OPEN — that
 ends on a welcome panel handing the operator to either page), **Skip to the studio**, the "go
 straight to the studio next time" opt-out, and three real facts: the lists aboard, the data date,
@@ -26,6 +30,7 @@ import datetime as dt
 
 from schedule_forensics.web.htmlkit import _e
 from schedule_forensics.web.lodestar_icons import icon, sprite
+from schedule_forensics.web.lodestar_marco import figure, wordmark
 from schedule_forensics.web.lodestar_shell import (
     NAME,
     TAGLINE,
@@ -46,8 +51,8 @@ _NONE = "—"
 #: 2.5 its own invitation of a schedule beside the Excel list (CONTRACT G32).
 HEROES: tuple[tuple[str, str, str], ...] = (
     (
-        "01 — LODESTAR · ONE-PAGER STUDIO",
-        "One list. One slide. One star to steer by.",
+        "01 — MARCO · ONE-PAGER STUDIO",
+        "One list. One slide. One\u00a0guide to follow.",
         "Drop a plain Excel list — or a .mpp or MS Project XML schedule — and get the one-slide "
         "swimlane timeline a review board reads in a minute — and a PowerPoint of the same slide, "
         "built from native, editable shapes. "
@@ -187,15 +192,14 @@ def lodestar_launch_html(
 {mark_bar(unclassified, "top")}
 <div class=ls-launch-main>
 <div class=ls-launch-top>
-<span class=boot-version data-no-i18n title="The version of this program — what LODESTAR --version reports">{_e(NAME)} {_e(VERSION)}</span>
+<span class=boot-version data-no-i18n title="The version of this program — what Marco --version reports">{_e(NAME)} {_e(VERSION)}</span>
 <span class=ls-launch-drawer>{compliance_drawer()}</span>
 <span class="ls-credit-who ls-boot-credit">{credit_html()}</span>
 </div>
 <div class=ls-launch-grid>
 <div class=ls-launch-left>
-<div class=ls-launch-brand aria-label="{_e(NAME)} — {_e(TAGLINE)}">
-<span class=ls-launch-mark aria-hidden=true>&#10022;</span>
-<span class=ls-launch-name>{_e(NAME)}</span>
+<div class=ls-launch-brand role=img aria-label="{_e(NAME)} — {_e(TAGLINE)}">
+<span class=ls-launch-name>{wordmark()}</span>
 <span class=ls-launch-tagline>{_e(TAGLINE)}</span>
 </div>
 <div class=ls-hero id=lsHero>
@@ -223,6 +227,7 @@ def lodestar_launch_html(
 </div>
 </div>
 <div class=ls-launch-right>
+<button type=button class="ls-marco is-on" id=lsMarco disabled title="Watch Marco again" aria-label="Marco the robot points at the plan on his clipboard, then at you. Press to watch again.">{figure()}</button>
 <div class=ls-launch-card>
 <div class=ls-tel-k style="margin-bottom:12px">HOW IT WORKS · WATCH THE LIST BECOME THE SLIDE</div>
 {list_to_slide()}

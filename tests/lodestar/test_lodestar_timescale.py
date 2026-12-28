@@ -56,7 +56,7 @@ from schedule_forensics.web.onepager_compare import onepager_compare_deck, onepa
 from schedule_forensics.web.state import SessionState
 
 TODAY = dt.date(2026, 12, 20)
-GEN = "LODESTAR"
+GEN = "Marco"
 PAGES = ("timeline", "compare")
 KINDS = ("pptx", "pdf", "xlsx", "stripped")
 ATTR = {"timeline": "onepager_timescale", "compare": "onepager_compare_timescale"}
@@ -1047,7 +1047,7 @@ def test_a_workbook_whose_timescale_was_edited_is_refused_by_name(bent: str) -> 
     assert capture(back) == before
     for st in (LodestarState(), SessionState()):
         oa.load_list(st, "export.xlsx", data, max_bytes=20 << 20)
-        assert st.onepager is None and "is a LODESTAR export, not a list" in (st.onepager_msg or "")
+        assert st.onepager is None and "is a Marco export, not a list" in (st.onepager_msg or "")
 
 
 @pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])

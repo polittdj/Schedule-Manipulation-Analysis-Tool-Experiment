@@ -38,7 +38,7 @@ from schedule_forensics.web.onepager import TEMPLATE_ROWS, onepager_deck
 from schedule_forensics.web.onepager_compare import onepager_compare_deck
 
 TODAY = dt.date(2026, 12, 20)
-GEN = "LODESTAR"
+GEN = "Marco"
 MAX = 20 << 20
 #: The ten colour names in the exporters' palette order (the operator's decision, typed here).
 NAMES = ("Blue", "Orange", "Green", "Purple", "Gold", "Teal", "Rose", "Olive", "Steel", "Brown")

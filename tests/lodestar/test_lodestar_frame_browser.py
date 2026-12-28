@@ -78,7 +78,7 @@ STATE_AA = 3.0
 #: and risk-register workbooks say the session's words in both markings). Still never "export".
 SWITCH_TITLE = "Switch the marking of the page, PowerPoint, PDF and Excel"
 #: Every way LODESTAR is started (lodestar/README.md), named on the stopped page.
-LAUNCHERS = ("LODESTAR.bat", "LODESTAR.command", "sh lodestar.sh")
+LAUNCHERS = ("Marco.bat", "Marco.command", "sh marco.sh")
 #: The one href on the stopped page that is not the credit: an EMPTY data: icon (no request).
 DATA_ICON = "data:,"
 
@@ -616,7 +616,7 @@ def _lodestar_copy() -> dict[str, str]:
     for name in ("lodestar_studio.js", "lodestar_launch.js", "lodestar_view.js"):
         js = (STATIC / name).read_text(encoding="utf-8")
         corpus[name] = "\n".join(re.findall(r'"([^"\n]{12,})"', js))
-    corpus["README.md"] = (ROOT / "lodestar" / "README.md").read_text(encoding="utf-8")
+    corpus["README.md"] = (ROOT / "marco" / "README.md").read_text(encoding="utf-8")
     return corpus
 
 
@@ -762,8 +762,8 @@ def _stopped_problems(html: str, unclassified: bool) -> list[str]:
     text = " ".join(" ".join(doc.text).split())
     if "double-click" in text.lower() or not all(w in text for w in LAUNCHERS):
         problems.append(f"restart: {text!r} does not name {LAUNCHERS}")
-    if "LODESTAR has stopped." not in text:
-        problems.append("headline: no 'LODESTAR has stopped.'")
+    if "Marco has stopped." not in text:
+        problems.append("headline: no 'Marco has stopped.'")
     return problems
 
 
@@ -804,7 +804,7 @@ _MUTATIONS = {
     ),
     "hrefs": lambda h: h.replace(MAILTO, "https://example.invalid/", 1),
     "colour": lambda h: h.replace("</style>", "body{background:#0b1020}</style>"),
-    "restart": lambda h: h.replace("LODESTAR.command", "double-click LODESTAR"),
+    "restart": lambda h: h.replace("Marco.command", "double-click Marco"),
 }
 
 
@@ -879,7 +879,7 @@ def test_quit_in_the_browser_shows_the_bars_and_asks_the_stopped_server_for_noth
         seen: list[str] = []
         page.on("request", lambda r: seen.append(f"{r.method} {r.url}"))
         page.click("button.ls-quit")
-        page.wait_for_selector("text=LODESTAR has stopped.")
+        page.wait_for_selector("text=Marco has stopped.")
         page.wait_for_timeout(500)
         bars = page.evaluate(_BAR_PROBE)
         page.context.close()

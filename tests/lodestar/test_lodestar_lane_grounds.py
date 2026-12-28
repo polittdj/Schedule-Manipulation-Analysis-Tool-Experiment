@@ -54,7 +54,7 @@ from schedule_forensics.web.onepager import TEMPLATE_ROWS, onepager_deck, onepag
 from schedule_forensics.web.onepager_compare import onepager_compare_deck, onepager_compare_layout
 
 TODAY = dt.date(2026, 12, 20)
-GEN = "LODESTAR"
+GEN = "Marco"
 #: The generator string LODESTAR 2.8.0 wrote into its records.
 GEN_2_8_0 = "LODESTAR 2.8.0"
 KINDS = ("pptx", "pdf", "xlsx", "stripped")

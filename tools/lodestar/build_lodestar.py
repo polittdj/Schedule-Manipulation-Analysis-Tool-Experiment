@@ -1,9 +1,10 @@
-"""Build ``lodestar/LODESTAR.pyz`` — LODESTAR, the One-Pager Timeline and Compare as ONE file that
-needs nothing but Python 3.10+ (ADR-0539). Created by David Politte (david.j.politte@nasa.gov).
+"""Build ``marco/Marco.pyz`` — Marco, the One-Pager Timeline and Compare as ONE file that needs
+nothing but Python 3.10+ (ADR-0539; it was LODESTAR until ADR-0597).
+Created by David Politte (david.j.politte@nasa.gov).
 
 Usage (from the repo root)::
 
-    python tools/lodestar/build_lodestar.py            # (re)write lodestar/LODESTAR.pyz
+    python tools/lodestar/build_lodestar.py            # (re)write marco/Marco.pyz
     python tools/lodestar/build_lodestar.py --check    # exit 1 if the committed file is stale
 
 Every member is a file of ``src/`` copied VERBATIM — the same bytes Polaris² runs (a text file's
@@ -31,13 +32,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
-OUT = ROOT / "lodestar" / "LODESTAR.pyz"
+OUT = ROOT / "marco" / "Marco.pyz"
 SHEBANG = b"#!/usr/bin/env python3\n"
 _EPOCH = (1980, 1, 1, 0, 0, 0)
 #: The command that rebuilds the file — printed by ``--check`` and by the lockstep test.
 REBUILD = "python tools/lodestar/build_lodestar.py"
 
-#: The Python modules LODESTAR runs, relative to ``src/`` — its archive names are the same.
+#: The Python modules Marco runs, relative to ``src/`` — its archive names are the same.
 MODULES: tuple[str, ...] = (
     "schedule_forensics/__init__.py",
     "schedule_forensics/reports/__init__.py",
@@ -70,6 +71,8 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/web/onepager_compare.py",
     "schedule_forensics/web/onepager_actions.py",
     "schedule_forensics/web/lodestar_icons.py",
+    # ADR-0597: Marco the robot, as vectors (std-lib)
+    "schedule_forensics/web/lodestar_marco.py",
     # LODESTAR 2.5: a schedule becomes the One-Pager's document (std-lib and the report modules)
     "schedule_forensics/web/lodestar_schedule.py",
     "schedule_forensics/web/lodestar_history.py",

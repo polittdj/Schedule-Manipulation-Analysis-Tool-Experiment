@@ -24,7 +24,7 @@ from schedule_forensics import desktop_icon
 from schedule_forensics.lodestar import shortcut
 
 ROOT = Path(__file__).resolve().parents[2]
-PYZ = ROOT / "lodestar" / "LODESTAR.pyz"
+PYZ = ROOT / "marco" / "Marco.pyz"
 _RUNNING = re.compile(r"Running at http://127\.0\.0\.1:(\d+)/onepager\b")
 
 
@@ -34,55 +34,52 @@ _RUNNING = re.compile(r"Running at http://127\.0\.0\.1:(\d+)/onepager\b")
 def test_the_powershell_words_quote_every_path_and_point_the_lnk_at_the_archive(
     tmp_path: Path,
 ) -> None:
-    lnk = tmp_path / "Desktop" / "LODESTAR.lnk"
-    archive = tmp_path / "Bob's Files" / "LODESTAR.pyz"
-    ico = tmp_path / "LODESTAR.ico"
+    lnk = tmp_path / "Desktop" / "Marco.lnk"
+    archive = tmp_path / "Bob's Files" / "Marco.pyz"
+    ico = tmp_path / "Marco.ico"
     script = shortcut.powershell_script(lnk, archive, r"C:\Windows\py.exe", ["-3"], ico)
     assert script.startswith("$s = (New-Object -ComObject WScript.Shell).CreateShortcut('")
     assert f"CreateShortcut('{lnk}')" in script.replace("''", "'")
     assert "$s.TargetPath = 'C:\\Windows\\py.exe';" in script
     # the apostrophe in the folder is doubled — PowerShell's single-quote escape
-    assert f"$s.Arguments = '-3 \"{tmp_path}\\Bob''s Files\\LODESTAR.pyz\"'".replace(
+    assert f"$s.Arguments = '-3 \"{tmp_path}\\Bob''s Files\\Marco.pyz\"'".replace(
         "\\", os.sep
     ) in script.replace("/", os.sep)
     assert f"$s.IconLocation = '{ico},0';" in script and script.endswith("$s.Save()")
-    assert "LODESTAR — One-Pager Studio" in script
+    assert "Marco — One-Pager Studio" in script
 
 
 def test_the_macos_bundle_launches_the_archive_with_the_interpreter_that_made_it(
     tmp_path: Path,
 ) -> None:
-    archive = tmp_path / "My Lists" / "LODESTAR.pyz"
+    archive = tmp_path / "My Lists" / "Marco.pyz"
     files = shortcut.bundle_files(archive, "/usr/local/bin/python3", [])
     plist = plistlib.loads(files["Contents/Info.plist"])
-    assert (
-        plist["CFBundleExecutable"] == "LODESTAR"
-        and plist["CFBundleIconFile"] == "LODESTAR-compass.icns"
-    )
-    assert plist["CFBundlePackageType"] == "APPL" and plist["CFBundleName"] == "LODESTAR"
-    launcher = files["Contents/MacOS/LODESTAR"].decode("utf-8")
+    assert plist["CFBundleExecutable"] == "Marco" and plist["CFBundleIconFile"] == "Marco.icns"
+    assert plist["CFBundlePackageType"] == "APPL" and plist["CFBundleName"] == "Marco"
+    launcher = files["Contents/MacOS/Marco"].decode("utf-8")
     assert launcher.startswith("#!/bin/sh\n")
     assert f"cd '{tmp_path}/My Lists' || exit 1" in launcher
-    assert f"exec /usr/local/bin/python3 '{tmp_path}/My Lists/LODESTAR.pyz' \"$@\"" in launcher
+    assert f"exec /usr/local/bin/python3 '{tmp_path}/My Lists/Marco.pyz' \"$@\"" in launcher
     assert files["Contents/PkgInfo"] == b"APPL????"
     # written to a Desktop: the bundle's shape, the launcher executable, the icon in Resources
     desktop = tmp_path / "Desktop"
     desktop.mkdir()
-    icns = desktop_icon.write("lodestar-icns", tmp_path / "LODESTAR.icns")
+    icns = desktop_icon.write("lodestar-icns", tmp_path / "Marco.icns")
     app = shortcut.write_macos(desktop, archive, "/usr/local/bin/python3", [], icns)
-    assert app == desktop / "LODESTAR.app"
-    assert (app / "Contents" / "MacOS" / "LODESTAR").stat().st_mode & stat.S_IXUSR
-    icon = app / "Contents" / "Resources" / "LODESTAR-compass.icns"  # the compass's NEW name
+    assert app == desktop / "Marco.app"
+    assert (app / "Contents" / "MacOS" / "Marco").stat().st_mode & stat.S_IXUSR
+    icon = app / "Contents" / "Resources" / "Marco.icns"
     assert icon.read_bytes() == icns.read_bytes()
 
 
 def test_the_desktop_entry_quotes_exec_per_the_specification(tmp_path: Path) -> None:
-    archive = tmp_path / 'a "quoted" $dir' / "LODESTAR.pyz"
-    png = tmp_path / "LODESTAR.png"
+    archive = tmp_path / 'a "quoted" $dir' / "Marco.pyz"
+    png = tmp_path / "Marco.png"
     entry = shortcut.desktop_entry(archive, "/usr/bin/python3", [], png)
-    assert entry.startswith("[Desktop Entry]\nType=Application\nName=LODESTAR\n")
+    assert entry.startswith("[Desktop Entry]\nType=Application\nName=Marco\n")
     exec_line = next(ln for ln in entry.splitlines() if ln.startswith("Exec="))
-    assert exec_line == (f'Exec="/usr/bin/python3" "{tmp_path}/a \\"quoted\\" \\$dir/LODESTAR.pyz"')
+    assert exec_line == (f'Exec="/usr/bin/python3" "{tmp_path}/a \\"quoted\\" \\$dir/Marco.pyz"')
     assert f"Icon={png}\n" in entry and "Terminal=true\n" in entry
     assert "Created by David Politte" not in entry and "David Politte" in entry
 
@@ -96,8 +93,8 @@ def test_ensure_says_why_when_nothing_can_be_written(
     got = shortcut.ensure(skip=True)
     assert got == shortcut.Outcome(False, None, "")
     monkeypatch.setattr(shortcut, "archive_path", lambda: None)
-    assert "not running from LODESTAR.pyz" in shortcut.ensure().note
-    monkeypatch.setattr(shortcut, "archive_path", lambda: tmp_path / "LODESTAR.pyz")
+    assert "not running from Marco.pyz" in shortcut.ensure().note
+    monkeypatch.setattr(shortcut, "archive_path", lambda: tmp_path / "Marco.pyz")
     monkeypatch.setattr(shortcut, "desktop_dir", lambda: None)
     got = shortcut.ensure()
     assert not got.made and "no Desktop folder" in got.note
@@ -108,7 +105,7 @@ def test_ensure_says_why_when_nothing_can_be_written(
 def test_ensure_writes_once_and_honours_a_deleted_shortcut(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    archive = tmp_path / "LODESTAR.pyz"
+    archive = tmp_path / "Marco.pyz"
     archive.write_bytes(b"#!x\n")
     desktop, data = tmp_path / "Desktop", tmp_path / "data"
     desktop.mkdir()
@@ -116,10 +113,10 @@ def test_ensure_writes_once_and_honours_a_deleted_shortcut(
     monkeypatch.setattr(shortcut, "desktop_dir", lambda: desktop)
     monkeypatch.setattr(shortcut, "data_dir", lambda: data)
     first = shortcut.ensure()
-    entry = desktop / "LODESTAR.desktop"
+    entry = desktop / "Marco.desktop"
     assert first.made and first.path == entry and "double-click it" in first.note
     assert (data / "shortcut-made.txt").read_text(encoding="utf-8") == str(archive)
-    png = data / "LODESTAR-compass.png"  # the compass's NEW name (the star's was LODESTAR.png)
+    png = data / "Marco.png"
     assert png.read_bytes() == desktop_icon.png_bytes(desktop_icon.lodestar_ico_bytes())
     text = entry.read_text(encoding="utf-8")
     assert f'Exec="{sys.executable}" "{archive}"' in text and f"Icon={png}" in text
@@ -131,7 +128,7 @@ def test_ensure_writes_once_and_honours_a_deleted_shortcut(
     assert shortcut.ensure() == shortcut.Outcome(False, None, "") and not entry.exists()
     assert shortcut.ensure(force=True).made and entry.exists()  # --shortcut makes it again
     # a different archive is a different first run
-    other = tmp_path / "elsewhere" / "LODESTAR.pyz"
+    other = tmp_path / "elsewhere" / "Marco.pyz"
     other.parent.mkdir()
     other.write_bytes(b"#!x\n")
     monkeypatch.setattr(shortcut, "archive_path", lambda: other)
@@ -141,7 +138,7 @@ def test_ensure_writes_once_and_honours_a_deleted_shortcut(
 def test_a_refusal_from_the_desktop_is_a_sentence_never_a_raise(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    archive = tmp_path / "LODESTAR.pyz"
+    archive = tmp_path / "Marco.pyz"
     archive.write_bytes(b"#!x\n")
     desktop = tmp_path / "Desktop"
     desktop.mkdir()
@@ -160,122 +157,68 @@ def test_a_refusal_from_the_desktop_is_a_sentence_never_a_raise(
     assert not (tmp_path / "data" / "shortcut-made.txt").exists()  # no marker: tried again next run
 
 
-# ── the compass REPLACES the star an older LODESTAR put on the Desktop (LODESTAR 2.5) ─────────
+# ── a computer that has LODESTAR gets a second shortcut, and keeps the first (ADR-0597) ───────
 
-#: What an older LODESTAR (2.4 and before) left in the data folder and on the Desktop: the star
-#: under the icon's OLD name, the marker naming the archive it was made for.
-_OLD_ICON = {"linux": "LODESTAR.png", "darwin": "LODESTAR.icns", "win32": "LODESTAR.ico"}
-_NEW_ICON = {"linux": "LODESTAR-compass.png", "darwin": "LODESTAR-compass.icns",
-             "win32": "LODESTAR-compass.ico"}  # fmt: skip
-
-
-def _older_lodestar_was_here(tmp_path: Path, platform: str) -> tuple[Path, Path, Path, bytes]:
-    """A Desktop and a data folder as LODESTAR 2.4 left them: ``(archive, desktop, data, star
-    bytes)`` — the marker names ``old/LODESTAR.pyz``, the star sits under its old name."""
-    old = tmp_path / "old" / "LODESTAR.pyz"
-    old.parent.mkdir()
-    old.write_bytes(b"#!x\n")
-    desktop, data = tmp_path / "Desktop", tmp_path / "data"
-    desktop.mkdir()
-    data.mkdir()
-    star = b"the star LODESTAR 2.4 drew"
-    (data / _OLD_ICON[platform]).write_bytes(star)
-    (data / shortcut.MARKER).write_text(str(old), encoding="utf-8")
-    # the shortcut itself, as 2.4 wrote it: pointing at the star's OLD path
-    if platform == "linux":
-        entry = shortcut.desktop_entry(old, "/usr/bin/python3", [], data / _OLD_ICON[platform])
-        (desktop / "LODESTAR.desktop").write_text(entry, encoding="utf-8")
-    elif platform == "darwin":
-        app = desktop / "LODESTAR.app" / "Contents"
-        (app / "Resources").mkdir(parents=True)
-        plist = plistlib.loads(
-            shortcut.bundle_files(old, "/usr/bin/python3", [])["Contents/Info.plist"]
-        )
-        plist["CFBundleIconFile"] = _OLD_ICON[platform]
-        (app / "Info.plist").write_bytes(plistlib.dumps(plist))
-        (app / "Resources" / _OLD_ICON[platform]).write_bytes(star)
-    return old, desktop, data, star
+_SUFFIX = {"linux": ".desktop", "darwin": ".app", "win32": ".lnk"}
+_ICON = {"linux": "Marco.png", "darwin": "Marco.icns", "win32": "Marco.ico"}
 
 
 @pytest.mark.parametrize("platform", ["linux", "darwin", "win32"])
-def test_an_older_lodestars_shortcut_gets_the_compass_from_a_new_folder_or_shortcut(
+def test_marco_makes_its_own_shortcut_and_leaves_lodestars_alone(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, platform: str
 ) -> None:
-    """THE PREMISE the compass's delivery rests on (R-187, QC-3): the operator's Desktop shortcut
-    was written by an OLDER archive (its marker in the data folder). (1) The new archive put in
-    the OLD one's place writes NOTHING — the marker names that path (README: "writes nothing");
-    (2) ``--shortcut`` (``force``) rewrites it there; (3) the new archive's first run from a NEW
-    folder rewrites it too. Each rewrite points the shortcut at the compass under its NEW file
-    name — never the star's old path, whose picture a desktop's icon cache may keep — and leaves
-    the old file alone. Linux and the macOS bundle are written for real; the Windows ``.lnk`` is
-    PowerShell's (``CreateShortcut`` opens an existing ``.lnk`` and ``Save`` rewrites it): its
-    words are checked, the ``.lnk`` itself is UNVERIFIED here (no Windows host builds this)."""
+    """The LODESTAR shortcut starts a program that still works, and it is the person's own file:
+    Marco's first run writes one of its own, says in one sentence that the older one is there, and
+    changes no byte of it. After that the once-only rule holds for Marco as it did for LODESTAR:
+    nothing on the next start; anew from another folder, or with ``--shortcut``. Linux and the
+    macOS bundle are written for real; the Windows ``.lnk`` is PowerShell's: its words are checked,
+    the file is UNVERIFIED here (no Windows host builds this). (Until ADR-0597 this test held the
+    compass replacing the star of LODESTAR 2.4, on the SAME shortcut.)"""
     monkeypatch.setattr(shortcut.sys, "platform", platform)
-    old, desktop, data, star = _older_lodestar_was_here(tmp_path, platform)
+    desktop, data = tmp_path / "Desktop", tmp_path / "data"
+    desktop.mkdir()
+    old = desktop / f"LODESTAR{_SUFFIX[platform]}"
+    inside = old / "Contents" / "Info.plist" if platform == "darwin" else old
+    inside.parent.mkdir(parents=True, exist_ok=True)
+    inside.write_bytes(b"what LODESTAR 2.10.1 wrote")
     monkeypatch.setattr(shortcut, "desktop_dir", lambda: desktop)
     monkeypatch.setattr(shortcut, "data_dir", lambda: data)
     monkeypatch.setattr(shortcut, "_program_on_path", lambda _name: None)
-    # (archive, icon) of each Windows shortcut — the first, the one 2.4 wrote
-    written: list[tuple[Path, Path]] = [(old, data / _OLD_ICON[platform])]
+    scripts: list[str] = []
 
     def windows(desk: Path, archive: Path, program: str, args: list[str], ico: Path) -> Path:
-        script = shortcut.powershell_script(desk / "LODESTAR.lnk", archive, program, args, ico)
-        assert f"$s.IconLocation = '{ico},0';" in script
-        written.append((archive, ico))
-        return desk / "LODESTAR.lnk"
+        scripts.append(shortcut.powershell_script(desk / "Marco.lnk", archive, program, args, ico))
+        return desk / "Marco.lnk"
 
     monkeypatch.setattr(shortcut, "write_windows", windows)
 
-    def icon_of_shortcut() -> Path | None:
+    def points_at(archive: Path) -> bool:
         if platform == "linux":
-            entry = desktop / "LODESTAR.desktop"
-            if not entry.exists():
-                return None
-            line = next(ln for ln in entry.read_text().splitlines() if ln.startswith("Icon="))
-            return Path(line.removeprefix("Icon="))
+            return f'"{archive}"' in (desktop / "Marco.desktop").read_text(encoding="utf-8")
         if platform == "darwin":
-            plist = desktop / "LODESTAR.app" / "Contents" / "Info.plist"
-            if not plist.exists():
-                return None
-            name = plistlib.loads(plist.read_bytes())["CFBundleIconFile"]
-            return desktop / "LODESTAR.app" / "Contents" / "Resources" / name
-        return written[-1][1] if written else None
+            launcher = desktop / "Marco.app" / "Contents" / "MacOS" / "Marco"
+            return str(archive) in launcher.read_text(encoding="utf-8")
+        return str(archive) in scripts[-1] and f"'{data / 'Marco.ico'},0'" in scripts[-1]
 
-    def is_the_compass(icon: Path) -> None:
-        assert icon.name == _NEW_ICON[platform] and icon.name != _OLD_ICON[platform]
-        data_copy = data / _NEW_ICON[platform]
-        ico = desktop_icon.lodestar_ico_bytes()
-        expected = {"linux": desktop_icon.png_bytes(ico), "darwin": desktop_icon.icns_bytes(ico),
-                    "win32": ico}[platform]  # fmt: skip
-        assert data_copy.read_bytes() == expected and icon.read_bytes() == expected
-        assert (data / _OLD_ICON[platform]).read_bytes() == star  # the old file is left alone
-
-    # (1) the new archive in the old one's place: nothing written, nothing said — the star stays
-    before = icon_of_shortcut()
-    assert before is not None and before.name == _OLD_ICON[platform] and before.read_bytes() == star
-    monkeypatch.setattr(shortcut, "archive_path", lambda: old)
-    assert shortcut.ensure() == shortcut.Outcome(False, None, "")
-    assert icon_of_shortcut() == before and not (data / _NEW_ICON[platform]).exists()
-    # (2) --shortcut there: the compass, under its new name
+    archives = [tmp_path / folder / "Marco.pyz" for folder in ("Marco-3.0.0", "elsewhere")]
+    for archive in archives:
+        archive.parent.mkdir()
+        archive.write_bytes(b"#!x\n")
+        monkeypatch.setattr(shortcut, "archive_path", lambda at=archive: at)
+        got = shortcut.ensure()
+        assert got.made and got.path == desktop / f"Marco{_SUFFIX[platform]}", got
+        assert "The older shortcut “LODESTAR” is still on the Desktop" in got.note
+        assert points_at(archive)
+        assert shortcut.ensure() == shortcut.Outcome(False, None, "")  # once for each folder
     assert shortcut.ensure(force=True).made
-    first = icon_of_shortcut()
-    assert first is not None
-    is_the_compass(first)
-    # (3) a NEW folder's first run (the marker names the old folder): the compass again
-    (data / shortcut.MARKER).write_text(str(old), encoding="utf-8")
-    new = tmp_path / "LODESTAR-2.5" / "LODESTAR.pyz"
-    new.parent.mkdir()
-    new.write_bytes(b"#!x\n")
-    monkeypatch.setattr(shortcut, "archive_path", lambda: new)
-    got = shortcut.ensure()
-    assert got.made and (data / shortcut.MARKER).read_text(encoding="utf-8") == str(new)
-    icon = icon_of_shortcut()
-    assert icon is not None
-    is_the_compass(icon)
-    if platform == "win32":
-        assert written[-1][0] == new
-    elif platform == "linux":
-        assert f'"{new}"' in (desktop / "LODESTAR.desktop").read_text(encoding="utf-8")
+    ico = desktop_icon.lodestar_icon_bytes()
+    wanted = {
+        "linux": desktop_icon.png_bytes(ico),
+        "darwin": desktop_icon.icns_bytes(ico),
+        "win32": ico,
+    }
+    assert (data / _ICON[platform]).read_bytes() == wanted[platform]
+    assert inside.read_bytes() == b"what LODESTAR 2.10.1 wrote"
 
 
 # ── the committed archive, for real (Linux) ──────────────────────────────────────────────────
@@ -344,11 +287,11 @@ def test_the_archives_first_run_puts_the_shortcut_on_the_desktop_and_the_second_
     work.mkdir()
     out, err = _run_pyz(work, home)
     assert err == "", err
-    entry = home / "Desktop" / "LODESTAR.desktop"
-    assert "A Desktop shortcut “LODESTAR” was created" in out and str(entry) in out
+    entry = home / "Desktop" / "Marco.desktop"
+    assert "A Desktop shortcut “Marco” was created" in out and str(entry) in out
     text = entry.read_text(encoding="utf-8")
     assert f'Exec="{sys.executable}" "{PYZ}"' in text and "Terminal=true" in text
-    png = home / ".local" / "share" / "lodestar" / "LODESTAR-compass.png"
+    png = home / ".local" / "share" / "marco" / "Marco.png"
     assert f"Icon={png}" in text and png.is_file()
     w, h, pixels = desktop_icon.png_pixels(png.read_bytes())
     assert (w, h) == (256, 256) and pixels == desktop_icon.lodestar_rgba(256)

@@ -230,7 +230,7 @@ def test_the_archive_reports_its_version_on_python_3_10(py310: str, tmp_path: Pa
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == f"LODESTAR {VERSION}"
+    assert proc.stdout.strip() == f"Marco {VERSION}"
 
 
 def test_every_member_imports_on_python_3_10_from_the_archive_alone(
@@ -361,7 +361,7 @@ def test_lodestar_bat_starts_only_a_python_that_runs(py310: str, tmp_path: Path)
     (shim / "python.bat").write_bytes(f'@echo off\r\n"{py310}" %*\r\n'.encode())
     home = tmp_path / "a folder with spaces"
     home.mkdir()
-    for name in ("LODESTAR.bat", "LODESTAR.pyz"):
+    for name in ("Marco.bat", "Marco.pyz"):
         shutil.copy(pyz.SHIPPED / name, home / name)
     starts = {
         "a good python": ([real], "", ""),
@@ -390,12 +390,12 @@ def test_lodestar_bat_starts_only_a_python_that_runs(py310: str, tmp_path: Path)
         if "PYTHONINSPECT" in case:  # a Python so set does not end when it is told to
             env["PYTHONINSPECT"] = "1"
         got = subprocess.run(
-            [str(system / "cmd.exe"), "/d", "/c", str(home / "LODESTAR.bat"), "--version"],
+            [str(system / "cmd.exe"), "/d", "/c", str(home / "Marco.bat"), "--version"],
             env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
             check=False,
         )  # fmt: skip
         said = got.stdout + got.stderr
-        started = f"LODESTAR {VERSION}" in said
+        started = f"Marco {VERSION}" in said
         told = all(w in said for w in pyz.BAT_SAYS)
         handed_over = "run without arguments" in said  # the stand-in was given LODESTAR to run
         if (started, told, handed_over) != (case in starts, case in refused, False):
@@ -794,7 +794,7 @@ def deep_runs(py310: str, tmp_path_factory: pytest.TempPathFactory) -> tuple[dic
 #: W12 and W14 with HTTP 500.
 _DEEP_ANSWERS = {
     "W10 record 1,100 deep": (
-        "200 Nothing restored from deep.pptx: the record is nested deeper than any LODESTAR record."
+        "200 Nothing restored from deep.pptx: the record is nested deeper than any Marco record."
     ),
     "W12 call 3,000 deep": '400 {"error": "the request body is not JSON"}',
     "W15a record 200 KB unterminated": "200 Nothing restored from q.pptx: the record is not JSON.",
