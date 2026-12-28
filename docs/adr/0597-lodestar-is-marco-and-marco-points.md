@@ -37,7 +37,7 @@ The program has no log-in. What a person meets first is the launch page, so that
 | 2.10.1 can restore what Marco exports, and the other way | HELD, run with the real released archive: 6 exports each way, exported again, equal in every part but the name. The check went red when the two sessions' markings differed |
 | No slide moves, and every old file opens | HELD, with the released archives themselves, read out of git: 39 files of 2.10.1 and of Marco (the example, the operator's 18 tasks, the pair, the Hard File, the long lists) hold 557 parts, and 122 of them differ, only in the program's name. 117 restores each way of those files, exported again: the same. Every file of the twelve older versions from 2.1.0 on (225 restores) gives back each task with its dates and % complete. One date moved in one part turns the comparison red |
 | He fits at the preview's size on a laptop | FELL at first: with the stages under him he did not. HELD once they moved, measured at 1280 x 800, 1366 x 768, 1440 x 900 and 1920 x 1080 |
-| He may cover the marking or the opened notice | FELL, by photograph: the two bars and the open notice are the same pixels with him and without him, in four views and three windows, at the six moments he reaches furthest. Lifted over the notice by a test, he is seen at once |
+| He may cover the marking or the opened notice | FELL, by photograph: the two bars and the open notice are the same pixels with him and without him, in four views and four windows, and at sixteen more widths in one view, at the six moments he reaches furthest. Lifted over the notice by a test, he is seen at once |
 | Pause can leave him half drawn or gone | FELL: a whole Marco in the story and after it. The browser takes up the pause one frame after the press (12 of 12), and nothing moves after that |
 | The picture for reduced motion is the story's last moment | HELD, joint by joint to a thousandth |
 | A picture of 16 pixels cannot be his head | FELL: two eyes, the glass, the cap and the shell read. Held by a test that refuses the old star |
@@ -52,7 +52,12 @@ The program has no log-in. What a person meets first is the launch page, so that
 
 Blind, on a frozen clone. It found no fault in an export, a restore or the CUI marking: 18 richer exports, equal both ways. It found nine smaller things, all mended: the inherited opt-out (decision 10), his head on the printed page after Quit, a portable `jre` the guide left behind, two tests that could not fail for what they claimed (a press, an invisible hand), and four texts. That was with robot A.
 
-@@REVIEW2@@
+**A second one, with robot B (2026-12-28), blind, on a frozen clone and the built kit: GO.** It drew the same conclusion on every ask by its own probes, with the released archives of all thirteen versions. What it found, and what became of it:
+
+- The top of his hop reached 3 px into the line that opens the handling notice, at 480 to 980 px wide. Mended; the check written for it then found the same hop over the credit's line at 1366 x 768, mended too (294 windows measured, none left).
+- Four tests could pass with their claim false: a drawing put into the Compare export, a rule for windows of one width, an icon without his smile, a story without the hop and the taps. Each has a check now that goes red on the reviewer's own change.
+- Left as they are, and told to the operator where they are his to choose: the headline gives way to the two others after 6.5 s, as it always did; the second stage still says STAR FIX; in a window of 980 px or less he comes first and the button is further down than in 2.10.1; breathing costs about a fifth of one processor core while the page is open (measured with no graphics card; nothing when paused).
+- Older than this change: in Windows' forced colours the box "Go straight to the studio next time" looks ticked when it is not.
 
 ## 6. Consequences
 

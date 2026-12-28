@@ -12,16 +12,22 @@ Pause tests alone let the real clock run, for half a second."""
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import io
+import itertools
+import re
 import socketserver
 import threading
+import zipfile
+import zlib
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
 from png_pixels import Png
 
-from lodestar.lodestar_probe import ROWS, request, upload
+from lodestar.lodestar_probe import PRIOR_ROWS, ROWS, request, upload
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.web import lodestar_launch, lodestar_marco, lodestar_shell
 from schedule_forensics.web.lodestar_shell import stopped_page
@@ -142,6 +148,32 @@ def test_he_points_at_the_clipboard_first_then_at_the_reader_and_ends_in_the_pic
         got = page.evaluate(_AT, t)
         assert got["aside"] == 1 and got["plan"] == 0 and got["you"] == 0, (t, got)
         assert got["body"] == 1
+    page.context.close()
+
+
+def test_he_hops_in_and_taps_while_the_route_draws_itself(browser: Any, base: str) -> None:
+    """The preview's own movement: he comes up from below, leaves the ground and lands; his finger
+    goes down on the plan twice; the route is not there at first and whole at the end of the taps."""
+    page = _page(browser, base)
+    feet = "() => document.querySelector('#lsMarco .m-legs').getBoundingClientRect().bottom"
+    drawn = (
+        "() => parseFloat(getComputedStyle(document.querySelector('.m-route')).strokeDashoffset)"
+    )
+
+    def at(t: int, what: str) -> float:
+        page.evaluate(_AT, t)
+        return float(page.evaluate(what))
+
+    stands = at(12000, feet)
+    assert at(0, feet) > stands + 20 and page.evaluate(_AT, 0)["body"] == 0
+    assert at(450, feet) < stands - 15 and page.evaluate(_AT, 450)["body"] == 1
+    assert abs(at(950, feet) - stands) < 2
+    heights = [page.evaluate(_AT, t)["tip"][1] for t in (1350, 1575, 1800, 2025, 2250)]
+    ups = [b - a for a, b in itertools.pairwise(heights)]
+    assert all(abs(u) > 3 for u in ups) and all(a * b < 0 for a, b in itertools.pairwise(ups)), (
+        heights
+    )
+    assert at(1200, drawn) == 100 and 0 < at(2200, drawn) < 100 and at(3100, drawn) == 0
     page.context.close()
 
 
@@ -365,11 +397,15 @@ def test_a_wish_for_less_motion_made_while_he_moves_stops_him(browser: Any, base
     [
         ((1280, 800), APPROVED_PX),
         ((1366, 768), APPROVED_PX),
+        ((1280, 768), APPROVED_PX),
+        ((1100, 820), 440),
+        ((1100, 830), 440),
         ((1440, 900), APPROVED_PX),
         ((1920, 1080), APPROVED_PX),
         ((1280, 640), 370),
         ((1000, 700), 380),
-        ((820, 700), 240),
+        ((820, 700), 225),
+        ((768, 1024), 375),
         ((390, 780), 300),
         ((320, 560), 165),
     ],
@@ -381,6 +417,15 @@ def test_he_is_whole_at_the_approved_size_and_covers_nothing(
     not scroll; in a short or a narrow window he gives way. Always all of him, over no marking bar,
     no text and no control, and the page never scrolls sideways."""
     page = _page(browser, base, size=size)
+    # his hop in lifts him over the ground he has: at its top (450 ms) his cap keeps clear of the
+    # line that opens the handling notice, right above him in a narrow window
+    page.evaluate(_AT, 450)
+    gap = page.evaluate(
+        "() => document.querySelector('#lsMarco .m-cap').getBoundingClientRect().top - Math.max("
+        "...[...document.querySelectorAll('.ls-launch-top > *, .ls-launch-top summary')]"
+        ".map(e => e.getBoundingClientRect().bottom))"
+    )
+    assert gap >= 2, gap
     page.evaluate(_AT, 12000)
     got = page.evaluate(
         """() => { const r = (e) => e.getBoundingClientRect(), m = r(document.querySelector('#lsMarco svg'));
@@ -449,11 +494,11 @@ def _notice_and_bars(page: Any, size: tuple[int, int]) -> dict[str, dict[str, fl
 
 
 @pytest.mark.parametrize("view", VIEWS)
-@pytest.mark.parametrize("size", [(1366, 768), (1000, 700), (390, 780)])
+@pytest.mark.parametrize("size", [(1366, 768), (1000, 700), (820, 700), (390, 780)])
 def test_he_covers_neither_the_marking_nor_the_opened_notice(
     browser: Any, base: str, view: str, size: tuple[int, int]
 ) -> None:
-    """In every view and three windows, at the moments he reaches furthest: the bars and the open
+    """In every view and four windows, at the moments he reaches furthest: the bars and the open
     CUI / export-control notice are the same pixels with him as without him. On a phone's width the
     notice opens right where he stands."""
     page = _page(browser, base, view=view, size=size)
@@ -465,6 +510,19 @@ def test_he_covers_neither_the_marking_nor_the_opened_notice(
     clips.pop("the notice")
     assert _covered(page, clips) == []
     page.context.close()
+
+
+@pytest.mark.parametrize("half", [0, 1])
+def test_he_covers_neither_from_a_phone_to_a_wide_screen(
+    browser: Any, base: str, half: int
+) -> None:
+    """The same photographs in one view at sixteen more widths: a rule for windows of one width is
+    seen at that width alone."""
+    for width in [*range(320, 1000, 65), 1040, 1180, 1280, 1536, 1920][half::2]:
+        size = (width, 720)
+        page = _page(browser, base, size=size)
+        assert _covered(page, _notice_and_bars(page, size)) == [], width
+        page.context.close()
 
 
 def test_mutation_a_marco_in_front_of_the_notice_is_named(browser: Any, base: str) -> None:
@@ -513,17 +571,42 @@ def test_he_is_not_on_the_printed_last_page_either(browser: Any) -> None:
     ctx.close()
 
 
+def _traces(data: bytes) -> list[str]:
+    """What of him an exported file holds: any of his longer outlines, in the file as it is, in a
+    part of its zip or in a stream of its PDF; and any picture at all (the exports have none)."""
+    parts = [data]
+    if data[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            parts += [zf.read(n) for n in zf.namelist()]
+            parts += [b"a picture" for n in zf.namelist() if "/media/" in n]
+    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
+        with contextlib.suppress(zlib.error):
+            parts.append(zlib.decompress(stream))
+    drawn = lodestar_marco.figure() + lodestar_marco.head() + lodestar_marco.silhouette()
+    outlines = {d for d in re.findall(r' d="([^"]{24,})"', drawn)}
+    assert len(outlines) > 60
+    found = [d for d in outlines if any(d.encode() in part for part in parts)]
+    return found + [
+        w for w in ("a picture", "/Subtype /Image") if any(w.encode() in p for p in parts)
+    ]
+
+
 def test_no_export_knows_him(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every file the program writes is the same bytes with him as with every drawing of him taken
-    out of the program; the pages, by the same measure, are not."""
+    """Every file the program writes, from both pages: no outline of him and no picture is in it,
+    and it is the same bytes with every drawing of him taken out of the program. By the same two
+    measures the pages have him. The first measure's proof: him put into a file is found."""
 
     def everything() -> tuple[dict[str, bytes], dict[str, str]]:
         srv, thread = _serve()
         try:
             port = srv.server_port
             assert upload(port, "/onepager/upload", ROWS, "Program list.xlsx").status == 303
+            for slot, rows in (("prior", PRIOR_ROWS), ("current", ROWS)):
+                got = upload(port, "/onepager-compare/upload", rows, f"{slot}.xlsx", slot=slot)
+                assert got.status == 303
             files = {
-                kind: request(port, "GET", f"/export/{kind}/onepager").body
+                f"{page}.{kind}": request(port, "GET", f"/export/{kind}/{page}").body
+                for page in ("onepager", "onepager-compare")
                 for kind in ("pptx", "pdf", "xlsx")
             }
             pages = {p: request(port, "GET", p).text for p in ("/launch", "/onepager")}
@@ -533,8 +616,23 @@ def test_no_export_knows_him(monkeypatch: pytest.MonkeyPatch) -> None:
 
     files, pages = everything()
     assert all(len(b) > 3000 for b in files.values()), {k: len(b) for k, b in files.items()}
-    monkeypatch.setattr(lodestar_launch, "figure", lambda: "")
-    monkeypatch.setattr(lodestar_shell, "head", lambda: "")
+    assert {name: _traces(b) for name, b in files.items() if _traces(b)} == {}
+    assert all(_traces(text.encode()) for text in pages.values())
+    # the proof: his head in a part of the PowerPoint, and on the PDF's own page
+    inside = io.BytesIO(files["onepager-compare.pptx"])
+    with zipfile.ZipFile(inside, "a") as zf:
+        zf.writestr("ppt/slides/extra.xml", lodestar_marco.head())
+    packed = zlib.compress(lodestar_marco.figure().encode())
+    assert _traces(inside.getvalue())
+    assert _traces(files["onepager.pdf"] + b"\nstream\n" + packed + b"\nendstream")
+    for module, name in (
+        (lodestar_launch, "figure"),
+        (lodestar_shell, "head"),
+        (lodestar_marco, "figure"),
+        (lodestar_marco, "head"),
+        (lodestar_marco, "silhouette"),
+    ):
+        monkeypatch.setattr(module, name, lambda: "")
     files2, pages2 = everything()
     assert files2 == files
     assert all(pages2[p] != pages[p] for p in pages)

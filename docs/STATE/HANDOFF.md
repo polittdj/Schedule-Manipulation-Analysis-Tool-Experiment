@@ -19,12 +19,13 @@ STATUS (current) — Highest ADR on disk **ADR-0597**. Version **1.0.344** (1.0.
 ## How it was checked
 
 - The released LODESTAR archives, read out of git, against the new one: 39 fresh exports and 117 restored ones equal 2.10.1's in every part but the name; 225 restores of files of 2.1.0 to 2.10.0 give back every task, date and % complete (ADR-0597 §3; the scripts: `docs/STATE/lodestar-2.4-build/wip/notes/session29-marco/proof/`).
-- What he points at, that Pause stops every part, and that he covers neither the marking bars nor the opened notice (photographs with and without him, four views, three windows) are in `tests/lodestar/test_lodestar_marco_browser.py`; the icon in `tests/desktop/test_marco_icon_browser.py`; the name in `test_lodestar_name.py`.
+- What he points at, that Pause stops every part, and that he covers neither the marking bars nor the opened notice (photographs with and without him, four views, 320 to 1920 px wide) are in `tests/lodestar/test_lodestar_marco_browser.py`; the icon in `tests/desktop/test_marco_icon_browser.py`; the name in `test_lodestar_name.py`.
 
 ## NOT done — and where each is recorded
 
 - **For the operator, before the kit goes to others:** may the picture ship in a NASA tool, and is the name free to use? Nobody here can know (ADR-0597 §4).
 - Not double-clicked on a real Windows or macOS (ADR-0597 §4).
+- Small things the last reviewer measured and nobody changed: ADR-0597 §5 (the rotating headline, STAR FIX as a stage's name, the button's place in a narrow window, the tick box in forced colours).
 - **#751 and #753** were written on the old folder: each merges `main` and rebuilds `marco/Marco.pyz` before it lands.
 - **The .exe** (Part F, `docs/STATE/lodestar-2.4-build/wip/notes/session22/NEXT-LEAD-PROMPT.md`) and the backlog of ADR-0583 §9 and ADR-0584.
 - Everything in the archive's top sections still stands, except what this did.
