@@ -21887,3 +21887,8 @@ commit, not a rebase. The resolution:
 
 - **S8 re-proved:** twelve tests red.
 - **The tester:** start limits compared with finish limits, a Monday start printed as Friday, a milestone turned into work called a roll-back. A limit counts now only when nothing else the activity carries holds the same date.
+
+## 2026-12-28 (S9) — POLARIS: a longer calendar, a reduced leveling delay, a changed budget and a summary's deleted link are told (stress item S9, ADR-0595) · v1.0.338
+
+- **S9 re-proved:** seven tests red.
+- **The tester:** one holiday taken out of the project calendar accused 880 activities, because most files name that calendar on every activity. Rewritten: only a calendar of its own, only the weeks in which the activity is scheduled.

@@ -116,6 +116,9 @@ def detect_manipulation(
     findings.extend(
         _calendar_loosening(prior, current, cpm_prior, cpm_current, current.source_file)
     )
+    findings.extend(_task_calendars_loosened(prior, current, cpm_prior, cpm_current))
+    findings.extend(_leveling_reduced(prior, current, per_day=per_day))
+    findings.extend(_budget_changes(diff, prior_by_id, cur_by_id, current.source_file))
     findings.extend(_baseline_date_changes(diff, cur_by_id, current.source_file))
     findings.extend(_actual_date_changes(diff, cur_by_id, current.source_file))
     findings.extend(_added_logic(diff, cur_by_id, current.source_file, per_day=per_day))
@@ -932,6 +935,194 @@ def _calendar_loosening(
             course_of_action="Confirm the calendar change reflects an authorized resourcing "
             "change (e.g. approved overtime), not working time added to mask a slip.",
             citations=(cite,),
+        )
+    ]
+
+
+def _own_calendar(schedule: Schedule, task: Task) -> tuple[Calendar | None, bool]:
+    """The calendar the activity is scheduled on, and whether that is the project's: most files
+    name the project calendar on every activity. ``None`` where the activity names a calendar that
+    the file does not hold: then nothing can be said about its hours."""
+    uid = task.calendar_uid
+    if uid is None or uid == schedule.calendar.uid:
+        return schedule.calendar, True
+    return next((c for c in schedule.calendars if c.uid == uid), None), False
+
+
+def _task_calendars_loosened(
+    prior: Schedule, current: Schedule, prior_cpm: CPMResult, current_cpm: CPMResult
+) -> list[Finding]:
+    """Incomplete activities whose OWN calendar holds more working time than before (ADR-0595).
+
+    The twin of the project-calendar finding for one activity: on a round-the-clock calendar ten
+    working days' work is done in a third of the days. It counts whether the activity was given
+    another calendar or its calendar was given more hours. Activities on the project calendar in
+    both versions are that finding's. The hours are counted over the weeks in which the activity is
+    scheduled now, from the data date on: a holiday taken out in another year does nothing for it.
+    An elapsed duration and a milestone use no working time at all."""
+    prior_by_id = prior.tasks_by_id
+    gains: dict[tuple[int, bool, int, bool, dt.date, dt.date], int] = {}
+    told: list[str] = []
+    citations: list[Citation] = []
+
+    for cur in current.tasks:
+        was = prior_by_id.get(cur.unique_id)
+        if was is None or cur.is_complete:
+            continue
+        if any(
+            t.is_summary or not t.is_active or t.duration_is_elapsed or not t.duration_minutes
+            for t in (was, cur)
+        ):
+            continue
+        (before, was_project), (after, is_project) = (
+            _own_calendar(prior, was),
+            _own_calendar(current, cur),
+        )
+        if before is None or after is None or (was_project and is_project):
+            continue
+        timing = current_cpm.timings.get(cur.unique_id)
+        if timing is None:
+            continue
+        first, last = _dates_of(current, timing)
+        if current.status_date is not None:
+            first = max(first, current.status_date.date())
+        behind = first > last  # unfinished, and left before the data date: when is not known
+        key = (before.uid, was_project, after.uid, is_project, first, last)
+        if key not in gains:
+            hours = [
+                len(c.work_weekdays) * c.working_minutes_per_day  # then a plain week has to do
+                if behind
+                else _calendar_minutes(c, first, last)
+                for c in (before, after)
+            ]
+            gains[key] = hours[1] - hours[0]
+        if gains[key] <= 0:
+            continue
+        citations.append(_cite(current.source_file, cur))
+        names = [
+            f"'{c.name}' ({c.working_minutes_per_day / 60:g} h x {len(c.work_weekdays)} days)"
+            for c in (before, after)
+        ]
+        told.append(
+            f"UID {cur.unique_id} '{cur.name}' "
+            + (f"from {names[0]} to {names[1]}" if names[0] != names[1] else f"on {names[1]}")
+            + f", {gains[key] / 60:,.1f} more working hours "
+            + ("a week" if behind else "in the weeks it is scheduled in")
+        )
+    if not told:
+        return []
+    more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    rows_txt = "activity has" if len(told) == 1 else "activities have"
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=Severity.MEDIUM,
+            metric_id="MANIP_TASK_CALENDAR_LOOSENED",
+            title=f"{len(told)} incomplete {rows_txt} more working time on their own calendar",
+            detail="On longer hours the same duration takes fewer days. "
+            f"{'; '.join(told[:6])}{more}.",
+            course_of_action="Confirm that the crews really work the longer hours (approved "
+            "overtime, a second shift), and that the calendar was not changed to hold a date.",
+            citations=tuple(citations),
+        )
+    ]
+
+
+def _leveling_reduced(prior: Schedule, current: Schedule, *, per_day: int) -> list[Finding]:
+    """Incomplete activities with less leveling delay than before (ADR-0595).
+
+    A leveling delay moves an activity without a link, a constraint or a duration to show for it.
+    With less of it the activity starts earlier than it would have, which need not be earlier than
+    before: of 62 on the operator's own files 31 start later, moved by something else. Leveling
+    is run again at most updates (it changed on all 11 consecutive pairs of those files), so this
+    is a LOW review item."""
+    from schedule_forensics.engine.change_effects import _wd_text  # deferred: import cycle
+
+    prior_by_id = prior.tasks_by_id
+    told: list[str] = []
+    citations: list[Citation] = []
+    for cur in current.tasks:
+        was = prior_by_id.get(cur.unique_id)
+        if was is None or was.is_summary or cur.is_summary:
+            continue
+        # once it has started, a delay holds nothing back any more
+        if cur.is_complete or cur.actual_start is not None or not (was.is_active and cur.is_active):
+            continue
+        # the task's own delay is elapsed time, a booking's is its crew's working time. A crew can
+        # be booked twice on one activity and ids are dealt out anew, so the bookings are compared
+        # as a whole, and only where there are as many as before
+        own = was.leveling_delay_minutes - cur.leveling_delay_minutes
+        booked = [sum(a.leveling_delay_minutes for a in t.resource_assignments) for t in (was, cur)]
+        if len(was.resource_assignments) != len(cur.resource_assignments):
+            booked = [0, 0]
+        cut = booked[0] - booked[1]
+        parts = []
+        if own > 0 and cut >= 0:  # not where it only moved from the one to the other
+            parts.append(
+                f"{_wd_text(was.leveling_delay_minutes, 1440)} → "
+                f"{_wd_text(cur.leveling_delay_minutes, 1440)} elapsed days"
+            )
+        if cut > 0 and own >= 0:
+            parts.append(f"{_wd_text(cut, per_day)} wd less on its bookings")
+        if parts:
+            citations.append(_cite(current.source_file, cur))
+            told.append(f"UID {cur.unique_id} '{cur.name}' {' and '.join(parts)}")
+    if not told:
+        return []
+    more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    rows_txt = "activity had" if len(told) == 1 else "activities had"
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=Severity.LOW,
+            metric_id="MANIP_LEVELING_REDUCED",
+            title=f"{len(told)} incomplete {rows_txt} their leveling delay reduced",
+            detail="A leveling delay holds an activity back without logic, so with less of it the "
+            "activity can start earlier than its links, dates and duration explain. "
+            f"{'; '.join(told[:6])}{more}.",
+            course_of_action="Confirm that the schedule was leveled again and that the crews are "
+            "free on the earlier dates, not that the delay was cleared to hold a finish.",
+            citations=tuple(citations),
+        )
+    ]
+
+
+def _budget_changes(
+    diff: VersionDiff,
+    prior_by_id: dict[int, Task],
+    cur_by_id: dict[int, Task],
+    current_file: str | None,
+) -> list[Finding]:
+    """Activities whose BUDGET (baseline cost) changed (ADR-0595). Earned value is measured
+    against it, so a budget raised on work that is done earns the difference on paper. 0 is what an
+    activity without a budget holds, so a first budget, or one gone with its column, is no
+    change of a budget."""
+    told: list[str] = []
+    citations: list[Citation] = []
+    totals = [0.0, 0.0]
+    for td in diff.changed_tasks:
+        was = prior_by_id[td.unique_id].budgeted_cost
+        now = cur_by_id[td.unique_id].budgeted_cost
+        if not was or not now or round(was, 2) == round(now, 2):  # as printed, to the cent
+            continue
+        totals = [totals[0] + was, totals[1] + now]
+        citations.append(_cite(current_file, cur_by_id[td.unique_id]))
+        told.append(f"UID {td.unique_id} '{td.name}' {was:,.2f} → {now:,.2f}")
+    if not told:
+        return []
+    more = f"; +{len(told) - 6} more, all cited" if len(told) > 6 else ""
+    rows_txt = "activity had" if len(told) == 1 else "activities had"
+    return [
+        Finding(
+            category=Category.CONCERN,
+            severity=Severity.MEDIUM,
+            metric_id="MANIP_BUDGET_CHANGE",
+            title=f"{len(told)} {rows_txt} their budget (baseline cost) changed",
+            detail=f"Together {totals[0]:,.2f} → {totals[1]:,.2f}. Earned value is measured "
+            f"against the budget, so SPI, CPI and TCPI move with it. {'; '.join(told[:6])}{more}.",
+            course_of_action="Confirm that each change follows an authorized re-baseline or budget "
+            "transfer.",
+            citations=tuple(citations),
         )
     ]
 

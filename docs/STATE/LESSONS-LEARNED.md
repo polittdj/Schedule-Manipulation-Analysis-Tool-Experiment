@@ -435,6 +435,10 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (S9) — Try a new accusation on a file where one harmless thing was changed
+
+* 880 false accusations from one holiday, and every hand-made case was right. **Lesson:** before a finding ships, change one innocent thing in the largest real file and count.
+
 ### 2026-12-28 (S8) — Ask whether it is still held, not whether the field changed
 
 * A constraint traded for a deadline on the same day is the advice every guide gives, and it was accused twice. **Lesson:** a finding about a protection must look at all the protections there are.

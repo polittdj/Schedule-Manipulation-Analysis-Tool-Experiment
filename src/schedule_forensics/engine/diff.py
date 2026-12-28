@@ -33,6 +33,7 @@ _TRACKED_FIELDS: tuple[tuple[str, str], ...] = (
     ("constraint_type", "Constraint Type"),
     ("constraint_date", "Constraint Date"),
     ("deadline", "Deadline"),
+    ("budgeted_cost", "Budgeted Cost"),
     # cost / work / resource changes (operator 2026-07-09, ADR-0176) — the Fuse Forensic
     # Analysis change sheets track these; leaf-level sets verified UID-exact vs Fuse on the
     # Hard_File_updated series (summaries are rollups and are already excluded here)
@@ -99,11 +100,14 @@ def _key(r: Relationship) -> LinkKey:
 
 
 def _links(schedule: Schedule) -> set[LinkKey]:
-    real = {t.unique_id for t in schedule.tasks if not t.is_summary}
+    """Every link between two rows of the file. Links on a SUMMARY are logic like any other: the
+    solver carries them to the summary's children (ADR-0043), so deleting one moves dates; they
+    were left out here until ADR-0595."""
+    rows = {t.unique_id for t in schedule.tasks}
     return {
         _key(r)
         for r in schedule.relationships
-        if r.predecessor_id in real and r.successor_id in real
+        if r.predecessor_id in rows and r.successor_id in rows
     }
 
 
@@ -146,8 +150,8 @@ def diff_versions(prior: Schedule, current: Schedule) -> VersionDiff:
         added_tasks=added,
         deleted_tasks=deleted,
         changed_tasks=tuple(changed),
-        added_links=tuple(sorted(cur_links - {_key(r) for r in prior.relationships})),
-        removed_links=tuple(sorted(prior_links - {_key(r) for r in current.relationships})),
+        added_links=tuple(sorted(cur_links - prior_links)),
+        removed_links=tuple(sorted(prior_links - cur_links)),
         became_summary=became_summary,
         became_activity=became_activity,
     )

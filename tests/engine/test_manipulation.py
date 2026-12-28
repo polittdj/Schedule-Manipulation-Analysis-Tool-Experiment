@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from schedule_forensics.engine.change_effects import compute_change_effects
 from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.engine.diff import diff_versions
 from schedule_forensics.engine.manipulation import detect_manipulation, trend_across_versions
@@ -51,6 +52,9 @@ def test_golden_p2_to_p5_surfaces_only_the_real_tamper_signals(
     #   4. MANIP_WORK_CHANGE (ADR-0176) — 8 still-incomplete activities had planned work raised
     #      (e.g. UID 34 'Excavate elevator pit' 960→7200 min; raw-verified).
     #   5. MANIP_RESOURCE_CHANGE (ADR-0176) — 11 bookings re-booked effort (membership unchanged).
+    #   6. MANIP_LEVELING_REDUCED (ADR-0595) — four activities that have not started have a smaller
+    #      <LevelingDelay> in P5 (124: 35 → 21 elapsed days; read from the raw MSPDI). UID 34 went
+    #      from 14 to 0 and is not one of them: it is under way in P5, where no delay holds it.
     # Baselines unchanged, no deleted tasks, no edited actuals, no shortened durations, calendar
     # unchanged, no cost data in the goldens — so nothing else fires.
     findings = detect_manipulation(golden_project5, golden_project2)
@@ -61,7 +65,11 @@ def test_golden_p2_to_p5_surfaces_only_the_real_tamper_signals(
         "MANIP_ADDED_LOGIC",
         "MANIP_WORK_CHANGE",
         "MANIP_RESOURCE_CHANGE",
+        "MANIP_LEVELING_REDUCED",
     }
+    leveling = by_id["MANIP_LEVELING_REDUCED"]
+    assert [c.unique_id for c in leveling.citations] == [41, 75, 76, 124]
+    assert leveling.severity is Severity.LOW and "35 → 21 elapsed days" in leveling.detail
     constraint = by_id["MANIP_CONSTRAINT_ADDED"]
     assert [c.unique_id for c in constraint.citations] == [131]
     assert "3 logic links added" in by_id["MANIP_ADDED_LOGIC"].title
@@ -1289,3 +1297,206 @@ def test_a_balance_that_grew_is_told_as_it_stands_and_not_at_its_lowest() -> Non
     found = _calendar_finding(Calendar(holidays=gone), Calendar(holidays=back), 60)
     assert found is not None
     assert "16.0 more working hours in the weeks from 2025-01-06 to 2025-02-09" in found.detail
+
+
+# ── ADR-0595 (S9): a calendar, a leveling delay, a budget, a link on a summary ───────────
+
+_TWENTY_FOUR = Calendar(
+    uid=9, name="24 h", working_minutes_per_day=1440, work_weekdays=(0, 1, 2, 3, 4, 5, 6)
+)
+_SHORT_WEEK = Calendar(uid=8, name="Mon-Thu", work_weekdays=(0, 1, 2, 3))
+_FOUR_TENS_OWN = Calendar(uid=7, name="4x10", **_FOUR_TENS)
+
+
+def _on(calendar_uid: int | None, *calendars: Calendar, **fields: Any) -> Schedule:
+    task = Task(
+        **{"unique_id": 1, "name": "A", "duration_minutes": 30 * DAY, "calendar_uid": calendar_uid}
+        | fields
+    )
+    return _s([task], calendars=calendars or (_TWENTY_FOUR, _SHORT_WEEK))
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "told"),
+    [
+        (_on(None), _on(9), True),
+        (_on(8), _on(None), True),  # back from a four-day week to the project's five
+        (_on(8), _on(8, _SHORT_WEEK.model_copy(update={"work_weekdays": (0, 1, 2, 3, 4)})), True),
+        (_on(9), _on(None), False),
+        (_on(None), _on(8), False),
+        (_on(9), _on(9), False),
+        (_on(None), _on(9, percent_complete=100.0), False),
+        # no working time is used, or nobody works
+        (_on(None, duration_is_elapsed=True), _on(9, duration_is_elapsed=True), False),
+        (_on(None, duration_minutes=0), _on(9, duration_minutes=0), False),
+        (_on(None, is_active=False), _on(9, is_active=False), False),
+        # four tens for five eights; a calendar that one of the files does not hold
+        (_on(None), _on(7, _FOUR_TENS_OWN), False),
+        (_on(5), _on(9), False),
+        (_on(8), _on(5), False),
+    ],
+)
+def test_an_activity_put_on_a_calendar_with_more_working_time_is_told(
+    was: Schedule, now: Schedule, told: bool
+) -> None:
+    finding = _found(was, now, "MANIP_TASK_CALENDAR_LOOSENED")
+    assert (finding is not None) is told
+    if finding is not None:
+        assert [c.unique_id for c in finding.citations] == [1]
+        assert "(8 h x " in finding.detail
+        assert "more working hours in the weeks it is scheduled in" in finding.detail
+    # it is that activity's finding: the project's calendar did not change
+    assert _found(was, now, "MANIP_CALENDAR_LOOSENED") is None
+
+
+def test_an_activity_that_names_the_project_calendar_is_on_the_project_calendar() -> None:
+    """Most files name it on every activity. One holiday taken out of it made 880 accusations."""
+
+    def version(*holidays: dt.date) -> Schedule:
+        own = Calendar(uid=3, name="Site", holidays=holidays)
+        return _on(3, own).model_copy(update={"calendar": own})
+
+    was, now = version(_JAN_20), version()
+    assert _found(was, now, "MANIP_CALENDAR_LOOSENED") is not None
+    assert _found(was, now, "MANIP_TASK_CALENDAR_LOOSENED") is None
+    # the twin: the same holiday out of a calendar that is only the activity's
+    apart = [v.model_copy(update={"calendar": Calendar()}) for v in (was, now)]
+    finding = _found(apart[0], apart[1], "MANIP_TASK_CALENDAR_LOOSENED")
+    assert finding is not None
+    assert "on 'Site' (8 h x 5 days), 8.0 more working hours" in finding.detail  # not "from … to"
+    assert _found(apart[0], apart[1], "MANIP_CALENDAR_LOOSENED") is None
+
+
+def test_a_holiday_outside_the_weeks_of_the_activity_gives_it_nothing() -> None:
+    def version(*holidays: dt.date, status: dt.datetime | None = None) -> Schedule:
+        own = Calendar(uid=3, name="Site", holidays=holidays)
+        return _on(3, own).model_copy(update={"status_date": status})
+
+    later = dt.date(2025, 9, 1)  # thirty days from 6 January end in February
+    assert _found(version(later), version(), "MANIP_TASK_CALENDAR_LOOSENED") is None
+    assert _found(version(_JAN_20), version(), "MANIP_TASK_CALENDAR_LOOSENED") is not None
+    past = version(status=dt.datetime(2025, 1, 29, 17, 0))
+    assert _found(version(_JAN_20), past, "MANIP_TASK_CALENDAR_LOOSENED") is None
+
+
+def test_the_hours_are_those_of_the_weeks_it_is_scheduled_in_now() -> None:
+    """Five days from Tuesday 14 January, after six days of other work. The week before is not its
+    own, nor is the way there from where it once stood; the hours read 16 and 176."""
+    six = _SHORT_WEEK.model_copy(update={"work_weekdays": (0, 1, 2, 3, 4, 5)})
+    five = _SHORT_WEEK.model_copy(update={"work_weekdays": (0, 1, 2, 3, 4)})
+
+    def version(own: Calendar, before: int, status: dt.datetime | None = None) -> Schedule:
+        return _s(
+            [
+                Task(unique_id=9, name="Before", duration_minutes=before * DAY),
+                Task(unique_id=1, name="A", duration_minutes=5 * DAY, calendar_uid=8),
+            ],
+            [Relationship(predecessor_id=9, successor_id=1)],
+            calendars=(own,),
+            status_date=status,
+        )
+
+    for was, now in ((6, 6), (6, 106), (106, 6)):
+        finding = _found(version(five, was), version(six, now), "MANIP_TASK_CALENDAR_LOOSENED")
+        assert finding is not None and ", 8.0 more working hours" in finding.detail
+    # a holiday in the week before, taken out; and an activity that lies behind the data date
+    held = five.model_copy(update={"holidays": (dt.date(2025, 1, 8),)})
+    assert _found(version(held, 6), version(five, 6), "MANIP_TASK_CALENDAR_LOOSENED") is None
+    late = version(six, 5, dt.datetime(2025, 3, 3, 8, 0))
+    behind = _found(version(five, 5), late, "MANIP_TASK_CALENDAR_LOOSENED")
+    assert behind is not None and ", 8.0 more working hours a week" in behind.detail
+    # there a holiday says nothing, wherever it was
+    odd = five.model_copy(update={"holidays": (dt.date(2025, 3, 3), dt.date(2025, 1, 14))})
+    late = version(five, 5, dt.datetime(2025, 3, 3, 8, 0))
+    assert _found(version(odd, 5), late, "MANIP_TASK_CALENDAR_LOOSENED") is None
+
+
+def test_a_delay_that_moved_or_was_renumbered_is_not_reduced() -> None:
+    def version(task_days: int, *booked: tuple[int, int]) -> Schedule:
+        return _one(
+            leveling_delay_minutes=task_days * 1440,
+            resource_assignments=tuple(
+                Assignment(resource_id=uid, work_minutes=DAY, leveling_delay_minutes=days * DAY)
+                for uid, days in booked
+            ),
+        )
+
+    # the ids were dealt out anew; the delay went from the booking to the task, and back
+    assert _found(version(0, (1, 5)), version(0, (7, 5)), "MANIP_LEVELING_REDUCED") is None
+    assert _found(version(0, (1, 5)), version(9, (1, 0)), "MANIP_LEVELING_REDUCED") is None
+    assert _found(version(9, (1, 0)), version(0, (1, 9)), "MANIP_LEVELING_REDUCED") is None
+    assert _found(version(0, (1, 5)), version(0, (7, 2)), "MANIP_LEVELING_REDUCED") is not None
+
+
+def test_a_leveling_delay_counts_until_the_activity_starts_and_per_crew() -> None:
+    def version(*delays: int, **fields: Any) -> Schedule:
+        booked = tuple(
+            Assignment(resource_id=1, work_minutes=DAY, leveling_delay_minutes=d * DAY)
+            for d in delays
+        )
+        return _one(resource_assignments=booked, **fields)
+
+    told = _found(version(2, 5), version(2, 1), "MANIP_LEVELING_REDUCED")
+    assert told is not None and "4 wd less on its bookings" in told.detail
+    # booked twice and unchanged, or only written in the other order
+    assert _found(version(2, 5), version(2, 5), "MANIP_LEVELING_REDUCED") is None
+    assert _found(version(2, 5), version(5, 2), "MANIP_LEVELING_REDUCED") is None
+    # under way, or nobody works on it
+    assert _found(version(5), version(0, **_BEGUN), "MANIP_LEVELING_REDUCED") is None
+    idle = {"is_active": False}
+    assert _found(version(5, **idle), version(0, **idle), "MANIP_LEVELING_REDUCED") is None
+    # a booking that is gone altogether is the resource finding's
+    assert _found(version(5), version(), "MANIP_LEVELING_REDUCED") is None
+
+
+def test_a_reduced_leveling_delay_is_told_for_the_activity_and_for_its_bookings() -> None:
+    def version(task_days: int, booking_days: int) -> Schedule:
+        booking = Assignment(
+            resource_id=1, work_minutes=5 * DAY, leveling_delay_minutes=booking_days * DAY
+        )
+        return _one(leveling_delay_minutes=task_days * 1440, resource_assignments=(booking,))
+
+    finding = _found(version(10, 0), version(3, 0), "MANIP_LEVELING_REDUCED")
+    assert finding is not None and finding.severity is Severity.LOW
+    assert "10 → 3 elapsed days" in finding.detail and "bookings" not in finding.detail
+    finding = _found(version(3, 4), version(3, 0), "MANIP_LEVELING_REDUCED")
+    assert finding is not None and "4 wd less on its bookings" in finding.detail
+    for was, now in ((version(3, 1), version(10, 4)), (version(3, 1), version(3, 1))):
+        assert _found(was, now, "MANIP_LEVELING_REDUCED") is None
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "told"),
+    [
+        (100.0, 1000.0, True),
+        (1000.0, 100.0, True),
+        (100.0, 100.0, False),
+        (0.0, 100.0, False),
+        (100.0, 0.0, False),
+        (100.0, 100.0000001, False),  # "100.00 → 100.00"
+    ],
+)
+def test_a_changed_budget_is_told_and_a_first_one_is_not(
+    was: float, now: float, told: bool
+) -> None:
+    finding = _found(_one(budgeted_cost=was), _one(budgeted_cost=now), "MANIP_BUDGET_CHANGE")
+    assert (finding is not None) is told
+    if finding is not None:
+        assert f"UID 1 'A' {was:,.2f} → {now:,.2f}" in finding.detail
+
+
+def test_a_link_deleted_from_a_summary_is_deleted_logic() -> None:
+    """Dig → the summary "Pour": the solver carries the link to Pour's children, so without it
+    they start five days earlier."""
+    prior = _dig_pour_roof(4, 6)
+    free = tuple(r for r in prior.relationships if r.predecessor_id != 1)
+    current = prior.model_copy(update={"relationships": free})
+    assert compute_cpm(prior).project_finish - compute_cpm(current).project_finish == 5 * DAY
+    finding = _found(prior, current, "MANIP_DELETED_LOGIC")
+    assert finding is not None and "FS 1→2" in finding.detail
+    assert _found(prior, prior, "MANIP_DELETED_LOGIC") is None
+    assert _found(current, prior, "MANIP_ADDED_LOGIC") is not None
+    # and what it hid is measured, like any other link
+    report = compute_change_effects(prior, current)
+    assert report is not None
+    assert report.per_change[0].project_finish_delta_minutes == 5 * DAY
