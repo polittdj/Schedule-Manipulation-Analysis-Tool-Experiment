@@ -166,10 +166,10 @@ POLARIS_LONG_COMPARE = (
 #: :data:`WINDOW`: the 7 ``Early`` rows are off, 130 items (130 compared rows) are on the slides,
 #: and 137 is what the whole list (the whole comparison) holds. The computer's date (9 March),
 #: not the data date (4 March); LODESTAR's own name. TYPED BY HAND, as every line here.
-LODESTAR_LONG_TIMELINE = "Source: long.xlsx · 130 items · generated 2026-03-09 by LODESTAR"
+LODESTAR_LONG_TIMELINE = "Source: long.xlsx · 130 items · generated 2026-03-09 by Marco"
 LODESTAR_LONG_COMPARE = (
     "Prior: long-before.xlsx · Current: long-after.xlsx · 130 rows · moves in calendar days · "
-    "generated 2026-03-09 by LODESTAR"
+    "generated 2026-03-09 by Marco"
 )
 #: LODESTAR's date window, on BOTH slots — 4 March to 31 March 2026 — and what it leaves, worked
 #: BY HAND from the dates the builders write (``_chain_tasks``: four one-day activities).
@@ -181,10 +181,10 @@ LODESTAR_LONG_COMPARE = (
 LODESTAR_WINDOW = (dt.date(2026, 3, 4), dt.date(2026, 3, 31))
 #: What the whole schedule and the whole comparison hold — NOT what the lines below say.
 LODESTAR_WHOLE = 4
-LODESTAR_TIMELINE = "Source: plan.xml · 2 items · generated 2026-03-09 by LODESTAR"
+LODESTAR_TIMELINE = "Source: plan.xml · 2 items · generated 2026-03-09 by Marco"
 LODESTAR_COMPARE = (
     "Prior: prior.xml · Current: current.xml · 3 rows · moves in calendar days · "
-    "generated 2026-03-09 by LODESTAR"
+    "generated 2026-03-09 by Marco"
 )
 
 #: ONE ITEM, ONE ROW — the list holds ``Build`` alone (3/9 to 3/20, inside :data:`WINDOW`: the
@@ -206,10 +206,10 @@ POLARIS_ONE_COMPARE = (
     "Prior: one-before.xlsx · Current: one-after.xlsx · 1 rows · moves in calendar days · "
     "generated 2026-03-09 by POLARIS²"
 )
-LODESTAR_ONE_TIMELINE = "Source: one.xlsx · 1 items · generated 2026-03-09 by LODESTAR"
+LODESTAR_ONE_TIMELINE = "Source: one.xlsx · 1 items · generated 2026-03-09 by Marco"
 LODESTAR_ONE_COMPARE = (
     "Prior: one-before.xlsx · Current: one-after.xlsx · 1 rows · moves in calendar days · "
-    "generated 2026-03-09 by LODESTAR"
+    "generated 2026-03-09 by Marco"
 )
 
 
@@ -578,11 +578,11 @@ def test_each_export_route_of_lodestar_hands_its_renderer_the_shared_source(
     if "compare" in site:
         pair, _omitted = page_compare.onepager_compare_view(st)
         assert pair is not None
-        assert common.compare_source(pair, CLOCK, "LODESTAR") == typed
+        assert common.compare_source(pair, CLOCK, "Marco") == typed
     else:
         view, _omitted = page_timeline.onepager_view(st)
         assert view is not None
-        assert common.timeline_source(view, CLOCK, "LODESTAR") == typed
+        assert common.timeline_source(view, CLOCK, "Marco") == typed
 
 
 _ONE_ROUTES = {
@@ -616,11 +616,11 @@ def test_each_export_route_of_lodestar_says_one_item_and_one_row_in_the_frozen_w
     if "compare" in site:
         pair, _omitted = page_compare.onepager_compare_view(st)
         assert pair is not None and len(pair.rows) == 1
-        assert common.compare_source(pair, CLOCK, "LODESTAR") == typed
+        assert common.compare_source(pair, CLOCK, "Marco") == typed
     else:
         view, _omitted = page_timeline.onepager_view(st)
         assert view is not None and len(view.items) == 1
-        assert common.timeline_source(view, CLOCK, "LODESTAR") == typed
+        assert common.timeline_source(view, CLOCK, "Marco") == typed
 
 
 # ── all four call sites ON A DECK (K >= 2): LODESTAR's routes, the deck's list and pair ───────
@@ -696,11 +696,11 @@ def test_on_a_deck_each_export_route_of_lodestar_hands_the_windows_count_and_the
     if "compare" in site:
         pair, _omitted = page_compare.onepager_compare_view(st)
         assert pair is not None and len(pair.rows) == LONG_INSIDE
-        assert common.compare_source(pair, CLOCK, "LODESTAR") == typed
+        assert common.compare_source(pair, CLOCK, "Marco") == typed
     else:
         view, _omitted = page_timeline.onepager_view(st)
         assert view is not None and len(view.items) == LONG_INSIDE
-        assert common.timeline_source(view, CLOCK, "LODESTAR") == typed
+        assert common.timeline_source(view, CLOCK, "Marco") == typed
 
 
 # ── LAW 1 ─────────────────────────────────────────────────────────────────────────────────────
@@ -810,7 +810,7 @@ X2_SHARED_RETURNS: dict[str, str] = {
     "timeline_source": (
         "  A STAND-IN'S LINE for a Timeline, no line of the product:  the shared function's own "
         'return, to be said whole.  Source: Area & "Team" <b>\'s.xlsx · 1 items · 1000 items · '
-        "generated 2026-03-09 by POLARIS² · by LODESTAR · and it runs on, past the length of any "
+        "generated 2026-03-09 by POLARIS² · by Marco · and it runs on, past the length of any "
         "line a page or an export of these lists writes, so that a site which cuts, trims or "
         "rewrites what it was handed says another line than this · THE STAND-IN'S LAST WORDS  "
     ),
@@ -818,7 +818,7 @@ X2_SHARED_RETURNS: dict[str, str] = {
         "  A STAND-IN'S LINE for a Compare, no line of the product:  the shared function's own "
         'return, to be said whole.  Prior: Area & "Team" <b>\'s.xlsx · Current: after.xlsx · '
         "1 rows · 1000 rows · moves in calendar days · generated 2026-03-09 by POLARIS² · by "
-        "LODESTAR · and it runs on, past the length of any line a page or an export of these "
+        "Marco · and it runs on, past the length of any line a page or an export of these "
         "lists writes, so that a site which cuts, trims or rewrites what it was handed says "
         "another line than this · THE STAND-IN'S LAST WORDS  "
     ),
@@ -840,10 +840,10 @@ X2_ONE_COMPARE = (
 #: on 3/5 on both sides, row 2 on 3/3 → 3/4 — all three before the window on BOTH sides; row 4 on
 #: 3/6 on both: 1 of the 4 rows.
 X2_LODESTAR_ONE_WINDOW = (dt.date(2026, 3, 6), dt.date(2026, 3, 31))
-X2_LODESTAR_ONE_TIMELINE = "Source: plan.xml · 1 items · generated 2026-03-09 by LODESTAR"
+X2_LODESTAR_ONE_TIMELINE = "Source: plan.xml · 1 items · generated 2026-03-09 by Marco"
 X2_LODESTAR_ONE_COMPARE = (
     "Prior: prior.xml · Current: current.xml · 1 rows · moves in calendar days · "
-    "generated 2026-03-09 by LODESTAR"
+    "generated 2026-03-09 by Marco"
 )
 
 
@@ -1012,11 +1012,11 @@ def test_each_export_site_says_one_item_in_the_exports_frozen_words(
     if "compare" in site:
         pair, _omitted = page_compare.onepager_compare_view(st)
         assert pair is not None
-        assert common.compare_source(pair, CLOCK, "LODESTAR") == typed
+        assert common.compare_source(pair, CLOCK, "Marco") == typed
     else:
         view, _omitted = page_timeline.onepager_view(st)
         assert view is not None
-        assert common.timeline_source(view, CLOCK, "LODESTAR") == typed
+        assert common.timeline_source(view, CLOCK, "Marco") == typed
 
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])

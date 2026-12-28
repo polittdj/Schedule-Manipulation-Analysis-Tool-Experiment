@@ -166,7 +166,7 @@ def _members(data: bytes) -> dict[str, bytes]:
 def _as_lodestar(data: bytes) -> bytes:
     """Polaris²'s bytes with its program's name written as LODESTAR's, in both its spellings
     (UTF-8 text, and the ``\\u00b2`` of a JSON record)."""
-    return data.replace("POLARIS²".encode(), b"LODESTAR").replace(b"POLARIS\\u00b2", b"LODESTAR")
+    return data.replace("POLARIS²".encode(), b"Marco").replace(b"POLARIS\\u00b2", b"Marco")
 
 
 # ── the two programs export the same deck ────────────────────────────────────────────────────
@@ -338,13 +338,13 @@ def _exports(kind: str, task: str, unclassified: bool = False) -> dict[str, Any]
     out["POLARIS²"] = {f: r.content for f, r in out["POLARIS²"].items()}
     lod_state = _loaded(LodestarState(unclassified=unclassified), kind, task)
     with _lodestar(lod_state) as port:
-        out["LODESTAR"] = {
+        out["Marco"] = {
             fmt: request(port, "GET", f"/export/{fmt}/{stem}").body
             for fmt in ("pptx", "pdf", "xlsx")
         }
     out["marking"] = {
         "POLARIS²": _cui_marking(pol_state)[1],
-        "LODESTAR": lodestar_marking(lod_state.unclassified)[1],
+        "Marco": lodestar_marking(lod_state.unclassified)[1],
     }
     seam = page_timeline.onepager_deck if kind == "timeline" else page_compare.onepager_compare_deck
     deck = seam(lod_state, lod_state.onepager_today, CLOCK)
@@ -377,7 +377,7 @@ def test_every_exported_page_of_both_programs_is_marked_and_says_its_route_sourc
     cui = "Controlled Unclassified Information • CUI"
     typed = UNCLASSIFIED_MARKING if unclassified else cui
     assert cui != UNCLASSIFIED_MARKING  # the two sessions are told apart by their sentence
-    for program in ("POLARIS²", "LODESTAR"):
+    for program in ("POLARIS²", "Marco"):
         marking = got["marking"][program]
         assert marking == typed, (program, marking)
         line = LINES[kind] + program
@@ -400,17 +400,17 @@ def test_every_exported_page_of_both_programs_is_marked_and_says_its_route_sourc
             *_members(got[program]["xlsx"]).values(),
         ]
         assert _found(everything) == [], (program, _found(everything))
-    pages = dx._pdf_pages(got["LODESTAR"]["pdf"])
+    pages = dx._pdf_pages(got["Marco"]["pdf"])
     assert len(pages) == k + 1, len(pages)  # K slides + ONE links-annex page
     for n, blocks in enumerate(pages):
         strips = [t for name, t in blocks if name.startswith("CUI marking (")]
         sources = [t for name, t in blocks if name == "Source"]
-        assert strips == [got["marking"]["LODESTAR"]] * 2, (n, strips)
-        assert sources == [LINES[kind] + "LODESTAR"], (n, sources)
+        assert strips == [got["marking"]["Marco"]] * 2, (n, strips)
+        assert sources == [LINES[kind] + "Marco"], (n, sources)
     lastpage = dict(pages[k - 1])  # the last SLIDE's page (the annex follows it)
     assert lastpage.get("Lane name: " + MARKS) == MARKS, ("pdf", "the swimlane", lastpage)
     assert lastpage.get("Label: " + task) == task, ("pdf", "the task's label")
-    assert _found(_pdf_texts(got["LODESTAR"]["pdf"])) == []
+    assert _found(_pdf_texts(got["Marco"]["pdf"])) == []
 
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
@@ -420,7 +420,7 @@ def test_the_sentinel_search_finds_it_where_it_is_drawn(frozen: None, kind: str)
     LODESTAR's PDF streams and in each workbook. A search that cannot find what is there proves
     nothing by finding nothing."""
     got = _exports(kind, pop.SENTINEL)
-    for program in ("POLARIS²", "LODESTAR"):
+    for program in ("POLARIS²", "Marco"):
         for fmt in ("pptx", "xlsx"):
             assert _found(list(_members(got[program][fmt]).values())), (program, fmt)
         # the PowerPoint's ALT TEXT records (JSON in an attribute: ``S1&lt;b&gt;&amp;\&quot;'``)
@@ -433,7 +433,7 @@ def test_the_sentinel_search_finds_it_where_it_is_drawn(frozen: None, kind: str)
         ]
         assert any(b"S1&lt;b" in member for member in undrawn), (program, "no alt-text sentinel")
         assert _found(undrawn), (program, "the search is blind to the alt-text spelling")
-    assert _found(_pdf_texts(got["LODESTAR"]["pdf"]))
+    assert _found(_pdf_texts(got["Marco"]["pdf"]))
 
 
 # ── F-2 on the exports ───────────────────────────────────────────────────────────────────────

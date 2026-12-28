@@ -58,6 +58,7 @@ def test_drilldown_runtime_is_loaded_globally_not_per_page() -> None:
             "launch.py",
             "lodestar_icons.py",
             "lodestar_launch.py",
+            "lodestar_marco.py",
             "lodestar_shell.py",
             "lodestar_studio.py",
             "margin.py",
