@@ -21950,4 +21950,5 @@ commit, not a rebase. The resolution:
 - **The old files:** every released LODESTAR from 2.1.0 to 2.10.1 was taken out of git and run; Marco opened what each of them wrote.
 - **Found on the way and mended:** on a phone's width the launch page's handling notice was cut off at the right, in LODESTAR too.
 - **One blind check on Opus** (Fable is spent until 2026-12-31): GO, with one small graze of his cap, mended, and four tests that could not fail for what they claimed, sharpened until its own changes turned them red.
+- **One red browser test in CI** (a schedule session on Compare, a file this change does not touch): a race of the test's own, reproduced and closed. No person drops a second file 8 ms after the first is read.
 - **Fell in the tests, not in the program:** "the still picture is the same bytes as the last frame" (the browser smooths a layer's edges at another part of a pixel), and "nothing moves right after the press" (the pause takes one frame).
