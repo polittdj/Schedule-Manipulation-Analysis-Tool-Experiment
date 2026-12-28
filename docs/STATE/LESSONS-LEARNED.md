@@ -446,6 +446,10 @@ those fixed defects in earlier "closed" fixes:
 * `git fetch --depth 1 <sha>` into the working clone adds that commit to `.git/shallow`, and the installer's pin guard then calls the TRUE pin a boundary. **Lesson:** fetch it, build with `SF_MPXJ_REF`, confirm the sha with the commits API (`path=tools/mpxj`), and take the line out of `.git/shallow` again.
 * A test that asked for equal bytes of two pictures went red for half a pixel of smoothing. **Lesson:** compare pictures with a ruler whose reach is shown on a picture that is wrong, not with `==`.
 
+### 2026-12-28 (#751) — The useful half of a message is often its end
+
+* The remedy began at character 445 of a reason cut at 160. **Lesson:** where a message is shortened, mark the cut and give a way to the rest.
+
 ### 2026-12-28 (#748) — A file that opens is not yet a file that was read right
 
 * Every one of those files loaded without a word, with the wrong letters in the names a report quotes. **Lesson:** `errors="replace"` on an input is a decision to misquote; refuse, and say what would fix the file.

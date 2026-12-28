@@ -64,4 +64,4 @@ Blind, on a frozen clone. It found no fault in an export, a restore or the CUI m
 - `test_lodestar_name.py` holds decisions 1, 2 and 4: a string that calls the program LODESTAR is red, and so is a mark that no longer does. `test_lodestar_marco_browser.py` holds 6, 7 and 11 to 13; `test_marco_icon_browser.py` holds 8.
 - An old link to `lodestar/LODESTAR.pyz` on `main` is dead; links fixed to a commit still work.
 - The .exe (Part F of `session22/NEXT-LEAD-PROMPT.md`) can now carry the final name.
-- Pull requests #751 and #753 were written on the old folder: the one that lands after this merges `main` and rebuilds `marco/Marco.pyz`.
+- Pull requests #751 and #753 were written before the rename and change no file that `Marco.pyz` carries; #751 landed before this.

@@ -21924,6 +21924,10 @@ commit, not a rebase. The resolution:
 - **Red on its first push:** six cases of `tests/reports/test_schedule_read.py` stood in for this importer with its old decoding. They were written after this pull request, and the local runs before the push had left `tests/reports` out. Re-derived by name; no product code changed for it.
 - **Neither program shows a wrong name now** in any of 168 files (3 names, 8 declarations, 7 ways to write them); POLARIS did in 48 before. **Owed to a LODESTAR release:** LODESTAR and POLARIS still differ on which UTF-16 files they take (ADR-0558, last amendment).
 
+## 2026-12-28 (#751) — the upload page names the settings the Java lookup passed over, and the whole reason behind a disclosure (ADR-0562) · v1.0.342
+
+- **#751, written on 2026-12-04, landed now.** Run again first: 22 of its 23 server tests were red on `main`; its four browser tests pass on the merged tree.
+
 ## 2026-12-28 (Marco) — LODESTAR is Marco 3.0.0, and Marco points at his clipboard and then at you (ADR-0597) · v1.0.344
 
 - **The operator's ask,** 2026-12-21 and again today: the new name, and their robot, animated, "first pointing at the clipboard and then at the viewer when they log in". The launch page is where that is; there is no log-in.

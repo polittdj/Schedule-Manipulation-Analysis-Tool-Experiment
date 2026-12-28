@@ -1,4 +1,4 @@
-> **Next-session card (ADR-0564), written 2026-12-28 with Marco 3.0.0 (ADR-0597):** the rest of the pull requests of 2026-12-04 (#751, #753), in that order, then POLARIS as separate modules, then the One-Pager swap → model
+> **Next-session card (ADR-0564), written 2026-12-28 with Marco 3.0.0 (ADR-0597):** the last of the pull requests of 2026-12-04 (#753), if it is not in yet, then POLARIS as separate modules, then the One-Pager swap → model
 > **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. Moving tasks by hand stays queued, as Marco 3.1.0 (LODESTAR is Marco now):
 > `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md wins over this file.
 
