@@ -435,6 +435,10 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (S8) — Ask whether it is still held, not whether the field changed
+
+* A constraint traded for a deadline on the same day is the advice every guide gives, and it was accused twice. **Lesson:** a finding about a protection must look at all the protections there are.
+
 ### 2026-12-28 (S7) — A window that cuts a week in two measures the cut
 
 * **Lesson:** compare periodic things over whole periods. The first version was right on the one finish day its test used; 25 finish days showed it.

@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.engine.diff import diff_versions
 from schedule_forensics.engine.manipulation import detect_manipulation, trend_across_versions
 from schedule_forensics.engine.recommendations import Finding, Severity
@@ -730,6 +731,342 @@ def test_a_child_on_hours_of_its_own_is_not_measured_on_the_projects_axis() -> N
     current = current.model_copy(update={"calendars": (current.calendar, nights)})
     finding = _broken_down(_dig_pour_roof(), current)
     assert finding.severity is Severity.LOW and "side by side" not in finding.detail
+
+
+# ── ADR-0593 (S8): dates taken off, progress taken back, days hidden in another clock ─────
+
+
+def _found(prior: Schedule, current: Schedule, metric_id: str) -> Finding | None:
+    return next((f for f in detect_manipulation(current, prior) if f.metric_id == metric_id), None)
+
+
+def _one(days: int = 10, *, elapsed: bool = False, **fields: Any) -> Schedule:
+    """One activity of ``days`` from Monday 6 January 2025: ten days end on Friday the 17th."""
+    minutes = days * (1440 if elapsed else DAY)
+    task = Task(
+        unique_id=1, name="A", duration_minutes=minutes, duration_is_elapsed=elapsed, **fields
+    )
+    return _s([task])
+
+
+def _hard(kind: ConstraintType, day: int) -> dict[str, Any]:
+    return {"constraint_type": kind, "constraint_date": dt.datetime(2025, 1, day, 17, 0)}
+
+
+_FNLT, _MFO, _SNET = ConstraintType.FNLT, ConstraintType.MFO, ConstraintType.SNET
+_SNLT, _MSO = ConstraintType.SNLT, ConstraintType.MSO
+_BEGUN = {"percent_complete": 10.0, "actual_start": MON}
+_ON_THE_15TH, _ON_THE_31ST = ({"deadline": dt.datetime(2025, 1, d, 17, 0)} for d in (15, 31))
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "severity", "says"),
+    [
+        # the ten days end on the 17th: a limit on the 15th is missed, one on the 31st is not
+        (_ON_THE_15TH, {}, Severity.HIGH, "deadline 2025-01-15 removed, now reached 2025-01-17"),
+        (_ON_THE_15TH, _ON_THE_31ST, Severity.HIGH, "deadline 2025-01-15 moved to 2025-01-31"),
+        (_ON_THE_31ST, {}, Severity.MEDIUM, "deadline 2025-01-31 removed"),
+        (_hard(_FNLT, 15), {}, Severity.HIGH, "FNLT constraint 2025-01-15 removed, now reached"),
+        (_hard(_FNLT, 15), _hard(_FNLT, 31), Severity.HIGH, "FNLT constraint 2025-01-15 moved to"),
+        (_hard(_FNLT, 31), _hard(_SNET, 6), Severity.MEDIUM, "FNLT constraint 2025-01-31 removed"),
+        # "start by the 30th" lets ten days run to 12 February
+        (
+            _hard(_FNLT, 31),
+            _hard(_SNLT, 30),
+            Severity.MEDIUM,
+            "FNLT constraint 2025-01-31 replaced by SNLT constraint 2025-01-30",
+        ),
+        (_hard(_SNLT, 7), _hard(_FNLT, 31), Severity.MEDIUM, "SNLT constraint 2025-01-07 replaced"),
+        (_hard(_MSO, 7), {}, Severity.MEDIUM, "MSO constraint 2025-01-07 removed"),
+    ],
+)
+def test_a_date_limit_taken_off_or_moved_later_is_told(
+    was: dict[str, Any], now: dict[str, Any], severity: Severity, says: str
+) -> None:
+    finding = _found(_one(**was), _one(**now), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is severity
+    assert says in finding.detail
+    assert ("would now miss" in finding.detail) is (severity is Severity.HIGH)
+
+
+@pytest.mark.parametrize(
+    ("was", "now"),
+    [
+        (_ON_THE_15TH, _ON_THE_15TH),
+        (_ON_THE_31ST, _ON_THE_15TH),  # tightened
+        ({}, _ON_THE_15TH),  # set for the first time
+        (_hard(_FNLT, 15), _hard(_MFO, 15)),  # as hard, on the same day
+        (_hard(_SNET, 6), {}),  # not a limit on the finish
+        (_ON_THE_15TH, {"percent_complete": 100.0}),  # finished: nothing left to be late
+        (_ON_THE_15TH, {"is_active": False}),
+        # held to the same day by the other kind of limit, the usual advice and the way back
+        (_hard(_FNLT, 15), _ON_THE_15TH),
+        (_ON_THE_15TH, _hard(_FNLT, 15)),
+        (_ON_THE_31ST | _hard(_FNLT, 15), _hard(_FNLT, 15)),
+        # ten days that start by Monday the 6th finish by Friday the 17th
+        (_hard(_SNLT, 6), _hard(_FNLT, 17)),
+        (_hard(_FNLT, 17), _hard(_SNLT, 6)),
+        (_hard(_SNLT, 13), _hard(_FNLT, 17)),  # tighter by five days
+        (_hard(_SNLT, 6), _BEGUN),  # it did start by the 6th: the limit is spent
+        (_ON_THE_15TH, {"deadline": dt.datetime(2025, 1, 15, 23, 59)}),  # the same day
+    ],
+)
+def test_a_date_limit_kept_tightened_or_no_longer_needed_is_not_told(
+    was: dict[str, Any], now: dict[str, Any]
+) -> None:
+    assert _found(_one(**was), _one(**now), "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+def test_a_start_is_told_on_the_morning_it_starts() -> None:
+    """Five days of work before it: it starts on Monday the 13th. The page said "now reached
+    2025-01-10", the Friday on which the work before it ends, and so missed a Friday limit."""
+    before = Task(unique_id=9, name="Before", duration_minutes=5 * DAY)
+    link = Relationship(predecessor_id=9, successor_id=1)
+    prior, current = (
+        _s([before, *_one(**fields).tasks], [link]) for fields in (_hard(_SNLT, 10), {})
+    )
+    finding = _found(prior, current, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+    assert "SNLT constraint 2025-01-10 removed, now reached 2025-01-13" in finding.detail
+
+
+def test_a_limit_on_the_start_missed_by_an_activity_that_has_started_is_still_told() -> None:
+    late = {"percent_complete": 10.0, "actual_start": dt.datetime(2025, 1, 8, 8, 0)}
+    finding = _found(_one(**_hard(_SNLT, 7)), _one(**late), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and "now reached 2025-01-08" in finding.detail
+
+
+def test_a_deadline_lost_with_the_activity_that_became_a_summary_is_told() -> None:
+    due = {"deadline": dt.datetime(2025, 1, 15, 17, 0)}
+    prior = _with(_dig_pour_roof(), u2=due)
+    lost = _found(prior, _dig_pour_roof(4, 6), "MANIP_DATE_LIMIT_LOOSENED")
+    assert lost is not None and lost.severity is Severity.HIGH
+    assert "UID 2 'Pour' deadline 2025-01-15 removed, now reached 2025-01-24" in lost.detail
+    for row in ("u2", "u21"):  # kept on the summary, or given to its last child
+        kept = _with(_dig_pour_roof(4, 6), **{row: due})
+        assert _found(prior, kept, "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+def test_a_deadline_taken_off_a_summary_is_told() -> None:
+    due = {"deadline": dt.datetime(2025, 1, 15, 17, 0)}
+    prior, current = _with(_dig_pour_roof(4, 6), u2=due), _dig_pour_roof(4, 6)
+    assert _found(prior, current, "MANIP_DATE_LIMIT_LOOSENED") is not None
+    assert _found(prior, prior, "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+def test_deadlines_that_all_went_at_once_may_be_a_column_left_out() -> None:
+    prior = _with(_dig_pour_roof(), u1=_ON_THE_15TH, u2=_ON_THE_15TH)
+    finding = _found(prior, _dig_pour_roof(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.MEDIUM
+    assert "No deadline is left in the file, where the prior version had 2" in finding.detail
+    one_kept = _found(prior, _with(prior, u2={"deadline": None}), "MANIP_DATE_LIMIT_LOOSENED")
+    assert one_kept is not None and one_kept.severity is Severity.HIGH
+    assert "No deadline is left" not in one_kept.detail
+    # the only deadline of a file can be a column too: said, and as grave as it is
+    only = _found(_one(**_ON_THE_15TH), _one(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert only is not None and only.severity is Severity.HIGH
+    assert "No deadline is left in the file: an export" in only.detail
+
+
+def test_a_lost_column_explains_no_lost_constraint() -> None:
+    held = _with(_dig_pour_roof(), u1=_ON_THE_31ST, u3=_ON_THE_31ST, u2=_hard(_FNLT, 15))
+    finding = _found(held, _dig_pour_roof(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+    soft = _found(
+        _with(held, u2={"constraint_type": ConstraintType.ASAP, "constraint_date": None}),
+        _dig_pour_roof(),
+        "MANIP_DATE_LIMIT_LOOSENED",
+    )
+    assert soft is not None and soft.severity is Severity.MEDIUM
+
+
+@pytest.mark.parametrize("kind", [_MSO, _SNLT, _MFO, _FNLT])
+@pytest.mark.parametrize("due", [9, 10, 13])  # the day before, that day, the next working day
+def test_a_milestone_is_reached_on_the_evening_of_the_work_before_it(
+    kind: ConstraintType, due: int
+) -> None:
+    """Five days end on Friday the 10th at 17:00, and the milestone behind them falls then. With
+    its must date traded for a deadline on the same day it read HIGH, "now reached 2025-01-13"."""
+    before = Task(unique_id=9, name="Before", duration_minutes=5 * DAY)
+    link = Relationship(predecessor_id=9, successor_id=1)
+
+    def version(**fields: Any) -> Schedule:
+        gate = Task(unique_id=1, name="Gate", duration_minutes=0, is_milestone=True, **fields)
+        return _s([before, gate], [link])
+
+    held, traded = version(**_hard(kind, due)), version(deadline=dt.datetime(2025, 1, due, 17, 0))
+    assert _found(held, traded, "MANIP_DATE_LIMIT_LOOSENED") is None
+    assert _found(traded, held, "MANIP_DATE_LIMIT_LOOSENED") is None
+    gone = _found(held, version(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert gone is not None
+    assert gone.severity is (Severity.HIGH if due == 9 else Severity.MEDIUM)
+    assert ("now reached 2025-01-10" in gone.detail) is (due == 9)
+
+
+def test_only_a_missed_constraint_outweighs_a_lost_column() -> None:
+    """Two deadlines gone, one of them missed, and a constraint gone that was kept with room."""
+    prior = _with(_dig_pour_roof(), u1=_ON_THE_31ST, u2=_ON_THE_15TH, u3=_hard(_FNLT, 31))
+    prior = _with(prior, u3={"constraint_date": dt.datetime(2025, 3, 31, 17, 0)})
+    finding = _found(prior, _dig_pour_roof(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.MEDIUM
+    # a constraint alone, in a file whose deadlines were gone or kept before: no word of a column
+    only = _found(_one(**_hard(_FNLT, 15)), _one(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert only is not None and "No deadline is left" not in only.detail
+
+
+def test_a_lateness_that_shrank_with_the_date_is_not_still_showing() -> None:
+    """Pour is late by seven days against the 15th; with the milestone's date on the 22nd it is
+    late by two. Its float is negative still, and five days of it went out of sight."""
+    gate = Task(unique_id=4, name="Poured", duration_minutes=0, is_milestone=True, wbs="4")
+    base = _dig_pour_roof()
+    base = base.model_copy(
+        update={
+            "tasks": (*base.tasks, gate),
+            "relationships": (
+                *base.relationships,
+                Relationship(predecessor_id=2, successor_id=4),
+            ),
+        }
+    )
+    prior = _with(base, u2=_ON_THE_15TH)
+    softer = _with(base, u4={"deadline": dt.datetime(2025, 1, 22, 17, 0)})
+    assert compute_cpm(softer).timings[2].total_float < 0
+    finding = _found(prior, softer, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+
+
+def test_a_date_that_moved_down_the_path_still_shows_the_activity_late() -> None:
+    """Pour ends on the 24th against a deadline of the 15th; the deadline goes to the milestone
+    behind it. Pour's float is as negative as it was: nothing went out of sight."""
+    done = Task(unique_id=4, name="Poured", duration_minutes=0, is_milestone=True, wbs="4")
+    base = _dig_pour_roof()
+    base = base.model_copy(
+        update={
+            "tasks": (*base.tasks, done),
+            "relationships": (
+                *base.relationships,
+                Relationship(predecessor_id=2, successor_id=4),
+            ),
+        }
+    )
+    prior, moved = _with(base, u2=_ON_THE_15TH), _with(base, u4=_ON_THE_15TH)
+    before, after = (compute_cpm(s).timings[2].total_float for s in (prior, moved))
+    assert before == after < 0
+    assert _found(prior, moved, "MANIP_DATE_LIMIT_LOOSENED") is None
+    # the twin: on the milestone, and two weeks later
+    later = _with(base, u4=_ON_THE_31ST)
+    finding = _found(prior, later, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+
+
+def test_a_summarys_date_is_kept_only_by_the_child_that_ends_it() -> None:
+    due, early = _ON_THE_15TH, {"deadline": dt.datetime(2025, 1, 10, 17, 0)}
+    prior = _with(_dig_pour_roof(4, 6), u2=due, u20=early)
+    current = _with(prior, u2={"deadline": None})
+    finding = _found(prior, current, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+    assert "UID 2 'Pour' deadline 2025-01-15 removed, now reached 2025-01-24" in finding.detail
+    assert _found(prior, _with(current, u21=due), "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+@pytest.mark.parametrize("how", ["calendar", "elapsed"])
+def test_a_finish_on_a_sunday_is_after_the_friday(how: str) -> None:
+    """Fourteen days without a weekend end on Sunday the 19th. On the project's calendar that is
+    Friday at 17:00, and the deadline of that Friday read as kept."""
+    daily = Calendar(uid=5, name="7 days", work_weekdays=(0, 1, 2, 3, 4, 5, 6))
+    minutes, own = (
+        (14 * DAY, {"calendar_uid": 5})
+        if how == "calendar"
+        else (
+            13 * 1440 + 540,
+            {"duration_is_elapsed": True},
+        )
+    )
+
+    def version(**fields: Any) -> Schedule:
+        task = Task(unique_id=1, name="A", duration_minutes=minutes, **own, **fields)
+        return _s([task], calendars=(daily,))
+
+    friday = {"deadline": dt.datetime(2025, 1, 17, 17, 0)}
+    finding = _found(version(**friday), version(), "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and finding.severity is Severity.HIGH
+    assert "now reached 2025-01-19" in finding.detail
+
+
+def test_a_primavera_file_has_no_deadlines_to_lose() -> None:
+    prior, current = _one(**_ON_THE_15TH, **_hard(_FNLT, 10)), _one()
+    as_xer = current.model_copy(update={"source_file": "update.XER"})
+    finding = _found(prior, as_xer, "MANIP_DATE_LIMIT_LOOSENED")
+    assert finding is not None and "deadline 2025" not in finding.detail  # the constraint is read
+    assert _found(_one(**_ON_THE_15TH), as_xer, "MANIP_DATE_LIMIT_LOOSENED") is None
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "told"),
+    [
+        ((0, 100.0, False), (0, 0.0, False), True),  # a milestone reopened
+        ((0, 100.0, False), (10, 50.0, False), False),  # turned into work, five days of it done
+        ((0, 100.0, False), (10, 0.0, False), True),  # turned into work, none of it done
+        ((3, 67.0, False), (6, 33.0, True), False),  # two days done, then two elapsed days
+        ((3, 67.0, False), (6, 10.0, True), True),
+        ((10, 50.0, True), (7, 48.0, False), False),  # ten elapsed days hold seven working days
+        ((10, 50.0, True), (7, 20.0, False), True),
+        ((6, 50.0, True), (6, 10.0, True), True),
+    ],
+)
+def test_milestones_and_other_clocks_are_compared_by_what_was_performed(
+    was: tuple[int, float, bool], now: tuple[int, float, bool], told: bool
+) -> None:
+    prior, current = (_one(d, elapsed=e, percent_complete=p) for d, p, e in (was, now))
+    assert (_found(prior, current, "MANIP_PROGRESS_ROLLED_BACK") is not None) is told
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "told"),
+    [
+        ((10, 90.0), (10, 10.0), True),
+        ((10, 50.0), (10, 48.0), True),  # two points
+        ((10, 50.0), (10, 49.0), False),  # one point is rounding
+        ((10, 100.0), (10, 0.0), True),
+        ((10, 50.0), (6, 40.0), True),  # 5 days performed, then 2.4
+        ((80, 94.0), (81, 93.0), False),  # a new estimate: 75.2 days performed, then 75.3
+        ((10, 50.0), (20, 25.0), False),  # twice the work, the same five days done
+        ((10, 50.0), (10, 49.5), False),  # rounding
+        ((10, 10.0), (10, 90.0), False),
+    ],
+)
+def test_performed_work_that_shrinks_is_told_and_a_new_estimate_is_not(
+    was: tuple[int, float], now: tuple[int, float], told: bool
+) -> None:
+    (d0, p0), (d1, p1) = was, now
+    finding = _found(
+        _one(d0, percent_complete=p0), _one(d1, percent_complete=p1), "MANIP_PROGRESS_ROLLED_BACK"
+    )
+    assert (finding is not None) is told
+    if finding is not None:
+        assert finding.severity is Severity.HIGH
+        assert f"was {p0:g}% → now {p1:g}%" in finding.detail
+
+
+@pytest.mark.parametrize(
+    ("was", "now", "says"),
+    [
+        # the same 1,440 minutes, two working days less
+        ((3, False), (1, True), "was 3 wd → now 1 elapsed day (2 wd removed"),
+        ((5, True), (3, True), "was 5 elapsed days → now 3 elapsed days (2 elapsed days removed"),
+        ((10, False), (5, False), "was 10 wd → now 5 wd (5 wd removed"),
+        ((5, True), (5, False), None),  # a third of the minutes, the same five days
+        ((1, True), (3, False), None),  # longer
+        ((3, True), (5, True), None),
+    ],
+)
+def test_a_shorter_duration_is_told_on_either_clock(
+    was: tuple[int, bool], now: tuple[int, bool], says: str | None
+) -> None:
+    finding = _found(
+        _one(was[0], elapsed=was[1]), _one(now[0], elapsed=now[1]), "MANIP_SHORTENED_DURATION"
+    )
+    assert (finding.detail if finding else None) is None if says is None else says in str(finding)
 
 
 # ── ADR-0592 (S7): the calendar finding measures working time, not settings ───────────────

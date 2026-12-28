@@ -19,6 +19,8 @@ from schedule_forensics.model.task import Task
 #: The task fields the diff tracks (attribute name → human label for display/citations).
 _TRACKED_FIELDS: tuple[tuple[str, str], ...] = (
     ("duration_minutes", "Duration"),
+    # 3 working days and 1 elapsed day are the same 1,440 minutes (ADR-0593)
+    ("duration_is_elapsed", "Duration Is Elapsed"),
     ("remaining_duration_minutes", "Remaining Duration"),
     ("baseline_duration_minutes", "Baseline Duration"),
     ("baseline_start", "Baseline Start"),
@@ -30,6 +32,7 @@ _TRACKED_FIELDS: tuple[tuple[str, str], ...] = (
     ("percent_complete", "% Complete"),
     ("constraint_type", "Constraint Type"),
     ("constraint_date", "Constraint Date"),
+    ("deadline", "Deadline"),
     # cost / work / resource changes (operator 2026-07-09, ADR-0176) — the Fuse Forensic
     # Analysis change sheets track these; leaf-level sets verified UID-exact vs Fuse on the
     # Hard_File_updated series (summaries are rollups and are already excluded here)
