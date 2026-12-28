@@ -690,6 +690,9 @@ and re-runs CPM. A <b class=fail>positive</b> value is the working-day slip the 
                 else ""
             )
             reverted = ", ".join(str(r.uid) for r in cf.reverted[:12])
+            # "exactly those changes" has two limits, and the reader is told where they bite (ADR-0586)
+            notes = [f"UID {r.uid}: {r.note}" for r in cf.reverted if r.note]
+            noted = f"<p class=muted>{_e('; '.join(notes))}.</p>" if notes else ""
             tgt = ""
             if cf.target_uid is not None and cf.target_counterfactual_finish:
                 td = cf.target_delta_days
@@ -721,7 +724,7 @@ and re-runs CPM. A <b class=fail>positive</b> value is the working-day slip the 
 <p>Activities left the critical/driving path after their own duration / logic / constraints
 changed (UIDs {_e(reverted)}). Reverting exactly those changes and re-running CPM: the project
 finish{finish_who} would have been <b>{_e(cf.counterfactual_finish)}</b> instead of the reported
-<b>{_e(cf.actual_finish)}</b>{delta_txt}.</p>{tgt}</div>"""
+<b>{_e(cf.actual_finish)}</b>{delta_txt}.</p>{noted}{tgt}</div>"""
         empty = (
             ""
             if rows

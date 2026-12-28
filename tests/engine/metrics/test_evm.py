@@ -21,6 +21,7 @@ from schedule_forensics.engine.metrics import (
     compute_baseline_compliance,
     compute_evm_indices,
 )
+from schedule_forensics.engine.metrics.evm import compute_schedule_variance
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.resource import Resource
 from schedule_forensics.model.schedule import Schedule
@@ -323,6 +324,74 @@ def test_spi_t_behind_schedule_and_na() -> None:
     assert e2["spi_t"].status is CheckStatus.NOT_APPLICABLE
 
 
+def _due_and_extras(done: int, extras: int, *, extras_baselined: bool = False) -> Schedule:
+    """Four activities due on successive Fridays, ``done`` of them finished, and ``extras`` finished
+    activities; the data date is the fourth Friday."""
+    fridays = [dt.datetime(2025, 1, day, 17, 0) for day in (10, 17, 24, 31)]
+    finished: dict[str, object] = {"percent_complete": 100.0, "actual_finish": fridays[0]}
+    due = [
+        Task(
+            unique_id=i,
+            name=f"due {i}",
+            duration_minutes=DAY,
+            baseline_finish=friday,
+            **(finished if i < done else {}),
+        )
+        for i, friday in enumerate(fridays)
+    ]
+    more = [
+        Task(
+            unique_id=10 + i,
+            name=f"extra {i}",
+            duration_minutes=DAY,
+            baseline_finish=fridays[0] if extras_baselined else None,
+            **finished,
+        )
+        for i in range(extras)
+    ]
+    return _sched([*due, *more], status_date=fridays[-1])
+
+
+def test_finished_work_that_was_never_baselined_does_not_raise_spi_t() -> None:
+    """ADR-0588 (stress item S3): one of four due activities done is 0.25 whatever else was
+    finished outside the baseline. Three such extras used to turn it into 1.00 PASS."""
+    alone = compute_evm_indices(_due_and_extras(1, 0))["spi_t"]
+    assert (alone.value, alone.status) == (0.25, CheckStatus.FAIL)
+    padded = compute_evm_indices(_due_and_extras(1, 3))["spi_t"]
+    assert (padded.value, padded.status) == (0.25, CheckStatus.FAIL)
+    assert (padded.count, padded.population) == (1, 4)
+    # everything that shares the function reads the same: SVt, and the earned-schedule forecast
+    variance = compute_schedule_variance(_due_and_extras(1, 3), _due_and_extras(1, 3).tasks)
+    assert (variance.es_days, variance.at_days, variance.svt_days) == (5.0, 20.0, -15.0)
+
+
+def test_the_curve_begins_at_the_project_start_and_so_does_what_it_earns() -> None:
+    """Finished work whose baseline lies before the project start has no place on the curve and
+    earns none. A start milestone baselined at the very start has one."""
+    base = _due_and_extras(1, 1)
+
+    def moved(baseline: dt.datetime) -> Schedule:
+        extra = base.tasks[-1].model_copy(update={"baseline_finish": baseline})
+        return base.model_copy(update={"tasks": (*base.tasks[:-1], extra)})
+
+    before, at_start = moved(dt.datetime(2024, 12, 20, 17, 0)), moved(base.project_start)
+    early = compute_evm_indices(before)["spi_t"]
+    assert (early.value, early.count, early.population) == (0.25, 1, 4)
+    opening = compute_evm_indices(at_start)["spi_t"]
+    assert (opening.value, opening.count, opening.population) == (0.25, 2, 5)
+
+
+def test_spi_t_still_passes_on_baselined_work_and_is_undefined_without_any() -> None:
+    done = compute_evm_indices(_due_and_extras(4, 3))["spi_t"]
+    assert (done.value, done.status) == (1.0, CheckStatus.PASS)
+    # the same three extras, baselined: planned work that was done does earn its place
+    planned = compute_evm_indices(_due_and_extras(1, 3, extras_baselined=True))["spi_t"]
+    assert (planned.count, planned.population) == (4, 7)
+    # nothing on the curve is finished, so nothing is earned: no figure, not a borrowed one
+    none_due = compute_evm_indices(_due_and_extras(0, 3))["spi_t"]
+    assert none_due.status is CheckStatus.NOT_APPLICABLE
+
+
 def test_spi_t_all_planned_complete_caps_at_last_finish() -> None:
     # every baselined activity is complete -> earned schedule caps at the last planned finish
     status = dt.datetime(2025, 3, 1, 17, 0)
@@ -417,6 +486,83 @@ def test_tcpi_passes_low_and_fails_high_as_its_published_definition_states() -> 
     )["tcpi"]
     assert comfortable.value == 0.25
     assert comfortable.status is CheckStatus.PASS
+
+
+@pytest.mark.parametrize(
+    ("percent", "actual", "value", "status"),
+    [
+        (50.0, 40.0, 0.83, CheckStatus.PASS),  # 50 to do, 60 left to spend
+        (50.0, 60.0, 1.25, CheckStatus.FAIL),  # 50 to do, 40 left
+        (50.0, 100.01, -5000.0, CheckStatus.FAIL),  # a cent over the budget
+        (50.0, 150.0, -1.0, CheckStatus.FAIL),  # 50 to do, 50 already overspent
+        (100.0, 150.0, 0.0, CheckStatus.FAIL),  # finished, over budget
+        (100.0, 90.0, 0.0, CheckStatus.PASS),  # finished, under budget
+        (99.9, 200.0, 0.0, CheckStatus.FAIL),  # next to nothing left to do: 0.0, not "-0.0"
+        (50.0, 99.99, 5000.0, CheckStatus.FAIL),  # a cent left: tight, not overspent
+        (
+            50.0,
+            100.0,
+            0.0,
+            CheckStatus.NOT_APPLICABLE,
+        ),  # the budget to the cent: nothing to divide by
+    ],
+)
+def test_tcpi_never_passes_once_the_budget_is_overspent(
+    percent: float, actual: float, value: float, status: CheckStatus
+) -> None:
+    """ADR-0587 (stress item S2). Past the budget the divisor BAC - ACWP is negative and so is the
+    index, and "<= 1.0" is true of every negative number: a job 50 over a budget of 100 with half
+    its work to do read TCPI -1.0 PASS. The figure is the library's and stays; the verdict fails."""
+    job = Task(
+        unique_id=1,
+        name="job",
+        duration_minutes=DAY,
+        percent_complete=percent,
+        budgeted_cost=100.0,
+        actual_cost=actual,
+    )
+    tcpi = compute_evm_indices(_sched([job]))["tcpi"]
+    assert (tcpi.value, tcpi.status) == (value, status)
+    assert not str(tcpi.value).startswith("-0")
+
+
+@pytest.mark.parametrize(
+    ("actual", "status"),
+    [
+        (100.0033, CheckStatus.NOT_APPLICABLE),  # a third of a cent: rounding of a rate
+        (99.9967, CheckStatus.NOT_APPLICABLE),
+        (100.01, CheckStatus.FAIL),
+        (99.99, CheckStatus.FAIL),  # a cent for half of the work
+    ],
+)
+def test_tcpi_counts_money_in_cents(actual: float, status: CheckStatus) -> None:
+    """20 minutes at 100 an hour are priced at 33.3333 against a budget of 33.33: on budget, and it
+    read "already more than the whole budget"."""
+    job = Task(
+        unique_id=1,
+        name="job",
+        duration_minutes=DAY,
+        percent_complete=50.0,
+        budgeted_cost=100.0,
+        actual_cost=actual,
+    )
+    assert compute_evm_indices(_sched([job]))["tcpi"].status is status
+
+
+def test_tcpi_reads_a_budget_spent_in_decimals_as_spent_not_as_overspent() -> None:
+    """0.1 + 0.2 is a hair above 0.3 in binary; the job is on its budget, not over it."""
+    jobs = [
+        Task(
+            unique_id=uid,
+            name=f"T{uid}",
+            duration_minutes=DAY,
+            percent_complete=50.0,
+            budgeted_cost=budget,
+            actual_cost=actual,
+        )
+        for uid, budget, actual in ((1, 0.3, 0.1), (2, 0.0, 0.2))
+    ]
+    assert compute_evm_indices(_sched(jobs))["tcpi"].status is CheckStatus.NOT_APPLICABLE
 
 
 def test_spi_and_cpi_keep_the_higher_is_better_direction() -> None:
