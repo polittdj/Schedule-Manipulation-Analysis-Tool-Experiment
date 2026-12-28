@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from lodestar.png_pixels import Png
 from schedule_forensics import desktop_icon as di
 
 
@@ -134,25 +135,11 @@ def test_review_the_frames_are_sized_by_their_own_header_not_the_directory() -> 
         di.icns_bytes(bytes(ico))
 
 
-# ── Marco's own icon: the committed file IS the render, and the render is Marco's HEAD ────────
+# ── Marco's own icon: the committed file is robot B's HEAD (its drawing: the browser module) ────
 
 
 def _committed_lodestar_ico() -> bytes:
     return files("schedule_forensics.web").joinpath("static", "lodestar.ico").read_bytes()
-
-
-def test_the_committed_lodestar_icon_is_the_fresh_render() -> None:
-    """The pin ADR-0541 §6 and the module's docstring promise (it was not written until the
-    compass, LODESTAR 2.5): ``web/static/lodestar.ico`` — LODESTAR's favicon and the archive's
-    member — holds, frame by frame, exactly the pixels :func:`lodestar_rgba` draws now. The
-    deflate stream is not compared (zlib builds differ); the pixels are. A redraw that is not
-    regenerated into the committed file fails here by its pixels; the message names the frame."""
-    frames = di.ico_frames(_committed_lodestar_ico())
-    assert sorted(frames, reverse=True) == list(di.LODESTAR_SIZES)
-    for size, png in frames.items():
-        w, h, pixels = di.png_pixels(png)
-        assert (w, h) == (size, size)
-        assert pixels == di.lodestar_rgba(size), f"the committed {size}-pixel frame is stale"
 
 
 def _old_star_rgba(size: int) -> bytes:
@@ -199,88 +186,85 @@ def _old_star_rgba(size: int) -> bytes:
     return bytes(out)
 
 
-def _head_misses(rgba: bytes, size: int) -> list[str]:
-    """What MARCO'S HEAD shows, read from the pixels alone (no geometry of the module's): two
-    bright EYES side by side with dark GLASS between them, a tan CAP above them and the pale
-    SHELL below. Colours by channel ranges, not by the module's constants."""
+def _png(rgba: bytes, size: int) -> bytes:
+    """``rgba`` as a PNG (each row filter 0), so that the witness reads both pictures alike."""
 
-    def px(x: int, y: int) -> tuple[int, ...]:
-        i = (y * size + x) * 4
-        return tuple(rgba[i : i + 4])
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        )
+
+    rows = b"".join(b"\x00" + rgba[y * size * 4 : (y + 1) * size * 4] for y in range(size))
+    head = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", head)
+        + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
+
+
+def _head_misses(png: bytes) -> list[str]:
+    """What MARCO'S HEAD shows, read from the pixels alone (nothing of the drawing's): two bright
+    EYES side by side with dark GLASS between them, a tan CAP above them, the pale SHELL beside
+    them, and an ORANGE square behind him. Colours by channel ranges, not by the drawing's own."""
+    img = Png(png)
+    size = img.width
+
+    def row(y: int) -> list[tuple[int, ...]]:
+        return [img.getpixel((x, y)) for x in range(size)]
 
     def cyan(p: tuple[int, ...]) -> bool:
-        return p[3] == 255 and p[0] < 160 and p[1] > 180 and p[2] > 190
+        return p[0] < 170 and p[1] > 180 and p[2] > 190
 
     def dark(p: tuple[int, ...]) -> bool:
-        return p[3] == 255 and max(p[:3]) < 110
+        return max(p) < 110
 
     def tan(p: tuple[int, ...]) -> bool:
-        return p[3] == 255 and p[0] > 180 and 130 < p[1] < 190 and p[2] < 140
+        return p[0] > 150 and p[0] - p[2] > 60 and 90 < p[1] < 185 and p[2] < 150
 
     def pale(p: tuple[int, ...]) -> bool:
-        return p[3] == 255 and min(p[:3]) > 175
+        return min(p) > 175
+
+    def orange(p: tuple[int, ...]) -> bool:
+        return p[0] > 225 and 140 < p[1] < 225 and p[2] < 140
 
     for y in range(size):  # a row through both eyes: bright, dark, bright
-        row = "".join(
-            "e" if cyan(px(x, y)) else "d" if dark(px(x, y)) else "." for x in range(size)
-        )
-        runs = "".join(c for i, c in enumerate(row) if i == 0 or row[i - 1] != c)
+        kinds = "".join("e" if cyan(p) else "d" if dark(p) else "." for p in row(y))
+        runs = "".join(c for i, c in enumerate(kinds) if i == 0 or kinds[i - 1] != c)
         if "ede" in runs.replace(".", ""):
             break
     else:
         return ["no two eyes on dark glass"]
     misses = []
-    if not any(tan(px(x, up)) for up in range(y) for x in range(size)):
+    if sum(tan(p) for up in range(y) for p in row(up)) < size * size / 50:
         misses.append("no cap above the eyes")
-    if not any(pale(px(x, low)) for low in range(y + 1, size) for x in range(size)):
-        misses.append("no pale shell below the eyes")
+    if not any(pale(p) for near in range(y, size) for p in row(near)):
+        misses.append("no pale shell round the glass")
+    if sum(orange(p) for every in range(size) for p in row(every)) < size * size / 10:
+        misses.append("no orange square behind him")
     return misses
 
 
-@pytest.mark.parametrize("size", di.LODESTAR_SIZES)
+@pytest.mark.parametrize("size", (256, 128, 64, 32, 16))
 def test_the_icon_is_marcos_head_and_not_the_old_star(size: int) -> None:
-    """The operator's ask (2026-12-21 and 28): the program is Marco and wears the robot. At every
-    frame size, 16 pixels too, the picture shows two eyes on dark glass, a cap and a pale shell —
-    and the SAME checks fail on LODESTAR 2.4's star (frozen above), so this witness is shown, every
-    run, to refuse another picture. (Until ADR-0597 this test held the compass of 2026-12-17.)"""
-    star = _old_star_rgba(size)
-    assert _head_misses(star, size) == ["no two eyes on dark glass"]
-    assert _head_misses(di.lodestar_rgba(size), size) == []
+    """The operator's asks (2026-12-21 and 28): the program is Marco and wears robot B. At every
+    size of the shipped file, 16 pixels too, the picture shows two eyes on dark glass, a cap, a pale
+    shell and the orange square — and the SAME checks fail on LODESTAR 2.4's star (frozen above), so
+    this witness is shown, every run, to refuse another picture. (Until ADR-0597 this test held the
+    compass of 2026-12-17.)"""
+    assert _head_misses(_png(_old_star_rgba(size), size)) == ["no two eyes on dark glass"]
+    assert _head_misses(di.ico_frames(_committed_lodestar_ico())[size]) == []
 
 
-def test_the_icons_colours_are_the_pages_own() -> None:
-    """One robot: each colour of the drawn icon is the ``--marco-*`` token of the same name."""
-    css = (
-        files("schedule_forensics.web").joinpath("static", "lodestar_tokens.css").read_text("utf-8")
-    )
-    pairs = {
-        "cobalt": di.MARCO_GROUND,
-        "ink": di.MARCO_INK,
-        "shell": di.MARCO_SHELL,
-        "shade": di.MARCO_SHADE,
-        "visor": di.MARCO_VISOR,
-        "eye": di.MARCO_EYE,
-        "tan": di.MARCO_TAN,
-        "blue": di.MARCO_BLUE,
-        "red": di.MARCO_RED,
-        "steel": di.MARCO_STEEL,
-    }
-    for name, rgb in pairs.items():
-        assert f"--marco-{name}: #{bytes(rgb).hex().upper()};" in css, name
-
-
-def test_the_shortcuts_icon_is_copied_not_drawn(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The first run writes the shortcut BEFORE it opens the browser, and drawing takes seconds:
-    the three forms come from the committed file, with the drawing never called."""
-
-    def drawn(*_a: object) -> bytes:
-        raise AssertionError("the icon was drawn again")
-
-    monkeypatch.setattr(di, "lodestar_rgba", drawn)
+def test_the_shortcuts_icon_is_the_shipped_one_and_nothing_draws(tmp_path: Path) -> None:
+    """The first run writes the shortcut BEFORE it opens the browser, and drawing takes seconds: the
+    three forms are the shipped file's own bytes, and the program has no way to draw it anew."""
+    frames = di.ico_frames(_committed_lodestar_ico())
     for kind in ("lodestar-ico", "lodestar-png", "lodestar-icns"):
-        assert di.write(kind, tmp_path / kind).stat().st_size > 0
+        di.write(kind, tmp_path / kind)
     assert (tmp_path / "lodestar-ico").read_bytes() == _committed_lodestar_ico()
-    with pytest.raises(AssertionError, match="drawn again"):  # the seam is the one that draws
+    assert (tmp_path / "lodestar-png").read_bytes() == frames[256]
+    assert frames[128] in (tmp_path / "lodestar-icns").read_bytes()
+    with pytest.raises(ValueError, match="unknown icon kind"):
         di.write("lodestar-drawn", tmp_path / "again.ico")

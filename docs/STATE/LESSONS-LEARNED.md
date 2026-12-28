@@ -440,6 +440,9 @@ those fixed defects in earlier "closed" fixes:
 * Renaming a program looked like one search and replace. It was three questions with three answers: change what a person reads, keep what a restore looks for, leave what only the code says. **Lesson:** before a rename, list who READS each use of the name (a person, a file on someone's disk, a compiler), and prove the middle group with the old released program, not with your own reader.
 * "Points at the clipboard" was true in the plan and false on the page: the arm was too short. **Lesson:** measure the thing the sentence says (the finger's tip against the board's edge), not the class that is meant to do it.
 * The new icon was drawn 2.3 times slower than the old one, in the first seconds a new user sees. **Lesson:** time what runs before the first window opens, and copy what was already made.
+* Two sessions drew the same robot at the same time, and one drawing was thrown away. **Lesson:** a picture is the operator's to choose: show two sketches before either is built in.
+* "Does the new version change anything?" was answered by running the OLD programs, read out of git, on the real decks, and comparing part by part. It took twenty minutes and settles more than any test of our own reader. **Lesson:** keep every released archive reachable, and let it testify.
+* A test that asked for equal bytes of two pictures went red for half a pixel of smoothing. **Lesson:** compare pictures with a ruler whose reach is shown on a picture that is wrong, not with `==`.
 
 ### 2026-12-28 (#748) — A file that opens is not yet a file that was read right
 

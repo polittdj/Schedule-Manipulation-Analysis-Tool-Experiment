@@ -30,7 +30,7 @@ Marco itself needs no internet, no administrator rights and no installer. On a c
 
 ### Start it
 
-7. Open the folder and double-click `Marco.bat`. **You see** a small text window that says *Marco 3.0.0*, and then your browser with the page *One list. One slide. One guide to follow.* and Marco, the robot, who points at his clipboard and then at you. **Leave the small window open while you work.**
+7. Open the folder and double-click `Marco.bat`. **You see** a small text window that says *Marco 3.0.0*, and then your browser with the page *One list. One slide. One guide to lead the way.* and Marco, the robot, who taps his clipboard and then points at you. **Leave the small window open while you work.**
 8. Look at your Desktop. **You see** a new shortcut named **Marco**. From now on, start Marco with it. (If it is missing, see the table at the end.)
 
 ### Test it

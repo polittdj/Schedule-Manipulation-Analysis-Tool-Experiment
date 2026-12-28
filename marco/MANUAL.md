@@ -16,7 +16,7 @@ The pictures show the shipped example list and a made-up project, the *Riverside
 ## 2. A five-minute start
 
 1. Start Marco with its Desktop shortcut. Leave the small text window open while you work.
-2. The first page opens, and Marco, the robot, points at his clipboard and then at you. (Press him to see it again.) Press **Skip to the studio**. Tick **Go straight to the studio next time** if you want to pass that page by.
+2. The first page opens, and Marco, the robot, taps his clipboard and then points at you. (Click him to see it again. The small **Pause** button under him stops all of his movement.) Press **Skip to the studio**. Tick **Go straight to the studio next time** if you want to pass that page by.
 3. Press **Load the example list**. The slide is drawn. A short tour starts; press Esc to close it. It is always there under **Help ▸ Tour**.
 4. Drag the round handle of the **DATA DATE** slider. The red line walks across the slide.
 5. Choose **Format ▸ Title…**. Press Ctrl+A to select the old title, type yours and press Enter.
@@ -378,6 +378,8 @@ Questions or issues: David Politte, [david.j.politte@nasa.gov](mailto:david.j.po
 ## 25. What is new in 3.0
 
 The program is called **Marco**. It was LODESTAR. The slides, the menus and your exports are the same, and everything LODESTAR 2.1 or later exported can be restored. An Excel export still has a sheet named **LODESTAR**: a restore looks for it, so do not rename it.
+
+The first page has the robot on it, the button **Show me the way** (it was *Take a star fix*), and no longer the small animation of a list that becomes a slide.
 
 What was new in 2.10:
 

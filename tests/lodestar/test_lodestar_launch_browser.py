@@ -1,7 +1,7 @@
 """LODESTAR's launch page in a real browser (ADR-0541; rebuilt to the "Console" design handoff by
 ADR-0543): it paints without an error, the copy is LODESTAR's, the marking bars and the credit
 stay on the page at a laptop and a phone width in all four views, the hero cycles (and holds
-still under reduced motion), the star fix ends on the welcome panel that opens the studio, and
+still under reduced motion), Show me the way ends on the welcome panel that opens the studio, and
 the skip, Escape and the opt-out land on the Timeline — with ``?replay=1`` the way back in.
 
 Re-aimed by ADR-0543 from v1's Polaris² boot screen (``#sfBoot*``, ``window.SFBoot``, the
@@ -64,7 +64,7 @@ _STATE = """() => {
       && el.getClientRects().length > 0; };
   const bars = [...document.querySelectorAll('.cui-banner')];
   const credits = [...document.querySelectorAll('a[href^="mailto:"]')];
-  const mark = document.querySelector('.ls-launch-brand .mk-word-ink');
+  const mark = document.querySelector('.ls-launch-brand .marco-word path');
   const probe = document.createElement('span');
   probe.style.color = 'var(--marco-word)';
   document.body.appendChild(probe);
@@ -84,7 +84,9 @@ _STATE = """() => {
     star: shown(document.getElementById('lsStarFix')),
     skip: shown(document.getElementById('lsSkip')),
     mark: getComputedStyle(mark).stroke, word: word,
-    hscroll: document.documentElement.scrollWidth > vw + 1,
+    // the page itself scrolls in its own box: ask both
+    hscroll: document.documentElement.scrollWidth > vw + 1
+      || document.querySelector('.ls-launch-main').scrollWidth > vw,
   };
 }"""
 
@@ -118,9 +120,10 @@ def test_the_page_paints_as_lodestar_with_its_chrome_on_screen(
     assert got["credits"] == 2 and got["creditsShown"], got  # the credit top and bottom (§7c)
     assert got["noisy"] == 0, got  # no canvas, no sound (ADR-0543 retired v1's)
     assert got["brandInside"] and got["brand"] == "One-Pager Studio", got
-    assert got["kicker"].startswith(KICKERS[0]) and "guide to follow" in got["h1"]
+    assert got["kicker"].startswith(KICKERS[0])
+    assert got["h1"].replace("\u00a0", " ") == "One list. One slide. One guide to lead the way."
     assert got["stages"] == 6 and got["seq"] == "PRE-FLIGHT"
-    assert got["star"] and got["skip"], got  # scripting on: the star fix shows beside the skip
+    assert got["star"] and got["skip"], got  # scripting on: Show me the way is beside the skip
     assert not got["hscroll"], f"{view}@{width}: the page scrolls sideways"
     # the name wears this view's own ink (a logotype: WCAG 1.4.3 sets it no contrast minimum)
     assert got["mark"] == got["word"], (view, got["mark"], got["word"])
@@ -132,7 +135,7 @@ def test_mutation_a_name_off_its_ink_is_named(browser: Any, base: str) -> None:
     ctx = _context(browser, "dark", 1440)
     page = ctx.new_page()
     page.goto(base + "/launch")
-    page.add_style_tag(content=".mk-word-ink{stroke:var(--text-faint)!important}")
+    page.add_style_tag(content=".marco-word{color:var(--text-faint)!important}")
     got = page.evaluate(_STATE)
     ctx.close()
     assert got["mark"] != got["word"]

@@ -207,6 +207,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 # ADR-0597: Marco the robot is path data, line after line of it.
 "src/schedule_forensics/web/lodestar_marco.py" = ["E501"]
 "tests/lodestar/test_lodestar_marco_browser.py" = ["E501"]
+"tests/desktop/test_marco_icon_browser.py" = ["E501"]
 "src/schedule_forensics/web/htmlkit.py" = ["E501"]
 # `components.py` is the shared presentation kernel, extracted verbatim from app.py (ADR-0350).
 # At extraction ONE line needed the exemption — a `_metric_help_cell` docstring line already

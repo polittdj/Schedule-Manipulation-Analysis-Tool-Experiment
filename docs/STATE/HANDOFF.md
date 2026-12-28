@@ -1,4 +1,4 @@
-# Handoff — 2026-12-28 (Marco) (LODESTAR is Marco 3.0.0: the new name, the robot who points at his clipboard and then at you, the new file names · ADR-0597 · v1.0.344)
+# Handoff — 2026-12-28 (Marco) (LODESTAR is Marco 3.0.0: the new name, the robot who taps his clipboard and then points at you, the new file names · ADR-0597 · v1.0.344)
 
 > **Next-session card:** when this is merged, the rest of the pull requests of 2026-12-04 (#751, #753), in that order, then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
 > **START IN PLAN MODE** for the modules and the swap. Moving tasks by hand stays queued, as **Marco 3.1.0** (the kickoff that calls it LODESTAR 2.11.0: `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change Marco.
@@ -12,13 +12,14 @@ STATUS (current) — Highest ADR on disk **ADR-0597**. Version **1.0.344** (1.0.
 
 - **The name:** a person reads Marco everywhere: pages, messages, console, guides, exports, `Marco.pyz` / `Marco.bat` / `Marco.command` / `marco.sh`, the shortcut, the data folder. The kit's folder `lodestar/` is `marco/`. The code keeps `lodestar` in its modules, tests and tools, on purpose.
 - **What stays LODESTAR inside an export, on purpose:** the marks a restore looks for (the sheet "LODESTAR", the alt text, the record's key). **Never rename them:** every exported file would stop opening.
-- **Marco the robot:** redrawn as jointed shapes (`web/lodestar_marco.py`). On the launch page he points at the plan on his clipboard, then at the reader, and winks: 4.8 s, once; a press plays it again; still under reduced motion. His head is the header's mark, the favicon and the Desktop icon.
+- **Marco the robot is "robot B"**, the drawing the operator chose of two (`web/lodestar_marco.py`; hand-over #785, not merged). On the launch page, 495 px wide, he taps the plan on his clipboard, then points at the reader: 9 s, once; then he breathes and blinks. A click plays it again; a small **Pause** stops all of it; still under reduced motion and with scripting off. His head is the header's mark, the favicon and the Desktop icon (`tools/lodestar/build_icon.py` draws it).
+- **The launch page:** "One list. One slide. One guide to lead the way.", the button **Show me the way**, no "How it works" panel; the handling notice's line no longer runs past a narrow window.
 - **An older set-up keeps working:** the `LODESTAR_…` settings are still read, the old shortcut is named and left alone.
 
 ## How it was checked
 
-- The released 2.10.1 archive against the new one, both ways: 6 exports each, restored and exported again, equal in every part but the name.
-- What he points at is measured in a browser (the finger's tip against the clipboard's edge), in `tests/lodestar/test_lodestar_marco_browser.py`; the name in `test_lodestar_name.py`.
+- The released LODESTAR archives, read out of git, against the new one: 39 fresh exports and 117 restored ones equal 2.10.1's in every part but the name; 225 restores of files of 2.1.0 to 2.10.0 give back every task, date and % complete (ADR-0597 §3; the scripts: `docs/STATE/lodestar-2.4-build/wip/notes/session29-marco/proof/`).
+- What he points at, that Pause stops every part, and that he covers neither the marking bars nor the opened notice (photographs with and without him, four views, three windows) are in `tests/lodestar/test_lodestar_marco_browser.py`; the icon in `tests/desktop/test_marco_icon_browser.py`; the name in `test_lodestar_name.py`.
 
 ## NOT done — and where each is recorded
 

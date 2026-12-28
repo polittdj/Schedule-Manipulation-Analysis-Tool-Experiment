@@ -117,7 +117,7 @@ def test_ensure_writes_once_and_honours_a_deleted_shortcut(
     assert first.made and first.path == entry and "double-click it" in first.note
     assert (data / "shortcut-made.txt").read_text(encoding="utf-8") == str(archive)
     png = data / "Marco.png"
-    assert png.read_bytes() == desktop_icon.png_bytes(desktop_icon.lodestar_ico_bytes())
+    assert png.read_bytes() == desktop_icon.png_bytes(desktop_icon.lodestar_icon_bytes())
     text = entry.read_text(encoding="utf-8")
     assert f'Exec="{sys.executable}" "{archive}"' in text and f"Icon={png}" in text
     assert entry.stat().st_mode & stat.S_IXUSR
@@ -293,8 +293,8 @@ def test_the_archives_first_run_puts_the_shortcut_on_the_desktop_and_the_second_
     assert f'Exec="{sys.executable}" "{PYZ}"' in text and "Terminal=true" in text
     png = home / ".local" / "share" / "marco" / "Marco.png"
     assert f"Icon={png}" in text and png.is_file()
-    w, h, pixels = desktop_icon.png_pixels(png.read_bytes())
-    assert (w, h) == (256, 256) and pixels == desktop_icon.lodestar_rgba(256)
+    # the picture the archive carries, at its largest
+    assert png.read_bytes() == desktop_icon.png_bytes(desktop_icon.lodestar_icon_bytes())
     stamp = entry.stat().st_mtime_ns
     out2, err2 = _run_pyz(tmp_path / "work2", home)
     assert err2 == "" and "Desktop shortcut" not in out2 and entry.stat().st_mtime_ns == stamp

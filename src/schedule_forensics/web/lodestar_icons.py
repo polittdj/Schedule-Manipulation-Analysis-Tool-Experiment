@@ -1,4 +1,4 @@
-"""LODESTAR's icons — 33 Lucide glyphs as ONE inline SVG sprite (ADR-0543).
+"""LODESTAR's icons — 34 Lucide glyphs as ONE inline SVG sprite (ADR-0543).
 
 The studio's buttons name their icon (``icon("undo-2")``) and the page carries the sprite once, at
 the top of ``<body>``: a hidden ``<svg>`` of ``<symbol>`` elements each ``<use href="#i-…">``
@@ -85,6 +85,10 @@ GLYPHS: dict[str, str] = {
     ),
     "maximize-2": (
         '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>'
+    ),
+    "pause": (
+        '<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" '
+        'height="18" rx="1"/>'
     ),
     "play": (
         '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 '

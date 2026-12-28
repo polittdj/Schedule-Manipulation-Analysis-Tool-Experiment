@@ -443,25 +443,29 @@ Polaris²'s `panelkit.js` is not loaded there. Motion follows the handoff (120/2
 list→slide animation, the slide's reveal) and **`prefers-reduced-motion` stills every one of
 them** — the hero holds, the transit steps without pauses, the reveal and the pulses are off.
 
-**Marco's launch page (ADR-0541, rebuilt by ADR-0543)** is its own page now, not Polaris²'s
-boot screen: two columns on the graticule — the name, Marco himself (below), a hero that cycles Marco's three
-stories (6.5 s; still under reduced motion), **Take a star fix** (six stages, 650 ms apart, ending
+**Marco's launch page (ADR-0541, rebuilt by ADR-0543 and ADR-0597)** is its own page now, not Polaris²'s
+boot screen: two columns on the graticule. On the left the name, a hero that cycles Marco's three
+stories (6.5 s; still under reduced motion), **Show me the way** (six stages, 650 ms apart, ending
 on a welcome panel that opens either page), **Skip to the studio**, the "go straight to the studio
-next time" opt-out (`marco-launch-skip`, read before paint), three real tiles (lists aboard,
-the data date, the stage; an em dash when empty) — and, on the right, the list→slide animation that
-shows what the program does. It has **no sound and no canvas** (§8 binds Polaris²'s hum; Marco
+next time" opt-out (`marco-launch-skip`, read before paint) and three real tiles (lists aboard,
+the data date, the stage; an em dash when empty). On the right Marco himself (below), alone; under both the six
+stages. The list→slide animation left this page on the operator's word (2026-12-28) and teaches on the studio's empty page
+only. It has **no sound and no canvas** (§8 binds Polaris²'s hum; Marco
 plays none). §7a's four rules hold: both marking bars and the drawer from the same functions, real
 facts or `—`, theme-following (the A1 views), reduced motion STILL not blank. Marco's favicon and
-its Desktop shortcut carry the same picture — his head (`desktop_icon.lodestar_ico_bytes`; a compass, and a ✦, before ADR-0597).
+its Desktop shortcut carry the same picture — his head on an orange square (`tools/lodestar/build_icon.py` draws it from the
+page's own drawing; a compass, and a ✦, before ADR-0597).
 
 **Marco the robot (ADR-0597; the operator's picture, 2026-12-21 and 28)** is an ILLUSTRATION, and the one place where a view does
-not change the colours: his paints are `--marco-*` tokens, one set for all four views (as the marking bars are fixed), but for the
-name's letters and a pale edge that holds his dark outline on a dark ground. No hex stands in the drawing (`web/lodestar_marco.py`): a
-shape names a paint by its class. He stands in three places — whole on the launch page, his head as the mark in the header, his
+not change the colours: his paints are fixed (as the marking bars are) and stand in the drawing (`web/lodestar_marco.py`), most of
+them the stops of gradients that nothing else may read. What the view does change is two tokens round him: the ink of the name's
+letters (`--marco-word`) and the light behind him (`--marco-glow`), which holds his dark outline on a dark ground. He stands in
+three places — whole on the launch page, 495 px wide where the window has room, his head as the mark in the header, his
 head in one colour (the text's own) on the page shown after Quit — and **nowhere else**: never on a slide, an export or a print, never
-over the marking bars or the handling notice, and he never moves on a working page. His motion is CSS alone, plays once in
-under five seconds (WCAG 2.2.2), a press plays it again, and every rule outside the keyframes is the last pose, so reduced motion
-shows him pointing at the reader, still.
+over the marking bars or the handling notice, and he never moves on a working page. His motion is CSS alone: a story of nine
+seconds, once, and then he breathes and blinks. **Motion that goes on has a control (WCAG 2.2.2):** the small Pause under him stops
+every part where it is, and where no script runs, so that it could not work, he stands still. A click plays the story again, and
+every rule outside the motion is the last pose, so reduced motion shows him whole and still.
 
 **A swimlane's background (LODESTAR 2.8.1, ADR-0581)** is its own tint (band 16 %, name block 28 %) or the analyst's choice of
 White or Grey, over the whole swimlane — band, name block, CHANGE SUMMARY box — while its bars, 3-pt edge and legend chip keep its

@@ -228,9 +228,11 @@ slider need scripting.
 
 **The program is called Marco, and it has a face.** It was LODESTAR. No slide, date or number changes.
 
-1. **Marco the robot is on the launch page.** As the page opens he points at the plan on his clipboard, then
-   at you, and winks. It takes under five seconds, once; press him to see it again. If your computer asks
-   for less motion, he stands still. The page shows once more even if you had told LODESTAR to go straight to
+1. **Marco the robot is on the launch page.** As the page opens he taps the plan on his clipboard, then
+   points at you: nine seconds, once. Then he breathes and blinks. Click him to see it again; the small **Pause**
+   button under him stops all of his movement. If your computer asks for less motion, he stands still. He has the
+   place of the small animation of a list that becomes a slide, and the button *Take a star fix* says **Show me the
+   way**. The page shows once more even if you had told LODESTAR to go straight to
    the studio: tick the box again to pass it by. His head is the mark at the top left of every page, the browser tab's
    icon and the Desktop icon. He is on no slide, no export and no print.
 2. **The files have new names:** `Marco.pyz`, `Marco.bat`, `Marco.command` and `marco.sh`, in a zip and a folder
@@ -579,7 +581,7 @@ Keep all the files of this folder together — and the `mpxj` folder with them, 
   under System Settings → Privacy & Security.
 * **Linux** — run `sh marco.sh` (or `python3 Marco.pyz`).
 
-A small window opens and your browser shows Marco's launch page — take a star fix (it ends on
+A small window opens and your browser shows Marco's launch page — press **Show me the way** (it ends on
 a welcome panel that opens either page), or skip straight to the studio (tick *Go straight to the
 studio next time* and it will). **Leave the small
 window open while you work.** To stop, press **Quit** on the page, or close the window.

@@ -382,8 +382,9 @@ on a sheet of its own between its two marking strips in Edge or Chrome, else ONE
 says why — `marco/README.md` has the detail); and four views — Bright (the default since LODESTAR 2.6), Dark,
 High contrast, Console. Its fonts
 and icons are carried inside the archive. With scripting off it still works as plain forms.
-It opens on its own **launch page** — Marco the robot, who points at the plan on his clipboard and then at you
-(once, as the page opens; press him to see it again; still under reduced motion), a three-story hero, **Take a star fix** (six
+It opens on its own **launch page** — Marco the robot, who taps the plan on his clipboard and then points at you
+(once, as the page opens; click him to see it again; a small **Pause** stops all of his movement; still under reduced motion), a
+three-story hero, **Show me the way** (six
 stages ending on a welcome panel that opens either page), **Skip to the studio** and the "go
 straight to the studio next time" opt-out, with the lists aboard and the data date as real facts —
 and on its first run writes a Desktop shortcut with its own icon (once; `--shortcut` again,

@@ -87,9 +87,15 @@ def test_the_launch_page_is_lodestars_own_and_never_polaris(
     page = got.text
     assert "<title>Launch — Marco</title>" in page
     assert "LODESTAR" not in page and "&#10022;" not in page  # the older name and its ✦ (ADR-0597)
-    assert 'aria-label="Marco — One-Pager Studio"' in page and "<svg class=mk-word" in page
-    # Marco himself, once, a picture with words for who cannot see it
-    assert page.count("id=lsMarco") == 1 and "points at the plan on his clipboard" in page
+    assert (
+        'aria-label="Marco — One-Pager Studio"' in page
+        and page.count('<svg class="marco-word"') == 1
+    )
+    # Marco himself, once, a picture with words for who cannot see it, and the button that stops him
+    assert page.count('<svg class="marco"') == 1 and "points at the plan on his clipboard" in page
+    assert page.count("id=lsMarcoPause") == 1 and ">Show me the way</span>" in page
+    # the operator took these off (2026-12-28): the panel beside him, and the older button's words
+    assert "HOW IT WORKS" not in page and "ls-l2s" not in page and "star fix" not in page
     # RE-DERIVED 2026-11-30 (ADR-0545; was 2.1.0): LODESTAR 2.2 — the Unique-ID column, whole
     # swimlane names, both dates on every label, the page kept.
     # RE-DERIVED 2026-12-01 (ADR-0546; was 2.2.0): the archive was re-packed with the LibreOffice
@@ -123,7 +129,9 @@ def test_the_launch_page_is_lodestars_own_and_never_polaris(
     heroes = boot["heroes"]
     assert len(heroes) == 3 and all(set(h) == {"k", "h", "s"} for h in heroes)
     assert heroes[0]["k"].startswith("01 — MARCO")
-    assert heroes[0]["h"] == "One list. One slide. One\u00a0guide to follow."
+    # the operator's words (2026-12-28; no-break spaces keep its halves whole where a line turns)
+    said = heroes[0]["h"].replace("\u00a0", " ")
+    assert said == "One list. One slide. One guide to lead the way."
     assert all("deck" not in h["s"].lower() and "chapter" not in h["s"].lower() for h in heroes)
     # the page paints the first hero itself (no script needed to read it)
     assert f"id=lsHeroK>{heroes[0]['k']}</div>" in page
@@ -249,6 +257,6 @@ def test_the_script_keeps_polaris_defaults_when_a_page_gives_no_tables() -> None
     assert "B.heroes" in own and "B.stages" in own and "marco-launch-skip" in own
     for word in ("DECK ONLINE", "Every schedule, under one light.", "POLARIS", "IGNITION"):
         assert word not in own, word
-    for copy in ('"PRE-FLIGHT"', '"STUDIO OPEN"', "guide to follow", "01 — MARCO"):
+    for copy in ('"PRE-FLIGHT"', '"STUDIO OPEN"', "guide to lead", "Show me the way", "01 — MARCO"):
         assert copy not in own, copy  # the page's copy, never a second one in the script
     assert "AudioContext" not in own and "getContext(" not in own  # no sound, no canvas

@@ -1,0 +1,58 @@
+"""worker.py ARCHIVE make OUT            the archive writes files of its own examples and real decks
+   worker.py ARCHIVE restore IN OUT      the archive opens each file and exports it again"""
+import sys, threading, datetime as dt, json, socketserver
+from pathlib import Path
+arch, mode = sys.argv[1:3]
+R='/home/user/Schedule-Manipulation-Analysis-Tool-Experiment'
+sys.path[:0]=[arch, R+'/tests', R+'/tests/lodestar']
+import schedule_forensics
+assert arch in schedule_forensics.__file__, schedule_forensics.__file__
+# what the archive does not carry (the test kits read Polaris2's own readers) comes from src, LAST
+import zipfile, importlib
+SRC=R+'/src/schedule_forensics'
+for n in ('','.web','.reports','.lodestar'):
+    m=importlib.import_module('schedule_forensics'+n); m.__path__=[*m.__path__, SRC+n.replace('.','/')]
+from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from lodestar.lodestar_probe import request, form, multipart
+TODAY=dt.date(2026,12,26)
+def serve(st):
+    s=LodestarServer(0,st,TODAY); threading.Thread(target=s.serve_forever,kwargs={'poll_interval':.02},daemon=True).start(); return s
+def stop(s): socketserver.BaseServer.shutdown(s); s.server_close()
+KIND=('pptx','pdf','xlsx')
+def export(port,stem,out,tag,log):
+    for k in KIND:
+        g=request(port,'GET',f'/export/{k}/{stem}',timeout=60)
+        if g.status!=200: log[f'{tag}.{k}']=g.status; continue
+        (out/f'{tag}.{k}').write_bytes(g.body)
+log={}
+if mode=='make':
+    out=Path(sys.argv[3]); out.mkdir(parents=True,exist_ok=True)
+    s=serve(LodestarState())
+    for stem in ('onepager','onepager-compare'):
+        g=form(s.server_port,f'/{stem}/example',{'next':'/'+stem}); assert g.status==303,g.status
+        export(s.server_port,stem,out,f'example~{stem}',log)
+    stop(s)
+    try:
+        import percent_kit as pk
+        decks=pk.DECKS
+    except Exception as e: decks={}; log['decks']=f'{type(e).__name__}: {e}'[:120]
+    for i,(name,d) in enumerate(decks.items()):
+        try: st=d.make()
+        except Exception as e: log[name]=f'{type(e).__name__}: {e}'[:120]; continue
+        stem='onepager' if d.page=='timeline' else 'onepager-compare'
+        s=serve(st); export(s.server_port,stem,out,f'{i:02d}-{name.replace(" ","_").replace(",","")}~{stem}',log); stop(s)
+else:
+    src,out=Path(sys.argv[3]),Path(sys.argv[4]); out.mkdir(parents=True,exist_ok=True)
+    for f in sorted(src.iterdir()):
+        stem=f.stem.split('~')[1]
+        s=serve(LodestarState())
+        body,ct=multipart({},f.name,f.read_bytes())
+        g=request(s.server_port,'POST',f'/{stem}/restore/upload',body=body,headers=[('Content-Type',ct)],timeout=60)
+        if g.status!=303: log[f.name]=(g.status,'not restored')
+        else: export(s.server_port,stem,out,f'{f.name.replace(".","_")}~{stem}',log)
+        stop(s)
+(Path(out).parent/f'log-{Path(out).name}.json').write_text(json.dumps(log,indent=1)); print(arch.split('/')[-1],mode,len(list(out.iterdir())),'files',log if len(str(log))<700 else len(log))
+
+names=set(zipfile.ZipFile(arch).namelist())
+wrong=[n for n,m in sys.modules.items() if n.startswith('schedule_forensics') and getattr(m,'__file__',None) and SRC in m.__file__ and n.replace('.','/')+'.py' in names]
+assert not wrong, wrong
