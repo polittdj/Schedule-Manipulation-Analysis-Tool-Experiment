@@ -1,9 +1,9 @@
-# ADR-0561 — Every program the tool's own code runs by name is taken only from a folder named by an ABSOLUTE path: on POSIX a `.`, an empty entry or a relative folder of `PATH` (and, for the spawns that passed a bare name to `subprocess`, `PATH=""` itself) handed `ollama`, `nvidia-smi`, `pkill`, `sysctl`, `vm_stat` and LODESTAR's `gio` a program planted in the working folder, and each was RUN — so was a planted `ollama.exe` under a relative `LOCALAPPDATA`; one helper now finds every one of them, the ADR-0556 way, and what the tool starts inherits a `PATH` of absolute folders only · v1.0.315
+# ADR-0561 — Every program the tool's own code runs by name is taken only from a folder named by an ABSOLUTE path: on POSIX a `.`, an empty entry or a relative folder of `PATH` (and, for the spawns that passed a bare name to `subprocess`, `PATH=""` itself) handed `ollama`, `nvidia-smi`, `pkill`, `sysctl`, `vm_stat` and LODESTAR's `gio` a program planted in the working folder, and each was RUN — so was a planted `ollama.exe` under a relative `LOCALAPPDATA`; one helper now finds every one of them, the ADR-0556 way, and what the tool starts inherits a `PATH` of absolute folders only · v1.0.343
 
 **Status:** Accepted · **Date:** 2026-12-04 · **Extends:** ADR-0556 (pull request #746 — the product's Java lookup; the
 same rule, written once for every other program; its "Deliberately NOT done" named this class) · **Relates:**
 ADR-0315 (the Ollama lifecycle), ADR-0539 / ADR-0548 (LODESTAR's archive and its Python 3.10 promise) · **Ships:**
-v1.0.315, assigned by the merge coordinator, session A172 (v1.0.312 is #746's, v1.0.313 #748's, v1.0.314 #751's;
+v1.0.343 (landed on 2026-12-28, "At the landing"); first v1.0.315, assigned by the merge coordinator, session A172 (v1.0.312 is #746's, v1.0.313 #748's, v1.0.314 #751's;
 ADR-0560 is #752's and ADR-0562 #751's) — after this ADR had been renumbered 0560 → 0561 and its version 1.0.313 →
 1.0.314 as other sessions' numbers appeared mid-session
 
