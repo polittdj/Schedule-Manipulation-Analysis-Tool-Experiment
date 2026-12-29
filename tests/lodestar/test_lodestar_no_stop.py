@@ -148,7 +148,10 @@ def test_a_stored_stop_not_after_its_start_is_said_as_such() -> None:
     """Verify F6: EVM1.mspdi.xml — written by MS Project (SaveVersion 14) — stores UID 17's Stop
     ON its Start (2012-08-14 08:00) at 99 %. Through the real routes the page names the bar, but
     never says the file records no Stop date (it records one): its own sentence and reason. Red
-    on 2c8b219 ("the file records no Stop date for it")."""
+    on 2c8b219 ("the file records no Stop date for it").
+
+    Lead note (2026-12-28, ADR-0598): the list WAS that line alone; the summary over the task, 16,
+    has no finished part for the same reason, and since 3.1.0 is named after it."""
     s = Server.start()
     try:
         s.drop("EVM1.xml", EVM1.read_bytes())
@@ -161,7 +164,9 @@ def test_a_stored_stop_not_after_its_start_is_said_as_such() -> None:
         assert f"1 {STOP_NOT_AFTER_WORDS}" in notice, notice
         items = re.findall(r"<li>(.*?)</li>", notice, re.S)
         assert items == [
-            "Unique ID 17 — Task 1 — in progress, the file's Stop date is not after its Start"
+            "Unique ID 17 — Task 1 — in progress, the file's Stop date is not after its Start",
+            "Unique ID 16 — Phase #1 — summary task in progress, the status date or work left "
+            "undone under it is not after its Start",
         ]
     finally:
         s.close()

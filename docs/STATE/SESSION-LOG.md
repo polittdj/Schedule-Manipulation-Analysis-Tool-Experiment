@@ -21952,3 +21952,9 @@ commit, not a rebase. The resolution:
 - **One blind check on Opus** (Fable is spent until 2026-12-31): GO, with one small graze of his cap, mended, and four tests that could not fail for what they claimed, sharpened until its own changes turned them red.
 - **One red browser test in CI** (a schedule session on Compare, a file this change does not touch): a race of the test's own, reproduced and closed. No person drops a second file 8 ms after the first is read.
 - **Fell in the tests, not in the program:** "the still picture is the same bytes as the last frame" (the browser smooths a layer's edges at another part of a pixel), and "nothing moves right after the press" (the pause takes one frame).
+
+## 2026-12-28 (Marco 3.1.0) — a summary's bar is black up to the status date (ADR-0598) · v1.0.345
+
+- **Asked by the operator** while testing 3.0.0, and right about the rule where the lead was not: the lead offered the bar's percent or the file's Stop; the operator said "up to the status date, unless work under it is left undone in the past", and their own file bears it out.
+- **The rule was measured before it was built.** The first count said that 17 of 162 summaries stop short; 14 of those had their work moved past the status date, which only the Resume field shows. So Resume decides, not Stop.
+- **Built by one agent, checked by another** that wrote its own reader of the XML; a third took the manual's pictures again and rebuilt the made-up library they show, lost since 2.10.0.

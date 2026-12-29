@@ -1024,7 +1024,7 @@ def test_the_ssi_cases_name_every_drawn_summary_the_file_marks() -> None:
     for case in ssi:
         layout, _expect, _case = _schedule(case.ident)
         drawn = {p.uid for p in layout.items} & marked
-        assert drawn == set(case.summaries) and len(drawn) == 20, case.ident
+        assert drawn == {uid for uid, _part in case.summaries} and len(drawn) == 20, case.ident
 
 
 def test_no_schedule_case_carries_an_unselected_value_or_a_left_out_name() -> None:

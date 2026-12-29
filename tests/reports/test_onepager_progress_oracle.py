@@ -229,21 +229,22 @@ def test_progress_field_a_done_part_of_zero_or_past_one_is_named(part: float) ->
     assert _kinds(twin, expect) == {"progress_field"}
 
 
-# ── summary_shaded (A176's L-1) ───────────────────────────────────────────────────────────────
+# ── summary_shaded (ADR-0598) ───────────────────────────────────────────────────────────────
 
 
 def test_summary_shaded_a_shaded_summary_is_named() -> None:
-    """C1's UID 6 ("Activity 6") is a COMPLETE SUMMARY: never shaded (MS Project's Gantt Chart
-    draws no summary progress). Given a done part 1.0, ``progress_x == x1`` and ``progress 100`` —
-    CONSISTENT for ``progress_x`` (a whole bar ends exactly at x1) — only ``summary_shaded`` names
-    it, and only with the expectation that says which items the FILE marks Summary: the layout
-    alone cannot tell."""
+    """C1's UID 6 ("Activity 6") is a COMPLETE SUMMARY: dark whole. Given a done part of a half, or
+    none, with the span and the percent that go with it — CONSISTENT for ``progress_x`` — only
+    ``summary_shaded`` names it, and only with the expectation that says what the FILE gives.
+
+    Lead note (2026-12-28, ADR-0598): WAS "never shaded" (A176's L-1), and the twin a whole bar."""
     lay, expect = _clean("c1-shaded-pair")
     p = _item(lay, "6")
-    assert p.name == "Activity 6" and p.done_part is None and expect.summaries == ("6",)
-    twin = _twin(lay, "6", done_part=1.0, progress_x=p.x1, progress=100.0)
-    assert _kinds(twin, expect) == {"summary_shaded"}
-    assert faults(twin) == []
+    assert p.name == "Activity 6" and p.done_part == 1.0 and expect.summaries == (("6", 1.0),)
+    for part, end, percent in ((0.5, (p.x0 + p.x1) / 2, 100.0), (None, None, None)):
+        twin = _twin(lay, "6", done_part=part, progress_x=end, progress=percent)
+        assert _kinds(twin, expect) == {"summary_shaded"}
+        assert faults(twin) == []
 
 
 # ── progress_legend ───────────────────────────────────────────────────────────────────────────

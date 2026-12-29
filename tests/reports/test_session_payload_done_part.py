@@ -3,7 +3,8 @@
 
 A schedule's values row is eleven cells, and a twelfth — the done part, as ``repr`` writes the
 float — only on a row whose item carries one: a task in progress whose Stop rounds to at least one
-whole drawn day, and (A176's L-1) every COMPLETE non-summary, non-milestone task, at ``1.0``. Every
+whole drawn day, and every COMPLETE task that is no milestone, at ``1.0`` (a summary too since
+3.1.0; in progress it has one by ADR-0598's rule). Every
 door gives it back exactly; an eleven-cell row (a 2.4.0 record) restores with no done part — its
 complete tasks draw NOTHING, as 2.4.0 drew them. A cell no export writes is refused by name, never
 repaired: a percent complete outside 0 to 100 or not written as an export writes it, a done part
@@ -63,8 +64,9 @@ def _stop(data: bytes) -> bytes:
 def _summaries(data: bytes) -> bytes:
     """Two FLAGGED summaries added to a ``_plan`` file, each 3/2 08:00 to 3/6 17:00 (4 drawn
     days): UID 13 COMPLETE (100 %) and UID 14 in progress (40 %) storing a Stop at 12:00 on 3/4.
-    MS Project draws no progress on a summary (A176's L-1): neither carries a done part, at any
-    percent. Were they tasks, by hand: 13 the whole bar, 1.0; 14 187200 s of 378000 s, times 4,
+    13 is the whole bar, 1.0; 14 has none: the file has no status date and nothing under it (lead
+    note, 2026-12-28, ADR-0598: to 3.0.0 13 had none either, A176's L-1). Were 14 a task, by hand:
+    187200 s of 378000 s, times 4,
     is 1.98 — k 2 of 4: 0.5."""
     summary = "<Summary>1</Summary>"
     kids = _task(
@@ -125,15 +127,14 @@ def test_the_record_carries_the_done_part_and_the_restored_slide_is_the_live_one
     door: str, slide: str
 ) -> None:
     """Build (50 %, a Stop) carries 0.5 in the CURRENT file and 1.0 in the PRIOR (by hand:
-    :func:`_stop`), Design (complete) 1.0, Review (a milestone), the 0 % tasks and BOTH summaries
-    (complete and in progress with a Stop: :func:`_summaries`) none: the record writes the twelfth
-    cell on exactly those rows, every door restores the documents EQUAL to the live ones, and the
-    slide drawn from what came back — its ``progress_x`` on Build among it, none on either
-    summary, live AND restored (A176's L-1.5) — is the live slide.
+    :func:`_stop`), Design (complete) 1.0, a COMPLETE summary 1.0, Review (a milestone), the 0 %
+    tasks and a summary in progress its file says nothing of (:func:`_summaries`) none: the record
+    writes the twelfth cell on exactly those rows, every door restores the documents EQUAL to the
+    live ones, and the slide drawn from what came back — its ``progress_x`` on Build and the first
+    summary among it, none on the second, live AND restored — is the live slide.
 
-    Seen red on the tree before D2a (no done part, no twelfth cell); the summaries' half red
-    under the mutant that drops ``task.summary`` from the complete path (L-1) and the one that
-    drops it from the first guard (M2)."""
+    Seen red on the tree before D2a (no done part, no twelfth cell); lead note
+    (2026-12-28, ADR-0598): the summaries WERE both none, at any percent."""
     st = _stopped_timeline(summaries=True) if slide == "timeline" else _stopped_pair(summaries=True)
     live = st.onepager if slide == "timeline" else st.onepager_current
     assert _parts(live)["2"] == 0.5 and _parts(live)["1"] == 1.0  # the teeth: parts to carry
@@ -141,7 +142,7 @@ def test_the_record_carries_the_done_part_and_the_restored_slide_is_the_live_one
     assert live is not None
     percents = {it.uid: it.percent for it in live.items}
     assert (percents["13"], percents["14"]) == (100.0, 40.0)  # both summaries ARE items
-    assert (_parts(live)["13"], _parts(live)["14"]) == (None, None)  # L-1: no summary is shaded
+    assert (_parts(live)["13"], _parts(live)["14"]) == (1.0, None)
     rec = _json(st, slide)
     lists = rec[sp.ROOT]["lists"]
     for slot in ("list",) if slide == "timeline" else ("prior", "current"):
@@ -164,10 +165,10 @@ def test_the_record_carries_the_done_part_and_the_restored_slide_is_the_live_one
         again = _compare_layout(back.onepager_prior, back.onepager_current)
         (build,) = [p for p in lay.items if p.uid == "2"]
     assert build.progress_x is not None and build.done_part == 0.5
-    for uid in ("13", "14"):  # the summaries: nothing shaded, live AND restored (L-1.5)
-        for drawn in (lay, again):
-            (summary,) = [p for p in drawn.items if p.uid == uid]
-            assert summary.progress_x is None and summary.done_part is None, (uid, summary)
+    for drawn in (lay, again):  # the summaries, live AND restored
+        whole, going = (next(p for p in drawn.items if p.uid == uid) for uid in ("13", "14"))
+        assert whole.progress_x == whole.x1 and whole.done_part == 1.0, whole
+        assert going.progress_x is None and going.done_part is None, going
     assert again == lay
 
 

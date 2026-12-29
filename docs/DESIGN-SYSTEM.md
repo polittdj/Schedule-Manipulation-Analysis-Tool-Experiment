@@ -354,7 +354,8 @@ with their item.
 
 **The % complete has ONE look in every swimlane (LODESTAR 2.10, ADR-0583, R-A196-1 to 13; the operator, 2026-12-25: "uniformly shown the
 same way in all swimlanes in the same color").** A schedule's bar is shaded through its Stop date, to whole days (on a split
-bar, below, on the pieces only). The finished part is `--done-part`, one neutral a view, and what stands against it is
+bar, below, on the pieces only); a summary's, since Marco 3.1 (ADR-0598), to the file's status date, or to the first day work
+under it was left undone. The finished part is `--done-part`, one neutral a view, and what stands against it is
 `--done-opposite`: the mark at its end (its last point, never more than half of the finished run it closes; a run so
 short is drawn without the bar's edge, so half of it or more is seen: R-A196-7), every letter over it, and the ground of the number, which is written in `--done-part`. In Bright and print they are the exports' `DONE_PART` and `DONE_OPPOSITE` (`reports/pptx.py`), `#1A1A1A` and
 white; each dark view has a light neutral and a dark ground. The part is at least 2.5:1 from all ten bar colours, the opposite
@@ -384,7 +385,7 @@ and darker in seven.
 task's and a summary's, carries the FILE's own percent as part of its name's text (`Review 58%`): it is measured, wrapped and packed
 with the name, never alone on a line and never cut from it, and it may cost a crowded slide type size or a row; no list tried gained a slide. None at 0 %, at
 100 % (the check says it), on a milestone, an Excel list's or a hand item; on Compare the current bar's alone. It is not where the
-shading ends: that is a date, the Stop, and a summary's bar is never shaded. One place decides it (`reports.onepager.percent_text`);
+shading ends: that is a date, a task's Stop or the day through which nothing under a summary is left undone. One place decides it (`reports.onepager.percent_text`);
 painters write the layout's label and nothing more. The legend's key is a bare `%`, a tag like the number, never a sample number: "The file's own % complete".
 **Format ▸ Hide % complete** (each slide its own) takes away the number, the shading, the end mark and both entries together, and keeps the
 check and a stop's dotted line. The entry is there only where the bars drawn have a percent. It hides, it does not remove: the exports keep

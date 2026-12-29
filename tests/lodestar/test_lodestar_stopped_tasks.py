@@ -45,6 +45,7 @@ from lodestar_probe import multipart, request, twin_xlsx
 from schedule_page import PATH, Server, map_slot
 from test_lodestar_studio_schedule_controls import FLAG, FLAG1, LANE, MARKS, NS, TEXT1, TEXT2
 
+from reports import percent_oracle as po
 from reports import split_paint
 from reports import splits_oracle as so
 from reports.test_onepager_progress_exports import _paint_extents, _render, _ssi_c, _ssi_t
@@ -381,9 +382,15 @@ def test_a_reference_schedules_done_parts_are_the_done_points_but_where_the_tabl
         schedule, sr.FieldMapping(lane="std:Name", include="std:Active"), source="x", digest="d"
     )
     tasks = {str(t.uid): t for t in schedule.tasks}
+    black = po.black(gzip.decompress(path.read_bytes()))
     withheld, stopped = [], []
     for it in doc.items:
         task = tasks[it.uid]
+        if task.summary:
+            # lead note (2026-12-28, ADR-0598): WAS None, as nothing done; since 3.1.0 a summary's
+            # part is held to the file's own XML by test_lodestar_summary_black.py
+            assert it.uid in black, task.uid
+            continue
         done = _done_point(task)
         if done is None or task.uid in so.MPXJ_W[table].withheld:
             withheld += [task.uid] if done is not None else []
@@ -767,7 +774,10 @@ def test_a_restored_slide_names_the_bars_it_names_live(page: str, fmt: str) -> N
 def test_the_hard_files_unread_task_is_named_after_a_restore() -> None:
     """The first verifier's V1-1, on the real file: 210 complete and not read beside 187 and 269,
     split. A date window that leaves it off the slide leaves it unnamed; a schedule the session let
-    go names it too, from the document."""
+    go names it too, from the document.
+
+    Lead note (2026-12-28, ADR-0598): the live page WAS naming 210 alone; since 3.1.0 it names the
+    summary 315 before it (40 %, work left undone from its Start). A restore cannot say that."""
     s = Server.start()
     try:
         s.drop("hard.xml", gzip.decompress(HARD2_XML.read_bytes()))
@@ -776,10 +786,15 @@ def test_the_hard_files_unread_task_is_named_after_a_restore() -> None:
         doc = s.state.onepager
         assert doc is not None
         (held,) = [it for it in doc.items if it.uid == "210"]
-        assert live[0][1] == [f"Unique ID 210 — {held.name} — not read"] and live[1][1] == []
+        unread = f"Unique ID 210 — {held.name} — not read"
+        assert live[0][1][1:] == [unread] and live[0][1][0].startswith("Unique ID 315 — ")
+        assert live[1][1] == []
         s.drop("export.pptx", s.export("pptx", "timeline"), kind="restore")
         assert s.state.onepager is not None and s.state.onepager.schedule is None
-        assert _both(s.page("timeline").text) == live
+        (said, lines), idle = _both(s.page("timeline").text)
+        title, sentence = said.split(" 1 bar is ")
+        assert live[0][0].startswith(f"{title} 1 bar is ") and live[0][0].endswith(sentence)
+        assert "could not be read" in sentence and (lines, idle) == ([unread], live[1])
         late = held.finish + dt.timedelta(days=1)
         s.state.onepager_window = (late, late + dt.timedelta(days=60))
         assert _both(s.page("timeline").text) == [("", []), ("", [])]
@@ -856,7 +871,8 @@ def test_the_hard_pairs_prior_outline_that_could_not_be_read_is_named() -> None:
     """The second verifier's V2-1, on the real pair: Hard_File_updated2 as PRIOR, _updated as
     CURRENT. 210 moved, and PRIOR's record of its work cannot be read, so its outline is whole for
     want of a reading: named, with the reason, once; without it after a restore. Swapped, it is a
-    CURRENT bar and the other notice's. Red until then: no notice at all."""
+    CURRENT bar and the other notice's, after the summary 315 (lead note, 2026-12-28, ADR-0598: WAS
+    alone there). Red until then: no notice at all."""
     hard1 = HARD2_XML.with_name("Hard_File_updated.mspdi.xml.gz")
     s = Server.start()
     try:
@@ -873,7 +889,8 @@ def test_the_hard_pairs_prior_outline_that_could_not_be_read_is_named() -> None:
         deck = s.export("pptx", "compare")
         assert b"prior outline" not in _members(deck)  # the page alone says it
         s.press("/onepager-compare/swap", {})
-        assert _prior_named(s) == [] and _both(s.page("compare").text)[0][1] == [line]
+        assert _prior_named(s) == [] and _both(s.page("compare").text)[0][1][1:] == [line]
+        assert _both(s.page("compare").text)[0][1][0].startswith("Unique ID 315 — ")
         s.drop("export.pptx", deck, "x", kind="restore")
         assert _prior_named(s) == [line]
     finally:

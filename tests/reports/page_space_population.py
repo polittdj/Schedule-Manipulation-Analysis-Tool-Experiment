@@ -28,15 +28,18 @@ every supported Python).
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 from typing import Any
 
+from reports import percent_oracle as po
 from reports.page_space_oracle import Expect
 from reports.test_onepager_schedule_tables import (
     APART,
+    FIXTURES,
     LEFT_OUT,
     PHASE,
     STAGE,
@@ -535,8 +538,8 @@ def build(case: Case) -> tuple[Any, Expect]:
 # done part (A176's L-15 / L-15a) of EVERY drawn Unique ID, worked BY HAND beside it: ``num`` =
 # Stop - Start and ``den`` = Finish - Start in seconds, ``days`` = Finish's date - Start's date,
 # ``k`` = num / den * days rounded half up, the part ``k / days`` to six places (``None`` at
-# ``k = 0``, ``1.0`` at ``k = days``); a complete non-summary task ``1.0``; a summary, a
-# milestone, a task with no Stop, one not started ``None`` (A176's L-1). Never read from the code
+# ``k = 0``, ``1.0`` at ``k = days``); a complete task or summary ``1.0``; a milestone, a
+# task with no Stop, one not started ``None``. Never read from the code
 # under test. ``parts=()`` means "not checked" and only the two SSI cases (D2a owns those
 # witnesses) carry it.
 
@@ -564,10 +567,12 @@ class ScheduleCase:
     """One schedule slide's inputs: ``current`` (and ``prior``, a Compare case's) the file's
     bytes; ``target`` the slack target's Unique ID; ``show`` "show driving slack" and "show the
     change"; ``extras`` the selected extra fields (CURRENT's, on a pair); ``window``; the data
-    date; ``summaries`` the drawn Unique IDs the FILE marks Summary; ``parts`` ``(uid, done part)``
-    for every drawn item, worked by hand; ``values`` (A177's R-6) per Unique ID the SELECTED
-    fields that hold a value, as ``(label, value)`` in selection order — written by hand from what
-    the case's own file stores, never read back from the product."""
+    date; ``summaries`` the drawn Unique IDs the FILE marks Summary, each with the done part the
+    file gives it (lead note, 2026-12-28, ADR-0598: WAS the Unique IDs alone, no summary having
+    one); ``parts`` ``(uid, done part)`` for every drawn item, worked by hand; ``values`` (A177's
+    R-6) per Unique ID the SELECTED fields that hold a value, as ``(label, value)`` in selection
+    order — written by hand from what the case's own file stores, never read back from the
+    product."""
 
     ident: str
     kind: str  # "timeline" | "compare"
@@ -578,7 +583,7 @@ class ScheduleCase:
     extras: tuple[str, ...] = ()
     window: tuple[dt.date, dt.date] | None = None
     today: dt.date = dt.date(2026, 3, 1)
-    summaries: tuple[str, ...] = ()
+    summaries: tuple[tuple[str, float | None], ...] = ()
     parts: tuple[tuple[str, float | None], ...] = ()
     values: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ()
 
@@ -619,8 +624,8 @@ S1_PARTS: tuple[tuple[str, float | None], ...] = (
     ("3", 0.5),
     ("4", 1.0),  # 100 %, no Stop: a complete task is the whole bar
     ("5", None),  # a milestone
-    ("6", None),  # a COMPLETE summary: never shaded (L-1)
-    ("7", None),  # an in-progress summary with a Stop: never shaded (L-1)
+    ("6", 1.0),  # a COMPLETE summary: the whole bar (lead note, 2026-12-28, ADR-0598: WAS None)
+    ("7", None),  # an in-progress summary with a Stop of its own and nothing under it (LAW 2)
     ("8", None),  # 50 %, no Stop: nothing (LAW 2)
     ("9", None),  # 0 % with a Stop: not started
 )
@@ -730,7 +735,7 @@ C1_PARTS: tuple[tuple[str, float | None], ...] = (
     ("3", 0.5),
     ("4", None),  # REMOVED: no current bar
     ("5", None),  # a current milestone
-    ("6", None),  # a COMPLETE summary: never shaded (L-1)
+    ("6", 1.0),  # a COMPLETE summary (lead note, 2026-12-28, ADR-0598: WAS None)
     ("7", 1.0),  # complete: the whole bar
 )
 
@@ -757,6 +762,14 @@ def _long_target(n: int) -> bytes:
     return _mspdi(_chain_tasks().replace("<Name>Activity 4</Name>", f"<Name>{name}</Name>"))
 
 
+def _ssi_summaries() -> tuple[tuple[str, float | None], ...]:
+    """:data:`SSI_SUMMARIES`, each with the done part the file's own XML gives it."""
+    rel = "golden/ssi_uid152_leveled/Large_Test_File_Leveled.mspdi.xml.gz"
+    black = po.black(gzip.decompress((FIXTURES / rel).read_bytes()))
+    parts = {uid: black[uid] for uid in SSI_SUMMARIES}
+    return tuple((uid, None if p is None else round(p[0] / p[1], 6)) for uid, p in parts.items())
+
+
 @cache
 def schedule_cases() -> tuple[ScheduleCase, ...]:
     """The schedule population (33 slides): S1 at two data dates, S2 the floor, S3 the window's
@@ -765,13 +778,15 @@ def schedule_cases() -> tuple[ScheduleCase, ...]:
     slides), C1 the Compare slide's shading, C2 the slack runs and
     their legend, and T3 / C3 the committed SSI pair under a window."""
     out = [
-        ScheduleCase("s1-data-date-3-1", "timeline", _s1(), summaries=("6", "7"), parts=S1_PARTS),
+        ScheduleCase(
+            "s1-data-date-3-1", "timeline", _s1(), summaries=S1_PARTS[5:7], parts=S1_PARTS
+        ),
         ScheduleCase(
             "s1-data-date-3-10",
             "timeline",
             _s1(),
             today=dt.date(2026, 3, 10),
-            summaries=("6", "7"),
+            summaries=S1_PARTS[5:7],
             parts=S1_PARTS,
         ),
         # 3/2 08:00 to 3/4 17:00, Stop 3/3 08:00: 86400 / 205200 * 2 = 0.84 -> k 1: 1 / 2
@@ -844,7 +859,9 @@ def schedule_cases() -> tuple[ScheduleCase, ...]:
     )
     prior, current = _shaded_pair()
     out.append(
-        ScheduleCase("c1-shaded-pair", "compare", current, prior, summaries=("6",), parts=C1_PARTS)
+        ScheduleCase(
+            "c1-shaded-pair", "compare", current, prior, summaries=C1_PARTS[5:6], parts=C1_PARTS
+        )
     )
     chain = _chain(3)
     pairs: dict[str, tuple[bytes, bytes, bool, tuple[tuple[str, float | None], ...]]] = {
@@ -869,7 +886,7 @@ def schedule_cases() -> tuple[ScheduleCase, ...]:
             SSI,
             window=SSI_WINDOW,
             today=SSI_TODAY,
-            summaries=SSI_SUMMARIES,
+            summaries=_ssi_summaries(),
         )
     )
     out.append(
@@ -879,7 +896,7 @@ def schedule_cases() -> tuple[ScheduleCase, ...]:
             SSI,
             window=SSI_WINDOW,
             today=SSI_TODAY,
-            summaries=SSI_SUMMARIES,
+            summaries=_ssi_summaries(),
         )
     )
     return tuple(out)

@@ -1,0 +1,283 @@
+"""Rebuild the manual's slide pictures (the made-up Riverside Library) and summary.png.
+
+From the repository root:
+    PYTHONPATH=src python <this file> OUT_DIR
+Writes the MSPDI files beside this script, and timeline.png, compare.png, extras.png and
+summary.png into OUT_DIR, shot from the real program (LodestarServer) with Playwright.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import io
+import sys
+import threading
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+HERE = Path(__file__).resolve().parent
+ROOT = next(p for p in HERE.parents if (p / "pyproject.toml").is_file())
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests"), str(ROOT / "tests" / "lodestar")]
+
+import test_lodestar_hand_items as hand  # noqa: E402
+from lodestar_probe import twin_xlsx  # noqa: E402
+from PIL import Image  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
+from test_lodestar_stopped_tasks import _DEFS, _WEEK, _block  # noqa: E402
+from test_lodestar_studio_schedule_controls import FLAG, FLAG1, LANE, NS, TEXT1  # noqa: E402
+
+from schedule_forensics.lodestar.server import LodestarServer, LodestarState  # noqa: E402
+
+TODAY = dt.date(2026, 12, 26)
+BOOKED: dict[int, tuple[str, ...]] = {}
+
+
+def at(day: str, clock: str = "08:00") -> str:
+    return f"{day}T{clock}:00"
+
+
+def task(uid, lane, name, start, finish, percent=0, level=1, stop="", resume="", summary=False):
+    mile = start == finish
+    said = [
+        f"<UID>{uid}</UID><ID>{uid}</ID><Name>{escape(name)}</Name>",
+        f"<OutlineLevel>{level}</OutlineLevel>",
+        f"<Start>{at(start)}</Start><Finish>{at(finish, '08:00' if mile else '17:00')}</Finish>",
+        f"<PercentComplete>{percent}</PercentComplete>",
+        f"<Milestone>{int(mile)}</Milestone><Summary>{int(summary)}</Summary>",
+        f"<Stop>{stop}</Stop>" if stop else "",
+        f"<Resume>{resume}</Resume>" if resume else "",
+        f"<ExtendedAttribute><FieldID>{TEXT1}</FieldID><Value>{escape(lane)}</Value>"
+        f"</ExtendedAttribute><ExtendedAttribute><FieldID>{FLAG1}</FieldID><Value>1</Value>"
+        "</ExtendedAttribute>",
+    ]
+    return f"<Task>{''.join(said)}</Task>"
+
+
+def plan(name, status, tasks, booked=None):
+    out = "".join(
+        f"<Assignment><UID>{uid}</UID><TaskUID>{uid}</TaskUID>"
+        f"<ResourceUID>-65535</ResourceUID>{''.join(blocks)}</Assignment>"
+        for uid, blocks in (booked or {}).items()
+    )
+    return (
+        f'<?xml version="1.0" encoding="UTF-8"?><Project {NS}><Name>{name}</Name>'
+        f"<StartDate>{at('2026-03-02')}</StartDate><StatusDate>{at(status, '17:00')}</StatusDate>"
+        "<MinutesPerDay>480</MinutesPerDay><CalendarUID>1</CalendarUID>"
+        f"<ExtendedAttributes>{_DEFS}</ExtendedAttributes>"
+        "<Calendars><Calendar><UID>1</UID><Name>Standard</Name><IsBaseCalendar>1</IsBaseCalendar>"
+        f"<WeekDays>{_WEEK}</WeekDays></Calendar></Calendars><Tasks>{''.join(tasks)}</Tasks>"
+        f"<Assignments>{out}</Assignments></Project>\n"
+    ).encode()
+
+
+# ── the Riverside Library ─────────────────────────────────────────────────────────────────
+def library(december: bool) -> bytes:
+    def pick(now, before):
+        return now if december else before
+
+    def done(uid, lane, name, start, finish):
+        return task(uid, lane, name, start, finish, 100, stop=at(finish, "17:00"))
+
+    def going(uid, name, lane, start, finish, percent, stop):
+        return task(uid, lane, name, start, finish, percent, stop=at(*stop))
+
+    tasks = [
+        done(1, "Design", "Concept design", "2026-03-02", "2026-04-24"),
+        done(2, "Design", "Detailed design", "2026-04-27", "2026-08-14"),
+        going(3, "Drawings for the contractor", "Design", "2026-08-17", "2027-01-15",
+              pick(70, 60), ("2026-12-01", "08:00") if december else ("2026-11-13", "17:00")),
+        done(4, "Permits", "Planning permission", "2026-04-27", "2026-08-28"),
+        going(5, "Building permit", "Permits", "2026-08-17", pick("2027-01-08", "2026-12-04"),
+              pick(80, 70), ("2026-12-10", "08:00") if december else ("2026-11-13", "17:00")),
+        task(6, "Permits", "Permit granted", *[pick("2027-01-08", "2026-12-04")] * 2),
+        done(7, "Site", "Clear the site", "2026-08-31", "2026-10-16"),
+    ]
+    if not december:
+        tasks.append(task(8, "Site", "Temporary car park", "2026-10-19", "2026-11-27"))
+    tasks += [
+        going(9, "Dig and pour the foundations", "Site", "2026-10-19",
+              pick("2027-03-05", "2027-02-05"), pick(29, 20),
+              ("2026-12-15", "08:00") if december else ("2026-11-05", "17:00")),
+        task(10, "Building", "Frame and roof", pick("2027-03-08", "2027-02-08"),
+             pick("2027-07-09", "2027-06-11")),
+        task(11, "Building", "Walls and windows", pick("2027-07-12", "2027-06-14"),
+             pick("2027-10-15", "2027-09-17")),
+        task(12, "Building", "Building weathertight", *[pick("2027-10-15", "2027-09-17")] * 2),
+    ]
+    if december:
+        tasks.append(task(13, "Building", "Solar panels", "2027-10-18", "2027-11-26"))
+    tasks += [
+        task(14, "Fit-out", "Electrical and plumbing", pick("2027-10-18", "2027-09-20"),
+             pick("2028-02-04", "2028-01-07")),
+        task(15, "Fit-out", "Shelving and furniture", pick("2028-02-07", "2028-01-10"),
+             pick("2028-03-10", "2028-03-17")),
+        task(16, "Opening", "Move the books in", pick("2028-03-13", "2028-03-20"),
+             pick("2028-04-07", "2028-04-14")),
+        task(17, "Opening", "Opening day", *[pick("2028-04-07", "2028-04-14")] * 2),
+    ]
+    if not december:
+        return plan("Library November", "2026-11-13", tasks)
+    # the foundations stood still from 6 to 26 November: two runs of work, then what remains
+    booked = {
+        9: (
+            _block(2, at("2026-10-19"), at("2026-11-05", "17:00")),
+            _block(2, at("2026-11-27"), at("2026-12-14", "17:00")),
+            _block(1, at("2026-12-15"), at("2027-03-05", "17:00")),
+        )
+    }
+    return plan("Library December", "2026-12-15", tasks, booked)
+
+
+# ── the picture for chapter 9: one swimlane, two summaries ────────────────────────────────
+STATUS = "2026-12-15"
+
+
+def wing() -> bytes:
+    lane = "Children's wing"
+
+    def done(uid, name, start, finish):
+        return task(uid, lane, name, start, finish, 100, level=2, stop=at(finish, "17:00"))
+
+    def later(uid, name, start, finish):
+        return task(uid, lane, name, start, finish, 0, level=2)
+
+    def going(uid, name, start, finish, percent):
+        return task(uid, lane, name, start, finish, percent, level=2,
+                    stop=at(STATUS, "17:00"), resume=at("2026-12-16"))
+
+    # The slide runs by finish date and a summary stands above the first of its own tasks, so
+    # the garden's tasks all finish before the reading room's: each summary keeps its own under it.
+    tasks = [
+        task(1, lane, "Story garden", "2026-08-03", "2027-01-29", 42, summary=True),
+        done(2, "Level the ground", "2026-08-03", "2026-10-09"),
+        later(3, "Plant the trees", "2026-11-02", "2026-12-04"),
+        going(4, "Lay the paths", "2026-10-12", "2027-01-29", 55),
+        task(5, lane, "Reading room", "2026-07-06", "2027-02-26", 58, summary=True),
+        going(6, "Build the shelves", "2026-07-06", "2027-02-05", 70),
+        going(7, "Fit the lighting", "2026-09-14", "2027-02-19", 60),
+        later(8, "Paint the walls", "2027-02-08", "2027-02-26"),
+    ]
+    return plan("Children's wing", STATUS, tasks)
+
+
+FILES = {
+    "Library November.xml": library(False),
+    "Library December.xml": library(True),
+    "Childrens wing.xml": wing(),
+}
+
+
+# ── the sessions ──────────────────────────────────────────────────────────────────────────
+def ok(st, verb, page="timeline", /, **params):
+    got = hand.act(st, verb, page, **params)
+    assert got.status != "warn", (verb, got.toast)
+
+
+def load(st, name, page="timeline", **slot):
+    got = hand.upload(st, name, FILES[name], page, kind="list", **slot)
+    assert got.status != "warn", got.toast
+    ok(st, "mapping", page, lane=LANE, include=FLAG, **slot)
+
+
+def timeline() -> LodestarState:
+    st = LodestarState()
+    load(st, "Library December.xml")
+    ok(st, "title", title="Riverside Library")
+    ok(st, "marking", marking="unclassified")
+    return st
+
+
+def compare() -> LodestarState:
+    st = LodestarState()
+    load(st, "Library November.xml", "compare", slot="prior")
+    load(st, "Library December.xml", "compare", slot="current")
+    ok(st, "marking", "compare", marking="unclassified")
+    return st
+
+
+def extras() -> LodestarState:
+    st = timeline()
+    ok(st, "manual", name="Board review", kind="milestone", start="2027-02-15", lane="Permits")
+    items = {i.name: i.key for i in hand.timeline_doc(st).items}
+    ok(st, "links", action="add", pred=items["Dig and pour the foundations"],
+       succ=items["Frame and roof"], kind="FS")
+    register = twin_xlsx(
+        (
+            ("Swimlane", "Risk", "Impact", "Probability", "Date"),
+            ("Building", "Steel arrives late", "21", "High", "5/3/2027"),
+            ("Fit-out", "Lift maker is booked out", "30", "Medium", "11/22/2027"),
+        )
+    )
+    got = hand.upload(st, "Risks.xlsx", register, kind="risks")
+    assert got.status != "warn", got.toast
+    lanes = ("Design", "Permits", "Site", "Building", "Fit-out", "Opening")
+    params = {}
+    for n, lane in enumerate(lanes, start=1):
+        params[f"lane{n}"], params[f"ground{n}"] = lane, "White" if n % 2 else "Grey"
+    ok(st, "grounds", **params)
+    return st
+
+
+def summary() -> LodestarState:
+    st = LodestarState()
+    load(st, "Childrens wing.xml")
+    ok(st, "title", title="Riverside Library")
+    ok(st, "marking", marking="unclassified")
+    return st
+
+
+def shoot(browser, st, page_name, out: Path, clip=None):
+    srv = LodestarServer(0, st, TODAY)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    c = browser.new_context(viewport={"width": 1280, "height": 860}, device_scale_factor=2)
+    c.add_init_script("try{sessionStorage.setItem('lodestar-tour-seen','1')}catch(e){}")
+    g = c.new_page()
+    route = "onepager" if page_name == "timeline" else "onepager-compare"
+    g.goto(f"http://127.0.0.1:{srv.server_port}/{route}")
+    g.wait_for_selector("#lsSlide svg")
+    g.wait_for_timeout(500)
+    # View > Full screen at 1280 x 860: the box is 1224 wide, so the slide is 2444 x 1372 px
+    g.locator("[data-ls-full]:visible").first.click()
+    g.wait_for_selector("#lsFullBox svg")
+    g.evaluate("document.getElementById('lsToasts').innerHTML=''")
+    g.evaluate("document.fonts.ready")
+    g.wait_for_timeout(2500)
+    g.mouse.move(2, 2)
+    svg = g.locator("#lsFullBox svg")
+    box = svg.bounding_box()
+    # the element's shot starts half a CSS px above the slide: its 2444 x 1372 begin 2 rows down
+    shot = Image.open(io.BytesIO(svg.screenshot(animations="disabled")))
+    shot = shot.crop((0, 2, 2444, 1374))
+    if clip:
+        box2x, width = clip
+        shot = shot.crop(box2x)
+        shot = shot.resize((width, round(shot.height * width / shot.width)), Image.LANCZOS)
+    shot.save(out, optimize=True)
+    print(out.name, box, srv.state.onepager and len(srv.state.onepager.items))
+    c.close()
+    srv.shutdown()
+
+
+def main(out: Path, only: list[str]) -> None:
+    for name, data in FILES.items():
+        (HERE / name).write_bytes(data)
+    out.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        for name, make, page in (
+            ("timeline", timeline, "timeline"),
+            ("compare", compare, "compare"),
+            ("extras", extras, "timeline"),
+            ("summary", summary, "timeline"),
+        ):
+            if not only or name in only:
+                shoot(b, make(), page, out / f"{name}.png", CLIP if name == "summary" else None)
+        b.close()
+
+
+#: summary.png: the box kept of the 2444 x 1372 slide (axis, swimlane, data date), and its width.
+CLIP = ((36, 121, 2404, 1279), 1300)
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), sys.argv[2:])

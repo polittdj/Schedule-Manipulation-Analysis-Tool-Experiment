@@ -100,8 +100,10 @@ SECOND_SENTENCE = (
 #: The help's clause on the shading (after "a check beside a task at 100 % complete").
 HELP_CLAUSE = (
     "a check beside a task at 100 % complete; the part of a task's bar done through its Stop "
-    "date is shaded, to whole days (the whole bar once the task is complete; a summary's bar "
-    "never is). "
+    "date is shaded, to whole days (the whole bar once the task is complete). "
+    # lead note (2026-12-28, ADR-0598): WAS "(...; a summary's bar never is)."
+    "A summary's bar is shaded to the file's status date, or to the first day work under it was "
+    "left undone. "
     # lead note: LODESTAR 2.10 says here what the number after a name is, and that the two differ
     "A bar in progress, a summary's too, has the file's own % complete after its name. Both "
     "look the same in every swimlane. The two can "
@@ -706,9 +708,9 @@ def test_the_page_says_what_the_slide_draws_while_driving_slack_is_shown(live: c
 
 def test_the_help_says_how_a_bar_is_shaded(live: cc.Live) -> None:
     """ "What a schedule gives" says what the shading on a bar is — the part done through the
-    Stop date, to whole days, the whole bar of a complete task, never a summary's — wherever the
-    help shows: both EMPTY pages, and both pages while a schedule WAITS for its fields (its file
-    dropped, nothing chosen yet). Red on 7c0fed12: the help says nothing of shading."""
+    Stop date, to whole days, the whole bar of a complete task, a summary's to the status date —
+    wherever the help shows: both EMPTY pages, and both pages while a schedule WAITS for its fields
+    (its file dropped, nothing chosen yet). Red on 7c0fed12: the help says nothing of shading."""
     assert _STEM.findall(HELP_CLAUSE) == []
     for page in ("timeline", "compare"):
         assert HELP_CLAUSE in cc._text(live.page(page).text), ("empty", page)

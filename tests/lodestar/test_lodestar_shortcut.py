@@ -200,7 +200,7 @@ def test_marco_makes_its_own_shortcut_and_leaves_lodestars_alone(
             return str(archive) in launcher.read_text(encoding="utf-8")
         return str(archive) in scripts[-1] and f"'{data / 'Marco.ico'},0'" in scripts[-1]
 
-    archives = [tmp_path / folder / "Marco.pyz" for folder in ("Marco-3.0.0", "elsewhere")]
+    archives = [tmp_path / folder / "Marco.pyz" for folder in ("Marco-3.1.0", "elsewhere")]
     for archive in archives:
         archive.parent.mkdir()
         archive.write_bytes(b"#!x\n")

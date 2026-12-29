@@ -103,9 +103,10 @@ def _tasks() -> str:
     """Eight tasks in two swimlanes, every finished-part case the painter meets: 1 a wide bar in
     progress with a Stop (its label on rows of its own), 2 complete (the whole bar, no mark), 3
     in progress with NO Stop (nothing), 4 the slack target (a milestone named with the five
-    marks), 5 a complete SUMMARY (nothing: ruling 24, L-1), 6 a short bar in progress, 7 a
-    milestone at 50 % (nothing), 8 a long bar in progress whose label sits INSIDE it (a slack run
-    inside a bar). 1, 3 and 8 drive 4. Every task stores the sentinel in its UNSELECTED Owner."""
+    marks), 5 a complete SUMMARY (whole since 3.1.0, ADR-0598; WAS nothing, L-1), 6 a short bar in
+    progress, 7 a milestone at 50 % (nothing), 8 a long bar in progress whose label sits INSIDE it
+    (a slack run inside a bar). 1, 3 and 8 drive 4. Every task stores the sentinel in its UNSELECTED
+    Owner."""
     xml = (
         _with(_task(1, 2, last=20, percent=60, name="Wide in progress"), stop=_at(9, "17:00:00"))
         + _task(2, 2, last=6, percent=100, name="Done early")
@@ -314,8 +315,10 @@ def test_the_slide_paints_one_done_span_per_shaded_item_inside_its_bar(
     with _served(browser) as page:
         got = _painted(page, L)
     shaded = [p["name"] for p in L["items"] if p["progress_x"] is not None]
-    # the pair as built: 1, 2, 6 and 8 are shaded (2 complete); 3, 5, 7 and the target are not
-    assert sorted(shaded) == ["Done early", "Long two", "Short", "Wide in progress"], shaded
+    # the pair as built: 1, 2, 5, 6 and 8 are shaded (2 and 5 complete); 3, 7 and the target are
+    # not (lead note, 2026-12-28, ADR-0598: 5, the summary, WAS not)
+    want = ["Complete summary", "Done early", "Long two", "Short", "Wide in progress"]
+    assert sorted(shaded) == want, shaded
     problems: list[str] = []
     for p, g in zip(L["items"], got, strict=True):
         if p["progress_x"] is None:
@@ -525,7 +528,8 @@ def test_span_and_mark_grow_with_their_bar_and_the_bar_stays_first(browser: Any,
     L = _layouts()[kind]
     with _served(browser) as page:
         got = _painted(page, L)
-    assert sum(len(g["spans"]) for g in got) == 4
+    # lead note (2026-12-28, ADR-0598): WAS 4; the complete summary has one
+    assert sum(len(g["spans"]) for g in got) == 5
     assert _order_problems(L, got) == []
 
 
@@ -552,12 +556,13 @@ def test_mutation_a_span_painted_before_its_bar_is_named(browser: Any) -> None:
 
 # ── T4 nothing where the layout gives nothing ─────────────────────────────────────────────────
 
-#: ``name -> (layout source, item name or None for the case's one item)``: a complete SUMMARY
-#: (ruling 24, L-1), a task in progress with NO Stop, a milestone at 50 % — in the pair — and two
+#: ``name -> (layout source, item name or None for the case's one item)``: a SUMMARY in
+#: progress of which its file says nothing but its own Stop (lead note, 2026-12-28, ADR-0598: WAS
+#: the pair's complete one), a task in progress with NO Stop, a milestone at 50 % and two
 #: bars whose done point the window hides: before the window's first day, and EXACTLY on it
 #: (L-16) — each case's one item carries a ``done_part`` and no ``progress_x``.
 NOTHING = {
-    "complete-summary": ("pair", "Complete summary"),
+    "summary-not-told": ("s1-data-date-3-1", "Activity 7"),
     "no-stop": ("pair", "No stop"),
     "milestone": ("pair", "Milestone"),
     "before-window": ("s4-before-the-window-compare", None),
@@ -571,13 +576,13 @@ def test_nothing_is_painted_where_the_layout_gives_nothing(browser: Any, where: 
     L = _layouts()["compare"] if source == "pair" else _case(source)
     i, p = _item(L, name) if name else (0, L["items"][0])
     assert p["progress_x"] is None, "the layout shades it: not this test's subject"
-    if source != "pair":  # the window hides a part the file DOES carry
+    if name is None:  # the window hides a part the file DOES carry
         assert p["done_part"] is not None and p["x0"] is not None, p
     with _served(browser) as page:
         got = _painted(page, L)
         clips = page.evaluate("() => document.querySelectorAll('#lsSlide clipPath').length")
     assert (got[i]["spans"], got[i]["marks"]) == ([], []), where
-    if source != "pair":  # the slide's one bar: no clip, no key either
+    if name is None:  # the slide's one bar: no clip, no key either
         assert clips == 0
         assert all(e["kind"] != "progress" for e in L["legend"])
 

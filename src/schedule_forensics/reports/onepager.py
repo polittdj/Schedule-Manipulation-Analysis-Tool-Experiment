@@ -582,14 +582,14 @@ class OnePagerItem:
     Gantt progress bar ends at Stop (CONTRACT ruling 24, the operator's "At the Stop date") —
     ROUNDED TO WHOLE DRAWN DAYS (the operator's "round it to whole days for now": ``k / days``
     of the bar's calendar days, half up, to six places), so this is the part of the bar a slide
-    shades: set for a non-summary, non-milestone task with ``0 < percent <= 100`` whose share
-    rounds to at least one day (``1.0`` for a complete one: the whole bar), ``None`` for a
-    summary at ANY percent — MS Project's Gantt Chart view draws no progress on a summary — for
+    shades: set for a task, no milestone, with ``0 < percent <= 100`` whose share
+    rounds to at least one day (``1.0`` for a complete one: the whole bar), ``None`` for
     a task in progress whose file stores no Stop (LAW 2: no guess), whose share rounds to no day
     or whose ``k / days`` rounds to nothing at six places, and for every Excel list's item. On a
     task with ``pieces`` the done day is never before the day a piece that was over by the Stop
     ended; where that is the bar's first day the part is the least six places can say, 0.000001
-    (LODESTAR 2.9).
+    (LODESTAR 2.9). A SUMMARY's ends (3.1.0, ADR-0598) at the file's status date, or at the first
+    day work under it was left undone, in place of its Stop; to 3.0.0 it had none at any percent.
 
     ``file`` (LODESTAR 2.7, build 2, item 9): the name of the schedule the task came from, as a
     Timeline drawn from SEVERAL schedules shows it (``Schedule.mpp``, a second file of the same
@@ -3446,7 +3446,9 @@ def legend_zone(entries: Sequence[tuple[str, str, int]], x_right: float) -> tupl
     """``(size, legend_y0)`` for these entries: the largest of :data:`LEGEND_SIZES` that keeps
     them to two rows, else the smallest with every row it needs — the zone then growing UPWARD
     from :data:`LEGEND_FLOOR` (ADR-0545: the rows used to run off the bottom of the slide). An
-    entry wider than a whole row steps the size down until it fits one."""
+    entry wider than a whole row steps the size down until it fits one. The shaded bar's entry
+    counts at its longest words (:data:`_PROGRESS_LEGEND_MAX`)."""
+    entries = [(k, _PROGRESS_LEGEND_MAX if k == "progress" else lab, c) for k, lab, c in entries]
     pt = LEGEND_SIZES[-1]
     for pt in LEGEND_SIZES:
         if max((r[4] for r in _legend_rows(entries, pt, x_right)), default=0) <= 1:
@@ -3649,14 +3651,14 @@ class Placed:
     finish_w: float = 0.0
     #: LODESTAR 2.5 (:data:`ADDED_2_5_ITEMS`) — the bar's FINISHED PART, shaded from its left end
     #: to ``progress_x`` (``None``: nothing shaded — a milestone, a risk, a bar not started, a
-    #: task whose file stores no Stop, a summary, every Excel list's bar, and a bar whose done
+    #: task whose file stores no Stop, every Excel list's bar, and a bar whose done
     #: part lies wholly before a date window's left edge); ``progress`` the percent complete the
     #: shaded bar states, clamped to 100, set exactly when ``progress_x`` is; ``slack`` is the
     #: Compare row's (``""`` here, always); ``done_part`` the share of the UNCUT bar
     #: :func:`shade_part` gave for it — whether or not a window hides it — ``None`` with none.
     #: Painters read ``progress_x``; an oracle recomputes it from ``done_part`` and the item's
-    #: dates. The shading is NOT ``progress`` per cent of the bar: it ends at the file's Stop
-    #: (CONTRACT ruling 24), so the legend says what it is (:data:`PROGRESS_LEGEND`).
+    #: dates. The shading is NOT ``progress`` per cent of the bar: it ends at a date of the file
+    #: (CONTRACT ruling 24; ADR-0598), so the legend says what it is (:data:`PROGRESS_LEGEND`).
     progress: float | None = None
     progress_x: float | None = None
     slack: str = ""
@@ -3964,10 +3966,14 @@ def item_done(it: OnePagerItem) -> bool | None:
     return it.percent >= 100 if it.percent is not None else it.complete
 
 
-#: The legend's words for a shaded bar (LODESTAR 2.5). NOT "% complete": the shading ends at the
-#: file's Stop (CONTRACT ruling 24) — a task 51 % complete can be 74 % shaded — so the words say
-#: what is drawn. The operator's to change: ONE constant, which no test repeats.
-PROGRESS_LEGEND = "Shaded: work done through the Stop date"
+#: The legend's words for a shaded bar (LODESTAR 2.5). NOT "% complete": the shading ends at a date
+#: of the file (CONTRACT ruling 24) — a task 51 % complete can be 74 % shaded — so the words say
+#: what is drawn. To 3.0.0 they went on "through the Stop date", which is not where a summary's ends
+#: (ADR-0598). The operator's to change: ONE constant.
+PROGRESS_LEGEND = "Shaded: work done"
+#: ... and the longer words of 3.0.0, which the legend's zone is still sized for, so that no bar of
+#: any slide moved when they were cut.
+_PROGRESS_LEGEND_MAX = "Shaded: work done through the Stop date"
 #: ... for the number after a bar's name (LODESTAR 2.10, R-A195-20) — its key is a bare ``%``: a
 #: sample number would stand on slides that hold no such bar.
 PERCENT_LEGEND = "The file's own % complete"
@@ -3982,9 +3988,8 @@ def shade_part(
     """The share of a bar the slide shades — the ONE answer the legend and the span both give,
     on both slides — or ``None``: nothing. A milestone, an item with no percent (every Excel
     list's) and one not started shade nothing. A SCHEDULE's task (``schedule``: its item carries
-    the file's shape) shades exactly its ``done_part`` — the file's word only, so a summary, which
-    carries none, is never shaded at any percent (CONTRACT ruling 24: MS Project's Gantt Chart
-    draws no progress on a summary) and a task in progress with no Stop draws nothing (LAW 2).
+    the file's shape) shades exactly its ``done_part`` — the file's word only, so a task in
+    progress with no Stop, or a summary the file does not say enough of, draws nothing (LAW 2).
     Any other item with a percent (no Stop, no summaries) shades the whole bar when complete."""
     if milestone or percent is None or percent <= 0:
         return None

@@ -676,14 +676,16 @@ def test_the_progress_legend_is_per_page() -> None:
     """The progress legend is THAT page's: page 1 holds a task in progress shaded by the
     reader's done part — 3/2 08:00 to 3/13 17:00, Stop 3/6 17:00: num 378000 s (4 d 9 h), den
     982800 s (11 d 9 h), 11 drawn days, k = 378000 / 982800 x 11 = 4.23 -> 4, part 4/11 =
-    0.363636 — page 2 a COMPLETE SUMMARY (never shaded, L-1) and a 0 % task, and no complete
-    non-summary task: the legend says "Shaded" on page 1 only. TWIN: mutant 19 (the legend
-    judged over the whole list)."""
+    0.363636 — page 2 a summary and a task at 0 %, and nothing complete: the legend says "Shaded" on
+    page 1 only. TWIN: mutant 19 (the legend judged over the whole list).
+
+    Lead note (2026-12-28, ADR-0598): the summary WAS 100 % complete, which was never shaded to
+    3.0.0 and is shaded whole now."""
     cap = _capacity()
     fill = "".join(_task(100 + i, 2, last=27) for i in range(int(cap * 0.9)))
     shaded = _with(_task(1, 2, last=13, percent=40), stop="2026-03-06T17:00:00")
     later = "".join(_task(300 + i, 3, last=27, lane="Lane B") for i in range(int(cap * 0.5)))
-    summary = _with(_task(2, 4, last=20, percent=100, lane="Lane B"), summary=True)
+    summary = _with(_task(2, 4, last=20, percent=0, lane="Lane B"), summary=True)
     zero = _task(3, 5, last=9, percent=0, lane="Lane B")
     doc = _doc(_mspdi(shaded + fill + summary + zero + later))
     deck = op.build_deck(doc.items, dt.date(2026, 3, 1), "t", derived=doc.derived)

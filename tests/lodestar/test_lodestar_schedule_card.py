@@ -52,7 +52,11 @@ HELP = (
     "tasks with the start and finish dates the schedule stores — a diamond for "
     "a task the file marks as a milestone, a check beside a task at 100 % complete; the part of a "
     "task's bar done through its Stop date is shaded, to whole days (the whole bar once the task "
-    "is complete; a summary's bar never is). "
+    "is complete). "
+    # lead note (2026-12-28, ADR-0598): WAS "(the whole bar once the task is complete; a summary's
+    # bar never is)."
+    "A summary's bar is shaded to the file's status date, or to the first day work under it was "
+    "left undone. "
     # lead note: the next three sentences are LODESTAR 2.10's, on the number after a name
     "A bar in progress, a summary's too, has the file's own % complete after its name. Both "
     "look the same in every swimlane. The two can "

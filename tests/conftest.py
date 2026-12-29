@@ -285,14 +285,15 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     and their shading, ``test_lodestar_record_pieces.py`` for the record, and
     ``test_onepager_percent.py`` for the % complete after a name, which LODESTAR 2.10 adds, and
     ``tests/lodestar/test_lodestar_look_exports.py`` for the finished part's one look:
-    :func:`put_back_the_tones`).
+    :func:`put_back_the_tones`), and ``tests/lodestar/test_lodestar_summary_black.py`` for a
+    summary's finished part and the legend's words (3.1.0).
     A session that already holds a deck
     the current rules drew is refused, never silently compared."""
     import math
 
     from schedule_forensics.reports import onepager as op
     from schedule_forensics.reports import (
-        onepager_compare,  # noqa: F401 (holds the names too)
+        onepager_compare,
         onepager_splits,
         pdf,
         pptx,
@@ -365,9 +366,10 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
 
     shaded_now = lodestar_schedule._done_part
 
-    def unshaded_past_a_stop(task: Any) -> float | None:
-        """``_done_part`` as 2.8.1 shipped it: none where work stopped before the done point."""
-        part = shaded_now(task)
+    def unshaded_past_a_stop(task: Any, _through: Any = "") -> float | None:
+        """``_done_part`` as 2.8.1 shipped it: none where work stopped before the done point, and
+        none of a summary (it has one since 3.1.0: ADR-0598)."""
+        part = None if task.summary else shaded_now(task)
         if part is None or not task.segments:
             return part
         done = onepager_splits.done_day(part, task.start.date(), task.finish.date())
@@ -399,8 +401,16 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     # the PDF's attachment said the older name until ADR-0597 (its FILE name still does)
     patch(pdf, "ATTACHMENT_DESC", pdf.ATTACHMENT_DESC.replace("Marco", "LODESTAR"))
     patch(op, "PERCENT_NUMBERS", False)  # LODESTAR 2.10's % complete after a name (R-A195-23)
+    for module in (op, onepager_compare):  # the legend's words to 3.0.0 (ADR-0598)
+        patch(module, "PROGRESS_LEGEND", "Shaded: work done through the Stop date")
     put_back_the_tones(patch)
     patch(lodestar_schedule, "_done_part", unshaded_past_a_stop)
+    why_now = lodestar_schedule.unshaded_why  # to 3.0.0 no page said why a summary is not shaded
+    patch(
+        lodestar_schedule,
+        "unshaded_why",
+        lambda task, through="": "" if task.summary else why_now(task, through),
+    )
     patch(lodestar_schedule, "_piece_over", lambda _task, _stop: None)  # by whole days alone
     # ...and the record's three keys, which the one module that writes a record asks for by name
     for name in ("_pieces_record", "_parents_record", "_unread_record"):

@@ -536,7 +536,9 @@ def test_a_fitting_deck_exports_the_old_bytes(kind: str) -> None:
             unshaded = [
                 it.uid
                 for it in st.onepager.items
-                if it.done_part is None and ls._shading(tasks[it.uid]) is not None
+                if it.done_part is None
+                and not tasks[it.uid].summary  # lead note (2026-12-28, ADR-0598): shaded now
+                and ls._shading(tasks[it.uid]) is not None
             ]
             assert unshaded == ([F3_MOVED[ident][0]] if ident in F3_MOVED else []), ident
         if ident in F3_MOVED:

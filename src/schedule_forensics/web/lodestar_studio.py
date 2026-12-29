@@ -109,8 +109,11 @@ from schedule_forensics.web.lodestar_schedule import (
     DERIVED,
     LEFT_OUT_CAP,
     MAX_PARTS,
+    NO_STATUS_DATE,
     NO_STOP,
+    NOT_SAID_UNDER,
     STOP_NOT_AFTER,
+    UNDONE_AT_START,
     Part,
     card_line,
     chosen_labels,
@@ -249,7 +252,8 @@ SCHEDULE_HELP = (
     "Excel export (never to the slide, the PowerPoint or the PDF); the slide draws those tasks with the start and finish dates the schedule stores — a diamond for a "
     "task the file marks as a milestone, a check beside a task at 100 % complete; the part of "
     "a task's bar done through its Stop date is shaded, to whole days (the whole bar once the "
-    "task is complete; a summary's bar never is). A bar in progress, a summary's too, has the "
+    "task is complete). A summary's bar is shaded to the file's status date, or to the first day "
+    "work under it was left undone. A bar in progress, a summary's too, has the "
     "file's own <b>% complete</b> after its name. Both look the same in every swimlane. The two "
     "can differ: the shading ends at a date, and time in which the work stopped counts in it. “Hide % complete” in the Format menu takes "
     "both off the slide. A task is "
@@ -443,6 +447,38 @@ STOPS_UNREAD_TITLE = "Work stops that could not be read"
 STOPS_UNREAD = "Marco could not read where work stops on this bar."
 
 
+#: Why a bar in progress has no shading though its work records were read: what the page's sentence
+#: says of it (after "it is" / "each is"), and its line in the list. A task with no Stop is debt A
+#: (LODESTAR 2.7), one whose Stop is not after its Start verify F6; the three of a summary, 3.1.0.
+_UNSHADED: dict[str, tuple[str, str]] = {
+    NO_STOP: (
+        "in progress and the file records no Stop date for it, so there is no date to shade to.",
+        "in progress, the file records no Stop date",
+    ),
+    STOP_NOT_AFTER: (
+        "in progress and the Stop date the file records for it is not after its Start, so there is "
+        "nothing to shade.",
+        "in progress, the file's Stop date is not after its Start",
+    ),
+    NO_STATUS_DATE: (
+        "a summary task in progress and the file records no status date, so there is no date to "
+        "shade to.",
+        "summary task in progress, the file records no status date",
+    ),
+    NOT_SAID_UNDER: (
+        "a summary task in progress and the file does not say how far the work under it is done, "
+        "so there is no date to shade to.",
+        "summary task in progress, the file does not say how far the work under it is done",
+    ),
+    UNDONE_AT_START: (
+        "a summary task in progress and the status date, or work left undone under it, is not "
+        "after its Start, so there is nothing to shade.",
+        "summary task in progress, the status date or work left undone under it is not after its "
+        "Start",
+    ),
+}
+
+
 def _bar_keys(deck: Deck) -> set[str]:
     """The keys of the items whose OWN shape stands on the slide. A Compare row whose CURRENT bar
     the date window leaves off stands by its PRIOR outline alone (``x0`` is None): it is no "this
@@ -463,7 +499,8 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     names the bars whose work records could not be read, by the Unique IDs its record carries
     (R-A193-24). Since LODESTAR 2.7 (debt
     A) it also names a bar in progress whose file records no Stop date (``NO_STOP``: never
-    shaded, no span derived), with a sentence and a reason of its own. The schedule is the
+    shaded, no span derived), with a sentence and a reason of its own (:data:`_UNSHADED`), and
+    since 3.1.0 a summary in progress that has no dark part. The schedule is the
     Timeline's, and on Compare the CURRENT one: only the current bar is shaded there (the PRIOR's
     outlines: :func:`_prior_unread_notices`). A task that is not drawn is neither named nor counted. A bar at 0 % whose work records could not be
     read stands in a notice of its own (:data:`STOPS_UNREAD`)."""
@@ -492,11 +529,7 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
     # at 0 % only withheld records name a bar; and with the % complete hidden (LODESTAR 2.10) no
     # bar is shaded, so a bar's missing shading is no news — where its work stops still is
     hidden = not percent_on(st, model.page)
-    unread = [
-        line[:4]
-        for line in found
-        if line[4] or (hidden and line[2] not in (NO_STOP, STOP_NOT_AFTER))
-    ]
+    unread = [line[:4] for line in found if line[4] or (hidden and line[2] not in _UNSHADED)]
     named = [] if hidden else [line[:4] for line in found if not line[4]]
     notices = _stops_unread(unread)
     if not named:
@@ -509,41 +542,25 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         whose = "The number after its name is" if n == 1 else "The number after each name is"
         return f"{whose} the file's own % complete."
 
-    no_stop = sum(why == NO_STOP for _uid, _name, why, _file in named)
-    not_after = sum(why == STOP_NOT_AFTER for _uid, _name, why, _file in named)
     said = []
-    if no_stop:  # debt A (LODESTAR 2.7): in progress, no Stop — named, never a derived span
-        head, _them = bars(no_stop)
-        each = "it is" if no_stop == 1 else "each is"
-        said.append(
-            f"{head} drawn without shading: {each} in progress and the file records no Stop date "
-            f"for it, so there is no date to shade to. {told(no_stop)}"
-        )
-    if not_after:  # verify F6: the file records a Stop, on or before the Start
-        head, _them = bars(not_after)
-        each = "it is" if not_after == 1 else "each is"
-        said.append(
-            f"{head} drawn without shading: {each} in progress and the Stop date the file "
-            "records for it is not after its Start, so there is nothing to shade. "
-            f"{told(not_after)}"
-        )
-    if len(named) > no_stop + not_after:
-        head, them = bars(len(named) - no_stop - not_after)
+    for why, (sentence, _line) in _UNSHADED.items():
+        if count := sum(line[2] == why for line in named):
+            head, _them = bars(count)
+            each = "it is" if count == 1 else "each is"
+            said.append(f"{head} drawn without shading: {each} {sentence} {told(count)}")
+    if unreadable := sum(line[2] not in _UNSHADED for line in named):
+        head, them = bars(unreadable)
         said.append(
             f"{head} drawn without shading: the file's records of the work on {them} could not "
             "be read."
         )
 
     def reason(why: str) -> str:
-        if why == NO_STOP:
-            return "in progress, the file records no Stop date"
-        if why == STOP_NOT_AFTER:
-            return "in progress, the file's Stop date is not after its Start"
-        return _not_read(why)
+        return _UNSHADED[why][1] if why in _UNSHADED else _not_read(why)
 
-    # the bars with no Stop, then a Stop not after the Start, then the unread — as the sentences
-    rank = {NO_STOP: 0, STOP_NOT_AFTER: 1}
-    ordered = sorted(named, key=lambda n: rank.get(n[2], 2))
+    # in the order of the sentences, the unread last
+    rank = {why: at for at, why in enumerate(_UNSHADED)}
+    ordered = sorted(named, key=lambda n: rank.get(n[2], len(rank)))
     items = [
         " — ".join([f"{file}Unique ID {uid}", *([name] if name else []), reason(why)])
         for uid, name, why, file in ordered[:LEFT_OUT_CAP]

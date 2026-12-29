@@ -1,0 +1,23 @@
+import sys, threading, datetime as dt
+R='.'  # the repository root
+sys.path[:0]=[R+'/src']
+from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from playwright.sync_api import sync_playwright
+OUT=sys.argv[1]
+srv=LodestarServer(0,LodestarState(),dt.date(2026,12,26)); threading.Thread(target=srv.serve_forever,daemon=True).start()
+U=f'http://127.0.0.1:{srv.server_port}'
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    c=b.new_context(viewport={'width':1280,'height':860},device_scale_factor=1.75)
+    c.add_init_script("try{sessionStorage.setItem('lodestar-tour-seen','1')}catch(e){}")
+    g=c.new_page(); g.goto(U+'/onepager'); g.click('#lsMarking'); g.wait_for_timeout(500)
+    g.goto(U+'/launch'); g.wait_for_timeout(200)
+    # his last pose, the operator's picture's own
+    g.evaluate("document.getAnimations().forEach(a=>{a.pause();a.currentTime=12000})"); g.wait_for_timeout(200)
+    c2=b.new_context(viewport={'width':1280,'height':860},device_scale_factor=1.1); g2=c2.new_page(); g2.goto(U+'/launch'); g2.wait_for_timeout(200)
+    g2.evaluate("document.getAnimations().forEach(a=>{a.pause();a.currentTime=12000})"); g2.wait_for_timeout(200); g2.screenshot(path=OUT+'/launch.png'); c2.close()
+    g.goto(U+'/onepager'); g.locator('button:has-text("Load the example list"):visible').first.click(timeout=5000); g.wait_for_function('()=>window.LSStudio&&LSStudio.state().layout'); g.wait_for_timeout(2500); g.mouse.move(640,5)
+    g.evaluate("document.getElementById('lsToasts').innerHTML=''")
+    g.screenshot(path=OUT+'/page.png'); g.screenshot(path=OUT+'/marking.png',clip={'x':0,'y':0,'width':1280,'height':67})
+    g.click('#lsMenuFile > summary'); g.wait_for_timeout(300); g.screenshot(path=OUT+'/menu.png',clip={'x':0,'y':0,'width':800,'height':384})
+    b.close()
