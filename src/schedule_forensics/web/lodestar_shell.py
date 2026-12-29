@@ -1,7 +1,13 @@
-"""LODESTAR's frame — the chrome every LODESTAR page wears (ADR-0539; rebuilt to the "Console"
+"""Marco's frame — the chrome every LODESTAR page wears (ADR-0539; rebuilt to the "Console"
 design handoff by ADR-0543, LODESTAR 2.0).
 
-LODESTAR is the One-Pager Timeline and the One-Pager Compare as a program of their own, and
+**The name (ADR-0597).** The program was LODESTAR until 2.10.1. What a person reads says Marco; the
+code keeps the older name in its module, class and style names, a comment that dates a change names
+the version it was made in, and the marks a restore looks for inside an export (the ``lodestar`` key,
+the "LODESTAR slide:" alt text, the "LODESTAR" sheet) stay as they are, so that every export opens in
+every version it opened in before.
+
+Marco is the One-Pager Timeline and the One-Pager Compare as a program of their own, and
 nothing else: no schedule analysis, no Ask-the-AI, no AI of any kind. Its pages are built from the
 SAME shared One-Pager pieces Polaris² serves; this module is only the frame around them, top to
 bottom: the CUI marking bar (compliance chrome — DESIGN-SYSTEM §6), the 56-px header (the mark,
@@ -28,12 +34,13 @@ from typing import Any
 
 from schedule_forensics.web.htmlkit import _DRAWER_HTML, CUI_MARKING, UNCLASSIFIED_MARKING, _e
 from schedule_forensics.web.lodestar_icons import icon, sprite
+from schedule_forensics.web.lodestar_marco import head, silhouette
 
 #: The program's name, its line, and its own version (never Polaris²'s package version: a
 #: LODESTAR.pyz run on a machine with Polaris² installed must not report Polaris²'s).
-NAME = "LODESTAR"
+NAME = "Marco"
 TAGLINE = "One-Pager Studio"
-VERSION = "2.10.1"
+VERSION = "3.0.0"
 #: The author's credit, shown on every page (operator request 2026-09-29): who created LODESTAR
 #: and where to send an issue or a question. A plain ``mailto:`` — never a web link (the air-gap
 #: scan flags any remote URL), and never pre-filled with anything from the page.
@@ -186,7 +193,7 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> 
     return (
         "<header class=ls-header role=banner>"
         '<a class=ls-brand href="/launch?replay=1" title="The launch page">'
-        "<span class=ls-brand-mark aria-hidden=true>&#10022;</span>"
+        f"<span class=ls-brand-mark aria-hidden=true>{head()}</span>"
         f"<b class=ls-brand-name>{NAME}</b><span class=ls-brand-tag>{TAGLINE}</span></a>"
         f'<nav class=aismat-tabs aria-label="{NAME} pages">{tabs}</nav>'
         "<span class=ls-spacer></span>"
@@ -229,7 +236,7 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> 
             variant="danger",
             left="power",
             kind="submit",
-            attrs=' title="Stop LODESTAR"',
+            attrs=' title="Stop Marco"',
             cls="ls-quit",
         )
         + "</form></header>"
@@ -352,10 +359,10 @@ _STOPPED_STYLE = (
     "font:15px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif}"
     "main{flex:1;display:grid;place-items:center;padding:32px 24px}"
     ".ls-stop{max-width:560px;display:flex;flex-direction:column;gap:14px}"
-    ".ls-stop-brand{display:flex;align-items:baseline;gap:10px;"
-    "font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;letter-spacing:.3em}"
-    ".ls-stop-brand span{color:GrayText;font-size:26px;letter-spacing:0}"
-    ".ls-stop-brand b{font-size:18px}h1{margin:0;font-size:30px;font-weight:600;line-height:1.2}"
+    ".ls-stop-brand{display:flex;align-items:center;gap:10px}"
+    ".ls-stop-brand span{color:GrayText;line-height:0}"
+    "@media print{.ls-stop-brand span{display:none}}"
+    ".ls-stop-brand b{font-size:22px}h1{margin:0;font-size:30px;font-weight:600;line-height:1.2}"
     "p{margin:0}a{color:LinkText}.ls-credit{font-size:12px;color:GrayText}"
     ".cui-banner{text-align:center;font-weight:700;font-size:11px;letter-spacing:2px;"
     "text-transform:uppercase;padding:5px 10px}"
@@ -380,8 +387,8 @@ def stopped_page(unclassified: bool = False, left_behind: tuple[str, ...] = ()) 
     ground, ink = _MARKING_COLOURS[cls]
     bar = f".cui-banner.{cls}{{background:{ground};color:{ink}}}"
     restart = (
-        "You can close this tab; start it again the way\nyou started it (LODESTAR.bat, "
-        "LODESTAR.command, or sh&nbsp;lodestar.sh)."
+        "You can close this tab; start it again the way\nyou started it (Marco.bat, "
+        "Marco.command, or sh&nbsp;marco.sh)."
     )
     if left_behind:
         named = "".join(f"\n<p>{_e(sentence)}</p>" for sentence in left_behind)
@@ -394,7 +401,7 @@ def stopped_page(unclassified: bool = False, left_behind: tuple[str, ...] = ()) 
 <div class="cui-banner {cls} top" data-no-i18n>{_e(text)}</div>
 <p class=ls-credit style="padding:6px 16px">{credit_html()}</p>
 <main><div class=ls-stop>
-<div class=ls-stop-brand><span aria-hidden=true>&#10022;</span><b>{NAME}</b></div>
+<div class=ls-stop-brand><span aria-hidden=true>{silhouette()}</span><b>{NAME}</b></div>
 <h1>{NAME} has stopped.</h1>
 {held}
 <p class=ls-credit><b>{NAME} {VERSION}</b> — {TAGLINE}. {credit_html()}.</p>

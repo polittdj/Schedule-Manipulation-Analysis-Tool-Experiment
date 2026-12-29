@@ -1052,14 +1052,14 @@ def _screen_problems(page: Any, lines: int | None = None) -> list[str]:
 #: Review (removed; it was on 2/1/27) and leaves off the same two: 5 of 7.
 _EXAMPLE_SOURCE = {
     "/onepager": (
-        "Source: example-list.xlsx · 6 items · generated 2026-09-30 by LODESTAR",
-        "Source: example-list.xlsx · 4 items · generated 2026-09-30 by LODESTAR",
+        "Source: example-list.xlsx · 6 items · generated 2026-09-30 by Marco",
+        "Source: example-list.xlsx · 4 items · generated 2026-09-30 by Marco",
     ),
     "/onepager-compare": (
         "Prior: example-prior.xlsx · Current: example-current.xlsx · 7 rows · moves in calendar "
-        "days · generated 2026-09-30 by LODESTAR",
+        "days · generated 2026-09-30 by Marco",
         "Prior: example-prior.xlsx · Current: example-current.xlsx · 5 rows · moves in calendar "
-        "days · generated 2026-09-30 by LODESTAR",
+        "days · generated 2026-09-30 by Marco",
     ),
 }
 

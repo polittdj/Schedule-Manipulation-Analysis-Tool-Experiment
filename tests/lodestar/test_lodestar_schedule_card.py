@@ -61,7 +61,7 @@ HELP = (
     "known by its Unique ID, and Compare matches two schedules by it: a schedule has no header "
     "to set up. With a .mpp in both slots of Compare, set a target task to see each task's "
     "driving slack: how far it can slip before it pushes the target task to the right. A .mpp "
-    "needs Java 17 or later and LODESTAR's converter folder (mpxj); an .xml needs nothing more."
+    "needs Java 17 or later and Marco's converter folder (mpxj); an .xml needs nothing more."
 )
 PICK_MORE = "Any other task: type its Unique ID above."
 OUTSIDE = "The target, Unique ID {}, is not one of these tasks."
@@ -604,7 +604,7 @@ def test_every_state_the_core_left_untested(live: cc.Live, state: str) -> None:
         live.press("/onepager/mapping", {"slot": "list", "lane": LANE})
         said = (
             # MOVED BY NAME (LODESTAR 2.7, item 9, A188): the sentence names the bound, now eight
-            "The schedule on the list slot is not held: LODESTAR keeps at most 8 schedules in "
+            "The schedule on the list slot is not held: Marco keeps at most 8 schedules in "
             "memory at a time, and this one was let go. Drop its file on the list slot again to "
             "change its fields."
         )

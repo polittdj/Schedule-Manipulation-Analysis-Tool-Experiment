@@ -106,7 +106,7 @@ _NONE_OF_THEM = (
     "schedule (.mpp) or MS Project's XML (.xml), and this file is none of them."
 )
 _WIDE_NO_MARK = (
-    "{shown} was not loaded: it is XML written as UTF-16 with no byte-order mark, which LODESTAR "
+    "{shown} was not loaded: it is XML written as UTF-16 with no byte-order mark, which Marco "
     "does not read rather than show its accented letters wrongly. Save the schedule as XML again "
     "in MS Project (File > Save As > XML Format), which writes UTF-8, and load that file."
 )
@@ -115,7 +115,7 @@ _OLD_EXCEL = (
     "Excel Workbook (.xlsx) and load that."
 )
 _LOCKED = (
-    "{shown} was not loaded: it is a password-protected Office file, which LODESTAR cannot open. "
+    "{shown} was not loaded: it is a password-protected Office file, which Marco cannot open. "
     "Save a copy without the password and load that."
 )
 _NOT_A_PROJECT = (

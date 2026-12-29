@@ -1,0 +1,17 @@
+import sys,re,zipfile,html,io
+from pathlib import Path
+from collections import Counter
+sys.path.insert(0,'/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/tests/lodestar'); sys.path.insert(0,'/home/user/Schedule-Manipulation-Analysis-Tool-Experiment/tests')
+def items(p):
+    z=zipfile.ZipFile(p); s=''.join(z.read(n).decode() for n in z.namelist() if re.fullmatch(r'ppt/slides/slide\d+\.xml',n))
+    return Counter(html.unescape(d) for d in re.findall(r'descr="(LODESTAR item: [^"]*)"',s))
+tot=bad=0
+for v in sys.argv[1:]:
+    for f in sorted(Path(f'out/v-{v}').glob('*.pptx')):
+        a=items(f)
+        for k in ('pptx','pdf','xlsx'):
+            g=Path(f'out/r-{v}')/f'{f.stem}_{k}~{f.stem.split("~")[1]}.pptx'
+            if not g.exists(): print(v,f.name,k,'MISSING'); bad+=1; continue
+            b=items(g); tot+=1
+            if a!=b: bad+=1; print(v,f.stem,k,len(a),len(b),list((a-b).items())[:2],list((b-a).items())[:2])
+print('restores compared',tot,'different',bad)

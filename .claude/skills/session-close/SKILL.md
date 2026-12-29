@@ -95,8 +95,8 @@ python -m build --wheel --outdir dist/wheel
 python tools/installer/build_installers.py dist/wheel/schedule_forensics-*.whl
 ```
 
-**And LODESTAR (ADR-0539), after the LAST `src/` edit:** `python tools/lodestar/build_lodestar.py`.
-`lodestar/LODESTAR.pyz` carries the One-Pager modules, page modules, server and static assets VERBATIM,
+**And Marco (ADR-0539; LODESTAR until ADR-0597), after the LAST `src/` edit:** `python tools/lodestar/build_lodestar.py`.
+`marco/Marco.pyz` carries the One-Pager modules, page modules, server and static assets VERBATIM,
 and `tests/lodestar/test_lodestar_pyz.py` holds it byte-identical to a fresh build — any edit to a
 member turns that test red until the file is rebuilt. The members are exactly what
 `tools/lodestar/build_lodestar.py` names (`MODULES`, `RENAMED`, and `lodestar/server.py`'s

@@ -1,15 +1,15 @@
-// lodestar_launch.js — LODESTAR 2.0's launch page (ADR-0543, the "Console" design handoff).
+// lodestar_launch.js — Marco's launch page, LODESTAR 2.0's (ADR-0543, the "Console" design handoff).
 //
 // Loaded in <head>, synchronously, so the operator's opt-out ("go straight to the studio next
-// time") redirects before anything paints — the same storage key v1 used (sf-boot-skip), so the
-// choice survives the upgrade; ?replay=1 (the header's mark) shows the page anyway. Then, once the
-// page is parsed: the hero cycles every 6.5 s while idle (a dot picks one), TAKE A STAR FIX walks
+// time") redirects before anything paints — under a key of Marco's own (ADR-0597): a
+// LODESTAR on this computer shares the address, and its choice was made before Marco was on the page; ?replay=1 (the header's mark) shows the page anyway. Then, once the
+// page is parsed: the hero cycles every 6.5 s while idle (a dot picks one), SHOW ME THE WAY walks
 // the six stages 650 ms apart and opens the welcome panel, Escape skips to the studio.
 //
 // Strict CSP (script-src 'self'): no inline script; the copy arrives in #lsBoot (JSON, not code).
 (function () {
   "use strict";
-  var SKIP_KEY = "sf-boot-skip";
+  var SKIP_KEY = "marco-launch-skip";
   function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function persist(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* in-page only */ } }
   function boot() {
@@ -71,6 +71,29 @@
         }, reduced ? 0 : (B.stageMs || 650) * (i + 1));
       });
     });
+    // Marco: the style sheet plays him once as the page opens, then he breathes and blinks. A press
+    // plays him again; Pause stops all of it where he stands, and Play goes on from there. Under
+    // reduced motion nothing moves, so he is a picture: no press, and the style sheet hides Pause.
+    var marco = document.getElementById("lsMarco"), pause = document.getElementById("lsMarcoPause");
+    if (marco && pause) {
+      var around = document.getElementById("lsMarcoBox"), says = marco.getAttribute("aria-label");
+      var hold = function (still) {
+        around.classList.toggle("is-paused", still);
+        pause.title = still ? "Let Marco move again" : "Stop Marco moving";
+      };
+      var picture = function (still) {
+        marco.disabled = still;
+        if (still) marco.removeAttribute("title"); else marco.title = "Watch Marco again";
+        marco.setAttribute("aria-label", still ? says : says + " Press to watch again.");
+      };
+      picture(reduced);
+      if (window.matchMedia) window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", function (ev) { picture(ev.matches); });
+      pause.addEventListener("click", function () { hold(!around.classList.contains("is-paused")); });
+      marco.addEventListener("click", function () {
+        hold(false);
+        marco.classList.remove("is-on"); void marco.offsetWidth; marco.classList.add("is-on");
+      });
+    }
     var never = document.getElementById("lsNever");
     if (never) {
       never.checked = stored(SKIP_KEY) === "1";

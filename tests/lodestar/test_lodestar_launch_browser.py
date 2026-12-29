@@ -1,14 +1,14 @@
 """LODESTAR's launch page in a real browser (ADR-0541; rebuilt to the "Console" design handoff by
 ADR-0543): it paints without an error, the copy is LODESTAR's, the marking bars and the credit
 stay on the page at a laptop and a phone width in all four views, the hero cycles (and holds
-still under reduced motion), the star fix ends on the welcome panel that opens the studio, and
+still under reduced motion), Show me the way ends on the welcome panel that opens the studio, and
 the skip, Escape and the opt-out land on the Timeline — with ``?replay=1`` the way back in.
 
 Re-aimed by ADR-0543 from v1's Polaris² boot screen (``#sfBoot*``, ``window.SFBoot``, the
 ``sf-theme`` themes console / daylight / apollo / jarvis). v1's particle canvas and its
 ``--boot-accent`` gold were retired by the design — the page has no canvas and no sound (pinned
-absent below), and its gold is the view's ``--accent-gold`` token, which the ✦ mark must wear in
-every view.
+absent below). Since ADR-0597 the brand is the name as the operator's picture writes it, whose
+letters must wear the view's ``--marco-word`` token in every view (the ✦ wore ``--accent-gold``).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ TODAY = dt.date(2026, 9, 1)
 VIEWS = ("dark", "bright", "contrast", "console")
 WIDTHS = (1440, 390)
 #: The stories the hero tells, by their kickers' openings (typed from the handoff).
-KICKERS = ("01 — LODESTAR", "02 — PRIOR AND CURRENT", "03 — YOUR LOGIC")
+KICKERS = ("01 — MARCO", "02 — PRIOR AND CURRENT", "03 — YOUR LOGIC")
 
 
 @pytest.fixture(scope="module")
@@ -64,11 +64,11 @@ _STATE = """() => {
       && el.getClientRects().length > 0; };
   const bars = [...document.querySelectorAll('.cui-banner')];
   const credits = [...document.querySelectorAll('a[href^="mailto:"]')];
-  const mark = document.querySelector('.ls-launch-mark');
+  const mark = document.querySelector('.ls-launch-brand .marco-word path');
   const probe = document.createElement('span');
-  probe.style.color = 'var(--accent-gold)';
+  probe.style.color = 'var(--marco-word)';
   document.body.appendChild(probe);
-  const gold = getComputedStyle(probe).color;
+  const word = getComputedStyle(probe).color;
   probe.remove();
   return {
     theme: document.documentElement.dataset.theme,
@@ -83,8 +83,10 @@ _STATE = """() => {
     stages: document.querySelectorAll('[data-ls-stage]').length,
     star: shown(document.getElementById('lsStarFix')),
     skip: shown(document.getElementById('lsSkip')),
-    mark: getComputedStyle(mark).color, gold: gold,
-    hscroll: document.documentElement.scrollWidth > vw + 1,
+    mark: getComputedStyle(mark).stroke, word: word,
+    // the page itself scrolls in its own box: ask both
+    hscroll: document.documentElement.scrollWidth > vw + 1
+      || document.querySelector('.ls-launch-main').scrollWidth > vw,
   };
 }"""
 
@@ -117,25 +119,26 @@ def test_the_page_paints_as_lodestar_with_its_chrome_on_screen(
     assert got["bars"] == 2 and got["barsInside"], got
     assert got["credits"] == 2 and got["creditsShown"], got  # the credit top and bottom (§7c)
     assert got["noisy"] == 0, got  # no canvas, no sound (ADR-0543 retired v1's)
-    assert got["brandInside"] and got["brand"] == "✦ LODESTAR One-Pager Studio", got
-    assert got["kicker"].startswith(KICKERS[0]) and "star to steer by" in got["h1"]
+    assert got["brandInside"] and got["brand"] == "One-Pager Studio", got
+    assert got["kicker"].startswith(KICKERS[0])
+    assert got["h1"].replace("\u00a0", " ") == "One list. One slide. One guide to lead the way."
     assert got["stages"] == 6 and got["seq"] == "PRE-FLIGHT"
-    assert got["star"] and got["skip"], got  # scripting on: the star fix shows beside the skip
+    assert got["star"] and got["skip"], got  # scripting on: Show me the way is beside the skip
     assert not got["hscroll"], f"{view}@{width}: the page scrolls sideways"
-    # the ✦ wears this view's gold (a logotype: WCAG 1.4.3 sets it no contrast minimum)
-    assert got["mark"] == got["gold"], (view, got["mark"], got["gold"])
+    # the name wears this view's own ink (a logotype: WCAG 1.4.3 sets it no contrast minimum)
+    assert got["mark"] == got["word"], (view, got["mark"], got["word"])
 
 
-def test_mutation_a_mark_off_its_gold_is_named(browser: Any, base: str) -> None:
-    """MUTATION: the ✦ painted in the faint text token — the same probe sees it is not the
-    view's gold."""
+def test_mutation_a_name_off_its_ink_is_named(browser: Any, base: str) -> None:
+    """MUTATION: the name painted in the faint text token — the same probe sees it is not the
+    view's own ink."""
     ctx = _context(browser, "dark", 1440)
     page = ctx.new_page()
     page.goto(base + "/launch")
-    page.add_style_tag(content=".ls-launch-mark{color:var(--text-faint)!important}")
+    page.add_style_tag(content=".marco-word{color:var(--text-faint)!important}")
     got = page.evaluate(_STATE)
     ctx.close()
-    assert got["mark"] != got["gold"]
+    assert got["mark"] != got["word"]
 
 
 def _hero_story(browser: Any, base: str, steps: tuple[int, ...], *, reduced: bool) -> list[str]:
@@ -240,17 +243,31 @@ def test_the_opt_out_goes_straight_to_the_studio_next_time(browser: Any, base: s
     page.wait_for_selector("#lsNeverWrap")
     page.click("#lsNeverWrap")  # the A1 check's label (its box is the visible control)
     assert page.is_checked("#lsNever")
-    assert page.evaluate("localStorage.getItem('sf-boot-skip')") == "1"  # v1's key, kept
+    assert page.evaluate("localStorage.getItem('marco-launch-skip')") == "1"  # Marco's own key
     page.goto(base + "/launch")
     page.wait_for_url("**/onepager")
     assert page.url.endswith("/onepager")
-    page.goto(base + "/launch?replay=1")  # the way back in (the header's ✦ links here)
+    page.goto(base + "/launch?replay=1")  # the way back in (the header's mark links here)
     page.wait_for_selector("#lsHeroK:not(:empty)")
     assert page.url.endswith("/launch?replay=1")
     assert page.is_checked("#lsNever")  # the box says what is saved
     page.click("#lsNeverWrap")
-    assert page.evaluate("localStorage.getItem('sf-boot-skip')") == "0"
+    assert page.evaluate("localStorage.getItem('marco-launch-skip')") == "0"
     page.goto(base + "/launch")
     page.wait_for_selector("#lsHeroK:not(:empty)")
     assert page.url.endswith("/launch")
     ctx.close()
+
+
+def test_an_opt_out_made_in_lodestar_does_not_hide_marco(browser: Any, base: str) -> None:
+    """ADR-0597: the two programs share an address, so LODESTAR's stored "go straight to the
+    studio" is there when Marco starts. It was a choice about another page: Marco's shows. His own
+    opt-out, the same way stored, is honoured (the twin: the redirect still works)."""
+    for key, lands in (("sf-boot-skip", "/launch"), ("marco-launch-skip", "/onepager")):
+        ctx = browser.new_context(viewport={"width": 1366, "height": 768})
+        ctx.add_init_script(f"localStorage.setItem('{key}', '1')")
+        page = ctx.new_page()
+        page.goto(base + "/launch")
+        page.wait_for_url("**" + lands)
+        assert page.locator("#lsMarco").count() == (1 if lands == "/launch" else 0), key
+        ctx.close()

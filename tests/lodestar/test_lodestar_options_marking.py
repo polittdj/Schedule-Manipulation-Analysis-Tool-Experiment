@@ -44,7 +44,7 @@ from schedule_forensics.web.onepager import onepager_deck
 from schedule_forensics.web.onepager_compare import onepager_compare_deck
 
 TODAY = pushed.TODAY
-GEN = "LODESTAR"
+GEN = "Marco"
 #: The two sentences, typed.
 CUI = "Controlled Unclassified Information • CUI"
 UNC = "Unclassified • no CUI controls asserted"

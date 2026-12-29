@@ -24,7 +24,7 @@ from test_lodestar_menus import MENUS, _entries, _menu, act, served, session
 from schedule_forensics.web.lodestar_shell import VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
-KIT = ROOT / "lodestar"
+KIT = ROOT / "marco"
 GUIDES = ("INSTALL.md", "MANUAL.md")
 _NAMED = re.compile(r"\*\*([A-Z][a-z]+) ▸ (.+?)\*\*")
 _PICTURE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
@@ -76,7 +76,7 @@ def _missing_pictures(text: str, base: Path) -> list[str]:
 @pytest.mark.parametrize("name", GUIDES)
 def test_the_version_in_the_guide_is_the_programs(name: str) -> None:
     text = _text(name)
-    assert text.startswith(f"# LODESTAR {VERSION}: ")
+    assert text.startswith(f"# Marco {VERSION}: ")
     assert _wrong_versions(text) == []
     # the manual's last chapter is about THIS release
     if name == "MANUAL.md":
@@ -104,8 +104,8 @@ def test_every_picture_is_there_and_used() -> None:
 def test_the_checks_go_red_on_a_guide_that_is_wrong() -> None:
     manual = _text("MANUAL.md")
     pages = _on_the_page()
-    assert _wrong_versions(manual.replace(f"LODESTAR {VERSION}:", "LODESTAR 2.9.0:")) == ["2.9.0"]
-    file = "`python-3.14.11-amd64.exe` and `LODESTAR-2.9.0.zip`"  # Python's file is no fault
+    assert _wrong_versions(manual.replace(f"Marco {VERSION}:", "LODESTAR 2.9.0:")) == ["2.9.0"]
+    file = "`python-3.14.11-amd64.exe` and `Marco-2.9.0.zip`"  # Python's file is no fault
     assert _wrong_versions(file) == ["2.9.0"]
     renamed = manual.replace("Format ▸ Timescale…", "Format ▸ Time scale…", 1)
     assert _not_on_the_page(renamed, pages) == ["Format ▸ Time scale…"]

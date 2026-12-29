@@ -440,8 +440,7 @@ def not_held(doc: OnePagerDoc) -> str:
     its record" was said of all three."""
     if doc.schedule_digest:
         return (
-            f"LODESTAR keeps at most {MAX_HELD} schedules in memory at a time, and this one was "
-            "let go"
+            f"Marco keeps at most {MAX_HELD} schedules in memory at a time, and this one was let go"
         )
     mapping = doc.mapping
     if doc.items and (mapping is None or not (mapping.lane and mapping.include)):

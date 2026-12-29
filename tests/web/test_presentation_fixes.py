@@ -76,6 +76,7 @@ def test_no_mdash_entity_sentinel_values_remain_in_app_source() -> None:
             APP_SRC.with_name("launch.py"),
             APP_SRC.with_name("lodestar_icons.py"),
             APP_SRC.with_name("lodestar_launch.py"),
+            APP_SRC.with_name("lodestar_marco.py"),
             APP_SRC.with_name("lodestar_shell.py"),
             APP_SRC.with_name("lodestar_studio.py"),
             APP_SRC.with_name("margin.py"),

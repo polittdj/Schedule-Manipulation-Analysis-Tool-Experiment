@@ -343,23 +343,23 @@ dashboard. Stop it with `Ctrl-C`.
     control above the slide — one setting for both One-Pager pages and every PowerPoint they export
     (the Excel exports carry no date). The subtitle says "Prepared" on the day the slide is made and
     names the data date beside it when the two differ. A slide draws dates from 0002-01-01 to
-    9998-12-31 only (#738): a list row dated outside is skipped, by name (in LODESTAR a risk row
+    9998-12-31 only (#738): a list row dated outside is skipped, by name (in Marco a risk row
     too), and a data date or date window outside is not applied. A year typed 0002 to 0099 in a
     list is a known issue: "3/28/0026" is read as 2026 with no word, and "0026-03-28" is read as
     the year 26 but labelled "3/28/26" on the slide — write every year in full.
-    The same two pages ship on their own as **LODESTAR** (`lodestar/` in the repository) — see below.
+    The same two pages ship on their own as **Marco** (`marco/` in the repository) — see below.
 13. **Wipe Session** — clears all loaded schedules and derivatives from memory (including the
     Target UID).
 
-### LODESTAR — the One-Pager pages as their own program
+### Marco — the One-Pager pages as their own program
 
-**LODESTAR — One-Pager Studio** (ADR-0539; created by David Politte, david.j.politte@nasa.gov) is
-the One-Pager Timeline and the One-Pager Compare as a single file, `lodestar/LODESTAR.pyz`, that
+**Marco — One-Pager Studio** (LODESTAR until version 3.0.0: ADR-0597; ADR-0539; created by David Politte, david.j.politte@nasa.gov) is
+the One-Pager Timeline and the One-Pager Compare as a single file, `marco/Marco.pyz`, that
 needs nothing but **Python 3.10 or newer** for an Excel list or an MS Project XML file — no install,
 no internet, no AI; a native `.mpp` also needs **Java 17 or newer** and the converter folder
-`tools/mpxj` kept beside the archive as `mpxj` (LODESTAR 2.5). Share the whole `lodestar/` folder
-(with `mpxj`, for a `.mpp`); recipients double-click `LODESTAR.bat` (Windows), `LODESTAR.command` (macOS) or
-run `sh lodestar.sh` (Linux) and read `lodestar/README.md`. It is built from the very modules
+`tools/mpxj` kept beside the archive as `mpxj` (LODESTAR 2.5). Share the whole `marco/` folder
+(with `mpxj`, for a `.mpp`); recipients double-click `Marco.bat` (Windows), `Marco.command` (macOS) or
+run `sh marco.sh` (Linux) and read `marco/README.md`. It is built from the very modules
 Polaris² runs, so both programs draw the same slide from the same list; after changing any of
 them, rebuild it with `python tools/lodestar/build_lodestar.py` (a test fails until you do).
 Since **LODESTAR 2.0** (ADR-0543) it is a studio of its own rather than a copy of the Polaris²
@@ -379,14 +379,16 @@ a **Ctrl+K** command palette; a seven-step **Tour** and **Show me** demonstratio
 copy and change nothing; a data-date **slider** whose red line moves as you drag; drag one item
 onto another to link them; a DATA drawer, full-screen and **Print** (since LODESTAR 2.5 each slide
 on a sheet of its own between its two marking strips in Edge or Chrome, else ONE marked sheet that
-says why — `lodestar/README.md` has the detail); and four views — Bright (the default since LODESTAR 2.6), Dark,
+says why — `marco/README.md` has the detail); and four views — Bright (the default since LODESTAR 2.6), Dark,
 High contrast, Console. Its fonts
 and icons are carried inside the archive. With scripting off it still works as plain forms.
-It opens on its own **launch page** — the ✦ mark, a three-story hero, **Take a star fix** (six
+It opens on its own **launch page** — Marco the robot, who taps the plan on his clipboard and then points at you
+(once, as the page opens; click him to see it again; a small **Pause** stops all of his movement; still under reduced motion), a
+three-story hero, **Show me the way** (six
 stages ending on a welcome panel that opens either page), **Skip to the studio** and the "go
 straight to the studio next time" opt-out, with the lists aboard and the data date as real facts —
 and on its first run writes a Desktop shortcut with its own icon (once; `--shortcut` again,
-`--no-shortcut` never), as `lodestar/README.md` explains.
+`--no-shortcut` never), as `marco/README.md` explains.
 **LODESTAR 2.2** (ADR-0545) reads the six-column template with the **Unique ID** column, matches
 Compare's two lists by it, keeps every swimlane name whole and both dates on every label, keeps
 everything on the slide, and lists the **change log** in its DATA drawer; a 2.2 export of a
@@ -455,7 +457,9 @@ shading off the slide, the PowerPoint and the PDF; each slide has its own switch
 exported file still holds every % complete**: the PowerPoint and the PDF in their hidden record, the Excel file in its open "(restore)" sheet, the
 PowerPoint also in the alt text of each bar. Restore needs them, and anyone who has the file can read them. A slide with rows of
 its own, or with the % complete hidden, is record format 9, which 2.9.0 refuses by name.
-`lodestar/README.md` says all of it in full, with its limits.
+**Marco 3.0** (ADR-0597) is the new name, the robot and the new file names. No slide, date or number changes; every export of
+LODESTAR 2.1 or later restores in it, and 2.10.1 restores its exports. LODESTAR's own Desktop shortcut is left alone.
+`marco/README.md` says all of it in full, with its limits.
 
 ## 4. Verifying a number (forensic use)
 

@@ -139,6 +139,7 @@ LAYER_ORDER = (
     # the studio (it renders inside the frame) and the launch page (it borrows the studio's
     # list→slide animation). All of them sit below `state`, with the rest of what LODESTAR.pyz
     # carries.
+    "lodestar_marco.py",
     "lodestar_icons.py",
     "lodestar_history.py",
     "lodestar_actions.py",
@@ -207,6 +208,7 @@ VIEW_MODULES = (
     "launch.py",
     "lodestar_icons.py",
     "lodestar_launch.py",
+    "lodestar_marco.py",
     "lodestar_shell.py",
     "lodestar_studio.py",
     "margin.py",

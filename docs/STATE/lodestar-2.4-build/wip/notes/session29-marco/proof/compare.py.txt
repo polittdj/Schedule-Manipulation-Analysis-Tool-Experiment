@@ -1,0 +1,27 @@
+"""cmp2.py A B : every part of every file of A equals B's once the program's name is written one way. Anything else is printed."""
+import sys, re, zipfile, io
+from pathlib import Path
+sys.argv, keep = [sys.argv[0]], sys.argv[1:]
+from pypdf import PdfReader
+def parts(p):
+    d=p.read_bytes()
+    if p.suffix=='.pdf':
+        r=PdfReader(io.BytesIO(d)); out={'meta':str(dict(r.metadata or {})).encode()}
+        for i,g in enumerate(r.pages): out[f'page{i}']=g.get_contents().get_data(); out[f'box{i}']=str(g.mediabox).encode()
+        for n,v in r.attachments.items(): out['att:'+n]=b''.join(v)
+        return out
+    z=zipfile.ZipFile(io.BytesIO(d)); return {n:z.read(n) for n in z.namelist()}
+A,B=map(Path,keep[:2])
+one=lambda b: re.sub(rb'LODESTAR|Marco',b'NAME',b)
+fa,fb={p.name for p in A.iterdir()},{p.name for p in B.iterdir()}
+n=eq=name=0; bad=[]
+if fa!=fb: bad.append(('files',sorted(fa^fb)))
+for f in sorted(fa&fb):
+    a,b=parts(A/f),parts(B/f)
+    if list(a)!=list(b): bad.append((f,'parts'))
+    for k in a:
+        n+=1
+        if a[k]==b.get(k): eq+=1
+        elif one(a[k])==one(b.get(k,b'')): name+=1
+        else: bad.append((f,k))
+print(f'{A.name} vs {B.name}: {len(fa)} files, {n} parts: {eq} equal, {name} differ only in the name, {len(bad)} OTHER',bad[:5])

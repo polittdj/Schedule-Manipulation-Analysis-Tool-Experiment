@@ -22,7 +22,7 @@ import sys
 # double-clicked it with, and an older one must get a sentence, not a traceback
 if sys.version_info < (3, 10):  # noqa: UP036
     major, minor = sys.version_info[:2]
-    sys.stderr.write(f"LODESTAR needs Python 3.10 or newer (this is {major}.{minor}).\n")
+    sys.stderr.write(f"Marco needs Python 3.10 or newer (this is {major}.{minor}).\n")
     raise SystemExit(1)
 
 #: What the interpreter had loaded before LODESTAR's own code ran (a site hook's modules are
@@ -84,7 +84,7 @@ def run() -> int:
 
     foreign = _foreign(_BEFORE)
     if foreign:
-        sys.stderr.write(f"LODESTAR refuses to start: it loaded {', '.join(foreign)}.\n")
+        sys.stderr.write(f"Marco refuses to start: it loaded {', '.join(foreign)}.\n")
         return 2
     return main()
 

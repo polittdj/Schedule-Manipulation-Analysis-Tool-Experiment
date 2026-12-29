@@ -186,7 +186,7 @@ own takeaway**. A count with no scope beside it will be read against whatever th
 the page is about. When two surfaces share a dataset, assert they embed it **byte for
 byte** rather than that both "look right": one schedule must never yield two answers.
 
-## 7c. Operator-drawn annotations and the LODESTAR frame (ADR-0539)
+## 7c. Operator-drawn annotations and the Marco frame (ADR-0539)
 **An annotation the operator draws is a statement, not a verdict.** The One-Pager's logic links
 (both One-Pager pages) are drawn in `--ink` (the slide's print ink in the .pptx), never a status hue:
 `--bad`/`--ok`/`--warn` already mean slip / pull-in / caution on the same slide, and `--accent` and
@@ -221,7 +221,7 @@ the second. A flagged summary stands directly above the first of its own tasks i
 column to the chart's right edge (Compare: to the CHANGE SUMMARY's). Under the last swimlane only when it is White, half a point below
 it, clear of the data-date caption. One rule says where (`reports/onepager.py` `lane_dividers`); its answer travels in the layout
 (`dividers`), so no painter works out a line. The colour is `5B6675` in the PowerPoint, the PDF, Bright and print (`--lane-divider`),
-the muted ink (`--text-muted`) in LODESTAR's dark views and `--muted` on Polaris²'s two pages.
+the muted ink (`--text-muted`) in Marco's dark views and `--muted` on Polaris²'s two pages.
 
 **The rows above the swimlanes (LODESTAR 2.10, ADR-0583; the operator, 2026-12-22 and 24).** Years over months is the usual timeline. The
 analyst may choose one to three rows instead, each slide its own: years, half years, quarters, months, weeks, days
@@ -260,7 +260,7 @@ the items cannot hide one. ONE slide wherever the list fits at a 5.0-pt label or
 slide, nothing left off, each subtitle ending `slide k of n` (`slide_of`), a swimlane that runs on
 to the next slide named again with `CONTINUED` (" (continued)"), and a link whose two ends stand on
 different slides not drawn but named (`ON_SLIDE_REASON`); the page shows one slide at a time
-(LODESTAR's pager ‹ ›) and every export and print carries every slide. Three rulings live here: the marking switch feeds the page, every PowerPoint and PDF, and the
+(Marco's pager ‹ ›) and every export and print carries every slide. Three rulings live here: the marking switch feeds the page, every PowerPoint and PDF, and the
 Excel exports' printed header and footer (the operator's answer of 2026-12-10 reversed ADR-0540's
 ruling (a); a writer handed no marking still prints the CUI header — over-marking, never under); **slide content drawn at the
 slide's own point size — the SS / FF / SF tag, 3.8–13.8 px at 1440 depending on the slide's density
@@ -271,7 +271,7 @@ sits in the SVG's empty strip under the legend: the lanes reach the legend on ev
 
 **The red line is the DATA DATE, and says so (ADR-0541).** Both One-Pager slides draw their red
 line at the operator's data date when one is set (the **Data date** control, one setting for both
-pages) and at the computer's date otherwise (in LODESTAR, otherwise at the status date of the
+pages) and at the computer's date otherwise (in Marco, otherwise at the status date of the
 schedule the page draws, where it has one — Compare: the later of the two schedules' status dates, since LODESTAR 2.6
 (the CURRENT's in 2.5; ADR-0577); DD, R-84 (3)); the caption reads `DATA DATE m/d/yy`, the legend
 `Data date (m/d/yy)`, the page's chip `DATA DATE yyyy-mm-dd` — never "today", which a chosen date
@@ -281,7 +281,7 @@ sits `TODAY_CAPTION_DY` (5.5 pt) below the last lane band: at 4.5 its box lay 0.
 band (measured in Chromium; the ink was 0.09 pt clear).
 
 **The page is kept, and the operator's words are kept whole (ADR-0545; operator request
-2026-11-30).** Four rules bind every painter of the One-Pager slide — LODESTAR's, both Polaris²
+2026-11-30).** Four rules bind every painter of the One-Pager slide — Marco's, both Polaris²
 pages, the .pptx and the PDF — and the LAYOUT owns all four (a painter still computes no geometry):
 (1) **a swimlane's name is never abbreviated** — its `lines`, joined by spaces, ARE the name; it
 wraps to any number of lines, steps 12 → 4.5 pt, the name column widens (`lane_col_x1` one of
@@ -326,7 +326,7 @@ that needs it is a failure, and the browser proof asserts none of the seeded pop
 painter breaks the line there. **Its furniture keeps clear too**: a year label is centred where
 the layout says (`years[].label_x`, never a painter's own "middle of the band") — beside the
 marker when the marker stands in the middle of its year, not drawn where the band has no room
-beside it — so LODESTAR's marker (line and triangle) is whole in the year row; and the dated
+beside it — so Marco's marker (line and triangle) is whole in the year row; and the dated
 caption's zone under the last band (`CAPTION_ZONE`, 7.5 pt) holds its box above the legend's
 rule and above the legend's own "Data date" symbol, the one legend symbol taller than a chip.
 On the two Polaris² pages the tool-wide marker
@@ -344,7 +344,7 @@ ink and the ink 2.2 set inside a bar), white, and its darkest ink (`--ink-darkes
 the view is light, that same dark ink where it is dark) — and it must reach 4.5:1: a hue and view
 on which none does fails `tests/web/test_onepager_bar_ink.py` by name. The ink is a TOKEN per hue
 and view, never a hex at a call site (§0): `--lane-N-ink` in `sf-themes.css` on the Polaris² pages,
-`--viz-N-contrast` in `lodestar_tokens.css` in LODESTAR, each put on the item's group as
+`--viz-N-contrast` in `lodestar_tokens.css` in Marco, each put on the item's group as
 `--bar-ink`; the two exporters make the same choice over the print palette
 (`reports/pptx.py::contrast_ink`). The palette's hues do not change. A painter applies it only
 where the layout says the dates are at the bar (`date_runs`): a slide laid out with
@@ -409,13 +409,13 @@ drawn in its own pieces, without dots.
 
 **A table that is the record gets its own panel, not a tooltip (ADR-0545).** The Compare page's
 **Change log** — one row per item that is not plainly unchanged — is a §3 table panel (head, a
-one-line description, `⤓ EXCEL`); LODESTAR lists the same rows in its DATA drawer. The slide's
+one-line description, `⤓ EXCEL`); Marco lists the same rows in its DATA drawer. The slide's
 summary box may say `+N more in the change log`; it may never drop a change silently. How the two
 lists were matched (by Unique ID, or by swimlane and name and why) is a notice of its own, and
 rows whose Unique ID repeats are headed apart from DUPLICATE NAME rows — they ARE compared.
 
 **LODESTAR 2.0 has a design system of its own (ADR-0543 — the operator's "Console" design
-handoff, adopted 2026-10-01).** LODESTAR no longer loads Polaris²'s sheets or scripts
+handoff, adopted 2026-10-01).** Marco no longer loads Polaris²'s sheets or scripts
 (`sf-themes.css`, `base.css`, `hud.css`, `theme.js`, `gantt.js`, `chartframe.js`, `launch.*`) —
 with ONE exception since LODESTAR 2.5 (#738, lane P): Polaris²'s `printguard.js`, served unchanged
 as the first script of the studio's head and of the launch page's, so both programs decide by one
@@ -433,27 +433,39 @@ exception, in `lodestar_shell._MARKING_COLOURS`). This sanctions ONE more token 
 program; it is not a precedent for a Polaris² page. Its fonts (IBM Plex Sans / Mono, Space
 Grotesk, OFL) are vendored as `static/fonts/*.woff2` with their licence beside them — the repo's
 first vendored type, so `pyproject.toml`'s package-data names `web/static/fonts/*`. Its icons are
-an inline Lucide sprite (`lodestar_icons.py`, ISC) — no icon font, no request. LODESTAR's slide
+an inline Lucide sprite (`lodestar_icons.py`, ISC) — no icon font, no request. Marco's slide
 has its own painter (`static/lodestar_slide.js`) over the SAME layout JSON both programs compute
 (`reports/onepager*.py`), so §4's data-date line is drawn there as the layout places it — the
 layout, not the painter, owns its position, size and caption (`DATA DATE m/d/yy`), which is §4's
 point; Polaris²'s pages still draw it through `SFGantt.dataDateLine`. The panel toolbar is the
-handoff's (help · DATA · Excel · full screen), and LODESTAR's full-screen is its own overlay —
+handoff's (help · DATA · Excel · full screen), and Marco's full-screen is its own overlay —
 Polaris²'s `panelkit.js` is not loaded there. Motion follows the handoff (120/200/320 ms, the
 list→slide animation, the slide's reveal) and **`prefers-reduced-motion` stills every one of
 them** — the hero holds, the transit steps without pauses, the reveal and the pulses are off.
 
-**LODESTAR's launch page (ADR-0541, rebuilt by ADR-0543)** is its own page now, not Polaris²'s
-boot screen: two columns on the graticule — the ✦ mark, a hero that cycles LODESTAR's three
-stories (6.5 s; still under reduced motion), **Take a star fix** (six stages, 650 ms apart, ending
+**Marco's launch page (ADR-0541, rebuilt by ADR-0543 and ADR-0597)** is its own page now, not Polaris²'s
+boot screen: two columns on the graticule. On the left the name, a hero that cycles Marco's three
+stories (6.5 s; still under reduced motion), **Show me the way** (six stages, 650 ms apart, ending
 on a welcome panel that opens either page), **Skip to the studio**, the "go straight to the studio
-next time" opt-out (v1's `sf-boot-skip` key, read before paint), three real tiles (lists aboard,
-the data date, the stage; an em dash when empty) — and, on the right, the list→slide animation that
-shows what the program does. It has **no sound and no canvas** (§8 binds Polaris²'s hum; LODESTAR
+next time" opt-out (`marco-launch-skip`, read before paint) and three real tiles (lists aboard,
+the data date, the stage; an em dash when empty). On the right Marco himself (below), alone; under both the six
+stages. The list→slide animation left this page on the operator's word (2026-12-28) and teaches on the studio's empty page
+only. It has **no sound and no canvas** (§8 binds Polaris²'s hum; Marco
 plays none). §7a's four rules hold: both marking bars and the drawer from the same functions, real
-facts or `—`, theme-following (the A1 views), reduced motion STILL not blank. LODESTAR's favicon and
-its Desktop shortcut carry the same picture — a nautical compass since LODESTAR 2.5, the ✦ before
-it (`desktop_icon.lodestar_ico_bytes`).
+facts or `—`, theme-following (the A1 views), reduced motion STILL not blank. Marco's favicon and
+its Desktop shortcut carry the same picture — his head on an orange square (`tools/lodestar/build_icon.py` draws it from the
+page's own drawing; a compass, and a ✦, before ADR-0597).
+
+**Marco the robot (ADR-0597; the operator's picture, 2026-12-21 and 28)** is an ILLUSTRATION, and the one place where a view does
+not change the colours: his paints are fixed (as the marking bars are) and stand in the drawing (`web/lodestar_marco.py`), most of
+them the stops of gradients that nothing else may read. What the view does change is two tokens round him: the ink of the name's
+letters (`--marco-word`) and the light behind him (`--marco-glow`), which holds his dark outline on a dark ground. He stands in
+three places — whole on the launch page, 495 px wide where the window has room, his head as the mark in the header, his
+head in one colour (the text's own) on the page shown after Quit — and **nowhere else**: never on a slide, an export or a print, never
+over the marking bars or the handling notice, and he never moves on a working page. His motion is CSS alone: a story of nine
+seconds, once, and then he breathes and blinks. **Motion that goes on has a control (WCAG 2.2.2):** the small Pause under him stops
+every part where it is, and where no script runs, so that it could not work, he stands still. A click plays the story again, and
+every rule outside the motion is the last pose, so reduced motion shows him whole and still.
 
 **A swimlane's background (LODESTAR 2.8.1, ADR-0581)** is its own tint (band 16 %, name block 28 %) or the analyst's choice of
 White or Grey, over the whole swimlane — band, name block, CHANGE SUMMARY box — while its bars, 3-pt edge and legend chip keep its
@@ -461,7 +473,7 @@ colour. White `FFFFFF` and Grey `E2E2E2` in Bright, print, the PowerPoint and th
 ALPHA token (`--lane-ground-grey`), so the month lines still show, and in the dark views it is the most that keeps every bar at 3:1. The background and the bar and milestone colour are two
 things, chosen in two panes, each named for what it colours (the operator, 2026-12-22): never "swimlane colour" for the bars.
 
-**The LODESTAR frame** — a header 56 px high (taller only in a window of 1,000 px or less, where it wraps: the command box
+**The Marco frame** — a header 56 px high (taller only in a window of 1,000 px or less, where it wraps: the command box
 gives way first, then the tagline, so the marking switch, Undo, Redo and Quit are in view down to 360 px — ADR-0581; the mark, the two pages as `nav` links with
 `aria-current=page` — not ARIA tabs, they navigate — the command palette, Undo / Redo, the view
 menu, the marking switch, Quit), a menu bar under it, a side panel that holds only the REQUIRED

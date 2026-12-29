@@ -63,14 +63,14 @@
     return post("/api/" + action, body).then(function (res) {
       view.busy = false;
       letGo(m);
-      if (!res.ok) { view.scaleSent = null; toast(res.data && res.data.error ? res.data.error : "LODESTAR refused that.", "warn"); flushQueue(); flushPendingToday(); return null; }
+      if (!res.ok) { view.scaleSent = null; toast(res.data && res.data.error ? res.data.error : "Marco refused that.", "warn"); flushQueue(); flushPendingToday(); return null; }
       if (action === "example" || action === "clear" || action === "swap") view.at = 0;
       apply(res.data);
       view.scaleSent = null;
       flushQueue();
       flushPendingToday();
       return res.data;
-    }, function () { view.busy = false; view.scaleSent = null; letGo(m); toast("LODESTAR is not answering — is its window still open?", "fail"); flushQueue(); flushPendingToday(); return null; });
+    }, function () { view.busy = false; view.scaleSent = null; letGo(m); toast("Marco is not answering — is its window still open?", "fail"); flushQueue(); flushPendingToday(); return null; });
   }
   // A FORM submitted while another call is in flight is never dropped: its LATEST submission
   // waits — one place per form, keyed by the form's id, in the order the forms were first
@@ -176,7 +176,7 @@
         apply(res.data);
         if (moved) { stopDemo(); try { history.pushState({ page: res.data.page }, "", res.data.path); } catch (e) { /* file: */ } }
         maybeAutoTour(res.data);
-      }, function () { form.classList.remove("is-busy"); letGo(m); toast("The upload did not reach LODESTAR.", "fail"); });
+      }, function () { form.classList.remove("is-busy"); letGo(m); toast("The upload did not reach Marco.", "fail"); });
   }
   function loadPage(page, push) {
     return fetch("/api/state?page=" + encodeURIComponent(page), { credentials: "same-origin", headers: { Accept: "application/json" } })
@@ -284,7 +284,7 @@
       if (hadIn) landFocus(hadId);
     }
     D.body.setAttribute("data-page", st.page);
-    D.title = (CFG.pages[st.page] ? CFG.pages[st.page].label : "Timeline") + " — LODESTAR";
+    D.title = (CFG.pages[st.page] ? CFG.pages[st.page].label : "Timeline") + " — Marco";
     frame(st);
     restoreRail();
     paintSlide(st.reveal);
@@ -858,7 +858,7 @@
   // A deck whose slides are not held yet (the page asks for them after boot, and the answer can be
   // slow or lost) prints the print guard's ONE marked sheet with this sentence between its two
   // bars — never slide 1 alone, as a short print (R-199). Default words, the operator's to change.
-  var NOT_LOADED = "LODESTAR has not finished loading this deck's slides. Nothing of the deck was printed. Wait a moment, or reload the page, and print again.";
+  var NOT_LOADED = "Marco has not finished loading this deck's slides. Nothing of the deck was printed. Wait a moment, or reload the page, and print again.";
   function unloaded() { return !!(S.continued && S.continued.length >= 2 && !S.pages); }
   function printPages() {
     noPrintPages();
@@ -944,7 +944,7 @@
       { label: "Start the guided tour", hint: "help", run: function () { startTour(0); } },
       { label: "Undo — " + (S.canUndo ? S.undoLabel : "nothing to undo"), hint: "⌘Z", run: function () { act("undo", {}); } },
       { label: "Redo — " + (S.canRedo ? S.redoLabel : "nothing to redo"), hint: "⇧⌘Z", run: function () { act("redo", {}); } },
-      { label: "Quit LODESTAR", hint: "stops the program", run: function () { var q = D.querySelector('form[action="/quit"]'); if (q) q.requestSubmit(); } },
+      { label: "Quit Marco", hint: "stops the program", run: function () { var q = D.querySelector('form[action="/quit"]'); if (q) q.requestSubmit(); } },
     ];
     CFG.views.forEach(function (v) { c.push({ label: "View: " + v.label, hint: "appearance", run: function () { if (window.LSView) LSView.set(v.value); } }); });
     CFG.demos.forEach(function (d) { c.push({ label: "Show me: " + d.label, hint: "demo", run: function () { runDemo(d.id); } }); });

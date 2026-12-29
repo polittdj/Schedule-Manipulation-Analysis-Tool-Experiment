@@ -1,11 +1,14 @@
-# LODESTAR — One-Pager Studio
+# Marco — One-Pager Studio
 
-To put LODESTAR on a computer: [INSTALL.md](INSTALL.md) (in the release zip: the Install Guide PDF).
+*Marco is the new name of LODESTAR (since 3.0.0): the same program, and it opens everything LODESTAR
+2.1 or later exported. A version number below 3 is a LODESTAR version.*
+
+To put Marco on a computer: [INSTALL.md](INSTALL.md) (in the release zip: the Install Guide PDF).
 To use it, task by task: [MANUAL.md](MANUAL.md) (in the release zip: the User Manual PDF).
 
 **Created by David Politte.** Questions or issues: [david.j.politte@nasa.gov](mailto:david.j.politte@nasa.gov)
 
-LODESTAR turns a plain Excel list — or a Microsoft Project schedule, a `.mpp` file or its XML — into
+Marco turns a plain Excel list — or a Microsoft Project schedule, a `.mpp` file or its XML — into
 a swimlane timeline on one slide (on a few slides when one cannot hold it), and a PowerPoint of the
 same slides, built from native, editable shapes. It has two pages:
 
@@ -42,7 +45,7 @@ same slides, built from native, editable shapes. It has two pages:
   CURRENT's). If the CURRENT schedule's status date is earlier than the PRIOR's, the page warns
   you, so you can Swap if the roles are reversed. On two schedules, each side's values are headed by its own
   file's name for the field — `Prior Stage (Text2)` beside `Current Phase (Text2)` — because
-  LODESTAR pairs a field by MS Project's field number, not by its name; the page lists each field
+  Marco pairs a field by MS Project's field number, not by its name; the page lists each field
   you chose on both sides that the two files name differently, so you can check that both sides
   hold the same thing. A duration you choose to show is headed by the length of the day it is
   counted in — `Duration (d = 8 h)` — on the page, in the Excel export and on the slide.
@@ -62,7 +65,7 @@ when the word could not be read — labelled RISK, its name, its date and its im
 for a task or a milestone; it is never a link's end and never counted in the Compare summary. One register
 serves both pages; **Clear risks** removes it.
 
-**Restore a slide.** Every PowerPoint, Excel and PDF LODESTAR exports carries the slide — its lists,
+**Restore a slide.** Every PowerPoint, Excel and PDF Marco exports carries the slide — its lists,
 title, dates, the data date you set, marking, logic links and risks — and every slide of a deck. Drop any of them
 on **Restore a slide** (**File ▸ Restore a slide…**, either page) and the slide comes back as it was exported, on the page it came
 from; the logic links are
@@ -94,8 +97,8 @@ not say where work stopped, so a stop that looks new may not be. Load the prior 
 saved from the browser's **Print** dialog carries no slide data — use the **PDF** export. Exports
 from LODESTAR 2.0 carry no record.
 
-A file to restore is at most 20 MB, and LODESTAR reads its record only within the bounds of a
-sheet: a record nested more than 64 levels deep (deeper than any LODESTAR record), rows numbered
+A file to restore is at most 20 MB, and Marco reads its record only within the bounds of a
+sheet: a record nested more than 64 levels deep (deeper than any Marco record), rows numbered
 past Excel's last row (1,048,576), a row wider than 16,384 cells, or rows that would make a sheet
 of more than 20,000,000 cells are refused by name, and nothing on the page changes.
 
@@ -130,7 +133,7 @@ tasks came back as milestones. (Measured on 2026-12-18 with the two latest 2.2 r
 
 The slide always fills the page: a short list gets large bars and text, a long one smaller. **A list
 too long for one slide becomes a deck** (new in 2.5): when one slide could hold it only with text
-smaller than 5 points — even with two items sharing a row, which 2.9 allows on long lists — LODESTAR
+smaller than 5 points — even with two items sharing a row, which 2.9 allows on long lists — Marco
 draws it on the fewest slides that keep the text that size or larger —
 every row drawn once, nothing left off. Each slide's subtitle ends
 "slide 1 of 6", and so on; a swimlane that runs on to the next slide is named again there with
@@ -198,7 +201,7 @@ press their **Apply** button.
   three times (about 1, 3 and 6 seconds after it opened) and once more on each press of **Print**;
   until an answer arrives every print is that one sheet. After the three tries only the **Print**
   button asks again: the browser's own Print keeps giving that one sheet until you press **Print**
-  or reload the page. If LODESTAR never answers at all, the **Print** button waits and prints
+  or reload the page. If Marco never answers at all, the **Print** button waits and prints
   nothing. Just before it prints, the page clears any text you have
   selected, so the print box does not offer "Selection only" (that option printed a sheet without
   the marking); text selected inside a slide-title box can still be selected after the print, and the
@@ -221,9 +224,32 @@ each one, showing the pane the form was in; a menu opens and closes by a click o
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
 
+## What changed in 3.0.0
+
+**The program is called Marco, and it has a face.** It was LODESTAR. No slide, date or number changes.
+
+1. **Marco the robot is on the launch page.** As the page opens he taps the plan on his clipboard, then
+   points at you: nine seconds, once. Then he breathes and blinks. Click him to see it again; the small **Pause**
+   button under him stops all of his movement. If your computer asks for less motion, he stands still. He has the
+   place of the small animation of a list that becomes a slide, and the button *Take a star fix* says **Show me the
+   way**. The page shows once more even if you had told LODESTAR to go straight to
+   the studio: tick the box again to pass it by. His head is the mark at the top left of every page, the browser tab's
+   icon and the Desktop icon. He is on no slide, no export and no print.
+2. **The files have new names:** `Marco.pyz`, `Marco.bat`, `Marco.command` and `marco.sh`, in a zip and a folder
+   named Marco.
+3. **Marco gets a Desktop shortcut of its own.** It never touches the LODESTAR one: that still starts the old
+   program until you delete both. The small text window says so when it finds one.
+4. **Old exports open, and LODESTAR opens the new ones.** Every PowerPoint, PDF and Excel file that LODESTAR
+   2.1 or later exported can be restored in Marco. The other way too: a LODESTAR that could restore the slide
+   from 2.10.1 can restore it from Marco. For that, the hidden marks a restore looks for keep the old name:
+   the Excel file's sheet **LODESTAR**, and the words "LODESTAR slide:" and "LODESTAR item:" in a
+   PowerPoint's alt text. Do not rename that sheet.
+5. **The two settings for special set-ups** are `MARCO_JAVA` and `MARCO_MPXJ`. `LODESTAR_JAVA` and
+   `LODESTAR_MPXJ` still work where the new ones are not set.
+
 ## What changed in 2.10.1
 
-A small correction of what LODESTAR **says**. No slide, date or number changes: from the same list and the
+A small correction of what the program **says**. No slide, date or number changes: from the same list and the
 same choices every export is, byte for byte, what 2.10.0 writes.
 
 1. **The note of the date window tells the truth about a file.** It said that the tasks outside the window
@@ -233,8 +259,8 @@ same choices every export is, byte for byte, what 2.10.0 writes.
    flag, load the file again, and export.
 2. **The Restore box promises only what comes back.** A file marked Unclassified never takes the CUI
    marking off a page, and a data date comes back only if you had set one.
-3. **`LODESTAR.bat` starts only a Python that runs.** Windows ships a stand-in named `python.exe` that is no
-   Python and only names the Microsoft Store. Until now LODESTAR handed itself to it, and nothing started.
+3. **The Windows starter starts only a Python that runs.** Windows ships a stand-in named `python.exe` that is no
+   Python and only names the Microsoft Store. Until then LODESTAR handed itself to it, and nothing started.
    Now the small window says that no working Python was found, and what to do, step by step.
 
 ## What changed in 2.10.0
@@ -265,7 +291,7 @@ What the operator asked for from 2026-12-22 to 26. In plain words:
    **Clear** drops them. Swapping PRIOR and CURRENT keeps them.
 3. **Nothing in the swimlanes moves.** The new rows share the strip the two old ones had, so three rows are
    in small type (6 points, a full lower row 5.5). Every bar, name and date stays where it was.
-4. **A row is written whole or it is not there.** Where the names of a row have no room, LODESTAR writes them
+4. **A row is written whole or it is not there.** Where the names of a row have no room, Marco writes them
    shorter (`Jan`, then `J`). Where the shortest has no room either, the row is left out. If no row has room,
    the usual timeline is drawn. The box says so under the row, and how long a slide may be for it with the rows
    you chose; the page says it too. Where only a year is missing above a row, the box says "Show Years above
@@ -283,7 +309,7 @@ What the operator asked for from 2026-12-22 to 26. In plain words:
    PDF page names them, for example "Timeline: fiscal years (October to September), quarters and months".
 8. **A bar in progress says its % complete.** The number stands after the name (`Review the design 58%`), on
    tasks and on summaries, on the page, in the PowerPoint, the PDF and in print. It is the schedule file's own
-   % complete. LODESTAR works nothing out.
+   % complete. Marco works nothing out.
    * **It looks the same in every swimlane.** The number is a small tag: bold, dark on white, the same inside a bar and
      beside one. The finished part of a bar is one colour in every swimlane, almost black, with a thin white line where
      it ends. So a finished task's bar is almost black as a whole. Until 2.9.0 the finished part was a shade of each
@@ -373,7 +399,7 @@ What the operator asked for on 2026-12-22 and 23, the drawing of work stoppages 
      stand at that piece: the bar has one label with both dates.
    * On Compare, the current bar and the PRIOR outline are each drawn in their own pieces. A task whose
      stops changed while its dates did not reads **unchanged**: Compare compares dates.
-   * If LODESTAR cannot read a task's work records, the bar is drawn solid, with no shading, and the
+   * If Marco cannot read a task's work records, the bar is drawn solid, with no shading, and the
      page names it, under "Work stops that could not be read" (a task not started) or "Bars drawn without
      shading" (any other). On Compare a PRIOR outline it could not read is drawn whole and named too,
      because a stop beside it may look new. After a restore the page still names each, without the reason.
@@ -470,7 +496,7 @@ The second of three builds of the operator's requests of 2026-12-18 — numbers 
      predecessor, an inactive task, a lag or a time of day the program cannot measure, or a summary
      task.
    * Only Unique IDs leave the program: a predecessor's name is not written. The slide and the PDF say
-     it only since 2.8.1, and only when you switch it on. A Compare restored from a LODESTAR file cannot show these columns; it says
+     it only since 2.8.1, and only when you switch it on. A Compare restored from a Marco file cannot show these columns; it says
      the two schedule files are needed again.
 2. **A Timeline can be drawn from several schedules.** Load one, choose its swimlane and include
    fields, then **Add another schedule** (up to 6). Every file uses the same two fields; a file that
@@ -506,7 +532,7 @@ The first of three builds of the operator's requests of 2026-12-18 — the quick
    Excel export, and the hover text on the slide.
 2. **The CUI marking at the top and bottom of every PowerPoint slide and PDF page is 9-point** (it
    was 6). The bottom one stands 1 pt higher so the larger words stay on the page.
-3. **LODESTAR opens in the Bright view.** A choice you have saved still wins.
+3. **Marco opens in the Bright view.** A choice you have saved still wins.
 4. **Compare's red line starts at the later of the two status dates.** It no longer follows the
    CURRENT schedule alone: with a PRIOR dated after the CURRENT the line is drawn at the PRIOR's
    date, and the page says whose it is. A date you set still wins on both pages, and the computer's
@@ -533,13 +559,13 @@ list or an MS Project XML file needs.
 
 A native **`.mpp`** needs two things more:
 
-* **Java 17 or newer.** Set `LODESTAR_JAVA` (or `SF_JAVA`) to a Java program or its folder and
-  LODESTAR uses that one and no other. Otherwise it uses the first Java 17 or newer it finds in
-  `JAVA_HOME`, on your `PATH`, in a folder named `jre` beside `LODESTAR.pyz` (a portable Java
+* **Java 17 or newer.** Set `MARCO_JAVA` (or `SF_JAVA`) to a Java program or its folder and
+  Marco uses that one and no other. Otherwise it uses the first Java 17 or newer it finds in
+  `JAVA_HOME`, on your `PATH`, in a folder named `jre` beside `Marco.pyz` (a portable Java
   unpacked there), then in the usual install folders — each only where it is written as a full
   path.
-* **The `mpxj` folder** — LODESTAR's converter, the folder with `classes` and `lib` in it — kept
-  beside `LODESTAR.pyz` (or named by `LODESTAR_MPXJ`). In this repository it is `tools/mpxj`.
+* **The `mpxj` folder** — Marco's converter, the folder with `classes` and `lib` in it — kept
+  beside `Marco.pyz` (or named by `MARCO_MPXJ`). In this repository it is `tools/mpxj`.
 
 Without them a `.mpp` is refused, and the page says what is missing and what to do. Or skip both:
 in MS Project choose **File > Save As > XML Format** and load that `.xml` file instead.
@@ -548,45 +574,40 @@ in MS Project choose **File > Save As > XML Format** and load that `.xml` file i
 
 Keep all the files of this folder together — and the `mpxj` folder with them, for a `.mpp`.
 
-* **Windows** — double-click **`LODESTAR.bat`** (or double-click `LODESTAR.pyz` itself if Python is
+* **Windows** — double-click **`Marco.bat`** (or double-click `Marco.pyz` itself if Python is
   set up to open `.pyz` files).
-* **macOS** — double-click **`LODESTAR.command`**. The first time, macOS may refuse to open a file
+* **macOS** — double-click **`Marco.command`**. The first time, macOS may refuse to open a file
   from another computer: right-click it and choose *Open*, or, where that is not offered, allow it
   under System Settings → Privacy & Security.
-* **Linux** — run `sh lodestar.sh` (or `python3 LODESTAR.pyz`).
+* **Linux** — run `sh marco.sh` (or `python3 Marco.pyz`).
 
-A small window opens and your browser shows LODESTAR's launch page — take a star fix (it ends on
+A small window opens and your browser shows Marco's launch page — press **Show me the way** (it ends on
 a welcome panel that opens either page), or skip straight to the studio (tick *Go straight to the
 studio next time* and it will). **Leave the small
 window open while you work.** To stop, press **Quit** on the page, or close the window.
 
 ### The Desktop shortcut
 
-The first time it runs, LODESTAR puts a shortcut named **LODESTAR**, with its own compass icon, on your
-Desktop — double-click it to start LODESTAR from then on. It is written once: delete it and it stays
-deleted (start LODESTAR with `--shortcut` to make it again; `--no-shortcut` never makes one). It
-carries nothing but the path to `LODESTAR.pyz` and the Python that made it, so keep the folder where
+The first time it runs, Marco puts a shortcut named **Marco**, with the robot's head as its icon, on your
+Desktop — double-click it to start Marco from then on. It is written once: delete it and it stays
+deleted (start Marco with `--shortcut` to make it again; `--no-shortcut` never makes one). It
+carries nothing but the path to `Marco.pyz` and the Python that made it, so keep the folder where
 it is (move it and make the shortcut again). On Windows it is a `.lnk` that runs the Python launcher
-`py` where there is one; on macOS a `LODESTAR.app` that opens with no window of its own — stop it
-with **Quit** on the page; on Linux a `LODESTAR.desktop` entry (a desktop that asks you to *allow
+`py` where there is one; on macOS a `Marco.app` that opens with no window of its own — stop it
+with **Quit** on the page; on Linux a `Marco.desktop` entry (a desktop that asks you to *allow
 launching* the first time is being careful, not broken). The icon and a one-line record live in
-LODESTAR's own folder under your user profile (`%LOCALAPPDATA%\LODESTAR`, `~/Library/Application
-Support/LODESTAR`, `~/.local/share/lodestar`), never beside the archive.
+Marco's own folder under your user profile (`%LOCALAPPDATA%\Marco`, `~/Library/Application
+Support/Marco`, `~/.local/share/marco`), never beside the archive.
 
-*Once* is once for each place `LODESTAR.pyz` is kept. A LODESTAR started from another folder — a
+*Once* is once for each place `Marco.pyz` is kept. A Marco started from another folder — a
 newer version kept beside the old one, say — makes the shortcut again, pointing at itself, even if
 you had deleted it; with two such folders the shortcut points at whichever was started last. A newer
-`LODESTAR.pyz` put in the old one's place writes nothing: the shortcut you have still points there,
+`Marco.pyz` put in the old one's place writes nothing: the shortcut you have still points there,
 and a deleted one stays deleted (measured on Linux with LODESTAR 2.2, 2.4 and 2.5).
 
-**The compass icon (LODESTAR 2.5).** Up to 2.4 the icon was a gold ✦ star; from 2.5 it is a
-nautical compass, kept under a new file name (`LODESTAR-compass.ico` / `.icns` / `.png`): a path no
-desktop has seen the star under, so that an icon cache should hold no old picture for it (this has
-not been verified on Windows or macOS). A shortcut an older
-LODESTAR made gets the compass when 2.5 rewrites it: on its first run from a new folder, or — when
-2.5 replaces the old `LODESTAR.pyz` in the same folder, which writes nothing (above) — by starting it
-once with `--shortcut` (`py -3 LODESTAR.pyz --shortcut` on Windows; it starts LODESTAR as well). The
-star's old icon file is left where it was.
+**If LODESTAR is on this computer too.** Its shortcut is named **LODESTAR**, keeps its compass (or ✦ star)
+and still starts LODESTAR. Marco makes a second one and leaves the first alone; when it finds one, the
+small window says so. Delete the old folder and the old shortcut when you no longer need them.
 
 ## The Excel list
 
@@ -595,7 +616,7 @@ One sheet, one row per item, with the header row in row 1:
 | Column | Holds |
 | --- | --- |
 | **A** | the swimlane name |
-| **B** | the task's **Unique ID** — the number or code that stays with the task from one list to the next (the schedule's own Unique ID). Row 1's heading for this column — **Unique ID**, UID, ID, Task ID or Activity ID — is what tells LODESTAR the column is there |
+| **B** | the task's **Unique ID** — the number or code that stays with the task from one list to the next (the schedule's own Unique ID). Row 1's heading for this column — **Unique ID**, UID, ID, Task ID or Activity ID — is what tells Marco the column is there |
 | **C** | the task or milestone name. Head this column **Task** (the template does), or with any word that does not say dates: under a Unique ID heading in column B, a column C whose heading contains Start, Begin, Date, Finish, End, Due, Deadline, When, ECD, ETA, Planned, Plan, Forecast, Actual, Baseline or Target is read as the START column of a list without Unique IDs — and when such a list then reads as nothing, the page names that heading |
 | **D** | the **start** date |
 | **E** | the **finish** date |
@@ -648,18 +669,18 @@ figure as POLARIS²'s Path Analysis grid (ADR-0554). Against SSI's own trace log
 committed reference runs) it agrees on 3,163; at 11 exact half-hundredths SSI rounds the other way
 (−6.125 d: −6.12 in SSI, −6.13 here), and 7 rows differ in the minutes themselves.
 
-**The converter.** LODESTAR converts a `.mpp` only with the converter it was built with. Before each
+**The converter.** Marco converts a `.mpp` only with the converter it was built with. Before each
 conversion it checks the 25 files Java loads from the `mpxj` folder, byte for byte; a converter that
 differs — another program's copy, one rebuilt with `tools/mpxj/setup.sh`, or a folder missing one of
 its files — is not run, and the page names it. The page
 and the console name the converter that read your file. `SF_MPXJ_HOME`, POLARIS²'s own setting, is
-read by LODESTAR too: pointed at any converter but LODESTAR's own, it makes LODESTAR refuse every
-`.mpp`, even with a good `mpxj` folder beside it — leave it unset for LODESTAR. What LODESTAR does
+read by Marco too: pointed at any converter but Marco's own, it makes Marco refuse every
+`.mpp`, even with a good `mpxj` folder beside it — leave it unset for Marco. What Marco does
 not check: Java options set in your environment (`JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`,
 `_JAVA_OPTIONS`) — it checks the converter's files, not what such an option tells Java to load; and
-on Windows, who can change the converter folder (keep it, and LODESTAR, in a folder of your own).
+on Windows, who can change the converter folder (keep it, and Marco, in a folder of your own).
 On Linux an `mpxj` folder that another user of the computer can change is refused by name, and
-LODESTAR looks no further (macOS follows the same rule; it was not tried there). The converter was measured on files saved by MS Project 2010 or
+Marco looks no further (macOS follows the same rule; it was not tried there). The converter was measured on files saved by MS Project 2010 or
 later only.
 
 **What a schedule may be.** At most 64 MB — the file you drop and, for a `.mpp`, the XML it converts
@@ -670,26 +691,26 @@ is refused by name — save it as XML again from MS Project. A schedule holding 
 
 ## Your data stays on this computer
 
-LODESTAR runs entirely on your own computer. It never connects to the internet, and it has **no AI**
+Marco runs entirely on your own computer. It never connects to the internet, and it has **no AI**
 of any kind. It serves its pages at the address `127.0.0.1`, which only this computer can reach —
-but on this computer, not only your browser can reach them: while LODESTAR runs, any other program
+but on this computer, not only your browser can reach them: while Marco runs, any other program
 here, or another person signed in to this computer, can read the page and every download, load a
-file of its own, change the slide and its marking, and stop LODESTAR. A web page from another site
-cannot: LODESTAR refuses a form sent from another site (in a current browser — see *Limits*).
+file of its own, change the slide and its marking, and stop Marco. A web page from another site
+cannot: Marco refuses a form sent from another site (in a current browser — see *Limits*).
 
 Your browser has features of its own that can send what a page shows, or what you type, to the
-internet — translation, writing help, and search or assistant side panels, for example. LODESTAR's
+internet — translation, writing help, and search or assistant side panels, for example. Marco's
 pages ask the browser not to translate them, and switch off autocomplete, spell-check and writing
-suggestions in their text boxes; whether Microsoft Edge and Google Chrome honour that on LODESTAR's
-pages has not been checked. Turn such features off for LODESTAR, or open it in a private window.
+suggestions in their text boxes; whether Microsoft Edge and Google Chrome honour that on Marco's
+pages has not been checked. Turn such features off for Marco, or open it in a private window.
 
-The lists and schedules you load are kept in memory while LODESTAR runs; they are gone when it stops.
-A `.mpp` is the one exception: to convert it, LODESTAR writes a copy of it, and the XML it converts
+The lists and schedules you load are kept in memory while Marco runs; they are gone when it stops.
+A `.mpp` is the one exception: to convert it, Marco writes a copy of it, and the XML it converts
 to, into a private folder in your temporary folder (only your account can open it), and removes that
 folder as soon as the conversion ends — and on **Quit**, Ctrl+C or a closed terminal window while
-one runs. A LODESTAR stopped outright (a forced kill or a power cut — and, we expect, its console
+one runs. A Marco stopped outright (a forced kill or a power cut — and, we expect, its console
 window closed on Windows, which was not tried there) cannot remove it and says nothing; the next
-LODESTAR you start removes any such folder older than 5 minutes. A folder that could not be removed is named on the page after
+Marco you start removes any such folder older than 5 minutes. A folder that could not be removed is named on the page after
 **Quit** and in the small window.
 
 The pages, every PowerPoint and PDF, and the Excel downloads' printed header and footer carry the
@@ -730,7 +751,7 @@ New in 2.10:
   also take one more row, or a bar can go to the next slide. No date moves, and no list tried so far needs more slides
   for it. Hide % complete gives the larger type back.
 * **In the PowerPoint and the PDF a letter has one colour**, so the thin white line is left out where a name or a date
-  crosses or touches it. In the PowerPoint a name with letters whose width LODESTAR does not know (Arabic, Chinese,
+  crosses or touches it. In the PowerPoint a name with letters whose width Marco does not know (Arabic, Chinese,
   an emoji) is white as a whole when it stands inside a bar with a finished part.
 * **In the PowerPoint the number's tag is a text highlight.** In a program that does not draw highlights a number that
   stands on the finished part cannot be seen.
@@ -761,7 +782,7 @@ Known since 2.9:
   export has a stop and another has none (the two sides of Compare, or a Timeline of several
   schedules), the page says that the file "may not say where work stopped". That file does say it, and
   nothing is drawn wrong.
-* **A very long list takes about twice as long to draw as in 2.8.1**, because LODESTAR tries it with one
+* **A very long list takes about twice as long to draw as in 2.8.1**, because Marco tries it with one
   item a row and with two. On one test computer 1,415 tasks took 11 seconds (2.8.1: 7) and 2,829 took 22
   (12). A list of 300 took under two seconds.
 
@@ -803,7 +824,7 @@ Known since 2.7:
   own numbers, and an independent re-computation agrees task for task on 12 schedule pairs, but the
   rule itself has not been compared with MS Project's Task Path. Check a few tasks there before you
   rely on it.
-* **24-hour calendars.** On a calendar with one working block, LODESTAR cannot measure working time
+* **24-hour calendars.** On a calendar with one working block, Marco cannot measure working time
   between midnight and the project's start time of day, so a link, constraint or start there is
   "not traced" rather than guessed; on an unusual one-block calendar whose block does not start at
   the project's start time, a constraint can still be misjudged. The "one working day" threshold
@@ -836,7 +857,7 @@ Known, and left for a later version:
   page tables, have no Schedule column (the Excel export POLARIS² offers does).
 * **A year before 1000 in a list is kept as written** (0026 is the year 26, labelled `3/28/0026`),
   and the page names the row — such a year is almost always a typo for 2026.
-* **Use a current Microsoft Edge or Google Chrome.** LODESTAR knows a form sent from another site by
+* **Use a current Microsoft Edge or Google Chrome.** Marco knows a form sent from another site by
   the headers a current browser adds to it. A very old browser (Internet Explorer, or Firefox before
   version 70) does not add them, so there a page from another site could switch the marking. (Not
   tried in such a browser.)
@@ -849,8 +870,8 @@ Known, and left for a later version:
 * **A file changed by hand can come back with less than it held, without a word:** a date window
   that cannot be read is dropped (all dates are shown), and a data date written as a number rather
   than as text is dropped (the page draws the status date or the computer's date). A risk impact
-  written with 400 digits answers "LODESTAR hit an unexpected error."; what you had loaded stays.
-* **Two LODESTARs that share one temporary folder** (two computers using one network folder, say)
+  written with 400 digits answers "Marco hit an unexpected error."; what you had loaded stays.
+* **Two Marcos that share one temporary folder** (two computers using one network folder, say)
   must keep their clocks within 5 minutes of each other: one whose clock runs ahead can remove a
   `.mpp` copy the other is still converting.
 * **Not in 2.10:** a finish-variance column (Finish minus a date field you pick, in working days, as MS
@@ -859,6 +880,6 @@ Known, and left for a later version:
 
 ---
 
-LODESTAR is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
+Marco is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 2.10.1.
+carried inside the program under their own open licences — nothing is fetched. Version 3.0.0.

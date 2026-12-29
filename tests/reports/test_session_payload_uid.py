@@ -366,7 +366,7 @@ def test_an_excel_export_in_a_later_format_is_refused_by_name_and_the_slide_is_k
         assert not isinstance(ok, str), ok
     # ...and a list slot still RECOGNISES the later workbook as an export (never reads it as a list)
     on_slot = actions.read_list(later, "later.xlsx", max_bytes=_CAP)
-    assert isinstance(on_slot, str) and "is a LODESTAR export, not a list" in on_slot
+    assert isinstance(on_slot, str) and "is a Marco export, not a list" in on_slot
 
 
 def test_mutation_without_the_check_a_later_workbook_replaces_the_slide(

@@ -61,8 +61,8 @@ EXEMPT = {
     "launch_audio.js",
     "legend_toggle.js",
     # ADR-0543 (LODESTAR 2.0): the launch page's script. It cycles the hero's three stories, steps
-    # the star fix's stage words and reads the opt-out; the list→slide animation beside it is
-    # server-rendered inline SVG and CSS. It draws nothing.
+    # the transit's stage words, reads the opt-out, and plays or pauses Marco the robot, who is
+    # server-rendered inline SVG moved by CSS (ADR-0597). It draws nothing.
     "lodestar_launch.js",
     # ADR-0543: LODESTAR's studio controller. It owns no chart: it posts the studio's changes and
     # swaps in the server's regions, and paints only overlays (pick rings, the drag lead, the

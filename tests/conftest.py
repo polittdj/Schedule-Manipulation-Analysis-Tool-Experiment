@@ -294,7 +294,7 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
     from schedule_forensics.reports import (
         onepager_compare,  # noqa: F401 (holds the names too)
         onepager_splits,
-        pdf,  # noqa: F401
+        pdf,
         pptx,
         session_payload,
     )
@@ -396,6 +396,8 @@ def put_back_2_8_1(patch: Callable[[Any, str, Any], None]) -> None:
         for module in holders:
             patch(module, name, was)
     patch(op, "SHARE_MOST", 1)  # the old packing has no choice to make
+    # the PDF's attachment said the older name until ADR-0597 (its FILE name still does)
+    patch(pdf, "ATTACHMENT_DESC", pdf.ATTACHMENT_DESC.replace("Marco", "LODESTAR"))
     patch(op, "PERCENT_NUMBERS", False)  # LODESTAR 2.10's % complete after a name (R-A195-23)
     put_back_the_tones(patch)
     patch(lodestar_schedule, "_done_part", unshaded_past_a_stop)

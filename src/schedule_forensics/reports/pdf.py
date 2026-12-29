@@ -143,7 +143,7 @@ PAGE_W, PAGE_H = 960.0, 540.0
 #: The attachment's name in the ``/EmbeddedFiles`` tree and in a reader's attachment pane.
 ATTACHMENT_NAME = "lodestar-session.json"
 #: What the attachment pane says the file is.
-ATTACHMENT_DESC = "LODESTAR session (lists, logic links, risks) - re-import to rebuild this slide"
+ATTACHMENT_DESC = "Marco session (lists, logic links, risks) - re-import to rebuild this slide"
 #: The risk probability palette on white (ADR-0544): high / medium / low / unknown — the deck
 #: writer's own ``RISK_COLORS``, one table for both carriers (the page's ``is-risk-*`` tokens
 #: are their screen twins).

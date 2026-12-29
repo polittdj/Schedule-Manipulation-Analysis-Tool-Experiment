@@ -256,7 +256,7 @@ SCHEDULE_HELP = (
     "known by its <b>Unique ID</b>, and Compare matches two schedules by it: a schedule has no "
     "header to set up. With a .mpp in both slots of Compare, set a target task to see each "
     "task's <b>driving slack</b>: how far it can slip before it pushes the target task to the "
-    "right. A .mpp needs Java 17 or later and LODESTAR's converter folder (mpxj); an .xml needs "
+    "right. A .mpp needs Java 17 or later and Marco's converter folder (mpxj); an .xml needs "
     "nothing more."
 )
 
@@ -440,7 +440,7 @@ def _link_notices(links: Sequence[Link], deck: Deck) -> list[Notice]:
 #: default words): they have no shading to lose, but from 2.9 on a solid bar says the file records
 #: no stop, which LODESTAR cannot say of these.
 STOPS_UNREAD_TITLE = "Work stops that could not be read"
-STOPS_UNREAD = "LODESTAR could not read where work stops on this bar."
+STOPS_UNREAD = "Marco could not read where work stops on this bar."
 
 
 def _bar_keys(deck: Deck) -> set[str]:
@@ -560,7 +560,7 @@ def _unshaded_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
 #: The PRIOR's side of it (default words): a prior outline is drawn whole when nobody could read
 #: where its work stopped, and beside a CURRENT bar in pieces it reads as a stop that is new.
 PRIOR_UNREAD = (
-    "LODESTAR could not read where work stopped on this prior outline, so it is drawn whole. "
+    "Marco could not read where work stopped on this prior outline, so it is drawn whole. "
     "A stop that looks new beside it may not be."
 )
 
@@ -594,7 +594,7 @@ def _prior_unread_notices(st: OnePagerSession, model: PageModel) -> list[Notice]
     text = PRIOR_UNREAD
     if len(named) > 1:
         text = (
-            f"LODESTAR could not read where work stopped on these {len(named):,} prior outlines, "
+            f"Marco could not read where work stopped on these {len(named):,} prior outlines, "
             "so they are drawn whole. A stop that looks new beside one may not be."
         )
     lines = _unread_lines([(uid, name, why, "") for uid, name, why in named])
@@ -674,7 +674,7 @@ def _early_year_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
         items.append(f"And {len(rows) - LEFT_OUT_CAP:,} more.")
     head = "1 row carries" if len(rows) == 1 else f"{len(rows):,} rows carry"
     text = (
-        f"{head} a date in a year before {TYPED_YEAR_FROM}. LODESTAR draws each date in the "
+        f"{head} a date in a year before {TYPED_YEAR_FROM}. Marco draws each date in the "
         "year the list writes — a year of four digits is read as written, so 0026 is the year "
         "26, not 2026. Check the list if a year was meant to be in the 2000s."
     )
@@ -773,7 +773,7 @@ def _restored_notices(st: OnePagerSession, model: PageModel) -> list[Notice]:
 #: What the Compare page says over two schedules that head one field differently (E-11-F1, lead
 #: ruling R-91 — never a silent pairing; default words, the operator's to change at close-out).
 HEADED_DIFFERENTLY = (
-    "LODESTAR pairs a field of the two files by MS Project's field number, not by its name. "
+    "Marco pairs a field of the two files by MS Project's field number, not by its name. "
     "These fields are headed differently in the two files, so check that each holds the same "
     "thing on both sides; every table heads each side's values with its own file's heading."
 )
@@ -782,7 +782,7 @@ HEADED_DIFFERENTLY = (
 #: ...and the Timeline's over several schedules that head a field they share differently (LODESTAR
 #: 2.7, item 9; default words): one column, one swimlane field, one include flag across them.
 HEADED_APART = (
-    "LODESTAR matches a field of the schedules by MS Project's field number, not by its name. "
+    "Marco matches a field of the schedules by MS Project's field number, not by its name. "
     "These fields are headed differently in these files, so check that each holds the same thing "
     "in every file; an Excel column of such a field is headed by every heading it has."
 )
@@ -2870,7 +2870,7 @@ def _restore_section(page: str) -> str:
     form = (
         f'<form class=ls-drop id=lsDropRestore data-ls-drop=restore action="{base}/restore/upload" '
         'method=post enctype="multipart/form-data">'
-        "<span>Drop a PowerPoint, PDF or Excel file LODESTAR exported, or</span>"
+        "<span>Drop a PowerPoint, PDF or Excel file Marco exported, or</span>"
         '<input type=file name=file accept=".pptx,.pdf,.xlsx" id=lsFileRestore class=ls-file-input>'
         '<div class=ls-row style="justify-content:center">'
         '<label for=lsFileRestore class="aismat-btn aismat-btn--secondary aismat-btn--sm" data-ls-choose=restore>'
@@ -3865,7 +3865,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
         _item_link("Restore a slide…", "#lsPaneRestore", pane="lsPaneRestore"),
         _item_form("Clear both" if compare else "Clear", f"{base}/clear") if loaded else "",
         *_export_items(model),
-        _item_form("Quit", "/quit", attrs=' title="Stop LODESTAR"'),
+        _item_form("Quit", "/quit", attrs=' title="Stop Marco"'),
     ]
     edit_items = [
         _item_form(
@@ -3965,7 +3965,7 @@ TOUR: tuple[tuple[str, str, str], ...] = (
         "Start with your list",
         "Drop the Excel list here — one sheet: A swimlane · B Unique ID · C task · D start · E "
         "finish · F complete. Download the template for the header row ready-made — its column-B "
-        "heading is what tells LODESTAR the Unique IDs are there. A list without that column is "
+        "heading is what tells Marco the Unique IDs are there. A list without that column is "
         "still read. Or drop a schedule — a .mpp or its MS Project XML — and choose the fields "
         "that give its swimlanes and mark the tasks to draw.",
     ),

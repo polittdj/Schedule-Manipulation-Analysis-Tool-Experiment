@@ -115,7 +115,7 @@ def test_the_shortcut_never_runs_a_gio_from_the_working_folder(
     desktop.mkdir()
     png = tmp_path / "x.png"
     png.write_bytes(b"")
-    entry = shortcut.write_linux(desktop, tmp_path / "LODESTAR.pyz", sys.executable, [], png)
+    entry = shortcut.write_linux(desktop, tmp_path / "Marco.pyz", sys.executable, [], png)
     assert entry.is_file()
     assert _marks(planted) == []
 
@@ -130,7 +130,7 @@ def test_the_windows_tools_are_never_taken_from_the_working_folder(
     monkeypatch.setattr(shortcut, "sys", _Sys("win32"))
     assert shortcut._interpreter() == (sys.executable, [])
     with pytest.raises(OSError, match="PowerShell was not found"):
-        shortcut.write_windows(tmp_path, tmp_path / "LODESTAR.pyz", "x", [], tmp_path / "i.ico")
+        shortcut.write_windows(tmp_path, tmp_path / "Marco.pyz", "x", [], tmp_path / "i.ico")
     assert _marks(planted) == []
 
 
@@ -329,7 +329,7 @@ def test_on_windows_the_shortcut_never_takes_a_planted_py_or_powershell(
     monkeypatch.setattr(mpp_bridge, "shutil", which)
     assert shortcut._interpreter() == (sys.executable, [])
     with pytest.raises(OSError, match="PowerShell was not found"):
-        shortcut.write_windows(tmp_path, tmp_path / "LODESTAR.pyz", "x", [], tmp_path / "i.ico")
+        shortcut.write_windows(tmp_path, tmp_path / "Marco.pyz", "x", [], tmp_path / "i.ico")
     assert which.asked == ["py", "powershell", "pwsh"]
 
 

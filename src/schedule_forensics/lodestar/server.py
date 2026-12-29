@@ -199,7 +199,7 @@ _NOT_DONE: dict[str, str] = {
 }
 #: A second schedule upload while one is read (G31, G46 g) — refused at once, never queued.
 _BUSY = (
-    "Schedule not loaded — another schedule is being read right now, and LODESTAR reads one at a "
+    "Schedule not loaded — another schedule is being read right now, and Marco reads one at a "
     "time. Load it again once that one is done."
 )
 #: A schedule whose slot was replaced by another change since its request began — while its body
@@ -581,7 +581,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             reply = self._refusal(refused)
         except Exception:
             self.close_connection = True
-            reply = _Reply(500, b"LODESTAR hit an unexpected error.", "text/plain; charset=utf-8")
+            reply = _Reply(500, b"Marco hit an unexpected error.", "text/plain; charset=utf-8")
         self._send(reply, head_only=method == "HEAD")
         if self._quit:
             # only now, with the "stopped" page written and flushed, does the server stop

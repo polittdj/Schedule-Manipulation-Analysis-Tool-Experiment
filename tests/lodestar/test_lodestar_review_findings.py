@@ -34,7 +34,7 @@ from lodestar_probe import raw_exchange
 from schedule_forensics.lodestar import server as server_mod
 from schedule_forensics.lodestar.server import MAX_PARTS, LodestarState, serve
 
-PYZ = Path(__file__).resolve().parents[2] / "lodestar" / "LODESTAR.pyz"
+PYZ = Path(__file__).resolve().parents[2] / "marco" / "Marco.pyz"
 
 
 @pytest.fixture
@@ -349,7 +349,7 @@ def test_ls10_help_and_an_unknown_flag_never_start_the_server() -> None:
     usage = subprocess.run(
         [sys.executable, "-I", str(PYZ), "--help"], capture_output=True, text=True, timeout=30
     )
-    assert usage.returncode == 0 and usage.stdout.startswith("usage: LODESTAR")
+    assert usage.returncode == 0 and usage.stdout.startswith("usage: Marco")
     typo = subprocess.run(
         [sys.executable, "-I", str(PYZ), "--no-browsr"], capture_output=True, text=True, timeout=30
     )
@@ -360,12 +360,12 @@ def test_ls10_help_and_an_unknown_flag_never_start_the_server() -> None:
 def test_ls12_a_copy_in_a_folder_named_site_packages_still_starts(tmp_path: Path) -> None:
     folder = tmp_path / "shared site-packages review"
     folder.mkdir()
-    copy = folder / "LODESTAR.pyz"
+    copy = folder / "Marco.pyz"
     copy.write_bytes(PYZ.read_bytes())
     got = subprocess.run(
         [sys.executable, "-I", str(copy), "--version"], capture_output=True, text=True, timeout=30
     )
-    assert got.returncode == 0 and got.stdout.startswith("LODESTAR "), got.stderr[-300:]
+    assert got.returncode == 0 and got.stdout.startswith("Marco "), got.stderr[-300:]
 
 
 def test_ls13_the_banner_never_crashes_a_console_that_cannot_show_a_dash(
@@ -378,4 +378,4 @@ def test_ls13_the_banner_never_crashes_a_console_that_cannot_show_a_dash(
     entry._say(entry.banner("http://127.0.0.1:1/onepager"))
     ascii_out.flush()
     text = ascii_out.buffer.getvalue().decode("ascii")
-    assert text.startswith("LODESTAR ") and "david.j.politte@nasa.gov" in text
+    assert text.startswith("Marco ") and "david.j.politte@nasa.gov" in text

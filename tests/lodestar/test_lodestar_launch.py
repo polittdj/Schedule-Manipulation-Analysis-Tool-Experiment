@@ -85,8 +85,17 @@ def test_the_launch_page_is_lodestars_own_and_never_polaris(
     got = request(port, "GET", "/launch")
     assert got.status == 200 and got.headers["content-type"].startswith("text/html")
     page = got.text
-    assert "<title>Launch — LODESTAR</title>" in page
-    assert "LODESTAR" in page and "One-Pager Studio" in page and "&#10022;" in page  # the ✦ mark
+    assert "<title>Launch — Marco</title>" in page
+    assert "LODESTAR" not in page and "&#10022;" not in page  # the older name and its ✦ (ADR-0597)
+    assert (
+        'aria-label="Marco — One-Pager Studio"' in page
+        and page.count('<svg class="marco-word"') == 1
+    )
+    # Marco himself, once, a picture with words for who cannot see it, and the button that stops him
+    assert page.count('<svg class="marco"') == 1 and "points at the plan on his clipboard" in page
+    assert page.count("id=lsMarcoPause") == 1 and ">Show me the way</span>" in page
+    # the operator took these off (2026-12-28): the panel beside him, and the older button's words
+    assert "HOW IT WORKS" not in page and "ls-l2s" not in page and "star fix" not in page
     # RE-DERIVED 2026-11-30 (ADR-0545; was 2.1.0): LODESTAR 2.2 — the Unique-ID column, whole
     # swimlane names, both dates on every label, the page kept.
     # RE-DERIVED 2026-12-01 (ADR-0546; was 2.2.0): the archive was re-packed with the LibreOffice
@@ -100,7 +109,8 @@ def test_the_launch_page_is_lodestars_own_and_never_polaris(
     # RE-DERIVED 2026-12-21 (LODESTAR 2.8 build 3; was "LODESTAR 2.7.0"): LODESTAR 2.8.
     # RE-DERIVED 2026-12-24 (ADR-0582; was "LODESTAR 2.8.1"): LODESTAR 2.9.
     # RE-DERIVED 2026-12-26 (ADR-0583; was "LODESTAR 2.9.0"): LODESTAR 2.10.
-    assert "LODESTAR 2.10.1" in page  # the version the program reports (README lockstep: pyz test)
+    # RE-DERIVED 2026-12-28 (ADR-0597; was "LODESTAR 2.10.1"): Marco 3.0 — the new name.
+    assert "Marco 3.0.0" in page  # the version the program reports (README lockstep: pyz test)
     # not Polaris²'s words, on either side of the transit
     for polaris in ("POLARIS", "Polaris", "Twelve chapters", "ENTER THE DECK", "GO TO IMPORT"):
         assert polaris not in page, polaris
@@ -118,8 +128,10 @@ def test_the_launch_page_is_lodestars_own_and_never_polaris(
     assert (boot["heroMs"], boot["stageMs"]) == (6500, 650)  # the handoff's dwell and step
     heroes = boot["heroes"]
     assert len(heroes) == 3 and all(set(h) == {"k", "h", "s"} for h in heroes)
-    assert heroes[0]["k"].startswith("01 — LODESTAR")
-    assert "star to steer by" in heroes[0]["h"]
+    assert heroes[0]["k"].startswith("01 — MARCO")
+    # the operator's words (2026-12-28; no-break spaces keep its halves whole where a line turns)
+    said = heroes[0]["h"].replace("\u00a0", " ")
+    assert said == "One list. One slide. One guide to lead the way."
     assert all("deck" not in h["s"].lower() and "chapter" not in h["s"].lower() for h in heroes)
     # the page paints the first hero itself (no script needed to read it)
     assert f"id=lsHeroK>{heroes[0]['k']}</div>" in page
@@ -242,9 +254,9 @@ def test_the_script_keeps_polaris_defaults_when_a_page_gives_no_tables() -> None
     assert '"DECK ONLINE"' in js and "Every schedule, under one light." in js
     assert "STUDIO OPEN" not in js and "One-Pager Studio" not in js and "STAR FIX" not in js
     own = _STATIC.joinpath("lodestar_launch.js").read_text(encoding="utf-8")
-    assert "B.heroes" in own and "B.stages" in own and "sf-boot-skip" in own
+    assert "B.heroes" in own and "B.stages" in own and "marco-launch-skip" in own
     for word in ("DECK ONLINE", "Every schedule, under one light.", "POLARIS", "IGNITION"):
         assert word not in own, word
-    for copy in ('"PRE-FLIGHT"', '"STUDIO OPEN"', "star to steer by", "01 — LODESTAR"):
+    for copy in ('"PRE-FLIGHT"', '"STUDIO OPEN"', "guide to lead", "Show me the way", "01 — MARCO"):
         assert copy not in own, copy  # the page's copy, never a second one in the script
     assert "AudioContext" not in own and "getContext(" not in own  # no sound, no canvas

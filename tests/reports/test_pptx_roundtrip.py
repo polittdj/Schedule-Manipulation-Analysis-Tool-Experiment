@@ -87,7 +87,7 @@ _NS = "urn:lodestar:session"
 #: A record with every character class the XML carrier must escape, and a non-ASCII one.
 _PAYLOAD = '{"lodestar":{"format":1,"page":"timeline","title":"T <&> \\"q\\" — é"}}'.encode()
 _SETTINGS = {"page": "timeline", "title": "", "links": [], "sources": {"list": "probe.xlsx"}}
-_NO_DATA = "the deck carries no LODESTAR data (no session part and no LODESTAR alt text)"
+_NO_DATA = "the deck carries no Marco data (no session part and no Marco alt text)"
 _HIGH, _LOW, _WHITE = "B3261E", "1E7B34", "FFFFFF"
 
 
@@ -594,7 +594,7 @@ def test_an_unreadable_alt_text_record_is_counted_not_guessed() -> None:
 
     got = read_pptx(_rezip(_carrier(_timeline()), spoil))
     assert len(got.items) == len(_TIMELINE_ITEMS) - 1
-    assert "1 LODESTAR alt-text record(s) could not be read and were skipped" in got.notes
+    assert "1 Marco alt-text record(s) could not be read and were skipped" in got.notes
 
 
 # ── a deck that is not ours ───────────────────────────────────────────────────────────────────

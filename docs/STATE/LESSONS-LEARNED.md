@@ -435,6 +435,18 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-28 (Marco) — A name is three things: what people read, what files are found by, and what the code calls itself
+
+* Renaming a program looked like one search and replace. It was three questions with three answers: change what a person reads, keep what a restore looks for, leave what only the code says. **Lesson:** before a rename, list who READS each use of the name (a person, a file on someone's disk, a compiler), and prove the middle group with the old released program, not with your own reader.
+* "Points at the clipboard" was true in the plan and false on the page: the arm was too short. **Lesson:** measure the thing the sentence says (the finger's tip against the board's edge), not the class that is meant to do it.
+* The new icon was drawn 2.3 times slower than the old one, in the first seconds a new user sees. **Lesson:** time what runs before the first window opens, and copy what was already made.
+* Two sessions drew the same robot at the same time, and one drawing was thrown away. **Lesson:** a picture is the operator's to choose: show two sketches before either is built in.
+* "Does the new version change anything?" was answered by running the OLD programs, read out of git, on the real decks, and comparing part by part. It took twenty minutes and settles more than any test of our own reader. **Lesson:** keep every released archive reachable, and let it testify.
+* A browser test failed once in CI and had passed on the round before. The first guess (a late answer) was wrong; hammered in the 8 ms after the server's step it lost 33 of 67 files: dropped on a box the page was just taking out. **Lesson:** a test that waits for the server alone has not waited for the page; wait for both, and prove the race before mending it.
+* The check written for one reported graze (his cap, at 768 px) found a second nobody had reported, at the commonest laptop size. **Lesson:** turn a finding into a sweep over the whole range, not into a test of the one case.
+* `git fetch --depth 1 <sha>` into the working clone adds that commit to `.git/shallow`, and the installer's pin guard then calls the TRUE pin a boundary. **Lesson:** fetch it, build with `SF_MPXJ_REF`, confirm the sha with the commits API (`path=tools/mpxj`), and take the line out of `.git/shallow` again.
+* A test that asked for equal bytes of two pictures went red for half a pixel of smoothing. **Lesson:** compare pictures with a ruler whose reach is shown on a picture that is wrong, not with `==`.
+
 ### 2026-12-28 (#753) — Two programs with one weakness get two fixes unless somebody looks across
 
 * LODESTAR closed this in its own code while the shared fix waited. **Lesson:** before landing old work, ask which part of it somebody has done since, and drop that part.

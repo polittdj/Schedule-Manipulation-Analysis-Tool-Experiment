@@ -328,7 +328,7 @@ _JSON_STRING_REST = re.compile(
 )
 #: The refusal of a record nested past :data:`MAX_JSON_DEPTH` — default words, the operator's to
 #: change; fixed words: nothing of the record is in them.
-TOO_DEEP = "the record is nested deeper than any LODESTAR record"
+TOO_DEEP = "the record is nested deeper than any Marco record"
 
 
 def json_too_deep(text: str, limit: int = MAX_JSON_DEPTH) -> bool:
@@ -1345,7 +1345,7 @@ def parse_payload(data: bytes) -> dict[str, Any]:
     except (ValueError, RecursionError) as exc:
         raise PayloadError("the record is not JSON") from exc
     if not isinstance(got, dict) or not isinstance(got.get(ROOT), dict):
-        raise PayloadError("the record carries no LODESTAR slide")
+        raise PayloadError("the record carries no Marco slide")
     rec = got[ROOT]
     check_format(rec)
     if rec.get("page") not in PAGES:
@@ -1396,7 +1396,7 @@ def _check_rows(rows: object, what: str) -> None:
         last = max(row[0] for row in rows)
         widest = max(5, max(len(row[1]) for row in rows))
         if last * widest > MAX_PADDED_CELLS:
-            raise PayloadError(f"the record's {what} rows make a larger sheet than LODESTAR reads")
+            raise PayloadError(f"the record's {what} rows make a larger sheet than Marco reads")
 
 
 # ── the lists back through the parser ─────────────────────────────────────────────────────────
@@ -2203,7 +2203,7 @@ def check_sheets(
     ]
     if numbers != wanted:
         raise PayloadError(
-            f"the pieces in the workbook's “{PIECES_SHEET}” sheet are not numbered as LODESTAR "
+            f"the pieces in the workbook's “{PIECES_SHEET}” sheet are not numbered as Marco "
             "writes them — a line was deleted, added or moved"
         )
 

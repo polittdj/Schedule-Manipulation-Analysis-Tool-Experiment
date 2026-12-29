@@ -13,7 +13,7 @@ here walks up through the folders above LODESTAR: an archive run from inside a f
 people can write (``/tmp``, a shared drive) would otherwise run THEIR ``tools/mpxj`` or
 ``tools/jre`` (measured in LODESTAR 2.5's attack: ``capability()`` alone ran a planted
 ``java``). The converter (:func:`capability` checks it BEFORE Java, the product's order —
-a folder that lacks it names that, not a Java it never needed): ``LODESTAR_MPXJ``, then
+a folder that lacks it names that, not a Java it never needed): ``MARCO_MPXJ``, then
 ``SF_MPXJ_HOME`` — a pin that is set is the answer, used or refused by name, never passed over,
 because WHICH converter runs decides what the schedule says — then ``mpxj`` and ``tools/mpxj``
 beside ``LODESTAR.pyz``; then the repository checkout LODESTAR runs from, recognised by its exact
@@ -47,7 +47,7 @@ the files are hashed before Java is asked its version and the JVM loads them aft
 user can use on POSIX (the ownership rule below) and that the places alone guard on Windows;
 ``.mpp`` formats older than MS Project 2010's (MPP14) are not measured (no committed file).
 
-Java, in this order: ``LODESTAR_JAVA``, else ``SF_JAVA`` (the program, or the Java folder that
+Java, in this order: ``MARCO_JAVA``, else ``SF_JAVA`` (the program, or the Java folder that
 holds ``bin/java``) — a pin that is set is the answer: too old, unreadable or naming nothing, it
 is refused by name and no other Java is tried; then ``JAVA_HOME``, ``PATH`` (walked folder by
 folder: :func:`_java_on_path`), a portable ``jre`` folder beside ``LODESTAR.pyz`` or beside a
@@ -82,7 +82,7 @@ there or not: above — it is passed over and named, so nothing of it is left to
 that folder cannot be read — deleted under a running LODESTAR, ``os.getcwd()`` fails, and the
 error once escaped :func:`capability` (measured) — nothing is guessed, and nothing is followed
 unjudged though the kernel still follows ``..`` out of a deleted folder: a pin
-(``LODESTAR_MPXJ``, ``SF_MPXJ_HOME``, ``LODESTAR_JAVA``, ``SF_JAVA``) is refused by name; and a
+(``MARCO_MPXJ``, ``SF_MPXJ_HOME``, ``MARCO_JAVA``, ``SF_JAVA``) is refused by name; and a
 LODESTAR started by a relative path from a folder ALREADY gone, which cannot tell which folder it
 is in, looks beside itself for nothing and says so. A pin's sentence carries the setting as it
 was written, and the two things that work: write it as a full path, or start LODESTAR again from
@@ -249,8 +249,10 @@ _OUTPUT_NAME = "converted.xml"
 _DISCARD_TRIES = 4
 _DISCARD_WAIT_S = 0.25
 
-_MPXJ_PINS = ("LODESTAR_MPXJ", "SF_MPXJ_HOME")
-_JAVA_PINS = ("LODESTAR_JAVA", "SF_JAVA")
+#: Each setting under the program's name first, then under its name until 2.10.1 (LODESTAR: a
+#: computer already set up keeps working, ADR-0597), then Polaris²'s.
+_MPXJ_PINS = ("MARCO_MPXJ", "LODESTAR_MPXJ", "SF_MPXJ_HOME")
+_JAVA_PINS = ("MARCO_JAVA", "LODESTAR_JAVA", "SF_JAVA")
 
 #: THE CONVERTER THIS LODESTAR WAS BUILT WITH: every file the JVM loads from a converter folder
 #: (:func:`_loaded_from`), by its path in that folder, and its SHA-256. Provenance: the vendored
@@ -325,8 +327,8 @@ _CLASS = "classes/MpxjToMspdi.class"
 _HASH_CHUNK = 1 << 20
 #: How many of a pinned converter's differences its refusal names (the count says the rest).
 _DIFFERENCES_SHOWN = 3
-_BUILT_WITH = "the converter this LODESTAR was built with"
-_KEEP_OURS = "Keep the mpxj folder that came with LODESTAR beside LODESTAR.pyz."
+_BUILT_WITH = "the converter this Marco was built with"
+_KEEP_OURS = "Keep the mpxj folder that came with Marco beside Marco.pyz."
 #: How the refusal begins when every converter found was passed over (it names its own fix).
 _NONE_OURS = "The .mpp converter was not used: "
 
@@ -390,9 +392,9 @@ except OSError as _unread:
     _HERE, _HERE_UNREAD = None, _unread.strerror or type(_unread).__name__
 
 _NOWHERE = (
-    "The .mpp converter was not looked for: LODESTAR was started by a relative path from a "
+    "The .mpp converter was not looked for: Marco was started by a relative path from a "
     "folder that cannot be read ({why}), so it cannot tell which folder it is in — start "
-    "LODESTAR again from a folder that exists."
+    "Marco again from a folder that exists."
 )
 _XML_WAY = (
     "Or load the schedule with none of this: in MS Project choose File > Save As > XML Format "
@@ -405,20 +407,20 @@ _NO_ROOM = (
     "converted in one. Check the disk and the TEMP folder."
 )
 _JAVA_WAY = (
-    f"Install Java {MIN_JAVA} or newer, or set LODESTAR_JAVA to its java program (no admin "
-    f"rights? extract a portable Java {MIN_JAVA}+ zip into a folder named jre beside LODESTAR), "
-    "and keep the mpxj folder beside LODESTAR."
+    f"Install Java {MIN_JAVA} or newer, or set MARCO_JAVA to its java program (no admin "
+    f"rights? extract a portable Java {MIN_JAVA}+ zip into a folder named jre beside Marco), "
+    "and keep the mpxj folder beside Marco."
 )
 #: What a refusal of the unpinned Java search adds for every setting it passed over for naming a
 #: folder by no full path (:func:`_passed_over`): the product's own words (ADR-0556's
 #: ``_no_java_reason``), in LODESTAR's voice.
 _PASSED_OVER = (
     "Passed over: {named} — each names a folder by a path that is not a full path on this "
-    "system, which would be read from whatever folder LODESTAR was started in. Give the full "
+    "system, which would be read from whatever folder Marco was started in. Give the full "
     "path."
 )
 _MPXJ_WAY = (
-    "Keep the whole mpxj folder (classes and lib) beside LODESTAR.pyz, or set LODESTAR_MPXJ to "
+    "Keep the whole mpxj folder (classes and lib) beside Marco.pyz, or set MARCO_MPXJ to "
     f"it; a native .mpp also needs Java {MIN_JAVA} or newer."
 )
 _RESAVE_WAY = (
@@ -430,9 +432,9 @@ _PART_WAY = (
     "that."
 )
 _OTHERS = "can be changed by another user of this computer"
-_STOPPING = "LODESTAR is stopping, so the .mpp was not converted."
+_STOPPING = "Marco is stopping, so the .mpp was not converted."
 _BUSY = (
-    "{shown} was not converted: another .mpp is being converted right now, and LODESTAR "
+    "{shown} was not converted: another .mpp is being converted right now, and Marco "
     "converts one at a time. Load it again once that one is done."
 )
 #: A private folder that could not be removed — said to the upload it belonged to, on the
@@ -857,8 +859,8 @@ def _unfollowed(named: str, exc: OSError) -> str:
     or a working folder that exists to read the relative path from."""
     why = exc.strerror or type(exc).__name__
     return (
-        f"{named}, which is read from the folder LODESTAR was started in, and that folder "
-        f"cannot be read ({why}) — write it as a full path, or start LODESTAR again from a "
+        f"{named}, which is read from the folder Marco was started in, and that folder "
+        f"cannot be read ({why}) — write it as a full path, or start Marco again from a "
         "folder that exists"
     )
 
@@ -889,14 +891,14 @@ def _named(path: Path, *names: str) -> bool:
 
 def _checkout() -> Path | None:
     """The repository checkout LODESTAR runs from, recognised by its EXACT layout, or ``None``:
-    the archive is ``<repo>/lodestar/LODESTAR.pyz`` — or, from source, this module is
+    the archive is ``<repo>/marco/Marco.pyz`` — or, from source, this module is
     ``<repo>/src/schedule_forensics/lodestar/mpp_bridge.py`` — and ``<repo>`` carries the
     archive's builder (``tools/lodestar/build_lodestar.py``). No other folder is ever looked at."""
     if _HERE is None:
         return None
     archive = _archive()
     if archive is not None:
-        if not _named(archive, "lodestar", "LODESTAR.pyz"):
+        if not _named(archive, "marco", "Marco.pyz"):
             return None
         repo = archive.parents[1]
     elif _named(_HERE, "src", "schedule_forensics", "lodestar", "mpp_bridge.py"):
@@ -1127,7 +1129,7 @@ def _find_converter() -> tuple[Path | None, str, str]:
         return (
             None,
             (
-                f"{_NONE_OURS}LODESTAR converts a .mpp only with {_BUILT_WITH}, and the "
+                f"{_NONE_OURS}Marco converts a .mpp only with {_BUILT_WITH}, and the "
                 f"converters found are not it, so none was run. Passed over: "
                 f"{'; '.join(passed)}. {_KEEP_OURS}"
             ),
@@ -1136,7 +1138,7 @@ def _find_converter() -> tuple[Path | None, str, str]:
     return (
         None,
         (
-            "The .mpp converter was not found: there is no mpxj folder beside LODESTAR (the "
+            "The .mpp converter was not found: there is no mpxj folder beside Marco (the "
             "folder that holds classes/MpxjToMspdi.class and lib)."
         ),
         "",
@@ -1451,8 +1453,8 @@ def _java_for(mpxj: Path) -> Capability:
         )
         first_problem = first_problem or problem
     found = first_problem or (
-        "No Java runtime was found (checked LODESTAR_JAVA, SF_JAVA, JAVA_HOME, PATH, a jre "
-        "folder beside LODESTAR and the standard install folders)"
+        "No Java runtime was found (checked MARCO_JAVA, SF_JAVA, JAVA_HOME, PATH, a jre "
+        "folder beside Marco and the standard install folders)"
     )
     passed = _passed_over()
     said = f" {_PASSED_OVER.format(named='; '.join(passed))}" if passed else ""
@@ -1696,7 +1698,7 @@ def _failure(code: int, stderr: str, shown: str, java: str, mpxj: Path) -> str:
     if "java.lang.UnsupportedClassVersionError" in classes:
         return (
             f"The .mpp converter under {mpxj} needs a newer Java than the one at {java}. "
-            f"Install the newest Java, or set LODESTAR_JAVA to a newer one. {_XML_WAY}"
+            f"Install the newest Java, or set MARCO_JAVA to a newer one. {_XML_WAY}"
         )
     if classes & {"java.lang.NoClassDefFoundError", "java.lang.ClassNotFoundException"}:
         return (
@@ -1736,7 +1738,7 @@ def _run_converter(java: str, mpxj: Path, tmp: Path, data: bytes, shown: str) ->
     except _Overrun as over:
         raise BridgeError(
             f"{shown} converts to at least {over.size:,} bytes of XML, more than the "
-            f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB LODESTAR reads as one schedule, so the "
+            f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB Marco reads as one schedule, so the "
             f"converter was stopped. {_PART_WAY}"
         ) from over
     except subprocess.TimeoutExpired as exc:
@@ -1762,7 +1764,7 @@ def _run_converter(java: str, mpxj: Path, tmp: Path, data: bytes, shown: str) ->
     if size > MAX_SCHEDULE_BYTES:
         raise BridgeError(
             f"{shown} converts to {size:,} bytes of XML, more than the "
-            f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB LODESTAR reads as one schedule. {_PART_WAY}"
+            f"{MAX_SCHEDULE_BYTES // (1024 * 1024)} MB Marco reads as one schedule. {_PART_WAY}"
         )
     try:
         return output.read_bytes()
@@ -1843,7 +1845,7 @@ def convert(data: bytes, name: str) -> bytes:
             raise BridgeError(
                 "The .mpp converter was not started: the environment variable _JAVA_OPTIONS "
                 "sets java.io.tmpdir, which would put a working copy of the schedule outside "
-                f"the private folder LODESTAR removes. Remove that setting. {_XML_WAY}"
+                f"the private folder Marco removes. Remove that setting. {_XML_WAY}"
             )
         with _private_dir() as tmp:
             xml = _run_converter(cap.java, cap.mpxj, tmp, data, shown)

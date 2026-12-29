@@ -1,19 +1,25 @@
-"""LODESTAR's launch page — the front door the program opens on (ADR-0541; rebuilt to the
+"""Marco's launch page — the front door the program opens on (ADR-0541; rebuilt to the
 "Console" design handoff by ADR-0543, LODESTAR 2.0).
 
-Two columns on the graticule. On the left: the mark, a hero that cycles through LODESTAR's three
-stories every 6.5 s, **Take a star fix** (a six-stage transit — PRE-FLIGHT to STUDIO OPEN — that
+**Marco himself has the right-hand column (ADR-0597, the operator's asks of 2026-12-28):** as the
+page opens he taps the plan on his clipboard and then points at the reader, nine seconds, once;
+then he breathes and blinks. Pressing him plays it again, and the small **Pause** under him stops
+all of it. ``prefers-reduced-motion``, or scripting off (no Pause then), shows the last pose, still.
+
+Two columns on the graticule. On the left: the name, a hero that cycles through the program's three
+stories every 6.5 s, **Show me the way** (a six-stage transit — PRE-FLIGHT to STUDIO OPEN — that
 ends on a welcome panel handing the operator to either page), **Skip to the studio**, the "go
 straight to the studio next time" opt-out, and three real facts: the lists aboard, the data date,
-the stage. On the right: the list→slide animation that shows what the program does, the six
-stages, and the sentence that matters most — nothing leaves this computer, and there is no AI.
+the stage. On the right: Marco. Under both: the six stages, and the sentence that matters most —
+nothing leaves this computer, and there is no AI.
 
-The v1 page borrowed Polaris²'s boot screen (its particle field and its Boot Audio Hum); the
-design replaces that column with the teaching animation and has no sound, so LODESTAR 2.0 loads
-nothing of Polaris²'s here but ONE file, ``/static/printguard.js`` (lane P, R-100 Q3: the rule
-that says whether a browser can mark every printed sheet, served unchanged). The opt-out keeps
-v1's storage key (``sf-boot-skip``, read by ``static/lodestar_launch.js`` before the page paints)
-so an operator who chose it keeps it.
+The v1 page borrowed Polaris²'s boot screen (its particle field and its Boot Audio Hum), and
+LODESTAR 2.0 put the list→slide animation there, which the operator took off again (it still
+teaches on the studio's empty page). There is no sound; the page loads nothing of Polaris²'s but
+ONE file, ``/static/printguard.js`` (lane P, R-100 Q3: the rule
+that says whether a browser can mark every printed sheet, served unchanged). The opt-out has a
+key of its own since ADR-0597 (``marco-launch-skip``, read by ``static/lodestar_launch.js`` before the
+page paints): a LODESTAR opt-out was a choice about another page, so Marco is seen once at least.
 
 §7a's rules hold: the compliance chrome is not optional off the shell (the marking bars top and
 bottom, the handling drawer, the credit); no invented number (an empty studio shows an em dash);
@@ -26,6 +32,7 @@ import datetime as dt
 
 from schedule_forensics.web.htmlkit import _e
 from schedule_forensics.web.lodestar_icons import icon, sprite
+from schedule_forensics.web.lodestar_marco import figure, wordmark
 from schedule_forensics.web.lodestar_shell import (
     NAME,
     TAGLINE,
@@ -36,7 +43,6 @@ from schedule_forensics.web.lodestar_shell import (
     mark_bar,
     print_guard,
 )
-from schedule_forensics.web.lodestar_studio import list_to_slide
 from schedule_forensics.web.onepager_common import OnePagerSession
 
 #: The design system's em dash for "the session cannot supply this" — the literal character.
@@ -46,8 +52,8 @@ _NONE = "—"
 #: 2.5 its own invitation of a schedule beside the Excel list (CONTRACT G32).
 HEROES: tuple[tuple[str, str, str], ...] = (
     (
-        "01 — LODESTAR · ONE-PAGER STUDIO",
-        "One list. One slide. One star to steer by.",
+        "01 — MARCO · ONE-PAGER STUDIO",
+        "One\u00a0list. One\u00a0slide. One\u00a0guide\u00a0to lead\u00a0the\u00a0way.",
         "Drop a plain Excel list — or a .mpp or MS Project XML schedule — and get the one-slide "
         "swimlane timeline a review board reads in a minute — and a PowerPoint of the same slide, "
         "built from native, editable shapes. "
@@ -187,15 +193,14 @@ def lodestar_launch_html(
 {mark_bar(unclassified, "top")}
 <div class=ls-launch-main>
 <div class=ls-launch-top>
-<span class=boot-version data-no-i18n title="The version of this program — what LODESTAR --version reports">{_e(NAME)} {_e(VERSION)}</span>
+<span class=boot-version data-no-i18n title="The version of this program — what Marco --version reports">{_e(NAME)} {_e(VERSION)}</span>
 <span class=ls-launch-drawer>{compliance_drawer()}</span>
 <span class="ls-credit-who ls-boot-credit">{credit_html()}</span>
 </div>
 <div class=ls-launch-grid>
 <div class=ls-launch-left>
-<div class=ls-launch-brand aria-label="{_e(NAME)} — {_e(TAGLINE)}">
-<span class=ls-launch-mark aria-hidden=true>&#10022;</span>
-<span class=ls-launch-name>{_e(NAME)}</span>
+<div class=ls-launch-brand role=img aria-label="{_e(NAME)} — {_e(TAGLINE)}">
+<span class=ls-launch-name>{wordmark()}</span>
 <span class=ls-launch-tagline>{_e(TAGLINE)}</span>
 </div>
 <div class=ls-hero id=lsHero>
@@ -212,7 +217,7 @@ def lodestar_launch_html(
 <div><a class="aismat-btn aismat-btn--primary aismat-btn--lg" href="{HOME}" id=lsEnter><span>Open the studio</span>{icon("arrow-right", 18)}</a></div>
 </div>
 <div class=ls-launch-actions id=lsActions>
-<button type=button class="aismat-btn aismat-btn--primary aismat-btn--lg ls-js-only" id=lsStarFix>{icon("compass", 18)}<span>Take a star fix</span></button>
+<button type=button class="aismat-btn aismat-btn--primary aismat-btn--lg ls-js-only" id=lsStarFix>{icon("compass", 18)}<span>Show me the way</span></button>
 <a class="aismat-btn aismat-btn--ghost aismat-btn--lg" href="{HOME}" id=lsSkip><span>Skip to the studio</span></a>
 </div>
 <label class="aismat-check ls-js-only" id=lsNeverWrap><input type=checkbox class=aismat-check__input id=lsNever><span class=aismat-check__box>{icon("check", 13)}</span><span>Go straight to the studio next time</span></label>
@@ -223,13 +228,16 @@ def lodestar_launch_html(
 </div>
 </div>
 <div class=ls-launch-right>
-<div class=ls-launch-card>
-<div class=ls-tel-k style="margin-bottom:12px">HOW IT WORKS · WATCH THE LIST BECOME THE SLIDE</div>
-{list_to_slide()}
+<div class=ls-marco-box id=lsMarcoBox>
+<button type=button class="ls-marco is-on" id=lsMarco disabled aria-label="Marco the robot points at the plan on his clipboard, then at you.">{figure()}</button>
+<div class="ls-marco-bar ls-js-only"><span>Click Marco to play it again</span>
+<button type=button class="aismat-btn aismat-btn--secondary aismat-btn--sm" id=lsMarcoPause title="Stop Marco moving"><span class=ls-marco-stop>{icon("pause", 12)}Pause</span><span class=ls-marco-go>{icon("play", 12)}Play</span></button></div>
 </div>
+</div>
+</div>
+<div class=ls-launch-under>
 <div class=ls-stages>{stages}</div>
 <div class=ls-launch-foot>NOTHING LEAVES THIS COMPUTER · NO AI</div>
-</div>
 </div>
 <div class="ls-launch-credit ls-credit-who">{credit_html()}</div>
 </div>

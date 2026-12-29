@@ -733,6 +733,23 @@
 }
 
 /* Entrance for altitude transitions between Acts. */
+/* ── Marco (ADR-0597): the robot is an ILLUSTRATION, not chrome, so his own paints are fixed and
+   stand in the drawing (web/lodestar_marco.py), as the marking bars' do. What changes with the
+   view is what is round him: the ink of the name's letters, and the light behind him, which on a
+   dark ground is also what his dark outline stands out from. ── */
+:root {
+  --marco-word: #0A349C;
+  --marco-glow: #FFFFFF;
+  --marco-glow-mid: rgba(255, 255, 255, 0.72);
+}
+[data-theme="dark"],
+[data-theme="contrast"],
+[data-theme="console"] {
+  --marco-word: #8DB8FF;
+  --marco-glow: rgba(150, 190, 240, 0.55);
+  --marco-glow-mid: rgba(110, 155, 215, 0.30);
+}
+
 @keyframes aismat-fade-up {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }

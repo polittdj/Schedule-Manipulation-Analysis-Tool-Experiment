@@ -88,8 +88,8 @@ from ast_reach import Names, literal, module_path
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools" / "lodestar" / "build_lodestar.py"
-SHIPPED = ROOT / "lodestar"
-PYZ = SHIPPED / "LODESTAR.pyz"
+SHIPPED = ROOT / "marco"
+PYZ = SHIPPED / "Marco.pyz"
 HOOK = ROOT / ".githooks" / "pre-commit"
 #: Independent literals — what the file must start with and be built by (never read off the tool).
 SHEBANG = b"#!/usr/bin/env python3\n"
@@ -139,7 +139,7 @@ def _lockstep_problem(committed: bytes, fresh: bytes, rebuild: str) -> str | Non
         return None
     moved = ", ".join(_differing(committed, fresh)) or "(the header, order or framing)"
     return (
-        f"lodestar/LODESTAR.pyz is not byte-identical to a fresh build — run: {rebuild} "
+        f"lodestar/Marco.pyz is not byte-identical to a fresh build — run: {rebuild} "
         f"(members that differ: {moved})"
     )
 
@@ -319,7 +319,7 @@ def _launch(cmd: list[str], work: Path) -> tuple[subprocess.Popen[bytes], int, P
         proc.kill()
     proc.wait(timeout=10)
     pytest.fail(
-        f"LODESTAR never printed its address (exit {proc.returncode}):\n"
+        f"Marco never printed its address (exit {proc.returncode}):\n"
         f"stdout: {out.read_text(errors='replace')!r}\nstderr: {err.read_text(errors='replace')!r}"
     )
 
@@ -390,7 +390,7 @@ def test_check_flag_goes_red_by_name_on_a_stale_file(
 ) -> None:
     """``--check`` (what CLAUDE.md and the full gate name) passes a current file and fails a
     stale one, printing the rebuild command — measured on a scratch output, never the real one."""
-    out = tmp_path / "lodestar" / "LODESTAR.pyz"
+    out = tmp_path / "marco" / "Marco.pyz"
     out.parent.mkdir()
     out.write_bytes(tool.build())
     monkeypatch.setattr(tool, "ROOT", tmp_path)
@@ -552,6 +552,7 @@ MEMBERS = (
     "schedule_forensics/web/lodestar_history.py",
     "schedule_forensics/web/lodestar_icons.py",
     "schedule_forensics/web/lodestar_launch.py",
+    "schedule_forensics/web/lodestar_marco.py",  # ADR-0597: the robot
     "schedule_forensics/web/lodestar_schedule.py",
     "schedule_forensics/web/lodestar_shell.py",
     "schedule_forensics/web/lodestar_studio.py",
@@ -605,7 +606,9 @@ def _member_list_problem(names: list[str]) -> str | None:
 #     test_the_archive_holds_exactly_61_members_adr_0539_0541_0543_0544_0545_lodestar_2_5_2_7
 # RENAMED (LODESTAR 2.10: 62 -> 63 members). Was:
 #     test_the_archive_holds_exactly_62_members_adr_0539_0541_0543_0544_0545_lodestar_2_5_2_7_2_9
-def test_the_archive_holds_exactly_63_members_adr_0539_to_0545_lodestar_2_5_2_7_2_9_2_10(
+# RENAMED (ADR-0597: 63 -> 64 members). Was:
+#     test_the_archive_holds_exactly_63_members_adr_0539_to_0545_lodestar_2_5_2_7_2_9_2_10
+def test_the_archive_holds_exactly_64_members_adr_0539_to_0545_lodestar_2_5_to_2_10_marco_3_0(
     tool: ModuleType,
 ) -> None:
     # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
@@ -624,7 +627,10 @@ def test_the_archive_holds_exactly_63_members_adr_0539_to_0545_lodestar_2_5_2_7_
     # ``BINARY_MEMBERS`` unchanged. lead note: was ``== 61``
     # 62 -> 63 (LODESTAR 2.10): ``reports/onepager_tiers`` joined — a TEXT member,
     # ``BINARY_MEMBERS`` unchanged. lead note: was ``== 62``
-    assert len(MEMBERS) == 63
+    # 63 -> 64 (ADR-0597): ``web/lodestar_marco``, the robot, joined — a TEXT member,
+    # ``BINARY_MEMBERS`` unchanged. Was:
+    #     assert len(MEMBERS) == 63
+    assert len(MEMBERS) == 64
     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
     shared = [m for m in static if not ("/lodestar" in m or "/fonts/" in m)]
     # MOVED BY NAME (lane P, R-169 Q-h, pin 8b): LODESTAR's own — but for exactly ONE file of
@@ -806,14 +812,14 @@ def test_launchers_and_readme_credit_the_author_and_keep_their_line_ends() -> No
     an LF file) and the two POSIX launchers are LF-only, executable, ``#!/bin/sh`` scripts; the
     README states the operator's column layout — since ADR-0545 the six-column template: B the
     Unique ID, D start, E finish, F complete."""
-    for name in ("LODESTAR.bat", "LODESTAR.command", "lodestar.sh", "README.md"):
+    for name in ("Marco.bat", "Marco.command", "marco.sh", "README.md"):
         text = (SHIPPED / name).read_text(encoding="utf-8")
         assert AUTHOR in text and CONTACT in text, name
-    for name in ("LODESTAR.bat", "LODESTAR.command", "lodestar.sh"):
-        assert "LODESTAR.pyz" in (SHIPPED / name).read_text(encoding="utf-8"), name
-    bat = (SHIPPED / "LODESTAR.bat").read_bytes()
-    assert bat.count(b"\n") == bat.count(b"\r\n") > 0, "LODESTAR.bat must be CRLF throughout"
-    for name in ("LODESTAR.command", "lodestar.sh"):
+    for name in ("Marco.bat", "Marco.command", "marco.sh"):
+        assert "Marco.pyz" in (SHIPPED / name).read_text(encoding="utf-8"), name
+    bat = (SHIPPED / "Marco.bat").read_bytes()
+    assert bat.count(b"\n") == bat.count(b"\r\n") > 0, "Marco.bat must be CRLF throughout"
+    for name in ("Marco.command", "marco.sh"):
         data = (SHIPPED / name).read_bytes()
         assert data.startswith(b"#!/bin/sh\n") and b"\r" not in data, name
         if os.name != "nt":
@@ -830,10 +836,10 @@ def test_launchers_and_readme_credit_the_author_and_keep_their_line_ends() -> No
 
 #: What ``LODESTAR.bat`` says where no Python runs: what is wrong, and each step of what to do.
 BAT_SAYS = (
-    "LODESTAR needs Python 3.10 or newer, and found none that works on this computer.",
+    "Marco needs Python 3.10 or newer, and found none that works on this computer.",
     "https://www.python.org/downloads/windows/",
     '"Windows installer (64-bit)"',
-    "Double-click LODESTAR again.",
+    "Double-click Marco again.",
     "Microsoft Store",
 )
 #: A program that is only NAMED python ends with a code of its own (the Store's stand-in), or 0.
@@ -846,7 +852,7 @@ def _unasked_starts(bat: str) -> list[str]:
     lines = [ln.strip() for ln in bat.splitlines() if ln.strip() and not ln.startswith("rem ")]
     bad = []
     for n, line in enumerate(lines):
-        if '"%~dp0LODESTAR.pyz"' not in line:
+        if '"%~dp0Marco.pyz"' not in line:
             continue
         python, label = line.split(' "%~dp0', 1)[0], lines[n - 1]
         if not label.startswith(":") or not lines[n - 2].startswith("goto :"):
@@ -865,8 +871,8 @@ def test_the_windows_starter_asks_a_python_to_run_before_it_starts_lodestar() ->
     """Until 2.10.0 a file NAMED python was enough: Windows ships one that starts no Python and only
     names the Microsoft Store (LODESTAR 2.10.1, ADR-0584). ``test_lodestar_py310.py`` runs the file
     under the real ``cmd.exe`` on CI."""
-    bat = (SHIPPED / "LODESTAR.bat").read_text(encoding="ascii")
-    assert bat.count('"%~dp0LODESTAR.pyz"') == 2
+    bat = (SHIPPED / "Marco.bat").read_text(encoding="ascii")
+    assert bat.count('"%~dp0Marco.pyz"') == 2
     assert _unasked_starts(bat) == []
     said = " ".join(ln.removeprefix("echo").strip() for ln in bat.splitlines() if "echo" in ln)
     assert [w for w in BAT_SAYS if w not in said] == []
@@ -884,8 +890,8 @@ def test_the_windows_starter_asks_a_python_to_run_before_it_starts_lodestar() ->
 #: What each POSIX launcher tells a recipient with no Python, and how it is started again
 #: (DOC-LS-08: Linux runs ``sh lodestar.sh`` — README — and is never told to double-click).
 _NO_PYTHON = {
-    "lodestar.sh": "Install it from python.org, then run sh lodestar.sh again.",
-    "LODESTAR.command": "Install it from python.org, then double-click LODESTAR again.",
+    "marco.sh": "Install it from python.org, then run sh marco.sh again.",
+    "Marco.command": "Install it from python.org, then double-click Marco again.",
 }
 
 
@@ -921,7 +927,7 @@ def test_a_launcher_with_no_python_says_how_to_start_again_and_fails(
     proc = _no_python_run(SHIPPED / name, tmp_path)
     said = " ".join(proc.stdout.split())
     assert "none was found" in said and _NO_PYTHON[name] in said, said
-    if name == "lodestar.sh":
+    if name == "marco.sh":
         assert "double-click" not in said, said
     assert proc.returncode != 0, (proc.returncode, said)
 
@@ -1157,7 +1163,7 @@ def test_ls12_isolate_keeps_exactly_the_std_lib_whatever_the_prefix(
     its std-lib and drops every other directory under ``/usr``; one installed at ``/`` (where
     the old ``root + os.sep`` became ``//``) still keeps its std-lib."""
     std, foreign = _posix_layout(prefix)
-    archive = "/x/LODESTAR.pyz"
+    archive = "/x/Marco.pyz"
     path = [archive, foreign[0], foreign[1], std[0], std[1], *foreign[2:], std[2]]
     assert _isolated(_pyz_main()._isolate, monkeypatch, prefix, path) == [archive, *std]
 
@@ -1172,7 +1178,7 @@ def test_mutation_the_old_prefix_rule_fails_both_prefixes(
     scope: dict[str, object] = {"os": os, "sys": sys}
     exec(_OLD_ISOLATE, scope)  # the mutation: a literal typed in this file
     std, foreign = _posix_layout(prefix)
-    archive = "/x/LODESTAR.pyz"
+    archive = "/x/Marco.pyz"
     path = [archive, foreign[0], foreign[1], std[0], std[1], *foreign[2:], std[2]]
     got = _isolated(scope["_isolate"], monkeypatch, prefix, path)  # type: ignore[arg-type]
     assert got != [archive, *std]
@@ -1200,7 +1206,7 @@ def test_help_prints_on_a_console_that_cannot_show_a_dash(encoding: str, tmp_pat
     )
     tail = proc.stderr.decode("utf-8", "replace")[-300:]
     assert proc.returncode == 0, (proc.returncode, tail)
-    assert proc.stdout.decode(encoding).startswith("usage: LODESTAR"), proc.stdout[:80]
+    assert proc.stdout.decode(encoding).startswith("usage: Marco"), proc.stdout[:80]
 
 
 # ── end to end ────────────────────────────────────────────────────────────────────────────────
@@ -1244,7 +1250,7 @@ def _end_to_end(python: str, pyz: Path, tmp_path: Path) -> None:
         assert links == [f"Logic link: {DR} → {BUILD} (FS)"]
         parts = deck_members(deck.body)
         core = ET.fromstring(parts["docProps/core.xml"])
-        assert core.findtext("{http://purl.org/dc/elements/1.1/}creator") == "LODESTAR"
+        assert core.findtext("{http://purl.org/dc/elements/1.1/}creator") == "Marco"
         assert [n for n, b in parts.items() if re.search(rb"(?i)polaris", b)] == []
         # the credit is the PAGE's (header and footer), never the slide's or the author field's
         assert [n for n, b in parts.items() if AUTHOR.encode() in b or CONTACT.encode() in b] == []
@@ -1256,15 +1262,15 @@ def _end_to_end(python: str, pyz: Path, tmp_path: Path) -> None:
         _stop(proc)
     assert code == 0
     assert err.read_bytes() == b"", err.read_text(errors="replace")
-    assert "LODESTAR stopped." in out.read_text(encoding="utf-8", errors="replace")
+    assert "Marco stopped." in out.read_text(encoding="utf-8", errors="replace")
 
 
-@pytest.mark.skipif(os.name == "nt", reason="lodestar.sh is the POSIX launcher")
+@pytest.mark.skipif(os.name == "nt", reason="marco.sh is the POSIX launcher")
 def test_linux_launcher_starts_the_file_beside_it_and_quits_cleanly(tmp_path: Path) -> None:
     """``sh lodestar.sh`` — the README's Linux path — from ANOTHER directory finds the archive
     beside it, serves the page with the credit, and Quit ends it with status 0, stderr empty."""
     proc, port, out, err = _launch(
-        ["sh", str(SHIPPED / "lodestar.sh"), "--no-browser", "--no-shortcut"], tmp_path
+        ["sh", str(SHIPPED / "marco.sh"), "--no-browser", "--no-shortcut"], tmp_path
     )
     try:
         page = request(port, "GET", "/onepager")
@@ -1311,7 +1317,7 @@ def test_quit_reply_reaches_the_browser_before_the_process_exits(tmp_path: Path)
         code = proc.wait(timeout=30)
     finally:
         _stop(proc)
-    assert bye.status == 200 and "LODESTAR has stopped" in bye.text
+    assert bye.status == 200 and "Marco has stopped" in bye.text
     assert AUTHOR in bye.text and code == 0
 
 
@@ -1320,5 +1326,5 @@ def test_the_readme_states_the_version_the_program_reports() -> None:
     page footer said 1.0.0. One number, held in lockstep."""
     from schedule_forensics.web.lodestar_shell import VERSION
 
-    readme = (ROOT / "lodestar" / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "marco" / "README.md").read_text(encoding="utf-8")
     assert f"Version {VERSION}." in readme, VERSION

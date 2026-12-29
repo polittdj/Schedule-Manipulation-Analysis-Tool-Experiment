@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from lodestar.png_pixels import Png
 from schedule_forensics import desktop_icon as di
 
 
@@ -134,25 +135,11 @@ def test_review_the_frames_are_sized_by_their_own_header_not_the_directory() -> 
         di.icns_bytes(bytes(ico))
 
 
-# ── LODESTAR's own icon: the committed file IS the render, and the render is a COMPASS ───────
+# ── Marco's own icon: the committed file is robot B's HEAD (its drawing: the browser module) ────
 
 
 def _committed_lodestar_ico() -> bytes:
     return files("schedule_forensics.web").joinpath("static", "lodestar.ico").read_bytes()
-
-
-def test_the_committed_lodestar_icon_is_the_fresh_render() -> None:
-    """The pin ADR-0541 §6 and the module's docstring promise (it was not written until the
-    compass, LODESTAR 2.5): ``web/static/lodestar.ico`` — LODESTAR's favicon and the archive's
-    member — holds, frame by frame, exactly the pixels :func:`lodestar_rgba` draws now. The
-    deflate stream is not compared (zlib builds differ); the pixels are. A redraw that is not
-    regenerated into the committed file fails here by its pixels; the message names the frame."""
-    frames = di.ico_frames(_committed_lodestar_ico())
-    assert sorted(frames, reverse=True) == list(di.LODESTAR_SIZES)
-    for size, png in frames.items():
-        w, h, pixels = di.png_pixels(png)
-        assert (w, h) == (size, size)
-        assert pixels == di.lodestar_rgba(size), f"the committed {size}-pixel frame is stale"
 
 
 def _old_star_rgba(size: int) -> bytes:
@@ -199,56 +186,85 @@ def _old_star_rgba(size: int) -> bytes:
     return bytes(out)
 
 
-def _compass_misses(rgba: bytes, size: int) -> list[str]:
-    """What a COMPASS instrument shows that a star does not, read from the pixels alone (no
-    geometry of the module's): (1) a BEZEL — every ray from the centre, at every 5 degrees away
-    from the north gap the letter stands in, crosses an opaque GOLD pixel between 0.30 and 0.47
-    of the side (a star is gold only on its four points: its diagonals are ground); (2) a
-    NEEDLE — RED above the centre and PALE below it, on the north-south line (a star has
-    neither). Colours by channel ranges, not by the module's constants."""
+def _png(rgba: bytes, size: int) -> bytes:
+    """``rgba`` as a PNG (each row filter 0), so that the witness reads both pictures alike."""
 
-    def px(x: float, y: float) -> tuple[int, ...]:
-        i = (int(y) * size + int(x)) * 4
-        return tuple(rgba[i : i + 4])
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        )
 
-    def gold(p: tuple[int, ...]) -> bool:  # the bezel's gold, at least 90 % of the way to it
-        return p[3] == 255 and p[0] > 200 and p[2] < 120 and (p[1] - 0x12) >= 0.9 * (0xC2 - 0x12)
+    rows = b"".join(b"\x00" + rgba[y * size * 4 : (y + 1) * size * 4] for y in range(size))
+    head = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", head)
+        + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
 
-    misses = []
-    for deg in range(30, 335, 5):
-        th = math.radians(deg)
-        steps = [0.30 + k * 0.25 / size for k in range(int(0.17 * size / 0.25) + 1)]
-        ray = [
-            px(size / 2 + r * size * math.sin(th), size / 2 - r * size * math.cos(th))
-            for r in steps
-        ]
-        if not any(gold(p) for p in ray):
-            misses.append(f"no bezel at {deg} degrees")
-    column = [px(size / 2 + dx, y) for y in range(size) for dx in (-0.5, 0.0)]
-    north, south = column[:size], column[size:]  # rows above / below the centre, 2 a row
 
-    def red(p: tuple[int, ...]) -> bool:
-        return p[3] == 255 and p[0] > 170 and p[1] < 110 and p[2] < 90
+def _head_misses(png: bytes) -> list[str]:
+    """What MARCO'S HEAD shows, read from the pixels alone (nothing of the drawing's): two bright
+    EYES side by side with dark GLASS between them, a tan CAP above them, the pale SHELL beside
+    them, and an ORANGE square behind him. Colours by channel ranges, not by the drawing's own."""
+    img = Png(png)
+    size = img.width
+
+    def row(y: int) -> list[tuple[int, ...]]:
+        return [img.getpixel((x, y)) for x in range(size)]
+
+    def cyan(p: tuple[int, ...]) -> bool:
+        return p[0] < 170 and p[1] > 180 and p[2] > 190
+
+    def dark(p: tuple[int, ...]) -> bool:
+        return max(p) < 110
+
+    def tan(p: tuple[int, ...]) -> bool:
+        return p[0] > 150 and p[0] - p[2] > 60 and 90 < p[1] < 185 and p[2] < 150
 
     def pale(p: tuple[int, ...]) -> bool:
-        return p[3] == 255 and min(p[:3]) > 170 and p[2] > 160
+        return min(p) > 175
 
-    if not any(red(p) for p in north):
-        misses.append("no red needle north of the centre")
-    if not any(pale(p) for p in south):
-        misses.append("no pale needle south of the centre")
+    def orange(p: tuple[int, ...]) -> bool:
+        return p[0] > 225 and 140 < p[1] < 225 and p[2] < 140
+
+    for y in range(size):  # a row through both eyes: bright, dark, bright
+        kinds = "".join("e" if cyan(p) else "d" if dark(p) else "." for p in row(y))
+        runs = "".join(c for i, c in enumerate(kinds) if i == 0 or kinds[i - 1] != c)
+        if "ede" in runs.replace(".", ""):
+            break
+    else:
+        return ["no two eyes on dark glass"]
+    misses = []
+    if sum(tan(p) for up in range(y) for p in row(up)) < size * size / 50:
+        misses.append("no cap above the eyes")
+    if not any(pale(p) for near in range(y, size) for p in row(near)):
+        misses.append("no pale shell round the glass")
+    if sum(orange(p) for every in range(size) for p in row(every)) < size * size / 10:
+        misses.append("no orange square behind him")
     return misses
 
 
-@pytest.mark.parametrize("size", di.LODESTAR_SIZES)
-def test_the_lodestar_icon_is_a_compass_and_not_the_old_star(size: int) -> None:
-    """The operator's ask (2026-12-17): a NEW Desktop icon, "A nautical compass", NOT a star. At
-    every frame size the picture has a bezel all the way round and a red-north / pale-south
-    needle — and the SAME checks fail on LODESTAR 2.4's star (frozen above), so this witness is
-    shown, every run, to refuse the star; and the pixels are not the star's."""
-    star = _old_star_rgba(size)
-    assert _compass_misses(star, size), "the witness cannot tell the star from a compass"
-    assert any("bezel" in m for m in _compass_misses(star, size))
-    new = di.lodestar_rgba(size)
-    assert new != star
-    assert _compass_misses(new, size) == []
+@pytest.mark.parametrize("size", (256, 128, 64, 32, 16))
+def test_the_icon_is_marcos_head_and_not_the_old_star(size: int) -> None:
+    """The operator's asks (2026-12-21 and 28): the program is Marco and wears robot B. At every
+    size of the shipped file, 16 pixels too, the picture shows two eyes on dark glass, a cap, a pale
+    shell and the orange square — and the SAME checks fail on LODESTAR 2.4's star (frozen above), so
+    this witness is shown, every run, to refuse another picture. (Until ADR-0597 this test held the
+    compass of 2026-12-17.)"""
+    assert _head_misses(_png(_old_star_rgba(size), size)) == ["no two eyes on dark glass"]
+    assert _head_misses(di.ico_frames(_committed_lodestar_ico())[size]) == []
+
+
+def test_the_shortcuts_icon_is_the_shipped_one_and_nothing_draws(tmp_path: Path) -> None:
+    """The first run writes the shortcut BEFORE it opens the browser, and drawing takes seconds: the
+    three forms are the shipped file's own bytes, and the program has no way to draw it anew."""
+    frames = di.ico_frames(_committed_lodestar_ico())
+    for kind in ("lodestar-ico", "lodestar-png", "lodestar-icns"):
+        di.write(kind, tmp_path / kind)
+    assert (tmp_path / "lodestar-ico").read_bytes() == _committed_lodestar_ico()
+    assert (tmp_path / "lodestar-png").read_bytes() == frames[256]
+    assert frames[128] in (tmp_path / "lodestar-icns").read_bytes()
+    with pytest.raises(ValueError, match="unknown icon kind"):
+        di.write("lodestar-drawn", tmp_path / "again.ico")

@@ -115,9 +115,9 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 
 /* the header (56px; taller where it wraps, below) */
 .ls-header{flex:none;height:56px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--bg-panel);border-bottom:1px solid var(--border)}
-.ls-brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap;flex:none;text-decoration:none;color:var(--text-primary)}
-.ls-brand-mark{color:var(--accent-gold);font-size:20px;line-height:1}
-.ls-brand-name{font:700 16px var(--font-mono);letter-spacing:.2em}
+.ls-brand{display:flex;align-items:center;gap:8px;white-space:nowrap;flex:none;text-decoration:none;color:var(--text-primary)}
+.ls-brand-mark{line-height:0}.marco-mark{display:block;height:35px;width:35px}
+.ls-brand-name{font:700 20px var(--font-display);letter-spacing:0}
 .ls-brand-tag{font-size:12px;color:var(--text-muted)}
 .ls-header .aismat-tabs{border-bottom:0;align-self:stretch;align-items:stretch}
 .ls-header .aismat-tab{margin-bottom:0}
@@ -612,6 +612,7 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .ls-l2s-cap{fill:var(--text-muted);font-family:var(--font-mono);font-size:6px;letter-spacing:1px}
 .ls-v1{fill:var(--viz-3)}.ls-v2{fill:var(--viz-1)}.ls-v3{fill:var(--viz-2)}.ls-v4{fill:var(--viz-5)}
 .ls-l2s-edge.ls-v1,.ls-l2s-edge.ls-v2,.ls-l2s-edge.ls-v3,.ls-l2s-edge.ls-v4{fill-opacity:1}
+
 
 /* ═══ motion (all stilled under prefers-reduced-motion by lodestar_tokens.css) ══════════════ */
 @keyframes ls-grow{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}

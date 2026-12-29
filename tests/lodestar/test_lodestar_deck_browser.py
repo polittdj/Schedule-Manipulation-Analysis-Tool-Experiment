@@ -86,8 +86,14 @@ H_CENSUS = {
     # ``.lss-lane-line``); every other one has its line as before, in the new class. Was:
     #     "/onepager": (784, 123, "5db0944c20821ba4", 143),
     #     "/onepager-compare": (1027, 120, "93ecaf4d85bf5715", 193),
-    "/onepager": (784, 123, "5db0944c20821ba4", 142),
-    "/onepager-compare": (1027, 120, "93ecaf4d85bf5715", 192),
+    # MOVED BY NAME 784 -> 794, 1027 -> 1037 and one id more each (ADR-0597): Marco's head, the mark
+    # in the header where the star stood as text (``lodestar_marco.head()``: 7 elements, no id), and
+    # the pause glyph in the icons' sprite (3 elements, the id ``i-pause``: without it the ids hash
+    # to the two older values, below). The slide's svg stays. Was:
+    #     "/onepager": (784, 123, "5db0944c20821ba4", 142),
+    #     "/onepager-compare": (1027, 120, "93ecaf4d85bf5715", 192),
+    "/onepager": (794, 124, "13c5f4a23d80601a", 142),
+    "/onepager-compare": (1037, 121, "37befd9e232e6ab1", 192),
 }
 CENSUS = """() => {
   const all = [...document.querySelectorAll('body *')]
@@ -528,13 +534,13 @@ def _s120() -> Any:
 #: list's and the 120-task schedule's — and the line of the 131-row list the session is handed
 #: afterwards (a state change that MOVES the line).
 _SHEET_SOURCE = {
-    "cap130": "Source: long.xlsx · 130 items · generated 2026-09-30 by LODESTAR",
+    "cap130": "Source: long.xlsx · 130 items · generated 2026-09-30 by Marco",
     "s120": (
         "Source: schedule-120-tasks-8-lanes-6-extras.xml · 120 items · generated 2026-09-30 by "
-        "LODESTAR"
+        "Marco"
     ),
 }
-_LONGER_SOURCE = "Source: longer.xlsx · 131 items · generated 2026-09-30 by LODESTAR"
+_LONGER_SOURCE = "Source: longer.xlsx · 131 items · generated 2026-09-30 by Marco"
 
 
 def _longer() -> LodestarState:

@@ -33,7 +33,7 @@ exports what you see to Excel and Word (and the One-Pager slide to PowerPoint).
   [6 Driving path](#step-6-find-the-critical-and-driving-path) ·
   [7 Versions](#step-7-compare-versions-and-read-manipulation-signals) ·
   [8 DCMA / Acumen](#step-8-run-the-dcma-14-and-acumen-style-checks) · [9 Risk](#step-9-assess-risk-sra) ·
-  [10 One-Pager](#step-10-make-a-one-pager-and-meet-lodestar) · [11 Export](#step-11-export) ·
+  [10 One-Pager](#step-10-make-a-one-pager-and-meet-marco) · [11 Export](#step-11-export) ·
   [12 Ask the AI](#step-12-ask-the-ai) · [13 Verify](#step-13-verify-a-number-before-you-cite-it) ·
   [14 CUI](#step-14-follow-the-cui-rules) · [15 Quit](#step-15-quit) ·
   [Troubleshooting](#troubleshooting)
@@ -369,7 +369,7 @@ A0923-CPM-036 / 038) — all three are on the [known-issues list](#known-issues-
    (`/margin`) tracks margin burn-down; chapter 09, **Where it lands** (`/forecast`), sets the
    finish-forecast methods side by side.
 
-### Step 10. Make a One-Pager (and meet LODESTAR)
+### Step 10. Make a One-Pager (and meet Marco)
 
 1. Open **One-Pager Timeline** (`/onepager`, LIBRARY rail) and click **Download the template**. Fill
    one sheet: **A** swimlane, **B** the task's Unique ID, **C** task or milestone, **D** start, **E**
@@ -381,12 +381,12 @@ A0923-CPM-036 / 038) — all three are on the [known-issues list](#known-issues-
 4. **POWERPOINT** exports the slide as native, editable shapes; the panel's **EXCEL** button exports
    the list. **One-Pager Compare** (`/onepager-compare`) puts a PRIOR and a CURRENT list on one slide,
    matched by Unique ID — a renamed task is one item — with every change listed in its **Change log**.
-5. **LODESTAR** is the same two pages as a standalone program: `lodestar/LODESTAR.pyz`, which needs
+5. **Marco** (LODESTAR until version 3.0.0) is the same two pages as a standalone program: `marco/Marco.pyz`, which needs
    nothing but Python 3.10+ for an Excel list or an MS Project XML file — no install and no AI. It
    also reads a native `.mpp` (LODESTAR 2.5), which needs Java 17+ and the converter folder
-   `tools/mpxj` kept beside `LODESTAR.pyz` as `mpxj`. Share the whole `lodestar/` folder (with
-   `mpxj`, for a `.mpp`); start it with `LODESTAR.bat` (Windows), `LODESTAR.command` (macOS) or
-   `sh lodestar.sh` (Linux). See [`lodestar/README.md`](./lodestar/README.md).
+   `tools/mpxj` kept beside `Marco.pyz` as `mpxj`. Share the whole `marco/` folder (with
+   `mpxj`, for a `.mpp`); start it with `Marco.bat` (Windows), `Marco.command` (macOS) or
+   `sh marco.sh` (Linux). See [`marco/README.md`](./marco/README.md).
 
 ### Step 11. Export
 
@@ -485,7 +485,7 @@ default CLASSIFIED session). Once saved they are CUI files
 | Symptom | What to do |
 |---------|------------|
 | A `.mpp` fails with *Java runtime not found* | Install Java 17+ (or unzip a portable JRE into `%LOCALAPPDATA%\Programs\Microsoft`, or into a checkout's `tools/jre/`), or set `JAVA_HOME`, then restart the tool. |
-| A `.mpp` fails with *MPXJ runner not found* | Re-run the installer, or point `SF_MPXJ_HOME` at a `tools/mpxj` copy; offline, see [`installer/README-DISTRIBUTABLE.md`](./installer/README-DISTRIBUTABLE.md). LODESTAR reads `SF_MPXJ_HOME` too and refuses every `.mpp` while it points at any converter but LODESTAR's own: run LODESTAR with it unset, its `mpxj` folder beside `LODESTAR.pyz`. |
+| A `.mpp` fails with *MPXJ runner not found* | Re-run the installer, or point `SF_MPXJ_HOME` at a `tools/mpxj` copy; offline, see [`installer/README-DISTRIBUTABLE.md`](./installer/README-DISTRIBUTABLE.md). Marco reads `SF_MPXJ_HOME` too and refuses every `.mpp` while it points at any converter but Marco's own: run Marco with it unset, its `mpxj` folder beside `Marco.pyz`. |
 | Trend / Compare ask you to load at least two versions although you loaded several | The versions landed as separate Projects: use **Combine Projects** on **Portfolio**, or load them as one folder. |
 | A very large folder comes back to an unchanged dashboard with no message | One upload is refused above 1,000 files (tracked as A0923-WEB-001): pick fewer files at a time. |
 | **Save .json** fails with an error page | The loaded file's name carries characters outside ISO-8859-1, such as an en dash or a curly apostrophe (tracked as A0923-WEB-004): rename the file with plain characters and load it again. |

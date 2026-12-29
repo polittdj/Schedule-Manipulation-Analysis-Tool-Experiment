@@ -104,7 +104,7 @@ def test_w10_a_record_nested_past_the_bound_is_refused_by_name(door: Any) -> Non
     deep = text[:-2] + ', "deep": ' + _nested(1100) + "}}"
     got = door["restore"]("deep.pptx", _with_record_text(door["deck"], deep))
     assert got == (
-        "200 Nothing restored from deep.pptx: the record is nested deeper than any LODESTAR record."
+        "200 Nothing restored from deep.pptx: the record is nested deeper than any Marco record."
     )
 
 

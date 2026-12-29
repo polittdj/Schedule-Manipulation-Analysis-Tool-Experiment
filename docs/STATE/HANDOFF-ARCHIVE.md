@@ -1,5 +1,32 @@
 # HANDOFF archive
 
+# (prior) Handoff — 2026-12-28 (#753) (POLARIS: every program POLARIS runs is taken only from a folder named by an absolute path · pull request #753 · ADR-0561 · v1.0.343)
+
+> **Next-session card:** #784 (LODESTAR becomes **Marco** 3.0.0, ADR-0597; another session owns it), then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
+> **START IN PLAN MODE** for the modules and the swap. LODESTAR 2.11.0 stays queued (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change LODESTAR.
+
+> Written on `claude/admiring-mccarthy-xbh7pz` (#753). CI's result and the merge are read off the pull request, never off this file.
+
+STATUS (current) — Highest ADR on disk **ADR-0596**. Version **1.0.343** (pyproject; the wheel and the nine installers rebuilt from this tree). LODESTAR **2.10.1**, unchanged. `main` was `18642279` (#751) when this was written. QC-1 / QC-2 / QC-3 bind every session.
+
+## What this did (ADR-0561 is the record)
+
+- **No planted program:** with `.` or an empty entry in `PATH` (Linux, macOS), an `ollama`, `nvidia-smi`, `pkill`, `sysctl` or `vm_stat` lying in the folder the tool was started from was found and run. One helper, `program_lookup.py`, now finds every one of them, and what the tool starts inherits a clean `PATH`. A census of the source keeps it so.
+- **LODESTAR is not touched:** it has had the same rule of its own since 2.5.
+
+## How it was checked
+
+- Written and attacked on 2026-12-04; ADR-0561 has the record. Its tests were run on `main` as it is now before anything was landed, and were red there.
+
+## NOT done — and where each is recorded
+
+- ADR-0561's last section.
+- **The stress list S1 to S11 is closed** (`docs/STATE/stress-2026-12-27/README.md`). Found on the way and open: the solver finds the children of a summary by WBS only (ADR-0591, last section).
+- **The operator's other asks of 2026-12-27** (POLARIS as separate modules, the One-Pager swap, the four proposals of the dry-run report) stand as the archive describes them, under 2026-12-27 (b).
+- Everything in the archive's top sections still stands, except what this did.
+
+---
+
 # (prior) Handoff — 2026-12-28 (#751) (POLARIS: the upload page names the settings the Java lookup passed over, and the whole reason behind a disclosure · pull request #751 · ADR-0562 · v1.0.342)
 
 > **Next-session card:** the last of the pull requests of 2026-12-04 (#753), then POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,

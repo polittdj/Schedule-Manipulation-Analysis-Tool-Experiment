@@ -156,7 +156,9 @@ def test_mutation_the_header_of_2_8_0_is_named(
 ) -> None:
     """RED first: the sheet without the narrow window's rules is 2.8.0's. The same check names the
     switch, from the widths ADR-0580 §8.7 and the plan's attacker measured down to 360 px."""
-    first = {(True, False): 1180, (True, True): 1120, (False, False): 760, (False, True): 700}
+    # RE-DERIVED 2026-12-28 (ADR-0597), each one step of 20 px lower: the head and "Marco" take
+    # about 20 px less than the star and "LODESTAR" did. Was: 1180, 1120, 760, 700
+    first = {(True, False): 1160, (True, True): 1100, (False, False): 740, (False, True): 680}
     with _studio(_of_2_8_0) as (st, port):
         st.unclassified = unclassified
         with _tab(browser, port, scripting=scripting) as tab:
@@ -174,12 +176,12 @@ def test_above_the_breakpoint_the_header_is_2_8_0s_box_for_box(
     browser: Any, scripting: bool
 ) -> None:
     """Every element of the header, at 1,440 to 1,301 px, stands where 2.8.0's sheet stood it —
-    and at the first width under the breakpoint that needs it (1,280) it does not: the check sees
-    a header that moved."""
+    and at a width under the breakpoint that needs it (1,240; 1,280 until ADR-0597's narrower
+    name) it does not: the check sees a header that moved."""
     seen = {}
     for name, sheet in (("now", None), ("2.8.0", _of_2_8_0)):
         with _studio(sheet) as (_st, port), _tab(browser, port, scripting=scripting) as tab:
-            for width in (1440, 1380, 1320, BREAKPOINT + 1, 1280, 1000):
+            for width in (1440, 1380, 1320, BREAKPOINT + 1, 1240, 1000):
                 tab.set_viewport_size({"width": width, "height": 720})
                 seen[(name, width)] = tab.evaluate(_HEADER)
     assert len(seen[("now", 1440)]) > 30
@@ -187,7 +189,7 @@ def test_above_the_breakpoint_the_header_is_2_8_0s_box_for_box(
         assert seen[("now", width)] == seen[("2.8.0", width)], width
     assert seen[("now", 1000)] != seen[("2.8.0", 1000)]
     if scripting:
-        assert seen[("now", 1280)] != seen[("2.8.0", 1280)]
+        assert seen[("now", 1240)] != seen[("2.8.0", 1240)]
 
 
 _OPENED = """() => {

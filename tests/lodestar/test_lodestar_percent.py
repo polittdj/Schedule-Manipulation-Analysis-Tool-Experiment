@@ -100,7 +100,7 @@ def test_each_slide_has_its_own_switch_and_each_press_is_one_step(page: str) -> 
         # number, no shading, the check stays); a person may hide the numbers because of who will
         # read the file, and must know that it still holds them
         f"The % complete is off the {slide} slide. An exported file still holds the numbers, so "
-        "that LODESTAR can show them again.",
+        "that Marco can show them again.",
     )
     assert _shows(st) == (mine != 0, mine != 1)
     assert act(st, "percent", page, percent="off").label is None  # a no-op is no step
@@ -193,7 +193,7 @@ def test_with_scripting_off_the_page_says_that_a_file_still_holds_the_numbers(pa
         route = "/onepager" if page == "timeline" else "/onepager-compare"
         said = (
             f"The % complete is off the {page.capitalize()} slide. An exported file still holds "
-            "the numbers, so that LODESTAR can show them again."
+            "the numbers, so that Marco can show them again."
         )
 
         def told(which: str) -> str:
@@ -378,7 +378,7 @@ def test_hidden_the_page_still_names_a_bar_whose_work_could_not_be_read() -> Non
     (said,) = _notices(st).values()
     assert "drawn without shading" in said
     _hide(st, "timeline")
-    assert _notices(st) == {"stops-unread": "LODESTAR could not read where work stops on this bar."}
+    assert _notices(st) == {"stops-unread": "Marco could not read where work stops on this bar."}
     model = lodestar_studio.page_model(st, "timeline", TODAY, TODAY)
     (notice,) = [n for n in model.notices if n.key == "stops-unread"]
     assert [line.split(" — ")[0] for line in notice.items] == ["Unique ID 210"]

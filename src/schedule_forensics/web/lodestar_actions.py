@@ -1355,7 +1355,7 @@ _PERCENT_TOAST = {
     "on": "The {slide} slide shows the % complete: the number after a bar's name, and the shading.",
     # short, for it stands for four seconds: what the slide shows by itself is not said (R-A195-35)
     "off": "The % complete is off the {slide} slide. An exported file still holds the numbers, so "
-    "that LODESTAR can show them again.",
+    "that Marco can show them again.",
 }
 
 

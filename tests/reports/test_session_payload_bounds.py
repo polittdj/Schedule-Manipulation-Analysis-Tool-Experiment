@@ -40,10 +40,10 @@ import pytest
 
 from schedule_forensics.reports import session_payload as spl
 
-TOO_DEEP = "the record is nested deeper than any LODESTAR record"
+TOO_DEEP = "the record is nested deeper than any Marco record"
 NUMBERED_OUTSIDE = "the record's list rows are numbered outside a sheet's rows"
 WIDER = "the record's list rows are wider than a sheet"
-LARGER = "the record's list rows make a larger sheet than LODESTAR reads"
+LARGER = "the record's list rows make a larger sheet than Marco reads"
 
 
 def _record(rows: list[list[Any]], **more: Any) -> bytes:
@@ -445,7 +445,7 @@ def test_w16b_the_edges_inside_the_budget_are_read(rows: list[list[Any]]) -> Non
         ([[1, ["a"] * 16_385]], "the record's risks rows are wider than a sheet"),
         (
             [[1, ["a"] * 20], [1_048_576, ["b"]]],
-            "the record's risks rows make a larger sheet than LODESTAR reads",
+            "the record's risks rows make a larger sheet than Marco reads",
         ),
     ],
     ids=["16,385 wide", "20 x 1,048,576"],
@@ -467,7 +467,7 @@ _ROW_REFUSALS = {
     "wider": ([[1, ["a"] * 16_385]], "rows are wider than a sheet"),
     "larger": (
         [[1, ["a"] * 21], [952_381, ["b"]]],
-        "rows make a larger sheet than LODESTAR reads",
+        "rows make a larger sheet than Marco reads",
     ),
 }
 

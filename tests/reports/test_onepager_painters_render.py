@@ -729,15 +729,15 @@ PAIR_PAGES = {
 #: the routes to it): the marking of a session that is not marked unclassified, the program's
 #: name, and the source line — the day is the server's clock.
 PAIR_MARKING = "Controlled Unclassified Information • CUI"
-PAIR_PRODUCT = "LODESTAR"
+PAIR_PRODUCT = "Marco"
 PAIR_SOURCE = {
     True: (
         "Prior: March.xml · Current: April.xml · 121 rows · moves in calendar days · "
-        "generated 2026-09-01 by LODESTAR"
+        "generated 2026-09-01 by Marco"
     ),
     False: (
         "Prior: March.xml · Current: April.xml · 120 rows · moves in calendar days · "
-        "generated 2026-09-01 by LODESTAR"
+        "generated 2026-09-01 by Marco"
     ),
 }
 #: March 2026's working days (the 2nd is a Monday; the 7th, 8th, 14th, 15th, 21st and 22nd are

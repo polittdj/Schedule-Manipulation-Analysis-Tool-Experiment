@@ -173,7 +173,7 @@ def test_the_bytes_are_deterministic_and_parse_back_to_the_record() -> None:
     "bad,why",
     [
         (b"not json", "not JSON"),
-        (b'{"other": 1}', "no LODESTAR slide"),
+        (b'{"other": 1}', "no Marco slide"),
         # lead note: WAS 9, which LODESTAR 2.10 reads: 10 is the next number
         (b'{"lodestar": {"format": 10, "page": "timeline", "lists": {}}}', "format 10"),
         (b'{"lodestar": {"format": 1, "page": "x", "lists": {}}}', "no page"),
