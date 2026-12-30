@@ -824,7 +824,7 @@ def test_the_macos_bundle_launches_exactly_what_the_start_launcher_launches() ->
     the fallback start the same server on the same port."""
     cmd = (ROOT / "tools" / "installer" / "template.command").read_text(encoding="utf-8")
     launch = (
-        'exec "$VENV_DIR/bin/python" -c "from schedule_forensics.launcher import main; '
+        'exec "$VENV_DIR/bin/python" -P -c "from schedule_forensics.launcher import main; '
         'main(port=$APP_PORT)"'
     )
     assert cmd.count(launch) == 2  # the Start launcher and the bundle's executable

@@ -21958,3 +21958,12 @@ commit, not a rebase. The resolution:
 - **Asked by the operator** while testing 3.0.0, and right about the rule where the lead was not: the lead offered the bar's percent or the file's Stop; the operator said "up to the status date, unless work under it is left undone in the past", and their own file bears it out.
 - **The rule was measured before it was built.** The first count said that 17 of 162 summaries stop short; 14 of those had their work moved past the status date, which only the Resume field shows. So Resume decides, not Stop.
 - **Built by one agent, checked by another** that wrote its own reader of the XML; a third took the manual's pictures again and rebuilt the made-up library they show, lost since 2.10.0.
+
+## 2026-12-30 (Job 1) — POLARIS and Marco clean their own PATH once at startup (ADR-0561, option (a)) · v1.0.346 · Marco 3.1.1
+
+- **#786 (Marco 3.1.0, ADR-0598)** was merged on 2026-12-29 03:19Z as `d20db743`; `main`'s own CI run #2429 and installer-smoke #1055 were green.
+- **The operator decided option (a)** of ADR-0561 and approved, with the plan, two things the words "clean the PATH" do not cover: Windows, which looks in the working folder before PATH, and the start lines, which loaded a planted `webbrowser.py` before any code of ours.
+- **Planned first, and attacked:** ten independent readers and the lead's own re-runs. What fell in Job 1's draft: PATH alone on Windows; both "passed over" notices going silent; a new function named like `main()`'s own flag, with which the page would never have opened; a failed opener that nobody would see behind the desktop icon.
+- **Red first:** 38 failed, 4 passed on `main`; one start with `.` in PATH ran up to five planted programs. 23 of 23 deliberate breaks red by name.
+- **mypy caught what no test had yet run:** the bridge already had a function called `_written`; a variable of that name would have broken Marco's conversion.
+- **The plan for the module split is approved** and stands in `docs/STATE/polaris-split/PLAN.md`; its three premises were executed before any edit and held.

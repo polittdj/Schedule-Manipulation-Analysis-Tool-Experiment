@@ -7,9 +7,10 @@ REM icon is "Schedule Forensics.vbs" / the Install-Desktop-Shortcut.ps1 shortcut
 REM startup errors via a message box instead.
 REM NOTE: redirect to `nul` (Windows), not `/dev/null` — the latter created a stray "dev\null"
 REM file and made `where` fail on some machines.
+REM -P (ADR-0561): Python imports nothing from the folder the tool is started in.
 where schedule-forensics >nul 2>nul
 if %errorlevel%==0 (
   schedule-forensics
 ) else (
-  python -m schedule_forensics
+  python -P -m schedule_forensics
 )

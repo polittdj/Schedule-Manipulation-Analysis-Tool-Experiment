@@ -45,6 +45,18 @@ _REPAIR = (
 )
 
 
+def _message_box(body: str, *, error: bool) -> None:
+    """A native Windows message box (std-lib only, nothing written to disk) — what a windowless
+    launch has instead of a console. Never raises."""
+    if sys.platform.startswith("win"):
+        with contextlib.suppress(Exception):  # ctypes/user32 absent (headless)
+            import ctypes
+
+            # MB_OK | MB_SETFOREGROUND == 0x0 | 0x10000, with MB_ICONERROR 0x10 or
+            # MB_ICONINFORMATION 0x40
+            ctypes.windll.user32.MessageBoxW(None, body, _TITLE, 0x10010 if error else 0x10040)
+
+
 def _report_startup_failure(exc: BaseException) -> None:
     """Make a pre-serve startup failure visible without writing anything to disk.
 
@@ -63,12 +75,7 @@ def _report_startup_failure(exc: BaseException) -> None:
         return
     if sys.platform.startswith("win"):
         summary = "".join(traceback.format_exception_only(type(exc), exc)).strip()
-        body = f"{_REPAIR}\n\nDetails: {summary}"
-        with contextlib.suppress(Exception):  # ctypes/user32 absent (non-Windows or headless)
-            import ctypes
-
-            # MB_OK | MB_ICONERROR | MB_SETFOREGROUND == 0x0 | 0x10 | 0x10000
-            ctypes.windll.user32.MessageBoxW(None, body, _TITLE, 0x10010)
+        _message_box(f"{_REPAIR}\n\nDetails: {summary}", error=True)
 
 
 def main() -> None:

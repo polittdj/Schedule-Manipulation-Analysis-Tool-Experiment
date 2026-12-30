@@ -265,10 +265,11 @@ fi
 
 # --- 5. Desktop Start/Stop launchers, uninstaller, README -----------------------------
 step "Creating Start/Stop launchers, uninstaller, and first-run README"
+# -P (ADR-0561): Python imports nothing from the folder the tool is started in.
 START_CMD="$INSTALL_ROOT/Start Polaris².command"
 cat > "$START_CMD" <<EOF
 #!/usr/bin/env bash
-exec "$VENV_DIR/bin/python" -c "from schedule_forensics.launcher import main; main(port=$APP_PORT)"
+exec "$VENV_DIR/bin/python" -P -c "from schedule_forensics.launcher import main; main(port=$APP_PORT)"
 EOF
 chmod +x "$START_CMD"
 
@@ -291,7 +292,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cat > "$APP/Contents/MacOS/Polaris2" <<EOF
 #!/usr/bin/env bash
-exec "$VENV_DIR/bin/python" -c "from schedule_forensics.launcher import main; main(port=$APP_PORT)"
+exec "$VENV_DIR/bin/python" -P -c "from schedule_forensics.launcher import main; main(port=$APP_PORT)"
 EOF
 chmod +x "$APP/Contents/MacOS/Polaris2"
 cat > "$APP/Contents/Info.plist" <<EOF

@@ -10,8 +10,10 @@
 ' Target is the package entry point "-m schedule_forensics" (not "-m schedule_forensics.launcher")
 ' so that a startup failure under pythonw - a rebuilt venv, a missing dependency - is caught by
 ' the guarded bootstrap and shown in a message box, instead of dying silently on a dead port.
+'
+' -P (ADR-0561): Python imports nothing from the folder the tool is started in.
 Option Explicit
 Dim sh
 Set sh = CreateObject("WScript.Shell")
 ' window style 0 = hidden (no console), False = don't wait for it to finish
-sh.Run "pythonw -m schedule_forensics", 0, False
+sh.Run "pythonw -P -m schedule_forensics", 0, False

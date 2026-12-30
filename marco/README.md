@@ -224,6 +224,19 @@ each one, showing the pane the form was in; a menu opens and closes by a click o
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
 
+## What changed in 3.1.1
+
+**Marco starts other programs only from folders your computer names in full.** No slide, date or number changes.
+
+1. **At its start Marco cleans its own `PATH`**, the list of folders in which a computer looks for a program by its
+   name. An entry that is not a full path (`.`, an empty entry, a folder such as `tools`) means "in the folder this
+   was started from". A program put there under the right name could run in place of the real one: on a Mac when the
+   browser opens, and on Linux when the Desktop shortcut is written. Those entries are now left out, for Marco and
+   for everything it starts. Your computer's own `PATH` is not changed.
+2. **The page still tells you** when it finds no Java and an entry of your `PATH` was passed over: it names the entry
+   as you wrote it.
+3. **If your `PATH` names no folder in full**, Marco looks in the system's own folders.
+
 ## What changed in 3.1.0
 
 **A summary task's bar shows how much of it is done.** Up to 3.0.0 a summary had its % complete and no dark
@@ -905,4 +918,4 @@ Known, and left for a later version:
 
 Marco is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 3.1.0.
+carried inside the program under their own open licences — nothing is fetched. Version 3.1.1.

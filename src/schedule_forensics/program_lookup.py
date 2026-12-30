@@ -3,8 +3,9 @@
 Every program POLARIS's own code runs by name — ``ollama``, ``nvidia-smi``, ``pkill``,
 ``sysctl``, ``vm_stat``, ``taskkill``, ``powershell`` — is found here. (The Java converter's lookup
 is ADR-0556's own, in ``importers/mpp_mpxj.py``; LODESTAR's ``py``, ``pwsh``, ``gio`` and
-``xdg-open`` are found by the same rule in ``lodestar/mpp_bridge.py``; the standard library's
-``webbrowser`` keeps its own lookup — ADR-0561, "Deliberately NOT done".)
+``xdg-open`` are found by the same rule in ``lodestar/mpp_bridge.py``. The standard library's
+``webbrowser`` keeps its own lookup, by bare name: :func:`clean_own_path` is what keeps it out of
+the working folder — ADR-0561, "The operator's decision of 2026-12-30".)
 The standard library's lookups read the folder the tool was started in: on POSIX ``shutil.which``
 and ``subprocess`` both walk ``PATH`` as written, so a ``.``, an EMPTY entry (POSIX reads it as the
 working folder) or a relative folder hands them a program planted in whatever folder the tool was
@@ -41,6 +42,11 @@ The programs the tool starts inherit its environment, so :func:`absolute_path_en
 ``PATH`` holding only its absolute folders: measured, a real ``gio`` that was a ``#!/usr/bin/env
 sh`` wrapper made ``env`` run a ``sh`` planted in the working folder when the tool's own ``PATH``
 began with ``.``.
+
+Since 2026-12-30 POLARIS also cleans its OWN ``PATH`` once, at startup (:func:`clean_own_path`), so
+that every library it calls follows the rule too. What the operator wrote is remembered
+(:func:`path_as_written`): the upload page names the folders passed over, and that reads ``PATH``
+long after the clean-up.
 """
 
 from __future__ import annotations
@@ -70,7 +76,13 @@ def absolute_here(place: str | os.PathLike[str]) -> bool:
 
 def _default_path() -> str:
     """The system's default search path, as ``shutil.which`` reads it for an unset ``PATH``:
-    ``os.confstr("CS_PATH")``, else ``os.defpath``."""
+    ``os.confstr("CS_PATH")``, else ``os.defpath``. On Windows, Windows' own two folders:
+    ``os.defpath`` there is ``.;C:\\bin`` — the working folder, and a folder that any signed-in user
+    of a default Windows may create."""
+    if _WINDOWS:
+        root = os.environ.get("SYSTEMROOT") or ""
+        root = root if absolute_here(root) else r"C:\Windows"
+        return os.pathsep.join((os.path.join(root, "System32"), root))
     try:
         path = os.confstr("CS_PATH")
     except (AttributeError, ValueError):
@@ -127,6 +139,44 @@ def require_program(name: str) -> str:
     return found
 
 
+def _absolute_folders(path: str) -> list[str]:
+    """The folders ``path`` names by an absolute path, in its order."""
+    return [f for f in path.split(os.pathsep) if f and absolute_here(f)]
+
+
+#: ``PATH`` as it was written (``None``: not set), and what :func:`clean_own_path` made of it.
+_path_written: tuple[str | None, str] | None = None
+
+
+def clean_own_path() -> None:
+    """Rewrite this process's own ``PATH`` to the folders it names by an absolute path, in order.
+
+    Called once, first thing in ``launcher.main()`` — before any thread, and before the standard
+    library's ``webbrowser`` looks a browser up by bare name (measured on ``main`` @ ``d20db743``:
+    with ``PATH=.:/usr/bin:/bin`` one start ran five planted programs). ``PATH`` is never left
+    empty: ``subprocess`` and the shell read ``""`` as the working folder. With no absolute folder
+    in it, or no ``PATH``, the system's default search path stands in — so a program there, the
+    system's own Java included, is found where ``PATH=""`` found none."""
+    global _path_written
+    written = os.environ.get("PATH")
+    folders = (
+        _absolute_folders(written or "")
+        or _absolute_folders(_default_path())
+        or _absolute_folders(os.defpath)
+    )
+    cleaned = os.pathsep.join(folders)
+    if cleaned != written:  # else nothing to clean — and what an earlier call cleaned is kept
+        os.environ["PATH"] = cleaned
+        _path_written = (written, cleaned)
+
+
+def path_as_written() -> str | None:
+    """``PATH`` as it was before :func:`clean_own_path` — while ``PATH`` is still what that made of
+    it; changed since, it is ``PATH`` itself. For a notice that names what was passed over."""
+    now = os.environ.get("PATH")
+    return _path_written[0] if _path_written is not None and now == _path_written[1] else now
+
+
 def absolute_path_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     """The environment for a program the tool starts: the tool's own, with ``extra`` on top, and
     ``PATH`` holding only the folders it names by an absolute path, in order — so the started
@@ -136,9 +186,7 @@ def absolute_path_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     and ``execvp`` read it as the working folder)."""
     env = dict(os.environ)  # on Windows its keys are upper-case already: "PATH" is the one
     env.update(extra or {})
-    folders = [f for f in env.get("PATH", "").split(os.pathsep) if f and absolute_here(f)]
-    if not folders:
-        folders = [f for f in _default_path().split(os.pathsep) if f and absolute_here(f)]
+    folders = _absolute_folders(env.get("PATH", "")) or _absolute_folders(_default_path())
     if folders:
         env["PATH"] = os.pathsep.join(folders)
     else:

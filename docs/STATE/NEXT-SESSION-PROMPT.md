@@ -1,5 +1,5 @@
-> **Next-session card (ADR-0564), written 2026-12-28 with Marco 3.1.0 (ADR-0598):** POLARIS as separate modules, then the One-Pager swap → model
-> **Opus 5.6** · effort **extra high** · Ultracode off · an independent tester per fix; the modules and the swap in **plan mode first**. Moving tasks by hand stays queued, as Marco 3.2.0 (LODESTAR is Marco now):
+> **Next-session card (ADR-0564), written 2026-12-30 with Marco 3.1.1 (ADR-0561):** POLARIS as separate modules, pull request 0 of `docs/STATE/polaris-split/PLAN.md` → model
+> **Opus 5.6** · effort **extra high** · an independent reviewer per pull request, two for margin, SRA and AI. The operator approved that plan on 2026-12-30: build it as written. Then the One-Pager swap, in **plan mode first**. Moving tasks by hand stays queued, as Marco 3.2.0:
 > `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md wins over this file.
 
 # Kickoff prompt — next session (handed over 2026-09-30, after AUDIT-2026-09-23 session 8 — WP-CPM round 4: the scheduling options a file declares are never read; 5 classes confirmed, WP-CPM CLOSED on the evidence, the next lane is MET, ADR-0542)
@@ -867,4 +867,4 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Context (ADR-0564 decision 6): in a CLOUD session read `get_session` at the start and after long waits — used tokens against the smaller of `max_tokens` and the autocompact threshold; the token guardian's
 `scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0598. Version
-1.0.345. Schema 2.17.0.
+1.0.346. Schema 2.17.0.

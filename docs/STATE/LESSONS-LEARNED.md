@@ -435,6 +435,13 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-30 (Job 1) — A decision is right about its words; ask what it is FOR
+
+* "Clean the PATH, so no planted program can run" was decided and correct, and on Windows it would have closed nothing: there the working folder comes before PATH. **Lesson:** test a decision against the purpose in its own sentence, on the operator's own system, and bring back the gap with the smallest thing that closes it.
+* Cleaning a value at the start silences every later reader of it. The notice that names the folders passed over reads PATH when a file is loaded, and every test of it set PATH and asked directly, so all of them would have stayed green. **Lesson:** before rewriting a global, list who reads it afterwards, and test the reader THROUGH the start.
+* A memory of the old value is a second global: it must say when it no longer applies. **Lesson:** remember the pair (what it was, what it became), and trust the memory only while the second still holds.
+* "Did it run?" was asked by starting the real programs in a folder of planted ones, with the right ones logging too. One table of names said more than reading `webbrowser.py` had. **Lesson:** for "nothing bad runs", plant it and look; and let the good one sign as well, or a fix that does nothing passes.
+
 ### 2026-12-28 (Marco 3.1.0) — Two choices offered can both be wrong
 
 * The lead drew two versions of a summary's black part and asked which. The operator knew a third, and it was the right one. **Lesson:** before offering a choice, ask what the thing MEANS to the person who reads it, and test that rule on their own file first.

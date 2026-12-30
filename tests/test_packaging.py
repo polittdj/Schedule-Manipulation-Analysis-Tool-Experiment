@@ -27,7 +27,7 @@ def test_windows_installer_targets_pythonw_launcher() -> None:
     # NOT the unguarded `-m schedule_forensics.launcher` (a comment may still explain the switch,
     # so assert against the actual assignment line rather than the whole file).
     args_line = next(ln for ln in ps1.splitlines() if "$lnk.Arguments" in ln)
-    assert '"-m schedule_forensics"' in args_line
+    assert '"-P -m schedule_forensics"' in args_line  # -P: ADR-0561 (tests/test_browser_door.py)
     assert "schedule_forensics.launcher" not in args_line  # the unguarded target is retired
     assert "Desktop" in ps1 and ".ico" in ps1  # creates a Desktop shortcut with the icon
 

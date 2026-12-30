@@ -1,27 +1,30 @@
-# Handoff — 2026-12-28 (Marco 3.1.0) (a summary's bar is black up to the status date, or to the first work left undone under it · ADR-0598 · v1.0.345)
+# Handoff — 2026-12-30 (Job 1) (POLARIS and Marco clean their own PATH once at startup, so no planted program runs when the browser opens · ADR-0561 · v1.0.346 · Marco 3.1.1)
 
-> **Next-session card:** when this is merged, POLARIS as separate modules, then the One-Pager swap → model **Opus 5.6**, effort **extra high**,
-> **START IN PLAN MODE** for both. Moving tasks by hand stays queued, as **Marco 3.2.0** (the kickoff that calls it LODESTAR 2.11.0: `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the One-Pager swap: both change Marco.
+> **Next-session card:** POLARIS as separate modules, pull request 0 of `docs/STATE/polaris-split/PLAN.md` (the operator approved that plan, with all four of its calls, on 2026-12-30) → model **Opus 5.6**, effort **extra high**. The plan mode is behind us: build it as written, one pull request at a time.
+> After its eleven pull requests: the One-Pager swap, in **PLAN MODE** first. Moving tasks by hand stays queued, as **Marco 3.2.0** (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the swap: both change Marco.
 
-> Written on `claude/lucid-ritchie-sht2g0`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file. **It merges only on the operator's own PASS.**
+> Written on `claude/youthful-planck-jyeddw`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0598**. Version **1.0.345**. The standalone program is **Marco 3.1.0**. It stands on Marco 3.0.0 (#784, ADR-0597), which the operator passed on 2026-12-28. QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0598**. Version **1.0.346**. The standalone program is **Marco 3.1.1**. It stands on `main` @ `d20db743` (#786, Marco 3.1.0), whose own runs were green (CI #2429, installer-smoke #1055). QC-1 / QC-2 / QC-3 bind every session.
 
-## What this did (ADR-0598 is the record)
+## What this did (ADR-0561, "The operator's decision of 2026-12-30", is the record)
 
-- **The operator's rule,** in their words: with all work left of the status date updated, the black part of a summary goes up to the status date; with a task under it left undone in the past, it stops there.
-- **A summary's own Stop is never used:** MS Project stores the earliest of its tasks' there (UID 6528: 58 % complete, and 14 % black by it). The number beside the bar stays the file's own, so the two can differ; the manual says why, with a picture.
-- **The legend** says "Shaded: work done" on every slide. The operator had settled the older words ("through the Stop date"), which are not true of a summary; they were told.
+- **The operator chose option (a)** and approved two additions: on Windows, where a clean PATH closes nothing, POLARIS opens the page with Windows' own opener alone; and the start lines run Python with `-P`.
+- **`clean_own_path()`** is the first thing both programs do. The notice of the folders passed over still names them (`path_as_written()`).
+- **Marco 3.1.1** closes the corner ADR-0561 had left open (`shortcut.py`'s PATH). No picture was taken again (they show 3.1.0 in the footer) and no kit zip was made: the operator asks for one if they want it.
+- ADR-0598's Status is **Accepted** now.
 
 ## How it was checked
 
-- 531 summaries in progress of 12 files, and 60 rigged ones, by a second model with a reader of its own: 0 wrong. 3.0.0 against 3.1.0 on 15 sessions: nothing else moved. 120 restores over three versions. The branches by hand: `tests/lodestar/test_lodestar_summary_black.py`; the oracle: `percent_oracle.black()`.
+- `tests/test_browser_door.py` STARTS both programs in a folder of planted ones, on three systems: 38 failed, 4 passed on `main`; 23 deliberate breaks of the fix, each red by name.
+- The premises of the split were run too, before any edit: 1,199 pages of `main` equal to themselves at FastAPI 0.110.2 and 0.141.1 (about 40 seconds a run), and one family moved in a scratch copy with the same routes and pages.
 
 ## NOT done — and where each is recorded
 
-- ADR-0598 §5: MS Project's own "Summary Progress" bar, inserted projects and external tasks, other browsers, paper.
+- ADR-0561's limits: a relative `BROWSER` on Linux and macOS; Python found by its bare name in `Marco.bat`, `marco.sh` and `packaging/`; the installers' own `-m` steps.
 - **For the operator, before the kit goes to others:** may the picture ship in a NASA tool, and is the name free to use (ADR-0597 §4).
-- **Two small things of Marco's:** which UTF-16 MSPDI files it takes (ADR-0558), and the PATH `shortcut.py` hands on (ADR-0561, "At the landing"). **The .exe** (Part F, `docs/STATE/lodestar-2.4-build/wip/notes/session22/NEXT-LEAD-PROMPT.md`).
+- **Overdue:** ADR-0564 decision 10, the installers as release assets (about 8 MB stay in git with every `src/` change). The operator knows; after the split.
+- **Of Marco's:** which UTF-16 MSPDI files it takes (ADR-0558). **The .exe** (Part F, `docs/STATE/lodestar-2.4-build/wip/notes/session22/NEXT-LEAD-PROMPT.md`).
 - Everything in the archive's top sections still stands, except what this did.
 
 ---

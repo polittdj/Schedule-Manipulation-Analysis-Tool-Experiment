@@ -26,7 +26,7 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\Install-Desktop-Short
 ```
 
 This creates **“Schedule Forensics”** on your Desktop (with the tool's own icon). Double-click it:
-the tool starts with **no console window** (it runs `pythonw.exe -m schedule_forensics`),
+the tool starts with **no console window** (it runs `pythonw.exe -P -m schedule_forensics`),
 opens your browser, and **stops automatically when you close the window**. No admin rights are
 needed — the shortcut lives in your own Desktop folder.
 

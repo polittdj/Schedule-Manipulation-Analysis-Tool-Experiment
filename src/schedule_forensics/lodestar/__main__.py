@@ -193,6 +193,9 @@ def _stop_on_signals(clean_up: _CleanUp | None = None) -> Callable[[], None]:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
+    # the operator's decision of 2026-12-30 (ADR-0561): before anything is started or looked up by
+    # name, PATH is cleaned of every folder that is read from the working folder
+    mpp_bridge.clean_own_path()
     # a native .mpp's private folder that a LODESTAR killed outright left behind (no code of it
     # ran): swept now, once it is older than any conversion can live
     mpp_bridge.sweep()

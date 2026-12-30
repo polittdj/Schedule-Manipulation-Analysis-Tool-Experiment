@@ -387,11 +387,12 @@ if ($ans -notmatch "^[Nn]") {
 
 # --- 6. Start / Stop commands, shortcuts, uninstaller, README -------------------------
 Step "Creating the Polaris² shortcut, uninstaller, and first-run README"
+# -P (ADR-0561): Python imports nothing from the folder the tool is started in.
 $startCmd = Join-Path $InstallRoot "Start-ScheduleForensics.cmd"
 @"
 @echo off
 rem Schedule Forensics — start (loopback-only; the browser opens automatically).
-start "" "$VenvDir\Scripts\pythonw.exe" -c "from schedule_forensics.launcher import main; main(port=$AppPort)"
+start "" "$VenvDir\Scripts\pythonw.exe" -P -c "from schedule_forensics.launcher import main; main(port=$AppPort)"
 "@ | Set-Content -Path $startCmd -Encoding ASCII
 
 $stopCmd = Join-Path $InstallRoot "Stop-ScheduleForensics.cmd"
@@ -468,7 +469,7 @@ foreach ($old in @("Start Schedule Forensics.lnk", "Stop Schedule Forensics.lnk"
 foreach ($dir in @($desk, $menu)) {
     $lnk = $shell.CreateShortcut((Join-Path $dir "Polaris².lnk"))
     $lnk.TargetPath = (Join-Path $VenvDir "Scripts\pythonw.exe")
-    $lnk.Arguments  = "-c `"from schedule_forensics.launcher import main; main(port=$AppPort)`""
+    $lnk.Arguments  = "-P -c `"from schedule_forensics.launcher import main; main(port=$AppPort)`""
     $lnk.WorkingDirectory = $InstallRoot
     $lnk.Description = "Polaris² — starts the tool; closing the browser stops everything"
     if (Test-Path -LiteralPath $iconPath) { $lnk.IconLocation = "$iconPath,0" }

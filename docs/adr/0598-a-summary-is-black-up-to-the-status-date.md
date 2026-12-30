@@ -1,6 +1,6 @@
 # ADR-0598 — A summary's bar is black up to the status date, or to the first day work under it was left undone (Marco 3.1.0)
 
-**Status:** Proposed (the operator confirmed the rule on a picture, 2026-12-28; the build awaits their test) · **Date:** 2026-12-28 · **Branch:** `claude/lucid-ritchie-sht2g0` · **Ships:** Marco **3.1.0** (`web/lodestar_shell.py` `VERSION`)
+**Status:** Accepted (the operator confirmed the rule on a picture, 2026-12-28, and it was merged as #786 on 2026-12-29) · **Date:** 2026-12-28 · **Branch:** `claude/lucid-ritchie-sht2g0` · **Ships:** Marco **3.1.0** (`web/lodestar_shell.py` `VERSION`)
 **Extends:** ADR-0583 (the % complete, the one look; its D's "a summary's bar is not shaded" ends here), ADR-0582 (pieces) · **Operator:** David Politte
 
 ## 1. Context
