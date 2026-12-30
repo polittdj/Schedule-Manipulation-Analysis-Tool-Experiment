@@ -15,7 +15,8 @@ The platform is a BRANCH, never a skip (CI runs this module on Linux, Windows an
 fails that step):
 
 * **Linux** — what ``webbrowser`` runs: ``xdg-settings`` (always, with a display), ``xdg-open`` …
-* **macOS** — ``osascript``, by bare name up to Python 3.13.12 (and 3.14.3).
+* **macOS** — ``osascript``, by bare name on older patch releases of Python (3.10.20 and 3.13.12
+  do, 3.11.18 names ``/usr/bin/osascript``: read in their sources).
 * **Windows** — the working folder is searched BEFORE ``PATH``, so a clean ``PATH`` closes nothing
   there: POLARIS hands the address to Windows' own opener and to nothing else, as Marco does. The
   opener is made to fail, which is when ``webbrowser`` went on to a planted ``firefox.exe``.
@@ -101,9 +102,13 @@ def street(tmp_path: Path, stand_in_exe: Path | None) -> SimpleNamespace:
     folder ``real`` holds the right ones; each side logs to a file of its own."""
     work, real, home = tmp_path / "work", tmp_path / "real", tmp_path / "home"
     planted_log, real_log = tmp_path / "planted.log", tmp_path / "real.log"
-    for folder in (work / "rel", real, home / "Desktop"):
-        folder.mkdir(parents=True)
-    for folder in (work, work / "rel"):
+    told = tmp_path / "told.log"  # what the right ``osascript`` was handed on its standard input
+    # every folder a relative entry of :data:`SHAPES` reaches: ``.``, ``rel``, ``bin``, ``..``, and
+    # the ``~`` that no program expands
+    reached = (work / "rel", work / "bin", work / "~" / "bin", work, tmp_path)
+    for folder in (*reached, real, home / "Desktop"):
+        folder.mkdir(parents=True, exist_ok=True)
+    for folder in reached:
         for name in PLANTED:
             if stand_in_exe is not None:
                 shutil.copy(stand_in_exe, folder / f"{name}.exe")
@@ -111,9 +116,17 @@ def street(tmp_path: Path, stand_in_exe: Path | None) -> SimpleNamespace:
                 _script(folder / name, planted_log)
     if not WINDOWS:
         for name in ("osascript",) if MACOS else ("xdg-settings", "xdg-open"):
-            _script(real / name, real_log, says="cat > /dev/null\n" if MACOS else "")
+            # ``osascript`` is TOLD the address: read it, or Python writes into a closed pipe
+            # (by full path: the clean ``PATH`` holds no ``cat``)
+            _script(real / name, real_log, says=f"/bin/cat >> '{told}'\n" if MACOS else "")
     return SimpleNamespace(
-        tmp=tmp_path, work=work, real=real, home=home, planted=planted_log, right=real_log
+        tmp=tmp_path,
+        work=work,
+        real=real,
+        home=home,
+        planted=planted_log,
+        right=real_log,
+        told=told,
     )
 
 
@@ -145,9 +158,10 @@ def _start(street: SimpleNamespace, driver: str, path: str, python: str, code: P
         capture_output=True, text=True, encoding="utf-8", timeout=120, check=False,
     )  # fmt: skip
     assert got.returncode == 0, (got.stdout[-2000:], got.stderr[-4000:])
-    seen: dict = json.loads(got.stdout.rsplit("@@SEEN@@", 1)[1])
+    said, _, report = got.stdout.rpartition("@@SEEN@@")  # the driver's own words are not the tool's
+    seen: dict = json.loads(report)
     assert Path(seen["module"]).as_posix().startswith(code.as_posix()), seen["module"]
-    seen["said"] = got.stdout + got.stderr
+    seen["said"] = said + got.stderr
     return seen
 
 
@@ -163,7 +177,9 @@ if sys.platform == "win32":
     os.startfile = failing_opener
 
 def report(module):
+    import inspect, webbrowser
     seen["module"], seen["path"] = module.__file__, os.environ.get("PATH")
+    seen["osascript_in_full"] = '"/usr/bin/osascript"' in inspect.getsource(webbrowser)
     print("@@SEEN@@" + json.dumps(seen))
 """
 
@@ -236,6 +252,7 @@ SHAPES = {
     "empty-last": "{r}{s}",
     "relative-first": "rel{s}{r}",
     "only-relative": ".{s}rel",
+    "tilde-parent-dot-slash": "~/bin{s}..{s}./bin{s}{r}",
     "path-empty": "",
 }
 
@@ -257,19 +274,13 @@ def _opened_by_the_right_program(street: SimpleNamespace, seen: dict) -> None:
     name = "osascript" if MACOS else "xdg-open"
     deadline = time.monotonic() + 10
     while not (ran := [ln for ln in _lines(street.right) if ln[0] == name]):
-        if MACOS and _full_path_osascript():
+        if MACOS and seen["osascript_in_full"]:
             return  # this Python names /usr/bin/osascript in full: no lookup to follow
         assert time.monotonic() < deadline, _lines(street.right)
         time.sleep(0.05)
-    assert MACOS or ran[0][1].endswith("/launch"), ran
+    asked = street.told.read_text("utf-8") if MACOS else ran[0][1]
+    assert asked.rstrip().rstrip('"').endswith("/launch"), (asked, ran)
     assert all(_absolute_only(ln[2]) for ln in ran), ran
-
-
-def _full_path_osascript() -> bool:
-    import inspect
-    import webbrowser
-
-    return '"/usr/bin/osascript"' in inspect.getsource(webbrowser)
 
 
 @pytest.mark.parametrize("shape", sorted(SHAPES))
@@ -322,18 +333,31 @@ def test_marco_opens_the_page_and_runs_nothing_planted(
         assert "gio" in [ln[0] for ln in _lines(street.right)], seen["said"]
 
 
-@pytest.mark.parametrize("driver,code", [(_POLARIS, SRC), (_MARCO, SRC), (_MARCO, ARCHIVE)])
+@pytest.mark.parametrize(
+    "driver,code",
+    [(_POLARIS, SRC), (_MARCO, SRC), (_MARCO, ARCHIVE)],
+    ids=["polaris", "marco", "archive"],
+)
+@pytest.mark.parametrize(
+    "written,named", [("rel{s}.{s}{r}", ["PATH (rel, .)"]), ("", [])], ids=["relative", "empty"]
+)
 def test_the_folders_passed_over_are_still_named_after_the_clean_up(
-    street: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, driver: str, code: Path
+    street: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    driver: str,
+    code: Path,
+    written: str,
+    named: list[str],
 ) -> None:
     """ADR-0562's notice ("Passed over: PATH (rel, .)") reads ``PATH`` when a schedule is loaded,
-    long after the clean-up: it must name what the operator wrote, not what is left of it."""
+    long after the clean-up: it must name what the operator wrote, not what is left of it. An
+    empty ``PATH`` names no folder, so there is none to name — though a cleaned one stands there."""
     shutil.copy(ARCHIVE, street.tmp / "Marco.pyz")
     monkeypatch.setenv("DOOR_ARCHIVE", str(street.tmp / "Marco.pyz"))
     for setting in ("JAVA_HOME", "LOCALAPPDATA"):
         monkeypatch.delenv(setting, raising=False)
-    seen = _start(street, driver, f"rel{SEP}.{SEP}{street.real}", sys.executable, code)
-    assert seen["passed_over"] == ["PATH (rel, .)"]
+    seen = _start(street, driver, written.format(s=SEP, r=street.real), sys.executable, code)
+    assert seen["passed_over"] == named
 
 
 # ── the clean-up itself, and its memory (both programs' own copy of the one rule) ─────────────────
@@ -357,6 +381,8 @@ def test_the_clean_up_keeps_the_absolute_folders_in_order_and_never_writes_an_em
         f"{a}{SEP}{b}": f"{a}{SEP}{b}",
         f".{SEP}{b}{SEP}rel{SEP}{SEP}{a}{SEP}": f"{b}{SEP}{a}",
         f".{SEP}rel": d,
+        f"~/bin{SEP}{a}": a,  # no program expands ``~``: to one that is run it is a relative folder
+        f"..{SEP}{a}{SEP}./bin": a,
         "": d,
         None: d,
     }.items():
@@ -446,6 +472,27 @@ def test_on_windows_a_failed_open_tells_the_address_and_tries_no_other_browser(
     said = capsys.readouterr().out
     assert ("http://127.0.0.1:1/launch" in said) is console
     assert [("http://127.0.0.1:1/launch" in b) for b in boxes] == ([] if console else [True])
+
+
+@pytest.mark.parametrize("error,flags", [(False, 0x10040), (True, 0x10010)])
+def test_the_message_box_shows_the_text_under_the_tools_name(
+    error: bool, flags: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The box is all a person who started the tool by its icon gets to see, and every other test
+    replaces it: a box that never opened, or showed its title as its text, was seen by none."""
+    import ctypes
+
+    from schedule_forensics import __main__ as bootstrap
+
+    shown: list[tuple[object, ...]] = []
+    user32 = SimpleNamespace(MessageBoxW=lambda *a: shown.append(a))
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(user32=user32), raising=False)
+    monkeypatch.setattr(bootstrap.sys, "platform", "win32")
+    bootstrap._message_box("the address", error=error)
+    assert shown == [(None, "the address", "Schedule Forensics", flags)]
+    monkeypatch.setattr(bootstrap.sys, "platform", "linux")
+    bootstrap._message_box("the address", error=error)
+    assert len(shown) == 1
 
 
 # ── the start lines: the working folder is not the first place Python imports from ────────────────

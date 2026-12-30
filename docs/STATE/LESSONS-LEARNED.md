@@ -441,6 +441,9 @@ those fixed defects in earlier "closed" fixes:
 * Cleaning a value at the start silences every later reader of it. The notice that names the folders passed over reads PATH when a file is loaded, and every test of it set PATH and asked directly, so all of them would have stayed green. **Lesson:** before rewriting a global, list who reads it afterwards, and test the reader THROUGH the start.
 * A memory of the old value is a second global: it must say when it no longer applies. **Lesson:** remember the pair (what it was, what it became), and trust the memory only while the second still holds.
 * "Did it run?" was asked by starting the real programs in a folder of planted ones, with the right ones logging too. One table of names said more than reading `webbrowser.py` had. **Lesson:** for "nothing bad runs", plant it and look; and let the good one sign as well, or a fix that does nothing passes.
+* The review broke the tests, not the fix. The Windows check looked for the address in the output of a driver that prints the address itself: it could not fail. **Lesson:** cut the harness's own words out before asserting on what the program said.
+* A stand-in ran under the very clean-up it was testing, and called `cat` by its bare name: it failed, at random, on macOS only. **Lesson:** a stand-in names what it needs by full path; and a platform that is not here can be imitated (its name set in the driver) well enough to see a race.
+* Breaking the fix in 23 ways showed what its author had thought of; twelve of a stranger's seventeen got through. **Lesson:** the breaks that count are someone else's.
 
 ### 2026-12-28 (Marco 3.1.0) — Two choices offered can both be wrong
 

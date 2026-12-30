@@ -275,7 +275,7 @@ fi
 
 # --- 5. Start / Stop launchers, desktop entries, uninstaller, README ------------------
 step "Creating Start/Stop launchers, uninstaller, and first-run README"
-# -P (ADR-0561): Python imports nothing from the folder the tool is started in.
+# -P (ADR-0561): Python does not add the folder it is started in to where it imports from.
 START_SH="$INSTALL_ROOT/start-schedule-forensics.sh"
 cat > "$START_SH" <<EOF
 #!/usr/bin/env bash

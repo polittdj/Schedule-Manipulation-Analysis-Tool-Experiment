@@ -641,7 +641,7 @@ def _passed_over() -> list[str]:
     """The settings of the Java lookup that name a folder by a path that is NOT absolute on this
     platform, each as written (ADR-0556): ``JAVA_HOME``, folders of ``PATH`` (an empty entry means
     the working folder), ``LOCALAPPDATA``. The lookup passed each over: none is looked in, except
-    that on Windows the standard library's own ``PATH`` lookup still looks in a relative folder —
+    that on Windows the standard library's own lookup still looks in the working folder first —
     a Java found there is not used (:func:`_java_on_path`). ``PATH`` is read as the operator wrote
     it: the tool cleans its own at startup, which leaves nothing to name (ADR-0561)."""
     named: list[str] = []

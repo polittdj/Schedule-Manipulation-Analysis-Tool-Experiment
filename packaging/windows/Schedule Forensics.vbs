@@ -11,7 +11,7 @@
 ' so that a startup failure under pythonw - a rebuilt venv, a missing dependency - is caught by
 ' the guarded bootstrap and shown in a message box, instead of dying silently on a dead port.
 '
-' -P (ADR-0561): Python imports nothing from the folder the tool is started in.
+' -P (ADR-0561): Python does not add the folder it is started in to where it imports from.
 Option Explicit
 Dim sh
 Set sh = CreateObject("WScript.Shell")

@@ -47,7 +47,7 @@ pip install -e .                # installs the `schedule-forensics` launcher com
 
 ## 2. Launch
 
-- **Terminal:** `schedule-forensics`  (or `python -m schedule_forensics.launcher`)
+- **Terminal:** `schedule-forensics`  (or `python -P -m schedule_forensics.launcher`)
 - **Desktop icon:** on Windows run
   `powershell -ExecutionPolicy Bypass -File packaging\windows\Install-Desktop-Shortcut.ps1`
   once (no admin needed) to get a double-clickable **Schedule Forensics** Desktop icon with the

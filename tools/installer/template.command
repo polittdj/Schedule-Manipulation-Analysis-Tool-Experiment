@@ -265,7 +265,7 @@ fi
 
 # --- 5. Desktop Start/Stop launchers, uninstaller, README -----------------------------
 step "Creating Start/Stop launchers, uninstaller, and first-run README"
-# -P (ADR-0561): Python imports nothing from the folder the tool is started in.
+# -P (ADR-0561): Python does not add the folder it is started in to where it imports from.
 START_CMD="$INSTALL_ROOT/Start Polaris².command"
 cat > "$START_CMD" <<EOF
 #!/usr/bin/env bash

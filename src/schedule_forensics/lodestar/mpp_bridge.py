@@ -1219,8 +1219,8 @@ def _program_on_path(program: str) -> str | None:
     folder only where ``PATH`` names it by its full path; on Windows the standard library's lookup,
     and an answer that is no full path is never used. NOT found by it (LS-V2-X2): what the browser
     is opened with on Windows (``os.startfile``, the desktop's own handler for the address) and on
-    macOS (``webbrowser``'s ``osascript``, by a BARE name through a shell up to Python 3.13.12 and
-    3.14.3): there :func:`clean_own_path` is what keeps the working folder out."""
+    macOS (``webbrowser``'s ``osascript``, by a BARE name through a shell on older patch releases
+    of Python): there :func:`clean_own_path` is what keeps the working folder out."""
     if _WINDOWS:
         found = shutil.which(program)
         return found if found and _full(found) else None
@@ -1253,8 +1253,8 @@ _path_written: tuple[str | None, str] | None = None
 
 
 def clean_own_path() -> None:
-    """Rewrite Marco's own ``PATH`` to the folders it names by a FULL path, in order — once, first
-    thing in ``main()``, before anything is started or looked up by name. Then what Marco starts
+    """Rewrite Marco's own ``PATH`` to the folders it names by a FULL path, in order — once, at
+    the top of ``main()``, before anything is started or looked up by name. Then what Marco starts
     (``gio``, PowerShell, Java, the browser's opener) and what the standard library runs by a bare
     name (macOS's ``osascript``) never reach the working folder. ``PATH`` is never left empty:
     ``subprocess`` and the shell read ``""`` as the working folder; with no full folder in it the
@@ -1285,8 +1285,8 @@ def _passed_over() -> list[str]:
     platform (:func:`_full`), each as written — the product's ``_passed_over`` (ADR-0556):
     ``JAVA_HOME``, the folders of ``PATH`` (an empty entry means the working folder; each named
     once, in ``PATH``'s order), ``LOCALAPPDATA``. The search passed each over: none is looked in,
-    except that on Windows the standard library's own ``PATH`` lookup still looks in a relative
-    folder — a Java found there is not used (:func:`_java_on_path`). A ``PATH`` set but empty
+    except that on Windows the standard library's own lookup still looks in the working folder
+    first — a Java found there is not used (:func:`_java_on_path`). A ``PATH`` set but empty
     names no folder at all, as in the standard library. ``PATH`` is read as it was written: Marco
     cleans its own at startup, which leaves nothing to name (:func:`path_as_written`). Pure: the
     file system is never asked."""

@@ -151,7 +151,7 @@ _path_written: tuple[str | None, str] | None = None
 def clean_own_path() -> None:
     """Rewrite this process's own ``PATH`` to the folders it names by an absolute path, in order.
 
-    Called once, first thing in ``launcher.main()`` — before any thread, and before the standard
+    Called once, at the top of ``launcher.main()`` — before any thread, and before the standard
     library's ``webbrowser`` looks a browser up by bare name (measured on ``main`` @ ``d20db743``:
     with ``PATH=.:/usr/bin:/bin`` one start ran five planted programs). ``PATH`` is never left
     empty: ``subprocess`` and the shell read ``""`` as the working folder. With no absolute folder

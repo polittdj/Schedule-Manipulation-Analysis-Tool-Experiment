@@ -387,7 +387,7 @@ if ($ans -notmatch "^[Nn]") {
 
 # --- 6. Start / Stop commands, shortcuts, uninstaller, README -------------------------
 Step "Creating the Polaris² shortcut, uninstaller, and first-run README"
-# -P (ADR-0561): Python imports nothing from the folder the tool is started in.
+# -P (ADR-0561): Python does not add the folder it is started in to where it imports from.
 $startCmd = Join-Path $InstallRoot "Start-ScheduleForensics.cmd"
 @"
 @echo off

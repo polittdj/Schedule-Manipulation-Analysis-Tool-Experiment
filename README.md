@@ -173,7 +173,7 @@ pip install -e .                # installs the `schedule-forensics` launcher com
 - **Installed with an installer:** double-click the **Polaris²** Desktop icon. It serves the tool at
   `http://127.0.0.1:8321`; if that port is held and will not release, the launch moves to a free port
   rather than refusing to start.
-- **Terminal (pip install):** `schedule-forensics` (or `python -m schedule_forensics.launcher`). It
+- **Terminal (pip install):** `schedule-forensics` (or `python -P -m schedule_forensics.launcher`). It
   picks a free **127.0.0.1** port and prints the live address.
 - **Desktop shortcut for a pip install:** Windows — run
   `powershell -ExecutionPolicy Bypass -File packaging\windows\Install-Desktop-Shortcut.ps1` once from

@@ -55,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\Install-Desktop-Short
 
 ## Run (other ways / other OSes)
 
-- **Any OS (terminal):** `schedule-forensics`  (or `python -m schedule_forensics.launcher`)
+- **Any OS (terminal):** `schedule-forensics`  (or `python -P -m schedule_forensics.launcher`)
 - **Linux desktop icon:** copy `schedule-forensics.desktop` to `~/.local/share/applications/`
   (and/or `~/Desktop/`); mark it trusted/executable, and point its `Icon=` line at your clone's
   `packaging/schedule-forensics.png` (absolute path) for the tool's mark.

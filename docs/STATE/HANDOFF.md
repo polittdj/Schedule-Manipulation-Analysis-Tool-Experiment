@@ -10,18 +10,19 @@ STATUS (current) — Highest ADR on disk **ADR-0598**. Version **1.0.346**. The 
 ## What this did (ADR-0561, "The operator's decision of 2026-12-30", is the record)
 
 - **The operator chose option (a)** and approved two additions: on Windows, where a clean PATH closes nothing, POLARIS opens the page with Windows' own opener alone; and the start lines run Python with `-P`.
-- **`clean_own_path()`** is the first thing both programs do. The notice of the folders passed over still names them (`path_as_written()`).
+- **`clean_own_path()`** runs at the top of both programs' `main()`. The notice of the folders passed over still names them (`path_as_written()`).
 - **Marco 3.1.1** closes the corner ADR-0561 had left open (`shortcut.py`'s PATH). No picture was taken again (they show 3.1.0 in the footer) and no kit zip was made: the operator asks for one if they want it.
 - ADR-0598's Status is **Accepted** now.
 
 ## How it was checked
 
 - `tests/test_browser_door.py` STARTS both programs in a folder of planted ones, on three systems: 38 failed, 4 passed on `main`; 23 deliberate breaks of the fix, each red by name.
+- An independent review could not get a planted program to run, but slipped eight faults past the tests; they are caught now.
 - The premises of the split were run too, before any edit: 1,199 pages of `main` equal to themselves at FastAPI 0.110.2 and 0.141.1 (about 40 seconds a run), and one family moved in a scratch copy with the same routes and pages.
 
 ## NOT done — and where each is recorded
 
-- ADR-0561's limits: a relative `BROWSER` on Linux and macOS; Python found by its bare name in `Marco.bat`, `marco.sh` and `packaging/`; the installers' own `-m` steps.
+- ADR-0561's limits: a relative `BROWSER` on Linux and macOS; a `PYTHONPATH` with an empty entry (`-E` would close it: the operator's call); Python found by its bare name in `Marco.bat`, `marco.sh` and `packaging/`; the installers' own `-m` steps.
 - **For the operator, before the kit goes to others:** may the picture ship in a NASA tool, and is the name free to use (ADR-0597 §4).
 - **Overdue:** ADR-0564 decision 10, the installers as release assets (about 8 MB stay in git with every `src/` change). The operator knows; after the split.
 - **Of Marco's:** which UTF-16 MSPDI files it takes (ADR-0558). **The .exe** (Part F, `docs/STATE/lodestar-2.4-build/wip/notes/session22/NEXT-LEAD-PROMPT.md`).

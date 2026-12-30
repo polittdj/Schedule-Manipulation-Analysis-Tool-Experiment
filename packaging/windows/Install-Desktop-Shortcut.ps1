@@ -48,7 +48,7 @@ $lnk.TargetPath = $pythonw
 # `-m schedule_forensics` (the package bootstrap), NOT `-m schedule_forensics.launcher`: the
 # bootstrap wraps the import so a startup failure under pythonw (a rebuilt venv, a missing
 # dependency) shows a message box instead of dying silently on a dead port.
-# -P (ADR-0561): Python imports nothing from the folder the tool is started in.
+# -P (ADR-0561): Python does not add the folder it is started in to where it imports from.
 $lnk.Arguments = "-P -m schedule_forensics"
 $lnk.WorkingDirectory = $HOME
 $lnk.Description = "Schedule Forensics - local forensic schedule analysis (offline)"

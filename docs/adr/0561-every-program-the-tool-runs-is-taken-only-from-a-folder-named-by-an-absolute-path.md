@@ -198,7 +198,7 @@ programs, Python 3.11.18 and 3.13.18, Linux:
 | `/usr/bin:/bin` (control) | none |
 
 1. **`clean_own_path()`** (`program_lookup.py`; Marco's own copy in `lodestar/mpp_bridge.py`, whose archive does not carry
-   that module) keeps the folders `PATH` names by an absolute path, in order. It is the first thing `main()` does in
+   that module) keeps the folders `PATH` names by an absolute path, in order. It runs at the top of `main()` in
    both programs, before any thread and before anything is started or looked up. So every library follows the rule, and
    so does everything the tool starts: `shortcut.py`'s `gio` and PowerShell too, the corner "At the landing" left open.
 2. **`PATH` is never left empty,** because `subprocess` and the shell read `""` as the working folder. With no absolute
@@ -222,12 +222,24 @@ macOS (CI's `lodestar-py310` job; the platform is a branch, and a skip fails the
 `src` and from the shipped archive, on 3.10 too. On `main`: **38 failed, 4 passed** (three of the four hold the notice,
 which was not broken yet; the fourth counts the start lines). Then one part of the fix was broken at a time: **23 of 23 red by name.**
 
+**An independent review** started both programs again with every program name of its machine planted, and got none of them
+to run. It broke the TESTS instead: 17 faults of its own, 12 not caught. Four mattered little; the other eight are caught
+now, each executed: a kept `~/bin` or `..`, in both copies, and `./bin`; a message box that never opens, or swaps its title and
+its text; a notice that names "an empty entry" for `PATH=""`, in both copies. It also found the macOS stand-in for
+`osascript` failing at random (it called `cat`, which the clean `PATH` does not hold: Python wrote into a closed pipe);
+with a Mac imitated on Linux, 8 of 8 red with the old one and 8 of 8 green with the new.
+
 **Limits, stated:**
 
 - **`BROWSER`.** On Linux and macOS a `BROWSER` that names a program by a relative path (`./x`) is still run: it names a
   program outright, as `SF_JAVA` does, and somebody has to set it. A bare name in it is looked up along the clean `PATH`.
 - **Before Python starts.** `Marco.bat`, `marco.sh` and `packaging/`'s `.bat` and `.vbs` find Python by its bare name, and
   `cmd.exe` looks in the current folder first. Whoever can plant a `py.exe` beside `Marco.bat` could replace `Marco.pyz`.
+- **`PYTHONPATH`.** `-P` keeps the working folder out of where Python imports from; it does not clean `PYTHONPATH`. One with
+  an empty entry or `.` in it (`export PYTHONPATH=$PYTHONPATH:/x`) still names the working folder, and a planted
+  `webbrowser.py` there still runs (executed, 3.11 and 3.13). Marco is not affected: its archive drops `PYTHONPATH`. `-E`
+  in the start lines would close it, and would also switch off every other `PYTHON…` setting: not done, the operator's call.
+- **`python -m schedule_forensics.launcher` typed without `-P`** imports from the working folder. The guides name it with `-P`.
 - **The installers' own `-m schedule_forensics.desktop_icon` and `-m pip`** run without `-P`, once, while installing.
 - **A folder named by its full path is trusted,** as before, the working folder itself included.
 - **On Windows an entry in quotes, or an unexpanded `%NAME%`, is not an absolute path** and is left out. The tool's own
@@ -276,7 +288,9 @@ which was not broken yet; the fourth counts the start lines). Then one part of t
   `OLLAMA_HOST` on top, as before): a started program that relied on a relative folder of the tool's `PATH` no longer
   finds it there.
 - `PATH=""` now means "no program" for every spawn, as it already did for `shutil.which` (before: the working folder).
-- On Windows, a program of the same name in the working folder, or in a folder `PATH` names by a relative path, hides
+  Since 2026-12-30 that holds only for code that runs without `main()`: at startup an empty `PATH` becomes the system's own.
+- On Windows, a program of the same name in the working folder, or in a folder `PATH` names by a relative path (since
+  2026-12-30 the clean-up at startup takes those out, and the working folder alone is left), hides
   `PATH`'s own from that lookup (the standard library answers with it first; the answer is refused): `taskkill` and
   `powershell` are then found in `System32`; `nvidia-smi` and `ollama` by their install-folder scans; the shortcut
   starts the running interpreter instead of `py -3`; `pwsh` is not found (the shortcut writer still has `powershell`). A drive-less install path (one of the POSIX ones) is read from the root of the working folder's
