@@ -1,4 +1,4 @@
-> **Next-session card (ADR-0564), written 2026-12-31 with the clean-up (ADR-0609):** the split is complete; next are two LAW 1 test gaps (ADR-0610, a small pull request), then Job 3, Marco in the One-Pager's place inside POLARIS, in PLAN MODE first → model
+> **Next-session card (ADR-0564), written 2026-12-31 (ADR-0610):** the split is complete and two LAW 1 test gaps are closed; next is Job 3, Marco in the One-Pager's place inside POLARIS, in PLAN MODE first → model
 > **Opus 5.6** · effort **extra high**. The operator asked for Job 3 to have its own plan and approves it before anything changes. Moving tasks by hand stays queued, as Marco 3.2.0:
 > `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md wins over this file.
 
@@ -866,5 +866,5 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Context (ADR-0564 decision 6): in a CLOUD session read `get_session` at the start and after long waits — used tokens against the smaller of `max_tokens` and the autocompact threshold; the token guardian's
-`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0609. Version
+`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0610. Version
 1.0.356. Schema 2.17.0.
