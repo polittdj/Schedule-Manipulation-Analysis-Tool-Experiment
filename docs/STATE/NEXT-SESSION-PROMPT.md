@@ -1,4 +1,4 @@
-> **Next-session card (ADR-0564), written 2026-12-31 with the sra family (ADR-0606):** POLARIS as separate modules, the split's pull request 8 of `docs/STATE/polaris-split/PLAN.md` (the ai family) → model
+> **Next-session card (ADR-0564), written 2026-12-31 with the ai family (ADR-0607):** POLARIS as separate modules, the split's pull request 9 of `docs/STATE/polaris-split/PLAN.md` (the session family) → model
 > **Opus 5.6** · effort **extra high** · an independent reviewer per pull request, two for margin, SRA and AI. The operator approved that plan on 2026-12-30: build it as written. Then the One-Pager swap, in **plan mode first**. Moving tasks by hand stays queued, as Marco 3.2.0:
 > `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md wins over this file.
 
@@ -866,5 +866,5 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Context (ADR-0564 decision 6): in a CLOUD session read `get_session` at the start and after long waits — used tokens against the smaller of `max_tokens` and the autocompact threshold; the token guardian's
-`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0606. Version
-1.0.353. Schema 2.17.0.
+`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0607. Version
+1.0.354. Schema 2.17.0.

@@ -193,6 +193,7 @@ LAYER_ORDER = (
     "routes_schedule.py",
     "routes_margin.py",
     "routes_sra.py",
+    "routes_ai.py",
     "app.py",
 )
 

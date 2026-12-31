@@ -18,6 +18,7 @@ from schedule_forensics.model.task import Task
 from schedule_forensics.web import app as appmod
 from schedule_forensics.web import driving as drvmod
 from schedule_forensics.web import evolution as evomod
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web import settings as setmod
 from schedule_forensics.web.app import SessionState, create_app
 
@@ -177,7 +178,7 @@ def test_second_backend_caches_and_handles_openai_construction(monkeypatch) -> N
 
 
 def test_ai_translate_skips_unparseable_lines() -> None:
-    from schedule_forensics.web.app import _ai_translate
+    from schedule_forensics.web.routes_ai import _ai_translate
 
     class _Garbage:
         name = "g"
@@ -198,11 +199,11 @@ def test_ai_translate_skips_unparseable_lines() -> None:
 
 
 def test_translate_batch_skips_blank_keys_and_dedupes(monkeypatch) -> None:
-    from schedule_forensics.web.app import _translate_batch
+    from schedule_forensics.web.routes_ai import _translate_batch
 
     st = SessionState(language="es")
     monkeypatch.setattr(
-        appmod, "_ai_translate", lambda need, lang, backend: {t: f"<x>{t}" for t in need}
+        routes_ai, "_ai_translate", lambda need, lang, backend: {t: f"<x>{t}" for t in need}
     )
     out = _translate_batch(["   ", "Dup Term", "Dup Term"], "es", st)
     assert "   " not in out  # blank stripped -> continue
@@ -516,17 +517,17 @@ def test_ask_response_skips_agreement_when_an_answer_is_empty(monkeypatch) -> No
     st = SessionState()
     st.schedules["s"] = _three_task("s")
     second = types.SimpleNamespace(name="second", model="m")
-    monkeypatch.setattr(appmod, "_second_backend", lambda state: second)
+    monkeypatch.setattr(routes_ai, "_second_backend", lambda state: second)
     # BOTH call sites: the primary answer goes through ``answer_question_detail`` now (it also
     # reports why there is no answer), while the cross-check second model still calls the
     # two-tuple ``answer_question``. Patching per name instead of per call site leaves one live.
     monkeypatch.setattr(
-        appmod,
+        routes_ai,
         "answer_question",
         lambda backend, facts, text, mode, data_block=None: ("", ()),
     )
     monkeypatch.setattr(
-        appmod,
+        routes_ai,
         "answer_question_detail",
         lambda backend, facts, text, mode, data_block=None: ("", (), None),
     )

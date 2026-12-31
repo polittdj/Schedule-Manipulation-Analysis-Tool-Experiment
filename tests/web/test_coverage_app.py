@@ -192,7 +192,7 @@ class _RaisingBackend(_NumberedBackend):
 
 
 def test_ai_translate_success_and_failure_paths() -> None:
-    from schedule_forensics.web.app import _ai_translate
+    from schedule_forensics.web.routes_ai import _ai_translate
 
     out = _ai_translate(["Alpha", "Beta"], "es", _NumberedBackend())  # type: ignore[arg-type]
     assert out == {"Alpha": "<t>Alpha", "Beta": "<t>Beta"}
@@ -201,13 +201,14 @@ def test_ai_translate_success_and_failure_paths() -> None:
 
 
 def test_translate_batch_catalog_cache_and_ai_fill(monkeypatch: object) -> None:
-    from schedule_forensics.web import app as appmod
-    from schedule_forensics.web.app import SessionState, _translate_batch
+    from schedule_forensics.web import routes_ai
+    from schedule_forensics.web.app import SessionState
+    from schedule_forensics.web.routes_ai import _translate_batch
 
     st = SessionState(language="es")
     st.translations[("es", "Cached Term")] = "Término en caché"
     monkeypatch.setattr(  # type: ignore[attr-defined]
-        appmod, "_ai_translate", lambda need, lang, backend: {t: f"<es>{t}" for t in need}
+        routes_ai, "_ai_translate", lambda need, lang, backend: {t: f"<es>{t}" for t in need}
     )
     out = _translate_batch(["Dashboard", "Cached Term", "Fresh Name"], "es", st)
     assert out["Dashboard"] == "Panel"  # catalog hit

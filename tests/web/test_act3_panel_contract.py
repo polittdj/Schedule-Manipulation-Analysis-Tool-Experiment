@@ -41,7 +41,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-import schedule_forensics.web.app as appmod
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
 
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden" / "project2_5"
@@ -332,7 +332,7 @@ def test_the_ai_polished_briefing_still_carries_the_contract(
     for name in ("Project2", "Project5"):
         data = (GOLDEN / f"{name}.mspdi.xml").read_bytes()
         c.post("/upload", files={"files": (f"{name}.mspdi.xml", data, "text/xml")})
-    monkeypatch.setattr(appmod, "_active_backend", lambda state: _StubBackend())
+    monkeypatch.setattr(routes_ai, "_active_backend", lambda state: _StubBackend())
 
     r = c.get("/api/ai/briefing")
     assert r.status_code == 200

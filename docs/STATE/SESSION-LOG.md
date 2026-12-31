@@ -22028,3 +22028,10 @@ commit, not a rebase. The resolution:
 - **26 routes and 27 helpers,** word for word; `app.py` 5,208 → 3,318 lines. The proof HELD at both ends of the FastAPI range.
 - The largest: 26 routes and 27 helpers. `register_sra` is about 1,250 lines, as it was inside `create_app()`; word for word is what makes the move provable, and shortening it is another job.
 - 43 rows of the rounding ledger; five test patches (a simulation counted, the offload's decision, the sweep's cap, the upload's cap, the JCL export's inputs).
+
+## 2026-12-31 (Job 2, pull request 8) — the ai family's routes leave `app.py` (ADR-0607) · v1.0.354
+
+- **#795** was merged on 2026-12-31 16:07Z as `603b453e`; `main`'s own runs: in progress when this was written (installer-smoke #1072, CI #2449).
+- **15 routes and 15 helpers,** word for word; `app.py` 3,318 → 2,071 lines. The proof HELD at both ends of the FastAPI range.
+- 32 test patches are aimed at `routes_ai`, among them LAW 1's: the approved gateway's catalogue (a stand-in that fails if the real client is ever built) and the gateway of the armed settings page. The second went through a loop variable; left alone it would have stayed green and built the real client.
+- Nothing in `ai/` changed: the proof compares every other file under `src/`.

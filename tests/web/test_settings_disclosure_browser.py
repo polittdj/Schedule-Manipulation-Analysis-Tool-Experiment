@@ -66,13 +66,13 @@ def served() -> Any:
     import uvicorn
     from fastapi.testclient import TestClient
 
-    import schedule_forensics.web.app as app_module
     import schedule_forensics.web.settings as settings_module
+    from schedule_forensics.web import routes_ai
     from schedule_forensics.web.app import SessionState, create_app
 
     mp = pytest.MonkeyPatch()
     mp.setattr(settings_module, "_gateway_or_none", lambda cfg: _Refused(ENDPOINT, model="m"))
-    mp.setattr(app_module, "GatewayBackend", _Refused)
+    mp.setattr(routes_ai, "GatewayBackend", _Refused)
     app = create_app(SessionState())
     with TestClient(app) as c:
         r = c.post(

@@ -34,9 +34,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-import schedule_forensics.web.app as app_module
 from schedule_forensics.ai.backend import AIConfig
 from schedule_forensics.importers.json_schedule import parse_json_text
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
 
 REPO = Path(__file__).resolve().parents[2]
@@ -186,7 +186,7 @@ def _session(mode: str, **schedules: str) -> tuple[TestClient, SessionState]:
 
 
 def _use(monkeypatch: pytest.MonkeyPatch, model: _Scripted) -> _Scripted:
-    monkeypatch.setattr(app_module, "_active_backend", lambda st: model)
+    monkeypatch.setattr(routes_ai, "_active_backend", lambda st: model)
     return model
 
 
