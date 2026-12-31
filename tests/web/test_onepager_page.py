@@ -198,9 +198,9 @@ def test_the_nav_carries_the_page_on_the_library_rail(client: TestClient) -> Non
 def test_the_page_kicker_resolves_and_the_upload_cap_is_enforced(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import schedule_forensics.web.app as app_mod
+    from schedule_forensics.web import routes_onepager
 
-    monkeypatch.setattr(app_mod, "_MAX_UPLOAD_BYTES", 64)
+    monkeypatch.setattr(routes_onepager, "_MAX_UPLOAD_BYTES", 64)
     page = _upload(client, twin_xlsx(TWIN_ROWS))
     assert "exceeds the 0 MB cap" in page and "opData" not in page
 

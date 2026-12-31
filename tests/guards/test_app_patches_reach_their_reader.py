@@ -38,6 +38,10 @@ READ_IN_BOTH: dict[tuple[str, str], str] = {
         "/api/dashboard's projection, the one it counts, is still in web.app; the test's own "
         "control goes red when that moves"
     ),
+    ("web/test_sra_excel_templates.py", "_MAX_UPLOAD_BYTES"): (
+        "the two SRA template uploads it sends are still in web.app; the test expects the refusal, "
+        "so it goes red when they move"
+    ),
 }
 
 

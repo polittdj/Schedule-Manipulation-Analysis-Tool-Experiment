@@ -21986,3 +21986,12 @@ commit, not a rebase. The resolution:
 - **18 routes and 5 helpers,** word for word; `app.py` 9,553 → 8,918 lines. The proof HELD at both ends of the FastAPI range.
 - `web/routekit.py` comes with it: the fourteen helpers that two or more families share. Those that read the running app are built once per app by `route_kit(app)` and handed over in a frozen `RouteKit`; the rest are plain module names.
 - **`web/__init__.py` looks its six names up when they are asked for** (PEP 562). It imported `web.app`, so importing ANY module of the package built the whole application first, and a routes file would have been loaded by the app it sits below. All 55 web modules load alone now, and only `app` loads `app`. Spelled without `importlib`: the Law 1 census of transport primitives refuses a module named by a variable, and it is right to.
+
+## 2026-12-31 (Job 2, pull request 2) — the onepager family's routes leave `app.py` (ADR-0601) · v1.0.348
+
+- **#789** was merged on 2026-12-31 06:49Z as `e7659219`; `main`'s own runs: in progress when this was written (CI #2437, installer-smoke #1060; #788's CI #2435 was green).
+- **20 routes and 2 helpers,** word for word; `app.py` 8,918 → 8,729 lines. The proof HELD at both ends of the FastAPI range.
+- The only two pairs of routes whose order means anything are here (`/export/pptx/onepager` before `/export/{fmt}/onepager`, and the comparison's): the proof and `tests/web/test_route_families.py` hold it.
+- Six test patches are aimed at `routes_onepager`, among them the frozen clock of the deck tests.
+- `pyproject.toml` exempts `web/routes_*.py` from E501, one line for all: the routes had `app.py`'s exemption.
+- This is the one file that Job 3 (Marco in the One-Pager's place) will replace.

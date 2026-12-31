@@ -187,6 +187,7 @@ LAYER_ORDER = (
     # app that `create_app()` hands them, so `app.py` stays the top.
     "routekit.py",
     "routes_trends.py",
+    "routes_onepager.py",
     "app.py",
 )
 

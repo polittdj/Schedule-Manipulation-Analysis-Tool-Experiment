@@ -319,9 +319,9 @@ def test_a_bad_file_an_unknown_slot_and_the_cap_are_refused_by_name(
     assert r.status_code == 303
     page = client.get("/onepager-compare").text
     assert "Unknown slot “middle”" in page and "role=alert" in page and "opcData" not in page
-    import schedule_forensics.web.app as app_mod
+    from schedule_forensics.web import routes_onepager
 
-    monkeypatch.setattr(app_mod, "_MAX_UPLOAD_BYTES", 64)
+    monkeypatch.setattr(routes_onepager, "_MAX_UPLOAD_BYTES", 64)
     page = _upload(client, twin_xlsx(TWIN_ROWS), "prior", "big.xlsx")
     assert "exceeds the 0 MB cap" in page and "Nothing loaded yet." in page
 

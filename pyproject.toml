@@ -20,7 +20,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "schedule-forensics"
-version = "1.0.347"
+version = "1.0.348"
 description = "Polaris² — local, NASA-themed forensic schedule-analysis tool (CUI-safe, offline)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -317,6 +317,9 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 # AI-settings page's HTML f-strings, so the exemption travels with them.
 "src/schedule_forensics/web/settings.py" = ["E501"]
 "src/schedule_forensics/web/workbench.py" = ["E501"]
+# The routes of one family each (ADR-0599), moved word for word out of `create_app()` in app.py,
+# whose exemption they had: their over-long lines are HTML string literals and docstrings.
+"src/schedule_forensics/web/routes_*.py" = ["E501"]
 
 [tool.ruff.format]
 # ruff >= 0.16 formats fenced ```python blocks inside Markdown. That is right for prose docs and

@@ -71,6 +71,7 @@ from schedule_forensics.web import app as web_app
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_compare as page_compare
+from schedule_forensics.web import routes_onepager
 from schedule_forensics.web.chrome import _cui_marking
 from schedule_forensics.web.htmlkit import UNCLASSIFIED_MARKING
 from schedule_forensics.web.lodestar_shell import marking as lodestar_marking
@@ -127,7 +128,9 @@ def _lodestar(state: LodestarState) -> Iterator[int]:
 @pytest.fixture
 def frozen(monkeypatch: pytest.MonkeyPatch) -> None:
     """Polaris²'s One-Pager routes on :data:`CLOCK` (the data date stays the session's)."""
-    monkeypatch.setattr(web_app, "_onepager_dates", lambda st: (st.onepager_today or CLOCK, CLOCK))
+    monkeypatch.setattr(
+        routes_onepager, "_onepager_dates", lambda st: (st.onepager_today or CLOCK, CLOCK)
+    )
 
 
 def _upload(port: int, path: str, name: str, data: bytes, **fields: str) -> None:

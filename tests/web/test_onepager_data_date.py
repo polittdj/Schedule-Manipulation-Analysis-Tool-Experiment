@@ -157,10 +157,10 @@ def test_mutation_a_route_that_writes_prepared_from_the_data_date_is_caught(
 ) -> None:
     """The check above has teeth: a page that passes the data date as the prepared date fails
     it by name."""
-    from schedule_forensics.web import app as app_mod
+    from schedule_forensics.web import routes_onepager
 
-    real = app_mod._onepager_dates
-    monkeypatch.setattr(app_mod, "_onepager_dates", lambda st: (real(st)[0], real(st)[0]))
+    real = routes_onepager._onepager_dates
+    monkeypatch.setattr(routes_onepager, "_onepager_dates", lambda st: (real(st)[0], real(st)[0]))
     _load_all(client)
     page = _post(client, "/onepager/today", today="2027-03-01", action="apply")
     assert _layout(page, "opData")["subtitle"].startswith("Prepared 2027-03-01")
