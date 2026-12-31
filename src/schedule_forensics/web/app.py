@@ -14,7 +14,6 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import json
-import logging
 import math
 import os
 import re
@@ -89,7 +88,6 @@ from schedule_forensics.engine import (
     compute_driving_slack,
     recommend,
 )
-from schedule_forensics.engine.bow_wave import compute_bow_wave
 from schedule_forensics.engine.cache import content_hash, get_default_cache
 from schedule_forensics.engine.correlation import CorrelationSpec
 from schedule_forensics.engine.cpm import (
@@ -99,7 +97,6 @@ from schedule_forensics.engine.cpm import (
     offset_to_datetime,
 )
 from schedule_forensics.engine.forecast import (
-    compute_carnac_summary,
     compute_finish_forecasts,
 )
 from schedule_forensics.engine.grouping import (
@@ -160,11 +157,9 @@ from schedule_forensics.engine.metrics.evm import (
     compute_evm_indices,
     compute_schedule_variance,
 )
-from schedule_forensics.engine.metrics.field_forecast import compute_field_forecast
 from schedule_forensics.engine.metrics.margin import (
     compute_margin_trend,
 )
-from schedule_forensics.engine.month_curves import compute_month_curves
 from schedule_forensics.engine.msp_filters import (
     EVALUATOR_VERSION,
     required_prompts,
@@ -183,7 +178,6 @@ from schedule_forensics.engine.recommendations import (
 from schedule_forensics.engine.resources import (
     compute_resource_loading,
 )
-from schedule_forensics.engine.s_curve import compute_s_curve
 from schedule_forensics.engine.saved_grouping import (
     find_saved_filter,
     find_saved_group,
@@ -242,27 +236,21 @@ from schedule_forensics.net_guard import (
 from schedule_forensics.reports.docx import (
     Block,
     render_document,
-    render_docx,
 )
 from schedule_forensics.reports.tables import (
     Cell,
     Table,
     TableSet,
     activities_table,
-    bow_wave_tables,
-    carnac_table,
     dcma_table,
     driving_table,
     findings_table,
-    forecast_tables,
     metric_results_table,
-    month_curves_tables,
     path_evolution_tables,
     schedule_summary_table,
     trend_tables,
     wbs_breakdown_tables,
 )
-from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.reports.xlsx_read import XlsxError, read_xlsx
 from schedule_forensics.web import i18n
 from schedule_forensics.web import onepager_actions as op_actions
@@ -724,6 +712,17 @@ from schedule_forensics.web.risks import _risk_ranking as _risk_ranking
 from schedule_forensics.web.risks import _risks_body as _risks_body
 from schedule_forensics.web.risks import _risks_section as _risks_section
 from schedule_forensics.web.risks import _wd as _wd
+from schedule_forensics.web.routekit import (
+    _MAX_UPLOAD_BYTES,
+    _clean_key,
+    _decimal_digits,
+    _find_schedule,
+    _parse_uid,
+    _parse_uid_list,
+    logger,
+    route_kit,
+)
+from schedule_forensics.web.routes_trends import register_trends
 
 # ADR-0387 (phase 4, slice 22): the /scorecards page family — the status-class lookup, the
 # export table, the ribbon panel, the page body, and ``_parse_committed_date``, which lived
@@ -923,8 +922,6 @@ from schedule_forensics.web.wbs import _wbs_body as _wbs_body
 from schedule_forensics.web.wbs import _wbs_data as _wbs_data
 from schedule_forensics.web.workbench import _workbench_body as _workbench_body
 
-logger = logging.getLogger("schedule_forensics.web")
-
 
 def _export_cell(result: MetricResult | None) -> float | str:
     """A metric's exported value, or blank when the metric does not apply (MF-02, ADR-0411).
@@ -948,8 +945,6 @@ _EXAMPLE = Path(__file__).parent / "examples" / "house_build.json"
 #: File types the open/import picker accepts.
 _ACCEPT = ".json,.xml,.mspdi,.xer,.mpp,.mpt"
 
-#: Per-file upload cap (bytes). Local operator files; largest real exports are well under this.
-_MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 
 #: Cap for a saved **SSI setup JSON** (ADR-0313) — deliberately far below `_MAX_UPLOAD_BYTES`,
 #: which is sized for an `.mpp`. A setup is scalars plus a per-UID factor / Best-Worst map, so
@@ -1309,53 +1304,6 @@ def _polished_narrative(
     return narrative
 
 
-def _decimal_digits(text: str) -> bool:
-    """``str.isdigit()`` corrected to the digits ``int()`` and ``float()`` actually accept.
-
-    ``str.isdigit()`` is **True** for superscripts (``"\u00b2"``) and circled forms (``"\u2460"``)
-    that ``int()`` rejects with ``ValueError``, so an ``isdigit()``-gated conversion is not a guard
-    at all: it lets the value through and then crashes. A fuzz of every route's every declared
-    field found **12 routes across 5 sites** answering 500 to a superscript typed into an ordinary
-    form field (audit 2026-08-16, ``ISDIGIT-INT-500``).
-
-    ``str.isdecimal()`` is the EXACT predicate, and that is measured rather than assumed: across
-    all 788 single-character numeric code points, ``isdecimal()`` disagrees with ``int()`` on
-    **zero**, while ``isdigit()`` disagrees on 128. Narrowing to ASCII instead would have been a
-    different bug — it rejects 650 code points ``int()`` handles fine, including the Arabic-Indic
-    digits, so a value that used to parse would silently stop parsing.
-
-    Callers keep their own sign policy — strip the sign before asking, exactly as with
-    ``isdigit()``.
-    """
-    return text.isdecimal()
-
-
-def _parse_uid(value: str | None) -> int | None:
-    """A UniqueID from form/query text — blank, non-numeric, or non-positive means none."""
-    if value is None:
-        return None
-    text = value.strip()
-    if not _decimal_digits(text):
-        return None
-    uid = int(text)
-    return uid if uid > 0 else None
-
-
-def _parse_uid_list(value: str | None) -> list[int]:
-    """UniqueIDs from a free-text list (comma / space / semicolon separated), order-preserving.
-
-    Each token is parsed with :func:`_parse_uid` rules (positive integers only); blanks and
-    non-numeric tokens are dropped, and duplicates are removed keeping first appearance."""
-    if not value:
-        return []
-    out: list[int] = []
-    for token in value.replace(";", " ").replace(",", " ").split():
-        uid = _parse_uid(token)
-        if uid is not None and uid not in out:
-            out.append(uid)
-    return out
-
-
 def _drill_uid_set(sch: Schedule, analysis: _Analysis, uids: str, segment: str) -> tuple[int, ...]:
     """The UID set behind a drill request — an explicit ``uids`` list, or a named ``segment``
     resolved server-side (ADR-0288).
@@ -1397,16 +1345,6 @@ def _drill_uid_set(sch: Schedule, analysis: _Analysis, uids: str, segment: str) 
     return ()
 
 
-#: Cap on the operator-tracked UIDs on the Bow-Wave / S-Curve charts (operator 2026-07-09:
-#: "max of 20 UIDs") — more markers than that turn the animation into noise.
-_MAX_TRACK_UIDS = 20
-
-
-def _parse_track_uids(value: str | None) -> list[int]:
-    """The Bow-Wave / S-Curve tracked-UID list: free-text UIDs, capped at 20 (first kept)."""
-    return _parse_uid_list(value)[:_MAX_TRACK_UIDS]
-
-
 def _to_float(value: str | None, default: float) -> float:
     """A float from form/query text — blank, non-numeric, or non-finite falls back to ``default``.
 
@@ -1437,13 +1375,6 @@ def _clamp_float(
 #: sends them in ``cols``; the basis-independent INPUT columns (durations, %, WBS, resources,
 #: baselines, custom fields) always remain.
 _SOLVE_DEPENDENT_COLS = frozenset({"Start", "Finish", "Total float (d)", "Critical"})
-
-#: FastAPI defaults for the optional repeated-string query params (the S-curve per-chart filter's
-#: cf/cv). Each param needs its OWN ``Query`` instance: FastAPI binds the field's query key from the
-#: FieldInfo, so sharing one instance across two params silently aliases the second to the first's
-#: key (cv would read cf's values). Module-level singletons still dodge a call-in-default (ruff B008).
-_CF_QUERY = Query(default_factory=list)
-_CV_QUERY = Query(default_factory=list)
 
 
 #: How often ``static/heartbeat.js`` beats, in seconds. Mirrored here because
@@ -1554,6 +1485,14 @@ def create_app(
     app.state.closing_at = None
     app.state.request_shutdown = None  # set by serve() to flip the server's should_exit
     app.state.active_requests = 0  # in-flight work holds the auto-shutdown watchdog
+    kit = route_kit(app)
+    session = kit.session
+    _solvable_versions = kit.solvable_versions
+    _pair_versions = kit.pair_versions
+    _skipped_notice = kit.skipped_notice
+    _EXPORT_MEDIA = kit.export_media
+    _export_response = kit.export_response
+    _bad_format = kit.bad_format
     app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 
     @app.middleware("http")
@@ -1595,10 +1534,6 @@ def create_app(
             # caller is another process, not a browser, is exempt. Every other path still counts.
             if request.url.path != "/api/whoami":
                 app.state.last_beat = time.monotonic()
-
-    def session() -> SessionState:
-        s: SessionState = app.state.session
-        return s
 
     @app.post("/api/closing")
     def api_closing() -> dict[str, bool]:
@@ -2532,93 +2467,6 @@ def create_app(
         body += '\n<script src="/static/panelkit.js"></script>'
         return _page(st, "Compare", body)
 
-    def _solvable_versions() -> tuple[list[Schedule], list[CPMResult], list[str]]:
-        """Ordered (schedules, cpms) for every loaded version whose network solves,
-        plus the names of versions skipped (e.g. a logic cycle) — multi-version views
-        must degrade to the analyzable subset, never 500 on one bad file."""
-        st = session()
-        schedules: list[Schedule] = []
-        cpms: list[CPMResult] = []
-        skipped: list[str] = []
-        for key, sch in st.ordered_versions():
-            try:
-                # ADR-0261 P2: only the solve — never the full monolithic analysis — is needed
-                # for the multi-version population pass; a resident full analysis is reused.
-                # ADR-0263: the (scoped, cpm) pair comes from ONE call so a concurrent scope
-                # change can never pair an old-epoch solve with a new-epoch population.
-                scoped, cpm = st.cpm_scoped_for(key, sch)
-            except CPMError:
-                skipped.append(key)
-                continue
-            # CPM-04 (ADR-0467): a FILE with no schedulable activity computes no finish and is
-            # skipped by name; a filter that leaves nothing in scope is NOT skipped — that state is
-            # the page's own disclosure (I-01, ADR-0457: "nothing to compare", never "no findings")
-            if not cpm.timings and not non_summary(sch):
-                skipped.append(key)
-                continue
-            cpms.append(cpm)
-            schedules.append(scoped)
-        return schedules, cpms, skipped
-
-    def _solvable_versions_full() -> tuple[
-        list[Schedule], list[CPMResult], list[_Analysis], list[str]
-    ]:
-        """Like _solvable_versions() but also returns the cached _Analysis objects."""
-        st = session()
-        schedules: list[Schedule] = []
-        cpms: list[CPMResult] = []
-        analyses: list[_Analysis] = []
-        skipped: list[str] = []
-        for key, sch in st.ordered_versions():
-            try:
-                a = st.analysis_for(key, sch)
-            except CPMError:
-                skipped.append(key)
-                continue
-            if not a.cpm.timings and not non_summary(
-                sch
-            ):  # CPM-04 (ADR-0467): an activity-less FILE
-                skipped.append(key)
-                continue
-            schedules.append(a.scoped)  # the exact schedule a.cpm was computed from (ADR-0263)
-            cpms.append(a.cpm)
-            analyses.append(a)
-        return schedules, cpms, analyses, skipped
-
-    def _pair_versions() -> tuple[list[Schedule], list[CPMResult], list[str]]:
-        """``_solvable_versions`` for version-PAIR forensics (operator 2026-08-08): the active
-        filter applies, but the session Target UID does NOT truncate the population — it is the
-        counterfactual's MEASUREMENT ANCHOR, not a population cut. Diffing the target-truncated
-        pair fabricated changes (cone membership read as file changes) and measured false
-        "no effect" reverts (a restored link whose predecessor left the current cone dangles
-        into a missing task, so CPM drops it) — see ``SessionState.scope_pair``. Versions whose
-        full network cannot solve are skipped and named, exactly as ``_solvable_versions``."""
-        st = session()
-        schedules: list[Schedule] = []
-        cpms: list[CPMResult] = []
-        skipped: list[str] = []
-        for key, sch in st.ordered_versions():
-            try:
-                scoped, cpm = st.cpm_pair_for(key, sch)
-            except CPMError:
-                skipped.append(key)
-                continue
-            if not cpm.timings and not non_summary(sch):  # CPM-04 (ADR-0467): an activity-less FILE
-                skipped.append(key)
-                continue
-            cpms.append(cpm)
-            schedules.append(scoped)
-        return schedules, cpms, skipped
-
-    def _skipped_notice(skipped: list[str]) -> str:
-        if not skipped:
-            return ""
-        names = ", ".join(_e(s) for s in skipped)
-        return (
-            f'<div class="notice err">Skipped (network cannot be solved, or holds no schedulable '
-            f"activity — see each report for the reason): {names}</div>"
-        )
-
     @app.get("/path", response_class=HTMLResponse)
     def path_view() -> HTMLResponse:
         st = session()
@@ -2989,44 +2837,6 @@ def create_app(
             }
         )
 
-    @app.get("/trend", response_class=HTMLResponse)
-    def trend_view(target: str | None = Query(None)) -> HTMLResponse:
-        st = session()
-        schedules, cpms, skipped = _solvable_versions()
-        if len(schedules) < 2:
-            return _page(
-                st,
-                "Trend",
-                _skipped_notice(skipped)
-                + "<div class=panel>Load at least two analyzable versions to see a trend.</div>",
-            )
-        # an explicit ?target= (even blank, from the Focus form) wins; otherwise the
-        # session-wide target focuses the trend automatically
-        uid = _parse_uid(target) if target is not None else st.target_uid
-        # PAIR versions for the pairwise manipulation-signal roll-up ONLY (ADR-0371): the
-        # series/header stay on the focused scope (the page's ?target= feature), but the
-        # signals diff version pairs — on the truncated pair they fabricated deleted-task
-        # findings from cone membership and missed real cuts outside the cone.
-        pair_schedules, pair_cpms, _pskipped = _pair_versions()
-        return _page(
-            st,
-            "Trend",
-            _how_it_moved_header(schedules, cpms)
-            + _export_bar("trend")
-            + _skipped_notice(skipped)
-            + _sources_line(schedules)
-            + _trend_body(schedules, cpms, uid, pair_schedules=pair_schedules, pair_cpms=pair_cpms),
-        )
-
-    @app.get("/api/trend")
-    def trend_json(target: str | None = Query(None)) -> JSONResponse:
-        st = session()
-        schedules, cpms, analyses, _skipped = _solvable_versions_full()
-        if len(schedules) < 2:
-            return JSONResponse({"error": "need at least two analyzable versions"}, status_code=400)
-        uid = _parse_uid(target) if target is not None else st.target_uid
-        return JSONResponse(_trend_data(schedules, cpms, analyses, uid))
-
     @app.get("/api/margin")
     def margin_json() -> JSONResponse:
         """Schedule-margin burndown across versions: total vs effective buffer per submission.
@@ -3332,102 +3142,6 @@ def create_app(
             _who_is_overloaded_header(st, bucket) + bar + _resources_body(st, bucket),
         )
 
-    @app.get("/cei", response_class=HTMLResponse)
-    def cei_view(uids: str = Query("")) -> HTMLResponse:
-        st = session()
-        # ADR-0268: focusing a target is a STATE change, so it goes through POST /target now
-        # (the Focus form), not a GET side effect — a GET must never mutate the session (the
-        # ADR-0061 query-set was the recorded residual). ``uids`` stays a GET param: it is a
-        # display-only track set, it changes no session state.
-        # ADR-0262: the guard counts the ACTIVE population (ADR-0258 — never another Project's
-        # files), matching the population compute_bow_wave below actually receives.
-        if len(st.ordered()) < 2:
-            return _page(
-                st,
-                "Bow Wave / CEI",
-                "<div class=panel>Load at least two versions (monthly snapshots) to run the "
-                "bow-wave / CEI analysis.</div>",
-            )
-        track = _parse_track_uids(uids)
-        versions = st.ordered()  # read the population ONCE — the wave, the sources line and
-        # the provenance chip must all describe the SAME list
-        try:
-            wave = compute_bow_wave(versions, st.target_uid, track_uids=track)
-        except ValueError as exc:
-            return _page(st, "Bow Wave / CEI", f"<div class=panel>{_e(exc)}</div>")
-        return _page(
-            st,
-            "Bow Wave / CEI",
-            _work_piling_header(wave)
-            + _export_bar("cei")
-            + _sources_line(versions)
-            + _cei_body(wave, st.target_uid, track_uids=track, prov=_series_prov_chip(versions)),
-        )
-
-    @app.get("/api/cei")
-    def cei_json(uids: str = Query("")) -> JSONResponse:
-        st = session()
-        # ADR-0262: population-scoped guard — the wave itself is built from st.ordered()
-        if len(st.ordered()) < 2:
-            return JSONResponse({"error": "need at least two versions"}, status_code=400)
-        try:
-            wave = compute_bow_wave(st.ordered(), st.target_uid, track_uids=_parse_track_uids(uids))
-        except ValueError as exc:
-            return JSONResponse({"error": str(exc)}, status_code=422)
-        return JSONResponse(_cei_data(wave, st.target_uid))
-
-    @app.get("/scurve", response_class=HTMLResponse)
-    def scurve_view(uids: str = Query("")) -> HTMLResponse:
-        st = session()
-        if not st.schedules:
-            return _page(
-                st,
-                "S-Curve",
-                "<div class=panel>Load a schedule to see the cumulative progress S-curve "
-                "(load several versions to animate it over time).</div>",
-            )
-        track = _parse_track_uids(uids)
-        try:
-            sc = compute_s_curve(st.ordered(), track_uids=track)
-        except ValueError as exc:
-            return _page(st, "S-Curve", f"<div class=panel>{_e(exc)}</div>")
-        versions = st.ordered()
-        return _page(
-            st,
-            "S-Curve",
-            _scurve_header(sc)
-            + _export_bar("scurve" + (f"?uids={uids}" if uids else ""))
-            + _scurve_body(
-                sc,
-                _scurve_filter_fields(versions),
-                track_uids=track,
-                prov=_series_prov_chip(versions),
-            ),
-        )
-
-    @app.get("/api/scurve")
-    def scurve_json(
-        cf: list[str] = _CF_QUERY, cv: list[str] = _CV_QUERY, uids: str = Query("")
-    ) -> JSONResponse:
-        st = session()
-        if not st.schedules:
-            return JSONResponse({"error": "no schedule loaded"}, status_code=400)
-        versions = st.ordered()
-        # per-chart filter (independent of the page-wide Groups & Filters): up to MAX_FIELDS
-        # (field, value) conditions over the parent file's fields, applied on top of the scope.
-        criteria = _pair_criteria(cf, cv, versions)
-        if criteria:
-            versions = [
-                v for v in (filter_schedule(s, criteria) for s in versions) if non_summary(v)
-            ]
-        if not versions:
-            return JSONResponse({"months": [], "versions": []})
-        try:
-            sc = compute_s_curve(versions, track_uids=_parse_track_uids(uids))
-        except ValueError as exc:
-            return JSONResponse({"error": str(exc)}, status_code=422)
-        return JSONResponse(_scurve_data(sc))
-
     @app.get("/ribbon", response_class=HTMLResponse)
     def ribbon_view() -> HTMLResponse:
         st = session()
@@ -3478,69 +3192,6 @@ def create_app(
             header + _export_bar("ribbon") + _ribbon_body(rows, note, drill, prov=prov),
         )
 
-    @app.get("/volatility", response_class=HTMLResponse)
-    def volatility_view() -> HTMLResponse:
-        """Critical-Path Volatility (operator 2026-07-09): ten visualizations of how the
-        critical-path MEMBERSHIP churns across the loaded versions — which activities stayed
-        on the path longest, which jumped off and on, and how stable the controlling chain is
-        overall. Framed to the published best practice: GAO's Schedule Assessment Guide (Best
-        Practice 6 — a valid, stable critical path) and the DCMA 14-point construct (the CP
-        test / CPLI treat an erratic controlling chain as a health failure)."""
-        st = session()
-        schedules, cpms, skipped = _solvable_versions()
-        if len(schedules) < 2:
-            return _page(
-                st,
-                "CP Volatility",
-                _skipped_notice(skipped)
-                + "<div class=panel>Load at least two analyzable versions — critical-path "
-                "volatility is a cross-version analysis (membership churn over time).</div>",
-            )
-        return _page(
-            st,
-            "CP Volatility",
-            _skipped_notice(skipped)
-            + _sources_line(st.ordered())
-            + _volatility_body(schedules, cpms),
-        )
-
-    @app.get("/export/{fmt}/volatility")
-    def export_volatility(fmt: str) -> Response:
-        """The per-activity volatility scoreboard (tenure / longest streak / flips) as a file."""
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        schedules, cpms, _skipped = _solvable_versions()
-        if len(schedules) < 2:
-            return JSONResponse({"error": "need at least two versions"}, status_code=422)
-        data = _volatility_data(schedules, cpms)
-        task_rows = cast(list[dict[str, Any]], data["tasks"])
-        headers = (
-            "UID",
-            "Activity",
-            "Versions on path",
-            "Longest streak",
-            "Jumps (on/off flips)",
-            "On path now",
-            "Membership (1 = on path, oldest first)",
-        )
-        rows = tuple(
-            (
-                t["uid"],
-                t["name"],
-                t["tenure"],
-                t["streak"],
-                t["flips"],
-                "yes" if t["member"][-1] else "no",
-                " ".join(str(m) for m in t["member"]),
-            )
-            for t in task_rows
-        )
-        tableset = TableSet(
-            "Critical-path volatility scoreboard",
-            (Table("CP volatility", headers, rows),),
-        )
-        return _export_response(fmt, tableset, "cp-volatility")
-
     @app.get("/export/{fmt}/evm")
     def export_evm(fmt: str) -> Response:
         """Every loaded version's EVM indices + schedule variance + baseline compliance
@@ -3574,35 +3225,6 @@ def create_app(
         headers = ("File", *(k.upper() for k in idx_keys), "SVt (wd)", "ES (wd)")
         tableset = TableSet("EVM indices per version", (Table("EVM", headers, tuple(rows)),))
         return _export_response(fmt, tableset, "evm")
-
-    @app.get("/export/{fmt}/scurve")
-    def export_scurve(fmt: str, uids: str = Query("")) -> Response:
-        """The S-Curve dataset (per version x month cumulative planned/actual %) as a file."""
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        st = session()
-        versions = st.ordered()
-        if not versions:
-            return JSONResponse({"error": "load a schedule first"}, status_code=422)
-        try:
-            sc = compute_s_curve(versions, track_uids=_parse_track_uids(uids))
-        except ValueError as exc:
-            return JSONResponse({"error": str(exc)}, status_code=422)
-        rows = []
-        for v in sc.versions:
-            for i, month in enumerate(sc.month_labels):
-                rows.append((v.label, month, v.planned[i], v.actual[i]))
-        tableset = TableSet(
-            "S-Curve — cumulative planned vs actual (%)",
-            (
-                Table(
-                    "S-Curve",
-                    ("File", "Month", "Planned cum %", "Actual/forecast cum %"),
-                    tuple(rows),
-                ),
-            ),
-        )
-        return _export_response(fmt, tableset, "scurve")
 
     @app.get("/export/{fmt}/resources")
     def export_resources(fmt: str, bucket: str = Query("month")) -> Response:
@@ -4158,172 +3780,7 @@ def create_app(
         values = distinct_values(schedules, field)
         return JSONResponse({"values": values[:500]})  # cap for a sane datalist
 
-    @app.get("/forecast", response_class=HTMLResponse)
-    def forecast_view(group_field: str = Query("")) -> HTMLResponse:
-        st = session()
-        schedules, cpms, skipped = _solvable_versions()
-        if not schedules:
-            return _page(
-                st,
-                "Forecast",
-                _skipped_notice(skipped)
-                + "<div class=panel>Load at least one analyzable schedule to forecast the "
-                "finish.</div>",
-            )
-        sets = [compute_finish_forecasts(s, c) for s, c in zip(schedules, cpms, strict=True)]
-        return _page(
-            st,
-            "Forecast",
-            _where_it_lands_header(schedules[-1], sets[-1])
-            + _export_bar("forecast")
-            + _skipped_notice(skipped)
-            + _forecast_body(schedules, cpms, sets)
-            + _field_forecast_panel(schedules, group_field)
-            + (_group_rollup_panel(schedules[-1], sets[-1], group_field) if group_field else ""),
-        )
-
-    @app.get("/export/{fmt}/field-forecast")
-    def export_field_forecast(fmt: str, field: str = Query(...)) -> Response:
-        """The per-field group execution metrics (ADR-0179) as a file."""
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        schedules, _cpms, _skipped = _solvable_versions()
-        if not schedules:
-            return JSONResponse({"error": "no analyzable schedule"}, status_code=422)
-        if field not in available_fields_union(schedules):
-            return JSONResponse({"error": "unknown field"}, status_code=404)
-        rows_data = compute_field_forecast(schedules, field)
-
-        def n(v: float | None) -> str | float:
-            return "N/A" if v is None else v
-
-        headers = (
-            field,
-            "Version",
-            "Activities",
-            "Completed",
-            "Started",
-            "To go",
-            "BEI",
-            "HMI (tasks)",
-            "CEI (Finish)",
-            "CEI (Start)",
-            "SPI(t) ES",
-            "SPI(t) Acumen",
-            "Start index (SEI)",
-            "No completed work",
-        )
-        rows = tuple(
-            (
-                g.group,
-                g.version,
-                g.activities,
-                g.completed,
-                g.started,
-                g.to_go,
-                n(g.bei),
-                n(g.hmi),
-                n(g.cei_finish),
-                n(g.cei_start),
-                n(g.spi_t),
-                n(g.spi_t_acumen),
-                n(g.sei),
-                "yes" if g.no_completed_work else "",
-            )
-            for g in rows_data
-        )
-        tableset = TableSet(
-            f"Execution metrics by {field}",
-            (Table(f"By {field}", headers, rows),),
-        )
-        return _export_response(fmt, tableset, "field-forecast")
-
-    @app.get("/api/forecast")
-    def forecast_json() -> JSONResponse:
-        schedules, cpms, _skipped = _solvable_versions()
-        if not schedules:
-            return JSONResponse({"error": "need at least one analyzable schedule"}, status_code=400)
-        sets = [compute_finish_forecasts(s, c) for s, c in zip(schedules, cpms, strict=True)]
-        return JSONResponse(_forecast_data(schedules, sets))
-
-    @app.get("/curves", response_class=HTMLResponse)
-    def curves_view() -> HTMLResponse:
-        st = session()
-        # the finish/slippage curves are stored-date views — they do not need the network
-        # to solve, so every loaded version contributes (unlike the CPM-gated pages)
-        versions = st.ordered()
-        if not versions:
-            return _page(
-                st,
-                "Finish & Slippage",
-                "<div class=panel>Load at least one schedule to see the finish and slippage "
-                "curves.</div>",
-            )
-        try:
-            curves = compute_month_curves(versions)
-        except ValueError as exc:
-            return _page(st, "Finish & Slippage", f"<div class=panel>{_e(exc)}</div>")
-        return _page(
-            st,
-            "Finish & Slippage",
-            _curves_header(curves)
-            + _export_bar("curves")
-            + _sources_line(versions)
-            + _curves_body(curves, prov=_series_prov_chip(versions)),
-        )
-
-    @app.get("/api/curves")
-    def curves_json(hide_complete: bool = Query(False)) -> JSONResponse:
-        st = session()
-        versions = st.ordered()
-        if not versions:
-            return JSONResponse({"error": "need at least one schedule"}, status_code=400)
-        if hide_complete:
-            # drop 100%-complete activities so the curves show only the remaining/forecast work
-            crit: list[Criterion] = [("% Complete", ["In Progress", "Not Started"])]
-            versions = [v for v in (filter_schedule(s, crit) for s in versions) if non_summary(v)]
-            if not versions:
-                return JSONResponse({"months": [], "versions": []})
-        try:
-            curves = compute_month_curves(versions)
-        except ValueError:
-            return JSONResponse({"months": [], "versions": []})
-        return JSONResponse(_curves_data(curves))
-
     # --- exports (M18): every view's tables, rendered locally as Excel or Word -------
-
-    _EXPORT_MEDIA: dict[str, tuple[str, Callable[[TableSet], bytes]]] = {
-        "xlsx": (
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            render_xlsx,
-        ),
-        "docx": (
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            render_docx,
-        ),
-    }
-
-    def _export_response(fmt: str, tableset: TableSet, stem: str) -> Response:
-        media, renderer = _EXPORT_MEDIA[fmt]
-        safe = "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in stem) or "export"
-        # the workbook's printed header / footer follow the session's marking (R-77 (2), R-92):
-        # the page's own sentence (``_cui_marking``) only when UNCLASSIFIED; None keeps ADR-0113's
-        # CUI words, byte for byte. The .docx is not changed here (recorded for after 2.5.0).
-        if renderer is render_xlsx:
-            cls, text = _cui_marking(session())
-            content = render_xlsx(tableset, marking=text if cls == "unclassified" else None)
-        else:
-            content = renderer(tableset)
-        return Response(
-            content=content,
-            media_type=media,
-            headers={"Content-Disposition": f'attachment; filename="{safe}.{fmt}"'},
-        )
-
-    def _bad_format(fmt: str) -> JSONResponse | None:
-        if fmt not in _EXPORT_MEDIA:
-            return JSONResponse({"error": "format must be xlsx or docx"}, status_code=404)
-        return None
 
     # ── /onepager: an Excel list as a swimlane one-pager + a PowerPoint slide (ADR-0446), with
     # the operator's logic links (ADR-0539). The page module lays the slide out and the SHARED
@@ -5843,34 +5300,6 @@ def create_app(
         tableset = TableSet("Schedule Integrity findings", tables)
         return _export_response(fmt, tableset, "schedule-integrity")
 
-    @app.get("/export/{fmt}/trend")
-    def export_trend(fmt: str) -> Response:
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        schedules, cpms, _skipped = _solvable_versions()
-        if len(schedules) < 2:
-            return JSONResponse({"error": "need at least two analyzable versions"}, status_code=400)
-        tableset = TableSet(
-            "Schedule-quality trend", trend_tables(compute_quality_trend(schedules, cpms))
-        )
-        return _export_response(fmt, tableset, "trend")
-
-    @app.get("/export/{fmt}/cei")
-    def export_cei(fmt: str) -> Response:
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        st = session()
-        # ADR-0262: population-scoped guard — the wave itself is built from st.ordered()
-        if len(st.ordered()) < 2:
-            return JSONResponse({"error": "need at least two versions"}, status_code=400)
-        try:
-            wave = compute_bow_wave(st.ordered(), st.target_uid)
-        except ValueError as exc:
-            return JSONResponse({"error": str(exc)}, status_code=422)
-        return _export_response(
-            fmt, TableSet("Bow Wave - CEI", bow_wave_tables(wave)), "bow-wave-cei"
-        )
-
     @app.get("/export/{fmt}/evolution")
     def export_evolution(
         fmt: str,
@@ -5917,40 +5346,6 @@ def create_app(
             )
             tables = (scope_table, *tables)
         return _export_response(fmt, TableSet(title, tables), "critical-path-evolution")
-
-    @app.get("/export/{fmt}/forecast")
-    def export_forecast(fmt: str) -> Response:
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        schedules, cpms, _skipped = _solvable_versions()
-        if not schedules:
-            return JSONResponse({"error": "need at least one analyzable schedule"}, status_code=400)
-        sets = [compute_finish_forecasts(s, c) for s, c in zip(schedules, cpms, strict=True)]
-        labels = [s.source_file or s.name for s in schedules]
-        carnac = compute_carnac_summary(schedules[-1], cpms[-1], sets[-1])
-        return _export_response(
-            fmt,
-            TableSet("Finish forecasts", (carnac_table(carnac), *forecast_tables(labels, sets))),
-            "forecast",
-        )
-
-    @app.get("/export/{fmt}/curves")
-    def export_curves(fmt: str) -> Response:
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        st = session()
-        versions = st.ordered()
-        if not versions:
-            return JSONResponse({"error": "need at least one schedule"}, status_code=400)
-        try:
-            curves = compute_month_curves(versions)
-        except ValueError as exc:
-            return JSONResponse({"error": str(exc)}, status_code=422)
-        return _export_response(
-            fmt,
-            TableSet("Finish & slippage curves", month_curves_tables(curves)),
-            "finish-slippage-curves",
-        )
 
     @app.get("/export/{fmt}/wbs/{name}")
     def export_wbs(fmt: str, name: str) -> Response:
@@ -7946,43 +7341,13 @@ def create_app(
     def healthz(request: Request) -> JSONResponse:
         return JSONResponse({"status": "ok", "loaded": len(session().schedules)})
 
+    register_trends(app, kit)
     return app
 
 
 def _safe_filename(name: str) -> str:
     """Strip characters that could break out of the Content-Disposition filename (header hygiene)."""
     return name.translate({ord(c): None for c in '"\\\r\n'})
-
-
-def _clean_key(name: str) -> str:
-    """A friendly schedule key: the filename with all supported extensions stripped.
-
-    Control characters are stripped too (ADR-0263): the epoch cache keys join
-    ``key␟scope-signature`` on ``\\x1f``, so a filename smuggling that byte could make one
-    session key collide with another key's epoch key. The identity anchor would still catch a
-    wrong-schedule hit, but the key space itself must be collision-free by construction."""
-    exts = {e.lower() for e in supported_extensions()}
-    cleaned = "".join(ch for ch in Path(name).name if ch >= " ")
-    path = Path(cleaned)
-    while path.suffix.lower() in exts:
-        path = path.with_suffix("")
-    return path.name or "schedule"
-
-
-def _find_schedule(st: SessionState, name: str) -> tuple[str | None, Schedule | None]:
-    """Resolve a schedule by its session KEY or its display label (source_file / cleaned name).
-
-    Drill panels cite a file by its display label (``source_file``) while the session keys by the
-    extension-stripped filename, so a raw ``st.schedules.get(label)`` would miss. This tries the
-    key first, then matches on source_file / cleaned name, and returns ``(key, schedule)`` (the key
-    is needed for the per-key analysis cache) or ``(None, None)``."""
-    sch = st.schedules.get(name)
-    if sch is not None:
-        return name, sch
-    for key, s in st.schedules.items():
-        if s.source_file == name or _clean_key(s.source_file or s.name) == name:
-            return key, s
-    return None, None
 
 
 def _unique_key(base: str, existing: dict[str, Schedule]) -> str:

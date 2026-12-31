@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import ast
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -181,6 +183,10 @@ LAYER_ORDER = (
     "workbench.py",
     "volatility.py",
     "settings.py",
+    # ADR-0599: the routes, one module per family, over the kit they share. They register on the
+    # app that `create_app()` hands them, so `app.py` stays the top.
+    "routekit.py",
+    "routes_trends.py",
     "app.py",
 )
 
@@ -315,6 +321,35 @@ def test_every_web_module_has_its_place_in_the_order() -> None:
         f"no place in the order: {sorted(every - set(LAYER_ORDER) - set(OUTSIDE_THE_ORDER))}; "
         f"named but gone: {sorted((set(LAYER_ORDER) | set(OUTSIDE_THE_ORDER)) - every)}"
     )
+
+
+def test_a_web_module_loads_without_the_whole_app_and_the_package_still_offers_its_names() -> None:
+    """ADR-0600: ``schedule_forensics.web`` looks its six names up when they are asked for. While it
+    imported them, importing any module of the package built ``web.app`` first, so a routes module
+    was loaded by the app it sits below. In a process of its own: this one has loaded everything."""
+    below = [
+        Path(m).stem
+        for m in (*LAYER_ORDER, *OUTSIDE_THE_ORDER)
+        if m not in ("__init__.py", "app.py")
+    ]
+    assert len(below) >= 50, below
+    code = f"""
+import importlib, sys
+import schedule_forensics.web as web
+for name in {below!r}:
+    importlib.import_module("schedule_forensics.web." + name)
+    assert "schedule_forensics.web.app" not in sys.modules, name + " loaded the whole app"
+from schedule_forensics.web import SessionState, create_app
+from schedule_forensics.web import app, help, state
+assert (create_app, SessionState) == (app.create_app, state.SessionState)
+assert web.metric_doc is help.metric_doc and all(hasattr(web, n) for n in web.__all__)
+assert not hasattr(web, "no_such_name")
+print("held")
+"""
+    got = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=False
+    )
+    assert got.stdout.strip() == "held", got.stderr[-2000:]
 
 
 def test_every_lodestar_web_module_is_layered_below_the_session() -> None:

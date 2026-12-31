@@ -435,6 +435,11 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-31 (Job 2, pull request 1) — A guard that says no may be asking for the better spelling
+
+* The package was made to load lazily with `import_module(name)`, and LAW 1's census of transport primitives refused it: a module named by a variable can be any module. Spelled out with three plain imports it says the same and the census can read it. **Lesson:** when a guard goes red on something harmless, look for the way to write it that the guard can see through, before asking for an exception.
+* The proof's first closer look at compiled code raised eight false alarms: Python calls a method of an imported name by other instructions than one of a name defined in the file. **Lesson:** try a stricter check on a move known to be right before trusting its "no".
+
 ### 2026-12-31 (Job 2, pull request 0) — Before you move a thing, list who is watching the place it stood
 
 * A test that reads one named file, a patch put on one named module, a count of what one file holds: each stays green when its subject leaves, and guards nothing. **Lesson:** before a move, search for every reader of the OLD place, and give each a floor or a control that goes red when it finds nothing.
