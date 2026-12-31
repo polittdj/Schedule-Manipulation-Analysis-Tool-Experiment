@@ -52,7 +52,8 @@ from fastapi.testclient import TestClient
 from schedule_forensics.importers import ImporterError, decode_xer_bytes, parse_xer, parse_xer_text
 from schedule_forensics.importers import xer as xer_module
 from schedule_forensics.model import Schedule
-from schedule_forensics.web.app import SessionState, _parse_upload, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routes_session import _parse_upload
 
 _FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "xer" / "commercial_construction.xer"
 

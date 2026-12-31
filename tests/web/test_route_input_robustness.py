@@ -96,7 +96,7 @@ def test_the_fix_narrowed_nothing_that_int_accepts() -> None:
     with ``int()`` on 650, so Arabic-Indic digits (which ``int()`` parses fine) would have silently
     stopped resolving. ``isdecimal()`` disagrees on zero. This pins the non-narrowing half, which
     a crash-only test cannot see."""
-    from schedule_forensics.web.app import _parse_uid
+    from schedule_forensics.web.routekit import _parse_uid
 
     assert _parse_uid("3") == 3
     assert _parse_uid("٣") == 3, "an int()-parseable digit form must still resolve"

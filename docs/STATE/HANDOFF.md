@@ -1,17 +1,18 @@
-# Handoff — 2026-12-31 (Job 2, pull request 8) (POLARIS as separate modules: the ai family's 15 routes are in `web/routes_ai.py` · ADR-0607 · v1.0.354)
+# Handoff — 2026-12-31 (Job 2, pull request 9) (POLARIS as separate modules: the session family's 16 routes are in `web/routes_session.py` · ADR-0608 · v1.0.355)
 
-> **Next-session card:** the split's pull request 9 of `docs/STATE/polaris-split/PLAN.md` (the session family) → model **Opus 5.6**, effort **extra high**. The plan is approved: build it as written, one pull request at a time.
+> **Next-session card:** the split's last pull request, the clean-up (`docs/STATE/polaris-split/PLAN.md`, the operator's call 4) → model **Opus 5.6**, effort **extra high**. The plan is approved: build it as written, one pull request at a time.
 > After its last pull request: the One-Pager swap, in **PLAN MODE** first. Moving tasks by hand stays queued, as **Marco 3.2.0** (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the swap: both change Marco.
 
 > Written on `claude/youthful-planck-jyeddw`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0607**. Version **1.0.354**. The standalone program is **Marco 3.1.1**. It stands on `main` @ `603b453e` (#795, merged 2026-12-31 16:07Z), whose own runs were in progress when this was written (installer-smoke #1072, CI #2449). QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0608**. Version **1.0.355**. The standalone program is **Marco 3.1.1**. It stands on `main` @ `a24ba666` (#796, merged 2026-12-31 17:47Z), whose own runs were in progress when this was written (CI #2451, installer-smoke #1074). QC-1 / QC-2 / QC-3 bind every session.
 
-## What this did (ADR-0607 is the record; ADR-0599 the method)
+## What this did (ADR-0608 is the record; ADR-0599 the method)
 
-- **15 routes and 15 helpers moved, word for word:** Ask, settings, briefing, narrative, translation. `app.py`: 3,318 → 2,071 lines.
-- 32 test patches are aimed at `routes_ai`, among them LAW 1's: the approved gateway's catalogue (a stand-in that fails if the real client is ever built) and the gateway of the armed settings page. The second went through a loop variable; left alone it would have stayed green and built the real client.
-- Nothing in `ai/` changed: the proof compares every other file under `src/`.
+- **16 routes and 13 helpers moved, word for word:** home, upload, example, target, role, language, wipe. `app.py`: 2,071 → 1,133 lines.
+- The last family. What is left in `app.py` is the server: six routes (closing, heartbeat, whoami, system, shutdown, healthz), the watchdog, `serve()` and `run()`, and an import list that only old tests read.
+- LAW 1's wipe test hands the wipe a cache of its own; its patch is aimed at `routes_session`, and its control proves that the wipe takes it.
+- Two rows of the rounding ledger.
 
 ## How a family is moved
 
@@ -22,7 +23,7 @@ STATUS (current) — Highest ADR on disk **ADR-0607**. Version **1.0.354**. The 
 
 ## NOT done — and where each is recorded
 
-- Still in `app.py`: session; then the clean-up (the operator's call 4).
+- The clean-up (the operator's call 4): the import list of `app.py`, comments that say where a name used to be, `engine/` importing `importers/`.
 - What the archive's section "2026-12-30 (Job 1)" lists under "NOT done" stands: ADR-0561's limits, the two questions before Marco's kit goes to others, the installers as release assets, Marco's UTF-16 files and .exe.
 
 ---

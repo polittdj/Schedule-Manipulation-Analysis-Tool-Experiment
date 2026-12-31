@@ -50,7 +50,7 @@ import pytest
 
 from schedule_forensics.importers import ImporterError, mpp_mpxj, mspdi, parse_mpp
 from schedule_forensics.importers.mspdi import parse_mspdi, parse_mspdi_text
-from schedule_forensics.web.app import _parse_upload
+from schedule_forensics.web.routes_session import _parse_upload
 
 REPO = Path(__file__).resolve().parents[2]
 HARD_FILE = REPO / "00_REFERENCE_INTAKE" / "mpp" / "Hard_File.mpp"

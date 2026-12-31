@@ -165,6 +165,6 @@ def test_a_good_setup_load_confirms_and_is_not_an_error(client: TestClient) -> N
 
 def test_the_setup_cap_is_far_below_the_schedule_file_cap(client: TestClient) -> None:
     """Reusing the 500 MB `.mpp` bound for a setup JSON would be a cap in name only."""
-    from schedule_forensics.web.app import _MAX_UPLOAD_BYTES
+    from schedule_forensics.web.routekit import _MAX_UPLOAD_BYTES
 
     assert _MAX_SETUP_BYTES < _MAX_UPLOAD_BYTES // 50

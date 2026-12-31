@@ -42,11 +42,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 import schedule_forensics.importers.loader as loader_module
-import schedule_forensics.web.app as app_module
 from schedule_forensics.importers import ImporterError, load_schedule, parse_mpp, parse_xer
 from schedule_forensics.importers.mpp_mpxj import MppCapability
 from schedule_forensics.model import Schedule
-from schedule_forensics.web.app import SessionState, _parse_upload, create_app
+from schedule_forensics.web import routes_session
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routes_session import _parse_upload
 
 _TESTS = Path(__file__).resolve().parents[1]
 _FIXTURE = _TESTS / "fixtures" / "xer" / "commercial_construction.xer"
@@ -146,13 +147,13 @@ def probes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     Reaching the probe means needing Java, so XER content must be decided before it."""
     calls: list[str] = []
-    real = app_module.mpp_capability
+    real = routes_session.mpp_capability
 
     def recording() -> MppCapability:
         calls.append("mpp_capability")
         return real()
 
-    monkeypatch.setattr(app_module, "mpp_capability", recording)
+    monkeypatch.setattr(routes_session, "mpp_capability", recording)
     return calls
 
 
@@ -288,7 +289,7 @@ def test_a_real_mpp_still_reaches_mpxj_at_both_doors(
 
     monkeypatch.setitem(loader_module._PARSERS, suffix, mpxj)
     monkeypatch.setattr(
-        app_module,
+        routes_session,
         "mpp_capability",
         lambda: MppCapability(mpxj_home=tmp_path, java="java", reason=""),
     )

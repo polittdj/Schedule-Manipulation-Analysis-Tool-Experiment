@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-import schedule_forensics.web.app as app_module
-from schedule_forensics.web.app import _parse_upload
+from schedule_forensics.web import routes_session
+from schedule_forensics.web.routes_session import _parse_upload
 
 
 def _handles_to(target: Path) -> list[Path]:
@@ -39,7 +39,7 @@ def test_mpp_upload_writes_a_closed_readable_temp_file(monkeypatch: pytest.Monke
         seen["held"] = _handles_to(p)  # no open handle still pins the file
         return sentinel
 
-    monkeypatch.setattr(app_module, "load_schedule", fake_load)
+    monkeypatch.setattr(routes_session, "load_schedule", fake_load)
     result = _parse_upload("plan.mpp", b"PK\x03\x04 fake mpp bytes")
 
     assert result is sentinel

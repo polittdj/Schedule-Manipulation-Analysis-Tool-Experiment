@@ -71,7 +71,7 @@ def test_scurve_filter_recomputes_to_the_matching_population(
     collapsed to empty instead of recomputing. The filtered population must equal the engine's own
     ``filter_schedule`` selection (and be non-empty for a genuine value)."""
     from schedule_forensics.engine.grouping import filter_schedule
-    from schedule_forensics.web.app import non_summary
+    from schedule_forensics.engine.metrics._common import non_summary
 
     # pick a real (field, value) whose matching subset actually carries finish dates to plot
     field = value = None

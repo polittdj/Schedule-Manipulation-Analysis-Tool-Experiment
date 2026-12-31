@@ -223,10 +223,10 @@ def test_summary_tier_honors_the_confirmed_margin_overlay(sc) -> None:  # type: 
 def test_wipe_mid_upload_aborts_the_remaining_files(sc, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """Files parsed after a mid-upload wipe are NOT stored (no half-resurrected session), and
     the manifest says so instead of silently dropping them."""
-    import schedule_forensics.web.app as app_module
+    from schedule_forensics.web import routes_session
 
     st, client = sc
-    real = app_module._parse_upload
+    real = routes_session._parse_upload
     calls = {"n": 0}
 
     def wiping_parse(name, data):  # type: ignore[no-untyped-def]
@@ -235,7 +235,7 @@ def test_wipe_mid_upload_aborts_the_remaining_files(sc, monkeypatch) -> None:  #
             client.post("/session/wipe")
         return real(name, data)
 
-    monkeypatch.setattr(app_module, "_parse_upload", wiping_parse)
+    monkeypatch.setattr(routes_session, "_parse_upload", wiping_parse)
 
     def xml(title: str) -> bytes:
         return (

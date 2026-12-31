@@ -2,9 +2,9 @@
 other file is refused by name — never read through replacement characters.
 
 Before ADR-0558 every route that turns MSPDI bytes into text — a file opened (``parse_mspdi``), a
-file uploaded (``web/app.py::_parse_upload``) and the converter's output (``parse_mpp``) —
-decoded them as ``utf-8-sig`` with ``errors="replace"``. Measured on ``main`` @ ``bb33bd23`` with
-a task named 'Café':
+file uploaded (``_parse_upload``, today in ``web/routes_session.py``) and the converter's output
+(``parse_mpp``) — decoded them as ``utf-8-sig`` with ``errors="replace"``. Measured on ``main``
+@ ``bb33bd23`` with a task named 'Café':
 
 - UTF-16 with no byte-order mark (declared UTF-16, declaring nothing, or with no declaration) was
   READ GARBLED: 'Caf뿯½' little-endian, 'Cafï뾽' big-endian. The decode turned é into U+FFFD and
@@ -45,7 +45,8 @@ import schedule_forensics.importers as importers
 from schedule_forensics.importers import ImporterError, mpp_mpxj, mspdi, parse_mpp
 from schedule_forensics.importers.mspdi import parse_mspdi, parse_mspdi_text
 from schedule_forensics.model.schedule import Schedule
-from schedule_forensics.web.app import SessionState, _parse_upload, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routes_session import _parse_upload
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src" / "schedule_forensics"
@@ -472,10 +473,10 @@ def test_an_upload_named_mspdi_is_decoded_alike() -> None:
 
 @pytest.mark.parametrize("case", list(REFUSE))
 def test_every_refusal_is_one_line_the_upload_notice_shows_whole(case: str) -> None:
-    """The upload's notice shows a refusal's first line, cut at 160 characters (``web/app.py``,
-    the upload loop): every encoding refusal is one line that fits — a declared name is repeated
-    to 20 characters at most — so the analyst always reads the remedy. Seen red on the unfixed
-    tree (no decoder), and on the first draft of the fix for the three long-name cases (it
+    """The upload's notice shows a refusal's first line, cut at 160 characters (the upload loop of
+    ``web/routes_session.py``): every encoding refusal is one line that fits — a declared name is
+    repeated to 20 characters at most — so the analyst always reads the remedy. Seen red on the
+    unfixed tree (no decoder), and on the first draft of the fix for the three long-name cases (it
     repeated a declared name whole: 1,100+ characters for a 1,000-character name)."""
     data, _phrase = REFUSE[case]
     with pytest.raises(ImporterError) as caught:
@@ -629,7 +630,7 @@ def test_the_decoder_is_part_of_the_importers_public_api() -> None:
 FEEDERS = {
     "importers/mspdi.py::parse_mspdi",
     "importers/mpp_mpxj.py::parse_mpp",
-    "web/app.py::_parse_upload",
+    "web/routes_session.py::_parse_upload",
 }
 
 

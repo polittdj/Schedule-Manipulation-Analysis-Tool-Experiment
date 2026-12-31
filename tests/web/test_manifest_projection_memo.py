@@ -29,7 +29,7 @@ from schedule_forensics.importers.mspdi import parse_mspdi_text
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web import app as app_mod
+from schedule_forensics.web import routes_session
 from schedule_forensics.web.app import SessionState, create_app
 
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden"
@@ -72,9 +72,11 @@ def _projection_spies(monkeypatch: pytest.MonkeyPatch) -> tuple[_Counter, _Count
     scope, makeup, ns = _Counter(), _Counter(), _Counter()
     monkeypatch.setattr(SessionState, "scope", scope.wrap(SessionState.scope))
     monkeypatch.setattr(
-        app_mod, "compute_activity_makeup", makeup.wrap(app_mod.compute_activity_makeup)
+        routes_session,
+        "compute_activity_makeup",
+        makeup.wrap(routes_session.compute_activity_makeup),
     )
-    monkeypatch.setattr(app_mod, "non_summary", ns.wrap(app_mod.non_summary))
+    monkeypatch.setattr(routes_session, "non_summary", ns.wrap(routes_session.non_summary))
     return scope, makeup, ns
 
 

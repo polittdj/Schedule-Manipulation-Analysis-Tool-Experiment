@@ -33,15 +33,7 @@ APP = "schedule_forensics.web.app"
 AT_LEAST = 54
 
 #: ``(test file, name)`` → why a patch on ``web.app`` is right although a moved route reads it too.
-READ_IN_BOTH: dict[tuple[str, str], str] = {
-    ("web/test_manifest_projection_memo.py", "compute_activity_makeup"): (
-        "as non_summary, below: /api/dashboard is still in web.app"
-    ),
-    ("web/test_manifest_projection_memo.py", "non_summary"): (
-        "/api/dashboard's projection, the one it counts, is still in web.app; the test's own "
-        "control goes red when that moves"
-    ),
-}
+READ_IN_BOTH: dict[tuple[str, str], str] = {}
 
 
 def _layer() -> dict[str, str]:
