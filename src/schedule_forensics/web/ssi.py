@@ -28,6 +28,7 @@ import contextlib
 import hashlib
 from typing import cast
 
+from schedule_forensics.engine.correlation import CorrelationSpec
 from schedule_forensics.engine.cpm import CPMResult
 from schedule_forensics.engine.metrics._common import non_summary
 from schedule_forensics.engine.sra import (
@@ -648,3 +649,44 @@ def _apply_ssi_setup(st: SessionState, data: dict[str, object]) -> None:
                 )
     st.sra_conditionals = conditionals
     st.sra_conditional_seq = cseq
+
+
+def _ssi_three_point(st: SessionState, sch: Schedule) -> dict[int, tuple[int, int, int]]:
+    """Per-task ``(BestCase, MostLikely=remaining, WorstCase)`` minutes for the SSI run — a manual /
+    auto Best-Worst override when present, else derived from the task's Risk Ranking Factor. Tasks
+    with neither are absent (the engine treats them as a point mass = no duration uncertainty)."""
+    tbl = RiskFactorTable(rows=st.sra_factor_rows)
+    out: dict[int, tuple[int, int, int]] = {}
+    for t in non_summary(sch):
+        u = t.unique_id
+        if _is_completed(t):
+            continue  # completed work is a recorded fact, never a forecast (ADR-0307)
+        rem = (
+            t.remaining_duration_minutes
+            if t.remaining_duration_minutes is not None
+            else t.duration_minutes
+        )
+        if u in st.sra_bcwc:
+            bc, wc = st.sra_bcwc[u]
+            out[u] = (bc, rem, wc)
+        elif u in st.sra_factors:
+            out[u] = factor_to_bc_wc(rem, st.sra_factors[u], tbl)
+    return out
+
+
+def _schedule_branches(st: SessionState) -> tuple[ProbabilisticBranch, ...]:
+    """The probabilistic branches for the SSI run (ADR-0273), stored ready-to-use on the session."""
+    return tuple(st.sra_branches)
+
+
+def _schedule_conditionals(st: SessionState) -> tuple[ConditionalBranch, ...]:
+    """The conditional branches for the SSI run (ADR-0274), stored ready-to-use on the session."""
+    return tuple(st.sra_conditionals)
+
+
+def _correlation_spec(st: SessionState) -> CorrelationSpec | None:
+    """The session's correlation-matrix inputs as the engine's frozen :class:`CorrelationSpec`,
+    or ``None`` when both are empty (the scalar blanket-correlation path then runs). ADR-0270."""
+    if not st.sra_corr_pairs and not st.sra_corr_groups:
+        return None
+    return CorrelationSpec(pairs=st.sra_corr_pairs, groups=st.sra_corr_groups)
