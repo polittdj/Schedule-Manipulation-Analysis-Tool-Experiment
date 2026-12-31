@@ -246,11 +246,8 @@ python -m pytest -q                                    # coverage gates (CI-enfo
 
 `src/schedule_forensics/web/app.py` is **exempt from E501** (line-length) in `pyproject.toml` — don't
 fight long HTML f-strings there; everywhere else the limit is 100. **Every page module extracted
-out of it inherits that exemption** (the over-long HTML string literals travel with the code), so
-`pyproject.toml`'s `per-file-ignores` list grows by one entry per extracted module — currently
-`chrome`, `components`, and the phase-3/4 page modules through `curves.py` / `ribbon.py` /
-`workbench.py` / `volatility.py` / `settings.py` (ADR-0390). Check that list, not this sentence, for
-the authoritative set.
+out of it inherits that exemption** (the over-long HTML string literals travel with the code), and so
+does a routes file that takes over-long lines with it: `pyproject.toml`'s `per-file-ignores` is the list.
 
 ## Architecture (the big picture)
 
@@ -302,36 +299,28 @@ HTML + vendored JS charts**, with the AI layer polishing narrative on top of alr
   (ADR-0145) adds the first semantic check: an explicit-unit contradiction (a "5%"-only figure
   re-used as "5 days") is discarded/flagged; bare usages and multi-unit tokens never are.
   Interpretive stays ungated by design. A fuller semantic role model remains future work.
-- **`web/app.py`** — the UI's routes + server-rendered HTML + a Jinja layout in one (large) file;
-  since ADR-0297 (monolith split, phase 1) the session-state machinery lives in **`web/state.py`**
-  (`SessionState`, `_LRUCache` + cache caps, `_Analysis`/`_compute_analysis`, `_activity_rows`),
-  and since ADR-0349 (phase 2) the **page chrome** lives in **`web/chrome.py`** (`_LAYOUT`, the
-  always-on banners, the story spine + nav, the explainers, `_e`, and **`_page`** — the shell every
-  route returns through). Both are re-exported by `web.app` so old import paths keep working; the
-  dependency runs one way, `chrome` → `state` → engine/ai/model, pinned by
-  `tests/web/test_monolith_split_contract.py`. **Two traps, one per phase.** Phase 1's: tests that
-  monkeypatch engine callables patch the module whose code CALLS them (state vs app — see the ADR).
-  Phase 2's: tests that read a module's **source text** by path (the `_LAYOUT` script-order guards in
-  `test_axis_titles` / `test_dd_line_ledger` / `test_bar_drill`, the `&mdash;` sentinel guard in
-  `test_presentation_fixes`) do NOT fail when their subject moves — they quietly search a file that
-  no longer contains it. Repoint them in the same commit: an order-within-the-layout guard follows
-  `_LAYOUT`; a "nowhere in the view layer" guard must read **both** modules — and since phase 3
-  there are far more than two, so those guards enumerate the whole view layer and
-  `tests/web/test_monolith_split_contract.py` pins the list. Phases 3–4 are **in progress**: the
-  `_*_body`/`_*_panel`/`_*_data` presentation helpers are moving out into per-page modules
-  (`driving`, `evolution`, …, `wbs`, `brief`, `card`, `scorecards`, `briefing`, `cei`, `curves`,
-  `ribbon`, `workbench`, `volatility`, `settings` — ADR-0390), each extracted VERBATIM and
-  re-exported from `app.py` with the `X as X` idiom so old import paths keep working. `app.py` is
-  down from 17,197 lines to **8,037**. **The page-family queue is EMPTY**: ADR-0390 took the last
-  one (`settings`), and `groups` stays fenced (ADR-0343). A family is priced by referrer walk — and
-  that walk's "descents" column counts **candidates, not verdicts**: a shared name is only *forced*
-  down into `components.py` by a referrer in ANOTHER EXTRACTED module, because `app.py` is the top
-  layer and reaches a moved name through the re-export (ADR-0351's rule, re-read in ADR-0389).
-  Two further rules ADR-0390 paid for: price the closure to a fixed point of the **blockers**, not
-  the movers (`settings` was recorded at 3 candidates and was really 5, the second pair one hop out);
-  and when a definition moves, every `setattr(app_mod, "X", …)` in the tests must be re-aimed **per
-  CALL SITE, not per name** — the same name can be consumed by a caller that moved AND by one that
-  stayed, and three such tests pass silently when the patch goes inert.
+- **`web/app.py`** — builds the FastAPI app (`create_app`) and serves it; the UI around it is split into
+  modules, bottom to top: **`web/state.py`** (ADR-0297: `SessionState`, `_LRUCache` + cache caps,
+  `_Analysis`/`_compute_analysis`), **`web/chrome.py`** (ADR-0349: `_LAYOUT`, the always-on banners, the
+  story spine + nav, `_e`, and **`_page`**, the shell every route returns through),
+  **`web/components.py`** (what several pages share), one module per page (`driving`, `evolution`, …,
+  `settings`; ADR-0350 to ADR-0390), and since ADR-0599 the **routes, by family**: the table
+  `tests/web/route_families.tsv` names each of the 160 routes and its family, and a family that has
+  moved lives in `web/routes_<family>.py` as one `register_<family>(app, kit)`; what several families
+  share is in `web/routekit.py`. The dependency runs one way, `app` → routes → pages → `chrome` →
+  `state` → engine/ai/model, pinned by `tests/web/test_monolith_split_contract.py` (every web module has
+  its place there). **To move a family** (the plan: `docs/STATE/polaris-split/PLAN.md`): word for word,
+  never an `APIRouter` (from FastAPI 0.137 it hides the routes in one object, and the tests that walk
+  `app.routes` would go blind), never a sub-folder (guards read `web/*.py`), and **prove it**:
+  `python tools/route_move_proof.py --base origin/main --python <each FastAPI end>`.
+  **Three traps, each paid for.** (1) A test's `setattr(app_mod, "X", …)` works only where `app.py`'s OWN
+  code reads `X`; when the reader moves, the patch is re-aimed **per CALL SITE, not per name** (ADR-0390) —
+  `tests/guards/test_app_patches_reach_their_reader.py` finds the ones that hit nothing. (2) A test that
+  reads a module's **source text** by path does NOT fail when its subject moves, it searches a file that
+  no longer contains it (ADR-0349): ask `tests/route_layer.py` for the files instead of naming one.
+  (3) A helper goes down only as far as its readers need: used by one family it moves with it, by two or
+  more to the kit (ADR-0351's rule). The page modules' names are still re-exported from `app.py` with the
+  `X as X` idiom so old import paths keep working; what a routes file owns is not.
   `SessionState` is the in-memory, per-process session (loaded `schedules`, `ai_config`,
   `active_filter`, `language`, caches). The per-schedule analysis chokepoint is `_Analysis`, built once
   by `_compute_analysis(sch)` (a single CPM pass reused by every view) and cached via

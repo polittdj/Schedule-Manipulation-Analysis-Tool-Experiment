@@ -240,6 +240,10 @@ def test_the_models_probe_refuses_before_constructing_the_backend(
     for endpoint in ("https://evil.com", "http://127.0.0.1:11434"):
         body = client.get("/api/ai/models", params={"kind": "gateway", "endpoint": endpoint}).json()
         assert body["reachable"] is False and "approved" in body["reason"].lower()
+    # the control (ADR-0599): the bomb is where the route would build its backend, so an APPROVED
+    # endpoint does set it off — else the two refusals above would prove nothing
+    body = client.get("/api/ai/models", params={"kind": "gateway", "endpoint": ENDPOINT}).json()
+    assert "reached the backend constructor" in body["reason"]
 
 
 def test_ai_models_gateway_kind_lists_the_approved_catalog(

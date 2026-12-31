@@ -66,7 +66,7 @@ def _field_slots() -> list[tuple[str, str, str]]:
 
 def test_the_sweep_has_a_population() -> None:
     slots = _field_slots()
-    assert len(slots) > 200, f"only {len(slots)} field slots — the sweep lost its population"
+    assert len(slots) >= 332, f"only {len(slots)} field slots — the sweep lost its population"
 
 
 def test_no_route_raises_on_unicode_digit_input() -> None:

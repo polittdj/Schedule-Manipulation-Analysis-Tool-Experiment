@@ -21968,3 +21968,14 @@ commit, not a rebase. The resolution:
 - **The independent review broke the tests, not the fix:** 12 of its 17 faults passed them. Two tests could not fail at all: the Windows one found the address in its own driver's output, and the macOS stand-in called a `cat` that the clean PATH does not hold, so it failed at random. All repaired; ten faults planted again, ten red by name.
 - **mypy caught what no test had yet run:** the bridge already had a function called `_written`; a variable of that name would have broken Marco's conversion.
 - **The plan for the module split is approved** and stands in `docs/STATE/polaris-split/PLAN.md`; its three premises were executed before any edit and held.
+
+## 2026-12-31 (Job 2, pull request 0) — the instruments of the module split; no route moved (ADR-0599) · v1.0.346
+
+- **#787 (the tool's own PATH, ADR-0561)** was merged on 2026-12-31 02:47Z as `cd2f648c`; `main`'s own runs: in progress when this was written (CI #2432, installer-smoke #1058, java-lookup-windows #13).
+- **The proof was built before the first move,** and tried on `main` against itself (0 differences, about 100 seconds), on 29 broken moves (each named), and on all nine families moved in a scratch copy: HELD at both ends of the FastAPI range.
+- **The old page comparison was half blind:** it never sent 47 of the 50 POST routes, and 17 GET routes had only ever refused. Twelve sequences of clicks (471 steps) reach every one of the 160 routes.
+- **Two tests of Law 1 would have gone quiet** when their routes leave `app.py`: the wipe's, and the gateway catalogue's, which would have built the real client. Each has a control now.
+- **An independent reviewer refuted the first draft of the proof:** it said HELD of three trees whose behaviour they had changed. The tool was hardened, the reviewer tried again (one more hole, closed), and all nine moves were proved again with it.
+- **All nine moves are written and reviewed ahead of their pull requests** (seven reviewers, two each for margin, SRA, AI and session: GO on every one); they land one at a time. The operator approved a backup branch for them, `claude/polaris-split-backup`; it goes when the split is done.
+- **CI gave no machine from 20:03Z to 23:44Z on 2026-12-30.** With the operator's yes the lead cancelled the queued run to start it again, a few minutes after it had started by itself.
+- **The mover had a fault that only the proof saw:** a route left behind in `app.py` still needed a helper that had moved to the kit.

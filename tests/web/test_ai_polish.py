@@ -68,6 +68,8 @@ def test_risks_and_briefing_never_call_the_model_on_page_load(
         assert "data-ai-endpoint" in page  # the async polish hook is present
         assert "/static/ai_polish.js" in page
     assert backend.calls == 0  # the (slow) model is NEVER invoked during the page render
+    c.get("/api/ai/briefing")  # the control (ADR-0599): this backend IS the one that would be asked
+    assert backend.calls > 0
 
 
 def test_analysis_report_never_calls_the_model_on_page_load(
@@ -85,6 +87,8 @@ def test_analysis_report_never_calls_the_model_on_page_load(
     assert 'data-ai-endpoint="/api/ai/narrative' in page  # the async polish hook is present
     assert "/static/ai_polish.js" in page
     assert backend.calls == 0  # the (slow) model is NEVER invoked during the report render
+    c.get(f"/api/ai/narrative?key={key}")  # the control (ADR-0599): it IS the one that is asked
+    assert backend.calls > 0
 
 
 def test_ai_endpoints_degrade_without_a_model(loaded: tuple[TestClient, SessionState]) -> None:

@@ -97,6 +97,7 @@ def _pages(client: TestClient) -> list[str]:
             and not path.startswith(("/api", "/export", "/download", "/static"))
         ):
             out.add(path)
+    assert len(out) >= 35, f"only {len(out)} pages: the walk lost its population"
     return sorted(out)
 
 

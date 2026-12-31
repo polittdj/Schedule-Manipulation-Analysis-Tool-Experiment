@@ -27,9 +27,9 @@ the report at session end (``SF_ROUTE_COVERAGE=1`` → ``route_coverage.json`` i
 value itself when it names a ``.json`` path). Then::
 
     SF_ROUTE_COVERAGE=1 python -m pytest -q -p no:cacheprovider
-    python tools/route_coverage.py route_coverage.json --floor 139
+    python tools/route_coverage.py route_coverage.json --floor 162
 
-The floor is the population size the campaign recorded on 2026-08-27 (139); an inventory below
+The floor is the population size counted on 2026-12-30 (162); an inventory below
 it means the instrument stopped seeing the app, and the CLI exits non-zero. The guard tests in
 ``tests/guards/test_route_coverage_instrument.py`` pin the floor, the matcher and the passivity.
 Stdlib-only, dev-side; nothing here is imported by the shipped package.
@@ -47,9 +47,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-#: The population size on 2026-08-27 (139: 138 declared (method, path) pairs + the /static mount).
+#: The population size on 2026-12-30 (162: 161 declared (method, path) pairs + the /static mount);
+#: 139 on 2026-08-27. Raised for the route split (ADR-0599), where a family could have left the walk
+#: with 23 routes to spare.
 #: An inventory below this means the instrument is no longer looking at the whole app.
-FLOOR = 139
+FLOOR = 162
 
 UNMATCHED = "<unmatched>"
 

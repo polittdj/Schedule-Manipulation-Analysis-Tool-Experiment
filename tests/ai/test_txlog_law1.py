@@ -817,8 +817,10 @@ def test_the_record_survives_the_cache_clear_and_the_session_wipe(
     assert log.exists() and len(_records(log)) == 2
     state = SessionState()
     client = TestClient(create_app(state))
-    monkeypatch.setattr(app_module, "get_default_cache", lambda: cache)
+    asked: list[ScheduleCache] = []
+    monkeypatch.setattr(app_module, "get_default_cache", lambda: asked.append(cache) or cache)
     assert client.post("/session/wipe", follow_redirects=False).status_code == 303
+    assert asked, "the wipe never took the cache this test hands it (ADR-0599)"
     assert log.exists() and len(_records(log)) == 2
 
 
@@ -854,8 +856,8 @@ def test_the_armed_settings_page_states_the_retention_rule(
         opener=_canned,
         log_path=tmp_path / "tx.jsonl",
     )
-    for module in (settings_module, app_module):
-        monkeypatch.setattr(module, "_gateway_or_none", lambda cfg: fake)
+    monkeypatch.setattr(settings_module, "_gateway_or_none", lambda cfg: fake)
+    monkeypatch.setattr(app_module, "_gateway_or_none", lambda cfg: fake)
     monkeypatch.setattr(factory, "gateway_or_none", lambda cfg: fake)
     state = SessionState()
     client = TestClient(create_app(state))

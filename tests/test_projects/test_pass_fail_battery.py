@@ -440,7 +440,7 @@ def _mount(schedules: dict[str, Schedule]) -> TestClient:
 
 
 def _get_pages(client: TestClient) -> list[str]:
-    return sorted(
+    pages = sorted(
         {
             getattr(r, "path", "")
             for r in client.app.routes  # type: ignore[attr-defined]
@@ -449,6 +449,8 @@ def _get_pages(client: TestClient) -> list[str]:
             and not getattr(r, "path", "").startswith(("/api", "/export", "/download", "/static"))
         }
     )
+    assert len(pages) >= 35, f"only {len(pages)} pages: the walk lost its population"
+    return pages
 
 
 # ==================================================================================

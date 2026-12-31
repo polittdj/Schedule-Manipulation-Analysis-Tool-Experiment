@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+import route_layer
 from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
@@ -26,7 +27,6 @@ from schedule_forensics.web.app import (
 
 REPO = Path(__file__).resolve().parents[1]
 GOLD = REPO / "fixtures" / "golden" / "fuse_hardfile"
-APP_SRC = REPO.parent / "src" / "schedule_forensics" / "web" / "app.py"
 DAY = 480
 
 
@@ -56,56 +56,9 @@ def test_no_mdash_entity_sentinel_values_remain_in_app_source() -> None:
     # ADR-0350: `_stat_cards` — the function the test ABOVE exercises for this exact
     # double-escape — moved to `web/components.py`. This claim is "nowhere in the view layer",
     # so it reads EVERY view module; each split narrows it silently until the new one is added.
-    # ADR-0351 adds `driving.py`. ADR-0426 adds `launch.py` (the boot screen). The contract test
-    # names the module list, so this widening is forced rather than remembered — that is the point
-    # of pinning `VIEW_MODULES`.
-    src = "".join(
-        p.read_text(encoding="utf-8")
-        for p in (
-            APP_SRC,
-            APP_SRC.with_name("analysis.py"),
-            APP_SRC.with_name("chrome.py"),
-            APP_SRC.with_name("compare.py"),
-            APP_SRC.with_name("components.py"),
-            APP_SRC.with_name("driving.py"),
-            APP_SRC.with_name("evm.py"),
-            APP_SRC.with_name("evolution.py"),
-            APP_SRC.with_name("forecast.py"),
-            APP_SRC.with_name("htmlkit.py"),
-            APP_SRC.with_name("integrity.py"),
-            APP_SRC.with_name("launch.py"),
-            APP_SRC.with_name("lodestar_icons.py"),
-            APP_SRC.with_name("lodestar_launch.py"),
-            APP_SRC.with_name("lodestar_marco.py"),
-            APP_SRC.with_name("lodestar_shell.py"),
-            APP_SRC.with_name("lodestar_studio.py"),
-            APP_SRC.with_name("margin.py"),
-            APP_SRC.with_name("mission.py"),
-            APP_SRC.with_name("onepager.py"),
-            APP_SRC.with_name("onepager_compare.py"),
-            APP_SRC.with_name("path.py"),
-            APP_SRC.with_name("performance.py"),
-            APP_SRC.with_name("portfolio.py"),
-            APP_SRC.with_name("resources.py"),
-            APP_SRC.with_name("risks.py"),
-            APP_SRC.with_name("scorecards.py"),
-            APP_SRC.with_name("scurve.py"),
-            APP_SRC.with_name("sra.py"),
-            APP_SRC.with_name("ssi.py"),
-            APP_SRC.with_name("standards.py"),
-            APP_SRC.with_name("trend.py"),
-            APP_SRC.with_name("wbs.py"),
-            APP_SRC.with_name("brief.py"),
-            APP_SRC.with_name("briefing.py"),
-            APP_SRC.with_name("card.py"),
-            APP_SRC.with_name("cei.py"),
-            APP_SRC.with_name("curves.py"),
-            APP_SRC.with_name("ribbon.py"),
-            APP_SRC.with_name("volatility.py"),
-            APP_SRC.with_name("workbench.py"),
-            APP_SRC.with_name("settings.py"),
-        )
-    )
+    # ADR-0599: the list was typed by hand and every split had to remember it; it is every module
+    # of the web layer now, found by `tests/route_layer.py`.
+    src = route_layer.view_layer_text()
     assert '"&mdash;"' not in src
     assert "'&mdash;'" not in src
 

@@ -1,32 +1,33 @@
-# Handoff — 2026-12-30 (Job 1) (POLARIS and Marco clean their own PATH once at startup, so no planted program runs when the browser opens · ADR-0561 · v1.0.346 · Marco 3.1.1)
+# Handoff — 2026-12-31 (Job 2, pull request 0) (POLARIS as separate modules: the instruments that prove a moved route changed nothing; no route has moved yet · ADR-0599 · v1.0.346)
 
-> **Next-session card:** POLARIS as separate modules, pull request 0 of `docs/STATE/polaris-split/PLAN.md` (the operator approved that plan, with all four of its calls, on 2026-12-30) → model **Opus 5.6**, effort **extra high**. The plan mode is behind us: build it as written, one pull request at a time.
-> After its eleven pull requests: the One-Pager swap, in **PLAN MODE** first. Moving tasks by hand stays queued, as **Marco 3.2.0** (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the swap: both change Marco.
+> **Next-session card:** the split's pull request 1 of `docs/STATE/polaris-split/PLAN.md` (`web/routekit.py` and the trends family) → model **Opus 5.6**, effort **extra high**. The plan is approved: build it as written, one pull request at a time.
+> After its last pull request: the One-Pager swap, in **PLAN MODE** first. Moving tasks by hand stays queued, as **Marco 3.2.0** (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the swap: both change Marco.
 
 > Written on `claude/youthful-planck-jyeddw`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0598**. Version **1.0.346**. The standalone program is **Marco 3.1.1**. It stands on `main` @ `d20db743` (#786, Marco 3.1.0), whose own runs were green (CI #2429, installer-smoke #1055). QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0599**. Version **1.0.346** (this pull request ships nothing: tests, tools and documents). The standalone program is **Marco 3.1.1**. It stands on `main` @ `cd2f648c` (#787, the tool's own PATH, merged 2026-12-31 02:47Z), whose own runs were in progress when this was written (CI #2432, installer-smoke #1058, java-lookup-windows #13). QC-1 / QC-2 / QC-3 bind every session.
 
-## What this did (ADR-0561, "The operator's decision of 2026-12-30", is the record)
+## What this did (ADR-0599 is the record)
 
-- **The operator chose option (a)** and approved two additions: on Windows, where a clean PATH closes nothing, POLARIS opens the page with Windows' own opener alone; and the start lines run Python with `-P`.
-- **`clean_own_path()`** runs at the top of both programs' `main()`. The notice of the folders passed over still names them (`path_as_written()`).
-- **Marco 3.1.1** closes the corner ADR-0561 had left open (`shortcut.py`'s PATH). No picture was taken again (they show 3.1.0 in the footer) and no kit zip was made: the operator asks for one if they want it.
-- ADR-0598's Status is **Accepted** now.
+- **`tools/route_move_proof.py`** compares two trees: every definition by its syntax tree, every name back to the same definition, every helper handed over, the route table, and 1,670 answers byte for byte. CI cannot run it (it needs the base tree and two FastAPI versions): its last line and both commit ids go into each pull request.
+- **`tests/web/oracle_sequences.py`** clicks through each family in a fresh session. All 160 routes give a real answer to it; the old page comparison never sent 47 of the 50 POST routes.
+- **`tests/web/route_families.tsv`** says which family each route belongs to, and a test holds it to the app.
+- **Guards that would have gone blind** when the routes leave `app.py`: test patches that reach nobody, tests that read the source of one named file, walks over the routes with no floor.
+- `CLAUDE.md` no longer says how many lines `app.py` has (A0923-DOC-001 is repaired).
 
-## How it was checked
+## How a family is moved
 
-- `tests/test_browser_door.py` STARTS both programs in a folder of planted ones, on three systems: 38 failed, 4 passed on `main`; 23 deliberate breaks of the fix, each red by name.
-- An independent review could not get a planted program to run, but slipped eight faults past the tests; they are caught now.
-- The premises of the split were run too, before any edit: 1,199 pages of `main` equal to themselves at FastAPI 0.110.2 and 0.141.1 (about 40 seconds a run), and one family moved in a scratch copy with the same routes and pages.
+1. `docs/STATE/polaris-split/move_family.py` cuts it out (its docstring says how); then `ruff check --fix` and `ruff format`.
+2. By hand: `LAYER_ORDER` in `tests/web/test_monolith_split_contract.py`, the E501 list in `pyproject.toml`, the rows of `tests/guards/round_site_ledger.tsv`, and the patches that `tests/guards/test_app_patches_reach_their_reader.py` names.
+3. `python tools/route_move_proof.py --base origin/main --python <pinned> --python <floor>`: about 100 seconds. It must end in HELD.
+4. A reviewer who did not write it (two for margin, SRA and AI), the version, the wheel, the nine installers, one short ADR.
+
+**Already written:** all nine moves and the clean-up, stacked on `claude/polaris-split-backup` with a map (`docs/STATE/polaris-split/backup/README.md` there). The proof HELD for each move at FastAPI 0.110.2 and 0.141.1 (257 definitions, 1,670 answers, none different) and independent reviewers said GO on each. They still land one pull request at a time.
 
 ## NOT done — and where each is recorded
 
-- ADR-0561's limits: a relative `BROWSER` on Linux and macOS; a `PYTHONPATH` with an empty entry (`-E` would close it: the operator's call); Python found by its bare name in `Marco.bat`, `marco.sh` and `packaging/`; the installers' own `-m` steps.
-- **For the operator, before the kit goes to others:** may the picture ship in a NASA tool, and is the name free to use (ADR-0597 §4).
-- **Overdue:** ADR-0564 decision 10, the installers as release assets (about 8 MB stay in git with every `src/` change). The operator knows; after the split.
-- **Of Marco's:** which UTF-16 MSPDI files it takes (ADR-0558). **The .exe** (Part F, `docs/STATE/lodestar-2.4-build/wip/notes/session22/NEXT-LEAD-PROMPT.md`).
-- Everything in the archive's top sections still stands, except what this did.
+- No route has moved. Order: trends, onepager, quality, changes, schedule, margin, sra, ai, session; then the clean-up (the operator's call 4).
+- What the archive's top section lists under "NOT done" stands: ADR-0561's limits, the two questions before Marco's kit goes to others, the installers as release assets, Marco's UTF-16 files and .exe.
 
 ---
 

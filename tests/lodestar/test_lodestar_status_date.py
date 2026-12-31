@@ -34,6 +34,7 @@ import pytest
 from lodestar_probe import form, multipart, request
 from schedule_page import LIST_XLSX, without_record
 
+import route_layer
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports import session_payload as sp
@@ -774,10 +775,11 @@ def test_a_status_date_is_set_only_by_the_schedule_door_and_the_record_reader() 
 def test_polaris_reaches_none_of_the_data_date_seam() -> None:
     import ast
 
-    tree = ast.parse((SRC / "web" / "app.py").read_text(encoding="utf-8"))
+    # app.py and every file its routes moved to (ADR-0599)
+    trees = [ast.parse(path.read_text(encoding="utf-8")) for path in route_layer.files()]
     imported: set[str] = set()
     modules: set[str] = set()
-    for node in ast.walk(tree):
+    for node in (n for tree in trees for n in ast.walk(tree)):
         if isinstance(node, ast.ImportFrom) and node.module:
             modules.add(node.module)
             imported |= {a.name for a in node.names}

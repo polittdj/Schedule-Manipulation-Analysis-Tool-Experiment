@@ -11,7 +11,6 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Iterator
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -20,6 +19,7 @@ from schedule_page import Server, map_slot
 from test_lodestar_progress_browser import _INK, _PAINT, _served
 from test_lodestar_stopped_tasks import plan_xml
 
+import route_layer
 from reports import split_paint as sp
 from reports import test_onepager_split_exports as exports
 from reports import test_onepager_splits as layout
@@ -365,6 +365,7 @@ def test_polaris2_never_draws_a_split_bar_and_is_never_handed_one() -> None:
     client.post("/onepager/upload", files={"file": ("list.xlsx", listed)})  # it does read a list
     assert st.onepager is not None and not any(i.pieces for i in st.onepager.items)
     # ...and the names that hold a piece are named nowhere in the program that serves its pages
-    source = Path(app_mod.__file__).read_text(encoding="utf-8")
+    source = route_layer.text()  # app.py and every file its routes moved to (ADR-0599)
+    assert "/onepager/upload" in source  # the One-Pager's own routes are in what is read
     for word in ("restore_export", "lodestar_schedule", "lodestar_slide", "session_payload"):
         assert word not in source, word

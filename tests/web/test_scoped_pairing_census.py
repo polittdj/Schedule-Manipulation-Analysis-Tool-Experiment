@@ -197,6 +197,7 @@ def test_no_route_pairs_a_schedule_with_a_foreign_cpm(
             if "GET" in (getattr(r, "methods", None) or set()) and "{" not in r.path
         }
     )
+    assert len(paths) >= 65, f"only {len(paths)} routes: the walk lost its population"
     census.armed = True
     try:
         for path in [*paths, "/analysis/v0", "/download/v0"]:

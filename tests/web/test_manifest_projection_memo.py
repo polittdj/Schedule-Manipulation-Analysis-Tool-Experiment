@@ -80,8 +80,11 @@ def _projection_spies(monkeypatch: pytest.MonkeyPatch) -> tuple[_Counter, _Count
 
 def test_warm_dashboard_reprojects_nothing(big: Schedule, monkeypatch: pytest.MonkeyPatch) -> None:
     c, _st = _loaded(big, 6)
-    c.get("/api/dashboard")  # cold — fills the memo
     scope, makeup, ns = _projection_spies(monkeypatch)
+    c.get("/api/dashboard")  # cold — fills the memo
+    # the control (ADR-0599): a spy that sees nothing here would "prove" the zeros below
+    assert min(scope.n, makeup.n, ns.n) > 0, "the spies are not on the code that projects"
+    scope.n = makeup.n = ns.n = 0
     c.get("/api/dashboard")  # warm — must be served entirely from the memo
     assert (scope.n, makeup.n, ns.n) == (0, 0, 0)
 
