@@ -22014,3 +22014,10 @@ commit, not a rebase. The resolution:
 - **18 routes and 12 helpers,** word for word; `app.py` 7,163 → 5,937 lines. The proof HELD at both ends of the FastAPI range.
 - `/groups` had been kept back while work on it was queued (ADR-0383, ADR-0390, "stays fenced"); its routes and its page body move together here.
 - One row of the rounding ledger, and two tests that imported a moved helper by name.
+
+## 2026-12-31 (Job 2, pull request 6) — the margin family's routes leave `app.py` (ADR-0605) · v1.0.352
+
+- **#793** was merged on 2026-12-31 12:55Z as `76959060`; `main`'s own runs: in progress when this was written (CI #2445, installer-smoke #1068).
+- **12 routes and 2 helpers,** word for word; `app.py` 5,937 → 5,208 lines. The proof HELD at both ends of the FastAPI range.
+- Four helpers that turn the session into SRA inputs (`_ssi_three_point`, `_schedule_branches`, `_schedule_conditionals`, `_correlation_spec`) are used by this family and by SRA. They need the engine's SRA types and no route, so they went down to `web/ssi.py`, beside the run they feed, and not into the kit.
+- Six rows of the rounding ledger.

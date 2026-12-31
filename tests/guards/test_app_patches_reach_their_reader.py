@@ -45,6 +45,10 @@ READ_IN_BOTH: dict[tuple[str, str], str] = {
         "the two SRA template uploads it sends are still in web.app; the test expects the refusal, "
         "so it goes red when they move"
     ),
+    ("web/test_offload.py", "run_maybe_offloaded"): (
+        "/api/sra, whose offload decisions it records, is still in web.app; it demands at least "
+        "one, so it goes red when that moves"
+    ),
     ("perf/test_perf_regression.py", "compute_sra"): (
         "/api/sra, whose runs it counts, is still in web.app; the first count it expects is 1, so "
         "it goes red when that moves"
