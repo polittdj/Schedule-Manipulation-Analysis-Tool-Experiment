@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 
 import schedule_forensics.web as web_pkg
-from schedule_forensics.web.app import _FLOAT_HIST_BANDS
+from schedule_forensics.web.routes_schedule import _FLOAT_HIST_BANDS
 
 # resolved through the package (not the CWD) so a shadowed tree under PYTHONPATH is what is read
 JS = (Path(web_pkg.__file__).parent / "static" / "histogram.js").read_text(encoding="utf-8")

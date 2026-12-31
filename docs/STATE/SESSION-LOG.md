@@ -22007,3 +22007,10 @@ commit, not a rebase. The resolution:
 - **#791** was merged on 2026-12-31 09:50Z as `0d569e91`; `main`'s own runs: in progress when this was written (CI #2441, installer-smoke #1064); #790's CI #2439 lost its macOS job to GitHub's capacity before a step ran, and the same tree was green on the pull request.
 - **14 routes and 2 helpers,** word for word; `app.py` 8,022 → 7,163 lines. The proof HELD at both ends of the FastAPI range.
 - Two rows of the rounding ledger follow their `round()` calls, each with its classification.
+
+## 2026-12-31 (Job 2, pull request 5) — the schedule family's routes leave `app.py` (ADR-0604) · v1.0.351
+
+- **#792** was merged on 2026-12-31 11:17Z as `3e1828c2`; `main`'s own runs: in progress when this was written (CI #2443, installer-smoke #1066).
+- **18 routes and 12 helpers,** word for word; `app.py` 7,163 → 5,937 lines. The proof HELD at both ends of the FastAPI range.
+- `/groups` had been kept back while work on it was queued (ADR-0383, ADR-0390, "stays fenced"); its routes and its page body move together here.
+- One row of the rounding ledger, and two tests that imported a moved helper by name.
