@@ -43,7 +43,8 @@ from schedule_forensics.reports.onepager import CONTINUED, deck_json, layout_jso
 from schedule_forensics.reports.onepager_compare import compare_deck_json, compare_layout_json
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_compare as page_compare
-from schedule_forensics.web.app import SessionState, _onepager_dates, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routes_onepager import _onepager_dates
 from web.onepager_twin import twin_xlsx
 
 #: The cases this module reads, by the population's own names (the K each needs, measured at H).

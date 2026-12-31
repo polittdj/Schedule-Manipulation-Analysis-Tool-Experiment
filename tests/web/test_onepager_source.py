@@ -95,11 +95,11 @@ from lodestar.lodestar_probe import request
 from reports.test_onepager_schedule_tables import _chain, _doc, _pair
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.reports.onepager import OnePagerDoc
-from schedule_forensics.web import app as app_mod
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_common as common
 from schedule_forensics.web import onepager_compare as page_compare
+from schedule_forensics.web import routes_onepager
 from schedule_forensics.web.app import SessionState, create_app
 from web.onepager_twin import twin_xlsx
 
@@ -334,9 +334,9 @@ def _polaris(
 ) -> tuple[str, TestClient]:
     """The page Polaris² serves for ``st`` with the computer's date frozen, and its client."""
     client = TestClient(create_app(st))
-    monkeypatch.setattr(app_mod, "dt", _FrozenClock())
+    monkeypatch.setattr(routes_onepager, "dt", _FrozenClock())
     # the freeze took, and the data date is another day: (data date, the computer's date)
-    assert app_mod._onepager_dates(st) == (DATA, CLOCK)
+    assert routes_onepager._onepager_dates(st) == (DATA, CLOCK)
     got = client.get("/onepager" if kind == "timeline" else "/onepager-compare")
     assert got.status_code == 200
     return got.text, client

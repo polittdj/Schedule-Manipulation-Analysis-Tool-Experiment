@@ -645,13 +645,6 @@ from schedule_forensics.web.offload import (
     run_maybe_offloaded,
     shutdown_offload,
 )
-from schedule_forensics.web.onepager import (
-    _onepager_body,
-    onepager_template,
-)
-from schedule_forensics.web.onepager_compare import (
-    _onepager_compare_body,
-)
 from schedule_forensics.web.path import _path_body as _path_body
 from schedule_forensics.web.path import _what_drives_header as _what_drives_header
 from schedule_forensics.web.performance import _READ_DECIDE as _READ_DECIDE
@@ -722,6 +715,7 @@ from schedule_forensics.web.routekit import (
     logger,
     route_kit,
 )
+from schedule_forensics.web.routes_onepager import register_onepager
 from schedule_forensics.web.routes_trends import register_trends
 
 # ADR-0387 (phase 4, slice 22): the /scorecards page family — the status-class lookup, the
@@ -1421,14 +1415,6 @@ CLOSE_GRACE = 5.0
 #:
 #: ``int``, not ``float``: that is uvicorn 0.52.4's annotation for the field.
 SHUTDOWN_DRAIN_TIMEOUT = 5
-
-
-def _onepager_dates(st: SessionState) -> tuple[dt.date, dt.date]:
-    """``(data date, prepared)`` for the One-Pager pages (ADR-0541): the data date is the
-    operator's when the session holds one, else the computer's date; ``prepared`` is always the
-    computer's date — the day the slide, the deck or the workbook is made."""
-    clock = dt.date.today()
-    return st.onepager_today or clock, clock
 
 
 def create_app(
@@ -3788,185 +3774,9 @@ def create_app(
     # does; these routes only move bytes and state. ──
     _PPTX_MEDIA = op_actions.PPTX_MEDIA
 
-    def _download(got: op_actions.Download | str) -> Response:
-        if isinstance(got, str):
-            return JSONResponse({"error": got}, status_code=422)
-        return Response(
-            content=got.content,
-            media_type=got.media_type,
-            headers={"Content-Disposition": got.disposition},
-        )
-
-    @app.get("/onepager", response_class=HTMLResponse)
-    def onepager() -> HTMLResponse:
-        st = session()
-        return _page(st, "One-Pager Timeline", _onepager_body(st, *_onepager_dates(st)))
-
-    @app.post("/onepager/upload")
-    def onepager_upload(file: UploadFile, layout: str = Form("auto")) -> RedirectResponse:
-        """Parse the list and redirect to the page with a one-shot summary. A bad workbook, an
-        over-cap upload or a list with no usable rows is reported by name, never silently."""
-        data = file.file.read(_MAX_UPLOAD_BYTES + 1)
-        op_actions.load_list(
-            session(), file.filename, data, max_bytes=_MAX_UPLOAD_BYTES, layout=layout
-        )
-        return RedirectResponse(url="/onepager", status_code=303)
-
-    @app.post("/onepager/title")
-    def onepager_set_title(title: str = Form("")) -> RedirectResponse:
-        op_actions.set_title(session(), title)
-        return RedirectResponse(url="/onepager", status_code=303)
-
-    @app.post("/onepager/window")
-    def onepager_set_window(
-        start: str = Form(""), end: str = Form(""), action: str = Form("apply")
-    ) -> RedirectResponse:
-        """Set or clear the slide's date window (ADR-0527) — a refusal is reported, never a
-        silently half-applied window."""
-        op_actions.set_window(session(), start, end, action)
-        return RedirectResponse(url="/onepager", status_code=303)
-
-    @app.post("/onepager/today")
-    def onepager_set_today(today: str = Form(""), action: str = Form("apply")) -> RedirectResponse:
-        """Set or clear the data date both One-Pager slides draw (ADR-0541) — a refusal is
-        reported by name, never a silently kept guess."""
-        op_actions.set_today(session(), "onepager", today, action)
-        return RedirectResponse(url="/onepager", status_code=303)
-
-    @app.post("/onepager/links")
-    def onepager_links(
-        action: str = Form("add"),
-        pred: str = Form(""),
-        succ: str = Form(""),
-        kind: str = Form("FS"),
-    ) -> RedirectResponse:
-        """Add, remove or clear a logic link (ADR-0539) and return to the slide."""
-        op_actions.edit_links(session(), "onepager", action, pred, succ, kind)
-        return RedirectResponse(url="/onepager#opLinks", status_code=303)
-
-    @app.post("/onepager/clear")
-    def onepager_clear() -> RedirectResponse:
-        op_actions.clear_list(session())
-        return RedirectResponse(url="/onepager", status_code=303)
-
-    @app.get("/export/{fmt}/onepager-template")
-    def export_onepager_template(fmt: str) -> Response:
-        """A fill-in workbook in the intake's shape (swimlane · task · start · finish · complete)."""
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        return _export_response(fmt, onepager_template(), "one-pager-template")
-
-    @app.get("/export/pptx/onepager")
-    def export_onepager_pptx() -> Response:
-        """The slide the page previews, as native PowerPoint shapes — refused, not blank, with
-        nothing loaded."""
-        st = session()
-        _cls, marking = _cui_marking(st)
-        return _download(
-            op_actions.onepager_pptx(
-                st, *_onepager_dates(st)[:1], marking, "POLARIS²", _onepager_dates(st)[1]
-            )
-        )
-
-    @app.get("/export/{fmt}/onepager")
-    def export_onepager(fmt: str) -> Response:
-        """The parsed list — swimlane, item, type, dates, sheet row — plus every skipped row and
-        the operator's logic links."""
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        st = session()
-        got = op_actions.onepager_workbook(st, *_onepager_dates(st))
-        if isinstance(got, str):
-            return JSONResponse({"error": got}, status_code=422)
-        return _export_response(fmt, got, "one-pager-list")
-
     # ── /onepager-compare: two One-Pager lists — PRIOR and CURRENT — matched on the (swimlane,
     # item) pair, every move in calendar days (ADR-0465). Same intake and the same shared actions
     # as /onepager; the page module compares and lays out. ──
-
-    @app.get("/onepager-compare", response_class=HTMLResponse)
-    def onepager_compare() -> HTMLResponse:
-        st = session()
-        return _page(st, "One-Pager Compare", _onepager_compare_body(st, *_onepager_dates(st)))
-
-    @app.post("/onepager-compare/upload")
-    def onepager_compare_upload(
-        file: UploadFile, slot: str = Form("current"), layout: str = Form("auto")
-    ) -> RedirectResponse:
-        """Parse the list into the slot it was dropped on and redirect with a one-shot summary.
-        The slot is the operator's statement of which list is PRIOR — never inferred."""
-        data = file.file.read(_MAX_UPLOAD_BYTES + 1)
-        op_actions.load_compare(
-            session(), slot, file.filename, data, max_bytes=_MAX_UPLOAD_BYTES, layout=layout
-        )
-        return RedirectResponse(url="/onepager-compare", status_code=303)
-
-    @app.post("/onepager-compare/swap")
-    def onepager_compare_swap() -> RedirectResponse:
-        op_actions.swap_compare(session())
-        return RedirectResponse(url="/onepager-compare", status_code=303)
-
-    @app.post("/onepager-compare/title")
-    def onepager_compare_set_title(title: str = Form("")) -> RedirectResponse:
-        op_actions.set_compare_title(session(), title)
-        return RedirectResponse(url="/onepager-compare", status_code=303)
-
-    @app.post("/onepager-compare/window")
-    def onepager_compare_set_window(
-        start: str = Form(""), end: str = Form(""), action: str = Form("apply")
-    ) -> RedirectResponse:
-        """Set or clear the compare slide's date window (ADR-0527), as /onepager/window."""
-        op_actions.set_compare_window(session(), start, end, action)
-        return RedirectResponse(url="/onepager-compare", status_code=303)
-
-    @app.post("/onepager-compare/today")
-    def onepager_compare_set_today(
-        today: str = Form(""), action: str = Form("apply")
-    ) -> RedirectResponse:
-        """The same data date as /onepager/today (one setting for both pages), the message on
-        this page."""
-        op_actions.set_today(session(), "compare", today, action)
-        return RedirectResponse(url="/onepager-compare", status_code=303)
-
-    @app.post("/onepager-compare/links")
-    def onepager_compare_links(
-        action: str = Form("add"),
-        pred: str = Form(""),
-        succ: str = Form(""),
-        kind: str = Form("FS"),
-    ) -> RedirectResponse:
-        """Add, remove or clear a logic link between current positions (ADR-0539)."""
-        op_actions.edit_links(session(), "compare", action, pred, succ, kind)
-        return RedirectResponse(url="/onepager-compare#opcLinks", status_code=303)
-
-    @app.post("/onepager-compare/clear")
-    def onepager_compare_clear() -> RedirectResponse:
-        op_actions.clear_compare(session())
-        return RedirectResponse(url="/onepager-compare", status_code=303)
-
-    @app.get("/export/pptx/onepager-compare")
-    def export_onepager_compare_pptx() -> Response:
-        """The compare slide the page previews, as native PowerPoint shapes — refused, not blank,
-        until both lists are loaded."""
-        st = session()
-        _cls, marking = _cui_marking(st)
-        return _download(
-            op_actions.compare_pptx(
-                st, *_onepager_dates(st)[:1], marking, "POLARIS²", _onepager_dates(st)[1]
-            )
-        )
-
-    @app.get("/export/{fmt}/onepager-compare")
-    def export_onepager_compare(fmt: str) -> Response:
-        """The compared rows — prior, current and delta columns — plus the per-swimlane summary,
-        the collisions, the notes and the operator's logic links."""
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
-        st = session()
-        got = op_actions.compare_workbook(st, *_onepager_dates(st))
-        if isinstance(got, str):
-            return JSONResponse({"error": got}, status_code=422)
-        return _export_response(fmt, got, "one-pager-compare")
 
     @app.get("/export/{fmt}/ask")
     def export_ask(fmt: str) -> Response:
@@ -7342,6 +7152,7 @@ def create_app(
         return JSONResponse({"status": "ok", "loaded": len(session().schedules)})
 
     register_trends(app, kit)
+    register_onepager(app, kit)
     return app
 
 
