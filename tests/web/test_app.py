@@ -292,7 +292,7 @@ def test_report_calendar_panel_reflects_an_imported_non_default_calendar(
 def test_to_float_rejects_non_finite_at_the_boundary() -> None:
     """Audit L2: inf/nan parse cleanly via float() but poison downstream SRA arithmetic, so
     `_to_float` discards a non-finite entry like any other invalid input."""
-    from schedule_forensics.web.app import _to_float
+    from schedule_forensics.web.routes_sra import _to_float
 
     assert _to_float("inf", 0.0) == 0.0
     assert _to_float("-inf", 1.0) == 1.0

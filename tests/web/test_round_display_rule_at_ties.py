@@ -27,7 +27,8 @@ from schedule_forensics.engine.sra_conclusions import _pct, _wd
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web.app import SessionState, _jcl_data, _jcl_export_tables, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routes_sra import _jcl_data, _jcl_export_tables
 from schedule_forensics.web.sra import _sra_data
 
 MON = dt.datetime(2025, 1, 6, 8, 0)

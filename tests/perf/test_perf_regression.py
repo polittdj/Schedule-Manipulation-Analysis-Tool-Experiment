@@ -594,18 +594,18 @@ def test_api_sra_runs_the_seeded_simulation_once_per_inputs(  # type: ignore[no-
     three-point, a per-activity override, or a re-uploaded (new) schedule object — runs it
     again, and an identical request after that is served from the memo again. Re-running the
     simulation per page load (the pre-fix route) fails on the second request."""
-    import schedule_forensics.web.app as app_module
     from schedule_forensics.engine.metrics._common import non_summary
+    from schedule_forensics.web import routes_sra
 
     client, st = sra_client
     calls = {"n": 0}
-    real = app_module.compute_sra
+    real = routes_sra.compute_sra
 
     def counting(*a, **k):  # type: ignore[no-untyped-def]
         calls["n"] += 1
         return real(*a, **k)
 
-    monkeypatch.setattr(app_module, "compute_sra", counting)
+    monkeypatch.setattr(routes_sra, "compute_sra", counting)
 
     first = client.get("/api/sra").json()
     assert calls["n"] == 1

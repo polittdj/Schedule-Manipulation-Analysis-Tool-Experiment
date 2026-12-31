@@ -436,11 +436,11 @@ def test_oat_cap_disclosure_is_never_a_silent_subset(client: TestClient, monkeyp
     """ADR-0261 P5 / ADR-0263: above _OAT_MAX_ACTIVITIES the sweep keeps only the
     largest-ML-remaining candidates and MUST disclose the cap in the payload note (the panel
     renders it); the capped branch previously had zero test coverage."""
-    import schedule_forensics.web.app as app_module
+    from schedule_forensics.web import routes_sra
 
     client.post("/sra/factor", data={"uids": "106, 50 107", "factor": "5"})  # incomplete (ADR-0307)
     client.post("/sra/auto-calc", data={"scope": "all"})
-    monkeypatch.setattr(app_module, "_OAT_MAX_ACTIVITIES", 2)
+    monkeypatch.setattr(routes_sra, "_OAT_MAX_ACTIVITIES", 2)
     o = client.get("/api/sra/oat")
     assert o.status_code == 200
     j = o.json()
