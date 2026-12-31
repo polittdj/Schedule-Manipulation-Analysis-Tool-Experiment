@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from schedule_forensics.web.app import (
+from schedule_forensics.web.routes_sra import (
     _MAGNITUDE_MAX_LEN,
     _parse_magnitude,
     _reconcile_magnitudes,

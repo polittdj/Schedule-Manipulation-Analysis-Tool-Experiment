@@ -22021,3 +22021,10 @@ commit, not a rebase. The resolution:
 - **12 routes and 2 helpers,** word for word; `app.py` 5,937 → 5,208 lines. The proof HELD at both ends of the FastAPI range.
 - Four helpers that turn the session into SRA inputs (`_ssi_three_point`, `_schedule_branches`, `_schedule_conditionals`, `_correlation_spec`) are used by this family and by SRA. They need the engine's SRA types and no route, so they went down to `web/ssi.py`, beside the run they feed, and not into the kit.
 - Six rows of the rounding ledger.
+
+## 2026-12-31 (Job 2, pull request 7) — the sra family's routes leave `app.py` (ADR-0606) · v1.0.353
+
+- **#794** was merged on 2026-12-31 14:38Z as `d56f8d3c`; `main`'s own runs: in progress when this was written (CI #2447, installer-smoke #1070).
+- **26 routes and 27 helpers,** word for word; `app.py` 5,208 → 3,318 lines. The proof HELD at both ends of the FastAPI range.
+- The largest: 26 routes and 27 helpers. `register_sra` is about 1,250 lines, as it was inside `create_app()`; word for word is what makes the move provable, and shortening it is another job.
+- 43 rows of the rounding ledger; five test patches (a simulation counted, the offload's decision, the sweep's cap, the upload's cap, the JCL export's inputs).

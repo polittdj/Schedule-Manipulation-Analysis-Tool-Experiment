@@ -271,7 +271,7 @@ def test_export_jcl_sheets_carry_the_session_branches(monkeypatch: pytest.Monkey
     route) — the JCL sheets appended to the SAME workbook must be fed the SAME register
     (JCL-BR-01's export face: one file, one story). Pinned at the call site with a spy
     that records the kwargs and calls the real engine through."""
-    import schedule_forensics.web.app as app_mod
+    from schedule_forensics.web import routes_sra
 
     c = _client(costed=True)
     c.post("/sra/factor", data={"uids": "2", "factor": "3"})
@@ -288,13 +288,13 @@ def test_export_jcl_sheets_carry_the_session_branches(monkeypatch: pytest.Monkey
         },
     )
     seen: dict[str, object] = {}
-    real = app_mod.compute_jcl
+    real = routes_sra.compute_jcl
 
     def spy(sch: Schedule, **kw: object) -> object:
         seen.update(kw)
         return real(sch, **kw)
 
-    monkeypatch.setattr(app_mod, "compute_jcl", spy)
+    monkeypatch.setattr(routes_sra, "compute_jcl", spy)
     blob = _export_blob(c)
     assert b"JCL - joint cost" in blob  # the sheets rendered from the spied-through run
     branches = seen.get("branches")

@@ -95,7 +95,7 @@ def test_sra_routes_are_wired_through_the_offload(monkeypatch: pytest.MonkeyPatc
     from schedule_forensics.importers.json_schedule import to_json_text
     from schedule_forensics.model.schedule import Schedule
     from schedule_forensics.model.task import Task
-    from schedule_forensics.web import app as app_module
+    from schedule_forensics.web import routes_sra
     from schedule_forensics.web.offload import OFFLOAD_TASK_THRESHOLD
 
     calls: list[bool] = []
@@ -104,7 +104,7 @@ def test_sra_routes_are_wired_through_the_offload(monkeypatch: pytest.MonkeyPatc
         calls.append(bool(offload))
         return fn(*args, **kwargs)  # always run in-process; we assert only the DECISION
 
-    monkeypatch.setattr(app_module, "run_maybe_offloaded", spy)
+    monkeypatch.setattr(routes_sra, "run_maybe_offloaded", spy)
     n = OFFLOAD_TASK_THRESHOLD + 10
     big = Schedule(
         name="big",

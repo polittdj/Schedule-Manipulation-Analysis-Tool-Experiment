@@ -12,13 +12,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from schedule_forensics.web.app import (
-    SessionState,
-    _clamp_float,
-    _latest_solvable,
-    _to_float,
-    create_app,
-)
+from schedule_forensics.web.app import SessionState, _latest_solvable, create_app
+from schedule_forensics.web.routes_sra import _clamp_float, _to_float
 
 GOLDEN = (
     Path(__file__).resolve().parents[1]
