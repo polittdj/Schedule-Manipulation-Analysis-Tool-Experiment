@@ -188,6 +188,7 @@ LAYER_ORDER = (
     "routekit.py",
     "routes_trends.py",
     "routes_onepager.py",
+    "routes_quality.py",
     "app.py",
 )
 

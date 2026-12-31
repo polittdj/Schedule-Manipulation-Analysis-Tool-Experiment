@@ -1,19 +1,16 @@
-# Handoff — 2026-12-31 (Job 2, pull request 2) (POLARIS as separate modules: the onepager family's 20 routes are in `web/routes_onepager.py` · ADR-0601 · v1.0.348)
+# Handoff — 2026-12-31 (Job 2, pull request 3) (POLARIS as separate modules: the quality family's 15 routes are in `web/routes_quality.py` · ADR-0602 · v1.0.349)
 
-> **Next-session card:** the split's pull request 3 of `docs/STATE/polaris-split/PLAN.md` (the quality family) → model **Opus 5.6**, effort **extra high**. The plan is approved: build it as written, one pull request at a time.
+> **Next-session card:** the split's pull request 4 of `docs/STATE/polaris-split/PLAN.md` (the changes family) → model **Opus 5.6**, effort **extra high**. The plan is approved: build it as written, one pull request at a time.
 > After its last pull request: the One-Pager swap, in **PLAN MODE** first. Moving tasks by hand stays queued, as **Marco 3.2.0** (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the swap: both change Marco.
 
 > Written on `claude/youthful-planck-jyeddw`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0601**. Version **1.0.348**. The standalone program is **Marco 3.1.1**. It stands on `main` @ `e7659219` (#789, merged 2026-12-31 06:49Z), whose own runs were in progress when this was written (CI #2437, installer-smoke #1060; #788's CI #2435 was green). QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0602**. Version **1.0.349**. The standalone program is **Marco 3.1.1**. It stands on `main` @ `cb905699` (#790, merged 2026-12-31 08:21Z), whose own runs were in progress when this was written (CI #2439, installer-smoke #1062; #789's CI #2437 and installer-smoke #1060 were green). QC-1 / QC-2 / QC-3 bind every session.
 
-## What this did (ADR-0601 is the record; ADR-0599 the method)
+## What this did (ADR-0602 is the record; ADR-0599 the method)
 
-- **20 routes and 2 helpers moved, word for word:** the One-Pager and its comparison. `app.py`: 8,918 → 8,729 lines.
-- The only two pairs of routes whose order means anything are here (`/export/pptx/onepager` before `/export/{fmt}/onepager`, and the comparison's): the proof and `tests/web/test_route_families.py` hold it.
-- Six test patches are aimed at `routes_onepager`, among them the frozen clock of the deck tests.
-- `pyproject.toml` exempts `web/routes_*.py` from E501, one line for all: the routes had `app.py`'s exemption.
-- This is the one file that Job 3 (Marco in the One-Pager's place) will replace.
+- **15 routes and 7 helpers moved, word for word:** ribbon, workbench, scorecards, drill, performance. `app.py`: 8,729 → 8,022 lines.
+- The patch guard named a reader the plan had not: `/api/scorecards/buffer` calls `compute_sra` too, as `/api/sra` does, whose runs a speed test counts. That test is right as it is until the SRA routes move, and the guard's list says so.
 
 ## How a family is moved
 
@@ -24,7 +21,7 @@ STATUS (current) — Highest ADR on disk **ADR-0601**. Version **1.0.348**. The 
 
 ## NOT done — and where each is recorded
 
-- Still in `app.py`: quality, changes, schedule, margin, sra, ai, session; then the clean-up (the operator's call 4).
+- Still in `app.py`: changes, schedule, margin, sra, ai, session; then the clean-up (the operator's call 4).
 - What the archive's section "2026-12-30 (Job 1)" lists under "NOT done" stands: ADR-0561's limits, the two questions before Marco's kit goes to others, the installers as release assets, Marco's UTF-16 files and .exe.
 
 ---

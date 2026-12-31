@@ -21995,3 +21995,9 @@ commit, not a rebase. The resolution:
 - Six test patches are aimed at `routes_onepager`, among them the frozen clock of the deck tests.
 - `pyproject.toml` exempts `web/routes_*.py` from E501, one line for all: the routes had `app.py`'s exemption.
 - This is the one file that Job 3 (Marco in the One-Pager's place) will replace.
+
+## 2026-12-31 (Job 2, pull request 3) — the quality family's routes leave `app.py` (ADR-0602) · v1.0.349
+
+- **#790** was merged on 2026-12-31 08:21Z as `cb905699`; `main`'s own runs: in progress when this was written (CI #2439, installer-smoke #1062; #789's CI #2437 and installer-smoke #1060 were green).
+- **15 routes and 7 helpers,** word for word; `app.py` 8,729 → 8,022 lines. The proof HELD at both ends of the FastAPI range.
+- The patch guard named a reader the plan had not: `/api/scorecards/buffer` calls `compute_sra` too, as `/api/sra` does, whose runs a speed test counts. That test is right as it is until the SRA routes move, and the guard's list says so.
