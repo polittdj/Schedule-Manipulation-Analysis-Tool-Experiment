@@ -580,7 +580,7 @@ def test_groups_breakdown_table_with_no_values() -> None:
 
     from schedule_forensics.model.schedule import Schedule
     from schedule_forensics.model.task import Task
-    from schedule_forensics.web.app import _groups_breakdown_table
+    from schedule_forensics.web.routes_schedule import _groups_breakdown_table
 
     # a population that carries no value for the field -> the "no values" panel, not a crash
     sub = Schedule(
