@@ -29,7 +29,6 @@ import json
 
 from pydantic import ValidationError
 
-from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.model.saved_view import (
     Criterion,
     GroupClause,
@@ -37,6 +36,7 @@ from schedule_forensics.model.saved_view import (
     SavedFilter,
     SavedGroup,
 )
+from schedule_forensics.model.source_values import ImporterError
 
 
 def _opt_str(raw: dict[str, object], key: str) -> str | None:

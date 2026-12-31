@@ -16,13 +16,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from schedule_forensics.engine.sra import OATSensitivity, SSIResult
-from schedule_forensics.web.app import (
-    SessionState,
-    _sra_chart_hist,
-    _sra_chart_scurve,
-    _sra_chart_tornado,
-    create_app,
-)
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.sra import _sra_chart_hist, _sra_chart_scurve, _sra_chart_tornado
 
 GOLDEN = (
     Path(__file__).resolve().parents[1]

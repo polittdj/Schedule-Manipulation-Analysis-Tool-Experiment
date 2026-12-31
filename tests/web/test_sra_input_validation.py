@@ -21,7 +21,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from schedule_forensics.web.app import SessionState, _latest_solvable, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.components import _latest_solvable
 from schedule_forensics.web.routes_sra import _MAX_SETUP_BYTES
 
 GOLDEN = (

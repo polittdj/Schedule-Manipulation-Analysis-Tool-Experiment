@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from schedule_forensics.web.app import SessionState, _latest_solvable, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.components import _latest_solvable
 from schedule_forensics.web.routes_sra import _parse_uid_list
 
 GOLDEN = (
@@ -262,7 +263,7 @@ def test_affected_avg_remaining_days_matches_client_precision() -> None:
 
     from schedule_forensics.model.schedule import Schedule
     from schedule_forensics.model.task import Task
-    from schedule_forensics.web.app import _REMAIN_DAYS_DP, _affected_avg_remaining_days
+    from schedule_forensics.web.components import _REMAIN_DAYS_DP, _affected_avg_remaining_days
 
     mpd = 480
     tasks = (

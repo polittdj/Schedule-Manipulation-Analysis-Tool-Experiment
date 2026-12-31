@@ -20,7 +20,8 @@ from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web.app import _activity_rows, _driving_path_gantt
+from schedule_forensics.web.driving import _driving_path_gantt
+from schedule_forensics.web.state import _activity_rows
 
 _DAY = 480
 

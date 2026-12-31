@@ -8,7 +8,6 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
-import schedule_forensics.web.app as app_module
 import schedule_forensics.web.settings as settings_module
 from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
@@ -341,7 +340,7 @@ def test_generation_timeout_is_configurable_and_wires_into_the_backend() -> None
     generation timeout flows through to the backend's generate budget."""
     from schedule_forensics.ai.backend import AIConfig
 
-    backend = app_module._ollama_or_none(AIConfig(backend="ollama", gen_timeout=900.0))
+    backend = settings_module._ollama_or_none(AIConfig(backend="ollama", gen_timeout=900.0))
     assert backend is not None and backend._timeout == 900.0
 
 

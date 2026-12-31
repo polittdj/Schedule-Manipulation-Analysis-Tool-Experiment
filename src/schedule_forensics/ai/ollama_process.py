@@ -281,7 +281,7 @@ def _default_stop_server() -> None:
 def _names_match(wanted: str, actual: str) -> bool:
     """Tolerant Ollama model-name match: ``llama3.1`` matches ``llama3.1:8b`` and vice-versa.
 
-    Mirrors ``web.app._model_installed``'s rule — duplicated here because ``ai/`` must not
+    Mirrors ``web.settings._model_installed``'s rule — duplicated here because ``ai/`` must not
     import ``web/``."""
     w, a = wanted.strip().lower(), actual.strip().lower()
     return bool(w) and (w == a or w.split(":")[0] == a.split(":")[0])

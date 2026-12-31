@@ -9,7 +9,7 @@ The seam is the AST transitive closure of the family's entry point, seeded by be
 body's sole external referrer is the route - a ``create_app`` closure, which imports downward
 and stays put - and the two helpers are body-only. No descents: the family's externals live in
 ``web/components.py`` / ``web/chrome.py`` / ``web/state.py``, the engine and the model
-(``estimate_resident_bytes`` / ``format_bytes`` stay imported by ``app.py`` too - the upload
+(``estimate_resident_bytes`` / ``format_bytes`` are imported by ``routes_session.py`` too - the upload
 flash quotes the same estimate, a route concern, not a page-family one).
 
 Layering: ``app`` -> ``portfolio`` -> ``components`` -> ``chrome`` -> ``state`` ->

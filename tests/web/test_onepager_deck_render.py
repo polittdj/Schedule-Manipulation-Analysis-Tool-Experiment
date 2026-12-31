@@ -2,7 +2,7 @@
 
 Each case's list is served to Polaris² (``create_app``, uvicorn) and to LODESTAR (a live
 ``LodestarServer``, the list uploaded by its route) AT ONCE, on ONE clock (Polaris²'s by
-``web.app._onepager_dates``; LODESTAR's by the server's third argument):
+``web.routes_onepager._onepager_dates``; LODESTAR's by the server's third argument):
 
 * **Both programs paint every page of one deck alike** (C1): the deck each serves is the same, equal
   as values (a page's ``JSON.parse`` reads ``7.0`` as ``7``; A1 of ``tests/reports/

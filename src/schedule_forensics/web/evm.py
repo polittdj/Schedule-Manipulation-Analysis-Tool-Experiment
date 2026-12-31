@@ -11,7 +11,7 @@ sole referrer is the body — the closure found it, the prefix census never did)
 ``_metric_scorecard_table`` DESCENDS to ``web/components.py`` in the same commit (ADR-0351's
 rule: needed by a mover AND by ``_groups_body``, which stays with the queued /groups page).
 Every external referrer of the movers is a ``create_app`` route, which imports downward and
-stays put; ``evm_view`` reaches the family through ``web.app``'s re-export, and
+stays put (``evm_view`` is in ``web/routes_margin.py`` today), and
 ``_field_forecast_panel`` (served on /evm too) is already below in ``web/forecast.py``
 (ADR-0374). The export route contributes NO movers: it builds its tables from the engine
 (``compute_evm_indices`` / ``compute_schedule_variance``) and the shared export machinery,

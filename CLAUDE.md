@@ -304,13 +304,13 @@ HTML + vendored JS charts**, with the AI layer polishing narrative on top of alr
   `_Analysis`/`_compute_analysis`), **`web/chrome.py`** (ADR-0349: `_LAYOUT`, the always-on banners, the
   story spine + nav, `_e`, and **`_page`**, the shell every route returns through),
   **`web/components.py`** (what several pages share), one module per page (`driving`, `evolution`, …,
-  `settings`; ADR-0350 to ADR-0390), and since ADR-0599 the **routes, by family**: the table
-  `tests/web/route_families.tsv` names each of the 160 routes and its family, and a family that has
-  moved lives in `web/routes_<family>.py` as one `register_<family>(app, kit)`; what several families
-  share is in `web/routekit.py`. The dependency runs one way, `app` → routes → pages → `chrome` →
+  `settings`; ADR-0350 to ADR-0390), and the **routes, by family** (ADR-0599 to ADR-0609): the table
+  `tests/web/route_families.tsv` names each of the 160 routes and its family, and a family lives in
+  `web/routes_<family>.py` as one `register_<family>(app, kit)`; what several families share is in
+  `web/routekit.py`. Only the server's own six routes are in `app.py`. The dependency runs one way, `app` → routes → pages → `chrome` →
   `state` → engine/ai/model, pinned by `tests/web/test_monolith_split_contract.py` (every web module has
-  its place there). **To move a family** (the plan: `docs/STATE/polaris-split/PLAN.md`): word for word,
-  never an `APIRouter` (from FastAPI 0.137 it hides the routes in one object, and the tests that walk
+  its place there). **A new route** goes into its family's file and into that table. **To move code between these files**:
+  word for word, never an `APIRouter` (from FastAPI 0.137 it hides the routes in one object, and the tests that walk
   `app.routes` would go blind), never a sub-folder (guards read `web/*.py`), and **prove it**:
   `python tools/route_move_proof.py --base origin/main --python <each FastAPI end>`.
   **Three traps, each paid for.** (1) A test's `setattr(app_mod, "X", …)` works only where `app.py`'s OWN
@@ -319,8 +319,7 @@ HTML + vendored JS charts**, with the AI layer polishing narrative on top of alr
   reads a module's **source text** by path does NOT fail when its subject moves, it searches a file that
   no longer contains it (ADR-0349): ask `tests/route_layer.py` for the files instead of naming one.
   (3) A helper goes down only as far as its readers need: used by one family it moves with it, by two or
-  more to the kit (ADR-0351's rule). The page modules' names are still re-exported from `app.py` with the
-  `X as X` idiom so old import paths keep working; what a routes file owns is not.
+  more to the kit (ADR-0351's rule). A name has ONE home: `app.py` re-exports nothing (ADR-0609).
   `SessionState` is the in-memory, per-process session (loaded `schedules`, `ai_config`,
   `active_filter`, `language`, caches). The per-schedule analysis chokepoint is `_Analysis`, built once
   by `_compute_analysis(sch)` (a single CPM pass reused by every view) and cached via

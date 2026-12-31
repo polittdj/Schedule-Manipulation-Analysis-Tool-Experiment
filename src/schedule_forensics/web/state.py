@@ -2,8 +2,9 @@
 
 Extracted VERBATIM from ``web/app.py`` — the split is behaviour-free: every class, function,
 constant, docstring and comment below is byte-for-byte the monolith's, only the module boundary
-is new. ``web.app`` re-exports every public-to-tests name, so imports and monkeypatch targets
-keep working; tests that patch the engine callables *called from this module* patch THIS module.
+is new. A name here is imported from here (``web.app`` hands on only ``SessionState``, which it
+uses itself: ADR-0609); a test that patches an engine callable *called from this module* patches
+THIS module.
 
 Contents: ``_LRUCache`` + the cache caps - ``_Flash`` - ``_Analysis`` / ``_DashCore`` /
 ``_dash_core`` - ``_compute_analysis`` (the single CPM pass every view reuses) - ``UnifiedRisk`` -

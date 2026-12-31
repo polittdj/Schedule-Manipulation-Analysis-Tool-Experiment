@@ -16,9 +16,9 @@ Two 2-family names descended into ``web/components.py`` instead of moving here
 (``_TS_CAPTION_MARK``: the /path, /driving-path and /evolution routes serve the same
 marker; ``_schedule_risks``: ``_margin_risk_data`` and five /api routes derive the same
 ScheduleRisks), per the ADR-0351 rule - a symbol an extracted module needs must live at
-or below that module's layer. ``_ssi_three_point``, ``_risk_events``,
-``_schedule_branches`` and ``_schedule_conditionals`` stay in ``app.py`` - shared route
-machinery no page owns.
+or below that module's layer. ``_ssi_three_point``, ``_schedule_branches`` and
+``_schedule_conditionals``, shared by the margin and the SRA routes, are in ``web/ssi.py``;
+``_risk_events`` is in ``web/routes_sra.py`` (ADR-0605, ADR-0606).
 
 Layering: ``app`` -> ``sra`` -> ``components`` -> ``chrome`` -> ``state`` - engine/model.
 Nothing here imports ``web.app`` (or ``web.ssi`` - the run machinery is upstream of the
@@ -46,8 +46,8 @@ from schedule_forensics.engine.sra_conclusions import (
     conclusions_from_sra,
     conclusions_from_ssi,
 )
-from schedule_forensics.importers._common import iso_duration_to_minutes
 from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.source_values import iso_duration_to_minutes
 from schedule_forensics.reports.docx import Block, Chart, ChartText, DocTable, Heading, Paragraph
 from schedule_forensics.reports.tables import Cell, Table, TableSet
 from schedule_forensics.web.chrome import _e, _observed_banner, _utility_takeaway

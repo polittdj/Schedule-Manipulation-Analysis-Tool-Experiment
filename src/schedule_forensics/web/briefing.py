@@ -15,8 +15,8 @@ forward by ADR-0386 and ADR-0387 -- priced ``briefing`` at three AI-backend desc
 is reachable from a briefing MOVER: the first two are needed by ``_ai_status_note`` and
 ``_settings_body``, which belong to the ``settings`` family, and ``_active_backend`` is reached
 only from the ``/api/ai/briefing`` ROUTE. A route-only referrer never forces a descent, because
-routes live in ``create_app`` and import downward (ADR-0378, ADR-0387). All three stay in
-``app.py`` and are ``settings``' problem to solve.
+routes import downward (ADR-0378, ADR-0387). The first two went to ``web/settings.py``
+(ADR-0390), the third to ``web/routes_ai.py`` (ADR-0607).
 
 Layering: ``app`` -> ``briefing`` -> ``components`` -> ``chrome`` -> ``state`` -> engine/model.
 Nothing here imports ``web.app``.

@@ -126,13 +126,13 @@ def _three_task(name: str) -> Schedule:
 
 
 def test_model_installed_blank_model_is_always_satisfied() -> None:
-    from schedule_forensics.web.app import _model_installed
+    from schedule_forensics.web.settings import _model_installed
 
     assert _model_installed("", ("llama3.1:8b",)) is True
 
 
 def test_ai_status_note_probe_none_and_reachable_and_listmodels_raises(monkeypatch) -> None:
-    from schedule_forensics.web.app import _ai_status_note
+    from schedule_forensics.web.settings import _ai_status_note
 
     # construction refused the endpoint -> probe None -> empty status line
     monkeypatch.setattr(setmod, "_ollama_or_none", lambda c: None)
@@ -151,7 +151,7 @@ def test_ai_status_note_probe_none_and_reachable_and_listmodels_raises(monkeypat
 
 
 def test_second_backend_caches_and_handles_openai_construction(monkeypatch) -> None:
-    from schedule_forensics.web.app import _second_backend
+    from schedule_forensics.web.settings import _second_backend
 
     # ollama second backend: not reachable -> None, cached; the 2nd call returns the cached None
     st = SessionState()
@@ -215,7 +215,7 @@ def test_translate_batch_skips_blank_keys_and_dedupes(monkeypatch) -> None:
 
 def test_forecast_ruler_with_no_dates_is_empty() -> None:
     from schedule_forensics.engine.forecast import FinishForecast, ForecastSet
-    from schedule_forensics.web.app import _forecast_ruler
+    from schedule_forensics.web.forecast import _forecast_ruler
 
     fc = ForecastSet(
         as_of=None,
@@ -231,7 +231,7 @@ def test_forecast_ruler_with_no_dates_is_empty() -> None:
 
 
 def test_wbs_body_with_no_groups() -> None:
-    from schedule_forensics.web.app import _wbs_body
+    from schedule_forensics.web.wbs import _wbs_body
 
     out = _wbs_body("k", ())
     assert "no schedulable activities" in out.lower()
@@ -239,7 +239,7 @@ def test_wbs_body_with_no_groups() -> None:
 
 def test_dcma_metric_cell_with_blank_importance_and_indicates(monkeypatch) -> None:
     from schedule_forensics.engine.dcma_audit import AuditCheck, CheckStatus
-    from schedule_forensics.web.app import _dcma_metric_cell
+    from schedule_forensics.web.analysis import _dcma_metric_cell
     from schedule_forensics.web.help import METRIC_DICTIONARY, MetricDoc
 
     monkeypatch.setitem(
@@ -272,14 +272,14 @@ def test_dcma_metric_cell_with_blank_importance_and_indicates(monkeypatch) -> No
 
 
 def test_counterfactual_panel_needs_two_versions() -> None:
-    from schedule_forensics.web.app import _counterfactual_panel
+    from schedule_forensics.web.evolution import _counterfactual_panel
 
     assert _counterfactual_panel([], [], None) == ""
 
 
 def test_render_counterfactual_no_target_uid() -> None:
     from schedule_forensics.engine.path_counterfactual import PathCounterfactual, RevertedActivity
-    from schedule_forensics.web.app import _render_counterfactual
+    from schedule_forensics.web.evolution import _render_counterfactual
 
     pc = PathCounterfactual(
         prior_label="v1",
@@ -300,7 +300,7 @@ def test_briefing_body_renders_header_banner_and_sections() -> None:
     from schedule_forensics.ai.briefing import BriefingSection, BriefingTable, ExecutiveBriefing
     from schedule_forensics.ai.citations import CitedStatement
     from schedule_forensics.engine.dcma_audit import Citation
-    from schedule_forensics.web.app import _briefing_body
+    from schedule_forensics.web.briefing import _briefing_body
 
     cite = Citation("f.xml", 1, "A")
     stmt = CitedStatement("a plain note", (cite,))
@@ -328,7 +328,7 @@ def test_briefing_body_renders_header_banner_and_sections() -> None:
 
 
 def test_compare_body_reports_an_earlier_finish() -> None:
-    from schedule_forensics.web.app import _compare_body
+    from schedule_forensics.web.compare import _compare_body
 
     prior = _linear("v1", uid2_minutes=4800)  # longer -> later finish
     current = _linear("v2", uid2_minutes=480)  # shorter -> earlier finish
@@ -340,7 +340,7 @@ def test_compare_body_reports_an_earlier_finish() -> None:
 
 
 def test_settings_body_listmodels_raises(monkeypatch) -> None:
-    from schedule_forensics.web.app import _settings_body
+    from schedule_forensics.web.settings import _settings_body
 
     fake = _FakeBackend("x", raise_list=True)
     monkeypatch.setattr(setmod, "route_backend", lambda *a, **k: (fake, None))
@@ -349,7 +349,7 @@ def test_settings_body_listmodels_raises(monkeypatch) -> None:
 
 
 def test_settings_body_dropdown_with_installed_model(monkeypatch) -> None:
-    from schedule_forensics.web.app import _settings_body
+    from schedule_forensics.web.settings import _settings_body
 
     st = SessionState()
     st.ai_config = AIConfig(backend="ollama", model="m1")
@@ -421,7 +421,7 @@ def _ev_snap(**kw: object) -> types.SimpleNamespace:
 
 
 def test_evolution_data_handles_activities_absent_from_a_version(monkeypatch) -> None:
-    from schedule_forensics.web.app import _evolution_data
+    from schedule_forensics.web.evolution import _evolution_data
 
     s0, s1 = _three_task("v1"), _three_task("v2")
     cpms = [compute_cpm(s0), compute_cpm(s1)]
@@ -453,7 +453,7 @@ def test_evolution_data_handles_activities_absent_from_a_version(monkeypatch) ->
 
 
 def test_driving_path_body_renders_left_the_corridor(monkeypatch) -> None:
-    from schedule_forensics.web.app import _driving_path_body
+    from schedule_forensics.web.driving import _driving_path_body
 
     sch = _three_task("v1")
     snap = types.SimpleNamespace(
@@ -565,7 +565,7 @@ def test_groups_preview_scorecard_degrades_on_an_unsolvable_scope() -> None:
 
 
 def test_driving_data_flags_unsupported_dates() -> None:
-    from schedule_forensics.web.app import _driving_data
+    from schedule_forensics.web.driving import _driving_data
 
     # uid1 has no predecessors and a stored start well past the project start, so the forward pass
     # FLOORS it there above its pure-logic early start (0) -> it is reported as a stored-date-driven

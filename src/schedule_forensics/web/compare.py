@@ -23,7 +23,7 @@ a finder and the walk remains the definition (ADR-0378).
 not understate either member here — the ADR-0378 trap is checked, not assumed.
 
 ``_sources_line``, ``_export_bar``, ``_skipped_notice``, ``_focus_panel`` and ``_pair_versions``
-are called by the ROUTE, not by a mover: routes live in ``create_app`` and import downward, so a
+are called by the ROUTE, not by a mover: the routes (``routes_changes.py``) import downward, so a
 route-only referrer never forces a descent (ADR-0378).
 
 Layering: ``app`` -> ``compare`` -> ``components`` -> ``chrome`` -> ``state`` -> engine/model.

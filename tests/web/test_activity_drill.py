@@ -15,7 +15,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from schedule_forensics.importers.mspdi import parse_mspdi_text
-from schedule_forensics.web.app import SessionState, _status_stack, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.components import _status_stack
 
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden" / "fuse_hardfile"
 STATIC = Path(__file__).resolve().parents[2] / "src" / "schedule_forensics" / "web" / "static"

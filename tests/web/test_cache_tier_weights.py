@@ -99,13 +99,9 @@ def test_the_heavy_tiers_are_both_bounded(big: Schedule) -> None:
     itself, so the analysis cap did not actually bound session memory. Both are now LRU-bounded.
     """
     from schedule_forensics.web.app import (
-        _ANALYSIS_CACHE_MAX,
-        _CPM_CACHE_MAX,
-        _LRUCache,
-    )
-    from schedule_forensics.web.app import (
         SessionState as _S,
     )
+    from schedule_forensics.web.state import _ANALYSIS_CACHE_MAX, _CPM_CACHE_MAX, _LRUCache
 
     assert 8 <= _ANALYSIS_CACHE_MAX <= 64, (
         "the dominant memory consumer must stay deliberately capped"
@@ -117,7 +113,7 @@ def test_the_heavy_tiers_are_both_bounded(big: Schedule) -> None:
 
 def test_the_cpm_tier_actually_evicts_past_its_cap(big: Schedule) -> None:
     """A bound that never evicts is not a bound — drive past the cap and check it holds."""
-    from schedule_forensics.web.app import _CPM_CACHE_MAX
+    from schedule_forensics.web.state import _CPM_CACHE_MAX
 
     st = SessionState()
     tiny = big.model_copy(update={"tasks": big.tasks[:2], "relationships": ()})

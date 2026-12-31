@@ -467,7 +467,7 @@ def test_complete_flag_true_when_actual_finish_present_below_100() -> None:
     from schedule_forensics.model.relationship import Relationship
     from schedule_forensics.model.schedule import Schedule
     from schedule_forensics.model.task import Task
-    from schedule_forensics.web.app import _activity_rows
+    from schedule_forensics.web.state import _activity_rows
 
     mon = dt.datetime(2025, 1, 6, 8, 0)
     t1 = Task(

@@ -4,7 +4,7 @@ Two layers, so a language switch covers *everything* shown:
 
 * a hand-built **catalog** of the app's own fixed terms (nav, page titles, buttons, metric names,
   statuses, common labels) — high-quality and offline, the source of truth for forensic vocabulary;
-* an **AI fallback** (``/api/translate`` in :mod:`schedule_forensics.web.app`) for everything the
+* an **AI fallback** (``/api/translate``, ``web/routes_ai.py``) for everything the
   catalog does not cover — imported task/WBS/resource names and computed/AI prose — translated by
   the configured local model and cached, falling back to the source text when no model is reachable.
 

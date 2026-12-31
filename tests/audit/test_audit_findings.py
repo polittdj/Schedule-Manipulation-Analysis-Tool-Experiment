@@ -31,10 +31,10 @@ from schedule_forensics.ai.backend import (
 )
 from schedule_forensics.ai.null import NullBackend
 from schedule_forensics.engine.cpm import compute_cpm
-from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.mspdi import parse_mspdi_text
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.source_values import ImporterError
 from schedule_forensics.model.task import Task
 
 SRC = Path(schedule_forensics.__file__).resolve().parent
@@ -108,7 +108,7 @@ def test_gw01_negative_control_scanner_sees_the_declaration() -> None:
 # mutation adding a non-loopback host (demonstrated in the audit's mutation battery).
 # --------------------------------------------------------------------------------------------
 def test_sec01_allowed_hosts_pinned_to_exact_loopback_set() -> None:
-    from schedule_forensics.web.app import _ALLOWED_HOSTS
+    from schedule_forensics.web.security import _ALLOWED_HOSTS
 
     # test-side literal, NOT imported from the module under test (an oracle that reads the value it
     # judges can refute nothing). Adding e.g. a gateway hostname here would make this go red.

@@ -42,6 +42,11 @@ def register_onepager(app: FastAPI, kit: RouteKit) -> None:
             headers={"Content-Disposition": got.disposition},
         )
 
+    # ── /onepager: an Excel list as a swimlane one-pager + a PowerPoint slide (ADR-0446), with
+    # the operator's logic links (ADR-0539). The page module lays the slide out and the SHARED
+    # actions (web/onepager_actions.py — LODESTAR runs the same ones) decide what each route
+    # does; these routes only move bytes and state. ──
+
     @app.get("/onepager", response_class=HTMLResponse)
     def onepager() -> HTMLResponse:
         st = session()
@@ -124,6 +129,10 @@ def register_onepager(app: FastAPI, kit: RouteKit) -> None:
         if isinstance(got, str):
             return JSONResponse({"error": got}, status_code=422)
         return _export_response(fmt, got, "one-pager-list")
+
+    # ── /onepager-compare: two One-Pager lists — PRIOR and CURRENT — matched on the (swimlane,
+    # item) pair, every move in calendar days (ADR-0465). Same intake and the same shared actions
+    # as /onepager; the page module compares and lays out. ──
 
     @app.get("/onepager-compare", response_class=HTMLResponse)
     def onepager_compare() -> HTMLResponse:

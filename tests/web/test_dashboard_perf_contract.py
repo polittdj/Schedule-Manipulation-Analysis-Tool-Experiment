@@ -42,9 +42,10 @@ from schedule_forensics.importers.mspdi import parse_mspdi_text
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web import app as app_mod
+from schedule_forensics.web import chrome as chrome_mod
 from schedule_forensics.web import state as state_mod
-from schedule_forensics.web.app import _ANALYSIS_CACHE_MAX, SessionState, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.state import _ANALYSIS_CACHE_MAX
 
 _DAY = 480
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden"
@@ -189,7 +190,7 @@ def test_concurrent_cold_requests_compute_once(monkeypatch: pytest.MonkeyPatch) 
     n = 8
     barrier = threading.Barrier(n)
     spy = _Spy()
-    real = app_mod._compute_analysis
+    real = state_mod._compute_analysis
 
     def slow(*a: object, **k: object) -> object:
         spy.count += 1
@@ -225,7 +226,7 @@ def test_single_flight_exception_propagates_then_recovers(
     sch = _chain("boom")
     n = 6
     barrier = threading.Barrier(n)
-    real = app_mod._compute_analysis
+    real = state_mod._compute_analysis
     state = {"fail": True}
 
     def maybe_fail(*a: object, **k: object) -> object:
@@ -274,7 +275,7 @@ def test_distinct_keys_are_not_serialized(monkeypatch: pytest.MonkeyPatch) -> No
     schedules = {k: _chain(k) for k in keys}
     overlap = threading.Barrier(2, timeout=5)
     tripped = {"ok": False}
-    real = app_mod._compute_analysis
+    real = state_mod._compute_analysis
 
     def slow(*a: object, **k: object) -> object:
         try:
@@ -318,7 +319,7 @@ def test_cold_analysis_computes_each_dependency_once_default(
 ) -> None:
     sch = _chain("deps", status_date=dt.datetime(2026, 3, 2, 8, 0))
     audit, comp, reco = _dep_spies(monkeypatch)
-    app_mod._compute_analysis(sch, dcma_acumen_parity=False)
+    state_mod._compute_analysis(sch, dcma_acumen_parity=False)
     assert (audit.count, comp.count, reco.count) == (1, 1, 1)
 
 
@@ -327,7 +328,7 @@ def test_cold_analysis_parity_mode_computes_each_dependency_once(
 ) -> None:
     sch = _chain("deps", status_date=dt.datetime(2026, 3, 2, 8, 0))
     audit, comp, reco = _dep_spies(monkeypatch)
-    app_mod._compute_analysis(sch, dcma_acumen_parity=True)
+    state_mod._compute_analysis(sch, dcma_acumen_parity=True)
     # ADR-0282 Option A (ADR-0285): the findings follow the DISPLAYED audit, so parity mode reuses
     # the single parity audit (no second DEFAULT-audit recompute inside the recommender) — 1x/1x/1x,
     # exactly like default mode.
@@ -339,12 +340,12 @@ def test_cold_analysis_parity_mode_computes_each_dependency_once(
 def test_findings_and_narrative_follow_the_active_audit_per_mode() -> None:
     sch = _chain("equ", status_date=dt.datetime(2026, 3, 2, 8, 0))
     # default mode: findings/narrative equal the plain (default) recommend/narrative path
-    an = app_mod._compute_analysis(sch, dcma_acumen_parity=False)
+    an = state_mod._compute_analysis(sch, dcma_acumen_parity=False)
     assert an.findings == recommend(sch, current_cpm=an.cpm)
     assert an.narrative == build_narrative(sch, current_cpm=an.cpm)
     # ADR-0282 Option A: parity mode's findings/narrative follow the PARITY audit, so they equal the
     # parity recommend/narrative path (and the parity findings feed the narrative).
-    an_parity = app_mod._compute_analysis(sch, dcma_acumen_parity=True)
+    an_parity = state_mod._compute_analysis(sch, dcma_acumen_parity=True)
     assert an_parity.findings == recommend(sch, current_cpm=an_parity.cpm, acumen_parity=True)
     assert an_parity.narrative == build_narrative(
         sch, current_cpm=an_parity.cpm, precomputed_findings=an_parity.findings
@@ -424,7 +425,7 @@ def test_dashboard_payload_with_unsolvable_card_is_byte_identical(big: Schedule)
 def test_mid_flight_wipe_does_not_repopulate(monkeypatch: pytest.MonkeyPatch) -> None:
     st = SessionState()
     sch = _chain("wipe")
-    real = app_mod._compute_analysis
+    real = state_mod._compute_analysis
     gate = threading.Event()
 
     def slow(*a: object, **k: object) -> object:
@@ -493,8 +494,8 @@ def test_target_control_and_banner_scope_to_active_project() -> None:
     assert st.set_active_project(beta_pid)
     st.set_target(100)
 
-    control = app_mod._render_target_control(st)
-    banner = app_mod._endpoint_banner(st)
+    control = chrome_mod._render_target_control(st)
+    banner = chrome_mod._endpoint_banner(st)
     # UID 100 exists in BOTH projects; with Beta active, Alpha's label must not leak, and the
     # banner's population must be Beta's two activities, not all four across both projects.
     assert "ALPHA COMPLETE" not in control

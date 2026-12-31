@@ -47,15 +47,10 @@ import pydantic
 
 from schedule_forensics.importers._common import (
     DATE_REQUIRING_CONSTRAINTS,
-    ImporterError,
     anchored_project_start,
     clamped_percent_or_none,
     decimal_digits,
     dominant_day_minutes,
-    iso_duration_to_exact_minutes,
-    iso_duration_to_minutes,
-    parse_datetime,
-    parse_float,
     parse_percent,
     weekday_from_source,
     working_time_span,
@@ -76,6 +71,13 @@ from schedule_forensics.model import (
     WorkPiece,
 )
 from schedule_forensics.model.resource import units_in_effect, value_in_effect
+from schedule_forensics.model.source_values import (
+    ImporterError,
+    iso_duration_to_exact_minutes,
+    iso_duration_to_minutes,
+    parse_datetime,
+    parse_float,
+)
 from schedule_forensics.model.units import MINUTES_PER_DAY
 
 logger = logging.getLogger("schedule_forensics.importers.mspdi")
@@ -133,8 +135,8 @@ _PERCENT_LAG_FORMATS = frozenset({19, 20})
 # --- the text: UTF-8 or UTF-16, established — or refused by name (ADR-0558) ---------
 
 #: What every encoding refusal tells the analyst to do: MS Project's own XML is UTF-8. Each
-#: refusal is one line that fits the 160 characters the upload's notice shows (``web/app.py``,
-#: the upload loop), so the remedy is never cut off.
+#: refusal is one line that fits the 160 characters the upload's notice shows (the upload loop of
+#: ``web/routes_session.py``), so the remedy is never cut off.
 _RESAVE = "Save it as XML again from Microsoft Project, which writes UTF-8"
 #: The most of a declared encoding name a refusal repeats — the grammar sets no limit, and a
 #: longer name would push the remedy out of the notice.

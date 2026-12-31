@@ -13,7 +13,8 @@ from schedule_forensics.engine.path_counterfactual import (
     PathCounterfactual,
     RevertedActivity,
 )
-from schedule_forensics.web.app import SessionState, _render_counterfactual, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.evolution import _render_counterfactual
 
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden" / "project2_5"
 
@@ -159,7 +160,7 @@ def test_bad_and_empty_export_paths(client: TestClient) -> None:
 
 def test_local_backend_helpers_refuse_remote_endpoints() -> None:
     from schedule_forensics.ai.backend import AIConfig
-    from schedule_forensics.web.app import _ollama_or_none, _openai_or_none
+    from schedule_forensics.web.settings import _ollama_or_none, _openai_or_none
 
     remote = AIConfig(backend="ollama", endpoint="http://evil.example.com:11434")
     assert _ollama_or_none(remote) is None
@@ -276,7 +277,7 @@ class _FakeProbe:
 def test_ai_status_note_branches(monkeypatch: object) -> None:
     from schedule_forensics.ai.backend import AIConfig
     from schedule_forensics.web import settings as setmod
-    from schedule_forensics.web.app import _ai_status_note
+    from schedule_forensics.web.settings import _ai_status_note
 
     mp = monkeypatch  # type: ignore[assignment]
     # null/cloud backends -> no status line
@@ -522,7 +523,7 @@ def test_task_iso_dates_stored_basis_and_missing() -> None:
 
     from schedule_forensics.model.schedule import Schedule
     from schedule_forensics.model.task import Task
-    from schedule_forensics.web.app import _task_iso_dates
+    from schedule_forensics.web.driving import _task_iso_dates
 
     sch = Schedule(
         name="s",
@@ -552,7 +553,7 @@ def test_task_iso_dates_stored_basis_and_missing() -> None:
 
 def test_dcma_metric_cell_for_an_undocumented_metric() -> None:
     from schedule_forensics.engine.dcma_audit import AuditCheck, CheckStatus
-    from schedule_forensics.web.app import _dcma_metric_cell
+    from schedule_forensics.web.analysis import _dcma_metric_cell
 
     check = AuditCheck(
         metric_id="NOT_A_REAL_METRIC",
@@ -571,7 +572,7 @@ def test_dcma_metric_cell_for_an_undocumented_metric() -> None:
 
 
 def test_dcma_definition_cell_for_an_undocumented_metric() -> None:
-    from schedule_forensics.web.app import _dcma_definition_cell
+    from schedule_forensics.web.analysis import _dcma_definition_cell
 
     assert _dcma_definition_cell("NOT_A_REAL_METRIC") == "<td></td>"
 
@@ -596,7 +597,7 @@ def test_groups_breakdown_table_with_no_values() -> None:
 
 def test_briefing_table_html_handles_an_absent_table() -> None:
     from schedule_forensics.ai.briefing import BriefingSection
-    from schedule_forensics.web.app import _briefing_table_html
+    from schedule_forensics.web.briefing import _briefing_table_html
 
     section = BriefingSection("Empty", (), kind="prose", table=None)
     assert _briefing_table_html(section) == ""

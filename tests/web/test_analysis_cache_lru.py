@@ -13,7 +13,8 @@ import datetime as dt
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web.app import SessionState, _LRUCache
+from schedule_forensics.web.app import SessionState
+from schedule_forensics.web.state import _LRUCache
 
 _DAY = 480
 

@@ -21,15 +21,12 @@ import pathlib
 import pytest
 
 from schedule_forensics.engine.cpm import datetime_to_offset, offset_to_datetime
-from schedule_forensics.importers._common import (
-    ImporterError,
-    anchored_project_start,
-    modelled_shift_start,
-)
+from schedule_forensics.importers._common import anchored_project_start, modelled_shift_start
 from schedule_forensics.importers.json_schedule import parse_json_text, to_json_text
 from schedule_forensics.importers.mspdi import parse_mspdi, parse_mspdi_text
 from schedule_forensics.importers.xer import parse_xer
 from schedule_forensics.model import Calendar, Schedule
+from schedule_forensics.model.source_values import ImporterError
 from schedule_forensics.model.units import MINUTES_PER_CALENDAR_DAY
 
 FIXTURES = pathlib.Path(__file__).resolve().parents[1] / "fixtures"

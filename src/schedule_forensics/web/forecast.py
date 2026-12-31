@@ -11,7 +11,7 @@ methodology explainer, the per-field execution panel and its group rollup (ADR-0
 the page body and the ``/api/forecast`` drift payload. Every external referrer is a
 ``create_app`` route, which imports downward and stays put; that includes ``evm_view`` -
 ``_field_forecast_panel`` is served on /evm too (operator 2026-07-10), and the route reaches
-it through ``web.app``'s re-export exactly as ``forecast_view`` does. The export routes
+it by importing this module, exactly as ``forecast_view`` does. The export routes
 contribute NO movers: they build their tables from the engine (``carnac_table`` /
 ``forecast_tables`` / ``compute_field_forecast``) and the shared export machinery
 (``_bad_format`` / ``_solvable_versions`` / ``_export_response``), all multi-family stays.

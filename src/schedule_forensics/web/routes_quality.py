@@ -333,6 +333,8 @@ def register_quality(app: FastAPI, kit: RouteKit) -> None:
             out.append((key, a.scoped, a.cpm, a))
         return out
 
+    # ── Metric Workbench (ADR-0204): pick any library metric, computed per version like Acumen ──
+
     @app.get("/workbench", response_class=HTMLResponse)
     def workbench_view() -> HTMLResponse:
         st = session()
@@ -582,6 +584,11 @@ def register_quality(app: FastAPI, kit: RouteKit) -> None:
                     return None  # named but unsolvable — an error, never a substitution
                 return (key, a.scoped, a)
         return None
+
+    # ── Assessment Scorecards (issue #331): NASA STAT / GAO-10 / SRA-readiness + reserve sizing.
+    # A consolidation of already-validated metrics into three named frameworks
+    # (engine/scorecards.py) — no new metric math (Law 2). The reserve card runs the existing
+    # seeded SRA Monte-Carlo on demand (off the page-load path). ──
 
     @app.get("/scorecards", response_class=HTMLResponse)
     def scorecards_view(file: str = Query("")) -> HTMLResponse:

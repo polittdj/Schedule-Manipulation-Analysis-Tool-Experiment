@@ -19,13 +19,9 @@ from fastapi.testclient import TestClient
 
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web.app import (
-    SessionState,
-    UnifiedRisk,
-    _file_stored_sra_inputs,
-    _schedule_sra_fingerprint,
-    create_app,
-)
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.ssi import _file_stored_sra_inputs, _schedule_sra_fingerprint
+from schedule_forensics.web.state import UnifiedRisk
 
 DAY = 480
 

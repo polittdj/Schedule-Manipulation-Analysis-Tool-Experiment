@@ -64,7 +64,8 @@ from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import ConstraintType, Task
-from schedule_forensics.web.app import SessionState, _render_counterfactual, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.evolution import _render_counterfactual
 
 REPO = Path(__file__).resolve().parents[2]
 GOLDEN = REPO / "tests" / "fixtures" / "golden"
@@ -1896,7 +1897,7 @@ def test_a0923_cpm_011_a_leaver_whose_own_scheduling_input_changed_is_not_called
 #              SessionState and create_app (schedule_forensics.web.app)
 #   NEW        ``import html`` (stdlib),
 #              ``from schedule_forensics.model import Relationship, RelationshipType, Schedule``
-#              and ``_render_counterfactual`` from schedule_forensics.web.app (re-exported there)
+#              and ``_render_counterfactual`` from schedule_forensics.web.evolution
 #   constants  GOLDEN (REPO / "tests" / "fixtures" / "golden"), NS (the MSPDI namespace)
 #   fixture    the module-level autouse _air_gapped
 # Inputs: the committed, non-CUI goldens tests/fixtures/golden/fuse_hardfile/Hard_File_updated,

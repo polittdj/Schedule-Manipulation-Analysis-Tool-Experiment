@@ -2,7 +2,7 @@
 
 The same session is served to Polaris² (``create_app(st)`` behind a ``TestClient``) and to
 LODESTAR (a live ``LodestarServer`` on a free port), both on ONE frozen clock — Polaris²'s by
-``web.app._onepager_dates`` (every One-Pager route reads its dates through it; its
+``web.routes_onepager._onepager_dates`` (every One-Pager route reads its dates through it; its
 ``date.today()`` is the only clock there), LODESTAR's by the server's own third argument (A178
 ATK-Pe AMEND 8). HOW A TEST LOADS THE LIST differs, test by test: A1 uploads it to LODESTAR the way
 a browser uploads it (``_load_by_http``: the multipart POSTs of the upload routes); A2 loads it by

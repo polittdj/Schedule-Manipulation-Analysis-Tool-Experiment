@@ -29,12 +29,12 @@ import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.json_schedule import parse_json
 from schedule_forensics.importers.mpp_mpxj import parse_mpp
 from schedule_forensics.importers.mspdi import parse_mspdi
 from schedule_forensics.importers.xer import _WIDE_CODECS, _XER_BOMS, _XER_HEADERS, parse_xer
 from schedule_forensics.model import Schedule
+from schedule_forensics.model.source_values import ImporterError
 
 #: Hard cap — at most this many schedules may be loaded in one batch (§6.B required 10; raised
 #: to 20, then to 100 at the operator's request — drag-and-drop up to 100 files at once).

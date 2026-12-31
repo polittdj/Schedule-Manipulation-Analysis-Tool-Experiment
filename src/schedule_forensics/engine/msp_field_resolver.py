@@ -34,12 +34,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
-from schedule_forensics.importers._common import (
+from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.source_values import (
     iso_duration_to_minutes,
     parse_datetime,
     parse_float,
 )
-from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
 
 #: A resolved task value on the tool's axis (``int`` = working minutes; ``None`` = the field is

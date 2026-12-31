@@ -435,6 +435,12 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-31 (Job 2, the clean-up) — A test that goes must be asked what it caught, not what it was for
+
+* The clean-up deleted a test whose purpose was gone (every extracted name is still handed on by `app.py`). It also caught a stale copy of a constant, a renamed copy of a security check and another object under the right name, and nobody had written that down. It took three rounds of review to win those back. **Lesson:** before a guard is deleted, plant faults against it and keep the list of what it catches; its replacement must catch the same list.
+* The last hole closed when the test stopped reading what the source says and looked at what the running module holds. **Lesson:** an identity is checked with `is`, not by reading text.
+* Repairs were reviewed by the one who wrote them until the wait for CI gave time to notice it. **Lesson:** a NO-GO is closed by a reader, not by its author.
+
 ### 2026-12-31 (Job 2, pull request 1) — A guard that says no may be asking for the better spelling
 
 * The package was made to load lazily with `import_module(name)`, and LAW 1's census of transport primitives refused it: a module named by a variable can be any module. Spelled out with three plain imports it says the same and the census can read it. **Lesson:** when a guard goes red on something harmless, look for the way to write it that the guard can see through, before asking for an exception.

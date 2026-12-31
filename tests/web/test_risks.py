@@ -80,7 +80,7 @@ def test_quantified_render_helpers_show_all_figures() -> None:
     """The per-finding quant line and the ranking bar render every quantified figure, including the
     driving float to the target and the working-day schedule exposure."""
     from schedule_forensics.engine.recommendations import Category, Finding, Likelihood, Severity
-    from schedule_forensics.web.app import _finding_quant, _risk_matrix, _risk_ranking
+    from schedule_forensics.web.risks import _finding_quant, _risk_matrix, _risk_ranking
 
     f = Finding(
         category=Category.RISK,

@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from schedule_forensics.web.app import _ROLES, SessionState, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.state import _ROLES
 
 # carries a project_title AND a status date so a clean ingest raises NO advisory notice (both
 # the no-title and the mtime-tiebreak notices gate the role landing — audit ROLES-1/ADR-0256 —

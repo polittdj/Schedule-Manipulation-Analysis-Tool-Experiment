@@ -16,13 +16,14 @@ import os
 from pathlib import Path
 from typing import Any
 
-from schedule_forensics.importers._common import ImporterError, anchored_project_start
+from schedule_forensics.importers._common import anchored_project_start
 from schedule_forensics.model import Schedule
 from schedule_forensics.model.assignment import Assignment, CostPiece, WorkPiece
 from schedule_forensics.model.calendar import Calendar
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.resource import AvailabilityPeriod, Resource, ResourceType
 from schedule_forensics.model.saved_view import SavedFilter, SavedGroup
+from schedule_forensics.model.source_values import ImporterError
 from schedule_forensics.model.task import ConstraintType, Task, TaskType
 
 _DATE_FIELDS = (
@@ -48,7 +49,7 @@ def _dt(value: Any) -> dt.datetime | None:
         parsed = dt.datetime.fromisoformat(str(value))
     except ValueError as exc:
         raise ImporterError(f"invalid datetime in JSON schedule: {value!r}") from exc
-    # naive like every other importer (_common.parse_datetime): one tz-aware status_date mixed
+    # naive like every other importer (source_values.parse_datetime): one tz-aware status_date mixed
     # with naive versions crashed order_versions -> every multi-version page (QC audit D11)
     return parsed.replace(tzinfo=None)
 

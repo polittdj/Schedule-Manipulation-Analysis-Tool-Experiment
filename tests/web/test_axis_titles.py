@@ -181,7 +181,7 @@ DOM_TABLE_CAPTIONED = {
 
 #: DOM Gantt-family modules whose time axis is named by decision B1's OTHER mechanism: the ONE
 #: caption slot ``gantt.js``'s shared ``buildTierScale`` renders above the tiers whenever the
-#: served page carries a ``data-ts-caption`` marker (``app.py``'s ``_TS_CAPTION_MARK``). One
+#: served page carries a ``data-ts-caption`` marker (``components.py``'s ``_TS_CAPTION_MARK``). One
 #: shared edit labels all four consumers at a stroke; ``gantt.js`` itself is the primitive that
 #: RENDERS the slot, not a consumer, so it stays outside both captioned buckets.
 TIMESCALE_CAPTIONED = {

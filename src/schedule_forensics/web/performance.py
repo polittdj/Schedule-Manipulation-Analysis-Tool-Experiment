@@ -9,8 +9,8 @@ the memoised per-version G1-G5 block, the dataset builder both the page and the 
 chapter-07 "How we execute" header, and the page body with its fourteen chart mounts. The
 closure is **census-exact** for the first time in phase 3 (the prefix census said 326 ast lines;
 the referrer walk says the same four names, 326) — and it needs no descent: the only shared name
-the walk surfaced, ``_sources_line``, is called by the ROUTE, not by any mover, so it stays in
-``app.py`` with the other multi-family provenance helpers.
+the walk surfaced, ``_sources_line``, is called by the ROUTE, not by any mover, so it did not
+move here (it is in ``web/components.py`` with the other multi-family provenance helpers).
 
 Unlike the previous five slices, the export route DOES share a mover: ``export_performance``
 builds its five tables from ``_performance_data``, so both export formats are part of this

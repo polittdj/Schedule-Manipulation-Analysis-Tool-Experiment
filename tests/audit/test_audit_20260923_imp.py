@@ -54,11 +54,11 @@ from schedule_forensics.engine.cpm import (
     working_minutes_between,
 )
 from schedule_forensics.engine.driving_slack import compute_driving_slack
-from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.json_schedule import parse_json_text
 from schedule_forensics.importers.mspdi import parse_mspdi, parse_mspdi_text
 from schedule_forensics.importers.xer import parse_xer_text
 from schedule_forensics.model import ConstraintType
+from schedule_forensics.model.source_values import ImporterError
 from schedule_forensics.web.app import SessionState, create_app
 
 REPO = Path(__file__).resolve().parents[2]

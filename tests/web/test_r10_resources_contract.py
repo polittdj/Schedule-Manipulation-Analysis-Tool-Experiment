@@ -318,7 +318,8 @@ def test_embedded_json_payload_is_byte_identical_to_the_engine_helper(
     embedded bytes are EXACTLY what the helper emits from the same engine call — a real
     byte-diff against the source of truth, not a re-parse that could hide a rewrite."""
     from schedule_forensics.engine.resources import compute_resource_loading
-    from schedule_forensics.web.app import _latest_solvable, _resource_loading_json
+    from schedule_forensics.web.components import _latest_solvable
+    from schedule_forensics.web.resources import _resource_loading_json
 
     page = client.get(f"/resources?bucket={bucket}").text
     embedded = page.split("id=resData>", 1)[1].split("</script>", 1)[0]
