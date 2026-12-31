@@ -21979,3 +21979,10 @@ commit, not a rebase. The resolution:
 - **All nine moves are written and reviewed ahead of their pull requests** (seven reviewers, two each for margin, SRA, AI and session: GO on every one); they land one at a time. The operator approved a backup branch for them, `claude/polaris-split-backup`; it goes when the split is done.
 - **CI gave no machine from 20:03Z to 23:44Z on 2026-12-30.** With the operator's yes the lead cancelled the queued run to start it again, a few minutes after it had started by itself.
 - **The mover had a fault that only the proof saw:** a route left behind in `app.py` still needed a helper that had moved to the kit.
+
+## 2026-12-31 (Job 2, pull request 1) — the trends family's routes leave `app.py` (ADR-0600) · v1.0.347
+
+- **#788** was merged on 2026-12-31 05:21Z as `7e0f3a15`; `main`'s own runs: in progress when this was written (CI #2435; those of #787 were green: CI #2432, installer-smoke #1058, java-lookup-windows #13).
+- **18 routes and 5 helpers,** word for word; `app.py` 9,553 → 8,918 lines. The proof HELD at both ends of the FastAPI range.
+- `web/routekit.py` comes with it: the fourteen helpers that two or more families share. Those that read the running app are built once per app by `route_kit(app)` and handed over in a frozen `RouteKit`; the rest are plain module names.
+- **`web/__init__.py` looks its six names up when they are asked for** (PEP 562). It imported `web.app`, so importing ANY module of the package built the whole application first, and a routes file would have been loaded by the app it sits below. All 55 web modules load alone now, and only `app` loads `app`. Spelled without `importlib`: the Law 1 census of transport primitives refuses a module named by a variable, and it is right to.
