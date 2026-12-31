@@ -26,6 +26,7 @@ from schedule_forensics.ai.ollama_process import OllamaLauncher
 from schedule_forensics.engine.cache import get_default_cache
 from schedule_forensics.logging_redaction import configure_logging
 from schedule_forensics.net_guard import assert_local_only, is_loopback_host
+from schedule_forensics.program_lookup import clean_own_path
 from schedule_forensics.web.app import create_app
 from schedule_forensics.web.app import serve as serve_app
 
@@ -55,6 +56,33 @@ def _ensure_streams() -> None:
         if getattr(sys, name) is None:
             # the sink must outlive this function — uvicorn holds it for the process life
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))  # noqa: SIM115
+
+
+def _open_page(url: str) -> bool:
+    """Open ``url`` in the desktop's browser: what ``main()`` uses unless it is handed a browser.
+
+    **Windows** looks for a program in the working folder BEFORE ``PATH``, so a clean ``PATH``
+    closes nothing there. ``os.startfile`` — the desktop's own handler for the address — is asked
+    here, and its failure ends it: ``webbrowser.open`` would go on to ``firefox`` and the others by
+    a bare name, which runs one planted in the working folder (ADR-0561; Marco's rule since 2.5).
+    The address is told instead: on the console, or in a message box where the desktop icon has
+    none — a server that no browser ever reached does not stop itself.
+
+    Elsewhere the standard library opens it; ``main()`` has cleaned the ``PATH`` it looks along."""
+    if sys.platform == "win32":
+        try:
+            os.startfile(url)  # nosec B606 — the desktop's own handler for this address, no shell
+        except OSError:
+            told = f"The page did not open by itself. Open this address in your browser:\n\n{url}"
+            if sys.__stderr__ is not None:  # a console: the ORIGINAL stream, None under pythonw
+                print(told)
+            else:
+                from schedule_forensics import __main__ as bootstrap
+
+                bootstrap._message_box(told, error=False)
+            return False
+        return True
+    return webbrowser.open(url)
 
 
 def find_free_port(host: str = DEFAULT_HOST) -> int:
@@ -268,6 +296,11 @@ def main(
     ``serve``/``browser``/``timer``/``ollama`` are injectable for testing.
     """
     _ensure_streams()  # pythonw (the desktop icon) launches with stdout/stderr = None
+    # ADR-0561, the operator's decision of 2026-12-30: before any thread and before anything is
+    # looked up by name, PATH is cleaned of every folder that is read from the working folder — so
+    # the browser's own lookup (`webbrowser`), and every library's, never runs what was planted
+    # there.
+    clean_own_path()
     # Law 1, before anything is served: install the CUI-redacting log handler (every later
     # log call is redacted), then fail closed if any egress-capable dependency reached the
     # runtime. create_app() repeats both — this earlier call keeps the window between
@@ -277,7 +310,7 @@ def main(
     if not is_loopback_host(host):
         raise ValueError(f"refusing to bind non-loopback host {host!r} — the tool is local-only.")
     serve_fn = serve or serve_app
-    browser = browser or webbrowser.open
+    browser = browser or _open_page
     chosen_port = port if port is not None else find_free_port(host)
 
     # ADR-0334: claim the port BEFORE arming the browser timer, so a browser never opens onto a

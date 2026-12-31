@@ -1219,18 +1219,13 @@ def _program_on_path(program: str) -> str | None:
     folder only where ``PATH`` names it by its full path; on Windows the standard library's lookup,
     and an answer that is no full path is never used. NOT found by it (LS-V2-X2): what the browser
     is opened with on Windows (``os.startfile``, the desktop's own handler for the address) and on
-    macOS (``webbrowser``'s ``osascript`` — on Python 3.10 by a BARE name through a shell, read in
-    its source; UNVERIFIED there, no such host)."""
+    macOS (``webbrowser``'s ``osascript``, by a BARE name through a shell on older patch releases
+    of Python): there :func:`clean_own_path` is what keeps the working folder out."""
     if _WINDOWS:
         found = shutil.which(program)
         return found if found and _full(found) else None
     path = os.environ.get("PATH")
-    if path is None:
-        try:
-            path = os.confstr("CS_PATH")
-        except (AttributeError, ValueError, OSError):
-            path = os.defpath
-    for folder in (path or "").split(os.pathsep):
+    for folder in (_default_path() if path is None else path).split(os.pathsep):
         if _full(folder):
             found = shutil.which(os.path.join(folder, program))
             if found:
@@ -1238,19 +1233,68 @@ def _program_on_path(program: str) -> str | None:
     return None
 
 
+def _default_path() -> str:
+    """The system's default search path, as ``shutil.which`` reads it for an unset ``PATH``; on
+    Windows, Windows' own two folders — ``os.defpath`` there is ``.;C:\\bin``: the working folder,
+    and a folder that any signed-in user of a default Windows may create."""
+    if _WINDOWS:
+        root = os.environ.get("SYSTEMROOT") or ""
+        root = root if _full(root) else r"C:\Windows"
+        return os.pathsep.join((os.path.join(root, "System32"), root))
+    try:
+        path = os.confstr("CS_PATH")
+    except (AttributeError, ValueError, OSError):
+        path = os.defpath
+    return path or ""
+
+
+#: ``PATH`` as it was written (``None``: not set), and what :func:`clean_own_path` made of it.
+_path_written: tuple[str | None, str] | None = None
+
+
+def clean_own_path() -> None:
+    """Rewrite Marco's own ``PATH`` to the folders it names by a FULL path, in order — once, at
+    the top of ``main()``, before anything is started or looked up by name. Then what Marco starts
+    (``gio``, PowerShell, Java, the browser's opener) and what the standard library runs by a bare
+    name (macOS's ``osascript``) never reach the working folder. ``PATH`` is never left empty:
+    ``subprocess`` and the shell read ``""`` as the working folder; with no full folder in it the
+    system's default search path stands in. The product's rule, word for word
+    (``program_lookup.clean_own_path``, ADR-0561): Marco's archive does not carry that module, and
+    ``tests/test_browser_door.py`` holds the two to one answer."""
+    global _path_written
+    written = os.environ.get("PATH")
+    for path in (written or "", _default_path(), os.defpath):
+        folders = [folder for folder in path.split(os.pathsep) if folder and _full(folder)]
+        if folders:
+            break
+    cleaned = os.pathsep.join(folders)
+    if cleaned != written:  # else nothing to clean — and what an earlier call cleaned is kept
+        os.environ["PATH"] = cleaned
+        _path_written = (written, cleaned)
+
+
+def path_as_written() -> str | None:
+    """``PATH`` as it was before :func:`clean_own_path` — while ``PATH`` is still what that made of
+    it; changed since, it is ``PATH`` itself. What :func:`_passed_over` names folders from."""
+    now = os.environ.get("PATH")
+    return _path_written[0] if _path_written is not None and now == _path_written[1] else now
+
+
 def _passed_over() -> list[str]:
     """The settings of the Java search that name a folder by a path that is no FULL path on this
     platform (:func:`_full`), each as written — the product's ``_passed_over`` (ADR-0556):
     ``JAVA_HOME``, the folders of ``PATH`` (an empty entry means the working folder; each named
     once, in ``PATH``'s order), ``LOCALAPPDATA``. The search passed each over: none is looked in,
-    except that on Windows the standard library's own ``PATH`` lookup still looks in a relative
-    folder — a Java found there is not used (:func:`_java_on_path`). A ``PATH`` set but empty
-    names no folder at all, as in the standard library. Pure: the file system is never asked."""
+    except that on Windows the standard library's own lookup still looks in the working folder
+    first — a Java found there is not used (:func:`_java_on_path`). A ``PATH`` set but empty
+    names no folder at all, as in the standard library. ``PATH`` is read as it was written: Marco
+    cleans its own at startup, which leaves nothing to name (:func:`path_as_written`). Pure: the
+    file system is never asked."""
     named: list[str] = []
     java_home = os.environ.get("JAVA_HOME")
     if java_home and not _full(java_home):
         named.append(f"JAVA_HOME ({java_home})")
-    path = os.environ.get("PATH")
+    path = path_as_written()
     folders = dict.fromkeys(
         folder or "an empty entry" for folder in (path or "").split(os.pathsep) if not _full(folder)
     )

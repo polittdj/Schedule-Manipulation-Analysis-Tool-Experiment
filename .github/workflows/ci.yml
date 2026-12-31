@@ -665,6 +665,23 @@ jobs:
             exit 1
           fi
 
+      # ADR-0561 (the operator's decision of 2026-12-30): POLARIS (3.11, the harness) and Marco (3.11
+      # and the shipped archive on 3.10) are STARTED in a folder full of planted programs on each
+      # of the three systems, because each finds its browser its own way: Linux and macOS along PATH,
+      # Windows in the working folder first, whatever PATH says. The platform is a branch in the
+      # module, so a skip here is a failure too.
+      - name: No planted program runs when the browser opens, and a skip is a FAILURE (ADR-0561)
+        env:
+          LODESTAR_PYTHON310: ${{ steps.py310.outputs.python-path }}
+        run: |
+          set -o pipefail
+          pytest -q tests/test_browser_door.py -p no:cacheprovider -rs 2>&1 | tee door.txt
+          if grep -qE "^SKIPPED|[0-9]+ skipped" door.txt; then
+            echo "::error::the planted-program proofs SKIPPED — nothing was proved on this system"
+            grep -E "^SKIPPED" door.txt || true
+            exit 1
+          fi
+
   # Stable aggregate status (named "check") so branch protection has a single
   # context to require regardless of the matrix dimensions.
   #

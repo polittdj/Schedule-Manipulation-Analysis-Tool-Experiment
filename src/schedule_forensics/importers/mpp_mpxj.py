@@ -82,6 +82,7 @@ from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.msp_views import parse_views_json_text
 from schedule_forensics.importers.mspdi import decode_mspdi_bytes, parse_mspdi_text
 from schedule_forensics.model import Schedule
+from schedule_forensics.program_lookup import path_as_written
 
 logger = logging.getLogger("schedule_forensics.importers.mpp_mpxj")
 
@@ -640,18 +641,20 @@ def _passed_over() -> list[str]:
     """The settings of the Java lookup that name a folder by a path that is NOT absolute on this
     platform, each as written (ADR-0556): ``JAVA_HOME``, folders of ``PATH`` (an empty entry means
     the working folder), ``LOCALAPPDATA``. The lookup passed each over: none is looked in, except
-    that on Windows the standard library's own ``PATH`` lookup still looks in a relative folder —
-    a Java found there is not used (:func:`_java_on_path`)."""
+    that on Windows the standard library's own lookup still looks in the working folder first —
+    a Java found there is not used (:func:`_java_on_path`). ``PATH`` is read as the operator wrote
+    it: the tool cleans its own at startup, which leaves nothing to name (ADR-0561)."""
     named: list[str] = []
     java_home = os.environ.get("JAVA_HOME")
     if java_home and not _absolute_here(java_home):
         named.append(f"JAVA_HOME ({java_home})")
+    path = path_as_written()
     folders = dict.fromkeys(
         folder or "an empty entry"
-        for folder in os.environ.get("PATH", "").split(os.pathsep)
+        for folder in (path or "").split(os.pathsep)
         if not _absolute_here(folder)
     )
-    if os.environ.get("PATH") and folders:
+    if path and folders:
         named.append(f"PATH ({', '.join(folders)})")
     local_appdata = os.environ.get("LOCALAPPDATA")
     if local_appdata and not _absolute_here(local_appdata):

@@ -385,9 +385,11 @@ TRANSPORT_SITES: dict[str, frozenset[str]] = {
     # the socket through ollama's machinery and no spelling in its own text shows it
     "ai/openai_compat.py": frozenset({"schedule_forensics.ai.ollama._urllib_header_opener"}),
     # the loopback launcher handshake (single-instance probe, shutdown POST on 127.0.0.1) and the
-    # browser it opens on the local page
+    # browser it opens on the local page — Windows' own opener there, which hands the loopback
+    # address to the desktop (ADR-0561), as Marco's does
     "launcher.py": frozenset(
         {
+            "os.startfile",
             "socket.socket",
             "urllib.request.Request",
             "urllib.request.build_opener",

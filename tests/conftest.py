@@ -122,6 +122,31 @@ def _isolate_schedule_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("SF_AI_LOG_DIR", str(tmp_path / "sf-state"))
 
 
+#: The two modules that clean the process's ``PATH`` at startup and remember what it said.
+_PATH_CLEANERS = ("schedule_forensics.program_lookup", "schedule_forensics.lodestar.mpp_bridge")
+
+
+@pytest.fixture(autouse=True)
+def _path_comes_back() -> Iterator[None]:
+    """Put ``PATH`` back after each test, and forget what it said before (ADR-0561).
+
+    ``launcher.main()`` and Marco's ``main()`` clean the process's own ``PATH`` and remember what
+    was written; the suite calls both in this very process, 23 times. Left alone, the clean ``PATH``
+    and the memory would reach every later test in the shard, and a test of the "Passed over"
+    notice would pass or fail by the order it ran in."""
+    written = os.environ.get("PATH")
+    try:
+        yield
+    finally:
+        if written is None:
+            os.environ.pop("PATH", None)
+        else:
+            os.environ["PATH"] = written
+        for name in _PATH_CLEANERS:
+            if name in sys.modules:
+                sys.modules[name]._path_written = None  # type: ignore[attr-defined]
+
+
 @cache
 def _load_golden(name: str) -> Schedule:
     return parse_mspdi(_GOLDEN_DIR / f"{name}.mspdi.xml")

@@ -1,4 +1,4 @@
-# Marco 3.1.0: User Manual
+# Marco 3.1.1: User Manual
 
 ## 1. What Marco is
 
@@ -384,6 +384,8 @@ Questions or issues: David Politte, [david.j.politte@nasa.gov](mailto:david.j.po
 ## 25. What is new in 3.1
 
 **A summary task has a dark part**, as a task has: to the status date when all work up to that date is done, or to the first day of work left undone under it (chapter 9). The words beside the dark key under the slide are now *Shaded: work done*. A file you exported before 3.1 keeps its plain summaries when you restore it. Load the schedule again to see them dark.
+
+**Marco is stricter about the programs it starts.** It takes them only from folders your computer names in full, never from the folder you started it in. You do not have to do anything.
 
 What was new in 3.0:
 

@@ -20,9 +20,11 @@ from schedule_forensics.lodestar import mpp_bridge
 
 @pytest.fixture(autouse=True)
 def _a_bridge_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A fresh stop flag, table of live conversions, memory of folders left behind and lock —
-    the bridge's whole state — for this test alone; the process's own come back afterwards."""
+    """A fresh stop flag, table of live conversions, memory of folders left behind, lock and memory
+    of the ``PATH`` that was written — the bridge's whole state — for this test alone; the process's
+    own come back afterwards."""
     monkeypatch.setattr(mpp_bridge, "_STOPPED", threading.Event())
     monkeypatch.setattr(mpp_bridge, "_LIVE", {})
     monkeypatch.setattr(mpp_bridge, "_LEFT", {})
     monkeypatch.setattr(mpp_bridge, "_CONVERTING", threading.Lock())
+    monkeypatch.setattr(mpp_bridge, "_path_written", None)

@@ -1,6 +1,6 @@
 # ADR-0561 — Every program the tool's own code runs by name is taken only from a folder named by an ABSOLUTE path: on POSIX a `.`, an empty entry or a relative folder of `PATH` (and, for the spawns that passed a bare name to `subprocess`, `PATH=""` itself) handed `ollama`, `nvidia-smi`, `pkill`, `sysctl`, `vm_stat` and LODESTAR's `gio` a program planted in the working folder, and each was RUN — so was a planted `ollama.exe` under a relative `LOCALAPPDATA`; one helper now finds every one of them, the ADR-0556 way, and what the tool starts inherits a `PATH` of absolute folders only · v1.0.343
 
-**Status:** Accepted · **Date:** 2026-12-04 · **Extends:** ADR-0556 (pull request #746 — the product's Java lookup; the
+**Status:** Accepted (extended on 2026-12-30 by the operator's decision on the browser, below) · **Date:** 2026-12-04 · **Extends:** ADR-0556 (pull request #746 — the product's Java lookup; the
 same rule, written once for every other program; its "Deliberately NOT done" named this class) · **Relates:**
 ADR-0315 (the Ollama lifecycle), ADR-0539 / ADR-0548 (LODESTAR's archive and its Python 3.10 promise) · **Ships:**
 v1.0.343 (landed on 2026-12-28, "At the landing"); first v1.0.315, assigned by the merge coordinator, session A172 (v1.0.312 is #746's, v1.0.313 #748's, v1.0.314 #751's;
@@ -181,9 +181,74 @@ started from were found as `./nvidia-smi` and `./ollama`. What changed since:
 - **LODESTAR is becoming Marco** (pull request #784, ADR-0597). The test that plants a `gio` asks the program what its
   shortcut is called instead of naming `LODESTAR.desktop`, so it holds before and after the new name.
 
+## The operator's decision of 2026-12-30: the tool's own `PATH` is cleaned once, at startup (v1.0.346, Marco 3.1.1)
+
+The question was open under "Deliberately NOT done": the standard library's `webbrowser` finds its browsers itself. The
+operator chose **option (a)**, in POLARIS and in Marco, "so no planted program can be run when the browser opens", and
+approved two additions with the plan (`docs/STATE/polaris-split/PLAN.md`, calls 1 and 2).
+
+**Measured first,** on `main` @ `d20db743`, by starting POLARIS itself (`launcher.main()`) in a folder of planted
+programs, Python 3.11.18 and 3.13.18, Linux:
+
+| `PATH` | planted programs RUN by one start |
+| --- | --- |
+| `.:/usr/bin:/bin` | `xdg-settings`, `xdg-open`, `gio`, `x-www-browser`, and on 3.11 `firefox` too |
+| `:/usr/bin:/bin`, `/usr/bin:/bin:`, `rel:/usr/bin:/bin` | `xdg-settings`, `xdg-open` (more on some) |
+| `""` | `xdg-settings` |
+| `/usr/bin:/bin` (control) | none |
+
+1. **`clean_own_path()`** (`program_lookup.py`; Marco's own copy in `lodestar/mpp_bridge.py`, whose archive does not carry
+   that module) keeps the folders `PATH` names by an absolute path, in order. It runs at the top of `main()` in
+   both programs, before any thread and before anything is started or looked up. So every library follows the rule, and
+   so does everything the tool starts: `shortcut.py`'s `gio` and PowerShell too, the corner "At the landing" left open.
+2. **`PATH` is never left empty,** because `subprocess` and the shell read `""` as the working folder. With no absolute
+   folder left, or no `PATH`, the system's default search path is written. On Windows that is `System32` and the Windows
+   folder, not the standard library's `.;C:\bin` (any signed-in user of a default Windows may create `C:\bin`);
+   `absolute_path_env` gets the same default. **A changed answer:** with `PATH=""` or only relative folders the system's
+   own programs, its Java included, are now found where nothing was.
+3. **The notice still names what was passed over.** ADR-0562's "Passed over: PATH (…)" and Marco's twin read `PATH` when a
+   schedule is loaded, long after the clean-up, and would have gone silent (executed: `['PATH (., rel)']` before, `[]`
+   after). `path_as_written()` gives back what was written, but only while `PATH` is still what the clean-up made of it.
+4. **Windows (call 1).** There the working folder is searched BEFORE `PATH`, so (a) alone closes nothing: when
+   `os.startfile` fails, `webbrowser` goes on to `firefox` and others by bare name. POLARIS now asks `os.startfile` and
+   nothing else, Marco's rule since 2.5. **Given up:** the fallback to another browser, and `BROWSER` on Windows. When the
+   opener fails the address is told, on the console or, under the desktop icon, which has none, in a message box.
+5. **The start lines (call 2).** The installers' and `packaging/`'s start lines ran `python -c` or `python -m`, which put
+   the working folder FIRST on `sys.path`: a planted `webbrowser.py` ran before any code of the tool's (executed). They now
+   carry `-P` (Python 3.11, POLARIS's own floor).
+
+**Proved** by `tests/test_browser_door.py`, which starts both programs in a folder of planted ones, on Linux, Windows and
+macOS (CI's `lodestar-py310` job; the platform is a branch, and a skip fails the step), POLARIS on 3.11 and 3.13, Marco from
+`src` and from the shipped archive, on 3.10 too. On `main`: **38 failed, 4 passed** (three of the four hold the notice,
+which was not broken yet; the fourth counts the start lines). Then one part of the fix was broken at a time: **23 of 23 red by name.**
+
+**An independent review** started both programs again with every program name of its machine planted, and got none of them
+to run. It broke the TESTS instead: 17 faults of its own, 12 not caught. Four mattered little; the other eight are caught
+now, each executed: a kept `~/bin` or `..`, in both copies, and `./bin`; a message box that never opens, or swaps its title and
+its text; a notice that names "an empty entry" for `PATH=""`, in both copies. It also found the macOS stand-in for
+`osascript` failing at random (it called `cat`, which the clean `PATH` does not hold: Python wrote into a closed pipe);
+with a Mac imitated on Linux, 8 of 8 red with the old one and 8 of 8 green with the new.
+
+**Limits, stated:**
+
+- **`BROWSER`.** On Linux and macOS a `BROWSER` that names a program by a relative path (`./x`) is still run: it names a
+  program outright, as `SF_JAVA` does, and somebody has to set it. A bare name in it is looked up along the clean `PATH`.
+- **Before Python starts.** `Marco.bat`, `marco.sh` and `packaging/`'s `.bat` and `.vbs` find Python by its bare name, and
+  `cmd.exe` looks in the current folder first. Whoever can plant a `py.exe` beside `Marco.bat` could replace `Marco.pyz`.
+- **`PYTHONPATH`.** `-P` keeps the working folder out of where Python imports from; it does not clean `PYTHONPATH`. One with
+  an empty entry or `.` in it (`export PYTHONPATH=$PYTHONPATH:/x`) still names the working folder, and a planted
+  `webbrowser.py` there still runs (executed, 3.11 and 3.13). Marco is not affected: its archive drops `PYTHONPATH`. `-E`
+  in the start lines would close it, and would also switch off every other `PYTHON…` setting: not done, the operator's call.
+- **`python -m schedule_forensics.launcher` typed without `-P`** imports from the working folder. The guides name it with `-P`.
+- **The installers' own `-m schedule_forensics.desktop_icon` and `-m pip`** run without `-P`, once, while installing.
+- **A folder named by its full path is trusted,** as before, the working folder itself included.
+- **On Windows an entry in quotes, or an unexpanded `%NAME%`, is not an absolute path** and is left out. The tool's own
+  lookups could not use one before either.
+
 ## Deliberately NOT done
 
-- **The standard library's `webbrowser`** (measured above: a planted `xdg-open` RUN at the tool's start). It looks up
+- **The standard library's `webbrowser`** (measured above: a planted `xdg-open` RUN at the tool's start) — **decided on
+  2026-12-30: option (a), above.** The question as it stood: it looks up
   and caches its browsers itself, by `shutil.which`, and runs some by bare name later — no call site of the tool's
   passes it a program. The fix is a design choice, **the operator's to rule on**: (a) at the two entry points
   (`launcher.py`, `lodestar/__main__.py`) rewrite the tool's own `PATH` once, before any thread, to its absolute
@@ -223,7 +288,9 @@ started from were found as `./nvidia-smi` and `./ollama`. What changed since:
   `OLLAMA_HOST` on top, as before): a started program that relied on a relative folder of the tool's `PATH` no longer
   finds it there.
 - `PATH=""` now means "no program" for every spawn, as it already did for `shutil.which` (before: the working folder).
-- On Windows, a program of the same name in the working folder, or in a folder `PATH` names by a relative path, hides
+  Since 2026-12-30 that holds only for code that runs without `main()`: at startup an empty `PATH` becomes the system's own.
+- On Windows, a program of the same name in the working folder, or in a folder `PATH` names by a relative path (since
+  2026-12-30 the clean-up at startup takes those out, and the working folder alone is left), hides
   `PATH`'s own from that lookup (the standard library answers with it first; the answer is refused): `taskkill` and
   `powershell` are then found in `System32`; `nvidia-smi` and `ollama` by their install-folder scans; the shortcut
   starts the running interpreter instead of `py -3`; `pwsh` is not found (the shortcut writer still has `powershell`). A drive-less install path (one of the POSIX ones) is read from the root of the working folder's
