@@ -4,8 +4,9 @@ The 2026-08-18 census that settled the route population was measured with a plug
 committed, so its numbers could not be re-derived. This module keeps the committed instrument
 honest on four fronts, each with its own way to fail:
 
-* the POPULATION floor (139 — the campaign's 2026-08-27 figure): an inventory below it means the
-  instrument stopped seeing the whole app; the check is proven able to fail on a fake population;
+* the POPULATION floor (162 on 2026-12-30, 139 when the campaign wrote it): an inventory below it
+  means the instrument stopped seeing the whole app; the check is proven able to fail on a fake
+  population;
 * the MATCHER: the recorder resolves a request to the template the app's own router chose —
   a parameterized page, a POST-only route, a mount, and a 404 on an existing template — never a
   hand-written mapping (the 2026-08-17 instrument probed every URL as GET and mis-resolved every

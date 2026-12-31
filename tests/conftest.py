@@ -57,6 +57,28 @@ def reset_redacting_logging() -> Iterator[None]:
         lr._configured = saved_configured
 
 
+@contextmanager
+def _logging_put_back() -> Iterator[None]:
+    """The ``schedule_forensics`` logger as it was before the block, whatever was done to it."""
+    import schedule_forensics.logging_redaction as lr
+
+    root = logging.getLogger("schedule_forensics")
+    saved = (root.handlers[:], root.propagate, root.level, lr._configured)
+    try:
+        yield
+    finally:
+        root.handlers[:], root.propagate, level, lr._configured = saved
+        root.setLevel(level)
+
+
+@pytest.fixture(scope="session")
+def put_logging_back() -> Callable[[], AbstractContextManager[None]]:
+    """For a fixture of a wider scope that builds the app: it is set up BEFORE the per-test restorer
+    below looks at the logger, so what it changes would be taken for how things were, and left to
+    every module after it (ADR-0599's own oracle did that; CI's floor job said so)."""
+    return _logging_put_back
+
+
 @pytest.fixture(autouse=True)
 def _restore_redacting_logging() -> Iterator[None]:
     """Undo any ``configure_logging`` a test triggers, so logging state cannot leak forward.
@@ -83,20 +105,8 @@ def _restore_redacting_logging() -> Iterator[None]:
     startup-wiring test must freshly install the handler; this one *post*-restores. Being autouse,
     this fixture is set up first and torn down last, so it runs after that fixture's own restore.
     """
-    import schedule_forensics.logging_redaction as lr
-
-    root = logging.getLogger("schedule_forensics")
-    saved_handlers = root.handlers[:]
-    saved_propagate = root.propagate
-    saved_level = root.level
-    saved_configured = lr._configured
-    try:
+    with _logging_put_back():
         yield
-    finally:
-        root.handlers[:] = saved_handlers
-        root.propagate = saved_propagate
-        root.setLevel(saved_level)
-        lr._configured = saved_configured
 
 
 @pytest.fixture(autouse=True)

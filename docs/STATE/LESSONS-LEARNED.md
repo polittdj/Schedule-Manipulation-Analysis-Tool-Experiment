@@ -435,6 +435,16 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-31 (Job 2, pull request 0) — Before you move a thing, list who is watching the place it stood
+
+* A test that reads one named file, a patch put on one named module, a count of what one file holds: each stays green when its subject leaves, and guards nothing. **Lesson:** before a move, search for every reader of the OLD place, and give each a floor or a control that goes red when it finds nothing.
+* "Never called" passes when the fake is never the one that would be called. **Lesson:** a negative assertion needs a positive control beside it: call the thing once and see the fake answer.
+* The page comparison was trusted for months and had never sent 47 of the 50 POST routes. **Lesson:** count what an oracle REACHES before quoting what it proves.
+* The proof tool was tried on every fault its author could think of, and a stranger walked three changes through it in an hour: it skipped the scaffolding it expected, knew a function by its name, and read only the files it was about. **Lesson:** what a checker SKIPS is what a reviewer attacks first; let it refuse everything it does not recognise.
+* A fixture that serves a whole file is set up before the per-test one that puts things back, so what it changes is taken for how things were: the new oracle switched logging off for every file after it, and only CI's oldest-versions job saw it. **Lesson:** a wider fixture cleans up after itself; and run a new test file FOLLOWED by an old one, on the floor versions too.
+* A queued run was cancelled by a script that had just printed that it was running. **Lesson:** look, then decide, in two steps; a check and an irreversible act never share one command.
+* The whole job was rehearsed in a scratch copy in an hour, by script, before the first pull request. **Lesson:** where the work is mechanical and the proof is quick, rehearse to the end first; the surprises are then all in one place.
+
 ### 2026-12-30 (Job 1) — A decision is right about its words; ask what it is FOR
 
 * "Clean the PATH, so no planted program can run" was decided and correct, and on Windows it would have closed nothing: there the working folder comes before PATH. **Lesson:** test a decision against the purpose in its own sentence, on the operator's own system, and bring back the gap with the smallest thing that closes it.

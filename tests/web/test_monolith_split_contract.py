@@ -31,6 +31,7 @@ from pathlib import Path
 
 import pytest
 
+import route_layer
 import schedule_forensics.web.analysis as analysis_mod
 import schedule_forensics.web.app as app_mod
 import schedule_forensics.web.brief as brief_mod
@@ -183,55 +184,14 @@ LAYER_ORDER = (
     "app.py",
 )
 
-#: Guards whose claim is "nowhere in the view layer" (as opposed to "in this module's markup").
-#: They read raw source BY PATH, so a new view module shrinks their reach without going red.
-WHOLE_VIEW_LAYER_GUARDS = ("test_bar_drill.py", "test_presentation_fixes.py")
+#: Web modules that are no layer of the pages: a leaf each, named here so that a NEW module cannot
+#: stay outside :data:`LAYER_ORDER` unseen (ADR-0599).
+OUTSIDE_THE_ORDER = ("__init__.py", "help.py", "i18n.py", "offload.py", "system.py")
 
-#: The modules such a guard has to read. Markup-carrying only — `state.py` holds no HTML.
-VIEW_MODULES = (
-    "analysis.py",
-    "app.py",
-    "brief.py",
-    "briefing.py",
-    "card.py",
-    "cei.py",
-    "chrome.py",
-    "compare.py",
-    "components.py",
-    "curves.py",
-    "driving.py",
-    "evm.py",
-    "evolution.py",
-    "forecast.py",
-    "htmlkit.py",
-    "integrity.py",
-    "launch.py",
-    "lodestar_icons.py",
-    "lodestar_launch.py",
-    "lodestar_marco.py",
-    "lodestar_shell.py",
-    "lodestar_studio.py",
-    "margin.py",
-    "mission.py",
-    "onepager.py",
-    "onepager_compare.py",
-    "path.py",
-    "performance.py",
-    "portfolio.py",
-    "resources.py",
-    "ribbon.py",
-    "risks.py",
-    "scorecards.py",
-    "scurve.py",
-    "settings.py",
-    "sra.py",
-    "ssi.py",
-    "standards.py",
-    "trend.py",
-    "volatility.py",
-    "wbs.py",
-    "workbench.py",
-)
+#: Guards whose claim is "nowhere in the view layer" (as opposed to "in this module's markup").
+#: They read raw source BY PATH, so a list of files typed into them shrinks their reach at the next
+#: split without going red. They ask ``tests/route_layer.py`` instead (ADR-0599).
+WHOLE_VIEW_LAYER_GUARDS = ("test_bar_drill.py", "test_presentation_fixes.py")
 
 
 def _module_level_names(path: Path) -> set[str]:
@@ -313,19 +273,18 @@ def test_the_view_layer_only_ever_imports_downward(module_name: str) -> None:
 
 @pytest.mark.parametrize("guard_file", WHOLE_VIEW_LAYER_GUARDS)
 def test_whole_view_layer_guards_actually_read_the_whole_view_layer(guard_file: str) -> None:
-    """A guard claiming "nowhere in the view layer" must name EVERY view module.
+    """A guard claiming "nowhere in the view layer" must read EVERY view module.
 
-    ADR-0350's near-miss, pinned so phase 4 cannot repeat it: `_stat_cards` moved into
-    `components.py` while the em-dash sentinel guard still read `app.py` + `chrome.py` only. It
-    kept passing — over a subject that had shrunk. Adding a view module without widening these
-    guards is invisible by construction, so it fails HERE instead.
+    ADR-0350's near-miss: `_stat_cards` moved into `components.py` while the em-dash sentinel guard
+    still read `app.py` + `chrome.py` only. It kept passing — over a subject that had shrunk. The
+    cure then was a list in each guard, held to `VIEW_MODULES` by this test; every split had to
+    type its module three times. ADR-0599: the guards read the whole web layer, computed, and this
+    test holds them to that reader.
     """
     src = (Path(__file__).parent / guard_file).read_text(encoding="utf-8")
-    unread = [m for m in VIEW_MODULES if f'"{m}"' not in src]
-    assert not unread, (
-        f"{guard_file} asserts over the view layer but never reads {unread}. Its claim is "
-        "'nowhere in the view layer', so it must read all of "
-        f"{list(VIEW_MODULES)} — otherwise the guard quietly stops covering the moved code."
+    calls = {ast.unparse(n) for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call)}
+    assert "route_layer.view_layer_text()" in calls, (
+        f"{guard_file} asserts over the view layer but does not ask tests/route_layer.py for it"
     )
 
 
@@ -335,20 +294,27 @@ _MARKUP = re.compile(
 )
 
 
-def _markup_modules() -> list[str]:
-    """Every web module whose source writes HTML or inline SVG — computed, never typed out."""
-    return sorted(p.name for p in WEB.glob("*.py") if _MARKUP.search(p.read_text(encoding="utf-8")))
+def test_the_view_layer_reader_sees_every_module_that_writes_markup() -> None:
+    """The reader's own teeth: every module with HTML or inline SVG in its source, found by another
+    walk over the package, is in what it reads — and it reads the modules, not an empty folder."""
+    markup = [
+        p.name for p in WEB.iterdir() if p.suffix == ".py" and _MARKUP.search(p.read_text("utf-8"))
+    ]
+    assert len(markup) >= 41, f"the markup census found only {len(markup)} — it has gone blind"
+    read = {p.name for p in route_layer.view_layer()}
+    assert not set(markup) - read
+    # the split writes flat files (ADR-0599): a folder of routes would be out of every guard's reach
+    assert not [p for p in WEB.iterdir() if p.is_dir() and (p / "__init__.py").exists()]
 
 
-def test_every_markup_carrying_module_is_a_view_module() -> None:
-    """The census `VIEW_MODULES` is pinned against, computed: a module that writes markup is in
-    the view layer, so the whole-view-layer guards must read it. ADR-0541's `lodestar_launch.py`
-    and ADR-0543's `lodestar_studio.py` / `lodestar_icons.py` were each a markup module none of
-    them read — invisible by construction until this census."""
-    found = _markup_modules()
-    assert len(found) >= 30, f"the markup census found only {found} — it has gone blind"
-    missing = [m for m in found if m not in VIEW_MODULES]
-    assert not missing, f"markup-carrying modules missing from VIEW_MODULES: {missing}"
+def test_every_web_module_has_its_place_in_the_order() -> None:
+    """The downward-import test reads only what :data:`LAYER_ORDER` names, and forbids only that: a
+    module left out is neither checked nor kept out of anyone's imports."""
+    every = {p.name for p in WEB.glob("*.py")}
+    assert every == set(LAYER_ORDER) | set(OUTSIDE_THE_ORDER), (
+        f"no place in the order: {sorted(every - set(LAYER_ORDER) - set(OUTSIDE_THE_ORDER))}; "
+        f"named but gone: {sorted((set(LAYER_ORDER) | set(OUTSIDE_THE_ORDER)) - every)}"
+    )
 
 
 def test_every_lodestar_web_module_is_layered_below_the_session() -> None:

@@ -420,6 +420,7 @@ def _enter_stage(client: Any, stage: str) -> None:
 def render(verbose: bool = False) -> dict[str, bytes]:
     """Render every label at every stage. Returns ``{"<stage> <label>": normalized body}``."""
     from fastapi.testclient import TestClient
+    from oracle_sequences import recorded  # beside this file; it holds the one format of an answer
 
     from schedule_forensics.web.app import SessionState, create_app
 
@@ -432,7 +433,7 @@ def render(verbose: bool = False) -> dict[str, bytes]:
             labels = corpus(client.app, stage)
             for lab in labels:
                 resp = client.get(lab.url)
-                raw[f"{stage} {lab.key()}"] = f"{resp.status_code}\n".encode() + resp.content
+                raw[f"{stage} {lab.key()}"] = recorded(resp)
             if verbose:
                 print(f"  {stage}: {len(labels)} labels", file=sys.stderr)
     finally:

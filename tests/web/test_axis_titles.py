@@ -19,12 +19,15 @@ anti-regression property the heuristic could not give.
 
 from __future__ import annotations
 
+import ast
 import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+
+import route_layer
 
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = ROOT / "src" / "schedule_forensics" / "web" / "static"
@@ -430,12 +433,16 @@ def test_the_timescale_slot_exists_and_every_consumer_page_serves_the_marker() -
     assert 'querySelector("[data-ts-caption]")' in gantt
     assert "g-tscap ch-atd" in gantt, "the slot row must carry the DOM caption class"
     web = ROOT / "src" / "schedule_forensics" / "web"
-    app = (web / "app.py").read_text(encoding="utf-8")
+    # read, not imported: an import line says the name and serves nothing (ADR-0599)
+    routes = [
+        n
+        for n in ast.walk(ast.parse(route_layer.text()))
+        if isinstance(n, ast.Name) and n.id == "_TS_CAPTION_MARK"
+    ]
     sra = (web / "sra.py").read_text(encoding="utf-8")
     components = (web / "components.py").read_text(encoding="utf-8")
     assert "_TS_CAPTION_MARK = " in components, "the marker's definition left components.py"
-    # the re-export line carries the name twice (`X as X`); the three route insertions are extra
-    assert app.count("_TS_CAPTION_MARK") >= 5, (
+    assert len(routes) >= 3, (
         "the /path, /evolution and /driving-path routes must serve the data-ts-caption marker"
     )
     assert sra.count("_TS_CAPTION_MARK") >= 1, "the /sra body must serve the data-ts-caption marker"

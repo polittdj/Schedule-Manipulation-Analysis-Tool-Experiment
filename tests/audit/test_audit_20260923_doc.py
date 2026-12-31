@@ -179,15 +179,27 @@ def _round2(value: Decimal) -> Decimal:
 
 
 # --------------------------------------------------------------------------------------------
-# A0923-DOC-001
+# A0923-DOC-001 (fixed: ADR-0599)
 # --------------------------------------------------------------------------------------------
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="A0923-DOC-001: CLAUDE.md states app.py's line count, and the count is not the file's",
-)
+def _app_py_sizes_stated(text: str) -> list[int]:
+    """Every figure given in a sentence about ``app.py`` and its lines, but for a past one ("from
+    17,197 lines"); an ADR's number and a date are no such figure."""
+    return [
+        _int(figure)
+        for sentence in re.split(r"(?<=[.;:])\s", text)
+        if "app.py" in sentence and "lines" in sentence
+        for figure in re.findall(
+            r"(?<!from )(?<![-\d,])(\d{1,3},\d{3}|\d{4,6})(?![\d,-])", sentence
+        )
+    ]
+
+
 def test_a0923_doc_001_claude_md_app_py_line_count_is_the_files() -> None:
     """CLAUDE.md's present-tense size figure for ``web/app.py`` must be the file's line count.
+
+    REPAIRED 2026-12-30 (ADR-0599): the figure is gone — a number that every split changes is a
+    number that will be wrong — and this test carries NO xfail marker any more: a figure put back
+    has to be the file's.
 
     Claim (A0923-DOC-001): at 8c71c639 ``wc -l src/schedule_forensics/web/app.py`` is not the
     figure CLAUDE.md states for it (the figure was exact at ADR-0390 and app.py has since grown).
@@ -196,13 +208,10 @@ def test_a0923_doc_001_claude_md_app_py_line_count_is_the_files() -> None:
     the project's own "wc-truth" (docs/adr/0390...:33-34). Checked: every "`app.py` is down/up
     from N lines to M" sentence; the historical "from 17,197" anchor is not checked. Tier T3.
     """
-    text = _plain(_read("CLAUDE.md"))
-    stated = [
-        _int(m.group(1))
-        for m in re.finditer(
-            r"`app\.py` is (?:now )?(?:down|up) from [\d,]+ lines to ([\d,]+)", text
-        )
-    ]
+    past = "`app.py` is down from 17,197 lines to 8,037 (ADR-0390)."  # the sentence that was wrong
+    assert _app_py_sizes_stated(past) == [8037]
+    assert _app_py_sizes_stated("`web/app.py` holds 9,553 lines.") == [9553]
+    stated = _app_py_sizes_stated(_plain(_read("CLAUDE.md")))
     actual = (SRC / "web" / "app.py").read_bytes().count(b"\n")  # wc -l
     assert all(n == actual for n in stated), (
         f"CLAUDE.md says app.py is {stated} lines; wc -l counts {actual}"

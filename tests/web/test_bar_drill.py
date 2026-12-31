@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+import route_layer
 from schedule_forensics.web.app import SessionState, create_app
 
 REPO = Path(__file__).resolve().parents[2]
@@ -38,56 +39,9 @@ def test_drilldown_runtime_is_loaded_globally_not_per_page() -> None:
     # include anywhere in the view layer" — a page re-including it in `app.py` is precisely the
     # double-load it exists to catch. So it counts across ALL view modules: pointing it at
     # chrome.py alone would keep it green while re-opening the hole it guards. `components.py`
-    # joined the view layer in ADR-0350 and is added here for the same reason — every split
-    # otherwise shrinks this count's reach without ever turning it red.
-    web = REPO / "src" / "schedule_forensics" / "web"
-    app_src = "".join(
-        (web / m).read_text(encoding="utf-8")
-        for m in (
-            "analysis.py",
-            "app.py",
-            "chrome.py",
-            "compare.py",
-            "components.py",
-            "driving.py",
-            "evm.py",
-            "evolution.py",
-            "forecast.py",
-            "htmlkit.py",
-            "integrity.py",
-            "launch.py",
-            "lodestar_icons.py",
-            "lodestar_launch.py",
-            "lodestar_marco.py",
-            "lodestar_shell.py",
-            "lodestar_studio.py",
-            "margin.py",
-            "mission.py",
-            "onepager.py",
-            "onepager_compare.py",
-            "path.py",
-            "performance.py",
-            "portfolio.py",
-            "resources.py",
-            "risks.py",
-            "scorecards.py",
-            "scurve.py",
-            "settings.py",
-            "sra.py",
-            "ssi.py",
-            "standards.py",
-            "trend.py",
-            "wbs.py",
-            "brief.py",
-            "briefing.py",
-            "card.py",
-            "cei.py",
-            "curves.py",
-            "ribbon.py",
-            "volatility.py",
-            "workbench.py",
-        )
-    )
+    # joined the view layer in ADR-0350. ADR-0599: the list was typed by hand and every split had to
+    # remember it; it is every module of the web layer now, found by `tests/route_layer.py`.
+    app_src = route_layer.view_layer_text()
     assert app_src.count('<script src="/static/drilldown.js"></script>') == 1
 
 
