@@ -441,6 +441,7 @@ those fixed defects in earlier "closed" fixes:
 * "Never called" passes when the fake is never the one that would be called. **Lesson:** a negative assertion needs a positive control beside it: call the thing once and see the fake answer.
 * The page comparison was trusted for months and had never sent 47 of the 50 POST routes. **Lesson:** count what an oracle REACHES before quoting what it proves.
 * The proof tool was tried on every fault its author could think of, and a stranger walked three changes through it in an hour: it skipped the scaffolding it expected, knew a function by its name, and read only the files it was about. **Lesson:** what a checker SKIPS is what a reviewer attacks first; let it refuse everything it does not recognise.
+* A fixture that serves a whole file is set up before the per-test one that puts things back, so what it changes is taken for how things were: the new oracle switched logging off for every file after it, and only CI's oldest-versions job saw it. **Lesson:** a wider fixture cleans up after itself; and run a new test file FOLLOWED by an old one, on the floor versions too.
 * A queued run was cancelled by a script that had just printed that it was running. **Lesson:** look, then decide, in two steps; a check and an irreversible act never share one command.
 * The whole job was rehearsed in a scratch copy in an hour, by script, before the first pull request. **Lesson:** where the work is mechanical and the proof is quick, rehearse to the end first; the surprises are then all in one place.
 

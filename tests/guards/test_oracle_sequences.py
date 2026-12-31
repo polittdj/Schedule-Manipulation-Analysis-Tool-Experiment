@@ -10,8 +10,11 @@ sets by hand are kept.
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from collections import Counter
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -52,19 +55,36 @@ READS_ITS_OWN_ADDRESS = {"/groups": {"field", "value", "apply", "breakdown"}}
 SENT: list[tuple[str, set[str]]] = []
 
 
+#: Whether the package's log records reach the root logger: before the clicks, and after them.
+PROPAGATES: list[bool] = []
+
+
 @pytest.fixture(scope="module")
-def answers() -> dict[str, bytes]:
+def answers(
+    put_logging_back: Callable[[], AbstractContextManager[None]],
+) -> dict[str, bytes]:
     # `lifecycle` stops an app for good and seals this process's cache with it: it is played by the
     # proof tool, in a process of its own, and by its own test below
     names = tuple(f.__name__ for f in sequences.SEQUENCES if f is not sequences.lifecycle)
     SENT.clear()
-    return sequences.play(FIXTURES, names, SENT)
+    log = logging.getLogger("schedule_forensics")
+    PROPAGATES[:] = [log.propagate]
+    with put_logging_back():
+        played = sequences.play(FIXTURES, names, SENT)
+    PROPAGATES.append(log.propagate)
+    return played
 
 
 def test_every_sequence_keeps_its_steps(answers: dict[str, bytes]) -> None:
     steps = Counter(label.split(" ", 1)[0].strip("<>") for label in answers)
     assert dict(steps) == STEPS
     assert sequences.SEQUENCES[-1] is sequences.lifecycle  # nothing may come after it
+
+
+def test_the_clicks_leave_the_log_as_they_found_it(answers: dict[str, bytes]) -> None:
+    """Building the app sets ``propagate = False`` (right for the tool, LAW 1). Left behind by this
+    file's one fixture, it emptied ``caplog`` for four importer tests that ran after it."""
+    assert PROPAGATES[0] == PROPAGATES[1]
 
 
 def test_nothing_a_sequence_does_is_a_server_error(answers: dict[str, bytes]) -> None:

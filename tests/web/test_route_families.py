@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import ast
 from collections import Counter
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 import pytest
@@ -29,8 +31,9 @@ def _rows() -> list[tuple[str, str, str, str]]:
 
 
 @pytest.fixture(scope="module")
-def app() -> FastAPI:
-    return create_app(SessionState())
+def app(put_logging_back: Callable[[], AbstractContextManager[None]]) -> FastAPI:
+    with put_logging_back():
+        return create_app(SessionState())
 
 
 def _served(app: FastAPI) -> dict[tuple[str, str, str], str]:
