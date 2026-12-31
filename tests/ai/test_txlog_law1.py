@@ -54,6 +54,7 @@ from ast_reach import DYNAMIC, DYNAMIC_IMPORT, Names, module_path, reaches
 from schedule_forensics.ai import txlog
 from schedule_forensics.ai.gateway import GatewayBackend
 from schedule_forensics.engine.cache import ScheduleCache, default_cache_dir
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
 
 ENDPOINT = "https://proxy.fast.luna.nasa.gov"
@@ -857,7 +858,7 @@ def test_the_armed_settings_page_states_the_retention_rule(
         log_path=tmp_path / "tx.jsonl",
     )
     monkeypatch.setattr(settings_module, "_gateway_or_none", lambda cfg: fake)
-    monkeypatch.setattr(app_module, "_gateway_or_none", lambda cfg: fake)
+    monkeypatch.setattr(routes_ai, "_gateway_or_none", lambda cfg: fake)
     monkeypatch.setattr(factory, "gateway_or_none", lambda cfg: fake)
     state = SessionState()
     client = TestClient(create_app(state))

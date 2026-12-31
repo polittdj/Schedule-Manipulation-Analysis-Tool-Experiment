@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-import schedule_forensics.web.app as app_module
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
 
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden"
@@ -222,7 +222,7 @@ def test_ask_with_a_grounded_model_returns_its_answer(
         def generate(self, prompt: str) -> str:
             return "The facts do not contain that answer."  # figure-free => passes the gate
 
-    monkeypatch.setattr(app_module, "_ollama_or_none", lambda config: _Echo())
+    monkeypatch.setattr(routes_ai, "_ollama_or_none", lambda config: _Echo())
     _upload(client, "Project5")
     body = client.post("/api/ask/Project5", data={"question": "what now?"}).json()
     assert body["answer"] == "The facts do not contain that answer."

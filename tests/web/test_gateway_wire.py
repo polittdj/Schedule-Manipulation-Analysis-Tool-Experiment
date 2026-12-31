@@ -269,7 +269,7 @@ def test_a_key_re_pasted_in_the_same_process_is_the_key_sent_on_both_paths(
     is refuted on both request paths: after a wrong key and then the right key are pasted in ONE
     process, the settings probe and the Ask path's routed backend both send the key pasted LAST,
     byte for byte, on the real transport."""
-    from schedule_forensics.web.app import _active_backend
+    from schedule_forensics.web.routes_ai import _active_backend
 
     _shim_transport(monkeypatch, fake.base)
     monkeypatch.delenv("SF_GATEWAY_API_KEY", raising=False)

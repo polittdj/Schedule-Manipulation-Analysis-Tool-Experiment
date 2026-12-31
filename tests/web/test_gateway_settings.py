@@ -22,9 +22,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 import schedule_forensics.ai.factory as factory
-import schedule_forensics.web.app as app_module
 import schedule_forensics.web.settings as settings_module
 from schedule_forensics.ai.gateway import GatewayBackend
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
 
 ENDPOINT = "https://proxy.fast.luna.nasa.gov"
@@ -73,7 +73,7 @@ def _fake_gateway(tmp_path: Path) -> GatewayBackend:
 
 def _patch_all_call_sites(monkeypatch: pytest.MonkeyPatch, backend: GatewayBackend | None) -> None:
     monkeypatch.setattr(settings_module, "_gateway_or_none", lambda cfg: backend)
-    monkeypatch.setattr(app_module, "_gateway_or_none", lambda cfg: backend)
+    monkeypatch.setattr(routes_ai, "_gateway_or_none", lambda cfg: backend)
     monkeypatch.setattr(factory, "gateway_or_none", lambda cfg: backend)
 
 
@@ -236,7 +236,7 @@ def test_the_models_probe_refuses_before_constructing_the_backend(
         def __init__(self, *a: object, **k: object) -> None:
             raise AssertionError("an off-allowlist endpoint reached the backend constructor")
 
-    monkeypatch.setattr(app_module, "GatewayBackend", _Bomb)
+    monkeypatch.setattr(routes_ai, "GatewayBackend", _Bomb)
     for endpoint in ("https://evil.com", "http://127.0.0.1:11434"):
         body = client.get("/api/ai/models", params={"kind": "gateway", "endpoint": endpoint}).json()
         assert body["reachable"] is False and "approved" in body["reason"].lower()
@@ -258,7 +258,7 @@ def test_ai_models_gateway_kind_lists_the_approved_catalog(
         def list_models(self) -> tuple[str, ...]:
             return ("claude-opus-4.8-thinking-itar", "claude-sonnet-4.6-itar")
 
-    monkeypatch.setattr(app_module, "GatewayBackend", _Served)
+    monkeypatch.setattr(routes_ai, "GatewayBackend", _Served)
     body = client.get("/api/ai/models", params={"kind": "gateway", "endpoint": ENDPOINT}).json()
     assert body["reachable"] is True
     assert body["models"] == ["claude-opus-4.8-thinking-itar", "claude-sonnet-4.6-itar"]
@@ -324,7 +324,7 @@ def test_the_models_probe_uses_the_session_key(
         def list_models(self) -> tuple[str, ...]:
             return ("claude-opus-4.8-thinking-itar",)
 
-    monkeypatch.setattr(app_module, "GatewayBackend", _KeyEcho)
+    monkeypatch.setattr(routes_ai, "GatewayBackend", _KeyEcho)
     _arm(client, key="sk-nasa-hub-KEY")
     body = client.get("/api/ai/models", params={"kind": "gateway", "endpoint": ENDPOINT}).json()
     assert body["reachable"] is True and seen["key"] == "sk-nasa-hub-KEY"

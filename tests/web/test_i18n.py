@@ -6,7 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from schedule_forensics.web import i18n
-from schedule_forensics.web.app import SessionState, _ai_translate, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routes_ai import _ai_translate
 
 
 def test_catalog_translate_and_fallback() -> None:
@@ -195,7 +196,7 @@ def test_ai_translation_altering_a_figure_is_discarded_audit_h1() -> None:
     """Law 2 (audit H1): ``_ai_translate`` was the one ungated AI emission. A returned line that
     alters (or drops/invents) a numeric figure of its source is discarded — the caller then keeps
     the source text verbatim. Figure-clean lines still translate."""
-    from schedule_forensics.web.app import _ai_translate
+    from schedule_forensics.web.routes_ai import _ai_translate
 
     class _FakeBackend:
         name = "fake"

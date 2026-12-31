@@ -42,11 +42,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 import schedule_forensics.ai.factory as factory
-import schedule_forensics.web.app as app_module
 import schedule_forensics.web.settings as settings_module
 from schedule_forensics.ai.backend import AIConfig
 from schedule_forensics.importers import parse_mspdi
-from schedule_forensics.web.app import SessionState, _generation_failed_note, create_app
+from schedule_forensics.web import routes_ai
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routes_ai import _generation_failed_note
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "tests" / "fixtures" / "golden" / "project2_5" / "Project5.mspdi.xml"
@@ -344,7 +345,7 @@ def test_the_models_probe_uses_the_session_token(
         def list_models(self) -> tuple[str, ...]:
             return (MODEL,)
 
-    monkeypatch.setattr(app_module, "OpenAICompatBackend", _KeyEcho)
+    monkeypatch.setattr(routes_ai, "OpenAICompatBackend", _KeyEcho)
     _save(client, "http://127.0.0.1:1234", token="lm-probe-token")
     body = client.get(
         "/api/ai/models", params={"kind": "openai", "endpoint": "http://127.0.0.1:1234"}
@@ -396,7 +397,7 @@ def test_a_refused_probe_note_names_the_field_and_never_the_token(
 ) -> None:
     """Straight at the composer: an OpenAI-compatible probe refused with 401/403 names the field
     (and the held/none state) without ever printing the token; Ollama keeps "Start it"."""
-    from schedule_forensics.web.app import _no_model_note
+    from schedule_forensics.web.routes_ai import _no_model_note
 
     class _Refused:
         is_local = True
@@ -407,8 +408,8 @@ def test_a_refused_probe_note_names_the_field_and_never_the_token(
         def is_available(self) -> bool:
             return False
 
-    monkeypatch.setattr(app_module, "_openai_or_none", lambda cfg: _Refused())
-    monkeypatch.setattr(app_module, "_ollama_or_none", lambda cfg: _Refused())
+    monkeypatch.setattr(routes_ai, "_openai_or_none", lambda cfg: _Refused())
+    monkeypatch.setattr(routes_ai, "_ollama_or_none", lambda cfg: _Refused())
     bare = _no_model_note(AIConfig(backend="openai", openai_endpoint="http://127.0.0.1:1234"))
     assert FIELD in bare and "no token is saved" in bare and "Start it" not in bare
     held = _no_model_note(

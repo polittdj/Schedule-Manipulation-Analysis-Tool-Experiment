@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 from schedule_forensics.ai.backend import AIConfig
 from schedule_forensics.ai.ollama import OllamaBackend
 from schedule_forensics.importers import parse_mspdi
-from schedule_forensics.web import app as app_module
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,7 +46,7 @@ def _opener(body: dict[str, object]):
 
 def _ask(monkeypatch, body: dict[str, object], *, marking: bool = False) -> dict[str, object]:
     monkeypatch.setattr(
-        app_module,
+        routes_ai,
         "_ollama_or_none",
         lambda cfg: OllamaBackend(model=cfg.model, opener=_opener(body)),
     )

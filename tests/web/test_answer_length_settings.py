@@ -23,13 +23,9 @@ from schedule_forensics.ai.completion import MAX_ANSWER_TOKENS, MIN_ANSWER_TOKEN
 from schedule_forensics.ai.openai_compat import OpenAICompatBackend
 from schedule_forensics.ai.qa import EMPTY_ANSWER, NoAnswer
 from schedule_forensics.importers import parse_mspdi
-from schedule_forensics.web import app as app_module
-from schedule_forensics.web.app import (
-    SessionState,
-    _generation_failed_note,
-    _no_answer_note,
-    create_app,
-)
+from schedule_forensics.web import routes_ai
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routes_ai import _generation_failed_note, _no_answer_note
 from schedule_forensics.web.settings import _UseMarking
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -137,7 +133,7 @@ def _ask(monkeypatch: pytest.MonkeyPatch, body: dict[str, Any], **cfg: Any) -> d
         return json.dumps(body)
 
     monkeypatch.setattr(
-        app_module,
+        routes_ai,
         "_openai_or_none",
         lambda c: OpenAICompatBackend(model=c.model, max_tokens=c.answer_max_tokens, opener=opener),
     )

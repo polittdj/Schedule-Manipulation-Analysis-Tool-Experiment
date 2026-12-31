@@ -33,8 +33,9 @@ from schedule_forensics.ai.backend import AIConfig
 from schedule_forensics.ai.ollama import OllamaBackend
 from schedule_forensics.ai.qa import NoAnswer
 from schedule_forensics.importers import parse_mspdi
-from schedule_forensics.web import app as app_module
-from schedule_forensics.web.app import SessionState, _no_answer_note, create_app
+from schedule_forensics.web import routes_ai
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routes_ai import _no_answer_note
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "tests" / "fixtures" / "golden" / "project2_5" / "Project5.mspdi.xml"
@@ -89,7 +90,7 @@ def _ask(monkeypatch: pytest.MonkeyPatch, st: SessionState, opener: Any) -> dict
     uses (``web.app``'s binding — the phase-1 monkeypatch trap, CLAUDE.md)."""
     if opener is not None:
         monkeypatch.setattr(
-            app_module,
+            routes_ai,
             "_ollama_or_none",
             lambda cfg: OllamaBackend(endpoint=cfg.endpoint, model=cfg.model, opener=opener),
         )
@@ -248,8 +249,8 @@ def test_only_a_strict_discard_ever_mentions_strict_mode(monkeypatch: pytest.Mon
     into (say) the AI-switched-off sentence walked past it — measured, as mutation M7 of this
     change's battery. "strict" belongs to exactly one note: the discard.
     """
-    monkeypatch.setattr(app_module, "_ollama_or_none", lambda cfg: _DeadProbe())
-    monkeypatch.setattr(app_module, "_openai_or_none", lambda cfg: _DeadProbe())
+    monkeypatch.setattr(routes_ai, "_ollama_or_none", lambda cfg: _DeadProbe())
+    monkeypatch.setattr(routes_ai, "_openai_or_none", lambda cfg: _DeadProbe())
     codes = ("no_model", "generation_failed", "empty_answer", "discarded_unsourced")
     for backend in ("null", "ollama", "openai", "gateway", "cloud"):
         cfg = AIConfig(backend=backend, endpoint=ENDPOINT, model=MODEL)

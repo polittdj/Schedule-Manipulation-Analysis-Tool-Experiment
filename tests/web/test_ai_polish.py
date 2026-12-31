@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-import schedule_forensics.web.app as appmod
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
 
 GOLD = Path(__file__).resolve().parents[1] / "fixtures" / "golden" / "project2_5"
@@ -62,7 +62,7 @@ def test_risks_and_briefing_never_call_the_model_on_page_load(
 ) -> None:
     c, _ = loaded
     backend = _CountingBackend()
-    monkeypatch.setattr(appmod, "_active_backend", lambda state: backend)
+    monkeypatch.setattr(routes_ai, "_active_backend", lambda state: backend)
     for route in ("/risks", "/briefing"):
         page = c.get(route).text
         assert "data-ai-endpoint" in page  # the async polish hook is present
@@ -81,7 +81,7 @@ def test_analysis_report_never_calls_the_model_on_page_load(
     # deterministically and defer polish to /api/ai/narrative.
     c, st = loaded
     backend = _CountingBackend()
-    monkeypatch.setattr(appmod, "_active_backend", lambda state: backend)
+    monkeypatch.setattr(routes_ai, "_active_backend", lambda state: backend)
     key = next(iter(st.schedules))
     page = c.get(f"/analysis/{key}").text
     assert 'data-ai-endpoint="/api/ai/narrative' in page  # the async polish hook is present
@@ -103,7 +103,7 @@ def test_ai_briefing_endpoint_polishes_with_a_model(
 ) -> None:
     c, _ = loaded
     backend = _CountingBackend()
-    monkeypatch.setattr(appmod, "_active_backend", lambda state: backend)
+    monkeypatch.setattr(routes_ai, "_active_backend", lambda state: backend)
     body = c.get("/api/ai/briefing").json()
     assert body["polished"] is True and "AI polished)." in body["html"]
     assert backend.calls > 0  # the endpoint (off the page-load path) does the AI work

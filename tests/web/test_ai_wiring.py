@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 import schedule_forensics.web.app as app_module
 import schedule_forensics.web.settings as settings_module
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
 
 
@@ -63,7 +64,7 @@ def client(state: SessionState) -> TestClient:
 
 def _wire(monkeypatch: pytest.MonkeyPatch, backend: _PolishBackend) -> None:
     # the session default config already selects "ollama"; substitute the transport
-    monkeypatch.setattr(app_module, "_ollama_or_none", lambda config: backend)
+    monkeypatch.setattr(routes_ai, "_ollama_or_none", lambda config: backend)
 
 
 def _load_example(client: TestClient, state: SessionState) -> str:
@@ -416,7 +417,7 @@ def test_ai_models_endpoint_lists_served_models(
         def list_models(self) -> tuple[str, ...]:
             return ("phi3:mini", "qwen2.5:7b")
 
-    monkeypatch.setattr(app_module, "OllamaBackend", _Server)
+    monkeypatch.setattr(routes_ai, "OllamaBackend", _Server)
     body = client.get("/api/ai/models", params={"kind": "ollama"}).json()
     assert body["reachable"] is True
     assert body["models"] == ["phi3:mini", "qwen2.5:7b"]

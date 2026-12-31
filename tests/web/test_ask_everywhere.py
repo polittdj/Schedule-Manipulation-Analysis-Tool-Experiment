@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-import schedule_forensics.web.app as app_module
+from schedule_forensics.web import routes_ai
 from schedule_forensics.web.app import SessionState, create_app
 
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden" / "project2_5"
@@ -158,7 +158,7 @@ def test_qa_modes_annotate_flags_strict_discards_interpretive_passes(
     computed: annotate (default) KEEPS the answer but flags it; strict DISCARDS it; interpretive
     passes it verbatim (ungated)."""
     monkeypatch.setattr(
-        app_module, "_ollama_or_none", lambda config: _Model("That derives to 31415 days.")
+        routes_ai, "_ollama_or_none", lambda config: _Model("That derives to 31415 days.")
     )
     _upload(client, "Project5")
 
@@ -200,12 +200,14 @@ def test_dual_model_cross_check_answers_and_compares(
     monkeypatch: pytest.MonkeyPatch, state: SessionState, client: TestClient
 ) -> None:
     """The M18 cross-check: both local models answer; the engine compares their figures."""
-    import schedule_forensics.web.app as app
+    from schedule_forensics.web import routes_ai
 
-    monkeypatch.setattr(app, "_ollama_or_none", lambda config: _Model("The answer is 42 days."))
+    monkeypatch.setattr(
+        routes_ai, "_ollama_or_none", lambda config: _Model("The answer is 42 days.")
+    )
     second = _Model("It computes to 41 days.")
     second.name = "openai-compat"  # type: ignore[attr-defined]
-    monkeypatch.setattr(app, "_second_backend", lambda st: second)
+    monkeypatch.setattr(routes_ai, "_second_backend", lambda st: second)
     _upload(client, "Project5")
     body = client.post("/api/ask/Project5", data={"question": "how long?"}).json()
     # default annotate mode keeps the answers (42/41 are AI-derived → a footer is appended)
