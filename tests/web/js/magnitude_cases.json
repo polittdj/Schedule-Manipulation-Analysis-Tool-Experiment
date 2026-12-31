@@ -1,5 +1,5 @@
 {
-  "_why": "ADR-0313. The SRA magnitude grammar is implemented TWICE — web/app.py::_parse_magnitude and static/sra_risk.js::num — and sra_risk.js's own header claims 'the server mirrors this exact math'. That claim was false: Python float() and JS parseFloat have different, non-overlapping tolerances, so '1.2.3' read as 1.2 on the client and was rejected on the server. This table is the single source both sides are pinned to, so the claim is enforced instead of asserted. Add a case here and BOTH tests exercise it.",
+  "_why": "ADR-0313. The SRA magnitude grammar is implemented TWICE — web/routes_sra.py::_parse_magnitude and static/sra_risk.js::num — and sra_risk.js's own header claims 'the server mirrors this exact math'. That claim was false: Python float() and JS parseFloat have different, non-overlapping tolerances, so '1.2.3' read as 1.2 on the client and was rejected on the server. This table is the single source both sides are pinned to, so the claim is enforced instead of asserted. Add a case here and BOTH tests exercise it.",
   "_states": "absent = nothing typed (the signal to DERIVE the other magnitude) | valid = a number | invalid = something typed that is not a number (must never become a value)",
   "cases": [
     { "input": "", "state": "absent" },

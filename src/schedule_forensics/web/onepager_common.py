@@ -80,7 +80,7 @@ COMPARE_EXPLAINER: tuple[str, str, str] = (
 
 
 #: The program Polaris²'s two One-Pager PAGES (``web/onepager.py``, ``web/onepager_compare.py``)
-#: are served by: the ``generator`` its export routes hand the actions (``web/app.py``), so the
+#: are served by: the ``generator`` its export routes (``routes_onepager.py``) hand on, so the
 #: source line a page carries is the one its exports carry — ``tests/web/test_onepager_source.py``
 #: holds the page's word to the string the route hands the renderer. LODESTAR serves neither
 #: page: its EXPORT routes hand the actions its own name (``web/lodestar_shell.py``'s ``NAME``).

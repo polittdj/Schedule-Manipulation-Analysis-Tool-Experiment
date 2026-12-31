@@ -45,7 +45,8 @@ from schedule_forensics.engine.sra import SRAConfig, compute_sra
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web.app import _ANALYSIS_CACHE_MAX, SessionState, _LRUCache
+from schedule_forensics.web.app import SessionState
+from schedule_forensics.web.state import _ANALYSIS_CACHE_MAX, _LRUCache
 
 _DAY = 480
 STATIC = Path(__file__).resolve().parents[2] / "src" / "schedule_forensics" / "web" / "static"
@@ -144,11 +145,10 @@ def test_p1_scope_toggle_never_recomputes_resident_epochs(monkeypatch) -> None: 
     """REGRESSION GATE (P1): setting a filter and clearing it again must NOT recompute the
     original epoch — epoch-keyed caches make the toggle-back a resident hit. Reverting
     _invalidate_scope to clear the analysis cache makes the final render recompute and fails."""
-    import schedule_forensics.web.app as app_module
     import schedule_forensics.web.state as state_module
 
     calls = {"n": 0}
-    real = app_module._compute_analysis
+    real = state_module._compute_analysis
 
     def counting(sch, cpm=None, **kwargs):  # type: ignore[no-untyped-def]
         calls["n"] += 1
@@ -173,11 +173,10 @@ def test_p1_scope_toggle_never_recomputes_resident_epochs(monkeypatch) -> None: 
 def test_p2_population_pass_never_builds_the_full_analysis(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """REGRESSION GATE (P2): the CPM tier solves each version WITHOUT the monolithic analysis,
     and a later full analysis REUSES that solve (no second compute_cpm for the epoch)."""
-    import schedule_forensics.web.app as app_module
     import schedule_forensics.web.state as state_module
 
     counts = {"analysis": 0, "cpm": 0}
-    real_analysis = app_module._compute_analysis
+    real_analysis = state_module._compute_analysis
     # ADR-0352: read the real callable from the SAME module this test patches. `app.py`
     # stopped binding `compute_cpm` once its last consumer moved to `web/evolution.py`;
     # `SessionState` has always resolved it through `web/state.py`, which is the patch target.
@@ -237,7 +236,6 @@ def test_p2_cpm_tier_is_epoch_keyed_and_resident(monkeypatch) -> None:  # type: 
 def test_p3_performance_dataset_is_memoised_per_epoch(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """REGRESSION GATE (P3): a second /performance dataset build runs ZERO census passes — the
     per-version blocks are memoised for the scope epoch (and recompute after a scope change)."""
-    import schedule_forensics.web.app as app_module
 
     # ADR-0378: `_perf_version_block` — the CALLER of `work_to_go_census` — moved to
     # `web/performance.py`, so the spy must patch THAT module's binding. Patching `app_module`
@@ -257,10 +255,10 @@ def test_p3_performance_dataset_is_memoised_per_epoch(monkeypatch) -> None:  # t
     raw = {k: _chain(6, k) for k in keys}
     schedules = [st.scope(raw[k]) for k in keys]
     cpms = [st.cpm_for(k, raw[k]) for k in keys]
-    app_module._performance_data(st, schedules, cpms, "")
+    perf_module._performance_data(st, schedules, cpms, "")
     first = calls["n"]
     assert first == 3  # one census per version
-    app_module._performance_data(st, schedules, cpms, "")
+    perf_module._performance_data(st, schedules, cpms, "")
     assert calls["n"] == first  # ← the P3 gate: the re-render computed NOTHING new
 
 

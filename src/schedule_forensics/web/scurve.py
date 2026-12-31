@@ -16,12 +16,11 @@ finder; the walk is the definition (ADR-0378).
 
 **No descent.** The walk surfaced six shared names — ``_parse_uid``, ``_parse_uid_list``,
 ``_parse_track_uids``, ``_MAX_TRACK_UIDS``, ``_CF_QUERY`` and ``_CV_QUERY`` — and every one of
-them is pinned to ``app.py``: the first three by routes of OTHER families (/cei, /sra,
+them stayed with the routes (``routekit.py``, ``routes_trends.py``): the first three by routes of OTHER families (/cei, /sra,
 /evolution, /trend, /margin, /driving) and by two non-route importers, and the last two because
 they are FastAPI ``Query`` singletons that exist only as defaults in a route signature. No
-route-signature default has ever lived in an extracted module (zero precedent across 220
-extracted names), and a route-only referrer never forces a descent (ADR-0378): routes live in
-``create_app``, which imports downward and stays.
+route-signature default lives in a page's module, and a route-only referrer never forces a
+descent (ADR-0378): routes import downward.
 
 **The export route contributes NO movers** — ``export_scurve`` builds its table straight from
 ``compute_s_curve``, so this family's proven surface is the page plus the chart API.

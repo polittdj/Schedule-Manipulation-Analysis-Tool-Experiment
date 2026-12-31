@@ -18,7 +18,8 @@ import re
 
 from fastapi.testclient import TestClient
 
-from schedule_forensics.web.app import _ASSET_VERSION, SessionState, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.chrome import _ASSET_VERSION
 
 
 def _client() -> TestClient:

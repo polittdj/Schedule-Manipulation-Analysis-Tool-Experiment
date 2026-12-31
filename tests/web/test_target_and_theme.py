@@ -259,7 +259,7 @@ def test_every_off_spine_rail_entry_carries_a_takeaway() -> None:
     EVERY off-spine rail rather than the one named "SETUP" — a hand-named rail is a stale list
     waiting to happen, and a new rail added with blank takeaways would have passed unseen.
     """
-    from schedule_forensics.web.app import _OFF_SPINE, _SPINE
+    from schedule_forensics.web.chrome import _OFF_SPINE, _SPINE
 
     rails = [(label, chapters) for label, chapters in _SPINE if label in _OFF_SPINE]
     assert {label for label, _ in rails} == _OFF_SPINE, "an off-spine rail is declared but absent"
@@ -283,7 +283,7 @@ def test_off_spine_rails_are_navigable_and_stay_out_of_the_story(client: TestCli
       3. Chapter membership is untouched: /integrity and /scorecards still resolve to Chapter 02
          and /evm to Chapter 07 through ``_TITLE_TO_CHAPTER``, so their kickers do not move.
     """
-    from schedule_forensics.web.app import _OFF_SPINE, _SPINE, _STORY_ORDER, _TITLE_TO_CHAPTER
+    from schedule_forensics.web.chrome import _OFF_SPINE, _SPINE, _STORY_ORDER, _TITLE_TO_CHAPTER
 
     page = client.get("/").text
     for label in ("FORENSICS", "LIBRARY", "CONTROL", "SETUP"):
@@ -320,7 +320,7 @@ def test_per_file_rail_entries_are_skipped_until_a_file_is_loaded(client: TestCl
     them rather than render them pointing at "/" — the "skipped, not broken" rule the folded beats
     and the role Start-here cards already follow (ADR-0255). A dead link that silently lands on the
     dropzone is the failure this guards."""
-    from schedule_forensics.web.app import _SPINE
+    from schedule_forensics.web.chrome import _SPINE
 
     empty = client.get("/").text
     assert ">LIBRARY</span>" in empty  # the rail still renders — Workbench and EVM resolve

@@ -22043,3 +22043,10 @@ commit, not a rebase. The resolution:
 - The last family. What is left in `app.py` is the server: six routes (closing, heartbeat, whoami, system, shutdown, healthz), the watchdog, `serve()` and `run()`, and an import list that only old tests read.
 - LAW 1's wipe test hands the wipe a cache of its own; its patch is aimed at `routes_session`, and its control proves that the wipe takes it.
 - Two rows of the rounding ledger.
+
+## 2026-12-31 (Job 2, the last pull request) — the clean-up: the split is complete (ADR-0609) · v1.0.356
+
+- **#797** was merged on 2026-12-31 19:31Z as `774c2119`; `main`'s own runs: in progress when this was written (CI #2453, installer-smoke #1076).
+- `app.py` imports 38 names, not 392, and has 469 lines (9,553 before the split); 47 test files name the real modules.
+- The readers of dates and numbers went from `importers/_common.py` to `model/source_values.py`; `engine/` reads nothing above `model/`.
+- 1,670 answers compared at both ends of the FastAPI range: none different. Three reviewers said no on the way; what they found is repaired, the last of it as they proposed and with their own faults replayed.

@@ -18,12 +18,9 @@ import route_layer
 from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web.app import (
-    SessionState,
-    _stat_cards,
-    _what_changed_header,
-    create_app,
-)
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.compare import _what_changed_header
+from schedule_forensics.web.components import _stat_cards
 
 REPO = Path(__file__).resolve().parents[1]
 GOLD = REPO / "fixtures" / "golden" / "fuse_hardfile"

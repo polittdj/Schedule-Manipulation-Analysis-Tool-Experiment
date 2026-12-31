@@ -31,7 +31,8 @@ from schedule_forensics.model.relationship import Relationship
 from schedule_forensics.model.resource import Resource
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web.app import SessionState, _calendar_panel, create_app
+from schedule_forensics.web.analysis import _calendar_panel
+from schedule_forensics.web.app import SessionState, create_app
 
 _DAY = 480
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden"

@@ -32,7 +32,7 @@ not what its field's kind expects.
 **Where each unit rule comes from** (the product lines this module matches):
 
 * a date is ISO-8601 local wall time; an offset is dropped, not applied, and a year before 1985 is
-  the source's "not set" (``importers/_common.py:91-113``). ``datetime.fromisoformat`` reads fewer
+  the source's "not set" (``model/source_values.py``). ``datetime.fromisoformat`` reads fewer
   forms on Python 3.10 than on 3.11, so the forms are spelled out here — the ones MS Project and
   the converter write — and anything else is not read: never a different date than the product
   reads. "Not read" is never silent. A task's start or finish in another form is taken as not
@@ -66,11 +66,11 @@ not what its field's kind expects.
 
 **What is refused, by name: every file the product refuses** (G14 — LODESTAR reads exactly the
 files POLARIS² reads — save where this module refuses MORE, below). The bytes are read as UTF-8,
-a leading mark dropped, the parser then told the text is UTF-8 (``importers/mspdi.py:138``,
-``web/app.py:8046``); where the product replaces a byte that is not UTF-8 and passes over a
-declared encoding, this module refuses the file (E-08-F2, below). Refused: a file
-over :data:`MAX_SCHEDULE_BYTES`; one that begins with a UTF-16 or UTF-32 byte-order mark; text
-that is not well-formed XML; the words of a document type or entity declaration anywhere in the
+a leading mark dropped, the parser then told the text is UTF-8. The product takes UTF-16 as well
+where the bytes establish it, and refuses other encodings by name (``decode_mspdi_bytes``,
+ADR-0558; two exceptions are below); this module refuses UTF-16 too (E-08-F2, below). Refused:
+a file over :data:`MAX_SCHEDULE_BYTES`; one that begins with a UTF-16 or UTF-32 byte-order mark;
+text that is not well-formed XML; the words of a document type or entity declaration anywhere in the
 text; a root that is not ``<Project>``; no usable project start; a project calendar whose day
 cannot be placed inside a day; a task with no Unique ID, or two tasks sharing one. And a value
 that is not what its field holds in ANY field the product reads, whether or not a number here is
@@ -101,13 +101,12 @@ row's start or the status date is such a text, an unreadable value in a booking'
 block dated by one. (A third stood here until ADR-0550: a document type declaration in a UTF-16
 file without a byte-order mark, which the product read, its entities expanded. The product now
 refuses it too — the XML guard below.) And since LODESTAR 2.5 (E-08-F2, lead rulings R-89 and
-R-177) two that overrule G14 for exactly these files: bytes that are not UTF-8 text, which the
-product reads with each such byte REPLACED (a garbled name drawn on the slide), are refused
-(:data:`NOT_UTF8_REFUSED`); and an XML declaration naming an encoding other than UTF-8 (compared
-without regard to case; ``UTF8`` names none), which the product passes over, is refused
-(:data:`OTHER_ENCODING_REFUSED`) — even over bytes that are all ASCII and would read right. The
-product's own twin of this refusal (pull request 748, ADR-0558) is not merged: named, not
-touched.
+R-177) one that overrules G14: an XML declaration naming an encoding other than UTF-8 (compared
+without regard to case; ``UTF8`` names none) is refused (:data:`OTHER_ENCODING_REFUSED`) — even
+over bytes that are all ASCII and would read right. Since ADR-0558 the product refuses such a file
+too, but for UTF-16 text that is UTF-16 and for ``US-ASCII`` or ``ISO-8859-1`` named over bytes
+that are all ASCII. Bytes that are not UTF-8 text are refused here (:data:`NOT_UTF8_REFUSED`) and,
+unless they are UTF-16, there.
 Nothing is defaulted in silence: what the reader did that an operator should know is in
 :attr:`Schedule.notes`, as sentences with counts and none of the file's content.
 
@@ -276,8 +275,7 @@ _WORKING_LAG_FORMATS = frozenset({3, 5, 7, 9, 11, 35, 37, 39, 41, 43})
 _LINK_KIND = {0: "FF", 1: "FS", 2: "SF", 3: "SS"}
 _OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 #: The byte-order marks of UTF-16 (either order) and of UTF-32 (either order: the little-endian
-#: one begins with UTF-16's). The product decodes every file as UTF-8, where each of these is no
-#: character a document may begin with, and refuses it.
+#: one begins with UTF-16's). The product reads UTF-16 and refuses UTF-32 by name (ADR-0558).
 _WIDE_MARKS = (b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")
 #: The product's keyword test (``mspdi.py:307``): either word anywhere in the decoded text.
 _DECLARATION_WORDS = ("<!DOCTYPE", "<!ENTITY")
@@ -538,7 +536,7 @@ _TEXT_FIELD_RE = re.compile(r"Text([1-9]|[12][0-9]|30)", re.ASCII)
 _FLAG_FIELD_RE = re.compile(r"Flag([1-9]|1[0-9]|20)", re.ASCII)
 
 
-# --- scalar readers (importers/_common.py, spelled for Python 3.10) --------------------------
+# --- scalar readers (model/source_values.py and importers/_common.py, for Python 3.10) -------
 
 #: The ISO-8601 forms read: a date; a date and ``HH:MM``; with seconds; with a fraction; and,
 #: after a time only, ``Z`` or ``+HH:MM``. ASCII digits only — ``fromisoformat`` reads no others.
@@ -766,15 +764,15 @@ def _parse_document(data: bytes) -> ET.Element:
     """The document as an element tree with every namespace dropped from its tags.
 
     The text is the bytes decoded as UTF-8 with a leading mark dropped — STRICTLY: a byte that is
-    not UTF-8 refuses the file (:data:`NOT_UTF8_REFUSED`), where the product replaces it — then
-    handed to expat as text, which tells it the text is UTF-8; an XML declaration naming another
-    encoding refuses the file (:func:`_refuse_other_encoding`, expat's own reading of the
-    declaration), where the product passes over it (E-08-F2). A file that passes both is
-    well-formed here exactly when it is well-formed in the product. expat parses and the C
-    ``TreeBuilder`` builds, so the document-type hook below is expat's own and no parser that
-    lacks it is ever given the text. A hook that raises stops expat at once — which is how the
-    task and element caps refuse a document as its elements ARRIVE (:class:`_Census`), before the
-    rest of its tree is built.
+    not UTF-8 refuses the file (:data:`NOT_UTF8_REFUSED`), as in the product (but for UTF-16, which
+    it reads) — then handed to expat as text, which tells it the text is UTF-8; an XML declaration
+    naming another encoding refuses the file (:func:`_refuse_other_encoding`, expat's own reading
+    of the declaration), where the product still reads a few of them (E-08-F2, above). A file that
+    passes both is well-formed here exactly when it is well-formed in the product. expat parses and
+    the C ``TreeBuilder`` builds, so the document-type hook below is expat's own and no parser that
+    lacks it is ever given the text. A hook that raises stops expat at once — which is how the task
+    and element caps refuse a document as its elements ARRIVE (:class:`_Census`), before the rest
+    of its tree is built.
     """
     if not data:
         raise ScheduleError("The file is empty.")

@@ -12,7 +12,7 @@ line endings read as LF, so a Windows checkout builds the same archive) — name
 :data:`MODULES` / the server's static allowlist, plus exactly two members whose SOURCE is also a
 file of ``src/`` but whose archive name differs: the archive's own ``__main__.py`` (from
 ``schedule_forensics/lodestar/_pyz_main.py``) and ``schedule_forensics/web/__init__.py`` (from
-``schedule_forensics/lodestar/_pyz_web_init.py`` — Polaris²'s real one imports the whole app).
+``schedule_forensics/lodestar/_pyz_web_init.py`` — Polaris²'s real one offers the whole app).
 
 Byte-deterministic by construction, so the committed file can be held in lockstep with ``src``
 by a byte comparison (``tests/lodestar/test_lodestar_pyz.py``): members STORED (no compressor

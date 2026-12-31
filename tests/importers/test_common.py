@@ -6,13 +6,12 @@ import datetime as dt
 
 import pytest
 
-from schedule_forensics.importers._common import (
+from schedule_forensics.importers._common import hours_to_minutes, parse_percent
+from schedule_forensics.model.source_values import (
     ImporterError,
-    hours_to_minutes,
     iso_duration_to_minutes,
     parse_datetime,
     parse_float,
-    parse_percent,
 )
 
 

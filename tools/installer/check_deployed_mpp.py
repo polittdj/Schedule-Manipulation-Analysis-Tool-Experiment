@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 from schedule_forensics.importers import mpp_mpxj
-from schedule_forensics.importers._common import ImporterError
+from schedule_forensics.model.source_values import ImporterError
 
 
 def _java_major(java: str) -> int:

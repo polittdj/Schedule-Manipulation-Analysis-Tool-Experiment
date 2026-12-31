@@ -231,7 +231,7 @@ def test_an_unparseable_host_header_is_refused_by_the_check_itself() -> None:
 def test_the_allowlist_literal_is_exactly_the_expected_set() -> None:
     """In-module data pin (the ADR-0394 recipe's first layer, self-contained here):
     the module-top literal must actually be asserted, not just declared."""
-    from schedule_forensics.web.app import _ALLOWED_HOSTS
+    from schedule_forensics.web.security import _ALLOWED_HOSTS
 
     assert _ALLOWED_HOSTS == EXPECTED_ALLOWED_HOSTS
 

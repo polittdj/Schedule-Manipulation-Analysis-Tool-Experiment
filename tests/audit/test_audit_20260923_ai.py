@@ -16,7 +16,7 @@ exception observed red-first on the audited tree, so the suite stays green while
 
 Inputs are built inline (tool-format JSON schedules); no fixture file is added and nothing is CUI.
 Nothing leaves the process: the model is an in-process scripted stand-in patched over
-``web.app._active_backend``, and an autouse fixture refuses every non-loopback connect and every
+``routes_ai._active_backend``, and an autouse fixture refuses every non-loopback connect and every
 name lookup. Drop-in path: ``tests/audit/``.
 Run: ``pytest tests/audit/test_audit_20260923_ai.py -rxX``.
 """

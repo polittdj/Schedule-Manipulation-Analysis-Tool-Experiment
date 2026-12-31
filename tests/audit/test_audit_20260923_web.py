@@ -32,9 +32,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.json_schedule import parse_json_text
 from schedule_forensics.importers.mspdi import parse_mspdi_text
+from schedule_forensics.model.source_values import ImporterError
 from schedule_forensics.web.app import SessionState, create_app
 
 _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})

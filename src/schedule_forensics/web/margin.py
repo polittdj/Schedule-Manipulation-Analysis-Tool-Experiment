@@ -7,11 +7,11 @@ The seam is the AST transitive closure of the family's entry points, seeded by b
 ``/margin`` and ``/api/margin/dashboard`` routes' builders): 10 names / 417 lines whose only
 external referrer is ``create_app``, a route, which imports downward and stays put. The
 margin-terminology glossary (``_margin_terminology`` + its two handbook-citation constants)
-descended into ``web/components.py`` instead of moving here: the /analysis margin panel still
-in ``app.py`` needs it too, and a symbol an extracted module needs must live at or below that
+descended into ``web/components.py`` instead of moving here: the /analysis margin panel
+(``web/analysis.py``) needs it too, and a symbol an extracted module needs must live at or below that
 module's layer (the ADR-0351 rule - the FIRST slice of a pair forces the descent). The
 SRA-side margin machinery (``_margin_risk_data`` and the names only it reaches) stays with
-``create_app``: it is route-scoped, and this family's closure never reaches it.
+the routes (``routes_margin.py``): this family's closure never reaches it.
 
 Layering: ``app`` -> ``margin`` -> ``components`` -> ``chrome`` -> ``state`` -> engine/model.
 Nothing here imports ``web.app``.

@@ -3,8 +3,8 @@ constructors the page configures.
 
 Monolith split, phase 4 slice 25 (ADR-0390), extracted VERBATIM from ``web/app.py``: every
 definition moves byte-for-byte — docstrings, comments and HTML f-strings unchanged — and only the
-module boundary is new. This is the LAST page family to leave ``app.py``; ``groups`` stays fenced
-(ADR-0343).
+module boundary is new. It was the LAST page family to leave ``app.py``; the /groups page is in
+``web/routes_schedule.py`` (ADR-0604).
 
 The seam is the AST transitive closure of the family's entry points, seeded on the EXACT route
 list — ``GET/POST /settings``, ``GET /api/ai/models``, ``POST /settings/ai-off``. **Twelve names,
@@ -19,9 +19,8 @@ first round would have left the module unimportable.
 OR BELOW that module's layer, and there are two ways to satisfy it: descend into ``components.py``,
 or move here. Only a referrer inside another EXTRACTED module can force the first, because such a
 module cannot import sideways or up — and an AST scan over every extracted view module finds no
-reference to any of the five. ``app.py`` keeps ``_active_backend`` (module level) and
-``_ask_response`` (nested in ``create_app``) and reaches all five through the ``X as X``
-re-export, which is exactly what the top layer is for. ``components.py`` was rejected on its own
+reference to any of the five. ``_active_backend`` and ``_ask_response`` stayed with the routes
+(``web/routes_ai.py`` today), which import all five from here. ``components.py`` was rejected on its own
 charter rather than on layering: its membership was MEASURED at three-or-more page families of
 shared *presentation* primitives, and AI-backend construction is neither shared that widely nor
 presentation.
@@ -62,9 +61,9 @@ from schedule_forensics.web.state import SessionState, _SettingsReceipt
 
 # The construction bodies moved DOWN to ``ai/factory.py`` (DoD 001b) so the observed-banner
 # derivation can build the same candidates the router uses. These module-global re-binds keep
-# the historic names: callers here and in ``app.py`` look the names up on their own module, so
-# the tests that monkeypatch ``settings._ollama_or_none`` / ``app._ollama_or_none`` still
-# intercept exactly the call sites they always did. ``_gateway_or_none`` (ADR-0402) follows
+# the historic names: callers here and in ``routes_ai.py`` look the names up on their own module,
+# so the tests that monkeypatch ``settings._ollama_or_none`` / ``routes_ai._ollama_or_none``
+# intercept exactly the call sites they name. ``_gateway_or_none`` (ADR-0402) follows
 # the same convention from birth.
 _ollama_or_none = factory.ollama_or_none
 _openai_or_none = factory.openai_or_none

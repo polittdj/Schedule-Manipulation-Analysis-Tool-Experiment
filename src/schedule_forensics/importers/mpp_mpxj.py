@@ -78,10 +78,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.msp_views import parse_views_json_text
 from schedule_forensics.importers.mspdi import decode_mspdi_bytes, parse_mspdi_text
 from schedule_forensics.model import Schedule
+from schedule_forensics.model.source_values import ImporterError
 from schedule_forensics.program_lookup import path_as_written
 
 logger = logging.getLogger("schedule_forensics.importers.mpp_mpxj")

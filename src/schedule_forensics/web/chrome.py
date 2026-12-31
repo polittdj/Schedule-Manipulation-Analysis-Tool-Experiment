@@ -5,8 +5,8 @@ Extracted VERBATIM from ``web/app.py`` (ADR-0349, following ADR-0297's phase-1 m
 filter, endpoint, provenance), the per-page explainers, and ``_page`` itself — the single
 chokepoint every route returns through. No behaviour changed; only the module boundary did.
 
-``app.py`` re-exports every name here with the explicit ``X as X`` idiom, so existing import
-paths (and the tests that use them) keep working unchanged. Nothing in this module imports
+A name here is imported from here and nowhere else: ``app.py`` handed them all on while the
+split went on, and hands none on any more (ADR-0609). Nothing in this module imports
 ``web.app``: the dependency runs one way — ``chrome`` → ``state`` → engine/ai/model.
 """
 

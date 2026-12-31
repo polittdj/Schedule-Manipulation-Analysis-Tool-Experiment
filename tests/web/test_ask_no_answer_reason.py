@@ -87,7 +87,7 @@ def _dead_opener(exc: BaseException):
 
 def _ask(monkeypatch: pytest.MonkeyPatch, st: SessionState, opener: Any) -> dict[str, Any]:
     """POST the question with ``_ollama_or_none`` patched AT THE CALL SITE ``_active_backend``
-    uses (``web.app``'s binding — the phase-1 monkeypatch trap, CLAUDE.md)."""
+    uses (``routes_ai``'s binding — the phase-1 monkeypatch trap, CLAUDE.md)."""
     if opener is not None:
         monkeypatch.setattr(
             routes_ai,

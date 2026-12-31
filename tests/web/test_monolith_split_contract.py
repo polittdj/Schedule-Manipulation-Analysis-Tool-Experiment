@@ -3,11 +3,10 @@
 The split is only safe while these stay true, and every one of them is the kind of
 invariant that rots silently rather than failing loudly:
 
-1. **`app.py` re-exports every extracted name, as the SAME object.** ADR-0297 chose the
-   explicit ``X as X`` idiom precisely so existing ``web.app`` import paths keep working. A
-   name added to ``chrome.py`` but not re-exported breaks nothing *here* and everything in a
-   caller; worse, a stray *copy* left behind in ``app.py`` would keep every import green while
-   the two modules drifted apart.
+1. **`app.py` hands nothing on.** While the split went on it re-exported every name that had left
+   it (ADR-0297's ``X as X``), so that old import paths kept working; at the end that was 353 of
+   its 392 imports, read by nobody but old tests. They are gone (ADR-0609): a name has ONE home, a
+   test that patches it patches the module that reads it, and an import here is one it uses.
 2. **The dependency runs one way.** ``chrome`` → ``state`` → engine/ai/model. An import of
    ``web.app`` from ``chrome.py`` would make the cut circular; Python would often *tolerate*
    it, so no test would notice until an unrelated import-order change detonated.
@@ -26,6 +25,7 @@ invariant that rots silently rather than failing loudly:
 from __future__ import annotations
 
 import ast
+import importlib
 import re
 import subprocess
 import sys
@@ -34,86 +34,9 @@ from pathlib import Path
 import pytest
 
 import route_layer
-import schedule_forensics.web.analysis as analysis_mod
 import schedule_forensics.web.app as app_mod
-import schedule_forensics.web.brief as brief_mod
-import schedule_forensics.web.briefing as briefing_mod
-import schedule_forensics.web.card as card_mod
-import schedule_forensics.web.cei as cei_mod
-import schedule_forensics.web.chrome as chrome_mod
-import schedule_forensics.web.compare as compare_mod
-import schedule_forensics.web.components as components_mod
-import schedule_forensics.web.curves as curves_mod
-import schedule_forensics.web.driving as driving_mod
-import schedule_forensics.web.evm as evm_mod
-import schedule_forensics.web.evolution as evolution_mod
-import schedule_forensics.web.forecast as forecast_mod
-import schedule_forensics.web.htmlkit as htmlkit_mod
-import schedule_forensics.web.integrity as integrity_mod
-import schedule_forensics.web.launch as launch_mod
-import schedule_forensics.web.margin as margin_mod
-import schedule_forensics.web.mission as mission_mod
-import schedule_forensics.web.path as path_mod
-import schedule_forensics.web.performance as performance_mod
-import schedule_forensics.web.portfolio as portfolio_mod
-import schedule_forensics.web.resources as resources_mod
-import schedule_forensics.web.ribbon as ribbon_mod
-import schedule_forensics.web.risks as risks_mod
-import schedule_forensics.web.scorecards as scorecards_mod
-import schedule_forensics.web.scurve as scurve_mod
-import schedule_forensics.web.security as security_mod
-import schedule_forensics.web.settings as settings_mod
-import schedule_forensics.web.sra as sra_mod
-import schedule_forensics.web.ssi as ssi_mod
-import schedule_forensics.web.standards as standards_mod
-import schedule_forensics.web.trend as trend_mod
-import schedule_forensics.web.volatility as volatility_mod
-import schedule_forensics.web.wbs as wbs_mod
-import schedule_forensics.web.workbench as workbench_mod
 
 WEB = Path(app_mod.__file__).parent
-
-#: Modules extracted OUT of app.py, newest last. Every name each defines must be re-exported.
-EXTRACTED = {
-    "chrome.py": chrome_mod,
-    "components.py": components_mod,
-    "driving.py": driving_mod,
-    "evolution.py": evolution_mod,
-    "integrity.py": integrity_mod,
-    "launch.py": launch_mod,
-    "margin.py": margin_mod,
-    "trend.py": trend_mod,
-    "ssi.py": ssi_mod,
-    "mission.py": mission_mod,
-    "sra.py": sra_mod,
-    "forecast.py": forecast_mod,
-    "portfolio.py": portfolio_mod,
-    "analysis.py": analysis_mod,
-    "evm.py": evm_mod,
-    "performance.py": performance_mod,
-    "resources.py": resources_mod,
-    "scurve.py": scurve_mod,
-    "path.py": path_mod,
-    "compare.py": compare_mod,
-    "risks.py": risks_mod,
-    "standards.py": standards_mod,
-    "wbs.py": wbs_mod,
-    "brief.py": brief_mod,
-    "card.py": card_mod,
-    "scorecards.py": scorecards_mod,
-    "briefing.py": briefing_mod,
-    "cei.py": cei_mod,
-    "curves.py": curves_mod,
-    "ribbon.py": ribbon_mod,
-    "workbench.py": workbench_mod,
-    "volatility.py": volatility_mod,
-    "settings.py": settings_mod,
-    # ADR-0539: two std-lib LEAVES cut out so LODESTAR (the standalone One-Pager program) can
-    # import the page kit and the server policy without the engine. `htmlkit` came out of
-    # chrome/components, `security` out of app.py; app.py re-exports both, as the same objects.
-    "htmlkit.py": htmlkit_mod,
-    "security.py": security_mod,
-}
 
 #: The view layer, lowest layer FIRST. A module may import only from those before it — that is
 #: the whole acyclicity argument, and it scales to the per-page modules phase 3 still has to cut.
@@ -208,44 +131,27 @@ OUTSIDE_THE_ORDER = ("__init__.py", "help.py", "i18n.py", "offload.py", "system.
 WHOLE_VIEW_LAYER_GUARDS = ("test_bar_drill.py", "test_presentation_fixes.py")
 
 
-def _module_level_names(path: Path) -> set[str]:
-    """Names BOUND by this module's own code — definitions and assignments, never imports."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    names: set[str] = set()
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
-            names.add(node.name)
-        elif isinstance(node, ast.Assign):
-            names.update(t.id for t in node.targets if isinstance(t, ast.Name))
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            names.add(node.target.id)
-        elif isinstance(node, ast.Try):  # the `_ASSET_VERSION` try/except import-version dance
-            for sub in ast.walk(node):
-                if isinstance(sub, ast.Assign):
-                    names.update(t.id for t in sub.targets if isinstance(t, ast.Name))
-    return names
-
-
-@pytest.mark.parametrize("module_name", sorted(EXTRACTED))
-def test_every_extracted_name_is_reexported_by_app_as_the_same_object(module_name: str) -> None:
-    """`web.app.X is web.<mod>.X` for every name the module defines — ADR-0297's `X as X` idiom.
-
-    `is`, not `==`: a re-export that resolved to a *copy* left behind in app.py would compare
-    equal for a constant and pass, while the two modules silently diverged.
-    """
-    module = EXTRACTED[module_name]
-    defined = _module_level_names(WEB / module_name)
-    assert defined, f"{module_name} defines nothing — the AST scan is broken, not the module"
-    missing = sorted(n for n in defined if not hasattr(app_mod, n))
-    assert not missing, (
-        f"{module_name} defines names web.app does not re-export, so any caller still importing "
-        f"them from web.app breaks: {missing}. Add `from ...{module_name[:-3]} import X as X`."
-    )
-    drifted = sorted(n for n in defined if getattr(app_mod, n) is not getattr(module, n))
-    assert not drifted, (
-        f"web.app re-binds these to something other than {module_name}'s object — a leftover "
-        f"copy in app.py, or a shadowing definition: {drifted}"
-    )
+def test_app_py_imports_only_what_it_reads_itself() -> None:
+    """An unread import is a second address for a name, and a patch put there reaches nobody. A
+    plain one is refused by ``ruff``; the spelling that tells ``ruff`` to keep it (``import X as
+    X``, a re-export) is refused here."""
+    tree = ast.parse((WEB / "app.py").read_text(encoding="utf-8"))
+    read = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    local = {
+        id(inner)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)
+        for inner in ast.walk(n)
+    }
+    names = [
+        a.asname or a.name.split(".")[0]
+        for n in ast.walk(tree)  # under an `if` or a `try` as well
+        if isinstance(n, ast.Import | ast.ImportFrom) and id(n) not in local
+        if getattr(n, "module", "") != "__future__"
+        for a in n.names
+    ]
+    assert len(names) >= 30, names  # the walk sees the imports
+    assert not [n for n in names if n not in read]
 
 
 @pytest.mark.parametrize("module_name", LAYER_ORDER)
@@ -370,6 +276,97 @@ def test_every_lodestar_web_module_is_layered_below_the_session() -> None:
     assert not unlayered, f"LODESTAR web modules outside LAYER_ORDER: {unlayered}"
     above = [m for m in lodestar if LAYER_ORDER.index(m) > LAYER_ORDER.index("state.py")]
     assert not above, f"LODESTAR web modules layered above the session: {above}"
+
+
+def _bound_at_module_level(tree: ast.Module) -> set[str]:
+    """Every name a module makes itself: by ``def``, ``class`` or assignment, also under ``if``,
+    ``try``, ``with`` or a loop. An import is not one: it hands on what another module made."""
+    found: set[str] = set()
+    todo: list[ast.AST] = list(tree.body)
+    while todo:
+        node = todo.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            found.add(node.name)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            found.add(node.id)
+        elif not isinstance(node, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp,
+                                   ast.GeneratorExp)):  # fmt: skip
+            todo.extend(ast.iter_child_nodes(node))
+    return found
+
+
+@pytest.mark.parametrize(
+    "user,leaf,names",
+    [
+        ("app", "security", "_SECURITY_HEADERS _UNSAFE_METHODS _csrf_safe _host_allowed"),
+        ("app", "chrome", "_ASSET_VERSION"),
+        ("chrome", "htmlkit",
+         "CUI_MARKING UNCLASSIFIED_MARKING _DRAWER_HTML _e _utility_takeaway"),
+        ("components", "htmlkit", "_e _panel_head _shell_tools"),
+    ],
+)  # fmt: skip
+def test_polaris_uses_the_very_objects_it_shares_with_marco(
+    user: str, leaf: str, names: str
+) -> None:
+    """ADR-0539: Marco enforces the SAME security policy and draws the SAME page kit, by importing
+    the same objects. A copy in ``app.py`` or ``chrome.py`` would answer alike today and drift
+    tomorrow; ``is`` sees it, whatever it answers."""
+    one = importlib.import_module(f"schedule_forensics.web.{user}")
+    other = importlib.import_module(f"schedule_forensics.web.{leaf}")
+    tree = ast.parse((WEB / f"{leaf}.py").read_text(encoding="utf-8"))
+    shared = {name for name in _bound_at_module_level(tree) if hasattr(one, name)}
+    assert shared == set(names.split()), f"{user}.py took up or dropped one of {leaf}.py's"
+    assert not [n for n in sorted(shared) if getattr(one, n) is not getattr(other, n)]
+
+
+#: The only functions there are twice: small helpers that Marco's modules spell out themselves.
+TWICE = {
+    "_switches": {"lodestar_actions.py", "lodestar_schedule.py"},
+    "_d": {"lodestar_studio.py", "onepager_compare.py"},
+    "_yes": {"lodestar_studio.py", "onepager_compare.py"},
+}
+
+
+def test_app_py_makes_no_name_that_another_web_module_is_the_home_of() -> None:
+    """The old import list was refused a stale copy of any name it handed on, a constant like the
+    version as much as a function. The list is gone (ADR-0609); what it was refused, still is."""
+    made = {
+        p.name: _bound_at_module_level(ast.parse(p.read_text(encoding="utf-8")))
+        for p in sorted(WEB.glob("*.py"))
+    }
+    own = made.pop("app.py")
+    assert {"create_app", "serve"} <= own and sum(map(len, made.values())) >= 1000
+    kept = {n: sorted(f for f, names in made.items() if n in names) for n in sorted(own)}
+    assert not {n: homes for n, homes in kept.items() if homes}
+    # And what ``app.py`` HOLDS when it runs, however it came by it (an import of something else
+    # under the name, a ``global``): for each name that has a home, the very object of a home.
+    held = {n: [f for f, names in made.items() if n in names] for n in vars(app_mod)}
+    held = {n: homes for n, homes in held.items() if homes}
+    assert len(held) >= 15, held
+    web = {f: importlib.import_module(f"schedule_forensics.web.{Path(f).stem}")
+           for homes in held.values() for f in homes}  # fmt: skip
+    assert not {n: homes for n, homes in held.items()
+                if all(getattr(app_mod, n) is not getattr(web[f], n) for f in homes)}  # fmt: skip
+
+
+def test_no_web_module_keeps_a_second_copy_of_another_ones_function() -> None:
+    """What a move must not leave behind (ADR-0609): the same function in two files, under its own
+    name or another. Both answer alike today, and the next fix reaches one of them. The old import
+    list showed a copy in ``app.py`` only; this reads every module's code, whatever the function
+    is called and whatever its docstring says."""
+    bodies: dict[str, list[tuple[str, str]]] = {}
+    for path in sorted(WEB.glob("*.py")):
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            name, node.name = node.name, "_"
+            if ast.get_docstring(node) is not None:
+                del node.body[0]
+            bodies.setdefault(ast.dump(node), []).append((path.name, name))
+    assert sum(len(v) for v in bodies.values()) >= 800
+    twice = [v for v in bodies.values() if len(v) > 1]
+    assert {n for v in twice for _, n in v} == set(TWICE), twice
+    assert all({f for f, _ in v} == TWICE[v[0][1]] for v in twice), twice
 
 
 def test_the_layout_lives_where_the_source_text_guards_look_for_it() -> None:

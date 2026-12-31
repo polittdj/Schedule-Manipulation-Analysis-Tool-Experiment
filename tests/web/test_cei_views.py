@@ -8,7 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from schedule_forensics.engine.bow_wave import BowWave, SnapshotProfile
-from schedule_forensics.web.app import SessionState, _cei_body, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.cei import _cei_body
 
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden"
 

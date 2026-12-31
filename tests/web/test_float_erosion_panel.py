@@ -17,7 +17,8 @@ from schedule_forensics.engine.cpm import compute_cpm
 from schedule_forensics.model.relationship import Relationship, RelationshipType
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web.app import SessionState, _float_erosion_panel, create_app
+from schedule_forensics.web.analysis import _float_erosion_panel
+from schedule_forensics.web.app import SessionState, create_app
 
 GOLDEN = (
     Path(__file__).resolve().parents[1]

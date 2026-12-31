@@ -12,9 +12,8 @@ strip into one page's module and made 60-odd unrelated helpers import their pane
 it. The closure of this set is CLOSED: it calls nothing that stays behind.
 
 Nothing here imports ``web.app``; the dependency runs one way —
-``app`` → ``components`` → ``chrome`` → ``state`` → engine/model. ``app.py`` re-exports every
-name below with the explicit ``X as X`` idiom, so existing import paths (and the tests that use
-them) keep working unchanged.
+``app`` → ``components`` → ``chrome`` → ``state`` → engine/model. A name below is imported from
+here and nowhere else: ``app.py`` hands none of them on any more (ADR-0609).
 
 One deliberate edge: ``_e`` stays in ``chrome`` (ADR-0349 placed it there) and is imported
 upward from here. That is acyclic and intentional — moving ``_e`` a second time would repoint
@@ -367,9 +366,9 @@ _EVO_TIER_LABEL = {
 
 # The margin-terminology glossary + its two handbook-citation constants descended here in
 # the margin slice (ADR-0363): `web/margin.py` needs them (`_margin_dashboard_body`) and so
-# does the /analysis margin panel still in `app.py` - and a symbol an extracted module needs
+# does the /analysis margin panel (`web/analysis.py`) - and a symbol an extracted module needs
 # must live at or below that module's layer (the ADR-0351 rule: the FIRST slice of a pair
-# forces the descent). The sibling `_HB_CONSUME_SEC` stayed in `app.py`: nothing anywhere
+# forces the descent). The sibling `_HB_CONSUME_SEC` stays in `app.py`: nothing anywhere
 # references it, so no closure claims it (adjacency is not cohesion, ADR-0349/0350).
 _HB = "NASA Schedule Management Handbook"
 _HB_MARGIN_SEC = "&sect;5.5.11, Establish and Allocate Margin"
@@ -397,8 +396,8 @@ def _margin_terminology() -> str:
 
 
 # The trend focus pair descended here in the trend slice (ADR-0364): `web/trend.py` needs
-# `_focus_panel` (`_trend_body` embeds it) and so does the /compare route still in
-# `app.py` - a symbol an extracted module needs must live at or below that module's layer
+# `_focus_panel` (`_trend_body` embeds it) and so does the /compare route
+# (`routes_changes.py`) - a symbol an extracted module needs must live at or below that module's layer
 # (the ADR-0351 rule: the FIRST slice of a pair forces the descent). Both consumers are
 # render-proven: /trend?target=<uid> and /compare with the session target set.
 def _focus_rows(
@@ -462,7 +461,7 @@ def _focus_panel(schedules: list[Schedule], cpms: list[CPMResult], target: int) 
 
 # ---- descended in ADR-0365 (phase 3, slice 7): 2-family names the ssi cut forced down ----
 # `_REMAIN_DAYS_DP` / `_affected_avg_remaining_days`: `_apply_ssi_setup` moved to ``web/ssi.py``
-# while `_unified_risk_section` / `_import_risk_register` stay in ``app.py`` (sra family);
+# while `_unified_risk_section` / `_import_risk_register` did not (sra family);
 # `_ssi_matrix_counts`: `_ssi_data` moved while `_sra_matrix_chart` / `_ssi_export_tables` stay.
 # A symbol an extracted module needs must live at or below that module's layer (ADR-0351).
 
@@ -543,7 +542,7 @@ def _schedule_risks(st: SessionState) -> tuple[ScheduleRisk, ...]:
 
 # ---- descended in ADR-0376 (phase 3, slice 12): a 3-family name the analysis cut sent down ----
 # `_target_panel`: `_analysis_body` moved to `web/analysis.py` while the /card and /wbs routes
-# (create_app closures in `web/app.py`) render the same session-target panel — three families,
+# (`web/routes_schedule.py`) render the same session-target panel — three families,
 # the ADR-0350 components threshold. Verbatim, byte-identical to the app.py original.
 
 

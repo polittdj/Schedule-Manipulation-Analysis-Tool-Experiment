@@ -2,8 +2,8 @@
 DNS-rebinding Host allowlist (SEC-3) and the cross-site-request gate (SEC-2) — in a leaf module
 that imports nothing but the standard library (ADR-0539).
 
-Moved VERBATIM out of ``app.py``, which re-exports every name with the ``X as X`` idiom (pinned
-by ``tests/web/test_monolith_split_contract.py``), so Polaris²'s middleware is unchanged. It lives
+Moved VERBATIM out of ``app.py``, whose middleware uses these very objects (pinned by
+``tests/web/test_monolith_split_contract.py``), so Polaris²'s policy is unchanged. It lives
 here so LODESTAR — the standalone One-Pager program, a std-lib server with no FastAPI — enforces
 the SAME policy by importing the same objects rather than a copy that could drift: a second
 server on 127.0.0.1 is a second CSRF and DNS-rebinding surface, and it gets no weaker rules.

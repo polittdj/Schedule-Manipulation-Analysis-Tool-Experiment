@@ -16,11 +16,8 @@ from fastapi.testclient import TestClient
 from schedule_forensics.reports.tables import Table, TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.reports.xlsx_read import read_xlsx
-from schedule_forensics.web.app import (
-    SessionState,
-    _latest_solvable,
-    create_app,
-)
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.components import _latest_solvable
 
 GOLDEN = (
     Path(__file__).resolve().parents[1]

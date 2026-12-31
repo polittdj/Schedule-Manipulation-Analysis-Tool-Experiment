@@ -12,7 +12,7 @@ referrer is ``_card_body``.  The prefix is a finder; the walk is the definition
 
 ``_unschedulable_panel`` is NOT a member: the ``/card`` route calls it, but so does
 ``/analysis``.  A route-only referrer never blocks a move (ADR-0378) but it does not
-make the name this family's to carry, so it stays in ``app.py``.
+make the name this family's to carry: it is in ``routes_schedule.py``.
 
 Layering: ``app`` -> ``card`` -> ``components`` -> ``chrome`` -> ``state`` -> engine/model.
 Nothing here imports ``web.app``.

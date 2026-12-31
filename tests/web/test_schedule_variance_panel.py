@@ -15,7 +15,8 @@ from fastapi.testclient import TestClient
 
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.web.app import SessionState, _schedule_variance_panel, create_app
+from schedule_forensics.web.analysis import _schedule_variance_panel
+from schedule_forensics.web.app import SessionState, create_app
 
 GOLDEN = (
     Path(__file__).resolve().parents[1]

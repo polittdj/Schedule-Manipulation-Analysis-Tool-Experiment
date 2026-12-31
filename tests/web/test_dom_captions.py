@@ -36,7 +36,7 @@ GOLDEN = ROOT / "tests" / "fixtures" / "golden" / "project2_5"
 # by ADR-0418): prefer a vendored binary, else let playwright resolve its own — the branch a
 # CI runner takes. This module used to pin `/opt/pw-browsers` and therefore SKIPPED on CI.
 
-#: the four pages that opt their timescale headers into the caption slot (app.py's
+#: the four pages that opt their timescale headers into the caption slot (components.py's
 #: _TS_CAPTION_MARK) — and one tier-scale page that deliberately does NOT (/analysis).
 MARKED_PAGES = ("/path", "/evolution", "/driving-path", "/sra")
 

@@ -5,7 +5,7 @@ Every locality decision the tool makes funnels through two frozensets in
 ``_LOCAL_HTTP_SCHEMES`` (which URL schemes may carry a model request). Between
 them they gate ``is_loopback_host`` / ``is_local_http_endpoint``, and through
 those every enforcement point in the product — ``ai/ollama.py``,
-``ai/openai_compat.py``, the settings endpoint validators in ``web/app.py``, and
+``ai/openai_compat.py``, the settings endpoint validators in ``web/routes_ai.py``, and
 ``launcher.py``'s bind check.
 
 **Nothing pinned their contents.** ``docs/PLAN/APPROVED-GATEWAY-INTEGRATION.md``

@@ -219,7 +219,7 @@ def test_every_forecast_method_is_complete_on_every_surface(client: TestClient) 
     import json
     import re
 
-    from schedule_forensics.web.app import _FORECAST_METHOD_COLORS
+    from schedule_forensics.web.forecast import _FORECAST_METHOD_COLORS
 
     _upload(client, "Project5")
     payload = client.get("/api/forecast").json()

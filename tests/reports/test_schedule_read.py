@@ -42,9 +42,10 @@ from reports import splits_oracle as so
 from reports import test_schedule_splits as splits
 from schedule_forensics.importers import _common as product_common
 from schedule_forensics.importers import mspdi as product_mspdi
-from schedule_forensics.importers._common import ImporterError
 from schedule_forensics.importers.mspdi import decode_mspdi_bytes, parse_mspdi_text
+from schedule_forensics.model import source_values as product_values
 from schedule_forensics.model.schedule import Schedule as ProductSchedule
+from schedule_forensics.model.source_values import ImporterError
 from schedule_forensics.model.units import minutes_to_days
 from schedule_forensics.reports import onepager
 from schedule_forensics.reports import schedule_read as sr
@@ -392,12 +393,12 @@ def test_a_date_is_read_as_the_product_reads_it_or_not_at_all() -> None:
     read = 0
     for text in _date_strings():
         ours = sr._parse_datetime(text)
-        theirs = product_common.parse_datetime(text)
+        theirs = product_values.parse_datetime(text)
         assert ours is None or ours == theirs, (text, ours, theirs)
         read += ours is not None
     assert read > 1000, f"only {read} strings were read as dates — the comparison proves little"
     for text, expected in _MUST_READ.items():
-        assert sr._parse_datetime(text) == expected == product_common.parse_datetime(text), text
+        assert sr._parse_datetime(text) == expected == product_values.parse_datetime(text), text
 
 
 def _span_strings() -> list[str]:
@@ -432,7 +433,7 @@ def test_a_duration_is_the_products_minutes_and_unreadable_where_the_product_ref
     read = 0
     for text in _span_strings():
         try:
-            theirs: int | None = product_common.iso_duration_to_minutes(text)
+            theirs: int | None = product_values.iso_duration_to_minutes(text)
         except ImporterError:
             theirs = None
         assert sr._span_minutes(text) == theirs, text
@@ -1864,7 +1865,7 @@ def test_a_text_the_products_parser_reads_as_a_date_always_begins_as_one() -> No
     texts = [*_date_strings(), *_ONLY_THE_PRODUCT_READS, "2026W103", "2026-W10", "20260304T08"]
     read = 0
     for text in texts:
-        if product_common.parse_datetime(text) is not None:
+        if product_values.parse_datetime(text) is not None:
             read += 1
             assert sr._may_be_a_date_to_the_product(text), text
     assert read > 1000

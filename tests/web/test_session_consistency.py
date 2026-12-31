@@ -89,7 +89,6 @@ def test_cpm_scoped_for_pair_survives_a_mid_solve_scope_change(monkeypatch) -> N
 def test_perf_memo_never_serves_a_block_stored_across_an_epoch_flip(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """A P3 block computed under an old epoch must not be memoised into the new epoch: the
     store is generation-guarded, so the next request recomputes from the new epoch's pair."""
-    import schedule_forensics.web.app as app_module
 
     # ADR-0378: `_perf_version_block` moved to `web/performance.py`; it resolves
     # `work_to_go_census` in ITS OWN module globals, so the spy patches `perf_module`.
@@ -109,7 +108,7 @@ def test_perf_memo_never_serves_a_block_stored_across_an_epoch_flip(monkeypatch)
         return real_census(s, crit)
 
     monkeypatch.setattr(perf_module, "work_to_go_census", flipping_census)
-    app_module._perf_version_block(st, scoped, cpm)
+    perf_module._perf_version_block(st, scoped, cpm)
     # the flip cleared the memo and bumped the scope generation — the late store was skipped
     assert st._perf_memo == {}
 
@@ -159,7 +158,6 @@ def test_wipe_during_summary_compute_never_reinserts_on_disk(sc, monkeypatch) ->
 def test_wipe_during_analysis_compute_leaves_no_orphans(sc, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """A wipe landing during the engine pass: the late analysis/cpm stores are skipped, so no
     orphaned entry pins the wiped schedule in memory."""
-    import schedule_forensics.web.app as app_module
     import schedule_forensics.web.state as state_module
 
     st, client = sc
@@ -168,7 +166,7 @@ def test_wipe_during_analysis_compute_leaves_no_orphans(sc, monkeypatch) -> None
     with st._lock:  # the upload's landing render pre-warmed the caches — force a cold compute
         st.analyses.clear()
         st.cpms.clear()
-    real = app_module._compute_analysis
+    real = state_module._compute_analysis
 
     def wiping_analysis(s, cpm=None, **kwargs):  # type: ignore[no-untyped-def]
         result = real(s, cpm=cpm, **kwargs)

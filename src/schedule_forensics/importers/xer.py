@@ -46,14 +46,11 @@ import pydantic
 
 from schedule_forensics.importers._common import (
     DATE_REQUIRING_CONSTRAINTS,
-    ImporterError,
     anchored_project_start,
     clamped_percent_or_none,
     dominant_day_minutes,
     excel_serial_to_date,
     hours_to_minutes,
-    parse_datetime,
-    parse_float,
     parse_percent,
     weekday_from_source,
     working_span_minutes,
@@ -69,6 +66,7 @@ from schedule_forensics.model import (
     Schedule,
     Task,
 )
+from schedule_forensics.model.source_values import ImporterError, parse_datetime, parse_float
 
 logger = logging.getLogger("schedule_forensics.importers.xer")
 

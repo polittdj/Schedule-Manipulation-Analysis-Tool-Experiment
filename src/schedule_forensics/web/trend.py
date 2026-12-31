@@ -7,9 +7,9 @@ The seam is the AST transitive closure of the family's entry points, seeded by b
 ``/trend`` and ``/api/trend`` routes' builders): 3 names / 424 lines whose only external
 referrer is ``create_app``, a route, which imports downward and stays put. The
 ``_focus_rows``/``_focus_panel`` pair descended into ``web/components.py`` instead of moving
-here: the /compare route still in ``app.py`` calls ``_focus_panel`` too, and a symbol an
+here: the /compare route (``routes_changes.py``) calls ``_focus_panel`` too, and a symbol an
 extracted module needs must live at or below that module's layer (the ADR-0351 rule - the
-FIRST slice of a pair forces the descent). ``export_trend`` stays whole in ``app.py``: it
+FIRST slice of a pair forces the descent). ``export_trend`` (``routes_trends.py``) moved none: it
 builds its workbook from ``compute_quality_trend`` directly and references nothing moved.
 
 Layering: ``app`` -> ``trend`` -> ``components`` -> ``chrome`` -> ``state`` -> engine/model.

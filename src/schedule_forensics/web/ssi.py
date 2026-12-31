@@ -14,9 +14,9 @@ Three 2-family names descended into ``web/components.py`` instead of moving here
 (``_REMAIN_DAYS_DP``, ``_affected_avg_remaining_days``, ``_ssi_matrix_counts``): each is
 needed by a mover AND by an sra-family member that stays, and a symbol an extracted module
 needs must live at or below that module's layer (the ADR-0351 rule - the FIRST slice of a
-pair forces the descent). ``_ssi_three_point`` (7 route families), ``_correlation_spec``
-(6) and ``_MAX_SETUP_BYTES`` (handler-only, the upload-cap group) stay in ``app.py`` -
-shared route machinery no page owns.
+pair forces the descent). The four SRA inputs at the end (``_ssi_three_point``,
+``_schedule_branches``, ``_schedule_conditionals``, ``_correlation_spec``) came later: the
+margin and the SRA routes share them (ADR-0605).
 
 Layering: ``app`` -> ``ssi`` -> ``components`` -> ``chrome`` -> ``state`` -> engine/model.
 Nothing here imports ``web.app``.
@@ -41,8 +41,8 @@ from schedule_forensics.engine.sra import (
     factor_to_bc_wc,
 )
 from schedule_forensics.engine.sra_conclusions import conclusions_as_dicts, conclusions_from_ssi
-from schedule_forensics.importers._common import iso_duration_to_minutes
 from schedule_forensics.model.schedule import Schedule
+from schedule_forensics.model.source_values import iso_duration_to_minutes
 from schedule_forensics.model.task import Task
 from schedule_forensics.web.components import (
     _affected_avg_remaining_days,

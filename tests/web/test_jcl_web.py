@@ -267,7 +267,7 @@ def test_finish_marginal_still_matches_ssi_with_a_conditional_branch() -> None:
 
 
 def test_export_jcl_sheets_carry_the_session_branches(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The export's SSI run passes the session's branches/conditionals (app.py's export
+    """The export's SSI run passes the session's branches/conditionals (routes_sra.py's export
     route) — the JCL sheets appended to the SAME workbook must be fed the SAME register
     (JCL-BR-01's export face: one file, one story). Pinned at the call site with a spy
     that records the kwargs and calls the real engine through."""
