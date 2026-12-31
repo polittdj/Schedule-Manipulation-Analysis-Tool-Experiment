@@ -22001,3 +22001,9 @@ commit, not a rebase. The resolution:
 - **#790** was merged on 2026-12-31 08:21Z as `cb905699`; `main`'s own runs: in progress when this was written (CI #2439, installer-smoke #1062; #789's CI #2437 and installer-smoke #1060 were green).
 - **15 routes and 7 helpers,** word for word; `app.py` 8,729 → 8,022 lines. The proof HELD at both ends of the FastAPI range.
 - The patch guard named a reader the plan had not: `/api/scorecards/buffer` calls `compute_sra` too, as `/api/sra` does, whose runs a speed test counts. That test is right as it is until the SRA routes move, and the guard's list says so.
+
+## 2026-12-31 (Job 2, pull request 4) — the changes family's routes leave `app.py` (ADR-0603) · v1.0.350
+
+- **#791** was merged on 2026-12-31 09:50Z as `0d569e91`; `main`'s own runs: in progress when this was written (CI #2441, installer-smoke #1064); #790's CI #2439 lost its macOS job to GitHub's capacity before a step ran, and the same tree was green on the pull request.
+- **14 routes and 2 helpers,** word for word; `app.py` 8,022 → 7,163 lines. The proof HELD at both ends of the FastAPI range.
+- Two rows of the rounding ledger follow their `round()` calls, each with its classification.

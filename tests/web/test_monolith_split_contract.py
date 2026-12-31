@@ -189,6 +189,7 @@ LAYER_ORDER = (
     "routes_trends.py",
     "routes_onepager.py",
     "routes_quality.py",
+    "routes_changes.py",
     "app.py",
 )
 
