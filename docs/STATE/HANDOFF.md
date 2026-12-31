@@ -1,16 +1,16 @@
-# Handoff — 2026-12-31 (Job 2, pull request 3) (POLARIS as separate modules: the quality family's 15 routes are in `web/routes_quality.py` · ADR-0602 · v1.0.349)
+# Handoff — 2026-12-31 (Job 2, pull request 4) (POLARIS as separate modules: the changes family's 14 routes are in `web/routes_changes.py` · ADR-0603 · v1.0.350)
 
-> **Next-session card:** the split's pull request 4 of `docs/STATE/polaris-split/PLAN.md` (the changes family) → model **Opus 5.6**, effort **extra high**. The plan is approved: build it as written, one pull request at a time.
+> **Next-session card:** the split's pull request 5 of `docs/STATE/polaris-split/PLAN.md` (the schedule family) → model **Opus 5.6**, effort **extra high**. The plan is approved: build it as written, one pull request at a time.
 > After its last pull request: the One-Pager swap, in **PLAN MODE** first. Moving tasks by hand stays queued, as **Marco 3.2.0** (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside the swap: both change Marco.
 
 > Written on `claude/youthful-planck-jyeddw`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0602**. Version **1.0.349**. The standalone program is **Marco 3.1.1**. It stands on `main` @ `cb905699` (#790, merged 2026-12-31 08:21Z), whose own runs were in progress when this was written (CI #2439, installer-smoke #1062; #789's CI #2437 and installer-smoke #1060 were green). QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0603**. Version **1.0.350**. The standalone program is **Marco 3.1.1**. It stands on `main` @ `0d569e91` (#791, merged 2026-12-31 09:50Z), whose own runs were in progress when this was written (CI #2441, installer-smoke #1064); #790's CI #2439 lost its macOS job to GitHub's capacity before a step ran, and the same tree was green on the pull request. QC-1 / QC-2 / QC-3 bind every session.
 
-## What this did (ADR-0602 is the record; ADR-0599 the method)
+## What this did (ADR-0603 is the record; ADR-0599 the method)
 
-- **15 routes and 7 helpers moved, word for word:** ribbon, workbench, scorecards, drill, performance. `app.py`: 8,729 → 8,022 lines.
-- The patch guard named a reader the plan had not: `/api/scorecards/buffer` calls `compute_sra` too, as `/api/sra` does, whose runs a speed test counts. That test is right as it is until the SRA routes move, and the guard's list says so.
+- **14 routes and 2 helpers moved, word for word:** compare, integrity, evolution, driving path, path, what-if. `app.py`: 8,022 → 7,163 lines.
+- Two rows of the rounding ledger follow their `round()` calls, each with its classification.
 
 ## How a family is moved
 
@@ -21,7 +21,7 @@ STATUS (current) — Highest ADR on disk **ADR-0602**. Version **1.0.349**. The 
 
 ## NOT done — and where each is recorded
 
-- Still in `app.py`: changes, schedule, margin, sra, ai, session; then the clean-up (the operator's call 4).
+- Still in `app.py`: schedule, margin, sra, ai, session; then the clean-up (the operator's call 4).
 - What the archive's section "2026-12-30 (Job 1)" lists under "NOT done" stands: ADR-0561's limits, the two questions before Marco's kit goes to others, the installers as release assets, Marco's UTF-16 files and .exe.
 
 ---
