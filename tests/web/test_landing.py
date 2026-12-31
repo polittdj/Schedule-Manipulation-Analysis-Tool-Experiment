@@ -160,7 +160,7 @@ def test_download_missing_is_404(client: TestClient) -> None:
 
 
 def test_download_filename_strips_header_injection_chars() -> None:
-    from schedule_forensics.web.app import _safe_filename
+    from schedule_forensics.web.routes_session import _safe_filename
 
     assert _safe_filename('a"b\\c\r\nd.json') == "abcd.json"  # quotes/backslash/CRLF removed
 

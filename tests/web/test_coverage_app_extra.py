@@ -240,10 +240,10 @@ def test_wbs_body_with_no_groups() -> None:
 def test_dcma_metric_cell_with_blank_importance_and_indicates(monkeypatch) -> None:
     from schedule_forensics.engine.dcma_audit import AuditCheck, CheckStatus
     from schedule_forensics.web.app import _dcma_metric_cell
-    from schedule_forensics.web.help import MetricDoc
+    from schedule_forensics.web.help import METRIC_DICTIONARY, MetricDoc
 
     monkeypatch.setitem(
-        appmod.METRIC_DICTIONARY,
+        METRIC_DICTIONARY,
         "FAKE",
         MetricDoc(
             metric_id="FAKE",

@@ -22035,3 +22035,11 @@ commit, not a rebase. The resolution:
 - **15 routes and 15 helpers,** word for word; `app.py` 3,318 → 2,071 lines. The proof HELD at both ends of the FastAPI range.
 - 32 test patches are aimed at `routes_ai`, among them LAW 1's: the approved gateway's catalogue (a stand-in that fails if the real client is ever built) and the gateway of the armed settings page. The second went through a loop variable; left alone it would have stayed green and built the real client.
 - Nothing in `ai/` changed: the proof compares every other file under `src/`.
+
+## 2026-12-31 (Job 2, pull request 9) — the session family's routes leave `app.py` (ADR-0608) · v1.0.355
+
+- **#796** was merged on 2026-12-31 17:47Z as `a24ba666`; `main`'s own runs: in progress when this was written (CI #2451, installer-smoke #1074).
+- **16 routes and 13 helpers,** word for word; `app.py` 2,071 → 1,133 lines. The proof HELD at both ends of the FastAPI range.
+- The last family. What is left in `app.py` is the server: six routes (closing, heartbeat, whoami, system, shutdown, healthz), the watchdog, `serve()` and `run()`, and an import list that only old tests read.
+- LAW 1's wipe test hands the wipe a cache of its own; its patch is aimed at `routes_session`, and its control proves that the wipe takes it.
+- Two rows of the rounding ledger.

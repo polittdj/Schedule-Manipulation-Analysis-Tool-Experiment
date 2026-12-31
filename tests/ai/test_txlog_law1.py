@@ -49,12 +49,11 @@ from fastapi.testclient import TestClient
 import schedule_forensics
 import schedule_forensics.ai.gateway as gateway_module
 import schedule_forensics.engine.cache as cache_module
-import schedule_forensics.web.app as app_module
 from ast_reach import DYNAMIC, DYNAMIC_IMPORT, Names, module_path, reaches
 from schedule_forensics.ai import txlog
 from schedule_forensics.ai.gateway import GatewayBackend
 from schedule_forensics.engine.cache import ScheduleCache, default_cache_dir
-from schedule_forensics.web import routes_ai
+from schedule_forensics.web import routes_ai, routes_session
 from schedule_forensics.web.app import SessionState, create_app
 
 ENDPOINT = "https://proxy.fast.luna.nasa.gov"
@@ -819,7 +818,7 @@ def test_the_record_survives_the_cache_clear_and_the_session_wipe(
     state = SessionState()
     client = TestClient(create_app(state))
     asked: list[ScheduleCache] = []
-    monkeypatch.setattr(app_module, "get_default_cache", lambda: asked.append(cache) or cache)
+    monkeypatch.setattr(routes_session, "get_default_cache", lambda: asked.append(cache) or cache)
     assert client.post("/session/wipe", follow_redirects=False).status_code == 303
     assert asked, "the wipe never took the cache this test hands it (ADR-0599)"
     assert log.exists() and len(_records(log)) == 2

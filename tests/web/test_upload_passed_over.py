@@ -219,12 +219,12 @@ def test_the_naming_is_escaped_like_every_row(
 
 def _refuse_with(reason: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every upload is refused with ``reason``, standing in for what an importer might write."""
-    from schedule_forensics.web import app as app_module
+    from schedule_forensics.web import routes_session
 
     def refuse(name: str, data: bytes) -> None:
         raise ImporterError(reason)
 
-    monkeypatch.setattr(app_module, "_parse_upload", refuse)
+    monkeypatch.setattr(routes_session, "_parse_upload", refuse)
 
 
 def test_every_line_of_a_reason_is_behind_its_row(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -324,6 +324,6 @@ def test_the_row_the_naming_and_the_disclosure_split_one_reason(
     """Where the split falls, case by case: only the first line is the row, a cut is marked, only
     ``Passed over: `` (that case, that colon) after some text opens a naming, and the disclosure
     holds the whole reason exactly when the row and the naming show less of it."""
-    from schedule_forensics.web.app import _refusal_parts
+    from schedule_forensics.web.routes_session import _refusal_parts
 
     assert _refusal_parts(reason) == (row, naming, whole)

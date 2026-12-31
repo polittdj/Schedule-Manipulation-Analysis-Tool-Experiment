@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 import schedule_forensics.web.app as app_module
 import schedule_forensics.web.state as state_module
 from schedule_forensics.engine.cache import content_hash, get_default_cache
+from schedule_forensics.web import routes_session
 from schedule_forensics.web.app import SessionState, create_app
 
 _NS = 'xmlns="http://schemas.microsoft.com/project"'
@@ -41,13 +42,13 @@ def test_reupload_of_identical_bytes_is_collapsed_loudly(
     parses, and the skip is reported in the manifest (nothing silent)."""
     st, client = sc
     calls = {"n": 0}
-    real = app_module._parse_upload
+    real = routes_session._parse_upload
 
     def counting(name: str, data: bytes) -> object:
         calls["n"] += 1
         return real(name, data)
 
-    monkeypatch.setattr(app_module, "_parse_upload", counting)
+    monkeypatch.setattr(routes_session, "_parse_upload", counting)
     payload = _mspdi("Gemini", "2025-01-10T00:00:00")
     client.post("/upload", files=[("files", ("v1.xml", payload, "text/xml"))])
     page = client.post(
@@ -67,13 +68,13 @@ def test_identical_bytes_in_different_folders_stay_separate_and_parse_once(
     means the bytes parse only once (the cache changes speed, never the answer)."""
     st, client = sc
     calls = {"n": 0}
-    real = app_module._parse_upload
+    real = routes_session._parse_upload
 
     def counting(name: str, data: bytes) -> object:
         calls["n"] += 1
         return real(name, data)
 
-    monkeypatch.setattr(app_module, "_parse_upload", counting)
+    monkeypatch.setattr(routes_session, "_parse_upload", counting)
     payload = _mspdi("Gemini", "2025-01-10T00:00:00")
     client.post(
         "/upload",
@@ -131,14 +132,14 @@ def test_an_import_finishing_after_quit_cannot_re_populate_the_cache(
     ``/session/wipe`` bumps that generation, never a shutdown. Here the quit lands mid-parse,
     which is exactly the ordering that was reproduced end-to-end against a real server."""
     st, client = sc
-    real = app_module._parse_upload
+    real = routes_session._parse_upload
 
     def quit_midway(name: str, data: bytes) -> object:
         parsed = real(name, data)
         app_module._trigger_shutdown(client.app)  # the operator hits Quit while this import runs
         return parsed
 
-    monkeypatch.setattr(app_module, "_parse_upload", quit_midway)
+    monkeypatch.setattr(routes_session, "_parse_upload", quit_midway)
     payload = _mspdi("InFlight", "2025-01-10T00:00:00")
     client.post("/upload", files=[("files", ("v.xml", payload, "text/xml"))])
 

@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from schedule_forensics.web.app import SessionState, _clean_key, _unique_key, create_app
+from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.routekit import _clean_key
+from schedule_forensics.web.routes_session import _unique_key
 
 GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden"
 
