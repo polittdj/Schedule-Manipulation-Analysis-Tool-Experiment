@@ -511,9 +511,9 @@ def test_the_compare_deck_sets_a_risks_impact_from_either_field() -> None:
 
 
 def _pair(header: tuple[str, ...], rows: list[tuple[object, ...]]) -> Any:
-    from schedule_forensics.web.state import SessionState
+    from schedule_forensics.web.lodestar_desk import LodestarState
 
-    st = SessionState()
+    st = LodestarState()
     sheet = twin_xlsx([header, *rows])
     actions.load_compare(st, "prior", "prior.xlsx", sheet, max_bytes=10**7)
     actions.load_compare(st, "current", "current.xlsx", sheet, max_bytes=10**7)

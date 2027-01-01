@@ -96,6 +96,7 @@ def _dirty(st: SessionState) -> None:
     st.dash_cores["k"] = object()  # type: ignore[assignment]
     st.dash_cards["k"] = object()  # type: ignore[assignment]
     st._perf_memo["k"] = object()
+    st.marco = object()  # type: ignore[assignment]
 
 
 def _value(st: SessionState, name: str) -> Any:

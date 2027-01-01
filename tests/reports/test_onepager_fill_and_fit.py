@@ -57,9 +57,9 @@ from schedule_forensics.reports.onepager_compare import (
 from schedule_forensics.reports.onepager_links import LINK_TYPES, Link
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_common
+from schedule_forensics.web.lodestar_desk import LodestarState
 from schedule_forensics.web.onepager import linkable_items, onepager_layout
 from schedule_forensics.web.onepager_compare import linkable_rows
-from schedule_forensics.web.state import SessionState
 from web.onepager_twin import twin_xlsx
 
 D = dt.date
@@ -308,7 +308,7 @@ def test_the_excel_list_keeps_the_sheets_order_and_its_notes_carry_no_fitting_se
     the Excel list keeps the sheet's order and its Notes say nothing about fitting links (the
     pristine Notes led with "… reordered within their swimlane to fit the logic links")."""
     items, links = _slide(REORDER, *DENSE)
-    st = SessionState()
+    st = LodestarState()
     act.load_list(st, "list.xlsx", twin_xlsx((HEAD, *_rows(items))), max_bytes=MB)
     assert st.onepager is not None
     by_name = {label.split(" · ")[1].split(" (")[0]: k for k, label, _r in linkable_items(st)}
@@ -329,7 +329,7 @@ def test_the_excel_list_keeps_the_sheets_order_and_its_notes_carry_no_fitting_se
 
 
 def test_the_layout_is_laid_out_once_per_state_and_again_when_the_state_changes() -> None:
-    st = SessionState()
+    st = LodestarState()
     act.load_list(st, "list.xlsx", twin_xlsx((HEAD, *_rows(_items(6)))), max_bytes=MB)
     first = onepager_layout(st, TODAY)
     assert first is not None and onepager_layout(st, TODAY) is first
@@ -349,7 +349,7 @@ def test_a_hit_serves_the_same_slide_and_keeps_the_state_it_was_asked_for() -> N
     gets the SAME slide (a hit: the same slide for the same state, as before), while the cache's
     key now holds the document the session holds, not the first one, which it no longer keeps
     alive. Seen red on the unchanged code: after the hit the key still held the first document."""
-    st = SessionState()
+    st = LodestarState()
     workbook = twin_xlsx((HEAD, *_rows(_items(6))))
     act.load_list(st, "list.xlsx", workbook, max_bytes=MB)
     first_doc = st.onepager
@@ -369,7 +369,7 @@ def test_mutation_a_cache_that_ignores_its_key_serves_a_stale_slide(
         return onepager_common.cached_layout(st, page_name, "constant", compute)
 
     monkeypatch.setattr(page, "cached_layout", stale)
-    st = SessionState()
+    st = LodestarState()
     act.load_list(st, "list.xlsx", twin_xlsx((HEAD, *_rows(_items(6)))), max_bytes=MB)
     first = onepager_layout(st, TODAY)
     keys = [k for k, _l, _r in linkable_items(st)]
@@ -391,7 +391,7 @@ def test_a_link_added_while_the_slide_is_laid_out_never_leaves_a_stale_slide_beh
     from schedule_forensics.web import onepager as page
     from schedule_forensics.web import onepager_compare as cpage
 
-    st = SessionState()
+    st = LodestarState()
     rows = twin_xlsx((HEAD, *_rows(_items(6))))
     if page_name == "onepager":
         act.load_list(st, "list.xlsx", rows, max_bytes=MB)
@@ -437,7 +437,7 @@ def test_the_cache_key_reads_every_field_of_a_link_not_only_its_identity() -> No
     """Review of ADR-0540 (F6, latent): ``Link`` compares on ``(pred, succ, kind)`` alone, but
     the layout's absent-end notes are built from the ends' identities and labels — so two link
     tuples that are ``==`` can lay out differently. The key reads every field."""
-    st = SessionState()
+    st = LodestarState()
     act.load_list(st, "list.xlsx", twin_xlsx((HEAD, *_rows(_items(6)))), max_bytes=MB)
     keys = [k for k, _l, _r in linkable_items(st)]
     act.edit_links(st, "onepager", "add", keys[0], keys[1], "FS")

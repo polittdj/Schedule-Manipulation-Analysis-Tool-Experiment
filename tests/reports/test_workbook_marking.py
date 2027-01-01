@@ -46,6 +46,7 @@ from schedule_forensics.web import lodestar_actions as la
 from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web.app import create_app
+from schedule_forensics.web.lodestar_shell import MARCO
 from schedule_forensics.web.lodestar_studio import studio_config
 from schedule_forensics.web.state import SessionState
 
@@ -313,6 +314,7 @@ _POL_EXPORTS = (
     "/export/xlsx/onepager",
     "/export/xlsx/onepager-compare",
     "/export/xlsx/onepager-template",
+    "/export/xlsx/risks-template",
 )
 
 
@@ -374,7 +376,7 @@ def _flat(text: str) -> str:
 
 def _shipped_copy() -> dict[str, str]:
     """The tour's marking step as LODESTAR serves it (``studio_config``) and the two READMEs."""
-    steps = [t["body"] for t in studio_config()["tour"] if t["target"] == "marking"]
+    steps = [t["body"] for t in studio_config(MARCO)["tour"] if t["target"] == "marking"]
     assert len(steps) == 1, steps
     return {
         "the tour": steps[0],

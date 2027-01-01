@@ -73,7 +73,7 @@ from schedule_forensics.reports import onepager_metrics as om
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_compare as page_compare
-from schedule_forensics.web.state import SessionState
+from schedule_forensics.web.lodestar_desk import LodestarState
 
 #: The lists drawn at 4.6 pt by the OLD seam that fit ONE page at 5.0 pt (JUDGE-P j1b; d.12 (b)),
 #: written whole as a census over the population's 648 prints them. Lead note (LODESTAR 2.9): five
@@ -694,7 +694,7 @@ def session(dc: DeckCase) -> Any:
         st = pop.session(dc.case)
         _add_link_pairs(st, dc)
         return st
-    st = SessionState()
+    st = LodestarState()
     s = dc.sched
     keys = tuple(field_key(at) for at in s.selected)
     if dc.kind == "timeline":
@@ -716,7 +716,7 @@ def _d2b_session(c: ScheduleCase) -> Any:
     builders' ``_doc`` / ``_pair`` (target, "show", CURRENT's extras), or the committed SSI pair —
     put on a session as this module's schedules are, with the case's date window set on the
     session (the page's own window: the deck seam scopes the list with it)."""
-    st = SessionState()
+    st = LodestarState()
     if c.kind == "timeline":
         st.onepager = _ssi()[1] if c.current == pop.SSI else _doc(c.current, c.extras)
         st.onepager_window = c.window

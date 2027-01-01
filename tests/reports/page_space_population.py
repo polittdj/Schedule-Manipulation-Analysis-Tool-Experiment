@@ -63,7 +63,7 @@ from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_compare as page_compare
 from schedule_forensics.web.lodestar_actions import EXAMPLE_PRIOR_ROWS
-from schedule_forensics.web.state import SessionState
+from schedule_forensics.web.lodestar_desk import LodestarState
 from web.onepager_twin import twin_xlsx
 
 N_TIMELINE = 324
@@ -478,7 +478,7 @@ def _add_links(st: Any, page: str, keys: Sequence[str], rng: random.Random, n: i
 def session(case: Case) -> Any:
     """The session a browser would be in after uploading ``case``'s workbook(s), its register
     and drawing its links — every step through the product's own action."""
-    st = SessionState()
+    st = LodestarState()
     rng = random.Random(f"ADR-0545 links {case.ident}")
     if case.kind == "timeline":
         act.load_list(st, case.files[0], workbook(case.rows), max_bytes=MB)

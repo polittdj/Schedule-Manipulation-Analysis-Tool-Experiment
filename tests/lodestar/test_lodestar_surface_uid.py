@@ -155,7 +155,7 @@ def test_the_tours_first_step_names_the_six_columns_of_the_template() -> None:
     assert SIX in body and "A list without that column is still read." in body
     assert "B item · C start" not in body
     # the script reads the very same step
-    assert studio.studio_config()["tour"][0]["body"] == body
+    assert studio.studio_config(studio.MARCO)["tour"][0]["body"] == body
     # ... and it is the template the program itself hands out, column for column
     assert page_timeline.TEMPLATE_HEADER == HEAD6
     words = [w.split(" ", 1)[1] for w in SIX.split(" · ")]
@@ -543,7 +543,7 @@ def _lodestar_corpus() -> dict[str, str]:
             regions = _state(st, page)["regions"]
             # PAGE RE-HOMED (item 12): + the menu bar (the restore pane). Was: main + rail
             out[f"{page}/{name}"] = _text(regions["main"] + regions["rail"] + regions["bar"])
-    out["config"] = str(studio.studio_config())
+    out["config"] = str(studio.studio_config(studio.MARCO))
     return out
 
 

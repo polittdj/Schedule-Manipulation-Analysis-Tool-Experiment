@@ -54,7 +54,6 @@ from schedule_forensics.web import onepager_compare as web_compare
 from schedule_forensics.web.lodestar_history import capture
 from schedule_forensics.web.onepager import onepager_deck, onepager_layout
 from schedule_forensics.web.onepager_compare import onepager_compare_deck, onepager_compare_layout
-from schedule_forensics.web.state import SessionState
 
 TODAY = dt.date(2026, 12, 20)
 GEN = "Marco"
@@ -1059,7 +1058,7 @@ def test_the_workbook_holds_four_fixed_lines_and_the_plain_one_none() -> None:
 @pytest.mark.parametrize("bent", list(BENT_LINES))
 def test_a_workbook_whose_timescale_was_edited_is_refused_by_name(bent: str) -> None:
     """...by the restore; a LIST slot only recognises the export and says where to drop it, as
-    ever: LODESTAR's, and POLARIS²'s, whose slot is the only door of its own (it has no restore)."""
+    ever."""
     change, said = BENT_LINES[bent]
     data = _workbook(change)
     into = both()
@@ -1067,21 +1066,19 @@ def test_a_workbook_whose_timescale_was_edited_is_refused_by_name(bent: str) -> 
     back, got = _restore(data, "xlsx", into)
     assert got.label is None and got.toast.startswith(f"Nothing restored from export.xlsx: {said}")
     assert capture(back) == before
-    for st in (LodestarState(), SessionState()):
-        oa.load_list(st, "export.xlsx", data, max_bytes=20 << 20)
-        assert st.onepager is None and "is a Marco export, not a list" in (st.onepager_msg or "")
+    st = LodestarState()
+    oa.load_list(st, "export.xlsx", data, max_bytes=20 << 20)
+    assert st.onepager is None and "is a Marco export, not a list" in (st.onepager_msg or "")
 
 
 @pytest.mark.parametrize("kind", ["pptx", "pdf", "xlsx"])
 def test_a_list_slot_refuses_a_format_9_export_by_name(kind: str) -> None:
     st, page = _chosen("2 plain")
     data = exports(st, page)[kind]
-    lodestar, polaris = LodestarState(), SessionState()
-    for into in (lodestar, polaris):
-        oa.load_list(into, f"export.{kind}", data, max_bytes=20 << 20)
-        assert into.onepager is None and into.onepager_timescale is None
-        assert into.onepager_is_error and "not a list — drop it on" in (into.onepager_msg or "")
-    assert lodestar.onepager_msg == polaris.onepager_msg
+    into = LodestarState()
+    oa.load_list(into, f"export.{kind}", data, max_bytes=20 << 20)
+    assert into.onepager is None and into.onepager_timescale is None
+    assert into.onepager_is_error and "not a list — drop it on" in (into.onepager_msg or "")
 
 
 # ── refused: a deck that lost its record ──────────────────────────────────────────────────────

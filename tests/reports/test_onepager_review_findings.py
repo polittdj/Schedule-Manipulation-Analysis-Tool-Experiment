@@ -420,8 +420,8 @@ def test_links_2_a_later_links_vertical_leg_never_erases_a_type_tag() -> None:
     through the SS tag and its halo erased 22 % of it. Under ADR-0543 a leg is a SHAFT, painted
     under the heads and tags, so it cannot; and no later head or tag covers the SS tag or head."""
     from schedule_forensics.web import onepager_actions as act
+    from schedule_forensics.web.lodestar_desk import LodestarState
     from schedule_forensics.web.onepager import linkable_items, onepager_layout
-    from schedule_forensics.web.state import SessionState
 
     rows = (
         ("Swimlane", "Task", "Start", "Finish", "Complete"),
@@ -431,7 +431,7 @@ def test_links_2_a_later_links_vertical_leg_never_erases_a_type_tag() -> None:
         ("Lane 0", "Item 30", "2/15/2027", "2/15/2027", ""),
         ("Lane 1", "Item 37", "2/16/2027", "2/16/2027", ""),
     )
-    st = SessionState()
+    st = LodestarState()
     act.load_list(st, "l.xlsx", twin_xlsx(rows), max_bytes=10 * 1024 * 1024)
     key = {label.split(" · ")[1].split(" (")[0]: k for k, label, _r in linkable_items(st)}
     for a, b, kind in (("Item 28", "Item 37", "SS"), ("Item 30", "Item 9", "FS")):
@@ -529,10 +529,10 @@ def test_links_6_the_excel_export_explains_a_link_when_the_window_leaves_no_slid
     """Review LINKS-6: with a date window that leaves no item on the slide, the export's "Logic
     links" table said "no — see the note below" with no note under it."""
     from schedule_forensics.web import onepager_actions as act
+    from schedule_forensics.web.lodestar_desk import LodestarState
     from schedule_forensics.web.onepager import linkable_items
-    from schedule_forensics.web.state import SessionState
 
-    st = SessionState()
+    st = LodestarState()
     rows = (
         ("Swimlane", "Task", "Start", "Finish", "Complete"),
         ("Eng", "A", "1/5/2026", "3/1/2026", ""),

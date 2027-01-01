@@ -37,7 +37,7 @@ from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.web import lodestar_schedule
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_compare as page_compare
-from schedule_forensics.web.state import SessionState
+from schedule_forensics.web.lodestar_desk import LodestarState
 
 
 def _compare_scene(case: pop.Case, per_row: int) -> Any:
@@ -763,7 +763,7 @@ def _lp11_session() -> tuple[Any, dt.date, Any]:
     doc = lodestar_schedule.adopt(
         lodestar_schedule.document(sched, mapping, source=Path(rel).name, digest="d"), None
     )
-    st = SessionState()
+    st = LodestarState()
     st.onepager = doc
     return st, dt.date(2025, 6, 1), doc
 
@@ -800,7 +800,7 @@ def _timed_deck(which: str) -> dict[str, Any]:
         }
 
         def fresh() -> Any:
-            st = SessionState()
+            st = LodestarState()
             st.onepager = doc
             return st
 

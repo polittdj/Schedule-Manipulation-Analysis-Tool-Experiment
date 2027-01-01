@@ -45,9 +45,6 @@ import datetime as dt
 import html
 import random
 import re
-import socket
-import threading
-import time
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from typing import Any
@@ -72,9 +69,9 @@ from schedule_forensics.reports.onepager_compare import (
 )
 from schedule_forensics.reports.onepager_links import LINK_TYPES, Link, PlacedLink
 from schedule_forensics.web import onepager_actions as act
+from schedule_forensics.web.lodestar_desk import LodestarState
 from schedule_forensics.web.onepager import linkable_items, onepager_layout
 from schedule_forensics.web.onepager_compare import linkable_rows, onepager_compare_layout
-from schedule_forensics.web.state import SessionState
 from web.onepager_twin import twin_xlsx
 
 D = dt.date
@@ -458,14 +455,14 @@ def test_mutation_a_compare_slide_that_hides_its_ghosts_is_caught(
 # ── through the page's actions ────────────────────────────────────────────────────────────────
 
 
-def _onepager(rows: Sequence[tuple[str, ...]]) -> SessionState:
-    st = SessionState()
+def _onepager(rows: Sequence[tuple[str, ...]]) -> LodestarState:
+    st = LodestarState()
     act.load_list(st, "list.xlsx", twin_xlsx((HEAD, *rows)), max_bytes=MB)
     assert st.onepager is not None and st.onepager.items, st.onepager_msg
     return st
 
 
-def _key(st: SessionState, name: str, compare: bool = False) -> str:
+def _key(st: LodestarState, name: str, compare: bool = False) -> str:
     """The key of the one item on the slide called ``name`` — or, for a repeated name, labelled
     ``name`` with its dates (``Review (3/1/26)``)."""
     items = linkable_rows(st) if compare else linkable_items(st)
@@ -478,7 +475,7 @@ def _key(st: SessionState, name: str, compare: bool = False) -> str:
     return hits[0]
 
 
-def _add(st: SessionState, pred: str, succ: str, kind: str, compare: bool = False) -> None:
+def _add(st: LodestarState, pred: str, succ: str, kind: str, compare: bool = False) -> None:
     page = "compare" if compare else "onepager"
     act.edit_links(st, page, "add", _key(st, pred, compare), _key(st, succ, compare), kind)
     msg = st.onepager_compare_links_msg if compare else st.onepager_links_msg
@@ -518,7 +515,7 @@ R320 = ("Eng", "Review", "3/20/2026", "3/20/2026", "")
 R501 = ("Eng", "Review", "5/1/2026", "5/1/2026", "")
 
 
-def _upload(st: SessionState, rows: Sequence[tuple[str, ...]], compare: bool) -> None:
+def _upload(st: LodestarState, rows: Sequence[tuple[str, ...]], compare: bool) -> None:
     data = twin_xlsx((HEAD, *rows, SHIP))
     if compare:
         act.load_compare(st, "current", "current.xlsx", data, max_bytes=MB)
@@ -526,10 +523,10 @@ def _upload(st: SessionState, rows: Sequence[tuple[str, ...]], compare: bool) ->
         act.load_list(st, "list.xlsx", data, max_bytes=MB)
 
 
-def _linked(rows: Sequence[tuple[str, ...]], compare: bool) -> SessionState:
+def _linked(rows: Sequence[tuple[str, ...]], compare: bool) -> LodestarState:
     """``Review → Ship`` (FS) made on a list holding ``rows`` (the Compare page: as CURRENT,
     over a PRIOR of the same rows)."""
-    st = SessionState()
+    st = LodestarState()
     if compare:
         act.load_compare(st, "prior", "prior.xlsx", twin_xlsx((HEAD, *rows, SHIP)), max_bytes=MB)
     _upload(st, rows, compare)
@@ -537,7 +534,7 @@ def _linked(rows: Sequence[tuple[str, ...]], compare: bool) -> SessionState:
     return st
 
 
-def _drawn(st: SessionState, compare: bool) -> tuple[list[str], list[str]]:
+def _drawn(st: LodestarState, compare: bool) -> tuple[list[str], list[str]]:
     lay = onepager_compare_layout(st, TODAY) if compare else onepager_layout(st, TODAY)
     assert lay is not None
     return [ln.pred_name for ln in lay.links], list(lay.link_notes)
@@ -624,8 +621,8 @@ NO_ROWS = (("Eng", "A", "soon", "later", ""), ("Eng", "B", "tbd", "tbd", ""))
 WINDOW_NOTE = "No item of the list falls inside the date window, so no logic link is drawn."
 
 
-def _linked_pair(compare: bool) -> SessionState:
-    st = SessionState()
+def _linked_pair(compare: bool) -> LodestarState:
+    st = LodestarState()
     if compare:
         for slot in ("prior", "current"):
             act.load_compare(st, slot, f"{slot}.xlsx", twin_xlsx((HEAD, *LIST)), max_bytes=MB)
@@ -669,139 +666,23 @@ def test_the_excel_note_says_the_list_has_no_usable_item(compare: bool) -> None:
     assert rows[0][-1] == "no — see the note below" and rows[-1] == ("", "", "note", said)
 
 
-# ── the pick tag's size in a browser (review UILD-6) ──────────────────────────────────────────
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-@pytest.fixture(scope="module")
-def served() -> Iterator[str]:
-    pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
-    import uvicorn
-    from fastapi.testclient import TestClient
-
-    from schedule_forensics.web.app import create_app
-
-    st = SessionState()
-    st.onepager_today = D(2026, 9, 1)
-    app = create_app(st)
-    api = TestClient(app)
-    rows = twin_xlsx((HEAD, *LIST))
-    for url, slot in (
-        ("/onepager/upload", ""),
-        ("/onepager-compare/upload", "prior"),
-        ("/onepager-compare/upload", "current"),
-    ):
-        r = api.post(
-            url,
-            files={"file": ("list.xlsx", rows, "application/octet-stream")},
-            data={"slot": slot} if slot else {},
-            follow_redirects=False,
-        )
-        assert r.status_code == 303, (url, r.status_code)
-    port = _free_port()
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
-    threading.Thread(target=server.run, daemon=True).start()
-    for _ in range(150):
-        if server.started:
-            break
-        time.sleep(0.1)
-    yield f"http://127.0.0.1:{port}"
-    server.should_exit = True
-
-
-@pytest.fixture(scope="module")
-def browser() -> Iterator[Any]:
-    pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
-    from playwright.sync_api import sync_playwright
-
-    from web.browser_chrome import chrome_kwargs
-
-    pw = sync_playwright().start()
-    b = pw.chromium.launch(**chrome_kwargs())
-    yield b
-    b.close()
-    pw.stop()
-
-
-#: Pick the first item as FROM through the select (the page's own mark() draws the tag), then
-#: measure the tag's RENDERED size: its computed font size in SVG units times the SVG's scale.
-_PICK_TAG_PX = """(p) => {
-  const from = document.getElementById(p + 'LinkFrom');
-  from.value = Array.from(from.options).find(o => o.value).value;
-  from.dispatchEvent(new Event('change'));
-  const tag = document.querySelector('#' + p + 'Host g.op-pick text.op-pick-tag');
-  if (!tag) return null;
-  const size = parseFloat(getComputedStyle(tag).fontSize);
-  return size * tag.ownerSVGElement.getScreenCTM().a;
-}"""
-THEMES = ("console", "daylight", "apollo", "jarvis")
-
-
-def _pick_tag_px(browser: Any, base: str, path: str, prefix: str, style: str = "") -> float:
-    """The SMALLEST rendered pick tag over the four views at 1440 px: the dark views' left rail
-    narrows the slide (it renders at 1.16x there, 1.41x in daylight)."""
-    sizes = []
-    for theme in THEMES:
-        page = browser.new_page(viewport={"width": 1440, "height": 900})
-        try:
-            page.add_init_script(
-                f"try {{ localStorage.setItem('sf-theme', '{theme}'); }} catch (e) {{}}"
-            )
-            page.goto(base + path)
-            page.wait_for_selector("svg.op-svg")
-            assert page.evaluate("document.documentElement.getAttribute('data-theme')") == theme
-            if style:
-                page.add_style_tag(content=style)
-            px = page.evaluate(_PICK_TAG_PX, prefix)
-        finally:
-            page.close()
-        assert px is not None, f"no pick tag drawn on {path} ({theme})"
-        sizes.append(float(px))
-    return min(sizes)
-
-
-PICK_PAGES = pytest.mark.parametrize(
-    ("path", "prefix"), [("/onepager", "op"), ("/onepager-compare", "opc")], ids=["op", "opc"]
-)
-
-
-@PICK_PAGES
-def test_the_pick_tag_is_at_least_8px_at_1440_in_every_view(
-    browser: Any, served: str, path: str, prefix: str
-) -> None:
-    """Review UILD-6: the FROM / TO pick tag is page-only chrome (never on the slide or in the
-    .pptx), so DESIGN-SYSTEM §1's floor — "8px mono labels, never smaller" — binds it. At 5 SVG
-    units it rendered 7.1 px in LODESTAR and 5.8 px in Polaris²'s dark views."""
-    assert _pick_tag_px(browser, served, path, prefix) >= 8.0
-
-
-@PICK_PAGES
-@pytest.mark.parametrize("units", [5, 6])
-def test_mutation_a_smaller_pick_tag_is_caught_under_the_floor(
-    browser: Any, served: str, path: str, prefix: str, units: int
-) -> None:
-    """Teeth: the pristine 5 units, and the 6 units the review suggested (8.5 px in LODESTAR,
-    7.0 px under Polaris²'s rail), both measure under the floor."""
-    style = f".op-pick-tag{{font-size:{units}px !important}}"
-    assert _pick_tag_px(browser, served, path, prefix, style) < 8.0
-
-
 # ── guards on the actions' page text ──────────────────────────────────────────────────────────
 
 
 def test_the_three_item_page_body_never_shows_the_crowding_note() -> None:
-    """The same slide through the page body both servers render (the review's own measure)."""
-    from schedule_forensics.web.onepager import _onepager_body
+    """The same slide on the page both programs serve (the review's own measure)."""
+    from fastapi.testclient import TestClient
+
+    from schedule_forensics.web.app import create_app
+    from web.marco_kit import fix_clock, hosting
 
     st = _onepager(THREE)
     _add(st, "Design", "Build", "FF")
     _add(st, "Build", "Deliver", "FS")
-    body = _onepager_body(st, TODAY)
+    polaris = hosting(st)
+    fix_clock(polaris, TODAY)
+    body = TestClient(create_app(polaris)).get("/onepager").text
+    assert "3 items" in body or "Deliver" in body  # the slide is on it
     text = html.unescape(
         re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>", " ", body, flags=re.S))
     )

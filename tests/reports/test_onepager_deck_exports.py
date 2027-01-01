@@ -36,7 +36,6 @@ import test_record_2_2 as r22
 from test_onepager_schedule_tables import _doc, _mspdi, _pair
 
 import schedule_forensics
-from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import onepager as eng
 from schedule_forensics.reports import onepager_compare as ceng
 from schedule_forensics.reports import schedule_read as sr
@@ -57,7 +56,7 @@ from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_compare as page_compare
-from schedule_forensics.web.state import SessionState
+from schedule_forensics.web.lodestar_desk import LodestarState
 
 CAP = 20 * 1024 * 1024
 NAME = "LODESTAR X"
@@ -295,7 +294,7 @@ def _f3_sessions() -> Iterator[tuple[str, str, Any, dt.date]]:
         alias = next(a for a in keys if flag in a)
         mapping = sr.FieldMapping(lane=keys["Event"], include=keys[alias], extras=())
         doc = ls.adopt(ls.document(sched, mapping, source="L1", digest="d"), None)
-        real = SessionState()
+        real = LodestarState()
         real.onepager = doc
         yield f"large-test-file-{flag}", "timeline", real, dt.date(2025, 6, 1)
 
@@ -419,7 +418,7 @@ def _part_put_back(st: Any, uid: str, part: float) -> Any:
 
     doc = st.onepager
     items = tuple(replace(it, done_part=part) if it.uid == uid else it for it in doc.items)
-    back = SessionState()
+    back = LodestarState()
     back.onepager = replace(doc, items=items)
     return back
 
@@ -440,7 +439,7 @@ def _status_taken_away(st: Any) -> Any:
     """``st``'s Timeline session with its document's status date set to None: nothing else."""
     from dataclasses import replace
 
-    back = SessionState()
+    back = LodestarState()
     back.onepager = replace(st.onepager, status_date=None)
     return back
 
@@ -1192,7 +1191,7 @@ def _sched_session(dc: dp.DeckCase, *, select_hidden: bool) -> Any:
     assert s is not None
     # at most six extras are shown: the hidden field takes the place of the last one selected
     keys = (*(dp.field_key(at) for at in s.selected[:5]), dp.field_key(dp.UNSELECTED_AT))
-    st = SessionState()
+    st = LodestarState()
     if dc.kind == "timeline":
         st.onepager = _doc(dp.schedule_xml(s.tasks), keys, source=f"{dc.ident}.xml")
         return st
@@ -1253,7 +1252,7 @@ def test_law_1_on_a_k_slide_schedule_deck(ident: str) -> None:
     assert _sentinel_in(_texts_of("pptx", _export(twin, dc.kind, "pptx", today)))
 
 
-def _pair_of_schedules() -> tuple[SessionState, dp.SchedTask]:
+def _pair_of_schedules() -> tuple[LodestarState, dp.SchedTask]:
     """130 flagged tasks in ONE swimlane, each 60 days, one working day apart, the SAME dates in
     PRIOR and CURRENT (every row unchanged); the LAST task is 100 % complete in PRIOR and 0 % in
     CURRENT — it is drawn once (unchanged), on the last slide (the deck cuts in date order)."""
@@ -1270,7 +1269,7 @@ def _pair_of_schedules() -> tuple[SessionState, dp.SchedTask]:
         tag = f"</Finish><PercentComplete>{percent}</PercentComplete>"
         return _mspdi(body.replace(mine, mine.replace("</Finish>", tag, 1)), defs=dp.SCHED_DEFS)
 
-    st = SessionState()
+    st = LodestarState()
     st.onepager_prior, st.onepager_current = _pair(done(100), done(0), None)
     return st, last
 
@@ -1306,7 +1305,7 @@ def test_a_compare_row_on_a_later_slide_says_its_prior_sides_facts() -> None:
 # ── the key on the slides that shade ───────────────────────────────────────────────────────
 
 
-def _shaded_schedule() -> tuple[SessionState, str]:
+def _shaded_schedule() -> tuple[LodestarState, str]:
     """130 flagged tasks in ONE swimlane, each 60 days, one working day apart (they overlap: a
     row each, more than a slide holds). The LAST is 50 % complete with a Stop 30 days after its
     start — on the last slide (the deck cuts in date order)."""
@@ -1327,7 +1326,7 @@ def _shaded_schedule() -> tuple[SessionState, str]:
             1,
         ),
     )
-    st = SessionState()
+    st = LodestarState()
     st.onepager = _doc(_mspdi(xml, defs=dp.SCHED_DEFS), (), source="shade.xml")
     return st, last.name
 
@@ -1398,11 +1397,11 @@ def _five_lanes_xml() -> str:
     return "".join(out)
 
 
-def _five_lanes(page: str) -> SessionState:
+def _five_lanes(page: str) -> LodestarState:
     """The five-swimlane schedule as a Timeline, or as a Compare of two copies of itself (every
     row unchanged: each drawn at its CURRENT dates, shaded by the CURRENT Stop)."""
     xml = _mspdi(_five_lanes_xml(), defs=dp.SCHED_DEFS)
-    st = SessionState()
+    st = LodestarState()
     if page == "timeline":
         st.onepager = _doc(xml, (), source="lanes.xml")
     else:

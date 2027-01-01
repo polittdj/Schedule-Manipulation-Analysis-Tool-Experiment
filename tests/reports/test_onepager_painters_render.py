@@ -32,8 +32,8 @@ labels with their extra fields, its finished parts and their marks:
 * with NO instrument (these run everywhere): the pair is what this module says (K, each page's
   counts, the totals by hand); the PowerPoint's shape names and the PDF's block names, per
   slide; the record restored from each export draws every slide as it was; LAW 1 on the bytes
-  (a column nobody chose, a target that is not drawn); Polaris² takes no schedule, so its two
-  painters are not judged;
+  (a column nobody chose, a target that is not drawn); Polaris², given the same pair, draws and
+  exports the same slides;
 * LOCAL-ONLY (LibreOffice and poppler — CI's ``test`` and ``floor`` jobs install neither, so
   these two SKIP there by name): the deck as LibreOffice renders it, and the PDF as poppler
   reads it, each slide through the page-space oracle.
@@ -48,6 +48,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import html
+import io
 import json
 import re
 import socketserver
@@ -55,6 +56,7 @@ import subprocess
 import sys
 import threading
 import xml.etree.ElementTree as ET
+import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
@@ -88,6 +90,7 @@ import test_onepager_deck_exports as dx
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web.app import SessionState, create_app
+from web.marco_kit import fix_clock
 
 MARKING = "Controlled Unclassified Information"
 GENERATOR = "LODESTAR 2.2.0"
@@ -1063,36 +1066,45 @@ def test_law_1_the_pairs_exports_carry_no_unselected_value_and_no_undrawn_target
     assert cc._leaks(drawn.pptx if kind == "pptx" else drawn.pdf, name) == [name]  # the witness
 
 
-# ── with no instrument: Polaris² takes no schedule, so its two painters are not judged ────────
+# ── with no instrument: what Polaris² makes of the same pair ──────────────────────────────────
 
 
-def test_polaris_takes_no_schedule_so_its_painters_are_not_judged() -> None:
-    """The five painters of a schedule are LODESTAR's screen and print, the two exports and the
-    record restore — NOT Polaris²'s two pages (A177's R-22): Polaris² has no door a schedule can
-    come in by. Its TWO upload routes are given the pair's MS Project XML three times (the list,
-    PRIOR, CURRENT), as a browser's form posts it: each answers 303, the page then says the file
-    is no workbook, and nothing is loaded. Were one of them to take a schedule, Polaris²'s
-    painters would have to draw the finished parts and the driving-slack runs — and be judged."""
+def test_polaris_takes_the_pair_and_draws_the_slides_this_module_judges() -> None:
+    """Reversed by ADR-0612: until then "Polaris² takes no schedule, so its painters are not
+    judged". Now its two pages are Marco's, so the pair is loaded into it by the same plain forms:
+    its three slides and two exports are the ones judged here, but for the program's name."""
     st = SessionState()
-    client = TestClient(create_app(st))
-    data = pair_xml(slipped=False)
-    posts = (
-        ("/onepager/upload", {}, "/onepager"),
-        ("/onepager-compare/upload", {"slot": "prior"}, "/onepager-compare"),
-        ("/onepager-compare/upload", {"slot": "current"}, "/onepager-compare"),
-    )
-    for route, fields, page in posts:
-        got = client.post(
-            route,
-            data=fields,
-            files={"file": (PAIR_FILES[0], data, "text/xml")},
-            follow_redirects=False,
-        )
-        assert got.status_code == 303 and got.headers["location"] == page, (route, fields)
-        said = client.get(page).text
-        assert "not a valid .xlsx file (bad zip)" in said, (route, fields)
-        assert "Task 001" not in said, (route, fields)
-    assert (st.onepager, st.onepager_prior, st.onepager_current) == (None, None, None)
+    fix_clock(st, PAIR_CLOCK)
+    client = TestClient(create_app(st), follow_redirects=False)
+    page = "/onepager-compare"
+
+    def press(path: str, fields: dict[str, str]) -> None:
+        assert client.post(path, data=fields).status_code == 303, (path, fields)
+
+    for name, slot in zip(PAIR_FILES, ("prior", "current"), strict=True):
+        files = {"file": (name, pair_xml(slipped=slot == "current"), "text/xml")}
+        got = client.post(f"{page}/upload", data={"slot": slot}, files=files)
+        assert got.status_code == 303, got.text
+    for slot in ("prior", "current"):
+        press(f"{page}/mapping", {"slot": slot, "lane": cc.LANE, "include": cc.FLAG})
+    for key in (cc.PHASE, cc.AREA):
+        press(f"{page}/mapping", {"slot": "current", "add": key})
+    press(f"{page}/target", {"target": str(PAIR_TARGET)})
+    press(f"{page}/slack", {"show": "on"})
+    press(f"{page}/slack", {"change": "on"})
+    want = pair()
+    assert client.get("/onepager/api/state?page=compare").json()["pages"] == list(want.pages)
+    mine = {f: client.get(f"/export/{f}{page}").content for f in ("pptx", "pdf")}
+    with (
+        zipfile.ZipFile(io.BytesIO(mine["pptx"])) as a,
+        zipfile.ZipFile(io.BytesIO(want.pptx)) as b,
+    ):
+        assert a.namelist() == b.namelist()
+        for name in a.namelist():
+            said = a.read(name).replace("POLARIS²".encode(), b"Marco")
+            assert said.replace(b"POLARIS\\u00b2", b"Marco") == b.read(name), name
+    ours = [[(n, t.replace("POLARIS²", "Marco")) for n, t in p] for p in dx._pdf_pages(mine["pdf"])]
+    assert ours == [list(p) for p in dx._pdf_pages(want.pdf)]
 
 
 # ── LOCAL-ONLY: each slide of the pair as LibreOffice renders it and as poppler reads it ──────

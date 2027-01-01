@@ -1,9 +1,8 @@
 """ONE deck exported by BOTH programs' routes (LODESTAR 2.5, stage Pe — PLAN-R G6; no browser).
 
 The same session is served to Polaris² (``create_app(st)`` behind a ``TestClient``) and to
-LODESTAR (a live ``LodestarServer`` on a free port), both on ONE frozen clock — Polaris²'s by
-``web.routes_onepager._onepager_dates`` (every One-Pager route reads its dates through it; its
-``date.today()`` is the only clock there), LODESTAR's by the server's own third argument (A178
+LODESTAR (a live ``LodestarServer`` on a free port), both on ONE frozen clock — Polaris²'s by its
+desk's ``today`` (:func:`_polaris`), LODESTAR's by the server's own third argument (A178
 ATK-Pe AMEND 8). HOW A TEST LOADS THE LIST differs, test by test: A1 uploads it to LODESTAR the way
 a browser uploads it (``_load_by_http``: the multipart POSTs of the upload routes); A2 loads it by
 the upload's own ACTION (``act.load_list`` / ``act.load_compare`` — a BROWSER writes a ``"`` in a
@@ -13,14 +12,14 @@ sets the state's attributes from the population's session (``setattr``). Then:
 
 * **The two programs export the same deck** (AMEND 7: both routes call the same export actions, so
   the cross-program equality is a test of the ROUTES — the dates and marking each hands in): the
-  page's deck (Polaris²'s ``#opPages`` blob, LODESTAR's ``/api/state`` ``pages``) is equal as
+  page's deck (``pages`` of ``/onepager/api/state`` and of ``/api/state``) is equal as
   canonical JSON (types kept: ``7.0`` is not ``7``), and every member of the PowerPoint and the
   workbook is equal once Polaris²'s name is written as LODESTAR's — the record's ``LODESTAR slide:``
   / ``LODESTAR item:`` prefixes and the workbook's ``LODESTAR`` sheet are the format's own names, in
   BOTH programs' files (printed by the builder's probe ``p1c``).
 * **LAW 1 on every exported page**, in a CUI session AND an UNCLASSIFIED one on BOTH programs
   (each program's own derivation of its marking, equal to the ONE sentence of the session's
-  classification): every slide of both programs' PowerPoint and every page of LODESTAR's PDF
+  classification): every slide of both programs' PowerPoint and every page of both PDFs
   (the links annex included — a link joins slide 1 to the last) carries both marking strips —
   the program's own marking — and ONE source line, the program's, typed here; the swimlane
   named with the five marks is its own shape (``Lane name: <the marks>``) holding them whole,
@@ -28,7 +27,7 @@ sets the state's attributes from the population's session (``setattr``). Then:
   source line, all as text; a
   sentinel in an UNSELECTED column (an Excel list selects no column: ``Owner`` is read by no
   door) is in no member, stream or cell, in any spelling — and the same search FINDS it when it
-  is a task's name (the twin: the search can see it). Polaris² has no PDF route (A177 R-22).
+  is a task's name (the twin: the search can see it). Polaris² has had a PDF since ADR-0612.
 * **F-2 on the exports** (FIXED since stage G3 — these are REGRESSION guards, A178 R-58 (7)):
   each swimlane's ``Lane edge`` is filled with its legend chip's hue on every slide of the
   PowerPoint and every page of the PDF, on decks whose later slides hold lanes of index >= 10
@@ -45,7 +44,6 @@ sentinel nowhere, on every slide and every PDF page of both routes.
 
 from __future__ import annotations
 
-import dataclasses
 import datetime as dt
 import html
 import io
@@ -64,18 +62,16 @@ from fastapi.testclient import TestClient
 
 from lodestar.lodestar_probe import multipart, request
 from reports import page_space_population as pop
-from schedule_forensics.ai.backend import Classification
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.reports import pptx as pp
 from schedule_forensics.web import app as web_app
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_compare as page_compare
-from schedule_forensics.web import routes_onepager
 from schedule_forensics.web.chrome import _cui_marking
 from schedule_forensics.web.htmlkit import UNCLASSIFIED_MARKING
 from schedule_forensics.web.lodestar_shell import marking as lodestar_marking
-from schedule_forensics.web.state import SessionState
+from web.marco_kit import fix_clock, hosting, marco_of
 from web.onepager_twin import twin_xlsx
 
 #: The ONE clock both programs run on (any fixed day; the cases carry their own data dates).
@@ -125,12 +121,11 @@ def _lodestar(state: LodestarState) -> Iterator[int]:
         thread.join(timeout=10)
 
 
-@pytest.fixture
-def frozen(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Polaris²'s One-Pager routes on :data:`CLOCK` (the data date stays the session's)."""
-    monkeypatch.setattr(
-        routes_onepager, "_onepager_dates", lambda st: (st.onepager_today or CLOCK, CLOCK)
-    )
+def _polaris(loaded: LodestarState, *, unclassified: bool = False) -> tuple[TestClient, Any]:
+    """Polaris² holding what ``loaded`` holds, on :data:`CLOCK`: a client and the session."""
+    st = hosting(loaded, unclassified=unclassified)
+    fix_clock(st, CLOCK)
+    return TestClient(web_app.create_app(st)), st
 
 
 def _upload(port: int, path: str, name: str, data: bytes, **fields: str) -> None:
@@ -154,13 +149,6 @@ def _load_by_http(port: int, case: pop.Case) -> None:
     assert not case.risks and not case.links, case.ident  # the cases below carry neither
 
 
-def _page_deck(served: str, p: str) -> Any:
-    """The deck as Polaris²'s page was SERVED it: its ``#opPages`` / ``#opcPages`` blob."""
-    found = re.search(rf"<script[^>]*\bid={p}Pages\b[^>]*>(.*?)</script>", served, re.S)
-    assert found is not None, p
-    return json.loads(html.unescape(found.group(1)))["pages"]
-
-
 def _members(data: bytes) -> dict[str, bytes]:
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         return {n: z.read(n) for n in z.namelist()}
@@ -175,35 +163,29 @@ def _as_lodestar(data: bytes) -> bytes:
 # ── the two programs export the same deck ────────────────────────────────────────────────────
 
 
+@pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
 @pytest.mark.parametrize("ident", list(DECKS), ids=["timeline", "compare"])
 def test_both_programs_export_the_same_deck_but_for_the_programs_name(
-    frozen: None, ident: str
+    ident: str, unclassified: bool
 ) -> None:
     """ONE session, both programs, one clock: the page's deck equal as canonical JSON (types
     kept); the PowerPoint and the workbook the same members, each EQUAL once Polaris²'s name is
     written as LODESTAR's (the map is not vacuous: Polaris²'s files carry its name, and their bytes
     differ raw); K slides, the items on each page as typed (:data:`DECKS`).
 
-    A CUI session only, by ruling R-66 (A179): in an UNCLASSIFIED session the two programs' files
-    are NOT equal today — the record's ``marking`` is written by ``reports/session_payload.py``
-    from ``st.unclassified``, which Polaris²'s session does not have, so Polaris² records ``cui``
-    beside its correct UNCLASSIFIED strips (pre-existing since #732; over-marking, the safe
-    direction; recorded for the operator as a POLARIS fix). The strips themselves are held in both
-    sessions by A2. When that fix lands, this test gains its UNCLASSIFIED twin."""
+    In a CUI session and an UNCLASSIFIED one. The second was owed since ruling R-66 (A179):
+    Polaris²'s session had no ``unclassified``, so the record inside its files said ``cui`` beside
+    correct UNCLASSIFIED strips. Since ADR-0612 it has one, read from AI Settings."""
     case = _case(ident)
     k, per_page = DECKS[ident]
     st = pop.session(case)
     st.onepager_today = case.today
-    p, path, stem = (
-        ("op", "/onepager", "onepager")
-        if case.kind == "timeline"
-        else ("opc", "/onepager-compare", "onepager-compare")
-    )
-    polaris = TestClient(web_app.create_app(st))
-    pol_pages = _page_deck(polaris.get(path).text, p)
-    with _lodestar(LodestarState(onepager_today=case.today)) as port:
+    stem = "onepager" if case.kind == "timeline" else "onepager-compare"
+    page = "timeline" if case.kind == "timeline" else "compare"
+    polaris, _st = _polaris(st, unclassified=unclassified)
+    pol_pages = polaris.get(f"/onepager/api/state?page={page}").json()["pages"]
+    with _lodestar(LodestarState(onepager_today=case.today, unclassified=unclassified)) as port:
         _load_by_http(port, case)
-        page = "timeline" if case.kind == "timeline" else "compare"
         lod_pages = json.loads(request(port, "GET", f"/api/state?page={page}").body)["pages"]
         lod = {fmt: request(port, "GET", f"/export/{fmt}/{stem}") for fmt in ("pptx", "xlsx")}
     assert [len(one["items"]) for one in pol_pages] == per_page, ident
@@ -322,23 +304,17 @@ def _found(blobs: list[bytes]) -> list[str]:
 
 
 def _exports(kind: str, task: str, unclassified: bool = False) -> dict[str, Any]:
-    """Every export of both programs for the marked list (the clock frozen by the caller's
-    :func:`frozen`): ``{program: {fmt: bytes}}`` plus each program's marking text and K.
+    """Every export of both programs for the marked list (both clocks
+    on :data:`CLOCK`): ``{program: {fmt: bytes}}`` plus each program's marking text and K.
     ``unclassified`` runs BOTH programs' sessions UNCLASSIFIED (Polaris²'s
     ``ai_config.classification``, LODESTAR's ``LodestarState.unclassified``); the default session
     of each is CUI."""
     stem = "onepager" if kind == "timeline" else "onepager-compare"
-    pol_state = SessionState()
-    if unclassified:
-        pol_state.ai_config = dataclasses.replace(
-            pol_state.ai_config, classification=Classification.UNCLASSIFIED
-        )
-    pol_state = _loaded(pol_state, kind, task)
-    polaris = TestClient(web_app.create_app(pol_state))
+    polaris, pol_state = _polaris(_loaded(LodestarState(), kind, task), unclassified=unclassified)
     out: dict[str, Any] = {
-        "POLARIS²": {fmt: polaris.get(f"/export/{fmt}/{stem}") for fmt in ("pptx", "xlsx")}
+        "POLARIS²": {f: polaris.get(f"/export/{f}/{stem}").content for f in ("pptx", "pdf", "xlsx")}
     }
-    out["POLARIS²"] = {f: r.content for f, r in out["POLARIS²"].items()}
+    assert marco_of(pol_state).unclassified is unclassified
     lod_state = _loaded(LodestarState(unclassified=unclassified), kind, task)
     with _lodestar(lod_state) as port:
         out["Marco"] = {
@@ -359,11 +335,11 @@ def _exports(kind: str, task: str, unclassified: bool = False) -> dict[str, Any]
 @pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
 def test_every_exported_page_of_both_programs_is_marked_and_says_its_route_source(
-    frozen: None, kind: str, unclassified: bool
+    kind: str, unclassified: bool
 ) -> None:
     """LAW 1, in a CUI session AND an UNCLASSIFIED one on BOTH programs (a route that wrote the CUI
     sentence whatever the session asserts would pass a CUI-only run: the verifier's mutant O3 and
-    its LODESTAR twin). Every slide of BOTH programs' PowerPoint and every page of LODESTAR's PDF —
+    its LODESTAR twin). Every slide of BOTH programs' PowerPoint and every page of both PDFs —
     its K slides and the links annex (one link across slides: 2 notes, ONE annex page) — carries the
     program's marking in both strips (each program's own derivation, ``_cui_marking`` /
     ``lodestar_shell.marking``, equal to the ONE sentence of the session's classification) and ONE
@@ -403,24 +379,25 @@ def test_every_exported_page_of_both_programs_is_marked_and_says_its_route_sourc
             *_members(got[program]["xlsx"]).values(),
         ]
         assert _found(everything) == [], (program, _found(everything))
-    pages = dx._pdf_pages(got["Marco"]["pdf"])
-    assert len(pages) == k + 1, len(pages)  # K slides + ONE links-annex page
-    for n, blocks in enumerate(pages):
-        strips = [t for name, t in blocks if name.startswith("CUI marking (")]
-        sources = [t for name, t in blocks if name == "Source"]
-        assert strips == [got["marking"]["Marco"]] * 2, (n, strips)
-        assert sources == [LINES[kind] + "Marco"], (n, sources)
-    lastpage = dict(pages[k - 1])  # the last SLIDE's page (the annex follows it)
-    assert lastpage.get("Lane name: " + MARKS) == MARKS, ("pdf", "the swimlane", lastpage)
-    assert lastpage.get("Label: " + task) == task, ("pdf", "the task's label")
-    assert _found(_pdf_texts(got["Marco"]["pdf"])) == []
+    for program in ("POLARIS²", "Marco"):
+        pages = dx._pdf_pages(got[program]["pdf"])
+        assert len(pages) == k + 1, len(pages)  # K slides + ONE links-annex page
+        for n, blocks in enumerate(pages):
+            strips = [t for name, t in blocks if name.startswith("CUI marking (")]
+            sources = [t for name, t in blocks if name == "Source"]
+            assert strips == [got["marking"][program]] * 2, (n, strips)
+            assert sources == [LINES[kind] + program], (n, sources)
+        lastpage = dict(pages[k - 1])  # the last SLIDE's page (the annex follows it)
+        assert lastpage.get("Lane name: " + MARKS) == MARKS, ("pdf", "the swimlane", lastpage)
+        assert lastpage.get("Label: " + task) == task, ("pdf", "the task's label")
+        assert _found(_pdf_texts(got[program]["pdf"])) == []
 
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
-def test_the_sentinel_search_finds_it_where_it_is_drawn(frozen: None, kind: str) -> None:
+def test_the_sentinel_search_finds_it_where_it_is_drawn(kind: str) -> None:
     """The TWIN of the sentinel's search: the same list with the sentinel as the LAST task's
     NAME (drawn on the last slide) — the same search finds it in each program's PowerPoint, in
-    LODESTAR's PDF streams and in each workbook. A search that cannot find what is there proves
+    each PDF's streams and in each workbook. A search that cannot find what is there proves
     nothing by finding nothing."""
     got = _exports(kind, pop.SENTINEL)
     for program in ("POLARIS²", "Marco"):
@@ -436,7 +413,7 @@ def test_the_sentinel_search_finds_it_where_it_is_drawn(frozen: None, kind: str)
         ]
         assert any(b"S1&lt;b" in member for member in undrawn), (program, "no alt-text sentinel")
         assert _found(undrawn), (program, "the search is blind to the alt-text spelling")
-    assert _found(_pdf_texts(got["Marco"]["pdf"]))
+        assert _found(_pdf_texts(got[program]["pdf"])), program
 
 
 # ── F-2 on the exports ───────────────────────────────────────────────────────────────────────

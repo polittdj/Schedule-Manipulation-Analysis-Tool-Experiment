@@ -55,7 +55,7 @@ from lodestar_probe import AUTHOR, MAILTO, ROWS, form, request, upload
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState, serve
 from schedule_forensics.web.lodestar_actions import perform
 from schedule_forensics.web.lodestar_history import History
-from schedule_forensics.web.lodestar_shell import lodestar_page, stopped_page
+from schedule_forensics.web.lodestar_shell import MARCO, lodestar_page, stopped_page
 from schedule_forensics.web.lodestar_studio import studio_config
 from web.browser_chrome import chrome_kwargs
 
@@ -607,7 +607,7 @@ def _lodestar_copy() -> dict[str, str]:
         socketserver.BaseServer.shutdown(srv)
         srv.server_close()
         thread.join(timeout=10)
-    corpus["studio_config"] = json.dumps(studio_config(), ensure_ascii=False)
+    corpus["studio_config"] = json.dumps(studio_config(MARCO), ensure_ascii=False)
     st = LodestarState()
     for want in ("unclassified", "cui"):
         corpus[f"toast {want}"] = perform(
