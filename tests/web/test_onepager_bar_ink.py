@@ -7,26 +7,29 @@ candidates: the view's dark label ink, white, and the view's DARKEST ink (``--in
 ``#000000`` where the view is light). The rule, one for all five painters: of the three, the ink
 with the HIGHEST WCAG 2 contrast ratio against the bar's fill; it must reach 4.5:1, and a hue and
 view on which no candidate does FAILS here, by view and hue — never accepted silently. (With two
-candidates four pairs fell short: LODESTAR's Bright green and its print, Polaris² daylight's
-orange and teal — the print palette's own hues, so the exports met the same two.)
+candidates two hues of the swimlane palette fell short in a light view, the orange and the teal —
+the exports' own hues — and the green of the six.)
+
+RE-AIMED (ADR-0612): Polaris²'s two One-Pager pages are Marco's and load HIS sheet, so the swimlane
+hues are read where they are painted from (``lodestar_tokens.css``: ``--lane-N`` and
+``--lane-N-contrast``, in the four views and print), no longer from ``sf-themes.css``, whose
+``--lane-N-ink`` no served page sets.
 
 "The view's dark label ink" is the darker of two inks each view already has: the ink 2.2 set
-inside a bar (LODESTAR ``--accent-contrast``; Polaris² ``--panel``, the slide's ground) and its
-label ink (``--text-primary``; ``--ink``). In the dark views that is 2.2's own inside ink; where
-2.2 set white inside a bar (LODESTAR's Bright view and its print, Polaris²'s daylight) it is the
+inside a bar (``--accent-contrast``) and its label ink (``--text-primary``). In the dark views that
+is 2.2's own inside ink; where 2.2 set white inside a bar (the Bright view and its print) it is the
 label ink — exactly as the exports' print table pairs their label ink with white. "The view's
-darkest ink" is black in a LIGHT view (its ground's relative luminance over one half: Bright, print,
-daylight) and, in a DARK one, its dark label ink itself (the lead's flag reads "#000000 where the
-view is light"; a dark view's darkest text ink — LODESTAR's ``--text-inverse`` — IS that ink), so
-black never replaces the near-black a dark view already sets on its bars.
+darkest ink" is black in a LIGHT view (its ground's relative luminance over one half: Bright, print)
+and, in a DARK one, its dark label ink itself (the lead's flag reads "#000000 where the view is
+light"; a dark view's darkest text ink — LODESTAR's ``--text-inverse`` — IS that ink), so black
+never replaces the near-black a dark view already sets on its bars.
 
-The browser painters do not compute an ink: each sets ``--bar-ink`` on an item's group to the
-token of its hue — ``--viz-N-contrast`` (``lodestar_tokens.css``: the four views and print) or
-``--lane-N-ink`` (``sf-themes.css``: the four themes) — and the sheets set every inside text in
-it. This module reads those tokens from the sheets the browsers load and recomputes every pair;
-the arithmetic (relative luminance, ``(L1 + 0.05) / (L2 + 0.05)``) is typed here from WCAG 2,
-not imported. That the painters USE the tokens is measured in the browser (the contrast sweep
-of ``tests/lodestar/test_lodestar_studio_browser.py``; ``test_onepager_page_space_browser.py``).
+The browser painter does not compute an ink: it sets ``--bar-ink`` on an item's group to the token
+of its hue — ``--lane-N-contrast`` — and the sheet sets every inside text in it. This module reads
+those tokens from the sheet the browsers load and recomputes every pair; the arithmetic (relative
+luminance, ``(L1 + 0.05) / (L2 + 0.05)``) is typed here from WCAG 2, not imported. That the painter
+USES the tokens is measured in the browser (the contrast sweep of
+``tests/lodestar/test_lodestar_studio_browser.py``).
 """
 
 from __future__ import annotations
@@ -36,6 +39,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
+
+from schedule_forensics.web.app import SessionState, create_app
 
 STATIC = Path(__file__).resolve().parents[2] / "src" / "schedule_forensics" / "web" / "static"
 
@@ -44,9 +50,9 @@ WHITE: Colour = (255.0, 255.0, 255.0, 1.0)
 AA = 4.5
 
 BLACK: Colour = (0.0, 0.0, 0.0, 1.0)
-#: The ground a slide is painted on, per program: what makes a view LIGHT (G19's darkest ink is
-#: black there) or dark.
-GROUND = {"lodestar": "--bg-panel", "polaris": "--panel"}
+#: The ground a slide is painted on: what makes a view LIGHT (G19's darkest ink is black there) or
+#: dark.
+GROUND = "--bg-panel"
 
 
 # ── the sheets, read ──────────────────────────────────────────────────────────────────────────
@@ -119,15 +125,6 @@ def lodestar_views(css: str) -> dict[str, list[dict[str, str]]]:
     }
 
 
-def polaris_views(css: str) -> dict[str, list[dict[str, str]]]:
-    """Polaris²'s four themes."""
-    rules = _rules(css)
-    return {
-        f"polaris:{t}": [d for s, d in rules if s == f"html[data-theme={t}]"]
-        for t in ("console", "daylight", "apollo", "jarvis")
-    }
-
-
 # ── WCAG 2, typed here ────────────────────────────────────────────────────────────────────────
 
 
@@ -159,11 +156,12 @@ def ratio(ink: Colour, fill: Colour) -> float:
 
 # ── the rule ──────────────────────────────────────────────────────────────────────────────────
 
-#: Per program: the hue token, its ink token, how many hues, and the two inks a view already has
-#: (the ink 2.2 set inside a bar, the label ink) — the darker of which is its dark label ink.
+#: Per palette — the six hues of the sheet, and the ten swimlane hues the slide's bars are painted
+#: in: the hue token, its ink token, how many hues, and the two inks a view already has (the ink 2.2
+#: set inside a bar, the label ink) — the darker of which is its dark label ink.
 PROGRAMS = {
     "lodestar": ("--viz-{n}", "--viz-{n}-contrast", 6, ("--accent-contrast", "--text-primary")),
-    "polaris": ("--lane-{n}", "--lane-{n}-ink", 10, ("--panel", "--ink")),
+    "lanes": ("--lane-{n}", "--lane-{n}-contrast", 10, ("--accent-contrast", "--text-primary")),
 }
 #: The third candidate (G19), one token per view.
 DARKEST = "--ink-darkest"
@@ -171,7 +169,7 @@ DARKEST = "--ink-darkest"
 
 def is_light(view: str, chain: Sequence[Mapping[str, str]]) -> bool:
     """A LIGHT view: its slide's ground, seen over white, has a relative luminance over 0.5."""
-    ground = _colour(_value(GROUND[view.split(":")[0]], chain))
+    ground = _colour(_value(GROUND, chain))
     return _luminance(_over(ground, WHITE)) > 0.5
 
 
@@ -210,23 +208,33 @@ def verdicts(views: Mapping[str, list[dict[str, str]]]) -> list[tuple[str, int, 
 
 
 def _all_views() -> dict[str, list[dict[str, str]]]:
-    return {
-        **lodestar_views((STATIC / "lodestar_tokens.css").read_text(encoding="utf-8")),
-        **polaris_views((STATIC / "sf-themes.css").read_text(encoding="utf-8")),
-    }
+    views = lodestar_views((STATIC / "lodestar_tokens.css").read_text(encoding="utf-8"))
+    return {**views, **{f"lanes:{view.split(':')[1]}": chain for view, chain in views.items()}}
 
 
 # ── the tests ─────────────────────────────────────────────────────────────────────────────────
 
 
+def test_the_two_pages_load_the_sheet_these_inks_are_read_from() -> None:
+    """Polaris²'s One-Pager pages take their colours from the sheet this module reads, and not from
+    the themes of the other pages."""
+    client = TestClient(create_app(SessionState()))
+    for path in ("/onepager", "/onepager-compare"):
+        sheets = re.findall(r'<link rel=stylesheet href="/static/([\w.-]+)', client.get(path).text)
+        assert sheets == ["lodestar_tokens.css", "lodestar_studio.css"], path
+    served = client.get("/static/lodestar_tokens.css").text
+    assert served == (STATIC / "lodestar_tokens.css").read_text(encoding="utf-8")
+
+
 def test_the_sheets_carry_an_ink_for_every_hue_of_every_view() -> None:
-    """What the rule below stands on: five LODESTAR views (four and print) of six hues and four
-    Polaris² themes of ten — 70 pairs, each ink a colour this test can read — and every view a
-    darkest ink and a ground; the light ones are Bright, print and daylight."""
+    """What the rule below stands on: five views (four and print), each of six hues and of ten
+    swimlane hues — 80 pairs, each ink a colour this test can read — and every view a darkest ink
+    and a ground; the light ones are Bright and print."""
     views = _all_views()
     assert sorted(views) == sorted(
-        [f"lodestar:{v}" for v in ("dark", "bright", "contrast", "console", "print")]
-        + [f"polaris:{t}" for t in ("console", "daylight", "apollo", "jarvis")]
+        f"{palette}:{v}"
+        for palette in ("lodestar", "lanes")
+        for v in ("dark", "bright", "contrast", "console", "print")
     )
     pairs = 0
     for view, chain in views.items():
@@ -236,25 +244,25 @@ def test_the_sheets_carry_an_ink_for_every_hue_of_every_view() -> None:
             _colour(_value(hue_token.format(n=n), chain))
             _colour(_value(ink_token.format(n=n), chain))
             pairs += 1
-    assert pairs == 5 * 6 + 4 * 10
+    assert pairs == 5 * 6 + 5 * 10
     light = sorted(view for view, chain in views.items() if is_light(view, chain))
-    assert light == ["lodestar:bright", "lodestar:print", "polaris:daylight"]
+    assert light == ["lanes:bright", "lanes:print", "lodestar:bright", "lodestar:print"]
 
 
 def test_every_text_inside_a_bar_takes_the_highest_contrast_ink() -> None:
     """G19 on every hue of every view: the ink token IS the highest-contrast ink of the three
-    candidates and it reaches 4.5:1 — on all 70 pairs; a pair on which no candidate does is
-    named by view and hue. (G9's two-ink rule left four pairs short; the darkest ink closes
-    them — see the mutation twin below.)"""
+    candidates and it reaches 4.5:1 — on all 80 pairs; a pair on which no candidate does is
+    named by view and hue. (G9's two-ink rule left pairs short; the darkest ink closes them — see
+    the mutation twin below.)"""
     assert verdicts(_all_views()) == []
 
 
 def test_the_inks_are_what_this_module_says_they_are() -> None:
     """The choice, pinned in words a reader can check against the sheets — by the token each ink
-    is WRITTEN as: the dark views keep 2.2's dark ink on every hue; Bright (and print) set the
-    darkest ink, black, on all six; daylight sets it on lanes 2, 5 and 6 (the orange, the amber
-    G9 named and the teal) and white on the rest. The lowest ratio of each light view, two
-    decimals."""
+    is WRITTEN as. Of the six hues the dark views keep 2.2's dark ink on every one, and Bright (and
+    print) set the darkest ink, black, on all six. Of the ten swimlane hues every view sets white
+    but on lanes 2, 5 and 6 (the orange, the amber G9 named and the teal): there 2.2's dark ink in
+    a dark view and black in a light one. The lowest ratio of each, two decimals."""
     views = _all_views()
     picked, lowest = {}, {}
     for view, chain in views.items():
@@ -282,13 +290,20 @@ def test_the_inks_are_what_this_module_says_they_are() -> None:
     assert picked["lodestar:dark"] == picked["lodestar:contrast"] == ["inside"] * 6
     assert picked["lodestar:console"] == ["inside"] * 6
     assert picked["lodestar:bright"] == picked["lodestar:print"] == ["darkest"] * 6
-    assert all(picked[f"polaris:{t}"] == ["inside"] * 10 for t in ("console", "apollo", "jarvis"))
-    black = {2, 5, 6}  # the orange, the amber and the teal
-    assert picked["polaris:daylight"] == [
-        "darkest" if n in black else "white" for n in range(1, 11)
-    ]
+    dark_on = {2, 5, 6}  # the orange, the amber and the teal
+    for view in ("dark", "bright", "contrast", "console", "print"):
+        dark = "darkest" if view in ("bright", "print") else "inside"
+        assert picked[f"lanes:{view}"] == [
+            dark if n in dark_on else "white" for n in range(1, 11)
+        ], view
     assert (lowest["lodestar:bright"], lowest["lodestar:print"]) == (4.85, 4.85)
-    assert lowest["polaris:daylight"] == 4.78
+    assert {v.split(":")[1]: low for v, low in lowest.items() if v.startswith("lanes:")} == {
+        "dark": 4.55,
+        "bright": 4.78,
+        "contrast": 4.78,
+        "console": 4.53,
+        "print": 4.78,
+    }
 
 
 @pytest.mark.parametrize(
@@ -298,12 +313,13 @@ def test_the_inks_are_what_this_module_says_they_are() -> None:
         ("lodestar:bright", "--viz-{n}-contrast", "#FFFFFF", {1, 2, 3, 4, 5, 6}),
         # G9's dark ink in Bright (the label ink, #0C1420): black beats it on every hue
         ("lodestar:bright", "--viz-{n}-contrast", "var(--text-primary)", {1, 2, 3, 4, 5, 6}),
-        # ... and in daylight (the slide's white ground on every lane): the three black lanes
-        ("polaris:daylight", "--lane-{n}-ink", "#FFFFFF", {2, 5, 6}),
+        # ... and white on every swimlane: the three black lanes
+        ("lanes:bright", "--lane-{n}-contrast", "#FFFFFF", {2, 5, 6}),
+        ("lanes:dark", "--lane-{n}-contrast", "#FFFFFF", {2, 5, 6}),
         # the LOWER ink everywhere in a dark view (white on Console's hues)
         ("lodestar:console", "--viz-{n}-contrast", "#FFFFFF", {1, 2, 3, 4, 5, 6}),
-        # the label ink (light) set inside jarvis's bars
-        ("polaris:jarvis", "--lane-{n}-ink", "var(--ink)", set(range(1, 11))),
+        # the label ink (light, and under white) set inside a dark view's bars
+        ("lanes:console", "--lane-{n}-contrast", "var(--text-primary)", set(range(1, 11))),
     ],
 )
 def test_mutation_an_ink_that_is_not_the_highest_one_is_named(
@@ -327,7 +343,8 @@ def test_mutation_an_ink_that_is_not_the_highest_one_is_named(
         # G9's two candidates: the darkest ink taken back to the dark label ink in the light views
         ("lodestar:bright", {5: 4.33}),
         ("lodestar:print", {5: 4.33}),
-        ("polaris:daylight", {2: 4.33, 6: 4.15}),
+        ("lanes:bright", {2: 4.33, 6: 4.45}),
+        ("lanes:print", {2: 4.33, 6: 4.45}),
     ],
 )
 def test_mutation_without_the_darkest_ink_the_short_pairs_are_named(
@@ -335,8 +352,9 @@ def test_mutation_without_the_darkest_ink_the_short_pairs_are_named(
 ) -> None:
     """MUTATION (in memory): a light view whose darkest ink is its dark label ink — G9's two
     candidates — with its ink tokens set as G9 chose them. The check names the view's darkest ink
-    and, by view and hue, every pair on which no candidate then reaches 4.5:1: LODESTAR's green
-    (Bright and print) and daylight's orange and teal — the four the lead's G19 closes."""
+    and, by view and hue, every pair on which no candidate then reaches 4.5:1: the green of the
+    six hues and the orange and the teal of the ten, in Bright and in print — what the lead's G19
+    closes."""
     views = _all_views()
     chain = views[view]
     hue_token, ink_token, hues, (_inside, label) = PROGRAMS[view.split(":")[0]]
@@ -356,12 +374,12 @@ def test_mutation_without_the_darkest_ink_the_short_pairs_are_named(
 
 
 def test_mutation_a_dark_views_darkest_ink_set_to_black_is_named() -> None:
-    """MUTATION (in memory): black as the darkest ink of a DARK view (Polaris² console) — G19's
+    """MUTATION (in memory): black as the darkest ink of a DARK view (Console) — G19's
     reading keeps a dark view's own near-black on its bars; the check names the view."""
     views = _all_views()
-    chain = views["polaris:console"]
+    chain = views["lanes:console"]
     first = {**chain[0], DARKEST: "#000000"}
-    found = verdicts({"polaris:console": [first, *chain[1:]]})
+    found = verdicts({"lanes:console": [first, *chain[1:]]})
     assert [(n, p.split(",")[0]) for _v, n, p, _b in found if n == 0] == [
         (0, "its darkest ink is (0.0")
     ]
@@ -377,8 +395,8 @@ def test_mutation_a_dark_views_darkest_ink_set_to_black_is_named() -> None:
 # ``tests/lodestar/test_lodestar_lane_tokens.py``, which holds the ONE colour in the four views and
 # in print against all ten swimlane colours, each floor as high or higher: the part 2.5:1 from
 # every bar (WAS 1.05), the mark 3:1 against both, a letter over the part 4.5:1. What stands here is
-# that the old tones are gone: nothing painted Polaris²'s (its two One-Pager pages take Excel lists,
-# whose bars have no finished part), and a token nobody paints is a second truth.
+# that the old tones are gone: a token nobody paints is a second truth. (That Polaris²'s two pages
+# paint no finished part at all stood here too; since ADR-0612 they read schedules, and do.)
 
 #: The done mark, a graphic (WCAG 2.1 1.4.11), is seen at 3:1 against the bar AND the part.
 MARK = 3.0
@@ -431,12 +449,3 @@ def test_mutation_a_tone_that_comes_back_is_named() -> None:
         texts = _program_text()
         texts[name] += line
         assert list(tones_of_a_hue(texts)) == [name], line
-
-
-def test_polaris_paints_no_finished_part_at_all() -> None:
-    """Its two pages take Excel lists alone, and an Excel list's bar has none; so its painters name
-    neither the part, nor its mark, nor the number, and its sheet holds no colour for them."""
-    for name in ("onepager.js", "onepager_compare.js", "sf-themes.css"):
-        text = (STATIC / name).read_text(encoding="utf-8")
-        for word in ("progress_x", "percent_label", "done-part", "done-opposite"):
-            assert word not in text, (name, word)

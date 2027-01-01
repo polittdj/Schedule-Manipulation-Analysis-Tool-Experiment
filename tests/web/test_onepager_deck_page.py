@@ -1,23 +1,25 @@
 """Polaris²'s two One-Pager PAGES lay out the DECK (LODESTAR 2.5, stage Pq — PLAN-R G4).
 
+RE-AIMED (ADR-0612): the pages are Marco's. What his script paints from is ``/onepager/api/state``
+(``layout`` is slide 1, ``pages`` every slide of a deck of two or more) and, until it has asked for
+that, the page's own boot block. What became of each test is in ``docs/STATE/job3/tests-a2.md``.
+
 Since stage Px the exports write every slide a list needs; this module pins the PAGE to the same
 deck, through the real routes (``create_app`` + ``TestClient``), every count taken from the CASE's
 own rows (``page_space_population``), never from the code under test:
 
-* a list that fits one slide draws the page it drew (the slide blob is the OLD seam's layout, no
-  pages blob, no deck notice, H's headline, read-me and link listing) — except the five lists
-  drawn at 4.6 pt before, which now draw the deck's one page at 5.0 pt (A178's R-25 (2));
-* a list that needs K slides puts page 1 where the script reads it (``#opData`` / ``#opcData``)
-  and EVERY page in ``#opPages`` / ``#opcPages`` (the whole deck JSON — A178's R-28), the union of
-  the pages' items being the case's rows, each once;
+* a list that fits one slide draws the page it drew (the slide is the OLD seam's layout, no pages,
+  H's headline and link listing) — except the five lists drawn at 4.6 pt before, which now draw the
+  deck's one page at 5.0 pt (A178's R-25 (2));
+* a list that needs K slides puts page 1 in ``layout`` and EVERY page in ``pages`` (A178's R-28),
+  the union of the pages' items being the case's rows, each once;
 * nothing is left off the page for space (no left-off notice: ruling 23), the deck's K-slides
   sentence filed once under "Read with an assumption";
 * the Timeline's headline counts the DECK's swimlanes and its K slides (A178's R-27, NUMBERS);
 * the link listing reads the deck: a link joining two slides is marked not drawn, ONCE, and the
   header counts LINKS not drawn, not their notes (A178's R-29, NUMBERS);
-* a page that paints slide 1 of K says so (A178's R-33), and its read-me says "one slide of the K";
-* LAW 1: the pages blob is text — marks in a page-K task and its swimlane make no element, and a
-  sentinel in an unselected column reaches no byte of the page.
+* LAW 1: the pages are text — marks in a page-K task and its swimlane make no element, and a
+  sentinel in an unselected column reaches no byte of the page or of its state.
 
 Red first (2026-12-07, builder Pq): each test below except the K = 1 control was seen failing on
 H = d20f393d (a ``git archive`` copy with this file copied in); the control's teeth are the
@@ -28,9 +30,13 @@ from __future__ import annotations
 
 import datetime as dt
 import html
+import io
 import json
+import random
 import re
+import zipfile
 from collections import Counter
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import Any
 
@@ -41,11 +47,15 @@ from reports import page_space_population as pop
 from reports.page_space_oracle import _fold
 from schedule_forensics.reports.onepager import CONTINUED, deck_json, layout_json, slide_of
 from schedule_forensics.reports.onepager_compare import compare_deck_json, compare_layout_json
+from schedule_forensics.web import marco
 from schedule_forensics.web import onepager as page_timeline
+from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web import onepager_compare as page_compare
 from schedule_forensics.web.app import SessionState, create_app
-from schedule_forensics.web.routes_onepager import _onepager_dates
+from schedule_forensics.web.lodestar_desk import LodestarState
+from web.marco_kit import marco_of
 from web.onepager_twin import twin_xlsx
+from web.test_onepager_surface_uid import _notice
 
 #: The cases this module reads, by the population's own names (the K each needs, measured at H).
 TIMELINE_K1 = "timeline-008-full-span+links"  # K 1, 3 links, all drawn
@@ -63,11 +73,6 @@ TIMELINE_LATER = "timeline-014-many-lanes+long-lanes+links"
 #: ATK-Pq-03): their K = 1 page is the deck's, not the old slide's. (Lead note: five until LODESTAR
 #: 2.9 — ``deck_population.AT_THE_FLOOR``.)
 AT_THE_FLOOR = ("timeline-264", "compare-066", "compare-138")
-#: The words of the page's own notice at K >= 2 (A178's R-33 — the operator's to change).
-DECK_NOTE = (
-    "This page draws slide 1 of {k}. ⤓ POWERPOINT holds all {k} slides, and ▦ DATA lists every "
-    "item."
-)
 #: The K-slides sentence the deck files first among its notes (Pa's, read under the assumptions).
 LIST_NEEDS = (
     "This list needs {k} slides so that its labels stay readable (at least 5.0 pt): every row of "
@@ -77,13 +82,14 @@ COMPARISON_NEEDS = (
     "This comparison needs {k} slides so that its labels stay readable (at least 5.0 pt): every "
     "compared row is drawn once."
 )
-#: The links help's sentence R-31 made true at every K (H's said "every link you add is drawn on
-#: the slide and exported to PowerPoint as an arrow" — false for a link joining two slides).
-LINKS_HELP = (
-    "a link whose two items are on the same slide is drawn on it as an arrow and exported to "
-    "PowerPoint as one; any other link is named under the slide, with the reason."
+#: What R-31 took off the pages, in any words: that EVERY link is drawn, or goes to PowerPoint. It
+#: is false for a link that joins two slides.
+EVERY_LINK = re.compile(
+    r"\bevery link\b[^.]{0,40}\b(?:drawn|carried|exported)\b[^.]*"
+    r"|\blinks\b[^.]{0,60}\b(?:every|each)(?: one)? (?:is )?(?:drawn|carried|exported)\b[^.]*"
 )
-H_LINKS_HELP = "every link you add is drawn on the slide"
+#: The sentence of the page before the swap (584fba9b): what the pattern must find.
+H_LINKS_HELP = "every link you add is drawn on the slide and exported to PowerPoint as an arrow"
 TODAY = dt.date(2027, 5, 1)
 HEAD6 = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
 MARKS = 'Area & "Team" </script><b>\'s'
@@ -93,24 +99,80 @@ def _case(ident: str) -> pop.Case:
     return next(c for c in (*pop.timeline_cases(), *pop.compare_cases()) if c.ident == ident)
 
 
-def _served(case: pop.Case) -> tuple[SessionState, str]:
-    """The case's session, its data date the case's own, and the page the route serves."""
-    st = pop.session(case)
+@dataclass
+class Served:
+    """One session as Polaris² answers for it: the page, and the state its script paints from."""
+
+    st: LodestarState
+    desk: Any
+    kind: str
+    page: str
+    state: dict[str, Any]
+
+    @property
+    def pages(self) -> list[dict[str, Any]] | None:
+        found: list[dict[str, Any]] | None = self.state["pages"]
+        return found
+
+    @property
+    def dates(self) -> tuple[dt.date, dt.date]:
+        made: tuple[dt.date, dt.date] = self.desk.dates(self.kind)
+        return made
+
+
+def _ask(session: SessionState, kind: str) -> Served:
+    client = TestClient(create_app(session))
+    page = client.get("/onepager" if kind == "timeline" else "/onepager-compare")
+    state = client.get("/onepager/api/state", params={"page": kind})
+    assert (page.status_code, state.status_code) == (200, 200), kind
+    return Served(marco_of(session), marco.desk_of(session), kind, page.text, state.json())
+
+
+def _session(case: pop.Case) -> SessionState:
+    """``case`` loaded as a browser would load it, on the session the two pages read: the
+    population's own files, register and links, through the product's own actions."""
+    session = SessionState()
+    st = marco_of(session)
+    if case.kind == "timeline":
+        actions.load_list(st, case.files[0], pop.workbook(case.rows), max_bytes=pop.MB)
+        assert st.onepager is not None and not st.onepager_is_error, (case.ident, st.onepager_msg)
+        page, keys = "onepager", [k for k, _label, _row in page_timeline.linkable_items(st)]
+    else:
+        for slot, name, rows in zip(
+            ("prior", "current"), case.files, (case.prior, case.rows), strict=True
+        ):
+            actions.load_compare(st, slot, name, pop.workbook(rows), max_bytes=pop.MB)
+            assert not st.onepager_compare_is_error, (case.ident, st.onepager_compare_msg)
+        page, keys = "compare", [k for k, _label, _row in page_compare.linkable_rows(st)]
+    if case.risks:
+        risks = pop._risk_workbook(case.risks)
+        actions.load_risks(st, page, "risks.xlsx", risks, max_bytes=pop.MB)
+        assert st.onepager_risks is not None, case.ident
+    pop._add_links(st, page, keys, random.Random(f"ADR-0545 links {case.ident}"), case.links)
     st.onepager_today = case.today
-    path = "/onepager" if case.kind == "timeline" else "/onepager-compare"
-    r = TestClient(create_app(st)).get(path)
-    assert r.status_code == 200, case.ident
-    return st, r.text
+    return session
 
 
-def _prefix(page: str) -> str:
-    return "op" if "<script id=opData " in page else "opc"
+def _arrows(session: SessionState, kind: str) -> int:
+    """The logic links the PowerPoint draws, over every slide of it."""
+    stem = "onepager" if kind == "timeline" else "onepager-compare"
+    got = TestClient(create_app(session)).get(f"/export/pptx/{stem}")
+    assert got.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(got.content)) as z:
+        slides = [n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)]
+        return sum(z.read(n).count(b'name="Logic link line: ') for n in slides)
 
 
-def _blob(page: str, name: str) -> Any:
-    """The JSON of ``<script id={name}>`` (``None`` when the page has none)."""
-    m = re.search(rf'<script id={name} type="application/json">(.*?)</script>', page, re.S)
-    return None if m is None else json.loads(m.group(1))
+def _served(case: pop.Case) -> Served:
+    """What the routes serve for the case, its data date the case's own."""
+    return _ask(_session(case), case.kind)
+
+
+def _boot(page: str) -> dict[str, Any]:
+    """The state the page's own HTML starts its script from."""
+    m = re.search(r'<script type="application/json" id=lsState>(.*?)</script>', page, re.S)
+    assert m is not None
+    return dict(json.loads(m.group(1)))
 
 
 def _text(fragment: str) -> str:
@@ -118,36 +180,21 @@ def _text(fragment: str) -> str:
 
 
 def _visible(page: str) -> str:
-    """The page's text a reader sees: no tag, and no script's content (the JSON blobs carry the
+    """The page's text a reader sees: no tag, and no script's content (the JSON blocks carry the
     layout's notes for the painter)."""
     return _text(re.sub(r"<script\b[^>]*>.*?</script>", " ", page, flags=re.S))
 
 
-def _notice(page: str, heading: str) -> list[str] | None:
-    """The items of the page notice headed ``heading`` (``None`` when there is none)."""
-    m = re.search(
-        rf'<div class="notice [^"]*"[^>]*><b>{re.escape(html.escape(heading, quote=False))}'
-        r"(?: — \d+)?(?: of \d+)?</b>(.*?)</div>",
-        page,
-        re.S,
-    )
-    if m is None:
-        return None
-    return [_text(x) for x in re.findall(r"<(?:li|p)>(.*?)</(?:li|p)>", m.group(1), re.S)]
-
-
-def _old_json(st: SessionState, kind: str) -> Any:
+def _old_json(served: Served) -> Any:
     """The OLD seam's one slide of the same session, as the page's script receives it."""
-    dates = _onepager_dates(st)
-    if kind == "timeline":
-        lay = page_timeline.onepager_layout(st, *dates)
+    if served.kind == "timeline":
+        lay = page_timeline.onepager_layout(served.st, *served.dates)
         return lay, json.loads(json.dumps(layout_json(lay)))
-    clay = page_compare.onepager_compare_layout(st, *dates)
+    clay = page_compare.onepager_compare_layout(served.st, *served.dates)
     return clay, json.loads(json.dumps(compare_layout_json(clay)))
 
 
-def _deck_json(st: SessionState, kind: str) -> tuple[Any, Any]:
-    dates = _onepager_dates(st)
+def _deck(st: LodestarState, kind: str, dates: tuple[dt.date, dt.date]) -> tuple[Any, Any]:
     if kind == "timeline":
         deck = page_timeline.onepager_deck(st, *dates)
         return deck, json.loads(json.dumps(deck_json(deck)))
@@ -163,21 +210,20 @@ def _sample(kind: str) -> list[str]:
     for case in cases[::20]:
         if case.ident.startswith(AT_THE_FLOOR):
             continue
-        st = pop.session(case)
-        st.onepager_today = case.today
-        deck, _j = _deck_json(st, kind)
+        desk = marco.desk_of(_session(case))
+        deck, _j = _deck(desk.state, kind, desk.dates(kind))
         if len(deck.pages) == 1:
             out.append(case.ident)
     return out
 
 
-def _union(pages: dict[str, Any]) -> Counter[tuple[str, str]]:
+def _union(state: dict[str, Any]) -> Counter[tuple[str, str]]:
     """Every drawn row of every page as ``(swimlane identity, name)`` — a continued part's lane
     read bare by the deck's own ``continued`` positions, never by stripping the suffix blindly;
-    a risk is not a row (Polaris² has no register)."""
+    a risk is not a row."""
     got: Counter[tuple[str, str]] = Counter()
-    for k, page in enumerate(pages["pages"]):
-        cont = set(pages["continued"][k])
+    for k, page in enumerate(state["pages"]):
+        cont = set(state["continued"][k])
         for item in page["items"]:
             if item.get("kind") == "risk":
                 continue
@@ -188,7 +234,7 @@ def _union(pages: dict[str, Any]) -> Counter[tuple[str, str]]:
     return got
 
 
-def _wanted(case: pop.Case, st: SessionState) -> Counter[tuple[str, str]]:
+def _wanted(case: pop.Case, st: Any) -> Counter[tuple[str, str]]:
     return Counter((_fold(lane), name) for lane, name in pop.expect(case, st).items)
 
 
@@ -206,27 +252,24 @@ def _capacity_rows(n: int) -> tuple[tuple[object, ...], ...]:
     return tuple(out)
 
 
-def _upload(rows: tuple[tuple[object, ...], ...], kind: str) -> tuple[SessionState, str]:
-    st = SessionState()
-    st.onepager_today = TODAY
-    client = TestClient(create_app(st))
+def _upload(rows: tuple[tuple[object, ...], ...], kind: str) -> Served:
+    session = SessionState()
+    marco_of(session).onepager_today = TODAY
+    client = TestClient(create_app(session))
+    book = twin_xlsx(rows, omit_blank=True)
     if kind == "timeline":
+        posts = [("/onepager/upload", "long.xlsx", {})]
+    else:
+        posts = [
+            ("/onepager-compare/upload", f"{slot}.xlsx", {"slot": slot})
+            for slot in ("prior", "current")
+        ]
+    for path, name, data in posts:
         r = client.post(
-            "/onepager/upload",
-            files={"file": ("long.xlsx", twin_xlsx(rows, omit_blank=True), "application/x")},
-            follow_redirects=False,
+            path, files={"file": (name, book, "application/x")}, data=data, follow_redirects=False
         )
         assert r.status_code == 303
-        return st, client.get("/onepager").text
-    for slot, name in (("prior", "prior.xlsx"), ("current", "current.xlsx")):
-        r = client.post(
-            "/onepager-compare/upload",
-            files={"file": (name, twin_xlsx(rows, omit_blank=True), "application/x")},
-            data={"slot": slot},
-            follow_redirects=False,
-        )
-        assert r.status_code == 303
-    return st, client.get("/onepager-compare").text
+    return _ask(session, kind)
 
 
 # ── K = 1: the page it drew ─────────────────────────────────────────────────────────────────
@@ -234,34 +277,35 @@ def _upload(rows: tuple[tuple[object, ...], ...], kind: str) -> tuple[SessionSta
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
 def test_a_list_that_fits_one_slide_draws_the_page_it_drew(kind: str) -> None:
-    """CONTROL (green on H by design — the twin M2 writes the pages blob at K = 1 and turns it
-    red): the slide blob is the OLD seam's layout, and nothing a deck adds is on the page."""
+    """CONTROL (green on H by design — a state that names its pages at K = 1 turns it red): the
+    slide is the OLD seam's layout, and nothing a deck adds is on the page."""
     named = TIMELINE_K1 if kind == "timeline" else COMPARE_K1
     sample = [named, *_sample(kind)]
     print(kind, "K = 1 cases judged:", len(sample))
     for ident in sample:
-        case = _case(ident)
-        st, page = _served(case)
-        p = _prefix(page)
-        old, old_json = _old_json(st, kind)
-        assert _blob(page, f"{p}Data") == old_json, ident
-        assert f"id={p}Pages" not in page and f"id={p}DeckNote" not in page, ident
-        assert "What you see is the slide:" in page and "What you see is one slide" not in page
+        served = _served(_case(ident))
+        state, page = served.state, served.page
+        old, old_json = _old_json(served)
+        assert state["layout"] == _boot(page)["layout"] == old_json, ident
+        assert [state[key] for key in ("pages", "continued", "more")] == [None] * 3, ident
+        assert "pages" not in _boot(page), ident
         if kind == "timeline":
             head = _text(page)
             assert f"{len(old.lanes)} swimlanes, " in head and " on one slide — " in head, ident
             assert "exports the same slide as native" in head, ident
-        links = st.onepager_links if kind == "timeline" else st.onepager_compare_links
+        links = served.st.onepager_links if kind == "timeline" else served.st.onepager_compare_links
+        assert len(state["links"]) == len(links), ident
         if links:
-            assert 'aria-label="Logic links on this slide"' in page, ident
             drawn = {(d.pred, d.succ, d.kind) for d in old.links}
             gone = sum(1 for ln in links if (ln.pred, ln.succ, ln.kind) not in drawn)
-            assert page.count("not drawn (see below)") == gone, ident
-            if old.link_notes:
-                assert f"Logic links not drawn — {len(old.link_notes)} of {len(links)}" in page
+            assert [ln["drawn"] for ln in state["links"]] == [
+                (ln.pred, ln.succ, ln.kind) in drawn for ln in links
+            ], ident
+            assert len(_marked(page)) == gone, ident
+            notes = _notice(page, "Logic links not drawn")
+            assert (notes or []) == [_text(html.escape(n)) for n in old.link_notes], ident
     # the two named cases, word for word as H served them
-    case = _case(named)
-    _st, page = _served(case)
+    page = _served(_case(named)).page
     text = _text(page)
     if kind == "timeline":
         assert "6 swimlanes, 8 milestones and 12 activities on one slide — 2026 to 2028." in text
@@ -270,28 +314,27 @@ def test_a_list_that_fits_one_slide_draws_the_page_it_drew(kind: str) -> None:
             "3 slipped, 2 pulled in, 8 unchanged, 1 new, 1 removed — prior-039.xlsx → "
             "current-039.xlsx. Worst slip: Vacuum +147 cal d." in text
         )
-    assert "not drawn (see below)" not in page and "Logic links not drawn" not in page
+    assert _marked(page) == [] and _notice(page, "Logic links not drawn") is None
 
 
 def test_the_lists_at_the_floor_draw_the_decks_one_page() -> None:
     """The lists the old slide drew at 4.6 pt fit ONE page at the deck's 5.0 pt (A178's R-25 (2)):
-    the page draws the deck's page — not the old slide — with no pages blob, and compare-066's old
+    the page draws the deck's page — not the old slide — with no pages, and compare-066's old
     4.6-pt sentence (compare-030's until LODESTAR 2.9) is gone with the old slide."""
     for prefix in AT_THE_FLOOR:
         case = next(
             c for c in (*pop.timeline_cases(), *pop.compare_cases()) if c.ident.startswith(prefix)
         )
-        st, page = _served(case)
-        p = _prefix(page)
-        old, old_json = _old_json(st, case.kind)
-        deck, dj = _deck_json(st, case.kind)
+        served = _served(case)
+        old, old_json = _old_json(served)
+        deck, dj = _deck(served.st, case.kind, served.dates)
         assert len(deck.pages) == 1, case.ident
         assert old.label_pt < 5.0 <= deck.pages[0].label_pt, (case.ident, old.label_pt)
-        assert _blob(page, f"{p}Data") == dj["pages"][0] != old_json, case.ident
-        assert f"id={p}Pages" not in page and f"id={p}DeckNote" not in page, case.ident
+        assert served.state["layout"] == dj["pages"][0] != old_json, case.ident
+        assert served.pages is None, case.ident
         if prefix == "compare-066":
             assert any("4.6 pt" in n for n in old.notes), old.notes
-            assert "4.6 pt" not in _text(page)
+            assert "4.6 pt" not in _text(served.page)
 
 
 # ── K >= 2: every page, nothing left off ─────────────────────────────────────────────────────
@@ -300,50 +343,51 @@ def test_the_lists_at_the_floor_draw_the_decks_one_page() -> None:
 @pytest.mark.parametrize(("ident", "k"), [(TIMELINE_K2, 2), (COMPARE_K3, 3)])
 def test_a_k_slide_list_carries_every_page(ident: str, k: int) -> None:
     case = _case(ident)
-    st, page = _served(case)
-    p = _prefix(page)
-    pages = _blob(page, f"{p}Pages")
-    assert pages is not None, f"no #{p}Pages on the page"
-    _deck, dj = _deck_json(st, case.kind)
-    assert pages == dj  # the whole deck: pages, size, continued, more (critic 3)
-    assert len(pages["pages"]) == k and len(pages["continued"]) == len(pages["more"]) == k
-    assert _blob(page, f"{p}Data") == pages["pages"][0]
-    got, want = _union(pages), _wanted(case, st)
-    print(ident, "pages", [len(x["items"]) for x in pages["pages"]], "rows", sum(want.values()))
+    served = _served(case)
+    state, pages = served.state, served.pages
+    assert pages is not None, "one slide, no pages"
+    _whole, dj = _deck(served.st, case.kind, served.dates)
+    assert {key: state[key] for key in ("pages", "continued", "more")} == {
+        key: dj[key] for key in ("pages", "continued", "more")
+    }
+    assert len(pages) == k and len(state["continued"]) == len(state["more"]) == k
+    assert state["layout"] == _boot(served.page)["layout"] == pages[0]
+    got, want = _union(state), _wanted(case, served.st)
+    print(ident, "pages", [len(x["items"]) for x in pages], "rows", sum(want.values()))
     assert got == want and max(got.values()) == 1
-    for n, one in enumerate(pages["pages"], start=1):
+    for n, one in enumerate(pages, start=1):
         assert one["subtitle"].endswith(slide_of(n, k)), (n, one["subtitle"][-40:])
 
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
 def test_nothing_is_left_off_the_page(kind: str) -> None:
-    named = (TIMELINE_LANES, 2) if kind == "timeline" else (COMPARE_K3, 3)
-    case = _case(named[0])
-    served = [(named[0], *_served(case), named[1], _wanted(case, pop.session(case)))]
-    st, page = _upload(_capacity_rows(130), kind)
+    ident, known = (TIMELINE_LANES, 2) if kind == "timeline" else (COMPARE_K3, 3)
+    case = _case(ident)
+    first = _served(case)
     want = Counter((_fold("Flight"), f"Row {i:03d}") for i in range(130))
-    served.append(("capacity-130", st, page, None, want))
-    for ident, _st, page, k, want in served:
-        p = _prefix(page)
-        assert "opLeftOff" not in page and "Rows left off the slide" not in page, ident
-        assert "left off the slide" not in _text(page), ident
-        pages = _blob(page, f"{p}Pages")
-        assert pages is not None, ident
-        k = k or len(pages["pages"])
-        assert k >= 2 and _union(pages) == want, ident
+    asked: list[tuple[str, Served, int | None, Counter[tuple[str, str]]]] = [
+        (ident, first, known, _wanted(case, first.st)),
+        ("capacity-130", _upload(_capacity_rows(130), kind), None, want),
+    ]
+    for name, served, k, rows in asked:
+        assert "left off the slide" not in _text(served.page).lower(), name
+        assert served.pages is not None, name
+        assert not any(one["left_off"] for one in served.pages), name
+        k = k or len(served.pages)
+        assert len(served.pages) == k >= 2 and _union(served.state) == rows, name
         said = (LIST_NEEDS if kind == "timeline" else COMPARISON_NEEDS).format(k=k)
-        assumed = _notice(page, "Read with an assumption") or []
-        assert assumed.count(said) == 1 and _visible(page).count(said) == 1, (ident, assumed)
+        assumed = _notice(served.page, "Read with an assumption") or []
+        assert assumed.count(said) == 1 and _visible(served.page).count(said) == 1, (name, assumed)
 
 
-# ── the words: headline, links, the page's own notice ────────────────────────────────────────
+# ── the words: headline, links ───────────────────────────────────────────────────────────────
 
 
 def test_the_headline_counts_the_deck() -> None:
     """NUMBERS (A178's R-27): the deck's swimlanes — every swimlane of the list, not the ones
     page 1 draws — and its K slides; the counts from the CASE's rows."""
     case = _case(TIMELINE_LANES)
-    _st, page = _served(case)
+    page = _served(case).page
     lanes = len({_fold(lane) for _uid, lane, *_rest in case.rows})
     ms = sum(1 for _uid, _lane, _name, start, finish, _done in case.rows if start == finish)
     acts = len(case.rows) - ms
@@ -354,36 +398,40 @@ def test_the_headline_counts_the_deck() -> None:
     assert "⤓ POWERPOINT exports the 2 slides as native, editable shapes." in text
 
 
-def _listed(page: str, p: str) -> list[str]:
-    m = re.search(
-        rf"<section class=op-link-listing id={p}LinkList[^>]*>(.*?)</section>", page, re.S
-    )
-    assert m, "no link listing"
-    return re.findall(r"<li>(.*?)</li>", m.group(1).split("<ul class=op-link-list>", 1)[1], re.S)
+def _listed(page: str) -> list[str]:
+    """Every link of the page's listing (Edit ▸ Logic links), as text."""
+    m = re.search(r"<ul class=ls-links id=lsLinks>(.*?)</ul>", page, re.S)
+    return [] if m is None else [_text(x) for x in re.findall(r"<li .*?</li>", m.group(1), re.S)]
+
+
+def _marked(page: str) -> list[str]:
+    """Those the listing marks "not drawn"; every other one it must mark "drawn"."""
+    rows = _listed(page)
+    assert all(re.search(r" (?:not )?drawn$", x) for x in rows), rows
+    return [x for x in rows if x.endswith(" not drawn")]
 
 
 def test_the_link_listing_reads_the_deck() -> None:
     """NUMBERS (A178's R-29): one link drawn on page 1, one joining slides 1 and 2 — drawn on
     neither, marked ONCE, its two notes ("is on slide 2" / "is on slide 1") listed each once, and
-    the header counting LINKS not drawn ("1 of 2", never the notes' "2 of 2"). The listing's label
-    names the slides at K = 2 and keeps H's at K = 1 (R-31)."""
-    case = _case(TIMELINE_LINKS)
-    st, page = _served(case)
-    assert len(st.onepager_links) == 2
-    items = [x for x in _listed(page, "op") if "op-link-remove" in x]
-    marked = [x for x in items if "not drawn (see below)" in x]
-    assert len(items) == 2 and len(marked) == 1 and page.count("not drawn (see below)") == 1
-    assert "Interface Mechanism · Simulation Operations" in _text(marked[0])
-    assert "Logic links not drawn — 1 of 2" in page
+    the header counting LINKS not drawn ("1 of 2", never the notes' "2 of 2")."""
+    served = _served(_case(TIMELINE_LINKS))
+    page = served.page
+    assert len(served.st.onepager_links) == 2
+    marked = _marked(page)
+    assert len(_listed(page)) == 2 and len(marked) == 1
+    off = [ln for ln in served.state["links"] if not ln["drawn"]]
+    assert len(off) == 1 and off[0]["pred_label"].startswith(
+        "Interface Mechanism · Simulation Operations"
+    )
+    assert "Simulation Operations" in marked[0]
+    assert "LOGIC LINKS NOT DRAWN — 1 OF 2<" in page
     notes = _notice(page, "Logic links not drawn") or []
     assert len(notes) == 2 and len(set(notes)) == 2, notes
     assert sorted(n[-len("is on slide 2.") :] for n in notes) == [
         "is on slide 1.",
         "is on slide 2.",
     ]
-    assert 'aria-label="Logic links on these slides"' in page
-    _st1, one = _served(_case(TIMELINE_K1))
-    assert 'aria-label="Logic links on this slide"' in one and "these slides" not in one
 
 
 @pytest.mark.parametrize(
@@ -392,21 +440,19 @@ def test_the_link_listing_reads_the_deck() -> None:
     ids=["timeline", "compare"],
 )
 def test_the_link_listing_reads_every_page_of_the_deck(ident: str, counts: tuple[int, int]) -> None:
-    """NUMBERS (A178's R-29 / R-31), both programs: a link counts as DRAWN only when its two
-    items' keys are on ONE page of ``#opPages`` / ``#opcPages`` — the test's own rule, never the
-    code's — so the header reads "N of M" with N the links drawn on no page, each such link is
-    marked "not drawn (see below)" once, every page's note is listed once (a link joining two
-    slides carries one note per end), and the label names the slides. Each case holds a link
-    drawn on a page AFTER the first only (timeline-014: its one drawn link, on page 2; compare-053:
-    two of its three), so a listing that reads its drawn links from page 1 alone says "4 of 4" /
-    "4 of 5", and one that forgets it lists a deck says "this slide". (Pq-fix-v1-r1: the Timeline
-    case added — the Compare twin alone let a Timeline listing read from page 1 pass.)"""
+    """NUMBERS (A178's R-29 / R-31), both pages: a link counts as DRAWN only when its two items'
+    keys are on ONE of ``pages`` — the test's own rule, never the code's — so the header reads
+    "N of M" with N the links drawn on no page, each such link is marked "not drawn" once, and
+    every page's note is listed once (a link joining two slides carries one note per end). Each case
+    holds a link drawn on a page AFTER the first only (timeline-014: its one drawn link, on page 2;
+    compare-053: two of its three), so a listing that reads its drawn links from page 1 alone says
+    "4 of 4" / "4 of 5"."""
     case = _case(ident)
-    st, page = _served(case)
-    p = _prefix(page)
-    pages = _blob(page, f"{p}Pages")
-    assert pages is not None, f"no #{p}Pages on the page"
-    keys = [{item.get("key") for item in one["items"]} for one in pages["pages"]]
+    served = _served(case)
+    page, pages = served.page, served.pages
+    assert pages is not None, "one slide, no pages"
+    keys = [{item.get("key") for item in one["items"]} for one in pages]
+    st = served.st
     links = st.onepager_links if case.kind == "timeline" else st.onepager_compare_links
     gone = [ln for ln in links if not any(ln.pred in ks and ln.succ in ks for ks in keys)]
     later = [  # drawn, but on a page after the first only
@@ -415,100 +461,84 @@ def test_the_link_listing_reads_every_page_of_the_deck(ident: str, counts: tuple
     print(f"{ident} pages {len(keys)} links {len(links)} not drawn {len(gone)} later {len(later)}")
     assert len(keys) >= 2 and gone and later and len(gone) < len(links)
     assert (len(gone), len(links)) == counts
-    assert f"Logic links not drawn — {len(gone)} of {len(links)}" in page
-    assert page.count("not drawn (see below)") == len(gone)
-    wanted = list(dict.fromkeys(n for one in pages["pages"] for n in one["link_notes"]))
+    assert f"LOGIC LINKS NOT DRAWN — {len(gone)} OF {len(links)}<" in page
+    assert len(_listed(page)) == len(links) and len(_marked(page)) == len(gone)
+    assert [ln["drawn"] for ln in served.state["links"]] == [ln not in gone for ln in links]
+    wanted = list(dict.fromkeys(n for one in pages for n in one["link_notes"]))
     notes = _notice(page, "Logic links not drawn") or []
     assert notes == [_text(html.escape(n, quote=False)) for n in wanted], notes
     assert len(notes) == len(set(notes)) == 2 * len(gone)  # one note per end, each once
-    assert 'aria-label="Logic links on these slides"' in page
-    assert 'aria-label="Logic links on this slide"' not in page
 
 
 @pytest.mark.parametrize("ident", [TIMELINE_K1, COMPARE_K1, TIMELINE_LINKS, COMPARE_LINKS])
-def test_the_links_help_says_which_links_are_drawn(ident: str) -> None:
-    """R-31 (words true at EVERY K): the links form's help says a link is drawn only when its two
-    items share a slide, and names where any other link goes — at K = 1 and at K = 2, on both
-    programs. H's sentence ("every link you add is drawn on the slide …") is on no page: at K >= 2
-    a link joining two slides is drawn on neither. (Pq-fix-v1-r1: no test pinned these words.)"""
+def test_no_sentence_of_the_page_says_every_link_is_drawn(ident: str) -> None:
+    """R-31 (words true at EVERY K; was ``test_the_links_help_says_which_links_are_drawn``, whose
+    help paragraph went with the old page): a link whose two items are on two slides is drawn on
+    neither, and is no arrow in the PowerPoint, so nothing the page says, its guided tour included,
+    may say that every link is. Where one is not drawn the page names it, with the reason."""
     case = _case(ident)
-    _st, page = _served(case)
-    p = _prefix(page)
-    pages = _blob(page, f"{p}Pages")
-    k = 1 if pages is None else len(pages["pages"])
+    session = _session(case)
+    served = _ask(session, case.kind)
+    k = len(served.pages or [served.state["layout"]])
     assert k == (1 if ident in (TIMELINE_K1, COMPARE_K1) else 2), (ident, k)
-    m = re.search(
-        rf"<h3 id={p}LinksHead[^>]*>Logic links</h3>\s*<p class=muted>(.*?)</p>", page, re.S
-    )
-    assert m, f"no #{p}LinksHead help"
-    para = _text(m.group(1))
-    assert para.endswith(f"): {LINKS_HELP}") and para.count(LINKS_HELP) == 1, para[-240:]
-    assert f"id={p}LinkForm" in page[m.end() :]
-    assert H_LINKS_HELP not in page and H_LINKS_HELP not in _text(page)
-
-
-@pytest.mark.parametrize(("ident", "k"), [(TIMELINE_K2, 2), (COMPARE_K3, 3)])
-def test_a_k_slide_page_says_it_draws_slide_one(ident: str, k: int) -> None:
-    _st, page = _served(_case(ident))
-    p = _prefix(page)
-    note = re.search(rf'<div class="notice ok" role=status id={p}DeckNote>(.*?)</div>', page)
-    assert note, f"no #{p}DeckNote"
-    assert html.unescape(note.group(1)) == DECK_NOTE.format(k=k)
-    assert page_timeline.DECK_PAGE_NOTE.format(k=k) == DECK_NOTE.format(k=k)
-    assert f"What you see is one slide of the {k}: 16:9," in page
-    assert "What you see is the slide:" not in page
-    _st1, one = _served(_case(TIMELINE_K1 if p == "op" else COMPARE_K1))
-    assert f"id={p}DeckNote" not in one and "What you see is the slide: 16:9," in one
+    off = [ln for ln in served.state["links"] if not ln["drawn"]]
+    assert bool(off) == (k > 1) == bool(_notice(served.page, "Logic links not drawn"))
+    assert _arrows(session, case.kind) == len(served.state["links"]) - len(off)
+    assert EVERY_LINK.fullmatch(H_LINKS_HELP)
+    page = html.unescape(served.page)
+    assert [m.group(0) for m in EVERY_LINK.finditer(page)] == []
 
 
 # ── LAW 1 ─────────────────────────────────────────────────────────────────────────────────────
 
 
 class _Elements(HTMLParser):
+    """Every element of a page, by its tag and the names of its attributes."""
+
     def __init__(self) -> None:
         super().__init__()
-        self.b = 0
+        self.census: Counter[tuple[str, tuple[str, ...]]] = Counter()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.b += tag == "b"
+        self.census[(tag, tuple(name for name, _value in attrs))] += 1
 
 
-def _b_count(page: str) -> int:
+def _census(page: str) -> Counter[tuple[str, tuple[str, ...]]]:
     parser = _Elements()
     parser.feed(page)
-    return parser.b
+    return parser.census
 
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
-def test_law_1_the_pages_blob_is_text(kind: str) -> None:
+def test_law_1_the_pages_are_text(kind: str) -> None:
     """LAW 1: the five marks in a page-K task AND its swimlane make no element and no attribute
-    of the page (the ``b`` elements counted against the same page without them: an unescaped
-    ``</script>`` would end the blob and open a real ``b``), the pages blob gives both names back
-    whole, and a sentinel in an UNSELECTED column (G, "Owner") on every row reaches no byte.
-    Both programs: Compare's sink is ``#opcPages`` (the list uploaded as prior AND current)."""
+    of the page (every element counted against the same page without them: an unescaped
+    ``</script>`` would end the boot block and open a real ``b``), the state gives both names back
+    whole, and a sentinel in an UNSELECTED column (G, "Owner") on every row reaches no byte of the
+    page or of its state. Both pages (Compare: the list uploaded as prior AND current). The
+    swimlane of the marked row is ``Ground`` on the page it is counted against: two swimlanes on
+    both."""
     base = list(_capacity_rows(130))
     sentinel = pop.SENTINEL
     plain = [(*base[0], "Owner")] + [(*r, sentinel) for r in base[1:]]
-    marked = list(plain)
-    last = marked[-1]
-    marked[-1] = (MARKS, last[1], f"{MARKS} task", *last[3:])
-    _st0, control = _upload(tuple(plain), kind)
-    _st, page = _upload(tuple(marked), kind)
-    p = _prefix(page)
-    assert p == ("op" if kind == "timeline" else "opc") == _prefix(control)
-    # first the elements: an unescaped blob would end at the marks' ``</script>`` (Timeline
-    # 22 -> 27, Compare 47 -> 52 — the twins) before any JSON is read
-    assert _b_count(page) == _b_count(control), (_b_count(page), _b_count(control))
+    last = plain[-1]
+    plain[-1] = ("Ground", *last[1:])
+    marked = [*plain[:-1], (MARKS, last[1], f"{MARKS} task", *last[3:])]
+    control, served = _upload(tuple(plain), kind), _upload(tuple(marked), kind)
+    page, pages = served.page, served.pages
+    # first the elements: an unescaped block would end at the marks' ``</script>`` before any JSON
+    # is read
+    assert _census(page) == _census(control.page)
     assert "<b>'s" not in page and "</script><b>" not in page
-    pages = _blob(page, f"{p}Pages")
-    assert pages is not None and len(pages["pages"]) >= 2
+    assert page.count(html.escape(f"{MARKS} task")) >= 1  # the page does say it
+    assert pages is not None and len(pages) >= 2
     where = [
-        k
-        for k, one in enumerate(pages["pages"])
-        if any(it["name"] == f"{MARKS} task" for it in one["items"])
+        k for k, one in enumerate(pages) for it in one["items"] if it["name"] == f"{MARKS} task"
     ]
-    assert where and where[0] >= 1, where  # on a page AFTER the first: only the pages blob has it
-    assert MARKS in {ln["name"] for one in pages["pages"] for ln in one["lanes"]}
+    assert where and where[0] >= 1, where  # on a page AFTER the first
+    assert MARKS in {ln["name"] for one in pages for ln in one["lanes"]}
+    assert _boot(page)["layout"] == pages[0]
+    texts = [html.unescape(json.dumps(x.state, ensure_ascii=False)) for x in (served, control)]
     for form in (
         sentinel,
         html.escape(sentinel),
@@ -516,4 +546,5 @@ def test_law_1_the_pages_blob_is_text(kind: str) -> None:
         json.dumps(sentinel)[1:-1],
         json.dumps(sentinel)[1:-1].replace("<", "\\u003c"),
     ):
-        assert form not in page and form not in control, form
+        for text in (page, control.page, *texts):
+            assert form not in text, form

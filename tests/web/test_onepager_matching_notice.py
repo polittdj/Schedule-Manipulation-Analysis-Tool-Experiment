@@ -8,8 +8,8 @@ front of it:
 * **Both lists carry Unique IDs and not one item is paired by them** — last month's column held
   one numbering, this month's another. Every task read NEW and REMOVED, and the notice said
   "By Unique ID: 0 of the 0 matched item(s) are paired by the Unique ID" at INFO. It now says
-  what happened — no id identifies a row in both lists — as a WARNING, on the Polaris² page and
-  in LODESTAR's studio.
+  what happened — no id identifies a row in both lists — as a WARNING, in LODESTAR's studio and
+  on the page Polaris² serves of it (ADR-0612; it had a page of its own until then).
 * **A Unique-ID column with no id in it** (the header declares it, every cell blank or a
   placeholder). The notice said "neither list has a Unique ID column … Add the column" beside a
   file card that said "Unique IDs in column B". A list is now in ONE of three states — ids were
@@ -35,9 +35,9 @@ from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.web import lodestar_studio as studio
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web import onepager_common as common
-from schedule_forensics.web import onepager_compare as page_compare
 from schedule_forensics.web.app import SessionState, create_app
 from schedule_forensics.web.lodestar_history import History
+from web.marco_kit import marco_of
 from web.onepager_twin import twin_xlsx
 
 TODAY = dt.date(2027, 5, 1)
@@ -93,11 +93,13 @@ def _studio_notice(state: dict[str, Any]) -> tuple[str, str]:
 
 
 def _studio_caveat(state: dict[str, Any]) -> str:
-    """The tone of the caveat banner the studio's page region serves for the matching notice."""
-    (tone,) = re.findall(
-        r'<div class="aismat-caveat aismat-caveat--(\w+)" role=note data-notice="matching">',
+    """The tone of the caveat banner the studio's page region serves for the matching notice. A
+    warning is announced (``role=alert``, ADR-0612); what is only said is a note."""
+    ((tone, role),) = re.findall(
+        r'<div class="aismat-caveat aismat-caveat--(\w+)" role=(\w+) data-notice="matching">',
         state["regions"]["main"],
     )
+    assert role == ("alert" if tone == "warn" else "note"), (tone, role)
     return str(tone)
 
 
@@ -114,7 +116,7 @@ def _studio_cards(state: dict[str, Any]) -> list[str]:
 
 def _page(prior: _Rows, current: _Rows) -> str:
     st = SessionState()
-    st.onepager_today = TODAY
+    marco_of(st).onepager_today = TODAY
     client = TestClient(create_app(st))
     for slot, rows in (("prior", prior), ("current", current)):
         r = client.post(
@@ -130,8 +132,9 @@ def _page(prior: _Rows, current: _Rows) -> str:
 def _page_notice(page: str) -> tuple[str, str, str]:
     """``(class, role, sentence)`` of the page's "How the lists were matched" notice."""
     m = re.search(
-        r'<div class="notice (\w+)" role=(\w+)><b>How the lists were matched</b>'
-        r"<ul class=op-notes><li>(.*?)</li></ul></div>",
+        r'<div class="aismat-caveat aismat-caveat--(\w+)" role=(\w+) data-notice="matching">'
+        r".*?<div class=\"aismat-caveat__title\">HOW THE LISTS WERE MATCHED</div>"
+        r'<div class="aismat-caveat__text"><div>(.*?)</div></div></div></div>',
         page,
         re.S,
     )
@@ -142,7 +145,7 @@ def _page_notice(page: str) -> tuple[str, str, str]:
 def _page_cards(page: str) -> list[str]:
     return [
         html.unescape(re.sub(r"<[^>]+>", "", x))
-        for x in re.findall(r"<p class=opc-slot-name>(.*?)</p>", page, re.S)
+        for x in re.findall(r"<div class=ls-slot-info[^>]*>(.*?)</div>", page, re.S)
     ]
 
 
@@ -186,7 +189,7 @@ def test_lists_that_are_paired_by_their_ids_keep_the_plain_notice() -> None:
     assert status == "info" and _studio_caveat(state) == "info"
     assert text.startswith("By Unique ID: 2 of the 2 matched item(s) are paired by the Unique ID")
     cls, role, said = _page_notice(_page(IDS, with_ids(10, 11, 99)))
-    assert (cls, role, said) == ("ok", "status", text)
+    assert (cls, role, said) == ("info", "note", text)
 
 
 # ── a list is in one of three states, and every surface says the same one ─────────────────────
@@ -282,7 +285,7 @@ def test_the_notice_and_both_file_cards_state_the_same_fact_about_each_lists_col
         f"Loaded current.xlsx · 3 item(s){current_card} · no status column.",
     ]
     page = _page(prior, current)
-    assert _page_notice(page) == ("ok", "status", text)
+    assert _page_notice(page) == ("info", "note", text)
     assert _page_cards(page) == [
         f"Loaded prior.xlsx · 3 item(s){prior_card} · no status column.",
         f"Loaded current.xlsx · 3 item(s){current_card} · no status column.",
@@ -318,9 +321,8 @@ def test_mutation_a_notice_that_is_always_information_hides_the_lists_that_pair_
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """MUTATION: the as-found level — the matching notice is INFO whatever it says."""
-    real = page_compare.matching_notice
-    for module in (page_compare, studio):
-        monkeypatch.setattr(module, "matching_notice", lambda *a: ("info", real(*a)[1]))
+    real = studio.matching_notice
+    monkeypatch.setattr(studio, "matching_notice", lambda *a: ("info", real(*a)[1]))
     with pytest.raises(AssertionError):
         test_two_lists_that_share_no_unique_id_are_told_so_in_a_warning()
     with pytest.raises(AssertionError):
