@@ -435,6 +435,11 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2026-12-31 (after the split, ADR-0610) — A survivor is "not caught by what I ran"
+
+* A gap in the LAW 1 tests was reported by one reader, repeated by the lead and told to the operator: nothing notices when the app loses its start-up checks. A file named `test_startup_guards.py` had noticed since the audit; neither had run it. **Lesson:** before calling a survivor a gap, search the tests for the function's name and run what turns up; and correct what the operator was told, in the same words' weight.
+* A search for `mark.parity` found 28 of the 30 files with parity tests. **Lesson:** ask the tool that owns the list (`pytest --collect-only`), and add the numbers up.
+
 ### 2026-12-31 (Job 2, the clean-up) — A test that goes must be asked what it caught, not what it was for
 
 * The clean-up deleted a test whose purpose was gone (every extracted name is still handed on by `app.py`). It also caught a stale copy of a constant, a renamed copy of a security check and another object under the right name, and nobody had written that down. It took three rounds of review to win those back. **Lesson:** before a guard is deleted, plant faults against it and keep the list of what it catches; its replacement must catch the same list.

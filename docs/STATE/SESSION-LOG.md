@@ -22050,3 +22050,8 @@ commit, not a rebase. The resolution:
 - `app.py` imports 38 names, not 392, and has 469 lines (9,553 before the split); 47 test files name the real modules.
 - The readers of dates and numbers went from `importers/_common.py` to `model/source_values.py`; `engine/` reads nothing above `model/`.
 - 1,670 answers compared at both ends of the FastAPI range: none different. Three reviewers said no on the way; what they found is repaired, the last of it as they proposed and with their own faults replayed.
+
+## 2026-12-31 (after the split) — two gaps in the LAW 1 tests are closed (ADR-0610)
+
+- **#798** was merged on 2026-12-31 21:13Z as `93401345`; `main`'s own runs: in progress when this was written (CI #2455, java-lookup-windows #15, installer-smoke #1078). The module split is complete.
+- `create_app()`'s redacting log handler and egress check are tested for their order, for both kinds of call and for coming first; the libraries `src/` imports are read from the source and must be the five named ones. Tests and documents only; no version, no installers.

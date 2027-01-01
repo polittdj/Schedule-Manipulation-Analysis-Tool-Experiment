@@ -6,9 +6,16 @@ could reach the shipped runtime, or if a cloud SDK is importable.
 
 from __future__ import annotations
 
+import ast
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
 
 from schedule_forensics import net_guard
+
+SRC = Path(net_guard.__file__).resolve().parent
 
 
 def test_no_forbidden_runtime_dependencies() -> None:
@@ -147,3 +154,93 @@ def test_loopback_hosts_allowed(host: str) -> None:
 )
 def test_remote_or_unknown_hosts_rejected(host: str) -> None:
     assert net_guard.is_loopback_host(host) is False
+
+
+# ── what the source imports, not only what pyproject declares (ADR-0610) ──────────────────────────
+
+#: Every library from outside the standard library that a module of ``src/`` may import. A new one
+#: is a LAW 1 decision: it belongs here, in ``pyproject.toml``, and in the table of transport
+#: primitives of ``tests/ai/test_txlog_law1.py``.
+OUTSIDE = {"fastapi", "jinja2", "pydantic", "uvicorn"}
+#: The optional ``monitor`` extra: reads this machine's own counters.
+OPTIONAL = {"psutil"}
+#: Parts of an allowed library that load a forbidden one: the test client loads ``httpx``.
+BRINGS_A_CLIENT = {"fastapi.testclient", "starlette.testclient"}
+#: An import whose name no reader of the source can see.
+UNSEEN = "<a name only known when it runs>"
+
+
+def _imported(tree: ast.AST) -> Iterator[str]:
+    """The dotted name of everything a module imports by a statement (also inside a function, a
+    ``try`` or an ``if``) or by ``import_module`` or ``__import__`` with the name written out; with
+    any other argument: :data:`UNSEEN`. For honest code, not against someone who hides an import:
+    ``exec``, ``runpy``, a spec loaded by hand or ``getattr`` on ``importlib`` it does not see."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            yield from (alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            yield from (f"{node.module}.{alias.name}" for alias in node.names)
+            if node.module == "importlib" and any(a.name == "import_module" for a in node.names):
+                yield UNSEEN  # under a name of its own nobody could follow it
+        elif isinstance(node, ast.Call):
+            called = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+            if called in ("import_module", "__import__"):
+                name = node.args[0] if node.args else None
+                if isinstance(name, ast.Constant) and isinstance(name.value, str):
+                    yield name.value
+                else:
+                    yield UNSEEN
+
+
+def _outside(source: str) -> set[str]:
+    """The libraries a source text brings in, by their top-level name; a part of one that loads a
+    client under its own name."""
+    known = sys.stdlib_module_names | {"schedule_forensics"}
+    found = set()
+    for name in _imported(ast.parse(source)):
+        part = ".".join(name.split(".")[:2])
+        found.add(part if part in BRINGS_A_CLIENT else name.split(".")[0])
+    return found - known
+
+
+def test_the_source_imports_no_library_that_is_not_named_here() -> None:
+    """The egress guard reads what ``pyproject.toml`` DECLARES. ``import requests`` in a module,
+    undeclared, passed every test: it fails on a clean machine and works, unseen, on any machine
+    where something else has installed it (``pip-audit`` does). This reads the source itself."""
+    found: dict[str, list[str]] = {}
+    files = sorted(p for p in SRC.rglob("*") if p.suffix in (".py", ".pyw"))
+    for path in files:
+        for name in _outside(path.read_text(encoding="utf-8")):
+            found.setdefault(name, []).append(path.relative_to(SRC).as_posix())
+    assert len(files) >= 200
+    assert set(found) == OUTSIDE | OPTIONAL, {k: found[k] for k in set(found) - OUTSIDE - OPTIONAL}
+    assert found["psutil"] == ["web/system.py"]
+    assert net_guard.runtime_requirement_names() >= OUTSIDE
+    assert not (OUTSIDE | OPTIONAL) & net_guard.FORBIDDEN_RUNTIME_DISTRIBUTIONS
+
+
+@pytest.mark.parametrize(
+    "source,name",
+    [
+        ("import requests", "requests"),
+        ("import json, httpx as quiet", "httpx"),
+        ("from urllib3.util import retry", "urllib3"),
+        ("try:\n    import requests\nexcept ImportError:\n    requests = None", "requests"),
+        ("def f():\n    if True:\n        from aiohttp import web", "aiohttp"),
+        ("import importlib\nimportlib.import_module('requests.adapters')", "requests"),
+        ("__import__('openai')", "openai"),
+        ("import importlib\nimportlib.import_module(chosen)", UNSEEN),
+        ("from importlib import import_module as load\nload(chosen)", UNSEEN),
+        ("import importlib\nimportlib.import_module(name='requests')", UNSEEN),
+        ("from fastapi.testclient import TestClient", "fastapi.testclient"),
+        ("from starlette import testclient", "starlette.testclient"),
+        ("import fastapi.testclient as tc", "fastapi.testclient"),
+    ],
+)
+def test_mutation_an_outside_library_is_seen_however_it_is_imported(source: str, name: str) -> None:
+    assert _outside(source) == {name}
+
+
+def test_the_reader_of_imports_lets_the_program_be() -> None:
+    assert _outside("import json\nimport os.path\nfrom . import state\nfrom .x import y") == set()
+    assert _outside("import schedule_forensics.web.app\nfrom urllib.parse import quote") == set()
