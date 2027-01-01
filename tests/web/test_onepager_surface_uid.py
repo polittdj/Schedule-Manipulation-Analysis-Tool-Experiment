@@ -1,5 +1,8 @@
 """What the two Polaris² One-Pager pages SAY and LIST since the Unique-ID column (ADR-0545).
 
+RE-AIMED (ADR-0612): the two pages are Marco's now, so this reads HIS page as Polaris² serves it.
+What became of each test is in ``docs/STATE/job3/tests-a2.md``.
+
 The operator's request of 2026-11-30 changed what a list is (six columns — "Unique ID" after
 column A), how two lists are matched (by that id, whatever the row order), what a label carries
 (both dates, no variance run) and what happens at capacity (rows left off BY NAME). The engine
@@ -27,7 +30,6 @@ from __future__ import annotations
 import datetime as dt
 import html
 import io
-import json
 import re
 import zipfile
 from typing import Any
@@ -39,13 +41,14 @@ from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.reports.xlsx_read import read_xlsx
+from schedule_forensics.web import lodestar_studio as studio
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web import onepager_compare as page_compare
 from schedule_forensics.web.app import SessionState, create_app
-from schedule_forensics.web.chrome import _EXPLAINERS
-from schedule_forensics.web.i18n import catalog_for
+from schedule_forensics.web.lodestar_desk import LodestarState
 from schedule_forensics.web.onepager_common import COMPARE_EXPLAINER
+from web.marco_kit import marco_of
 from web.onepager_twin import twin_xlsx
 
 TODAY = dt.date(2027, 5, 1)
@@ -81,15 +84,21 @@ def _five(rows: tuple[tuple[object, ...], ...]) -> tuple[tuple[object, ...], ...
 
 
 @pytest.fixture
-def state() -> SessionState:
-    st = SessionState()
+def session() -> SessionState:
+    return SessionState()
+
+
+@pytest.fixture
+def state(session: SessionState) -> LodestarState:
+    """What the two pages hold: Marco's session, found on Polaris²'s."""
+    st = marco_of(session)
     st.onepager_today = TODAY
     return st
 
 
 @pytest.fixture
-def client(state: SessionState) -> TestClient:
-    return TestClient(create_app(state))
+def client(session: SessionState, state: LodestarState) -> TestClient:
+    return TestClient(create_app(session))
 
 
 def _compare(client: TestClient, prior: tuple, current: tuple) -> str:
@@ -118,30 +127,37 @@ def _text(fragment: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", fragment))
 
 
-def _table(page: str, cls: str) -> tuple[list[str], list[list[str]]]:
-    """``(header cells, body rows)`` of the page's table of class ``cls``, as text."""
-    m = re.search(rf'<table class="[^"]*\b{cls}\b[^"]*"[^>]*>(.*?)</table>', page, re.S)
-    assert m, f"no table of class {cls} on the page"
+def _table(page: str, name: str) -> tuple[list[str], list[list[str]]]:
+    """``(header cells, body rows)`` of the page's table whose caption (or, for a table with none,
+    whose card's heading) starts with ``name``, as text."""
+    m = re.search(
+        rf'<(?:caption|div class="ls-card-head ls-kicker")>{re.escape(name)}\b[^<]*'
+        r"</(?:caption|div)>(?:<table[^>]*>)?(.*?)</table>",
+        page,
+        re.S,
+    )
+    assert m, f"no table named {name} on the page"
     head = [_text(c) for c in re.findall(r"<th>(.*?)</th>", m.group(1).split("<tbody>")[0])]
     body = m.group(1).split("<tbody>")[1]
     rows = [
         [_text(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
-        for row in re.findall(r"<tr>(.*?)</tr>", body, re.S)
+        for row in re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)
     ]
     return head, rows
 
 
 def _notice(page: str, heading: str) -> list[str] | None:
-    """The items of the page notice headed ``heading`` (``None`` when there is none)."""
+    """The text or the items of the page notice headed ``heading``, a count after it or none
+    (``None`` when there is no such notice)."""
     m = re.search(
-        rf'<div class="notice [^"]*"[^>]*><b>{re.escape(html.escape(heading, quote=False))}'
-        r"(?: — \d+)?</b>(.*?)</div>",
+        rf'<div class="aismat-caveat__title">{re.escape(html.escape(heading.upper()))}'
+        r'(?: — \d+(?: OF \d+)?)?</div><div class="aismat-caveat__text">(.*?)</div></div></div>',
         page,
         re.S,
     )
     if m is None:
         return None
-    return [_text(x) for x in re.findall(r"<(?:li|p)>(.*?)</(?:li|p)>", m.group(1), re.S)]
+    return [_text(x) for x in re.findall(r"<(?:li|div)>(.*?)</(?:li|div)>", m.group(1) + "</div>")]
 
 
 # ── the column help and the layout choice agree with the READER ───────────────────────────────
@@ -167,9 +183,10 @@ def _help_letters(text: str) -> dict[str, str]:
     }
 
 
-def test_the_column_help_names_the_columns_the_reader_reads() -> None:
+def test_the_column_help_names_the_columns_the_reader_reads(client: TestClient) -> None:
     """A workbook laid out as the help says — its letters, in its order — is READ with the
     Unique ID in B, the dates in D and E and the status in F; and the help says so."""
+    assert page_timeline.COLUMNS_HELP in client.get("/onepager").text
     said = _help_letters(page_timeline.COLUMNS_HELP)
     for letter, word in _HELP_COLUMNS.items():
         assert said[letter].startswith(("the " + word, word, "the task's " + word)), (letter, said)
@@ -208,7 +225,7 @@ def test_mutation_the_five_column_help_is_named_by_its_column(
     assert wrong == ["B", "C", "D", "E", "F"], (wrong, said)
 
 
-def test_the_layout_choice_names_no_column_letter() -> None:
+def test_the_layout_choice_names_no_column_letter(client: TestClient) -> None:
     """The upload's layout choice is made BEFORE the workbook is read: a letter in it is wrong
     for one of the two kinds of list (it said "C start · D finish · E complete"; a list with
     the Unique-ID column has them in D, E and F)."""
@@ -220,8 +237,12 @@ def test_the_layout_choice_names_no_column_letter() -> None:
     ]
     for label in labels:
         assert not re.search(r"\b[A-F]\b", label), label
-    select = page_timeline.layout_select("x")
-    assert select.count("<option") == 3 and "C start" not in select
+    # ... and it is the choice at each slot of the pages
+    for path, slots in (("/onepager", 1), ("/onepager-compare", 2)):
+        picks = re.findall(r'<select name="layout"[^>]*>(.*?)</select>', client.get(path).text)
+        assert len(picks) == slots, path
+        for pick in picks:
+            assert re.findall(r"<option[^>]*>([^<]*)<", pick) == [html.escape(x) for x in labels]
 
 
 # ── the matching rules ────────────────────────────────────────────────────────────────────────
@@ -234,18 +255,20 @@ def test_the_rules_no_longer_say_the_sheet_has_no_id_to_follow(client: TestClien
         assert gone not in rules and gone not in empty, gone
     assert "matched by its Unique ID" in rules and "the order of the rows never matters" in rules
     assert "<b>The change log.</b>" in rules and "CHANGE SUMMARY" in rules
-    # seven paragraphs, each on the page; LODESTAR's studio reads the very same seven
+    # seven paragraphs, each on the page
     paras = re.findall(r"<p>.*?</p>", rules, re.S)
     assert len(paras) == 7 and all(p in empty for p in paras)
-    # the explainer (the nav's and the page's one copy) describes the slide as it is drawn now
-    _what, how, why = COMPARE_EXPLAINER
-    assert _EXPLAINERS["One-Pager Compare"] is COMPARE_EXPLAINER
+    # the explainer, on the page beside the slide, describes the slide as it is drawn now
+    what, how, why = COMPARE_EXPLAINER
+    page = html.unescape(_compare(client, PRIOR6, CURRENT6))
+    for part in (what, how, why):
+        assert page.count(f"</b> {part}</p>") == 1, part[:60]
     assert "arrow with +N" not in how and "never beside the item" in how
     assert "Unique ID" in how and "Unique ID" in why
 
 
 def test_each_rule_the_page_states_about_unique_ids_is_what_the_program_does(
-    client: TestClient, state: SessionState
+    client: TestClient, state: LodestarState
 ) -> None:
     """The rules are claims; this executes them on the pair above. "Whatever row it sits on,
     whatever it is called and whatever swimlane it is under now … one item, drawn once, under
@@ -285,7 +308,7 @@ def test_each_rule_the_page_states_about_unique_ids_is_what_the_program_does(
 
 
 def test_without_the_column_the_same_pair_reads_as_the_rules_say_it_does(
-    client: TestClient, state: SessionState
+    client: TestClient, state: LodestarState
 ) -> None:
     """The control (what makes the test above able to fail): the same rows WITHOUT the column
     are matched by name — the rename and the swimlane move each read as one REMOVED and one
@@ -303,12 +326,12 @@ def test_without_the_column_the_same_pair_reads_as_the_rules_say_it_does(
     assert not any(r.prior_name or r.prior_lane for r in doc.rows)
 
 
-def _link_then_next_months_list(ids: bool) -> tuple[SessionState, object]:
+def _link_then_next_months_list(ids: bool) -> tuple[LodestarState, object]:
     """Link the first list's two tasks, then load next month's list — both tasks renamed or
     moved to another swimlane, both slipped — and lay the slide out."""
     first = (HEAD6, *PRIOR6[1:3])
     later = (HEAD6, ("Dallas", 2, "Boots Two", "5/15/2028", "5/15/2028", ""), CURRENT6[3])
-    st = SessionState()
+    st = marco_of(SessionState())
     for step, rows in enumerate((first, later)):
         book = twin_xlsx(rows if ids else _five(rows), omit_blank=True)
         actions.load_list(st, "list.xlsx", book, max_bytes=10**7)
@@ -414,18 +437,18 @@ def test_mutation_the_56_character_cut_takes_the_swimlane_name_with_it(
     """MUTATION: ``option_label`` as it was — the whole label cut at 56 characters — and the
     page's own picker shows the swimlane's name cut short, by name."""
 
-    def old(label: str, row: int | None, lane: str = "") -> str:
+    def old(label: str, row: int | None, lane: str = "", place: str = "") -> str:
         text = label if len(label) <= 56 else label[:55] + "…"
         return f"{text} — row {row}" if row else text
 
-    monkeypatch.setattr(page_timeline, "option_label", old)
+    monkeypatch.setattr(studio, "option_label", old)
     rows = (HEAD6, (LONG_LANE, 1, LONG_ITEM, "2/1/2027", "4/15/2027", ""))
     page = _timeline(client, rows)
     texts = [
         html.unescape(t)
         for t in re.findall(r'<option value="[0-9a-f]+" title="[^"]*">([^<]*)<', page)
     ]
-    assert texts and all(not t.startswith(f"{LONG_LANE} · ") for t in texts), texts
+    assert len(texts) == 2 and all(not t.startswith(f"{LONG_LANE} · ") for t in texts), texts
     assert texts[0] == LONG_LANE[:55] + "… — row 2"
 
 
@@ -433,14 +456,24 @@ def test_mutation_the_56_character_cut_takes_the_swimlane_name_with_it(
 
 
 def test_the_change_log_on_the_page_is_the_engines_change_log_cell_for_cell(
-    client: TestClient, state: SessionState
+    client: TestClient, state: LodestarState
 ) -> None:
     page = _compare(client, PRIOR6, CURRENT6)
     doc = page_compare.onepager_compare_doc(state)
     assert doc is not None
     log = oc.change_log(doc)
-    head, rows = _table(page, "opc-log-table")
-    assert head == ["Unique ID", "Swimlane", "Item", "Status", "Change", "Prior row", "Current row"]
+    head, rows = _table(page, "Change log")
+    assert head == [
+        "Unique ID",
+        "Swimlane",
+        "Item",
+        "Status",
+        "Change",
+        "Prior row",
+        "Current row",
+        "Prior schedule",
+        "Current schedule",
+    ]
     assert rows == [
         [
             e.uid or "—",
@@ -450,6 +483,8 @@ def test_the_change_log_on_the_page_is_the_engines_change_log_cell_for_cell(
             e.text,
             str(e.prior_row or "—"),
             str(e.current_row or "—"),
+            "prior.xlsx" if e.status != oc.ADDED else "—",
+            "current.xlsx" if e.status != oc.REMOVED else "—",
         ]
         for e in log
     ]
@@ -464,32 +499,33 @@ def test_the_change_log_on_the_page_is_the_engines_change_log_cell_for_cell(
     ):
         assert kind in said, kind
     assert len(rows) == 8 and not any("unchanged" in r[3] for r in rows)
-    # the panel: a table panel of its own (head, one line, ⤓ EXCEL), exported with the slide
-    panel = page[page.index("<div class=panel id=opcLog ") :]
-    panel = panel[: panel.index('<div class="cd-grid cd-grid-12">')]
-    assert 'data-export="/export/xlsx/onepager-compare"' in panel and "Change log" in panel
-    assert "the complete record the slide's CHANGE SUMMARY column draws from" in panel
-    assert catalog_for("es")["Change log"] and catalog_for("de")["Change log"]
+    # the table says what it is the record of, and the page's Excel button exports it
+    caption = re.search(r"<caption>(Change log — .*?)</caption>", page)
+    assert caption and "every compared item that is not plainly unchanged" in caption[1]
+    assert re.search(r'<a [^>]*href="/export/xlsx/onepager-compare"[^>]*download', page)
 
 
 def test_the_workbooks_change_log_sheet_holds_the_same_entries(
-    client: TestClient, state: SessionState
+    client: TestClient, state: LodestarState
 ) -> None:
     page = _compare(client, PRIOR6, CURRENT6)
-    _head, rows = _table(page, "opc-log-table")
+    head, rows = _table(page, "Change log")
     got = client.get("/export/xlsx/onepager-compare")
     assert got.status_code == 200
     sheets = read_xlsx(got.content)
     name = next(n for n in sheets if n.startswith("Change log"))
     sheet = [r for r in sheets[name] if any(c.strip() for c in r)]
     at = next(i for i, r in enumerate(sheet) if r[:2] == ["Unique ID", "Swimlane"])
-    body = [[c or "—" for c in (r + [""] * 7)[:7]] for r in sheet[at + 1 : at + 1 + len(rows)]]
-    assert body == rows
+    wide = len(head)
+    body = [
+        [c or "—" for c in (r + [""] * wide)[:wide]] for r in sheet[at + 1 : at + 1 + len(rows)]
+    ]
+    assert sheet[at] == head and body == rows
 
 
 def test_an_unchanged_pair_says_so_instead_of_showing_an_empty_table(client: TestClient) -> None:
     page = _compare(client, PRIOR6, PRIOR6)
-    _head, rows = _table(page, "opc-log-table")
+    _head, rows = _table(page, "Change log")
     assert rows == [[page_compare.NO_CHANGES]]
 
 
@@ -497,39 +533,57 @@ def test_a_pair_without_the_column_shows_the_tables_it_always_did(client: TestCl
     """No Unique ID, Prior name or Prior swimlane column anywhere for two five-column lists —
     and the change log still lists what moved."""
     page = _compare(client, _five(PRIOR6), _five(CURRENT6))
-    for cls in ("opc-table", "opc-summary-table", "opc-log-table"):
-        head, _rows = _table(page, cls)
-        assert not {"Unique ID", "Prior name", "Prior swimlane", "Renamed"} & set(head), (cls, head)
-    head, rows = _table(page, "opc-log-table")
-    assert head == ["Swimlane", "Item", "Status", "Change", "Prior row", "Current row"]
+    for name in ("Compared rows", "Per-swimlane summary", "Change log"):
+        head, _rows = _table(page, name)
+        never = {"Unique ID", "Prior name", "Prior swimlane", "Renamed", "Swimlane changed"}
+        assert not never & set(head), (name, head)
+    head, rows = _table(page, "Change log")
+    assert head == [
+        "Swimlane",
+        "Item",
+        "Status",
+        "Change",
+        "Prior row",
+        "Current row",
+        "Prior schedule",
+        "Current schedule",
+    ]
     assert ["Dallas", "Lander Campaign", "pulled in"] in [r[:3] for r in rows]
 
 
 def test_the_data_tables_show_each_rows_unique_id_and_what_it_was_called(
-    client: TestClient, state: SessionState
+    client: TestClient, state: LodestarState
 ) -> None:
     page = _compare(client, PRIOR6, CURRENT6)
-    head, rows = _table(page, "opc-table")
-    assert head[-3:] == ["Unique ID", "Prior name", "Prior swimlane"]
-    by_name = {r[1]: r[-3:] for r in rows}
+    head, rows = _table(page, "Compared rows")
+    assert head[-5:-2] == ["Unique ID", "Prior name", "Prior swimlane"]
+    by_name = {r[1]: r[-5:-2] for r in rows}
     assert by_name["Boots Two"] == ["2", "Boots 2", "—"]
     assert by_name["Boots 1"] == ["1", "—", "Flight"]
     assert by_name["No id here"] == ["—", "—", "—"]
-    head, rows = _table(page, "opc-summary-table")
+    head, rows = _table(page, "Per-swimlane summary")
     assert head[-2:] == ["Renamed", "Swimlane changed"]
     total = next(r for r in rows if r[0] == "Total")
     assert total[-2:] == ["1", "1"]
     # the Timeline's drawer: the id where the sheet has it, after the swimlane
-    listing = _timeline(client, CURRENT6)
-    drawer = listing[listing.index("<div class=sf-drawer hidden>") :]
-    head = [_text(c) for c in re.findall(r"<th>(.*?)</th>", drawer.split("</thead>")[0])]
-    assert head == ["Swimlane", "Unique ID", "Item", "Type", "Start", "Finish", "Row"]
-    cells = re.findall(r"<tr><td>(.*?)</td><td data-no-i18n>(.*?)</td><td>(.*?)</td>", drawer)
-    assert ("Flight", "2", "Boots Two") in cells and ("Dallas", "—", "No id here") in cells
+    head, rows = _table(_timeline(client, CURRENT6), "Parsed rows")
+    assert head == [
+        "Swimlane",
+        "Unique ID",
+        "Item",
+        "Type",
+        "Start",
+        "Finish",
+        "Complete",
+        "Row",
+        "Schedule",
+    ]
+    cells = [r[:3] for r in rows]
+    assert ["Flight", "2", "Boots Two"] in cells and ["Dallas", "—", "No id here"] in cells
 
 
 def test_the_timeline_workbook_has_a_unique_id_and_schedule_column_ids_only_from_a_list_with_them(
-    state: SessionState,
+    state: LodestarState,
 ) -> None:
     # RENAMED for LODESTAR 2.6 (lead ruling): was
     # ``test_the_timeline_workbook_carries_the_unique_id_only_for_a_list_that_has_it`` — since
@@ -577,7 +631,9 @@ def test_the_page_says_how_the_two_lists_were_matched(client: TestClient) -> Non
     assert "column B, headed Unique ID" in neither[0]
 
 
-def test_the_matching_sentences_counts_are_the_comparisons_own(state: SessionState) -> None:
+def test_the_matching_sentences_counts_are_the_comparisons_own(
+    client: TestClient, state: LodestarState
+) -> None:
     """The figures in the sentence are recomputed here from the rows: pairs made by id, and
     matched rows in all."""
     for slot, rows in (("prior", PRIOR6), ("current", CURRENT6)):
@@ -590,8 +646,8 @@ def test_the_matching_sentences_counts_are_the_comparisons_own(state: SessionSta
     # by id: 2 (renamed), 1 (moved), 3 — and MET Testing by NAME, its id being on two prior rows
     assert doc.uid_pairs == 3 and len(matched) == 4
     assert {r.name for r in matched} == {"Boots Two", "Boots 1", "Lander Campaign", "MET Testing"}
-    said = page_compare.matching_sentence(state.onepager_prior, state.onepager_current, doc)
-    assert f"{doc.uid_pairs} of the {len(matched)} matched item(s)" in said
+    said = _notice(client.get("/onepager-compare").text, page_compare.MATCHING_HEAD)
+    assert said and f"{doc.uid_pairs} of the {len(matched)} matched item(s)" in said[0]
 
 
 def test_repeated_unique_ids_are_headed_apart_from_duplicate_names(client: TestClient) -> None:
@@ -655,13 +711,17 @@ def _slides(download: object) -> int:
     return sum(1 for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
 
 
-def _pages(page: str, prefix: str) -> dict[str, Any]:
-    """The page's ``#opPages`` / ``#opcPages`` blob — every slide of a deck of two or more
-    (LODESTAR 2.5, stage Pq)."""
-    m = re.search(rf'<script id={prefix}Pages type="application/json">(.*?)</script>', page, re.S)
-    assert m, f"no #{prefix}Pages on the page"
-    found: dict[str, Any] = json.loads(m.group(1))
-    return found
+def _state(client: TestClient, page: str) -> dict[str, Any]:
+    """What the page's script paints from; of a deck of two or more, every slide (``pages``)."""
+    got = client.get("/onepager/api/state", params={"page": page})
+    assert got.status_code == 200
+    return dict(got.json())
+
+
+def _pages(client: TestClient, page: str) -> dict[str, Any]:
+    state = _state(client, page)
+    assert state["pages"], "one slide, no pages"
+    return state
 
 
 def _drawn_names(pages: dict[str, Any]) -> list[str]:
@@ -669,15 +729,16 @@ def _drawn_names(pages: dict[str, Any]) -> list[str]:
 
 
 def test_a_list_a_full_slide_cannot_hold_is_drawn_whole_over_the_pages_with_no_left_off_notice(
-    client: TestClient, state: SessionState
+    client: TestClient, state: LodestarState
 ) -> None:
     """RE-PINNED BY NAME (LODESTAR 2.5, stage Pq; was ``test_rows_a_full_slide_leaves_off_are_
     named_in_a_warning_of_their_own``): the page lays out the deck — nothing is left off for
     space (ruling 23) — so no row is named in a left-off warning: every row is drawn once over
     the pages, and the page, ▦ DATA, the workbook and the deck agree."""
     page = _timeline(client, _capacity_rows(130), "long.xlsx")
-    assert "opLeftOff" not in page and "Rows left off the slide" not in page
-    pages = _pages(page, "op")
+    assert "left off the slide" not in page.lower()
+    pages = _pages(client, "timeline")
+    assert not any(pg["left_off"] for pg in pages["pages"])
     k = len(pages["pages"])
     names = _drawn_names(pages)
     assert sorted(names) == [f"Row {i:03d}" for i in range(130)], len(names)
@@ -690,8 +751,8 @@ def test_a_list_a_full_slide_cannot_hold_is_drawn_whole_over_the_pages_with_no_l
     )
     assert k >= 2 and assumed.count(said) == 1, (k, assumed)
     # every row is still in ▦ DATA ...
-    drawer = page[page.index("<div class=sf-drawer hidden>") :]
-    assert drawer.count("<tr><td>") == 130 and "Row 129" in drawer
+    _head, drawer = _table(page, "Parsed rows")
+    assert len(drawer) == 130 and "Row 129" in {r[2] for r in drawer}
     # ... and in the workbook — whose export leaves no row off (LODESTAR 2.5, stage Px): its Notes
     # name none, and say how many slides the export's deck takes to draw every row once — the
     # same K the page lays out
@@ -705,13 +766,14 @@ def test_a_list_a_full_slide_cannot_hold_is_drawn_whole_over_the_pages_with_no_l
 
 
 def test_a_slide_that_holds_its_list_says_nothing_about_rows_left_off(
-    client: TestClient, state: SessionState
+    client: TestClient, state: LodestarState
 ) -> None:
     page = _timeline(client, CURRENT6)
-    assert "opLeftOff" not in page and "left off the slide" not in page
+    assert "left off the slide" not in page.lower()
     lay = page_timeline.onepager_layout(state, TODAY)
-    assert lay is not None
-    assert page_timeline.left_off_notice(lay) == ("", (), tuple(lay.notes))
+    assert lay is not None and lay.left_off == []
+    served = _state(client, "timeline")
+    assert served["pages"] is None and served["layout"]["left_off"] == []
     ts = actions.onepager_workbook(state, TODAY)
     assert not isinstance(ts, str)
     notes = [str(r[0]) for r in next(t for t in ts.tables if t.title == "Notes").rows]
@@ -719,20 +781,21 @@ def test_a_slide_that_holds_its_list_says_nothing_about_rows_left_off(
 
 
 def test_the_compare_page_draws_every_compared_row_over_its_pages_too(
-    client: TestClient, state: SessionState
+    client: TestClient, state: LodestarState
 ) -> None:
     """RE-PINNED BY NAME (LODESTAR 2.5, stage Pq; was ``test_the_compare_page_names_its_left_off_
     rows_too``): the page lays out the deck — nothing is left off for space (ruling 23)."""
     rows = _capacity_rows(130)
     page = _compare(client, rows, rows)
-    assert "opLeftOff" not in page and "Rows left off the slide" not in page
-    pages = _pages(page, "opc")
+    assert "left off the slide" not in page.lower()
+    pages = _pages(client, "compare")
+    assert not any(pg["left_off"] for pg in pages["pages"])
     k = len(pages["pages"])
     names = _drawn_names(pages)
     assert names.count("Row 129") == 1
     assert sorted(names) == [f"Row {i:03d}" for i in range(130)], len(names)
     # the change log and the compared rows are of the LISTS, not of what one slide could draw
-    _head, compared = _table(page, "opc-table")
+    _head, compared = _table(page, "Compared rows")
     assert len(compared) == 130
     # ... and the workbook leaves no row off (LODESTAR 2.5, stage Px): its Notes name none, and
     # say how many slides the export's deck takes to draw every compared row once — the same K
@@ -753,7 +816,7 @@ def test_the_compare_page_draws_every_compared_row_over_its_pages_too(
 
 
 def test_mutation_a_page_laid_out_from_the_old_slide_leaves_rows_off_and_files_them_as_assumed(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient, state: SessionState
+    monkeypatch: pytest.MonkeyPatch, client: TestClient, state: LodestarState
 ) -> None:
     """MUTATION (RE-AIMED BY NAME, stage Pq; was ``test_mutation_without_the_notice_the_left_off_
     rows_are_filed_as_an_assumption`` — its patch of ``left_off_block`` went inert when the page
@@ -768,14 +831,11 @@ def test_mutation_a_page_laid_out_from_the_old_slide_leaves_rows_off_and_files_t
             return None
         return op.Deck((lay,), (lay.row_h, lay.label_pt), ((),), ((),))
 
-    monkeypatch.setattr(page_timeline, "onepager_deck", old_slide, raising=True)
+    monkeypatch.setattr(studio, "onepager_deck", old_slide, raising=True)
     page = _timeline(client, _capacity_rows(130), "long.xlsx")
-    assert "id=opPages" not in page
-    with pytest.raises(AssertionError, match="no #opPages on the page"):
-        _pages(page, "op")
-    m = re.search(r'<script id=opData type="application/json">(.*?)</script>', page, re.S)
-    assert m
-    slide = json.loads(m.group(1))
+    with pytest.raises(AssertionError, match="one slide, no pages"):
+        _pages(client, "timeline")
+    slide = _state(client, "timeline")["layout"]
     assert len(slide["items"]) < 130 and slide["left_off"], len(slide["items"])
     assumed = _notice(page, "Read with an assumption") or []
     assert any(a.startswith("left off the slide (") for a in assumed)
@@ -785,7 +845,7 @@ def test_mutation_a_page_laid_out_from_the_old_slide_leaves_rows_off_and_files_t
 
 
 def test_the_takeaway_lines_describe_the_labels_and_the_matching_as_drawn(
-    client: TestClient, state: SessionState, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, state: LodestarState, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     timeline = _text(_timeline(client, CURRENT6))
     assert "labelled with its name and finish date" not in timeline
@@ -810,10 +870,11 @@ def test_the_takeaway_lines_describe_the_labels_and_the_matching_as_drawn(
     assert "No item was matched by a Unique ID" in without
     # each slot says whether its list carries the column
     page = _compare(client, PRIOR6, _five(CURRENT6))
-    assert (
-        "Loaded <b>prior.xlsx</b> · 6 item(s) · Unique IDs in column B · no status column." in page
-    )
-    assert "Loaded <b>current.xlsx</b> · 6 item(s) · column E: 1 complete." in page
+    slots = [_text(x) for x in re.findall(r"<div class=ls-slot-info[^>]*>(.*?)</div>", page)]
+    assert slots == [
+        "Loaded prior.xlsx · 6 item(s) · Unique IDs in column B · no status column.",
+        "Loaded current.xlsx · 6 item(s) · column E: 1 complete.",
+    ]
     # ... and the switch off: the line is 2.2's again (last — a layout laid out with the switch off
     # must not be the one the lines above read)
     monkeypatch.setattr(op, "DATE_RUNS", False)

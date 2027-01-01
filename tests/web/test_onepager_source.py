@@ -1,5 +1,15 @@
 """The One-Pager pages carry the EXPORTS' source line (LODESTAR 2.5, stage Ps — ruling R-42).
 
+RE-AIMED (ADR-0612). Polaris²'s two pages are Marco's now, and what was written below of
+``#opHost`` / ``#opcHost`` and its ``data-source`` is held of what HIS page carries: ``source`` in
+the state his script boots from (the ``lsState`` block of the page's own HTML) and takes again from
+``/onepager/api/state``; the script writes it on every sheet it prints
+(``tests/lodestar/test_lodestar_progress_page.py``; ``tests/web/test_onepager_deck_render.py``). The
+one place either page makes it is ``lodestar_studio.source_line``, so that function is the pages'
+site in the holds of the second half. Polaris² serves the PDF too since the swap, so each page's
+word is compared with BOTH exports' of its own routes. The data date and the computer's date are
+still two days, and the program's name is still POLARIS².
+
 LAW 1 wants the source line on every exported slide, page and printed sheet. The exported slides
 and PDF pages had it — ``Source: <file> · <n> items · generated <date> by <program>`` (the Excel
 and Word exports carry no such line) — but the string was four
@@ -21,11 +31,11 @@ What is held here, each claim against something the code under test did not writ
   (the document the slides are drawn from; every slide of a deck says the same count), not the
   list's — the deck's lists too hold rows the window leaves off (137 in the list, 130 on the
   slides), and the whole list's count is asserted beside the typed line that lacks it.
-* **All four call sites.** Polaris² serves no PDF route, so the two PDF sites are reached through
-  LODESTAR's routes — on a SCHEDULE and a pair of schedules, with LODESTAR's own name, and under
-  a date window of their own that leaves two items and one compared row off: each of the four
-  sites is held to the WINDOW's count, typed by hand, so a site that counts the whole list (or
-  the whole comparison, which the change log reads) is seen.
+* **All four call sites.** They are reached through Marco's own routes as well — on a SCHEDULE and
+  a pair of schedules, with LODESTAR's own name, and under a date window of their own that leaves
+  two items and one compared row off: each of the four sites is held to the WINDOW's count, typed
+  by hand, so a site that counts the whole list (or the whole comparison, which the
+  change log reads) is seen.
 * **All four call sites ON A DECK.** A site may treat a deck of several slides apart from one
   slide, and the schedule above is ONE slide. So the four sites are reached through LODESTAR's
   routes once more on the deck's own list and pair (137 in the list, 130 on its slides; K >= 2
@@ -48,16 +58,16 @@ Red first (the notes of Ps, Ps-v1, Ps-fix-v1, Ps-v1-r1, Ps-fix-v1-r1, Ps-fix-v2 
 Ps-fix-v2-r1, ``wip`` build dir): on 584fba9b the pages carry no ``data-source`` and
 ``onepager_common`` has neither function, and twenty-four of the twenty-five tests fail there.
 The twenty-fifth,
-``test_a_page_with_no_slide_carries_no_source_word``, is a CONTROL: it holds on 584fba9b by
-design and goes red when a page with no slide is given a source word.
+``test_a_page_with_no_slide_carries_no_source_word``, was a CONTROL there and goes red when a page
+with no slide is given a source word.
 Each of the two PDF call sites handing the shared function the WHOLE list instead of the
 window's view turns its own id of
 ``test_each_export_route_of_lodestar_hands_its_renderer_the_shared_source`` red.
 A page that counts the whole list on a DECK only (``view if k < 2 else doc``; Compare:
 ``cdoc if k < 2 else change_log_doc(st)``) turns ``[timeline-2]`` / ``[compare-2]`` of
-``test_the_page_carries_the_source_the_export_route_hands_the_renderer`` red, and a host that
-escapes its attribute on ONE slide only (``_e(source) if k < 2 else source``) turns the same id
-of ``test_law_1_a_file_named_with_the_five_marks_reaches_the_attribute_as_text`` red.
+``test_the_page_carries_the_source_the_export_route_hands_the_renderer`` red, and a boot block that
+is not escaped (``json_block`` without its ``\\u003c``) turns every id of
+``test_law_1_a_file_named_with_the_five_marks_reaches_the_page_as_text`` red.
 A private wording for ONE item or ONE row (``"1 item"`` / ``"1 row"``, every other count word
 for word) turns red, by name: at ``onepager_pptx`` / ``compare_pptx``, the page's id of
 ``test_one_item_and_one_row_are_said_on_the_page_in_the_exports_frozen_words`` and the site's id
@@ -78,6 +88,8 @@ from __future__ import annotations
 import datetime as dt
 import html
 import io
+import itertools
+import json
 import re
 import socketserver
 import threading
@@ -95,12 +107,14 @@ from lodestar.lodestar_probe import request
 from reports.test_onepager_schedule_tables import _chain, _doc, _pair
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.reports.onepager import OnePagerDoc
+from schedule_forensics.web import lodestar_desk, marco
+from schedule_forensics.web import lodestar_studio as studio
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_common as common
 from schedule_forensics.web import onepager_compare as page_compare
-from schedule_forensics.web import routes_onepager
 from schedule_forensics.web.app import SessionState, create_app
+from web.marco_kit import marco_of
 from web.onepager_twin import twin_xlsx
 
 #: The computer's date (frozen) and the operator's data date — never the same day, so a line
@@ -230,7 +244,8 @@ class _FrozenDate(dt.date, metaclass=_FrozenMeta):
 
 
 class _FrozenClock:
-    """``web.app``'s ``dt`` with the computer's date frozen (every other name is the module's)."""
+    """``web.lodestar_desk``'s ``dt`` with the computer's date frozen (every other name is the
+    module's): the day the two pages and their exports say a slide was made is read there."""
 
     date = _FrozenDate
 
@@ -239,18 +254,28 @@ class _FrozenClock:
 
 
 class _Read(HTMLParser):
-    """A page as a browser parses it: every element by its tag and attribute NAMES, and the
-    attributes of the slide's host."""
+    """A page as a browser parses it: every element by its tag and attribute NAMES, and the text of
+    each block of data its script boots from."""
 
     def __init__(self) -> None:
         super().__init__()
         self.census: Counter[tuple[str, tuple[str, ...]]] = Counter()
-        self.hosts: list[list[tuple[str, str | None]]] = []
+        self.blocks: dict[str, list[str]] = {}
+        self._inside: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.census[(tag, tuple(name for name, _value in attrs))] += 1
-        if dict(attrs).get("id") in ("opHost", "opcHost"):
-            self.hosts.append(attrs)
+        if tag == "script" and ("type", "application/json") in attrs:
+            self._inside = str(dict(attrs)["id"])
+            self.blocks.setdefault(self._inside, []).append("")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script":
+            self._inside = None
+
+    def handle_data(self, data: str) -> None:
+        if self._inside is not None:
+            self.blocks[self._inside][-1] += data
 
 
 def _read(page: str) -> _Read:
@@ -259,14 +284,26 @@ def _read(page: str) -> _Read:
     return reader
 
 
-def _source_word(page: str) -> str:
-    """The page's ONE source word: the ``data-source`` of its one slide host."""
-    reader = _read(page)
-    assert len(reader.hosts) == 1, [dict(h).get("id") for h in reader.hosts]
-    words = [value for name, value in reader.hosts[0] if name == "data-source"]
-    assert len(words) == 1 and page.count("data-source") == 1, (words, page.count("data-source"))
-    assert words[0] is not None
-    return words[0]
+def _boot(page: str) -> dict[str, Any]:
+    """The state the page's own HTML starts its script from: its ONE ``lsState`` block."""
+    blocks = _read(page).blocks["lsState"]
+    assert len(blocks) == 1, len(blocks)
+    return dict(json.loads(blocks[0]))
+
+
+def _asked(client: TestClient, kind: str) -> dict[str, Any]:
+    """The same page's state as its script asks for it, and after every change."""
+    got = client.get("/onepager/api/state", params={"page": kind})
+    assert got.status_code == 200
+    return dict(got.json())
+
+
+def _source_word(page: str, client: TestClient, kind: str) -> str:
+    """The page's ONE source word: what its script boots with IS what the script is then told."""
+    word, told = _boot(page)["source"], _asked(client, kind)["source"]
+    assert word == told, (word, told)
+    assert isinstance(word, str) and word
+    return word
 
 
 @pytest.fixture
@@ -314,7 +351,8 @@ def _session(
 ) -> SessionState:
     """A Polaris² session after the uploads, through the product's own actions (the file's NAME
     arrives as the action is handed it), the data date and the date window set."""
-    st = SessionState()
+    session = SessionState()
+    st = marco_of(session)
     st.onepager_today = DATA
     if kind == "timeline":
         act.load_list(st, names[0], twin_xlsx(rows, omit_blank=True), max_bytes=MB)
@@ -326,37 +364,47 @@ def _session(
         assert st.onepager_prior is not None and st.onepager_current is not None
         assert not st.onepager_compare_is_error, st.onepager_compare_msg
         st.onepager_compare_window = WINDOW
-    return st
+    return session
 
 
 def _polaris(
-    st: SessionState, kind: str, monkeypatch: pytest.MonkeyPatch
+    session: SessionState, kind: str, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[str, TestClient]:
-    """The page Polaris² serves for ``st`` with the computer's date frozen, and its client."""
-    client = TestClient(create_app(st))
-    monkeypatch.setattr(routes_onepager, "dt", _FrozenClock())
+    """The page Polaris² serves for ``session`` with the computer's date frozen, and its client."""
+    client = TestClient(create_app(session))
+    monkeypatch.setattr(lodestar_desk, "dt", _FrozenClock())
     # the freeze took, and the data date is another day: (data date, the computer's date)
-    assert routes_onepager._onepager_dates(st) == (DATA, CLOCK)
+    assert marco.desk_of(session).dates(kind) == (DATA, CLOCK)
     got = client.get("/onepager" if kind == "timeline" else "/onepager-compare")
     assert got.status_code == 200
     return got.text, client
 
 
 def _export(client: TestClient, kind: str) -> None:
+    """Both files of the page's slides, by its own routes: the PowerPoint, then the PDF."""
     stem = "onepager" if kind == "timeline" else "onepager-compare"
-    got = client.get(f"/export/pptx/{stem}")
-    assert got.status_code == 200 and got.content[:2] == b"PK", got.text[:200]
+    for fmt, magic in (("pptx", b"PK"), ("pdf", b"%P")):
+        got = client.get(f"/export/{fmt}/{stem}")
+        assert got.status_code == 200 and got.content[:2] == magic, (fmt, got.text[:200])
 
 
-def _is_deck(page: str, kind: str) -> bool:
-    """Whether the page is a DECK's (K >= 2): it hands the pager every page (``#opPages`` /
-    ``#opcPages`` — absent on one slide, ruling R-28)."""
-    return ("id=opPages" if kind == "timeline" else "id=opcPages") in page
+def _both(kind: str, line: str) -> list[tuple[str, str]]:
+    """What :func:`_export` must have handed the two renderers of the page's slides: ``line``."""
+    sites = [site for site in SITES if ("compare" in site) == (kind == "compare")]
+    assert [site[-4:] for site in sites] == ["pptx", "_pdf"]
+    return [(site, line) for site in sites]
 
 
-def _whole(st: SessionState, kind: str) -> int:
+def _is_deck(page: str) -> bool:
+    """Whether the page is a DECK's (K >= 2): its boot block says how the slides go on (``null`` on
+    one slide, ruling R-28)."""
+    return _boot(page)["continued"] is not None
+
+
+def _whole(session: SessionState, kind: str) -> int:
     """How many items the WHOLE list holds, or how many rows the WHOLE comparison (what the
     change log reads) — the count a date window's slide must NOT say."""
+    st = marco_of(session)
     if kind == "timeline":
         assert st.onepager is not None
         return len(st.onepager.items)
@@ -388,10 +436,10 @@ _POLARIS = {
 def test_the_page_carries_the_source_the_export_route_hands_the_renderer(
     kind: str, slides: int, handed: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Polaris², one slide and a deck of several: the host's ``data-source`` IS the string the
-    export route hands its renderer — the typed line, the computer's date (not the data date),
-    the window's count (3 in the list, 2 on the slide; on the deck 137 in the list, 130 on its
-    slides) and never the whole list's."""
+    """Polaris², one slide and a deck of several: the page's ``source`` IS the string each of
+    the two export routes hands its renderer — the typed line, the computer's date (not the data
+    date), the window's count (3 in the list, 2 on the slide; on the deck 137 in the list, 130 on
+    its slides) and never the whole list's."""
     rows, prior, names, typed, whole = _POLARIS[(kind, slides)]
     st = _session(kind, rows, prior, names)
     # the control: the window DOES leave rows off — the whole list (the whole comparison, what
@@ -400,66 +448,64 @@ def test_the_page_carries_the_source_the_export_route_hands_the_renderer(
     assert f"· {whole} " not in typed
     page, client = _polaris(st, kind, monkeypatch)
     # the control: this IS the K the case claims (a deck hands the pager its pages)
-    assert _is_deck(page, kind) == (slides > 1), (kind, slides)
-    word = _source_word(page)
+    assert _is_deck(page) == (slides > 1), (kind, slides)
+    word = _source_word(page, client, kind)
     _export(client, kind)
-    site = (
-        "render_onepager_deck_pptx" if kind == "timeline" else "render_onepager_compare_deck_pptx"
-    )
-    assert handed == [(site, typed)], handed
+    assert handed == _both(kind, typed), handed
     assert word == typed
-    # a SERVED page (its route gives ``prepared``): the data date is on the chip, not in this line
-    assert DATA.isoformat() not in word
+    # the data date is on the chip, not in this line
+    assert DATA.isoformat() not in word and DATA.isoformat() in _boot(page)["prov"]
 
 
 @pytest.mark.parametrize("kind", ["timeline", "compare"])
-def test_with_no_prepared_date_the_page_and_the_export_say_the_date_they_were_given(
+def test_with_no_prepared_date_the_exports_say_the_date_they_were_given(
     kind: str, handed: list[tuple[str, str]]
 ) -> None:
-    """The actions' rule for the day a slide was made — ``prepared``, else ``today`` — is the
-    page's too: both called with no ``prepared``, both say ``today``."""
-    st = _session(kind, ROWS, PRIOR_ROWS, ("list.xlsx",) if kind == "timeline" else ("a", "b"))
+    """The actions' rule for the day a slide was made — ``prepared``, else ``today``: called with no
+    ``prepared``, all four say ``today``. (The pages are always given both days: the test above.)"""
+    names = ("list.xlsx",) if kind == "timeline" else ("a", "b")
+    st = marco_of(_session(kind, ROWS, PRIOR_ROWS, names))
     if kind == "timeline":
-        word = _source_word(page_timeline._onepager_body(st, DATA))
-        got = act.onepager_pptx(st, DATA, "UNCLASSIFIED", "POLARIS²")
+        made = [
+            f(st, DATA, "UNCLASSIFIED", "POLARIS²") for f in (act.onepager_pptx, act.onepager_pdf)
+        ]
         typed = "Source: list.xlsx · 2 items · generated 2026-03-04 by POLARIS²"
     else:
-        word = _source_word(page_compare._onepager_compare_body(st, DATA))
-        got = act.compare_pptx(st, DATA, "UNCLASSIFIED", "POLARIS²")
+        made = [
+            f(st, DATA, "UNCLASSIFIED", "POLARIS²") for f in (act.compare_pptx, act.compare_pdf)
+        ]
         typed = (
             "Prior: a · Current: b · 2 rows · moves in calendar days · "
             "generated 2026-03-04 by POLARIS²"
         )
-    assert not isinstance(got, str), got
-    assert [source for _site, source in handed] == [typed]
-    assert word == typed
+    assert not any(isinstance(got, str) for got in made), made
+    assert handed == _both(kind, typed), handed
 
 
 def test_a_page_with_no_slide_carries_no_source_word(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No slide, no host — and no source word anywhere: nothing loaded, and a date window that
-    holds nothing (the export refuses both)."""
+    """No slide, no source word — nothing loaded, and a date window that holds nothing (the exports
+    refuse both)."""
     for kind in ("timeline", "compare"):
-        empty = SessionState()
-        empty.onepager_today = DATA
-        page, client = _polaris(empty, kind, monkeypatch)
-        assert "data-source" not in page and _read(page).hosts == []
-        st = _session(kind, ROWS, PRIOR_ROWS, ("list.xlsx",) if kind == "timeline" else ("a", "b"))
-        far = (dt.date(2031, 1, 1), dt.date(2031, 12, 31))
-        st.onepager_window = st.onepager_compare_window = far
-        page, client = _polaris(st, kind, monkeypatch)
-        assert "data-source" not in page and _read(page).hosts == []
+        names = ("list.xlsx",) if kind == "timeline" else ("a", "b")
         stem = "onepager" if kind == "timeline" else "onepager-compare"
-        assert client.get(f"/export/pptx/{stem}").status_code == 422
+        empty, narrowed = SessionState(), _session(kind, ROWS, PRIOR_ROWS, names)
+        marco_of(empty).onepager_today = DATA
+        far = (dt.date(2031, 1, 1), dt.date(2031, 12, 31))
+        st = marco_of(narrowed)
+        st.onepager_window = st.onepager_compare_window = far
+        for session in (empty, narrowed):
+            page, client = _polaris(session, kind, monkeypatch)
+            for state in (_boot(page), _asked(client, kind)):
+                assert (state["layout"], state["source"]) == (None, None), kind
+            assert "generated 2026-03-09" not in page, kind
+            for fmt in ("pptx", "pdf"):
+                assert client.get(f"/export/{fmt}/{stem}").status_code == 422, (kind, fmt)
 
 
-#: ``kind`` → the file names, the TYPED line and the PowerPoint call site.
+#: ``kind`` → the file names and the TYPED line.
 _POLARIS_ONE = {
-    "timeline": (("one.xlsx",), POLARIS_ONE_TIMELINE, "render_onepager_deck_pptx"),
-    "compare": (
-        ("one-before.xlsx", "one-after.xlsx"),
-        POLARIS_ONE_COMPARE,
-        "render_onepager_compare_deck_pptx",
-    ),
+    "timeline": (("one.xlsx",), POLARIS_ONE_TIMELINE),
+    "compare": (("one-before.xlsx", "one-after.xlsx"), POLARIS_ONE_COMPARE),
 }
 
 
@@ -468,24 +514,25 @@ def test_one_item_and_one_row_are_said_on_the_page_in_the_exports_frozen_words(
     kind: str, handed: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Polaris², a list of ONE item and a comparison of ONE row: the page's word and the string
-    the PowerPoint route hands its renderer are the SAME line, and it is the line typed here in
+    each export route hands its renderer are the SAME line, and it is the line typed here in
     the words 584fba9b's slides say — ``1 items``, ``1 rows``. A page or a call site with a
     wording of its own for one (the count every other test of this file is blind at) is seen."""
-    names, typed, site = _POLARIS_ONE[kind]
-    st = _session(kind, ONE_ROWS, ONE_PRIOR_ROWS, names)
+    names, typed = _POLARIS_ONE[kind]
+    session = _session(kind, ONE_ROWS, ONE_PRIOR_ROWS, names)
+    st = marco_of(session)
     # the control: this IS one item (one compared row) — in the whole list, and on the slide
-    assert _whole(st, kind) == 1, (kind, _whole(st, kind))
+    assert _whole(session, kind) == 1, (kind, _whole(session, kind))
     if kind == "timeline":
         view, _omitted = page_timeline.onepager_view(st)
         assert view is not None and len(view.items) == 1
     else:
         pair, _omitted = page_compare.onepager_compare_view(st)
         assert pair is not None and len(pair.rows) == 1
-    page, client = _polaris(st, kind, monkeypatch)
-    assert not _is_deck(page, kind)
-    word = _source_word(page)
+    page, client = _polaris(session, kind, monkeypatch)
+    assert not _is_deck(page)
+    word = _source_word(page, client, kind)
     _export(client, kind)
-    assert handed == [(site, typed)], handed
+    assert handed == _both(kind, typed), handed
     assert word == typed
 
 
@@ -707,14 +754,15 @@ def test_on_a_deck_each_export_route_of_lodestar_hands_the_windows_count_and_the
 
 
 @pytest.mark.parametrize(("kind", "slides"), sorted(_POLARIS))
-def test_law_1_a_file_named_with_the_five_marks_reaches_the_attribute_as_text(
+def test_law_1_a_file_named_with_the_five_marks_reaches_the_page_as_text(
     kind: str, slides: int, handed: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """LAW 1, on ONE slide and on a DECK of several: the source line is FILE NAMES and counts.
     A file named with the five marks makes no element and no attribute of the page — its
-    elements and their attribute names are those of the same lists under plain names — the
-    host's attribute reads back whole (it is the export's string, marks and all), and is written
-    escaped. A sentinel in an UNSELECTED column (G, "Owner") of every row is not in it."""
+    elements and their attribute names are those of the same lists under plain names — the page's
+    word reads back whole (it is the exports' string, marks and all), and is written escaped. A
+    sentinel in an UNSELECTED column (G, "Owner") of every row is not in it, nor in any other byte
+    of the page or of its state."""
     rows, prior, _names, _typed, _count = _POLARIS[(kind, slides)]
     owner = [(*HEAD, "Owner")] + [(*row, SENTINEL) for row in rows[1:]]
     before = [(*HEAD, "Owner")] + [(*row, SENTINEL) for row in prior[1:]]
@@ -723,39 +771,49 @@ def test_law_1_a_file_named_with_the_five_marks_reaches_the_attribute_as_text(
     control, _client = _polaris(
         _session(kind, tuple(owner), tuple(before), plain), kind, monkeypatch
     )
-    st = _session(kind, tuple(owner), tuple(before), marked)
+    session = _session(kind, tuple(owner), tuple(before), marked)
+    st = marco_of(session)
     # the marks DID reach the document: the name the page and the exports are given
     doc = st.onepager if kind == "timeline" else st.onepager_current
     assert doc is not None and doc.source == marked[-1] and MARKS in doc.source
-    page, client = _polaris(st, kind, monkeypatch)
+    page, client = _polaris(session, kind, monkeypatch)
     # the control: this IS the K the case claims, under the plain names and under the marks
-    assert _is_deck(control, kind) == _is_deck(page, kind) == (slides > 1), (kind, slides)
+    assert _is_deck(control) == _is_deck(page) == (slides > 1), (kind, slides)
     # no element and no attribute made by the data
     assert _read(page).census == _read(control).census
-    host = _read(page).hosts[0]
-    assert [name for name, _value in host] == ["id", "class", "role", "aria-label", "data-source"]
     assert "<b>'s" not in page
-    # ... and the attribute is the export's string, whole
-    word = _source_word(page)
+    # ... and the page's word is the exports' string, whole
+    word = _source_word(page, client, kind)
     _export(client, kind)
-    assert [source for _site, source in handed] == [word]
+    assert handed == _both(kind, word), handed
     assert word.count(MARKS) == len(marked)
-    assert f'data-source="{html.escape(word)}"' in page
+    written = json.dumps(word, ensure_ascii=False).replace("<", "\\u003c")
+    assert page.count(f'"source": {written}') == 1
     assert SENTINEL not in word and "S1" not in word
+    state = json.dumps(_asked(client, kind), ensure_ascii=False)
+    forms = {
+        SENTINEL,
+        html.escape(SENTINEL),
+        html.escape(SENTINEL, quote=False),
+        json.dumps(SENTINEL)[1:-1],
+        json.dumps(SENTINEL)[1:-1].replace("<", "\\u003c"),
+    }
+    assert [form for form in forms if form in page or form in state] == []
 
 
 # ── every producer of the line: the SIX sites, each held to the shared function ───────────────
 #
 # The line has SIX producer sites: the ``source`` the four export actions hand their renderer
-# (``onepager_pptx``, ``onepager_pdf``, ``compare_pptx``, ``compare_pdf``) and the ``data-source``
-# the two pages write (``#opHost``, ``#opcHost``). The tests above hold each to a line TYPED at
-# a handful of counts — so a site that keeps a PRIVATE wording which agrees with the shared
-# function at those counts passes every one of them (Ps-v1-r2's mutant X2: ``onepager_pptx`` on
-# a copy that wrote "1 item" for one item moved an export byte and, with no test at one item,
-# went unseen). Two holds close it, each site by test ids of its own — and two more, the last
-# two parts of this file, hold a site that departs from the shared line only where no list of
-# these reaches: THE SITE'S OWN CODE and THE FAR LINE. Every module-level name below starts
-# ``X2`` / ``_x2`` / ``x2``: the block reads the file above it, and redefines nothing of it.
+# (``onepager_pptx``, ``onepager_pdf``, ``compare_pptx``, ``compare_pdf``) and the ``source`` of the
+# two pages' states, each made in its own branch of ``lodestar_studio.source_line``. The tests
+# above hold each to a line TYPED at a handful of counts — so a site that keeps a PRIVATE wording
+# which agrees with the shared function at those counts passes every one of them (Ps-v1-r2's
+# mutant X2: ``onepager_pptx`` on a copy that wrote "1 item" for one item moved an export byte and,
+# with no test at one item, went unseen). Two holds close it, each site by test ids of its own —
+# and two more, the last two parts of this file, hold a site that departs from the shared line only
+# where no list of these reaches: THE SITE'S OWN CODE and THE FAR LINE. Every module-level name
+# below starts ``X2`` / ``_x2`` / ``x2``: the block reads the file above it, and redefines nothing
+# of it.
 #
 # * THE SHARED-FUNCTION HOLD, three things at each site.
 #   IDENTITY: the name the site's own code calls is, in its module's namespace, the VERY OBJECT
@@ -795,8 +853,8 @@ _X2_SITES: dict[str, tuple[Any, str, str]] = {
     "render_onepager_deck_pdf": (act, "onepager_pdf", "timeline_source"),
     "render_onepager_compare_deck_pptx": (act, "compare_pptx", "compare_source"),
     "render_onepager_compare_deck_pdf": (act, "compare_pdf", "compare_source"),
-    "timeline": (page_timeline, "_onepager_body", "timeline_source"),
-    "compare": (page_compare, "_onepager_compare_body", "compare_source"),
+    "timeline": (studio, "source_line", "timeline_source"),
+    "compare": (studio, "source_line", "compare_source"),
 }
 #: What the STAND-IN for each shared function returns — typed whole, no part of it built. No
 #: f-string of the product writes it; each function has a line of its own (a Compare site that
@@ -939,10 +997,11 @@ def test_on_a_deck_each_export_site_hands_its_renderer_the_shared_functions_own_
     kind = "compare" if "compare" in site else "timeline"
     rows, prior, names, _typed, _whole_count = _POLARIS[(kind, 2)]
     typed = POLARIS_LONG_COMPARE if kind == "compare" else POLARIS_LONG_TIMELINE
-    st = _session(kind, rows, prior, names)
+    session = _session(kind, rows, prior, names)
+    st = marco_of(session)
     # the controls: the window DOES leave rows off (137 in the list, and the typed line does not
     # say 137), and a deck it IS
-    assert _whole(st, kind) == LONG_WHOLE and f"· {LONG_WHOLE} " not in typed, (kind, typed)
+    assert _whole(session, kind) == LONG_WHOLE and f"· {LONG_WHOLE} " not in typed, (kind, typed)
     build = (
         page_timeline.onepager_deck if kind == "timeline" else page_compare.onepager_compare_deck
     )
@@ -958,24 +1017,25 @@ def test_on_a_deck_each_export_site_hands_its_renderer_the_shared_functions_own_
 
 
 @pytest.mark.parametrize(("kind", "slides"), sorted(_POLARIS))
-def test_each_page_writes_the_shared_functions_own_return_on_its_host(
+def test_each_page_says_the_shared_functions_own_return(
     kind: str, slides: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each of the two pages, on one slide and on a deck: as it is the host says the typed line
+    """Each of the two pages, on one slide and on a deck: as it is the page says the typed line
     (the control); with stand-ins in place of the shared functions it says the STAND-IN's return,
     whole — its outer spaces too — and written escaped as the page escapes the real line: its
     five marks make no element. The page's word is the shared function's, not a copy of its
     words, and nothing is done to it after the call but the escaping."""
     rows, prior, names, typed, _whole_count = _POLARIS[(kind, slides)]
-    page, _client = _polaris(_session(kind, rows, prior, names), kind, monkeypatch)
-    assert _is_deck(page, kind) == (slides > 1), (kind, slides)
-    assert _source_word(page) == typed
+    page, client = _polaris(_session(kind, rows, prior, names), kind, monkeypatch)
+    assert _is_deck(page) == (slides > 1), (kind, slides)
+    assert _source_word(page, client, kind) == typed
     line = _x2_stand_ins(monkeypatch, kind)
     _x2_longer_than(line, typed)
-    page, _client = _polaris(_session(kind, rows, prior, names), kind, monkeypatch)
-    assert _is_deck(page, kind) == (slides > 1), (kind, slides)
-    assert _source_word(page) == line
-    assert f'data-source="{html.escape(line)}"' in page
+    page, client = _polaris(_session(kind, rows, prior, names), kind, monkeypatch)
+    assert _is_deck(page) == (slides > 1), (kind, slides)
+    assert _source_word(page, client, kind) == line
+    written = json.dumps(line, ensure_ascii=False).replace("<", "\\u003c")
+    assert page.count(f'"source": {written}') == 1
     assert "<b>'s" not in page
 
 
@@ -1023,21 +1083,18 @@ def test_each_export_site_says_one_item_in_the_exports_frozen_words(
 def test_each_page_says_one_item_in_the_exports_frozen_words(
     kind: str, handed: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each of the two pages on a list of ONE item (a comparison of ONE row): the host says the
+    """Each of the two pages on a list of ONE item (a comparison of ONE row): the page says the
     line typed by hand — "1 items", "1 rows" — and so do the list's own exports: Polaris²'s
-    PowerPoint route and the PDF action, each handing its renderer the page's very word."""
+    PowerPoint and PDF routes, each handing its renderer the page's very word."""
     names = ("one.xlsx",) if kind == "timeline" else ("one-before.xlsx", "one-after.xlsx")
     typed = X2_ONE_TIMELINE if kind == "timeline" else X2_ONE_COMPARE
     assert " · 1 items · " in typed or " · 1 rows · " in typed
-    st = _session(kind, X2_ONE_ROWS, X2_ONE_PRIOR_ROWS, names)
-    assert _whole(st, kind) == 1, (kind, _whole(st, kind))  # the control: ONE it is
-    page, client = _polaris(st, kind, monkeypatch)
-    assert _source_word(page) == typed
+    session = _session(kind, X2_ONE_ROWS, X2_ONE_PRIOR_ROWS, names)
+    assert _whole(session, kind) == 1, (kind, _whole(session, kind))  # the control: ONE it is
+    page, client = _polaris(session, kind, monkeypatch)
+    assert _source_word(page, client, kind) == typed
     _export(client, kind)
-    pdf = "render_onepager_deck_pdf" if kind == "timeline" else "render_onepager_compare_deck_pdf"
-    got = getattr(act, _X2_SITES[pdf][1])(st, DATA, "UNCLASSIFIED", "POLARIS²", CLOCK)
-    assert not isinstance(got, str), got
-    assert handed == [(pdf.replace("_pdf", "_pptx"), typed), (pdf, typed)], handed
+    assert handed == _both(kind, typed), handed
 
 
 # ── the site's own code ───────────────────────────────────────────────────────────────────────
@@ -1045,40 +1102,40 @@ def test_each_page_says_one_item_in_the_exports_frozen_words(
 # The holds above feed a site lists of 1, 2, 3 and 130 items under file names of at most 28
 # characters, and a stand-in that reads no argument. A site that departs from the shared line
 # ONLY on an input none of them feeds — a count from 1000, a longer file name — passes them all
-# (PsX2-v-r1's mutants: R1 ``onepager_pptx`` and R8 ``#opHost`` call the shared function and then
-# rewrite its count with a thousands comma; R7 ``onepager_pdf`` asks it under 1000 items only;
-# R2 ``#opcHost`` hands it the view with both file names cut at 30). No list closes that: a line
+# (PsX2-v-r1's mutants: R1 ``onepager_pptx`` and R8 the Timeline page call the shared function and
+# then rewrite its count with a thousands comma; R7 ``onepager_pdf`` asks it under 1000 items only;
+# R2 the Compare page hands it the view with both file names cut at 30). No list closes that: a line
 # typed at 1000 leaves the same branch at 5000. So each site is held where the departure has to
 # be written — IN ITS OWN CODE, read as Python reads it (``inspect`` → ``ast``; comments, layout
 # and the docstring do not count):
 #
-# * the statements typed in :data:`_X2_CODE` are statements of the function's BODY — not inside
-#   an ``if``, a loop or a ``try`` — once each, and nothing else in the function binds the names
-#   they bind: the VIEW (``doc`` / ``view`` / ``cdoc``, from the session's own view function),
-#   the DAY (an export's ``made``) and the LINE, ``source = <shared>(<view>, <day>, <program>)``;
-# * the parameters those statements read (``st``, ``today``, ``prepared``, ``generator``) are
-#   the function's parameters and are bound nowhere else in it;
-# * ``source`` is READ once, bare, in what the body returns LAST: an export ends
+# * of an EXPORT, the statements typed in :data:`_X2_CODE` are statements of the function's BODY —
+#   not inside an ``if``, a loop or a ``try`` — once each, and nothing else in the function binds
+#   the names they bind: the VIEW (``doc``, from the session's own view function), the DAY
+#   (``made``) and the LINE, ``source = <shared>(<view>, <day>, <program>)``; the parameters those
+#   statements read (``st``, ``today``, ``prepared``, ``generator``) are bound nowhere else in it;
+#   and ``source`` is READ once, bare, in what the body returns LAST:
 #   ``return Download(<renderer>(…, source=source, …), …)`` — the one ``Download`` and the one
-#   renderer its body names; a page ends by returning the f-string that writes
-#   ``data-source="{_e(source)}"`` as the last attribute of its host's tag — the one place the
-#   function says ``data-source``;
-# * every name those statements call — the shared function, the view function, the renderer,
-#   ``_e``, ``PAGE_GENERATOR`` — is, in the site's module, the object its home module holds, and
-#   is bound nowhere inside the function; and the function uses nothing that reaches behind a
-#   name (:data:`_X2_REFLECTION`).
+#   renderer its body names;
+# * of a PAGE, whose line is made by a function that makes nothing else
+#   (``lodestar_studio.source_line``), the WHOLE body is the one typed in :data:`_X2_PAGE_CODE`,
+#   statement for statement; and ``studio_state`` puts what that function returns into the state,
+#   untouched, and says ``"source"`` nowhere else (the last test of this part);
+# * every name those statements call — the shared function, the view function, the renderer, the
+#   program's — is, in the site's module, the object its home module holds, and is bound nowhere
+#   inside the function; and the function uses nothing that reaches behind a name
+#   (:data:`_X2_REFLECTION`).
 #
-# The test writes eleven departures into each site's code, one at a time, and requires the hold to
+# The tests write eleven departures into each site's code, one at a time, and require the hold to
 # name each for its own reason: the hold is seen to fail every time it runs.
 #
 # The price, known: a refactor of one of the six sites turns its id red though it may say the
 # same line — re-type the statement here, and say why, when a site is rewritten on purpose. The
 # limit, known: this reads the site's own statements. What the shared function, the view
-# function, the renderer and ``_e`` do inside themselves, what a helper the site might call
-# does, what the site does to the SESSION before it asks for the view (a page clears the
-# session's messages: a store into ``st`` is not refused) and what a caller does with the page
-# afterwards are not read here — the typed lines hold those, THE FAR LINE of the last test
-# among them.
+# function and the renderer do inside themselves, what a helper the site might call does, what an
+# export does to the SESSION before it asks for the view (a store into ``st`` is not refused) and
+# what a caller does with the page afterwards are not read here — the typed lines hold those,
+# THE FAR LINE of the last test among them.
 #
 # Red first (the notes of PsX2-fix-r2, ``wip`` build dir): on 584fba9b all twelve ids of the two
 # tests below fail — the six of the far line's test as the one-item ids do (a page has no word;
@@ -1094,14 +1151,12 @@ import textwrap  # noqa: E402
 
 from schedule_forensics.reports import pdf as x2_pdf  # noqa: E402
 from schedule_forensics.reports import pptx as x2_pptx  # noqa: E402
-from schedule_forensics.web import htmlkit as x2_htmlkit  # noqa: E402
+from schedule_forensics.web import lodestar_shell as x2_shell  # noqa: E402
 
-#: An export site's DAY, typed by hand (the actions' rule: ``prepared``, else ``today`` — a page
-#: writes the same rule inside its line's statement).
+#: An export site's DAY, typed by hand (the actions' rule: ``prepared``, else ``today``).
 _X2_MADE = "made = today if prepared is None else prepared"
-#: THE STATEMENTS, typed by hand — site → the parameters the line is made from, then the name
-#: each statement binds → the statement, then how the line is read: an export's renderer, a
-#: page's host.
+#: THE STATEMENTS, typed by hand — export site → the parameters the line is made from, then the
+#: name each statement binds → the statement, then the renderer that reads the line.
 _X2_CODE: dict[str, tuple[tuple[str, ...], dict[str, str], str]] = {
     "render_onepager_deck_pptx": (
         ("st", "today", "generator", "prepared"),
@@ -1143,33 +1198,22 @@ _X2_CODE: dict[str, tuple[tuple[str, ...], dict[str, str], str]] = {
         },
         "render_onepager_compare_deck_pdf",
     ),
-    "timeline": (
-        ("st", "today", "prepared"),
-        {
-            "view": "view, omitted = onepager_view(st)",
-            "source": (
-                "source = timeline_source("
-                "view, today if prepared is None else prepared, PAGE_GENERATOR)"
-            ),
-        },
-        "opHost",
-    ),
-    "compare": (
-        ("st", "today", "prepared"),
-        {
-            "cdoc": "cdoc, omitted = onepager_compare_view(st)",
-            "source": (
-                "source = compare_source("
-                "cdoc, today if prepared is None else prepared, PAGE_GENERATOR)"
-            ),
-        },
-        "opcHost",
-    ),
 }
+#: THE PAGES' ONE FUNCTION, typed by hand: no slide, no line; else the shared function called on the
+#: session's own view, the day and the program's name, and returned as it is.
+_X2_PAGE_PARAMS = ("st", "page", "deck", "made")
+_X2_PAGE_CODE = """
+if deck is None:
+    return None
+if page == "compare":
+    pair = onepager_compare_view(st)[0]
+    return None if pair is None else compare_source(pair, made, program_of(st).maker)
+view = onepager_view(st)[0]
+maker = program_of(st).maker
+return None if view is None else timeline_source(view, made, maker, mark=hand_mark(st))
+"""
 #: Site → every name its typed statements CALL or read from its module, and the module that
 #: owns it (looked up when a test runs: 584fba9b's ``onepager_common`` has no shared function).
-#: A page's view function lives in the page's own module: of that one name this says only that
-#: the function binds no other thing under it.
 _X2_HOMES: dict[str, dict[str, Any]] = {
     "render_onepager_deck_pptx": {
         "timeline_source": common,
@@ -1195,15 +1239,14 @@ _X2_HOMES: dict[str, dict[str, Any]] = {
     },
     "timeline": {
         "timeline_source": common,
+        "hand_mark": common,
         "onepager_view": page_timeline,
-        "_e": x2_htmlkit,
-        "PAGE_GENERATOR": common,
+        "program_of": x2_shell,
     },
     "compare": {
         "compare_source": common,
         "onepager_compare_view": page_compare,
-        "_e": x2_htmlkit,
-        "PAGE_GENERATOR": common,
+        "program_of": x2_shell,
     },
 }
 
@@ -1300,7 +1343,6 @@ def _x2_departures(site: str, code: str) -> list[str]:
     its line (the comment above): ``[]`` when it does not. Reads ``code`` alone, so a control can
     hand it the site's code with a departure written in."""
     _module, writer, _name = _X2_SITES[site]
-    params, statements, reader = _X2_CODE[site]
     tree = ast.parse(code)
     function = tree.body[0] if len(tree.body) == 1 else None
     if not (
@@ -1317,6 +1359,9 @@ def _x2_departures(site: str, code: str) -> list[str]:
     used |= {node.attr for node in ast.walk(function) if isinstance(node, ast.Attribute)}
     if used & _X2_REFLECTION:
         out.append(f"{writer} reaches behind its names: {sorted(used & _X2_REFLECTION)}")
+    if site not in SITES:
+        return out + _x2_page_departures(function)
+    params, statements, reader = _X2_CODE[site]
     for name in params:
         bound = _x2_binds(function, name)
         if not (len(bound) == 1 and any(bound[0] is arg for arg in function.args.args)):
@@ -1328,8 +1373,7 @@ def _x2_departures(site: str, code: str) -> list[str]:
                 f"`{typed}` must be ONE statement of {writer}'s body and the only place {name} "
                 f"is bound: it is stated {len(stated)} times and {name} is bound {len(bound)} times"
             )
-    read = _x2_export_read if reader in SITES else _x2_page_read
-    return out + read(function, reader, _x2_reads(function, "source"))
+    return out + _x2_export_read(function, reader, _x2_reads(function, "source"))
 
 
 def _x2_export_read(function: ast.FunctionDef, reader: str, reads: list[ast.Name]) -> list[str]:
@@ -1365,57 +1409,23 @@ def _x2_export_read(function: ast.FunctionDef, reader: str, reads: list[ast.Name
     return []
 
 
-def _x2_page_read(function: ast.FunctionDef, reader: str, reads: list[ast.Name]) -> list[str]:
-    """How a PAGE's code departs in what it does with the line: its body must END by returning
-    the f-string that says ``data-source`` — the one place the function says it — as the last
-    attribute of the ``reader`` host's tag, its whole value ``{_e(source)}``, the one read."""
-    said = [
-        node
-        for node in ast.walk(function)
-        if isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and "data-source" in node.value
-    ]
-    last = function.body[-1]
-    frame = last.value if isinstance(last, ast.Return) else None
-    if not (
-        isinstance(frame, ast.JoinedStr)
-        and len(said) == 1
-        and said[0].value.count("data-source") == 1
-        and any(part is said[0] for part in frame.values)
+def _x2_page_departures(function: ast.FunctionDef) -> list[str]:
+    """How the PAGES' function departs from the one typed (:data:`_X2_PAGE_CODE`): its parameters,
+    then its body, its docstring apart, statement for statement — each that differs, as it reads."""
+    takes = function.args
+    plain = not (takes.posonlyargs or takes.vararg or takes.kwonlyargs or takes.kwarg)
+    out: list[str] = []
+    if not plain or takes.defaults or tuple(arg.arg for arg in takes.args) != _X2_PAGE_PARAMS:
+        out.append(f"{function.name} must take {_X2_PAGE_PARAMS}: {ast.unparse(takes)}")
+    body = function.body[1 if ast.get_docstring(function) is not None else 0 :]
+    for n, (found, typed) in enumerate(
+        itertools.zip_longest(body, ast.parse(_X2_PAGE_CODE).body), start=1
     ):
-        return [
-            f"{function.name} must end by returning the f-string that says data-source, the one "
-            f"place it says it: it says it in {len(said)} strings"
-        ]
-    parts = frame.values
-    at = next(i for i, part in enumerate(parts) if part is said[0])
-    # the tag the attribute is written in: the constants up to it, a NUL for each `{…}` between
-    text = "".join(p.value if isinstance(p, ast.Constant) else "\0" for p in parts[: at + 1])
-    tag = text.rsplit("<div id=", 1)[-1]
-    word = parts[at + 1] if at + 1 < len(parts) else None
-    close = parts[at + 2] if at + 2 < len(parts) else None
-    if not (
-        text.endswith(' data-source="')
-        and tag.startswith(f"{reader} ")
-        and ">" not in tag
-        and isinstance(close, ast.Constant)
-        and isinstance(close.value, str)
-        and close.value.startswith('"></div>')
-    ):
-        return [f'data-source="…" must be the last attribute of the #{reader} tag']
-    if not (
-        isinstance(word, ast.FormattedValue)
-        and word.conversion == -1
-        and word.format_spec is None
-        and ast.dump(word.value) == ast.dump(ast.parse("_e(source)", mode="eval").body)
-        and len(reads) == 1
-    ):
-        return [
-            f"the #{reader} host's data-source must be {{_e(source)}} and nothing else, the one "
-            f"read of `source`: it is read {len(reads)} times"
-        ]
-    return []
+        if found is None or typed is None or ast.dump(found) != ast.dump(typed):
+            reads = "missing" if found is None else f"`{ast.unparse(found)}`"
+            wanted = "none" if typed is None else f"`{ast.unparse(typed)}`"
+            out.append(f"statement {n} of {function.name} is {reads}, not {wanted}")
+    return out
 
 
 def _x2_written_in(site: str, code: str) -> dict[str, tuple[str, str]]:
@@ -1423,6 +1433,8 @@ def _x2_written_in(site: str, code: str) -> dict[str, tuple[str, str]]:
     departure written in, and words of the reason the hold must give for it. The first four are
     the shapes that passed every list (R1 and R8, R7, R2) and the one the first cut of this
     hold would have passed (the line bound once, read once — and altered where it is read)."""
+    if site not in SITES:
+        return _x2_written_in_a_page(site, code)
     _module, _writer, shared = _X2_SITES[site]
     _params, statements, reader = _X2_CODE[site]
     function = ast.parse(code).body[0]
@@ -1437,11 +1449,9 @@ def _x2_written_in(site: str, code: str) -> dict[str, tuple[str, str]]:
     line = texts["source"]
     view = next(name for name in statements if name not in ("made", "source"))
     assert line.startswith(f"source = {shared}({view}, "), (site, line)
-    export = reader in SITES
-    read = "source=source" if export else "{_e(source)}"
-    altered = "source=source.strip()" if export else "{_e(source.strip())}"
+    read, altered = "source=source", "source=source.strip()"
     assert code.count(read) == 1, (site, read, code.count(read))
-    day, program = ("made", "generator") if export else ("today", "PAGE_GENERATOR")
+    day, program = "made", "generator"
     aside = "if st is None:\n        return "
     return {
         "the line rewritten after the call (R1, R8)": (
@@ -1476,16 +1486,13 @@ def _x2_written_in(site: str, code: str) -> dict[str, tuple[str, str]]:
         ),
         "the program bound a second time": (
             code.replace(line, f"{program} = {program}\n    {line}"),
-            f"the parameter {program} is bound 2 times" if export else f"{program} is bound inside",
+            f"the parameter {program} is bound 2 times",
         ),
         "a second way out, with a line of its own": (
             code.replace(
-                line,
-                f'{aside}Download(x2.{reader}(deck, source="a line of its own"))\n    {line}'
-                if export
-                else f"{aside}'<div data-source=\"a line of its own\">'\n    {line}",
+                line, f'{aside}Download(x2.{reader}(deck, source="a line of its own"))\n    {line}'
             ),
-            "it names Download 2 times" if export else "it says it in 2 strings",
+            "it names Download 2 times",
         ),
         "the shared function defined again inside the site": (
             code.replace(line, f"def {shared}() -> str:\n        return ''\n\n    {line}"),
@@ -1498,13 +1505,72 @@ def _x2_written_in(site: str, code: str) -> dict[str, tuple[str, str]]:
     }
 
 
+def _x2_written_in_a_page(site: str, code: str) -> dict[str, tuple[str, str]]:
+    """:func:`_x2_written_in` for a page: the same departures, written into ``site``'s own branch of
+    the pages' one function."""
+    _module, writer, shared = _X2_SITES[site]
+    compare = site == "compare"
+    view, pad = ("pair", " " * 8) if compare else ("view", " " * 4)
+    call = (
+        "compare_source(pair, made, program_of(st).maker)"
+        if compare
+        else "timeline_source(view, made, maker, mark=hand_mark(st))"
+    )
+    line = f"return None if {view} is None else {call}"
+    assert code.count(line) == 1, (site, code.count(line))
+
+    def before(statement: str) -> str:
+        return code.replace(line, f"{statement}\n{pad}{line}")
+
+    def instead(changed: str) -> str:
+        return code.replace(call, changed)
+
+    return {
+        "the line rewritten after the call (R1, R8)": (
+            instead(f'{call}.replace("· 1000 ", "· 1,000 ")'),
+            "'· 1,000 '",
+        ),
+        "the shared function asked on a branch only (R7)": (
+            instead(f'({call} if made else "a line of its own")'),
+            "if made else 'a line of its own'",
+        ),
+        "the shared function handed an altered view (R2)": (
+            instead(call.replace(f"{shared}({view}, ", f"{shared}(replace({view}), ")),
+            f"{shared}(replace({view}), ",
+        ),
+        "the line altered where it is returned": (instead(f"{call}.strip()"), ".strip()`"),
+        "the view bound a second time": (
+            before(f"{view} = replace({view})"),
+            f"{view} = replace({view})",
+        ),
+        "the view altered behind its name": (
+            before(f'object.__setattr__({view}, "source", "a name")'),
+            "reaches behind its names: ['__setattr__']",
+        ),
+        "the day bound a second time": (before("made = made"), "made = made"),
+        "the program bound a second time": (before('maker = "a program"'), "maker = 'a program'"),
+        "a second way out, with a line of its own": (
+            before(f'if st is None:\n{pad}    return "a line of its own"'),
+            "return 'a line of its own'",
+        ),
+        "the shared function defined again inside the site": (
+            before(f"def {shared}() -> str:\n{pad}    return ''\n"),
+            f"{shared} is bound inside {writer}",
+        ),
+        "the shared function swapped while the site runs": (
+            before(f'globals()["{shared}"] = str'),
+            "reaches behind its names: ['globals']",
+        ),
+    }
+
+
 @pytest.mark.parametrize("site", sorted(_X2_SITES))
 def test_each_site_takes_its_line_from_one_direct_call_of_the_shared_function(site: str) -> None:
     """Each of the SIX sites, in its own code: the line is bound once, by ONE statement of the
     function's body — the shared function called on the session's own view, the day and the
-    program — and read once, untouched: by the renderer's ``source=`` or the host's ``_e``, in
-    what the function returns last. A site that rewrites the line after the call, asks the
-    shared function on a branch only, hands it an altered view, or alters the line where it
+    program — and read once, untouched: by the renderer's ``source=`` in what the function returns
+    last, or as the page function's own return. A site that rewrites the line after the call, asks
+    the shared function on a branch only, hands it an altered view, or alters the line where it
     reads it is red at its own id — at whatever count and whatever file name the departure
     waits for."""
     code = _x2_own_code(site)
@@ -1521,6 +1587,56 @@ def test_each_site_takes_its_line_from_one_direct_call_of_the_shared_function(si
         assert any(reason in why for why in seen), (
             f"{site}: the code hold does not see {departure} — it says {seen}"
         )
+
+
+def _x2_state_departures(code: str) -> list[str]:
+    """How ``studio_state`` departs from handing the pages' line on as it is: its state names
+    ``"source"`` once, and the value is ``source_line`` called on the session, the page, the page's
+    deck and the day — the function's own parameters, bound nowhere else in it."""
+    function = ast.parse(code).body[0]
+    assert isinstance(function, ast.FunctionDef)
+    out = [
+        f"{name} is bound {len(_x2_binds(function, name))} times"
+        for name, times in (("source_line", 0), ("st", 1), ("page", 1), ("made", 1), ("model", 1))
+        if len(_x2_binds(function, name)) != times
+    ]
+    named = [n for n in ast.walk(function) if isinstance(n, ast.Constant) and n.value == "source"]
+    held = [
+        value
+        for node in ast.walk(function)
+        if isinstance(node, ast.Dict)
+        for key, value in zip(node.keys, node.values, strict=True)
+        if any(key is name for name in named)
+    ]
+    if len(named) != 1 or len(held) != 1:
+        out.append(f'"source" is named {len(named)} times, {len(held)} of them as a key')
+    typed = ast.dump(ast.parse("source_line(st, page, model.deck, made)", mode="eval").body)
+    out += [f"the state's source is `{ast.unparse(x)}`" for x in held if ast.dump(x) != typed]
+    return out
+
+
+def test_the_state_hands_the_pages_line_on_as_it_is() -> None:
+    """Between ``source_line`` and the page there is ``studio_state`` alone (``studio_page`` boots
+    the script with that very state: each test above reads both). Five departures, one at a time,
+    are each named."""
+    code = textwrap.dedent(inspect.getsource(studio.studio_state))
+    assert studio.studio_state.__globals__["source_line"] is studio.source_line
+    assert _x2_state_departures(code) == []
+    line = '"source": source_line(st, page, model.deck, made),'
+    last = "    return state\n"
+    assert code.count(line) == 1 and code.count(last) == 1
+    for changed, reason in (
+        (code.replace(line, line[:-1] + " or None,"), "the state's source is `source_line("),
+        (code.replace(line, line.replace("made", "today")), "model.deck, today)`"),
+        (code.replace(line, f"{line} {line}"), '"source" is named 2 times'),
+        (
+            code.replace(last, f'    state["source"] = "a line"\n{last}'),
+            '"source" is named 2 times',
+        ),
+        (code.replace(last, f"    made = today\n{last}"), "made is bound 2 times"),
+    ):
+        seen = _x2_state_departures(changed)
+        assert any(reason in why for why in seen), (reason, seen)
 
 
 # ── the far line: a thousand items, file names at the cap ─────────────────────────────────────
@@ -1588,13 +1704,14 @@ def test_each_site_says_a_thousand_items_and_whole_file_names_in_the_exports_fro
 ) -> None:
     """Each of the SIX sites on the lists no other test makes — a thousand items on the slides,
     file names at the 120-character cap: the export action hands its renderer, and the page
-    writes on its host, the line typed by hand — every name whole, "1000 items" / "1000 rows"
+    says, the line typed by hand — every name whole, "1000 items" / "1000 rows"
     with no comma, the window's count and not the list's 1007 — and the shared function returns
     that very line for the session's view."""
     kind = "compare" if "compare" in site else "timeline"
     typed = X2_FAR_COMPARE if kind == "compare" else X2_FAR_TIMELINE
     names = (X2_FAR_NAME,) if kind == "timeline" else (X2_FAR_PRIOR_NAME, X2_FAR_CURRENT_NAME)
-    st = _x2_far_session(x2_far, kind)
+    session = _x2_far_session(x2_far, kind)
+    st = marco_of(session)
     # the controls: each name is AT the cap, the list kept it whole, and the typed line has it
     docs = (st.onepager,) if kind == "timeline" else (st.onepager_prior, st.onepager_current)
     assert [len(name) for name in names] == [act.SOURCE_NAME_MAX] * len(names) == [120] * len(names)
@@ -1602,7 +1719,7 @@ def test_each_site_says_a_thousand_items_and_whole_file_names_in_the_exports_fro
     assert all(typed.count(name) == 1 for name in names) and len(set(names)) == len(names)
     # ... and the window DOES leave rows off: 1007 in the list, a thousand — typed "1000" — on
     # the slides
-    assert _whole(st, kind) == X2_FAR_WHOLE == X2_FAR_INSIDE + X2_FAR_EARLY
+    assert _whole(session, kind) == X2_FAR_WHOLE == X2_FAR_INSIDE + X2_FAR_EARLY
     assert typed.count(" · 1000 items · ") + typed.count(" · 1000 rows · ") == 1
     assert "1,000" not in typed and f"· {X2_FAR_WHOLE} " not in typed
     if site in SITES:
@@ -1611,9 +1728,9 @@ def test_each_site_says_a_thousand_items_and_whole_file_names_in_the_exports_fro
         assert not isinstance(got, str), got
         assert handed == [(site, typed)], handed
     else:
-        page, _client = _polaris(st, kind, monkeypatch)
-        assert _is_deck(page, kind), kind
-        assert _source_word(page) == typed
+        page, client = _polaris(session, kind, monkeypatch)
+        assert _is_deck(page), kind
+        assert _source_word(page, client, kind) == typed
         assert handed == []
     if kind == "compare":
         pair, _omitted = page_compare.onepager_compare_view(st)

@@ -6,7 +6,8 @@ control characters removed, length-capped). The cap stays. What changed: the cut
 127-character name read "…Quarterly Review CURRE" in the title, the subtitle and every export,
 with no mark anywhere and no word on the page. Every upload whose name is cut now adds one
 sentence to its one-shot message, with the name's length and the count shown, in both programs
-(Polaris²'s banner and LODESTAR's toast read the same session message).
+(Polaris²'s banner and LODESTAR's toast read the same session message). Since ADR-0612 the
+session that message is on is Marco's in both.
 
 Red-first (2026-12-01, tree 19064915): 12 failed, 2 passed — every test here but the two
 controls. By value where a sentence was missing (``['list', 'compare prior', …] == []``, the
@@ -22,11 +23,12 @@ import html
 import pytest
 from fastapi.testclient import TestClient
 
-from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.web import lodestar_actions
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.lodestar_desk import LodestarState
 from schedule_forensics.web.lodestar_history import History
+from web.marco_kit import marco_of
 from web.onepager_twin import TWIN_ROWS, twin_xlsx
 
 MB = 25 * 1024 * 1024
@@ -49,33 +51,38 @@ RISK_ROWS: tuple[tuple[object, ...], ...] = (
 EMPTY_ROWS: tuple[tuple[object, ...], ...] = (("Swimlane Name", "Task", "Start", "Finish"),)
 
 
+def _session() -> LodestarState:
+    """What Polaris²'s two One-Pager pages hold."""
+    return marco_of(SessionState())
+
+
 def _messages(name: str) -> dict[str, str]:
     """The one-shot message of every upload path for a workbook named ``name``: the Timeline's
     list, both Compare slots, the risk register on either page, and a list or a register that
     draws nothing (those sentences name the file too)."""
     book, risks = twin_xlsx(TWIN_ROWS), twin_xlsx(RISK_ROWS)
     out: dict[str, str] = {}
-    st = SessionState()
+    st = _session()
     actions.load_list(st, name, book, max_bytes=MB)
     assert st.onepager is not None and st.onepager.items
     out["list"] = st.onepager_msg
     for slot in ("prior", "current"):
-        st = SessionState()
+        st = _session()
         actions.load_compare(st, slot, name, book, max_bytes=MB)
         out[f"compare {slot}"] = st.onepager_compare_msg
     for page in ("onepager", "compare"):
-        st = SessionState()
+        st = _session()
         actions.load_risks(st, page, name, risks, max_bytes=MB)
         assert st.onepager_risks is not None
         out[f"risks on {page}"] = st.onepager_compare_msg if page == "compare" else st.onepager_msg
-    st = SessionState()
+    st = _session()
     actions.load_list(st, name, twin_xlsx(EMPTY_ROWS), max_bytes=MB)
     assert st.onepager is not None and not st.onepager.items
     out["empty list"] = st.onepager_msg
-    st = SessionState()
+    st = _session()
     actions.load_compare(st, "prior", name, twin_xlsx(EMPTY_ROWS), max_bytes=MB)
     out["empty compare prior"] = st.onepager_compare_msg
-    st = SessionState()
+    st = _session()
     actions.load_risks(st, "onepager", name, twin_xlsx(RISK_ROWS[:1]), max_bytes=MB)
     assert st.onepager_risks is None and st.onepager_msg.startswith("No usable risks in ")
     out["empty risks"] = st.onepager_msg
@@ -106,7 +113,7 @@ def test_the_cap_stays_and_the_name_is_cut_at_it() -> None:
     """CONTROL (green before and after): the cap is 120 and it is the stored name's length."""
     assert len(LONG) == 127 and len(actions.source_name(LONG)) == 120
     assert actions.source_name(LONG) == SHOWN and SHOWN.endswith("Quarterly Review CURRE")
-    st = SessionState()
+    st = _session()
     actions.load_list(st, LONG, twin_xlsx(TWIN_ROWS), max_bytes=MB)
     assert st.onepager is not None and st.onepager.source == SHOWN
 
@@ -156,7 +163,7 @@ def test_the_notice_counts_the_name_the_page_would_carry(name: str | None, said:
 
 def test_polaris_says_it_on_the_page_banner() -> None:
     st = SessionState()
-    st.onepager_today = TODAY
+    marco_of(st).onepager_today = TODAY
     client = TestClient(create_app(st))
     r = client.post(
         "/onepager/upload",

@@ -8,6 +8,8 @@ Excel export's "Change log" sheet and the box's ``+N more`` were all read from t
 of the comparison, so a task renamed and slipped 92 days outside the window was in no record the
 page offered. And over CAPACITY the slide's box counted only the rows it could draw.
 
+RE-AIMED (ADR-0612): the page is Marco's, and its change log is in the ▦ DATA drawer.
+
 Everything here goes through the real routes — two uploads, the window form, the page, the
 Excel export — and compares what an operator reads on one surface with what they read on the
 next:
@@ -33,7 +35,6 @@ from __future__ import annotations
 import datetime as dt
 import html
 import io
-import json
 import re
 import zipfile
 from typing import Any
@@ -43,10 +44,14 @@ from fastapi.testclient import TestClient
 
 from schedule_forensics.reports import onepager_compare as oc
 from schedule_forensics.reports.xlsx_read import read_xlsx
+from schedule_forensics.web import lodestar_studio as studio
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web import onepager_compare as page_compare
 from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.lodestar_desk import LodestarState
+from web.marco_kit import marco_of
 from web.onepager_twin import twin_xlsx
+from web.test_onepager_surface_uid import _table as _named_table
 
 TODAY = dt.date(2027, 4, 15)
 HEAD = ("Swimlane Name", "Unique ID", "Task", "Start", "Finish", "Complete")
@@ -87,15 +92,21 @@ SCOPE = (
 
 
 @pytest.fixture
-def state() -> SessionState:
-    st = SessionState()
+def session() -> SessionState:
+    return SessionState()
+
+
+@pytest.fixture
+def state(session: SessionState) -> LodestarState:
+    """What the two pages hold: Marco's session, found on Polaris²'s."""
+    st = marco_of(session)
     st.onepager_today = TODAY
     return st
 
 
 @pytest.fixture
-def client(state: SessionState) -> TestClient:
-    return TestClient(create_app(state))
+def client(session: SessionState, state: LodestarState) -> TestClient:
+    return TestClient(create_app(session))
 
 
 def _load(client: TestClient, prior: tuple, current: tuple) -> None:
@@ -126,21 +137,29 @@ def _text(fragment: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", fragment)).split())
 
 
-def _table(page: str, cls: str) -> list[list[str]]:
-    """The body rows of the page's table of class ``cls``, as text."""
-    m = re.search(rf'<table class="[^"]*\b{cls}\b[^"]*"[^>]*>(.*?)</table>', page, re.S)
-    assert m, f"no table of class {cls} on the page"
-    body = m.group(1).split("<tbody>", 1)[1]
-    return [
-        [_text(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
-        for row in re.findall(r"<tr>(.*?)</tr>", body, re.S)
-    ]
+def _table(page: str, name: str) -> list[list[str]]:
+    """The body rows of the page's table named ``name``, as text."""
+    return _named_table(page, name)[1]
 
 
-def _layout(page: str) -> dict[str, Any]:
-    m = re.search(r'<script id=opcData type="application/json">(.*?)</script>', page, re.S)
-    assert m, "no slide on the page"
-    return json.loads(m.group(1))  # type: ignore[no-any-return]
+def _log_caption(page: str) -> str:
+    """What the page says of its change log, at the head of the table itself."""
+    m = re.search(r"<table [^>]*id=lsChangeLog><caption>(.*?)</caption>", page)
+    assert m, "no change log on the page"
+    return _text(m.group(1))
+
+
+def _state(client: TestClient) -> dict[str, Any]:
+    """What the page's script paints from."""
+    got = client.get("/onepager/api/state?page=compare")
+    assert got.status_code == 200
+    return dict(got.json())
+
+
+def _layout(client: TestClient) -> dict[str, Any]:
+    lay = _state(client)["layout"]
+    assert lay, "no slide on the page"
+    return dict(lay)
 
 
 def _sheets(client: TestClient) -> dict[str, list[list[Any]]]:
@@ -160,7 +179,7 @@ def _more(lines: list[str]) -> int:
 
 def _page_log(page: str) -> list[tuple[str, ...]]:
     """The page's change log as ``(Unique ID, swimlane, item, change)``."""
-    return [(r[0], r[1], r[2], r[4]) for r in _table(page, "opc-log-table")]
+    return [(r[0], r[1], r[2], r[4]) for r in _table(page, "Change log")]
 
 
 def _sheet_log(sheets: dict[str, list[list[Any]]]) -> list[tuple[str, ...]]:
@@ -178,8 +197,8 @@ def _the_sheet_log_is_whole(sheets: dict[str, list[list[Any]]]) -> None:
     assert _sheet_log(sheets) == LOG, "the Excel change log is not the whole record"
 
 
-def _more_agrees(page: str, sheets: dict[str, list[list[Any]]]) -> None:
-    lines = _box(_layout(page), "Payload")
+def _more_agrees(client: TestClient, sheets: dict[str, list[list[Any]]]) -> None:
+    lines = _box(_layout(client), "Payload")
     shown = [ln for ln in lines if ": finish " in ln or ln.endswith(": new")]
     in_log = sum(1 for r in sheets["Change log"][1:] if r[1] == "Payload")
     assert shown == ["Sensor fit: finish +19 cal d"] and in_log == 3
@@ -189,7 +208,7 @@ def _more_agrees(page: str, sheets: dict[str, list[list[Any]]]) -> None:
 # ── a date window ─────────────────────────────────────────────────────────────────────────────
 
 
-def test_the_fixture_is_what_its_comment_says(client: TestClient, state: SessionState) -> None:
+def test_the_fixture_is_what_its_comment_says(client: TestClient, state: LodestarState) -> None:
     """CONTROL (green before and after): without a window the page's log is the whole record,
     the box needs no pointer, and nothing speaks of a window."""
     _load(client, PRIOR, CURRENT)
@@ -199,7 +218,7 @@ def test_the_fixture_is_what_its_comment_says(client: TestClient, state: Session
     assert [(e.uid, e.lane, e.name, e.text) for e in oc.change_log(full)] == LOG
     _the_page_log_is_whole(page)
     _the_sheet_log_is_whole(_sheets(client))
-    lay = _layout(page)
+    lay = _layout(client)
     assert [ln["name"] for ln in lay["lanes"]] == ["Payload", "Bus"]
     assert all(_more(s["lines"]) == 0 for s in lay["summaries"])
     assert "does not narrow the change log" not in page
@@ -211,8 +230,8 @@ def test_under_a_date_window_the_page_lists_every_change(client: TestClient) -> 
     page = _page(client)
     _the_page_log_is_whole(page)
     # what the window DOES narrow, as the page always said: the slide, DATA and the counts
-    assert [r[1] for r in _table(page, "opc-table")] == ["Sensor fit", "Sensor test"]
-    summary = {r[0]: r for r in _table(page, "opc-summary-table")}
+    assert [r[1] for r in _table(page, "Compared rows")] == ["Sensor fit", "Sensor test"]
+    summary = {r[0]: r for r in _table(page, "Per-swimlane summary")}
     assert set(summary) == {"Payload", "Total"} and summary["Payload"][1] == "1"
     assert "1 slipped, 0 pulled in, 1 unchanged, 0 new, 0 removed" in _text(page)
     assert "showing 2 of 5 item(s); 3 wholly outside it are left off the slide" in _text(page)
@@ -247,12 +266,11 @@ def test_a_window_that_holds_no_item_still_shows_the_whole_change_log(client: Te
     _window(client, "2030-01-01", "2030-12-31")
     page = _page(client)
     assert "No compared item of 5 falls inside the date window" in page
-    assert "id=opcData" not in page  # no slide
+    assert _state(client)["layout"] is None  # no slide
     _the_page_log_is_whole(page)
-    panel = page.split("id=opcLog", 1)[1].split("</table>", 1)[0]
-    assert "of its 4 entries, 4 are for items the window leaves off the slide" in _text(panel)
+    assert "of its 4 entries, 4 are for items the window leaves off the slide" in _log_caption(page)
     assert page_compare.NO_CHANGES not in page
-    assert 'id=opcLog data-export="/export/xlsx/onepager-compare"' in page and "⤓ EXCEL" in panel
+    assert re.search(r'<a [^>]*href="/export/xlsx/onepager-compare"[^>]*download', page)
     _the_sheet_log_is_whole(_sheets(client))  # and the button it carries exports the same
 
 
@@ -277,22 +295,22 @@ def test_the_timeline_window_notice_names_no_change_log(client: TestClient) -> N
 
 
 def test_the_sentences_that_call_the_log_complete_are_true_under_a_window(
-    client: TestClient, state: SessionState
+    client: TestClient, state: LodestarState
 ) -> None:
     _load(client, PRIOR, CURRENT)
     _window(client)
     page = _page(client)
     said = _text(page)
     assert "it holds every change, drawn or not" in said
-    assert "the complete record the slide's CHANGE SUMMARY column draws from" in said
-    # ... and the page says what the window does not narrow, beside the log itself
-    panel = page.split("id=opcLog", 1)[1].split("</table>", 1)[0]
-    assert SCOPE in _text(panel)
+    caption = _log_caption(page)
+    assert "every compared item that is not plainly unchanged" in caption
+    # ... and the page says what the window does not narrow, at the head of the log itself
+    assert SCOPE in caption
     # the claim, executed: every compared item that is not plainly unchanged is in the table
     full = page_compare.onepager_compare_doc(state)
     assert full is not None
     changed = {r.name for r in full.rows if oc.row_changes(r)}
-    assert changed == {r[2] for r in _table(page, "opc-log-table")} and len(changed) == 4
+    assert changed == {r[2] for r in _table(page, "Change log")} and len(changed) == 4
 
 
 def test_under_a_date_window_the_excel_change_log_is_the_whole_record(client: TestClient) -> None:
@@ -312,9 +330,8 @@ def test_under_a_date_window_the_excel_change_log_is_the_whole_record(client: Te
 def test_the_slides_plus_n_more_agrees_with_the_log_under_a_window(client: TestClient) -> None:
     _load(client, PRIOR, CURRENT)
     _window(client)
-    page = _page(client)
-    _more_agrees(page, _sheets(client))
-    lines = _box(_layout(page), "Payload")
+    _more_agrees(client, _sheets(client))
+    lines = _box(_layout(client), "Payload")
     assert lines[-1] == "+2 more in the change log"
     assert lines[0].startswith("slipped 1 · unchanged 1")  # the counts stay the window's
 
@@ -327,7 +344,7 @@ def test_a_window_that_leaves_no_changed_item_off_says_nothing_more(client: Test
     page = _page(client)
     _the_page_log_is_whole(page)
     assert "does not narrow the change log" not in page
-    assert all(_more(s["lines"]) == 0 for s in _layout(page)["summaries"])
+    assert all(_more(s["lines"]) == 0 for s in _layout(client)["summaries"])
 
 
 def test_mutation_a_log_read_from_the_windows_part_is_three_entries_short(
@@ -336,7 +353,8 @@ def test_mutation_a_log_read_from_the_windows_part_is_three_entries_short(
     def windows_part(st: Any) -> Any:
         return page_compare.onepager_compare_view(st)[0]
 
-    monkeypatch.setattr(page_compare, "change_log_doc", windows_part)
+    # one patch per call site: the drawer's, then the workbook's
+    monkeypatch.setattr(studio, "change_log_doc", windows_part)
     monkeypatch.setattr(actions, "change_log_doc", windows_part)
     _load(client, PRIOR, CURRENT)
     _window(client)
@@ -364,7 +382,7 @@ def test_mutation_a_slide_laid_out_without_the_whole_comparison_points_at_nothin
     _load(client, PRIOR, CURRENT)
     _window(client)
     with pytest.raises(AssertionError, match=r"the box says \+0 more"):
-        _more_agrees(_page(client), _sheets(client))
+        _more_agrees(client, _sheets(client))
 
 
 # ── rows left off at capacity ─────────────────────────────────────────────────────────────────
@@ -384,12 +402,11 @@ def _capacity_pair() -> tuple[tuple, tuple]:
     return (HEAD, *prior), (HEAD, *cur)
 
 
-def _pages(page: str) -> dict[str, Any]:
-    """The page's ``#opcPages`` blob — every slide of a deck of two or more (stage Pq)."""
-    m = re.search(r'<script id=opcPages type="application/json">(.*?)</script>', page, re.S)
-    assert m, "no #opcPages on the page"
-    found: dict[str, Any] = json.loads(m.group(1))
-    return found
+def _pages(client: TestClient) -> dict[str, Any]:
+    """Every slide of a deck of two or more, as the page's script pages through them."""
+    state = _state(client)
+    assert state["pages"], "one slide, no pages"
+    return state
 
 
 def _parts(pages: dict[str, Any], lane: str) -> list[list[str]]:
@@ -414,11 +431,11 @@ def test_over_capacity_every_surface_states_the_same_counts_and_the_same_worst_s
     swimlane continued across slides carries a box with the same counts."""
     _load(client, *_capacity_pair())
     page = _page(client)
-    lay, pages, sheets = _layout(page), _pages(page), _sheets(client)
+    lay, pages, sheets = _layout(client), _pages(client), _sheets(client)
     assert not lay["left_off"] and lay == pages["pages"][0] and len(pages["pages"]) >= 2
     drawn = [p["name"] for pg in pages["pages"] for p in pg["items"]]
     assert len(drawn) == 150
-    table = {r[0]: r for r in _table(page, "opc-summary-table")}
+    table = {r[0]: r for r in _table(page, "Per-swimlane summary")}
     excel = {r[0]: r for r in sheets["Per-swimlane summary"][1:]}
     for lane, worst in WORST.items():
         assert drawn.count(worst) == 1  # the worst slip's row is drawn, once, on some page
@@ -444,7 +461,7 @@ def test_over_capacity_every_surface_states_the_same_counts_and_the_same_worst_s
     assert "Worst slip: Flight software release +403 cal d" in _text(page)
     assert "150 slipped" in _text(page) and "150 slipped" in lay["subtitle"]
     # no left-off warning, so no sentence of it (R-35: stage E decides the disclosure)
-    assert "opLeftOff" not in page and oc.SUMMARY_COUNTS_ALL not in page
+    assert "left off the slide" not in page.lower() and oc.SUMMARY_COUNTS_ALL not in page
     # the EXPORT leaves no row off (LODESTAR 2.5, stage Px): the workbook's Notes carry no such
     # caveat (Pa's deck has no variant of it: every row is drawn, its box counts what it shows),
     # and say once how many slides the export's deck takes
