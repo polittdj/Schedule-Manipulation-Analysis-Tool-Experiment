@@ -31,7 +31,6 @@ from schedule_forensics.web.htmlkit import _DRAWER_HTML as _DRAWER_HTML
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
 from schedule_forensics.web.htmlkit import _e as _e
 from schedule_forensics.web.htmlkit import _utility_takeaway as _utility_takeaway
-from schedule_forensics.web.onepager_common import COMPARE_EXPLAINER
 from schedule_forensics.web.state import _ROLE_BY_ID, _ROLES, SessionState, _Flash
 
 try:  # the installed package version, used to cache-bust static asset URLs on upgrade
@@ -515,7 +514,6 @@ _EXPLAINERS: dict[str, tuple[str, str, str]] = {
         "Use the gap and its growth rate to justify (or refute) a recovery plan: a widening "
         "gap with a flat actual curve will not be closed by optimism.",
     ),
-    "One-Pager Compare": COMPARE_EXPLAINER,
     "Forecast": (
         "Multiple engine-computed finish forecasts side by side: schedule-logic CPM (with started "
         "work anchored to its recorded actual start), the stored as-scheduled finish, and "
@@ -912,7 +910,8 @@ _SPINE: tuple[tuple[str, tuple[_Chapter, ...]], ...] = (
                 "/onepager",
                 (),
                 ("One-Pager Timeline",),
-                "Turn a plain Excel list into a swimlane one-pager and a PowerPoint slide.",
+                "Marco turns an Excel list or a schedule into a swimlane one-pager, a PowerPoint slide "
+                "and a PDF.",
             ),
             _Chapter(
                 "",
@@ -920,8 +919,8 @@ _SPINE: tuple[tuple[str, tuple[_Chapter, ...]], ...] = (
                 "/onepager-compare",
                 (),
                 ("One-Pager Compare",),
-                "Two One-Pager lists side by side: every slip and pull-in in calendar days, "
-                "NEW and REMOVED named.",
+                "Marco sets two lists or two schedules side by side: every slip and pull-in in "
+                "calendar days, NEW and REMOVED named.",
             ),
             _Chapter(
                 "",

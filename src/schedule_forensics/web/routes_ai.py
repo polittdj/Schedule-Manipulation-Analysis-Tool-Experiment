@@ -1067,6 +1067,7 @@ def register_ai(app: FastAPI, kit: RouteKit) -> None:
     @app.post("/settings")
     def update_settings(
         classification: str = Form("CLASSIFIED"),
+        classification_was: str = Form(""),
         backend: str = Form("ollama"),
         model: str = Form("qwen2.5:7b-instruct"),
         qa_mode: str = Form("annotate"),
@@ -1087,6 +1088,11 @@ def register_ai(app: FastAPI, kit: RouteKit) -> None:
             cls = Classification(classification)
         except ValueError:
             cls = Classification.CLASSIFIED  # unknown -> safe default
+        if cls is Classification.UNCLASSIFIED and classification_was == classification:
+            # ADR-0612 (Law 1): the page was opened while the session was Unclassified and nobody
+            # touched the choice; if the session was marked CUI since (another tab, a CUI slide
+            # opened in Marco), saving some OTHER setting here must not lower it again
+            cls = st.ai_config.classification
         if qa_mode not in ("annotate", "strict", "interpretive", "unrestricted"):
             qa_mode = "annotate"
         if second_backend not in ("none", "ollama", "openai"):

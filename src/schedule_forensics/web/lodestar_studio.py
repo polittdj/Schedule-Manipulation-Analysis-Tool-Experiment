@@ -139,7 +139,16 @@ from schedule_forensics.web.lodestar_schedule import (
     unread_named,
     unshaded_named,
 )
-from schedule_forensics.web.lodestar_shell import NAME, VIEWS, frame, json_block, marking_info
+from schedule_forensics.web.lodestar_shell import (
+    MARCO,
+    NAME,
+    VIEWS,
+    Program,
+    frame,
+    json_block,
+    marking_info,
+    program_of,
+)
 from schedule_forensics.web.onepager import (
     COLUMNS_HELP,
     EMPTY_HEAD,
@@ -263,6 +272,11 @@ SCHEDULE_HELP = (
     "right. A .mpp needs Java 17 or later and Marco's converter folder (mpxj); an .xml needs "
     "nothing more."
 )
+
+
+def schedule_help(program: Program) -> str:
+    """:data:`SCHEDULE_HELP`, naming the converter of the program that serves the page."""
+    return SCHEDULE_HELP.replace(MARCO.converter, program.converter)
 
 
 @dataclass(frozen=True)
@@ -1420,11 +1434,11 @@ def _banner(model: PageModel) -> str:
     return f"<div class=ls-banner id=lsBanner>{toast_html(text, 'warn' if error else 'pass')}</div>"
 
 
-def _empty(model: PageModel) -> str:
+def _empty(model: PageModel, program: Program) -> str:
     """The empty studio: the teaching animation, the takeaway head, and the ways in."""
     compare = model.page == "compare"
     if model.cards:
-        return _waiting(model)
+        return _waiting(model, program)
     # the three "Choose …" buttons open the rail's file box by script: with scripting off they
     # are hidden (``data-ls-jsonly``) — the rail's upload form is the plain way in (ZF-05)
     if compare:
@@ -1460,7 +1474,7 @@ def _empty(model: PageModel) -> str:
         "<details><summary>What the Excel list holds</summary>"
         f'<p style="margin:8px 0 0">{COLUMNS_HELP}</p></details>'
         "<details><summary>What a schedule gives</summary>"
-        f'<p style="margin:8px 0 0">{SCHEDULE_HELP}</p></details>'
+        f'<p style="margin:8px 0 0">{schedule_help(program)}</p></details>'
         '<div class="ls-slidebox ls-demo-box" id=lsDemoBox hidden>'
         '<div id=lsSlide class=ls-slide role=img aria-label="The example slide (a demonstration)"></div>'
         "<div class=ls-demo-note id=lsDemoNote hidden role=status aria-live=polite>"
@@ -1471,7 +1485,7 @@ def _empty(model: PageModel) -> str:
     )
 
 
-def _waiting(model: PageModel) -> str:
+def _waiting(model: PageModel, program: Program) -> str:
     """The main column while a schedule draws nothing: what the page says to choose, and a link
     to each card where it is chosen — never the Excel invitations (the template, the example,
     "What the Excel list holds"): a schedule is loaded, and none of them is its next step."""
@@ -1484,7 +1498,7 @@ def _waiting(model: PageModel) -> str:
         f"<h2 id=lsEmptyHead>{_e(model.head)}</h2><p>{model.sub_html}</p>"
         f'<div class="ls-row ls-centered">{links}</div>'
         "<details><summary>What a schedule gives</summary>"
-        f"<p class=ls-help-p>{SCHEDULE_HELP}</p></details>"
+        f"<p class=ls-help-p>{schedule_help(program)}</p></details>"
         "</div></section>"
     )
 
@@ -2126,7 +2140,7 @@ def main_region(st: OnePagerSession, model: PageModel, history: History, today: 
     parts.append(_history_panel(history))
     parts.append(_banner(model))
     if model.kind in ("empty", "unusable"):
-        parts.append(_empty(model))
+        parts.append(_empty(model, program_of(st)))
     else:
         # the toolbar's words are the page's documents' (a schedule's speak of tasks)
         doc = st.onepager
@@ -2879,7 +2893,7 @@ LIBREOFFICE_MEASURED = (
 )
 
 
-def _restore_section(page: str) -> str:
+def _restore_section(page: str, program: Program) -> str:
     """Restore a slide — a drop zone for any file LODESTAR exported (ADR-0544): the slide,
     its dates, its logic links and its risks come back, on the page the export came from. What a
     restore does to the marking and the data date is said as it is."""
@@ -2897,9 +2911,8 @@ def _restore_section(page: str) -> str:
         # what comes back, and no more (LODESTAR 2.10.1, ADR-0584): a file may raise the marking,
         # never lower it (R-105); an export made with no data date set holds none to bring back
         "<div class=ls-fine>The slide comes back as it was exported — its lists, title, dates, "
-        "the data date you set, logic links and risks — and lands on the page it came from. A file "
-        "marked CUI marks both pages CUI; a file marked Unclassified leaves a page marked CUI as "
-        "it is. An "
+        "the data date you set, logic links and risks — and lands on the page it came from. "
+        f"{_e(program.restore_marking)} An "
         f"export re-saved by PowerPoint restores ({POWERPOINT_VERIFIED}). A PowerPoint re-saved by "
         "another program restores only if that program kept the record or the alt text on its "
         f"shapes ({LIBREOFFICE_MEASURED}). A PDF saved from "
@@ -3819,6 +3832,7 @@ def _percent_item(st: OnePagerSession, model: PageModel) -> str:
 def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     """The MENU BAR's HTML — the third region the script swaps (P9) — and its panes."""
     page = model.page
+    program = program_of(st)
     compare = page == "compare"
     base = PAGES[page][0]
     slide = model.kind == "slide"
@@ -3838,7 +3852,7 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
     timescale = _timescale_section(st, model)
     grounds = _lanes_section(_grounds_form(st, model), GROUNDS_WORDS) if shaped else ""
     colours = _lanes_section(_colours_form(st, model), COLOURS_WORDS) if shaped else ""
-    restore = _restore_section(page).replace(
+    restore = _restore_section(page, program).replace(
         "</section>", f"<div class=ls-fine>{_e(EXPORT_FINE)}</div></section>", 1
     )
     panes = [
@@ -3882,18 +3896,19 @@ def bar_region(st: OnePagerSession, model: PageModel, history: History) -> str:
         _item_link("Restore a slide…", "#lsPaneRestore", pane="lsPaneRestore"),
         _item_form("Clear both" if compare else "Clear", f"{base}/clear") if loaded else "",
         *_export_items(model),
-        _item_form("Quit", "/quit", attrs=' title="Stop Marco"'),
+        _item_form("Quit", "/quit", attrs=' title="Stop Marco"') if program.stands_alone else "",
+        _item_link(program.back, program.home) if program.back else "",
     ]
     edit_items = [
         _item_form(
             "Undo",
-            "/undo",
+            program.undo,
             nxt,
             attrs=f' title="{_e(history.undo_label)}"' if history.past else " disabled",
         ),
         _item_form(
             "Redo",
-            "/redo",
+            program.redo,
             nxt,
             attrs=f' title="{_e(history.redo_label)}"' if history.future else " disabled",
         ),
@@ -4028,12 +4043,15 @@ TOUR: tuple[tuple[str, str, str], ...] = (
 )
 
 
-def studio_config() -> dict[str, Any]:
+def studio_config(program: Program) -> dict[str, Any]:
     """The studio's fixed copy and tables — the tour, the demos, the link types, the views —
     handed to the script once per page (one copy, here)."""
 
     return {
-        "tour": [{"target": t, "title": ti, "body": b} for t, ti, b in TOUR],
+        "tour": [
+            {"target": t, "title": ti, "body": (t == "marking" and program.tour_marking) or b}
+            for t, ti, b in TOUR
+        ],
         "demos": [{"id": d, "label": lab, "blurb": bl} for d, lab, bl in DEMOS],
         "linkNames": dict(LINK_NAMES),
         "linkTypes": list(LINK_TYPES),
@@ -4041,6 +4059,11 @@ def studio_config() -> dict[str, Any]:
         "views": [{"value": v, "label": lab} for v, lab in VIEWS],
         "hintNone": HINT_NONE,
         "pages": {k: {"path": v[0], "label": v[1]} for k, v in PAGES.items()},
+        "api": program.api,
+        "tab": program.tab,
+        "gone": program.gone,
+        "standsAlone": program.stands_alone,
+        "home": {"path": program.home, "label": program.back},
     }
 
 
@@ -4063,9 +4086,10 @@ def source_line(st: OnePagerSession, page: str, deck: Deck | None, made: dt.date
         return None
     if page == "compare":
         pair = onepager_compare_view(st)[0]
-        return None if pair is None else compare_source(pair, made, NAME)
+        return None if pair is None else compare_source(pair, made, program_of(st).maker)
     view = onepager_view(st)[0]
-    return None if view is None else timeline_source(view, made, NAME, mark=hand_mark(st))
+    maker = program_of(st).maker
+    return None if view is None else timeline_source(view, made, maker, mark=hand_mark(st))
 
 
 def _status_key(st: OnePagerSession, page: str) -> dict[str, str]:
@@ -4198,6 +4222,7 @@ def studio_page(
         f'<aside class=ls-rail id=lsRail aria-label="Studio controls">{regions["rail"]}</aside>'
     )
     path, label, _icon, _eyebrow = PAGES[page]
+    program = program_of(st)
     return frame(
         label,
         work,
@@ -4206,7 +4231,8 @@ def studio_page(
         unclassified=bool(getattr(st, "unclassified", False)),
         undo=history.undo_label,
         redo=history.redo_label,
-        data=json_block("lsConfig", studio_config()) + json_block("lsState", state),
+        data=json_block("lsConfig", studio_config(program)) + json_block("lsState", state),
         scripts=SCRIPTS,
         page=page,
+        program=program,
     )

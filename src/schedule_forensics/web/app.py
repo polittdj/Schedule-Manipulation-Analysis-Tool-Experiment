@@ -28,7 +28,8 @@ from schedule_forensics.ai.ollama_process import OllamaLauncher
 from schedule_forensics.engine.cache import get_default_cache
 from schedule_forensics.logging_redaction import configure_logging
 from schedule_forensics.net_guard import assert_local_only, is_loopback_host
-from schedule_forensics.web.chrome import _ASSET_VERSION
+from schedule_forensics.web.chrome import _ASSET_VERSION, _cui_marking
+from schedule_forensics.web.lodestar_shell import marking_info
 from schedule_forensics.web.offload import shutdown_offload
 from schedule_forensics.web.routekit import logger, route_kit
 from schedule_forensics.web.routes_ai import register_ai
@@ -219,7 +220,9 @@ def create_app(
         app.state.last_beat = time.monotonic()
         app.state.browser_seen = True
         app.state.closing_at = None  # a live page cancels any pending close (ADR-0482)
-        return JSONResponse({"ok": True})
+        # the marking a page that was left open compares its own with (ADR-0612, static/marking.js)
+        unclassified = _cui_marking(session())[0] == "unclassified"
+        return JSONResponse({"ok": True, "marking": marking_info(unclassified)})
 
     @app.get("/api/whoami")
     def whoami() -> JSONResponse:

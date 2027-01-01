@@ -30,6 +30,7 @@ carries it verbatim. It defines no Jinja layout: Polaris²'s one page layout liv
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import Any
 
 from schedule_forensics.web.htmlkit import _DRAWER_HTML, CUI_MARKING, UNCLASSIFIED_MARKING, _e
@@ -152,6 +153,63 @@ def compliance_drawer() -> str:
     return _DRAWER_HTML.format(locality=_LOCALITY, where="with the marking switch at the top")
 
 
+@dataclass(frozen=True)
+class Program:
+    """The program these pages are served by: every word, address and control that is not the same
+    when Marco is a program of his own (the defaults) and when Polaris² serves him (ADR-0612). A
+    sentence that is true of one and false of the other belongs here, and nowhere else."""
+
+    #: who an export says made it
+    maker: str = NAME
+    #: what the browser's tab says after the page's name
+    tab: str = NAME
+    #: where the studio's calls go, and the two forms that step back and forward
+    api: str = "/api/"
+    undo: str = "/undo"
+    redo: str = "/redo"
+    #: where the mark in the header leads, and what it says there
+    home: str = "/launch?replay=1"
+    home_title: str = "The launch page"
+    #: the words of a link back to the program he is part of; ``""`` on his own
+    back: str = ""
+    #: whether the page has a marking switch and a Quit: the program's own, never a part's...
+    stands_alone: bool = True
+    #: ...and where the marking is set instead: the address, and the link's words
+    marking_at: str = ""
+    marking_link: str = ""
+    #: the handling notice whole; ``""`` is his own (:func:`compliance_drawer`)
+    drawer: str = ""
+    #: HTML over the work area: a warning the program owes every one of its pages
+    warning: str = ""
+    chip: str = "LOCAL · 127.0.0.1 · NO AI"
+    promise: str = "Nothing you load leaves this computer."
+    #: the tour's last step, on the marking, where the studio's own words are not true
+    tour_marking: str = ""
+    #: what a restore does to the marking, and what it says when it kept the session's
+    restore_marking: str = (
+        "A file marked CUI marks both pages CUI; a file marked Unclassified leaves a page marked "
+        "CUI as it is."
+    )
+    #: (``""``: the record reader's own words)
+    kept_cui: str = ""
+    #: what reading a ``.mpp`` needs beside Java
+    converter: str = "Marco's converter folder (mpxj)"
+    #: what the page says when nothing answers
+    gone: str = "Marco is not answering — is its window still open?"
+    #: scripts of the program's own, after the studio's
+    scripts: tuple[str, ...] = ()
+
+
+#: Marco as a program of his own.
+MARCO = Program()
+
+
+def program_of(st: object) -> Program:
+    """The program that serves ``st``'s pages: what its server put there, or Marco himself."""
+    found = getattr(st, "program", None)
+    return found if isinstance(found, Program) else MARCO
+
+
 def credit_html() -> str:
     return (
         f"Created by <b>{_e(AUTHOR)}</b> · questions or issues: "
@@ -176,7 +234,9 @@ def _iconbtn(name: str, label: str, *, attrs: str = "", kind: str = "button") ->
     )
 
 
-def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> str:
+def header(
+    path: str, *, unclassified: bool, undo: str = "", redo: str = "", program: Program = MARCO
+) -> str:
     """The 56-px header. ``undo`` / ``redo`` are the labels of the steps they would take (``""``
     when there is none — the button is then disabled)."""
     tabs = "".join(
@@ -192,23 +252,29 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> 
     redo_attrs = " id=lsRedo" + ("" if redo else " disabled")
     return (
         "<header class=ls-header role=banner>"
-        '<a class=ls-brand href="/launch?replay=1" title="The launch page">'
+        f'<a class=ls-brand href="{_e(program.home)}" title="{_e(program.home_title)}">'
         f"<span class=ls-brand-mark aria-hidden=true>{head()}</span>"
         f"<b class=ls-brand-name>{NAME}</b><span class=ls-brand-tag>{TAGLINE}</span></a>"
-        f'<nav class=aismat-tabs aria-label="{NAME} pages">{tabs}</nav>'
+        + (
+            f'<a class="aismat-btn aismat-btn--secondary aismat-btn--sm ls-back" id=lsBack '
+            f'href="{_e(program.home)}"><span>← {_e(program.back)}</span></a>'
+            if program.back
+            else ""
+        )
+        + f'<nav class=aismat-tabs aria-label="{NAME} pages">{tabs}</nav>'
         "<span class=ls-spacer></span>"
         '<button type=button class="ls-cmd ls-js-only" data-ls-palette aria-haspopup=dialog>'
         f"{icon('search', 14)}<span class=ls-cmd-text>Run a command…</span>"
         "<span class=ls-kbd>⌘K</span></button>"
         "<div class=ls-hdr-group>"
-        f'<form action="/undo" method=post class=ls-inline>{nxt}'
+        f'<form action="{program.undo}" method=post class=ls-inline>{nxt}'
         + _iconbtn(
             "undo-2",
             f"Undo — {undo}" if undo else "Nothing to undo",
             attrs=undo_attrs,
             kind="submit",
         )
-        + f'</form><form action="/redo" method=post class=ls-inline>{nxt}'
+        + f'</form><form action="{program.redo}" method=post class=ls-inline>{nxt}'
         + _iconbtn(
             "redo-2",
             f"Redo — {redo}" if redo else "Nothing to redo",
@@ -220,6 +286,23 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> 
         '<div class="ls-view ls-js-only"><div class=aismat-selectwrap>'
         f'<select class="aismat-select aismat-select--sm" data-ls-view aria-label="View">{views}</select>'
         f"<span class=aismat-selectwrap__chev>{icon('chevron-down', 16)}</span></div></div>"
+        + (_own_controls(nxt, info) if program.stands_alone else _marking_link(program))
+        + "</header>"
+    )
+
+
+def _marking_link(program: Program) -> str:
+    """Where the marking is set, in the switch's place, when it is not the page's to set."""
+    return (
+        f'<a class="aismat-btn aismat-btn--secondary aismat-btn--sm" id=lsMarkingAt '
+        f'data-tour=marking href="{_e(program.marking_at)}">{icon("shield", 14)}'
+        f"<span>{_e(program.marking_link)}</span></a>"
+    )
+
+
+def _own_controls(nxt: str, info: dict[str, str]) -> str:
+    """The marking switch and Quit: the controls of Marco as a program of his own."""
+    return (
         f'<form action="/marking" method=post class=ls-inline data-tour=marking>'
         f'<input type=hidden name=marking value="{info["flip"]}" data-ls-flip>{nxt}'
         + _btn(
@@ -239,25 +322,25 @@ def header(path: str, *, unclassified: bool, undo: str = "", redo: str = "") -> 
             attrs=' title="Stop Marco"',
             cls="ls-quit",
         )
-        + "</form></header>"
+        + "</form>"
     )
 
 
-def credit_strip() -> str:
+def credit_strip(program: Program = MARCO) -> str:
     return (
         f"<div class=ls-credit><span class=ls-credit-who>{credit_html()}</span>"
-        f"<span class=ls-spacer></span>{compliance_drawer()}"
+        f"<span class=ls-spacer></span>{program.drawer or compliance_drawer()}"
         '<span class="ls-credit-keys ls-js-only">⌘K commands · ⌘Z undo · ⇧⌘Z redo · Esc closes</span>'
         "</div>"
     )
 
 
-def status_bar() -> str:
+def status_bar(program: Program = MARCO) -> str:
     return (
         "<footer class=ls-status role=contentinfo>"
         '<span class="aismat-airgap aismat-airgap--pass" title="Data sovereignty status">'
-        f"<span class=aismat-airgap__dot></span>{icon('hard-drive', 13)}LOCAL · 127.0.0.1 · NO AI</span>"
-        "<span>Nothing you load leaves this computer.</span><span class=ls-spacer></span>"
+        f"<span class=aismat-airgap__dot></span>{icon('hard-drive', 13)}{_e(program.chip)}</span>"
+        f"<span>{_e(program.promise)}</span><span class=ls-spacer></span>"
         f"<span>{NAME} {VERSION} · Created by {_e(AUTHOR)} · "
         f'<a href="mailto:{_e(CONTACT)}">{_e(CONTACT)}</a></span></footer>'
     )
@@ -314,37 +397,40 @@ def frame(
     scripts: tuple[str, ...] = (),
     page: str = "",
     bar: str = "",
+    program: Program = MARCO,
 ) -> str:
     """One full LODESTAR page: ``work`` (the work area's HTML) in the frame. ``data`` is the
     page's JSON blocks; ``scripts`` the static scripts loaded at the end of the body. ``bar`` is
     the menu bar and its panes (LODESTAR 2.8, item 12 — the studio's third swapped region), right
     under the header; a page with none carries the element EMPTY (hidden), so the frame has one
     shape everywhere."""
-    tail = "".join(f'<script src="/static/{s}"></script>' for s in scripts)
+    tail = "".join(f'<script src="/static/{s}"></script>' for s in (*scripts, *program.scripts))
     return (
         '<!doctype html><html lang="en" translate="no" class=no-js data-theme=bright><head>'
         f"<meta charset=utf-8>{NO_TRANSLATE}"
         '<meta name=viewport content="width=device-width,initial-scale=1">'
-        f"<title>{_e(title)} — {NAME}</title>{_HEAD}</head>"
+        f"<title>{_e(title)} — {_e(program.tab)}</title>{_HEAD}</head>"
         f'<body class="ls-app lodestar"{f" data-page={page}" if page else ""}>{sprite()}'
         "<div class=ls-root id=lsRoot>"
         f"{mark_bar(unclassified, 'top')}"
-        f"{header(path, unclassified=unclassified, undo=undo, redo=redo)}"
+        f"{header(path, unclassified=unclassified, undo=undo, redo=redo, program=program)}"
         f"<div class=ls-bar id=lsBar>{bar}</div>"
-        f"{credit_strip()}"
+        f"{program.warning}{credit_strip(program)}"
         f"<div class=ls-work>{work}</div>"
-        f"{status_bar()}"
+        f"{status_bar(program)}"
         f"{mark_bar(unclassified, 'bottom')}"
         f"{overlays()}</div>{print_guard(unclassified)}{data}{tail}</body></html>"
     )
 
 
-def lodestar_page(title: str, body: str, *, path: str, unclassified: bool) -> str:
+def lodestar_page(
+    title: str, body: str, *, path: str, unclassified: bool, program: Program = MARCO
+) -> str:
     """A plain LODESTAR page — ``body`` (HTML) in the frame's main column, no rail and no studio
     script. Used where the studio cannot be: an upload refused before it was read (the body cap,
     ADR-0539's review UILD-4), so the operator still sees the frame — the credit, the marking."""
     work = f'<main class=ls-main id=lsMain style="max-width:880px">{body}</main>'
-    return frame(title, work, path=path, unclassified=unclassified)
+    return frame(title, work, path=path, unclassified=unclassified, program=program)
 
 
 #: The stopped page's own styles — inline, because the server that would serve a stylesheet is

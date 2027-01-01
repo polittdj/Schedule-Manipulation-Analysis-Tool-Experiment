@@ -57,7 +57,7 @@ from schedule_forensics.web import lodestar_actions as studio_actions
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web.lodestar_history import History
 from schedule_forensics.web.lodestar_schedule import Part, digest
-from schedule_forensics.web.lodestar_shell import NAME, lodestar_page, marking
+from schedule_forensics.web.lodestar_shell import MARCO, Program, lodestar_page, marking
 from schedule_forensics.web.lodestar_studio import (
     PAGES,
     deck_blob,
@@ -230,8 +230,9 @@ def _read_by_marco(data: bytes, name: str | None, sniffed: intake.Sniffed) -> Sc
 class Host:
     """What differs between the programs that serve the One-Pager through this module."""
 
-    #: the program's name, as its exports say who made them
-    name: str = NAME
+    #: the program, as its pages and exports say it — asked for under the session's lock, before
+    #: anything is drawn, because what it says may follow the rest of that program (ADR-0612)
+    program: Callable[[], Program] = lambda: MARCO
     #: a schedule's bytes to the schedule, or the sentence that refuses them (no lock is held)
     read_schedule: Callable[[bytes, str | None, intake.Sniffed], Schedule | str] = _read_by_marco
 
@@ -290,6 +291,8 @@ class LodestarState:
     #: the last refusal of the Timescale box (``OnePagerSession`` says why it is kept)
     onepager_timescale_refused: RefusedChoice | None = None
     unclassified: bool = False
+    #: the program that serves the pages (ADR-0612): the desk puts it here before it draws
+    program: Program = MARCO
     #: the session log — undo and redo for every committed change (ADR-0543)
     history: History = field(default_factory=History, repr=False)
     lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
@@ -369,11 +372,13 @@ class Desk:
     def get(self, path: str, query: str) -> _Reply:
         """A page, the state or an export — ``query`` is the address's, undecoded."""
         with self.state.lock:
+            self.state.program = self.host.program()
             return self._get(path, query)
 
     def form(self, path: str, form: dict[str, str]) -> _Reply:
         """A form route: its action, then the redirect to where the page shows it."""
         with self.state.lock:
+            self.state.program = self.host.program()
             before = _slots(self.state)
             try:
                 return self._post(path, form)
@@ -384,6 +389,7 @@ class Desk:
         """A studio call (``/api/…``) with the fields :func:`json_fields` read."""
         body = {k: v for k, v in raw.items() if isinstance(v, str)}
         with self.state.lock:
+            self.state.program = self.host.program()
             before = _slots(self.state)
             try:
                 return self._api(path, body, raw)
@@ -417,8 +423,13 @@ class Desk:
             f'<div class="notice warn" role=alert>{sentence}</div>'
             f'<p><a href="{back}">Back to the {name}</a></p>'
         )
-        unclassified = self.state.unclassified
-        page_html = lodestar_page(name, body, path=back, unclassified=unclassified)
+        page_html = lodestar_page(
+            name,
+            body,
+            path=back,
+            unclassified=self.state.unclassified,
+            program=self.host.program(),
+        )
         return _Reply(refused.status, page_html.encode("utf-8"), _HTML)
 
     def dates(self, page: str = "timeline") -> tuple[dt.date, dt.date]:
@@ -448,6 +459,7 @@ class Desk:
         then)."""
         st = self.state
         with st.lock:
+            st.program = self.host.program()
             before = _slots(st)
             try:
                 if moved is not None and self.generations[moved[0]] != moved[1]:
@@ -591,7 +603,7 @@ class Desk:
         compare_route = path in ("/onepager-compare",) or path.endswith("/onepager-compare")
         today, made = self.dates("compare" if compare_route else "timeline")
         _cls, text = marking(st.unclassified)
-        name = self.host.name
+        name = st.program.maker
         for page, (route, _label, _icon, _eyebrow) in PAGES.items():
             if path == route:
                 return _html(studio_page(st, st.history, page, today, made))

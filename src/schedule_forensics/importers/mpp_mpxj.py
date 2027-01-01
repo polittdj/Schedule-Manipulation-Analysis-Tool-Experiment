@@ -1182,6 +1182,26 @@ def _convert(input_path: Path, output_path: Path, cap: MppCapability, work_dir: 
     _convert_one_shot(input_path, output_path, cap, work_dir)
 
 
+def mspdi_of_mpp(data: bytes, shown: str) -> bytes:
+    """The MS Project XML of a native ``.mpp`` handed over as bytes, by the converter and the Java
+    :func:`parse_mpp` uses, for the One-Pager pages (ADR-0612): a file the Import page opens, they
+    open too. ``data`` and what it is converted to stand in ONE private folder (0700) that is
+    removed when this returns, whatever happened; the file's own name is never part of a path.
+    Raises :class:`ImporterError`, whose sentence names the file as ``shown``."""
+    cap = probe_mpp_capability()
+    if not cap.available:
+        raise ImporterError(cap.reason)
+    with tempfile.TemporaryDirectory(prefix="sf-mpxj-") as tmp:
+        work_dir = Path(tmp)
+        given, made = work_dir / "input.mpp", work_dir / "converted.xml"
+        given.write_bytes(data)
+        try:
+            _convert_one_shot(given, made, cap, work_dir)
+        except ImporterError as exc:
+            raise ImporterError(str(exc).replace(given.name, shown)) from exc
+        return made.read_bytes()
+
+
 def parse_mpp(path: str | os.PathLike[str]) -> Schedule:
     """Parse a native MS Project ``.mpp`` (or ``.mpt``) into a :class:`Schedule`.
 

@@ -194,6 +194,16 @@ def read(data: bytes, name: str | None, sniffed: Sniffed) -> Schedule | str:
         xml = data
     else:
         raise ValueError(f"not a schedule kind: {sniffed.kind}")
+    schedule = schedule_of(xml, name)
+    if used is None or isinstance(schedule, str):
+        return schedule
+    # the converter that read it, for the page alone (lane CONV, R-139 D3-D4)
+    return replace(schedule, converted_by=(used.path, used.sha256))
+
+
+def schedule_of(xml: bytes, name: str | None) -> Schedule | str:
+    """The schedule of MS Project XML, whoever converted it, or the refusal sentence — the
+    reader's, or this module's for a date no slide can draw."""
     try:
         schedule = read_mspdi(xml, shown(name))
     except ScheduleError as refusal:
@@ -208,10 +218,7 @@ def read(data: bytes, name: str | None, sniffed: Sniffed) -> Schedule | str:
         # R-110 N3: a date no slide can draw never reaches the page (MS Project writes none) — a
         # task's dates, and the status date, which lane DD draws as the data date (ATTACK-R A-2)
         return f"{shown(name)} was not loaded: it holds a date no slide can draw — {OUTSIDE_DRAWN}."
-    if used is None:
-        return schedule
-    # the converter that read it, for the page alone (lane CONV, R-139 D3-D4)
-    return replace(schedule, converted_by=(used.path, used.sha256))
+    return schedule
 
 
 def take(data: bytes, name: str | None) -> Intake:

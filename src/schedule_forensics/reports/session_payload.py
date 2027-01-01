@@ -2700,7 +2700,8 @@ def restore_payload(
             " No data date was set in the export: each page draws its schedule's status date, "
             f"or the computer's date when its schedule has none (this page: {this})." + said
         )
-    kept = f" {KEPT_CUI}" if kept_cui else ""
+    words = getattr(getattr(st, "program", None), "kept_cui", "") or KEPT_CUI
+    kept = f" {words}" if kept_cui else ""
     return Restored(
         page,
         f"Restored the {page.capitalize()} slide from {sources}: {what}.{said}{kept}{tail}"

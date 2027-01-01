@@ -18,7 +18,12 @@
 // that beat is sent immediately on load, below, before any interval is scheduled.
 (function () {
   function beat() {
-    fetch('/api/heartbeat', { method: 'POST' }).catch(function () {});
+    // the answer carries the session's marking (ADR-0612): marking.js repaints a page that says
+    // another one
+    fetch('/api/heartbeat', { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.marking) window.dispatchEvent(new CustomEvent('sf-marking', { detail: j.marking })); })
+      .catch(function () {});
   }
   beat();
   var hb = setInterval(beat, 3000);

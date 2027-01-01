@@ -21,7 +21,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, fields
-from typing import TYPE_CHECKING, Any, TypeVar, cast
+from typing import TYPE_CHECKING, TypeVar, cast
 
 from schedule_forensics.ai import (
     AIBackend,
@@ -95,12 +95,9 @@ from schedule_forensics.engine.trend import (
 from schedule_forensics.model.saved_view import SavedFilter, SavedGroup
 from schedule_forensics.model.schedule import Schedule
 from schedule_forensics.model.task import Task
-from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem
-from schedule_forensics.reports.onepager_links import Link
 
 if TYPE_CHECKING:
-    from schedule_forensics.reports.onepager_risks import RiskDoc
-    from schedule_forensics.reports.onepager_tiers import RefusedChoice, Timescale
+    from schedule_forensics.web.lodestar_desk import Desk
 
 
 @dataclass(frozen=True)
@@ -772,68 +769,11 @@ class SessionState:
     #: was indistinguishable from a confirmation at a glance. Set alongside the message at each
     #: site; cleared with it on render.
     sra_import_is_error: bool = False
-    # ── /onepager (ADR-0446): the parsed three-column list, its slide title, and the one-shot
-    # import message — session-wide like everything else here, cleared by "Clear the list" ──
-    onepager: OnePagerDoc | None = None
-    onepager_title: str = ""
-    onepager_msg: str | None = None
-    #: Whether :attr:`onepager_msg` reports a FAILURE (the ADR-0313 rule: a failure never renders
-    #: in the success style).
-    onepager_is_error: bool = False
-    #: The operator's DATA DATE for both One-Pager pages (ADR-0541): the red line each slide
-    #: draws, its caption and its legend entry. ``None`` is the computer's date. (Before
-    #: ADR-0541 this was a test seam only — the tests that freeze it now freeze the data date.)
-    onepager_today: dt.date | None = None
-    #: The operator's date window on /onepager — ``(first day, last day)``, both inclusive — or
-    #: ``None`` for the whole list (ADR-0527). Kept across a replaced list; cleared with the list.
-    onepager_window: tuple[dt.date, dt.date] | None = None
-    # ── /onepager-compare (ADR-0465): the PRIOR and CURRENT lists (the operator's choice of slot,
-    # never inferred), the slide title, and the one-shot message — cleared by "Clear both lists" ──
-    onepager_prior: OnePagerDoc | None = None
-    onepager_current: OnePagerDoc | None = None
-    onepager_compare_title: str = ""
-    onepager_compare_msg: str | None = None
-    #: Whether :attr:`onepager_compare_msg` reports a FAILURE (the ADR-0313 rule).
-    onepager_compare_is_error: bool = False
-    #: The date window on /onepager-compare (ADR-0527), as :attr:`onepager_window`.
-    onepager_compare_window: tuple[dt.date, dt.date] | None = None
-    #: The operator's logic links on each One-Pager page (ADR-0539), in the order made. Kept
-    #: across a replaced list (every link whose items the new list still holds is drawn again;
-    #: the rest are named, never dropped); cleared with the list, and by a session wipe.
-    onepager_links: tuple[Link, ...] = ()
-    onepager_compare_links: tuple[Link, ...] = ()
-    #: The one-shot result of the last logic-link action on each page, shown inside the links
-    #: block the browser lands on (ADR-0539) — never in the banner above the slide, scrolled away.
-    onepager_links_msg: str | None = None
-    onepager_links_is_error: bool = False
-    onepager_compare_links_msg: str | None = None
-    onepager_compare_links_is_error: bool = False
-    #: each One-Pager page's last laid-out slide, keyed by everything it was computed from
-    #: (ADR-0540; ``web.onepager.cached_layout``)
-    onepager_cache: dict[str, tuple[Any, Any]] = field(default_factory=dict)
-    #: The One-Pager risk register (ADR-0544) — loaded only by LODESTAR; Polaris²'s pages never
-    #: set it, and the shared layout code reads it as ``None`` here.
-    onepager_risks: RiskDoc | None = None
-    #: The swimlane colours chosen in LODESTAR (2.8, item 11) — Polaris²'s pages never set them;
-    #: a restored LODESTAR export may carry them (``reports.session_payload``, format 6).
-    onepager_lane_colours: tuple[tuple[str, int], ...] = ()
-    #: The swimlane backgrounds and Compare's "Pushed by / Why" switch (LODESTAR 2.8.1) —
-    #: LODESTAR's only; Polaris²'s pages never set them, so its slides are what they were.
-    onepager_lane_grounds: tuple[tuple[str, str], ...] = ()
-    onepager_compare_push: bool = False
-    #: Items added by hand (LODESTAR 2.8, item 8) — LODESTAR's Timeline only; Polaris²'s pages
-    #: never set them, so its slides draw none, and the mark's switch stays on.
-    onepager_manual: tuple[OnePagerItem, ...] = ()
-    onepager_manual_mark: bool = True
-    #: Each slide's chosen timeline rows (LODESTAR 2.10) — LODESTAR's only; Polaris²'s pages never
-    #: set them, so its slides keep years over months.
-    onepager_timescale: Timescale | None = None
-    onepager_compare_timescale: Timescale | None = None
-    #: Whether each slide shows its schedule's % complete (LODESTAR 2.10): the same; Polaris²'s
-    #: pages take Excel lists, which have none.
-    onepager_percent: bool = True
-    onepager_compare_percent: bool = True
-    onepager_timescale_refused: RefusedChoice | None = None
+    #: Marco, where he is part of Polaris² (ADR-0612): everything the two One-Pager pages hold, the
+    #: lists, the slides' settings, the undo log and its own lock, in ONE object that
+    #: :mod:`~schedule_forensics.web.marco` makes when a page first asks. A wipe puts ``None`` here:
+    #: an upload that began before it finishes into the object that was thrown away.
+    marco: Desk | None = None
     # JCL joint cost-&-schedule confidence settings (ADR-0269). Blank targets (None) mean
     # "use the run's deterministic finish / EAC"; td_share is the time-dependent cost share
     # τ; the 1/1/1 multipliers mean cost-estimating uncertainty is OFF (duration-driven

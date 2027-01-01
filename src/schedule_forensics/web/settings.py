@@ -763,6 +763,7 @@ def _settings_body(
 &middot; cross-check model: <b>{second_status}</b> &middot; tool version: <b data-tool-version>{_e(_ASSET_VERSION)}</b></p>
 {_receipt_html(receipt)}{status_note}<div data-backend-only="ollama">{runtime_note}</div>
 <form action="/settings" method=post>
+<input type=hidden name=classification_was value="{_e(cfg.classification)}">
 <p>Classification:
 <select name=classification>
 <option value=CLASSIFIED{sel("CLASSIFIED", cfg.classification)}>CLASSIFIED (CUI — local only)</option>

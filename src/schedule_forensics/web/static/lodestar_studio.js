@@ -60,7 +60,7 @@
     }
     var m = moves(action, body.page);
     hold(m);
-    return post("/api/" + action, body).then(function (res) {
+    return post(CFG.api + action, body).then(function (res) {
       view.busy = false;
       letGo(m);
       if (!res.ok) { view.scaleSent = null; toast(res.data && res.data.error ? res.data.error : "Marco refused that.", "warn"); flushQueue(); flushPendingToday(); return null; }
@@ -70,7 +70,7 @@
       flushQueue();
       flushPendingToday();
       return res.data;
-    }, function () { view.busy = false; view.scaleSent = null; letGo(m); toast("Marco is not answering — is its window still open?", "fail"); flushQueue(); flushPendingToday(); return null; });
+    }, function () { view.busy = false; view.scaleSent = null; letGo(m); toast(CFG.gone, "fail"); flushQueue(); flushPendingToday(); return null; });
   }
   // A FORM submitted while another call is in flight is never dropped: its LATEST submission
   // waits — one place per form, keyed by the form's id, in the order the forms were first
@@ -179,7 +179,7 @@
       }, function () { form.classList.remove("is-busy"); letGo(m); toast("The upload did not reach Marco.", "fail"); });
   }
   function loadPage(page, push) {
-    return fetch("/api/state?page=" + encodeURIComponent(page), { credentials: "same-origin", headers: { Accept: "application/json" } })
+    return fetch(CFG.api + "state?page=" + encodeURIComponent(page), { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { return r.json(); })
       .then(function (st) {
         stopDemo();
@@ -284,7 +284,7 @@
       if (hadIn) landFocus(hadId);
     }
     D.body.setAttribute("data-page", st.page);
-    D.title = (CFG.pages[st.page] ? CFG.pages[st.page].label : "Timeline") + " — Marco";
+    D.title = (CFG.pages[st.page] ? CFG.pages[st.page].label : "Timeline") + " — " + CFG.tab;
     frame(st);
     restoreRail();
     paintSlide(st.reveal);
@@ -535,7 +535,7 @@
       return;
     }
     if (path === "/marking") { ev.preventDefault(); act("marking", fields); return; }
-    if (path === "/undo" || path === "/redo") { ev.preventDefault(); act(seg, {}); return; }
+    if (seg === "undo" || seg === "redo") { ev.preventDefault(); act(seg, {}); return; }
     if (!API[seg]) return;
     ev.preventDefault();
     if (form.id === "lsScrub") todayKeyed = false; // Enter commits what was typed; leaving does not again
@@ -722,7 +722,7 @@
     var seq = ++view.previewSeq;
     clearTimeout(previewTimer);
     previewTimer = setTimeout(function () {
-      post("/api/preview", { page: view.page, today: iso }).then(function (res) {
+      post(CFG.api + "preview", { page: view.page, today: iso }).then(function (res) {
         if (!res.ok || seq !== view.previewSeq || !view.scrubbing) return;
         var L = previewed(res.data);
         if (L) paintSlide(false, L);
@@ -940,12 +940,17 @@
       { label: "Bar and milestone colour…", hint: "Format", run: function () { if ($("lsPaneColours")) openPane("lsPaneColours"); else toast("Load a list or a schedule first — there is no swimlane yet.", "warn"); } },
       { label: "Default bar and milestone colours", hint: "Format", run: function () { act("colours", { action: "default" }); } },
       { label: "Clear the risks", hint: "risks", run: function () { if (S.loaded.risks) act("risks", { action: "clear" }); else toast("No risk register is loaded.", "info"); } },
-      { label: S.marking.flipLabel, hint: "marking", run: function () { act("marking", { marking: S.marking.flip }); } },
+      { label: S.marking.flipLabel, hint: "marking", own: true, run: function () { act("marking", { marking: S.marking.flip }); } },
       { label: "Start the guided tour", hint: "help", run: function () { startTour(0); } },
       { label: "Undo — " + (S.canUndo ? S.undoLabel : "nothing to undo"), hint: "⌘Z", run: function () { act("undo", {}); } },
       { label: "Redo — " + (S.canRedo ? S.redoLabel : "nothing to redo"), hint: "⇧⌘Z", run: function () { act("redo", {}); } },
-      { label: "Quit Marco", hint: "stops the program", run: function () { var q = D.querySelector('form[action="/quit"]'); if (q) q.requestSubmit(); } },
+      { label: "Quit Marco", hint: "stops the program", own: true, run: function () { var q = D.querySelector('form[action="/quit"]'); if (q) q.requestSubmit(); } },
     ];
+    // the marking switch and Quit are the program's own: a program Marco is a part of has neither here
+    if (!CFG.standsAlone) {
+      c = c.filter(function (x) { return !x.own; });
+      c.push({ label: CFG.home.label, hint: "leaves this page", run: function () { location.assign(CFG.home.path); } });
+    }
     CFG.views.forEach(function (v) { c.push({ label: "View: " + v.label, hint: "appearance", run: function () { if (window.LSView) LSView.set(v.value); } }); });
     CFG.demos.forEach(function (d) { c.push({ label: "Show me: " + d.label, hint: "demo", run: function () { runDemo(d.id); } }); });
     return c;
@@ -1079,7 +1084,7 @@
     paintSlide(false);
   }
   function preview(body) {
-    return post("/api/preview", Object.assign({ page: view.page }, body)).then(function (res) { return res.ok ? previewed(res.data) : null; });
+    return post(CFG.api + "preview", Object.assign({ page: view.page }, body)).then(function (res) { return res.ok ? previewed(res.data) : null; });
   }
   function keysOf(L) { return L ? L.items.filter(function (p) { return p.key && p.x0 !== null; }).map(function (p) { return p.key; }) : []; }
   function longDate(iso) {
@@ -1329,7 +1334,7 @@
   function askPages() {
     if (bootPages || !unloaded()) return bootPages;
     var asked = S.page, tries = ++bootTries, failed = false;
-    bootPages = fetch("/api/state?page=" + encodeURIComponent(asked), { credentials: "same-origin", headers: { Accept: "application/json" } })
+    bootPages = fetch(CFG.api + "state?page=" + encodeURIComponent(asked), { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (r) {
         if (r && r.pages && !S.pages && S.page === asked && JSON.stringify(r.continued) === JSON.stringify(S.continued)) { S.pages = r.pages; pager(); }
@@ -1341,5 +1346,8 @@
     return bootPages;
   }
   askPages();
-  window.LSStudio = { state: function () { return S; }, view: view, act: act, runDemo: runDemo, startTour: startTour };
+  // the marking changed outside this page (marking.js, where Marco is part of a program): what the
+  // next sheet is printed with is what the bars say now
+  function mark(m) { S.marking = Object.assign({}, S.marking, m); paintMarks(); }
+  window.LSStudio = { state: function () { return S; }, view: view, act: act, runDemo: runDemo, startTour: startTour, mark: mark };
 })();
