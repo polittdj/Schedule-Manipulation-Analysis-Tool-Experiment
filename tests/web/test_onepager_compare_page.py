@@ -5,6 +5,11 @@ The synthetic pair is the twin workbook (ADR-0446's) as PRIOR and a re-dated cop
 slip, a pull-in, a new row, a removed row, a type change — so every figure the page prints is one
 the engine tests already pin. Red-first (2026-09-05): before the route existed every request here
 was a 404.
+
+Since ADR-0612 the page is Marco's: the same claims, read off his page. The slide's layout is in
+his ``lsState`` block; the sentences are looked for in what is SHOWN (scripts taken out), because
+that block repeats most of them. The two slots and the change log are in a menu and in the DATA
+table there, and the page speaks English only.
 """
 
 from __future__ import annotations
@@ -22,8 +27,9 @@ from fastapi.testclient import TestClient
 
 from schedule_forensics.reports.xlsx_read import read_xlsx
 from schedule_forensics.web.app import SessionState, create_app
-from schedule_forensics.web.chrome import _EXPLAINERS
 from schedule_forensics.web.i18n import catalog_for
+from schedule_forensics.web.onepager_compare import COMPARE_EXPLAINER
+from web.marco_kit import marco_of
 from web.onepager_twin import TWIN_ROWS, twin_xlsx
 
 TODAY = dt.date(2026, 9, 1)
@@ -54,7 +60,7 @@ CURRENT_ROWS: tuple[tuple[object, ...], ...] = (
 @pytest.fixture
 def state() -> SessionState:
     st = SessionState()
-    st.onepager_today = TODAY
+    marco_of(st).onepager_today = TODAY
     return st
 
 
@@ -79,53 +85,120 @@ def _both(client: TestClient) -> str:
     return _upload(client, twin_xlsx(CURRENT_ROWS), "current", "April_update.xlsx")
 
 
+def _state_block(page: str) -> str:
+    """The JSON the page's script paints from, as it stands in the page."""
+    m = re.search(r'<script type="application/json" id=lsState>(.*?)</script>', page, re.S)
+    assert m, "the state JSON block is missing"
+    return m.group(1)
+
+
 def _layout_block(page: str) -> dict:
-    m = re.search(r'<script id=opcData type="application/json">(.*?)</script>', page, re.S)
-    assert m, "the layout JSON block is missing"
-    return json.loads(m.group(1))
+    lay = json.loads(_state_block(page))["layout"]
+    assert lay is not None, "the page has no slide"
+    return lay
+
+
+def _no_slide(page: str) -> bool:
+    return json.loads(_state_block(page))["layout"] is None
+
+
+def _shown(page: str) -> str:
+    """The page without its scripts and JSON: what is read on it, not what it is painted from."""
+    return re.sub(r"<script\b.*?</script>", "", page, flags=re.S)
+
+
+def _banner(page: str) -> tuple[str, str]:
+    """``(role, sentence)`` of the page's one-shot banner."""
+    m = re.search(
+        r'id=lsBanner><div class="[^"]*" role=(\w+)>.*?__msg">(.*?)</div>', _shown(page), re.S
+    )
+    return (m.group(1), html.unescape(m.group(2))) if m else ("", "")
+
+
+def _notice(page: str, key: str) -> tuple[str, list[str]]:
+    """``(title, lines)`` of the notice ``key`` under the slide, as shown."""
+    m = re.search(rf'data-notice="{key}">(.*?)</div></div></div>', _shown(page), re.S)
+    if m is None:
+        return "", []
+    title = re.search(r'__title">(.*?)</div>', m.group(1), re.S)
+    lines = re.findall(r"<li>(.*?)</li>", m.group(1), re.S)
+    return html.unescape(title.group(1)) if title else "", [html.unescape(x) for x in lines]
+
+
+def _tables(page: str) -> dict[str, str]:
+    """The page's three tables: the compared rows and the change log (the DATA drawer, closed
+    until asked for) and the per-swimlane summary."""
+    drawer = re.search(
+        r"<div class=ls-data id=lsData hidden>(<table.*?</table>)(<table.*?</table>)</div>",
+        page,
+        re.S,
+    )
+    summary = re.search(r"Per-swimlane summary[^<]*</div>(<table.*?</table>)", page, re.S)
+    assert drawer and summary and "id=lsChangeLog" in drawer.group(2)
+    return {"rows": drawer.group(1), "log": drawer.group(2), "summary": summary.group(1)}
+
+
+def _cells(row: str) -> list[str]:
+    return [html.unescape(c) for c in re.findall(r"<t[dh][^>]*>([^<]*)</t[dh]>", row)]
+
+
+def _row(table: str, first: str, second: str | None = None) -> dict[str, str]:
+    """The row that starts with ``first`` (and ``second``), by its column headings."""
+    head, *rows = [_cells(tr) for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.S)]
+    got = [c for c in rows if c[0] == first and second in (None, c[1])]
+    assert len(got) == 1, (first, second, got)
+    return dict(zip(head, got[0], strict=True))
 
 
 def test_the_empty_page_offers_two_slots_the_rules_and_no_slide(client: TestClient) -> None:
     page = client.get("/onepager-compare").text
-    assert "Drop two One-Pager lists" in page and "opcData" not in page
+    shown = _shown(page)
+    assert "Drop two One-Pager lists" in shown and _no_slide(page)
     for key in ("Prior", "Current"):
-        assert (
-            f"id=opcDrop{key}" in page and f"id=opcFile{key}" in page and f"id=opcForm{key}" in page
-        )
-    assert page.count("name=slot value=prior") == 1 and page.count("name=slot value=current") == 1
-    assert 'class="cd-grid cd-grid-2 opc-slots"' in page and "id=opcHint" in page
-    assert "How the two lists are matched" in page and "never inferred from a file name" in page
-    assert "there is no threshold" in page and "one <b>REMOVED</b> and one <b>NEW</b>" in page
-    assert 'href="/export/xlsx/onepager-template"' in page and "/static/onepager_compare.js" in page
-    assert page.count("/static/panelkit.js") == 1
+        form = re.search(rf"<form [^>]*id=lsSlot{key} .*?</form>", shown, re.S)
+        assert form, key
+        assert 'action="/onepager-compare/upload"' in form.group(0)
+        assert f"name=slot value={key.lower()}>" in form.group(0)  # each says which list it is
+        assert f"id=lsFile{key}" in form.group(0) and "Nothing loaded yet." in form.group(0)
+    assert shown.count("name=slot value=prior") == 1 == shown.count("name=slot value=current")
+    assert "id=lsDropHint" in shown and "the page never guesses which list is PRIOR" in shown
+    assert "How the two lists are matched" in shown and "never inferred from a file name" in shown
+    assert "there is no threshold" in shown and "one <b>REMOVED</b> and one <b>NEW</b>" in shown
+    assert 'href="/export/xlsx/onepager-template"' in shown
+    for script in ("lodestar_slide.js", "lodestar_studio.js"):
+        assert page.count(f"/static/{script}") == 1, script
 
 
 def test_one_list_is_not_a_comparison(client: TestClient) -> None:
     page = _upload(client, twin_xlsx(TWIN_ROWS), "prior", "March_baseline.xlsx")
-    assert "Loaded 16 item(s) from March_baseline.xlsx as the PRIOR list; 1 row(s) skipped." in page
-    assert "One list loaded" in page and "opcData" not in page
+    shown = _shown(page)
+    assert _banner(page) == (
+        "alert",
+        "Loaded 16 item(s) from March_baseline.xlsx as the PRIOR list; 1 row(s) skipped.",
+    )
+    assert "One list loaded" in shown and _no_slide(page)
     # DELIBERATE re-baseline (ADR-0524): each slot also says what it read in its status column
     # — ADR-0539 names it by the column the sheet used, so a sheet with none says so
-    assert (
-        "Loaded <b>March_baseline.xlsx</b> · 16 item(s) · no status column · 1 row(s) skipped."
-        in page
-    )
-    assert "Rows skipped in the PRIOR list" in page and "10/122/2026" in page
-    assert client.get("/export/pptx/onepager-compare").status_code == 422
-    assert client.get("/export/xlsx/onepager-compare").status_code == 422
+    assert "Loaded March_baseline.xlsx · 16 item(s) · no status column · 1 row(s) skipped." in shown
+    title, lines = _notice(page, "skipped")
+    assert title == "ROWS SKIPPED" and len(lines) == 1
+    assert lines[0].startswith("PRIOR: row 23") and "10/122/2026" in lines[0]
+    for fmt in ("pptx", "xlsx", "pdf"):
+        assert client.get(f"/export/{fmt}/onepager-compare").status_code == 422, fmt
 
 
 def test_both_lists_draw_the_compare_slide_and_state_every_move(client: TestClient) -> None:
     page = _both(client)
+    shown = _shown(page)
     # DELIBERATE re-baseline (ADR-0524): the headline counts what did NOT slip too — the
     # operator's goal is "to show the slips as well as show what has not slipped"
     assert (
         "2 slipped, 1 pulled in, 12 unchanged, 1 new, 1 removed — March_baseline.xlsx → "
-        "April_update.xlsx." in page
+        "April_update.xlsx." in shown
     )
     # two slips (Boots 1 +30, TRR +19): the takeaway names the larger one, with its unit
-    assert "Worst slip: Boots 1 +30 cal d." in page
-    assert "calendar days" in page  # the unit is on the lede
+    assert "Worst slip: Boots 1 +30 cal d." in shown
+    assert "Every move is in <b>calendar days</b>" in shown  # the unit is on the lede
     lay = _layout_block(page)
     assert (
         lay["prior_source"] == "March_baseline.xlsx"
@@ -151,68 +224,78 @@ def test_both_lists_draw_the_compare_slide_and_state_every_move(client: TestClie
         trr["ghost_milestone"] is True and trr["milestone"] is False
     )  # a diamond ghost under a bar
     assert len(lay["summaries"]) == len(lay["lanes"]) == 7
-    # the panel contract: export wired, ▦ DATA drawer with every compared row, provenance chip
-    # RE-DERIVED 2026-11-30 (ADR-0545; was 2): the page gained a third table panel — the
-    # CHANGE LOG — and it exports through the same workbook as the slide and the summary.
-    assert page.count('data-export="/export/xlsx/onepager-compare"') == 3
-    assert "data-sf-data" in page and "<div class=sf-drawer hidden>" in page
-    drawer = re.search(r"<div class=sf-drawer hidden>(.*?)</div>", page, re.S)
-    assert drawer and drawer.group(1).count("<tr><td>") == len(lay["items"]) == 17
-    assert "PRIOR: March_baseline.xlsx · CURRENT: April_update.xlsx · DATA DATE 2026-09-01" in page
-    assert 'href="/export/pptx/onepager-compare"' in page
+    # the panel contract: export wired, DATA table with every compared row, provenance line.
+    # The CHANGE LOG (ADR-0545) is beside it, and both go out in the one workbook.
+    assert 'href="/export/xlsx/onepager-compare"' in shown and "data-ls-data" in shown
+    tables = _tables(page)
+    assert tables["rows"].count("<tr><td>") == len(lay["items"]) == 17
+    moved = {c[1] for c in map(_cells, tables["log"].split("<tr>")[2:])}
+    assert moved == {"Boots 1", "CDR", "TRR", "Boots 3", "MET Testing"}
+    assert "PRIOR: March_baseline.xlsx · CURRENT: April_update.xlsx · DATA DATE 2026-09-01" in shown
+    assert 'href="/export/pptx/onepager-compare"' in shown
     # the type change and the intake's own decisions are on the page
-    assert "a milestone in the prior sheet, an activity in the current" in page
-    assert "Rows skipped in the PRIOR list" in page and "Rows skipped in the CURRENT list" in page
+    assert "a milestone in the prior sheet, an activity in the current" in shown
+    _title, lines = _notice(page, "skipped")
+    assert [line.split(":")[0] for line in lines] == ["PRIOR", "CURRENT"]
+
+
+def test_the_list_of_skipped_rows_is_an_alert(client: TestClient) -> None:
+    """As on the Timeline: an alert on the page before Marco's (``_notice_list("Rows skipped in the
+    PRIOR list", ..., "warn", "alert")``)."""
+    m = re.search(r'role=(\w+) data-notice="skipped"', _shown(_both(client)))
+    assert m and m.group(1) == "alert"
 
 
 def test_every_figure_the_takeaway_quotes_is_a_cell_the_page_renders(client: TestClient) -> None:
     """The r10 rule: the counts are the Total row's cells, the worst slip a row's delta cell."""
     page = _both(client)
-    take = re.search(r'<h1 class="page-takeaway" data-no-i18n>(.*?)</h1>', page, re.S)
+    take = re.search(r"<h1 [^>]*id=lsTakeaway[^>]*>(.*?)</h1>", _shown(page), re.S)
     assert take
-    cells = set(re.findall(r"<t[dh][^>]*>([^<]*)</t[dh]>", page))
+    summary = _tables(page)["summary"]
+    total = _row(summary, "Total")
     quoted = re.sub(r"[A-Za-z_]+\.xlsx", "", take.group(1))
-    for figure in re.findall(r"[+\u2212-]?\d+", quoted):
-        assert figure in cells or figure.lstrip("+") in cells, (figure, take.group(1))
-    # the summary table: one row per swimlane and the Total row with the same counts
-    summary = re.search(
-        r'<table class="op-table opc-summary-table sf-datatable">(.*?)</table>', page, re.S
+    counts = dict(
+        (what, n)
+        for n, what in re.findall(r"(\d+) (slipped|pulled in|unchanged|new|removed)", quoted)
     )
-    assert summary and summary.group(1).count("<tr>") == 1 + 7 + 1  # header + 7 lanes + Total
-    assert "<th>Total</th>" in summary.group(1)
+    assert counts == {k: total[k.capitalize()] for k in counts} and len(counts) == 5
+    worst = re.search(r"Worst slip: (.+) ([+\u2212]\d+) cal d", quoted)
+    assert worst and worst.groups() == (total["Worst slip"], total["cal d"])
+    # every figure it quotes is one of the six just compared, or a digit of the item's name
+    assert len(re.findall(r"[+\u2212-]?\d+", quoted)) == 5 + 1 + 1, quoted
+    # the summary table: one row per swimlane and the Total row with the same counts
+    assert len(re.findall(r"<tr[ >]", summary)) == 1 + 7 + 1  # header + 7 lanes + Total
 
 
 def test_the_design_rows_hold_the_slide_the_summary_and_the_reading_block(
     client: TestClient,
 ) -> None:
     page = _both(client)
+    shown = _shown(page)
     markers = [
-        '<h1 class="page-takeaway"',
-        '<div class=panel data-export="/export/xlsx/onepager-compare">',
-        "One-Pager compare",
-        "id=opcHost",
-        'id=opcData type="application/json"',
-        "<div class=panel id=opcLog ",
-        '<table class="op-table opc-log-table sf-datatable">',
-        '<div class="cd-grid cd-grid-12">',
+        "ONE-PAGER COMPARE</div>",
+        "id=lsTakeaway",
+        "id=lsSlide ",
+        "<caption>Compared rows",
+        "id=lsChangeLog",
+        "id=lsNotices",
         "Per-swimlane summary",
-        '<section class="cd-block cd-read"><h2>How to read this</h2>',
-        '<div class="cd-grid cd-grid-2 opc-slots">',
+        "How to read this</div>",
         "How the two lists are matched",
-        "/static/onepager_compare.js",
     ]
-    positions = [page.index(m) for m in markers]
+    positions = [shown.index(m) for m in markers]
     assert positions == sorted(positions), list(zip(markers, positions, strict=True))
-    what, _how, why = _EXPLAINERS["One-Pager Compare"]
+    what, _how, why = COMPARE_EXPLAINER
     # like with like: the page writes the explainer HTML-escaped (an apostrophe as &#x27;), so the
     # sentence is looked for as HTML (2026-12-02, LODESTAR 2.4: "a bar's start" made the RAW
     # sentence absent from a page that carried it)
-    assert f"<b>What it shows.</b> {html.escape(what)}" in page
-    assert f"<b>Why it matters.</b> {html.escape(why)}" in page
-    # the slide, the CHANGE LOG and the summary are the page's ONLY panels — the slots and the
-    # rules are blocks. RE-DERIVED 2026-11-30 (ADR-0545; was 2, the slide and the summary): the
-    # change log is a table panel of its own, between them (DESIGN-SYSTEM 7c).
-    assert len(re.findall(r"<div class=panel[ >]", page)) == 3
+    assert f"<b>What it shows.</b> {html.escape(what)}" in shown
+    assert f"<b>Why it matters.</b> {html.escape(why)}" in shown
+    # one slide, and the two tables of the DATA drawer, and the summary: each once
+    assert shown.count("id=lsSlide ") == 1 and shown.count("<table") == 3
+    # the two slots are still on a page that has its comparison (File, Open)
+    pane = shown[shown.index("id=lsPaneOpen") : shown.index("id=lsPaneRestore")]
+    assert "id=lsSlotPrior" in pane and "id=lsSlotCurrent" in pane
 
 
 def test_the_powerpoint_export_is_the_same_slide_with_native_delta_shapes(
@@ -266,9 +349,13 @@ def test_the_excel_export_carries_prior_current_and_delta_columns(client: TestCl
     assert "Finish delta (calendar days)" in header and "Current finish" in header
     boots = next(row for row in items if len(row) > 1 and row[1] == "Boots 1")
     assert boots[header.index("Finish delta (calendar days)")] == "30"
+    # one workbook holds everything: the page's buttons for the log and the summary are gone
     assert any("summary" in name.lower() for name in sheets)
+    log = next(rows for name, rows in sheets.items() if "log" in name.lower())
+    assert any("moved +30 cal d (6/27/27 to 7/27/27)" in c for row in log for c in row)
     assert client.get("/export/docx/onepager-compare").status_code == 200
-    assert client.get("/export/pdf/onepager-compare").status_code == 404
+    pdf = client.get("/export/pdf/onepager-compare")  # served since ADR-0612 (404 before)
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
 
 
 def test_swap_title_and_clear(client: TestClient) -> None:
@@ -276,11 +363,11 @@ def test_swap_title_and_clear(client: TestClient) -> None:
     r = client.post("/onepager-compare/swap", follow_redirects=False)
     assert r.status_code == 303
     page = client.get("/onepager-compare").text
-    assert "Prior and current swapped." in page
+    assert _banner(page) == ("status", "Prior and current swapped.")
     # what was a slip is now a pull-in, by the same figure
     assert (
         "1 slipped, 2 pulled in, 12 unchanged, 1 new, 1 removed — April_update.xlsx → "
-        "March_baseline.xlsx." in page
+        "March_baseline.xlsx." in _shown(page)
     )
     lay = _layout_block(page)
     assert {(p["name"], p["status"]) for p in lay["items"]} >= {
@@ -301,15 +388,20 @@ def test_swap_title_and_clear(client: TestClient) -> None:
     assert 'filename="Where_the_month_went.pptx"' in pptx.headers["content-disposition"]
     assert client.post("/onepager-compare/clear", follow_redirects=False).status_code == 303
     page = client.get("/onepager-compare").text
-    assert "Both lists cleared." in page and "Drop two One-Pager lists" in page
-    assert "opcData" not in page and page.count("Nothing loaded yet.") == 2
+    assert _banner(page) == ("status", "Both lists cleared.")
+    assert "Drop two One-Pager lists" in _shown(page)
+    assert _no_slide(page) and _shown(page).count("Nothing loaded yet.") == 2
 
 
 def test_a_bad_file_an_unknown_slot_and_the_cap_are_refused_by_name(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     page = _upload(client, b"not a workbook", "current", "notes.xlsx")
-    assert "Could not read that file" in page and "role=alert" in page
+    role, said = _banner(page)
+    assert role == "alert" and "notes.xlsx was not loaded" in said and "none of them" in said
+    page = _upload(client, b"PK\x03\x04 torn", "current", "torn.xlsx")  # begins as a workbook does
+    role, said = _banner(page)
+    assert role == "alert" and "Could not read that file" in said
     r = client.post(
         "/onepager-compare/upload",
         files={"file": ("x.xlsx", twin_xlsx(TWIN_ROWS), "application/octet-stream")},
@@ -318,12 +410,16 @@ def test_a_bad_file_an_unknown_slot_and_the_cap_are_refused_by_name(
     )
     assert r.status_code == 303
     page = client.get("/onepager-compare").text
-    assert "Unknown slot “middle”" in page and "role=alert" in page and "opcData" not in page
-    from schedule_forensics.web import routes_onepager
+    role, said = _banner(page)
+    assert role == "alert" and "Unknown slot “middle”" in said and _no_slide(page)
+    assert _shown(page).count("Nothing loaded yet.") == 2  # it went into neither slot
+    from schedule_forensics.web import lodestar_desk
 
-    monkeypatch.setattr(routes_onepager, "_MAX_UPLOAD_BYTES", 64)
+    monkeypatch.setattr(lodestar_desk, "MAX_UPLOAD_BYTES", 64)
     page = _upload(client, twin_xlsx(TWIN_ROWS), "prior", "big.xlsx")
-    assert "exceeds the 0 MB cap" in page and "Nothing loaded yet." in page
+    role, said = _banner(page)
+    assert role == "alert" and "exceeds the 0 MB cap" in said
+    assert _shown(page).count("Nothing loaded yet.") == 2
 
 
 def test_operator_text_never_becomes_markup(client: TestClient) -> None:
@@ -339,15 +435,13 @@ def test_operator_text_never_becomes_markup(client: TestClient) -> None:
     _upload(client, twin_xlsx(hostile), "prior", "p<y>&z.xlsx")
     page = _upload(client, twin_xlsx(later), "current", "c<y>&z.xlsx")
     assert "<script>alert(1)" not in page and "<img src=x" not in page
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in _shown(page)
     lay = _layout_block(page)
     assert {p["name"] for p in lay["items"]} == {
         "<script>alert(1)</script>",
         "<img src=x onerror=alert(2)>",
     }
-    assert "\\u003c" in re.search(
-        r'id=opcData type="application/json">(.*?)</script>', page, re.S
-    ).group(1)
+    assert "\\u003c" in _state_block(page)
     pptx = client.get("/export/pptx/onepager-compare")
     assert pptx.status_code == 200
     with zipfile.ZipFile(io.BytesIO(pptx.content)) as zf:
@@ -358,9 +452,9 @@ def test_the_nav_carries_the_page_on_the_library_rail(client: TestClient) -> Non
     home = client.get("/").text
     assert 'href="/onepager-compare"' in home and "One-Pager Compare" in home
     for lang in ("es", "fr", "de", "pt"):
-        cat = catalog_for(lang)
-        for term in ("One-Pager Compare", "Per-swimlane summary", "Swap prior and current"):
-            assert term in cat, (lang, term)
+        # the menu of POLARIS² is translated; Marco's page is English only (ADR-0612), so its
+        # own words are not asked of the catalog any more
+        assert "One-Pager Compare" in catalog_for(lang), lang
 
 
 # ── round two (ADR-0524): column D, a repeated name, the true sheet row, the words on the page ─
@@ -400,57 +494,52 @@ def test_a_repeated_name_that_did_not_move_is_drawn_once_with_no_duplicate_tag(
     reviews = [p for p in lay["items"] if p["name"] == "Design Review"]
     assert len(reviews) == 2 and {p["status"] for p in reviews} == {"unchanged"}
     assert all(p["badge"] == "" and p["ghost_x0"] is None for p in reviews)
-    assert "DUPLICATE NAME" not in json.dumps(lay) and "Duplicate names" not in page
+    assert "DUPLICATE NAME" not in json.dumps(lay) and _notice(page, "dup") == ("", [])
 
 
 def test_column_d_is_counted_checked_flagged_and_its_unread_words_named(
     client: TestClient,
 ) -> None:
     page = _both_d(client)
+    shown = _shown(page)
     assert (
         "1 slipped, 0 pulled in, 3 unchanged, 1 new, 1 removed — prior_d.xlsx → "
-        "current_d.xlsx. Worst slip: Build +19 cal d. 2 marked complete in column D." in page
+        "current_d.xlsx. Worst slip: Build +19 cal d. 2 marked complete in column D." in shown
     )
     lay = _layout_block(page)
     assert sorted(p["name"] for p in lay["items"] if p["done"]) == ["Build", "Design Review"]
     assert [e["kind"] for e in lay["legend"]].count("done") == 1
     # the summary table and the drawer carry column D; the takeaway's count is the Total cell
-    summary = re.search(
-        r'<table class="op-table opc-summary-table sf-datatable">(.*?)</table>', page, re.S
-    )
-    assert summary and "<th>Complete</th>" in summary.group(1)
-    total = re.search(r"<tr><th>Total</th>(.*?)</tr>", summary.group(1), re.S)
-    assert total and re.findall(r"<td[^>]*>([^<]*)</td>", total.group(1))[7] == "2"
-    assert "<th>Prior complete</th>" in page and "<th>Current complete</th>" in page
+    tables = _tables(page)
+    assert _row(tables["summary"], "Total")["Complete"] == "2"
+    reopened = _row(tables["rows"], "Beta", "Reopened")
+    assert (reopened["Prior done"], reopened["Current done"]) == ("yes", "no")
     # a completion that went backwards is flagged; a word column D could not read is named;
     # a complete item that dropped off the list is named
-    assert "Completion changes between the lists" in page
-    assert "Reopened): marked complete in the prior list, not complete in the current" in page
-    assert "current_d.xlsx: column D “Waiting on vendor” (row 7)" in page
-    assert "marked complete in the prior list are not in the current list: “Dropped”" in page
+    title, lines = _notice(page, "flags")
+    assert title == "COMPLETION CHANGES BETWEEN THE LISTS" and len(lines) == 1
+    assert "Reopened): marked complete in the prior list, not complete in the current" in lines[0]
+    assert "current_d.xlsx: column D “Waiting on vendor” (row 7)" in shown
+    assert "marked complete in the prior list are not in the current list: “Dropped”" in shown
     # each slot says what it read in column D — and, since ADR-0539, that D-as-status is the
     # OLDER layout (these sheets carry status words in D)
-    assert "Loaded <b>prior_d.xlsx</b> · 5 item(s) · column D: 3 complete · older layout." in page
-    assert "Loaded <b>current_d.xlsx</b> · 5 item(s) · column D: 2 complete · older layout." in page
+    assert "Loaded prior_d.xlsx · 5 item(s) · column D: 3 complete · older layout." in shown
+    assert "Loaded current_d.xlsx · 5 item(s) · column D: 2 complete · older layout." in shown
 
 
 def test_every_row_the_page_cites_is_the_row_excel_shows(client: TestClient) -> None:
     """Excel leaves the blank spacer out of the file; the drawer must still say row 6."""
-    page = _both_d(client)
-    drawer = re.search(r"<div class=sf-drawer hidden>(.*?)</div>", page, re.S)
-    assert drawer
-    reopened = next(tr for tr in drawer.group(1).split("<tr>") if ">Reopened<" in tr)
-    cells = re.findall(r"<td[^>]*>([^<]*)</td>", reopened)
-    assert cells[9:11] == ["6", "6"], cells  # prior row, current row
+    reopened = _row(_tables(_both_d(client))["rows"], "Beta", "Reopened")
+    assert (reopened["Prior row"], reopened["Current row"]) == ("6", "6")
 
 
 def test_a_three_column_list_says_it_has_no_column_d(client: TestClient) -> None:
     page = _both(client)
     assert (
-        "Loaded <b>March_baseline.xlsx</b> · 16 item(s) · no status column · 1 row(s) skipped."
-        in page
+        "Loaded March_baseline.xlsx · 16 item(s) · no status column · 1 row(s) skipped."
+        in _shown(page)
     )
-    assert "marked complete in" not in page
+    assert "marked complete in" not in _shown(page)
     assert "done" not in [e["kind"] for e in _layout_block(page)["legend"]]
 
 
@@ -465,13 +554,11 @@ def test_the_single_list_page_draws_column_d_too(client: TestClient) -> None:
     )
     assert r.status_code == 303
     page = client.get("/onepager").text
-    m = re.search(r'<script id=opData type="application/json">(.*?)</script>', page, re.S)
-    assert m
-    lay = json.loads(m.group(1))
+    lay = _layout_block(page)
     done = sorted(p["name"] for p in lay["items"] if p["done"])
     assert done == ["Build", "Design Review"]  # the 1/15 review and Build are Complete
     assert [e["kind"] for e in lay["legend"]].count("done") == 1
-    assert "column D “Waiting on vendor” (row 7)" in page
+    assert "column D “Waiting on vendor” (row 7)" in _shown(page)
     pptx = client.get("/export/pptx/onepager")
     with zipfile.ZipFile(io.BytesIO(pptx.content)) as zf:
         slide = zf.read("ppt/slides/slide1.xml").decode()
@@ -480,7 +567,7 @@ def test_the_single_list_page_draws_column_d_too(client: TestClient) -> None:
 
 
 def test_the_words_on_the_page_describe_the_new_rules(client: TestClient) -> None:
-    empty = client.get("/onepager-compare").text
+    empty = _shown(client.get("/onepager-compare").text)
     assert "an identical date in both lists" in empty and "drawn once" in empty
     assert "never paired by elimination" in empty
     # ADR-0539: the status has a column of its own, and the intake text names every column.
@@ -491,11 +578,11 @@ def test_the_words_on_the_page_describe_the_new_rules(client: TestClient) -> Non
     assert "<b>B</b> the task's <b>Unique ID</b>" in empty
     assert "<b>F</b> complete" in empty and "<b>E</b> the <b>finish</b>" in empty
     assert "<b>C</b> start, <b>D</b> finish, <b>E</b> complete" in empty  # the five-column list
-    _what, how, _why = _EXPLAINERS["One-Pager Compare"]
+    _what, how, _why = COMPARE_EXPLAINER
     assert "a solid shape with no ghost is NEW" not in how  # ADR-0465's sentence, now false
     assert "an unchanged item is drawn once" in how and "check" in how
-    page = _both(client)
-    assert f"<b>How to read it.</b> {html.escape(how)}" in page  # as HTML, like the page
+    shown = _shown(_both(client))
+    assert f"<b>How to read it.</b> {html.escape(how)}" in shown  # as HTML, like the page
 
 
 def test_the_powerpoint_check_is_a_disc_and_two_round_capped_strokes(

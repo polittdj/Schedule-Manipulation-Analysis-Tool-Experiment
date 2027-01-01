@@ -1,8 +1,13 @@
-"""The /onepager page through the app: intake, the decisions it shows, the exports (ADR-0446)."""
+"""The /onepager page through the app: intake, the decisions it shows, the exports (ADR-0446).
+
+Since ADR-0612 the page is Marco's: the same claims, read off his page. The slide's layout is in
+his ``lsState`` block, the sentences are looked for in what is SHOWN (scripts taken out), because
+that block repeats most of them."""
 
 from __future__ import annotations
 
 import datetime as dt
+import html
 import io
 import json
 import re
@@ -15,6 +20,7 @@ from fastapi.testclient import TestClient
 from schedule_forensics.reports.xlsx_read import read_xlsx
 from schedule_forensics.web.app import SessionState, create_app
 from schedule_forensics.web.i18n import catalog_for
+from web.marco_kit import marco_of
 from web.onepager_twin import TWIN_ROWS, twin_xlsx
 
 TODAY = dt.date(2026, 9, 1)
@@ -23,7 +29,7 @@ TODAY = dt.date(2026, 9, 1)
 @pytest.fixture
 def state() -> SessionState:
     st = SessionState()
-    st.onepager_today = TODAY
+    marco_of(st).onepager_today = TODAY
     return st
 
 
@@ -42,19 +48,60 @@ def _upload(client: TestClient, data: bytes, name: str = "Politte_PowerPoint_FIN
     return client.get("/onepager").text
 
 
+def _state_block(page: str) -> str:
+    """The JSON the page's script paints from, as it stands in the page."""
+    m = re.search(r'<script type="application/json" id=lsState>(.*?)</script>', page, re.S)
+    assert m, "the state JSON block is missing"
+    return m.group(1)
+
+
 def _layout_block(page: str) -> dict:
-    m = re.search(r'<script id=opData type="application/json">(.*?)</script>', page, re.S)
-    assert m, "the layout JSON block is missing"
-    return json.loads(m.group(1))
+    lay = json.loads(_state_block(page))["layout"]
+    assert lay is not None, "the page has no slide"
+    return lay
+
+
+def _no_slide(page: str) -> bool:
+    return json.loads(_state_block(page))["layout"] is None
+
+
+def _shown(page: str) -> str:
+    """The page without its scripts and JSON: what is read on it, not what it is painted from."""
+    return re.sub(r"<script\b.*?</script>", "", page, flags=re.S)
+
+
+def _banner(page: str) -> tuple[str, str]:
+    """``(role, sentence)`` of the page's one-shot banner."""
+    m = re.search(
+        r'id=lsBanner><div class="[^"]*" role=(\w+)>.*?__msg">(.*?)</div>', _shown(page), re.S
+    )
+    return (m.group(1), html.unescape(m.group(2))) if m else ("", "")
+
+
+def _drawer(page: str) -> str:
+    """The DATA table: closed until asked for."""
+    m = re.search(r"<div class=ls-data id=lsData hidden>(.*?)</table>", page, re.S)
+    assert m, "no DATA table"
+    return m.group(1)
 
 
 def test_the_empty_page_explains_the_three_columns_and_offers_the_template(
     client: TestClient,
 ) -> None:
     page = client.get("/onepager").text
-    assert "No list loaded" in page and "id=opDrop" in page and 'accept=".xlsx"' in page
-    assert 'href="/export/xlsx/onepager-template"' in page and "/static/onepager.js" in page
-    assert "opData" not in page  # nothing to paint yet
+    shown = _shown(page)
+    assert "No list loaded" in shown and "id=lsDrop" in shown
+    assert 'accept=".xlsx,.mpp,.xml"' in shown  # a schedule may be dropped too (ADR-0612)
+    assert 'action="/onepager/upload"' in shown
+    for column in (
+        "<b>A</b> the swimlane name",
+        "the task's <b>Unique ID</b>",
+        "<b>F</b> complete",
+    ):
+        assert column in shown, column
+    assert 'href="/export/xlsx/onepager-template"' in shown
+    assert "/static/lodestar_slide.js" in page and "/static/lodestar_studio.js" in page
+    assert _no_slide(page)  # nothing to paint yet
     t = client.get("/export/xlsx/onepager-template")
     assert t.status_code == 200 and t.headers["content-type"].endswith("spreadsheetml.sheet")
     rows = next(iter(read_xlsx(t.content).values()))
@@ -72,21 +119,35 @@ def test_the_empty_page_explains_the_three_columns_and_offers_the_template(
 
 def test_upload_draws_the_slide_and_names_every_decision(client: TestClient) -> None:
     page = _upload(client, twin_xlsx(TWIN_ROWS))
-    assert "Loaded 16 item(s) from Politte_PowerPoint_FINAL.xlsx; 1 row(s) skipped." in page
-    assert "role=alert" in page  # a skipped row is reported as a failure, never a success
-    assert "7 swimlanes, 6 milestones and 10 activities on one slide" in page
-    assert "row 23" in page and "10/122/2026" in page and "Blue Origin On-Dock" in page
-    assert "merged into" in page and "GRC-(MCaRR-2)" in page  # the spacing-variant swimlane
-    assert "placed under" in page  # the row that inherited its swimlane
+    # a skipped row is reported as a failure, never a success
+    assert _banner(page) == (
+        "alert",
+        "Loaded 16 item(s) from Politte_PowerPoint_FINAL.xlsx; 1 row(s) skipped.",
+    )
+    shown = _shown(page)
+    assert "7 swimlanes, 6 milestones and 10 activities on one slide" in shown
+    assert "row 23" in shown and "10/122/2026" in shown and "Blue Origin On-Dock" in shown
+    assert "merged into" in shown and "GRC-(MCaRR-2)" in shown  # the spacing-variant swimlane
+    assert "placed under" in shown  # the row that inherited its swimlane
     lay = _layout_block(page)
     assert lay["title"] == "Politte PowerPoint FINAL" and len(lay["items"]) == 16
     assert lay["today_iso"] == "2026-09-01" and lay["today_x"] is not None
     assert len(lay["lanes"]) == 7 and lay["items"][0]["label"].endswith(")")
-    # the panel contract: export wired, ▦ DATA drawer with the parsed rows, provenance chip
-    assert 'data-export="/export/xlsx/onepager"' in page and "data-sf-data" in page
-    assert "<div class=sf-drawer hidden>" in page and page.count("<tr><td>") == 16
-    assert "SOURCE: Politte_PowerPoint_FINAL.xlsx · DATA DATE 2026-09-01" in page
-    assert 'href="/export/pptx/onepager"' in page
+    # the panel contract: export wired, DATA drawer with the parsed rows, provenance line
+    assert 'href="/export/xlsx/onepager"' in shown and "data-ls-data" in shown
+    assert _drawer(page).count("<tr><td>") == 16
+    assert "SOURCE: Politte_PowerPoint_FINAL.xlsx · DATA DATE 2026-09-01" in shown
+    assert 'href="/export/pptx/onepager"' in shown
+
+
+def test_the_list_of_skipped_rows_is_an_alert(client: TestClient) -> None:
+    """The banner is shown once; the list under the slide stays. It was an alert on the page before
+    Marco's (``_notice_list("Rows skipped", ..., "warn", "alert")``), so a screen reader heard
+    which rows are missing, not only how many."""
+    page = _upload(client, twin_xlsx(TWIN_ROWS))
+    m = re.search(r'<div class="[^"]*" role=(\w+) data-notice="skipped">(.*?)</ul>', page, re.S)
+    assert m and "10/122/2026" in m.group(2)
+    assert m.group(1) == "alert"
 
 
 def test_operator_text_never_becomes_markup(client: TestClient) -> None:
@@ -99,12 +160,10 @@ def test_operator_text_never_becomes_markup(client: TestClient) -> None:
     # no TAG can form: the raw "<" never reaches the HTML (entities) or the JSON (\u003c);
     # the attribute text itself survives inside the escaped JSON, inert
     assert "<script>alert(1)" not in page and "<img src=x" not in page
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in _shown(page)
     lay = _layout_block(page)
     assert lay["items"][0]["name"] == "<script>alert(1)</script>"  # the data is intact…
-    assert "\\u003c" in re.search(
-        r'id=opData type="application/json">(.*?)</script>', page, re.S
-    ).group(1)  # …and inert
+    assert "\\u003c" in _state_block(page)  # …and inert
     pptx = client.get("/export/pptx/onepager")
     assert pptx.status_code == 200
     with zipfile.ZipFile(io.BytesIO(pptx.content)) as zf:
@@ -141,7 +200,8 @@ def test_the_powerpoint_export_is_the_same_slide(client: TestClient, state: Sess
 
 
 def test_the_excel_export_is_the_parsed_list(client: TestClient) -> None:
-    assert client.get("/export/xlsx/onepager").status_code == 422
+    for fmt in ("xlsx", "pdf"):  # nothing loaded: refused, not empty
+        assert client.get(f"/export/{fmt}/onepager").status_code == 422, fmt
     _upload(client, twin_xlsx(TWIN_ROWS))
     r = client.get("/export/xlsx/onepager")
     assert (
@@ -152,7 +212,8 @@ def test_the_excel_export_is_the_parsed_list(client: TestClient) -> None:
     assert any("items" in name.lower() for name in sheets)
     assert any("10/122/2026" in c for rows in sheets.values() for row in rows for c in row)
     assert client.get("/export/docx/onepager").status_code == 200
-    assert client.get("/export/pdf/onepager").status_code == 404
+    pdf = client.get("/export/pdf/onepager")  # served since ADR-0612 (404 before)
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
 
 
 def test_title_and_clear(client: TestClient) -> None:
@@ -165,27 +226,36 @@ def test_title_and_clear(client: TestClient) -> None:
     assert r.status_code == 303
     page = client.get("/onepager").text
     assert _layout_block(page)["title"] == "Artemis Integrated Master One-Pager"
-    assert 'value="Artemis Integrated Master One-Pager"' in page
+    box = re.search(r'<input[^>]*name="title"[^>]*>', _shown(page))
+    assert box and 'value="Artemis Integrated Master One-Pager"' in box.group(0)
     pptx = client.get("/export/pptx/onepager")
     assert (
         'filename="Artemis_Integrated_Master_One-Pager.pptx"' in pptx.headers["content-disposition"]
     )
     assert client.post("/onepager/clear", follow_redirects=False).status_code == 303
     page = client.get("/onepager").text
-    assert "List cleared." in page and "No list loaded" in page and "opData" not in page
+    assert _banner(page) == ("status", "List cleared.")
+    assert "No list loaded" in _shown(page) and _no_slide(page)
 
 
 def test_a_bad_file_and_a_list_with_no_usable_rows_are_refused_by_name(client: TestClient) -> None:
     page = _upload(client, b"not a workbook", "notes.xlsx")
-    assert "Could not read that file" in page and "role=alert" in page and "No list loaded" in page
+    role, said = _banner(page)
+    assert role == "alert" and "notes.xlsx was not loaded" in said and "none of them" in said
+    assert "No list loaded" in _shown(page) and _no_slide(page)
+    page = _upload(client, b"PK\x03\x04 torn", "torn.xlsx")  # begins as a workbook does
+    role, said = _banner(page)
+    assert role == "alert" and "Could not read that file" in said
+    assert "No list loaded" in _shown(page) and _no_slide(page)
     only_bad = (
         ("Swimlane Name", "Task", "Date"),
         ("Lane", "Thing", "TBD"),
         ("Lane", "Other", "soon"),
     )
     page = _upload(client, twin_xlsx(only_bad), "bad.xlsx")
-    assert "No usable rows in bad.xlsx" in page and "row 2" in page and "row 3" in page
-    assert "opData" not in page
+    role, said = _banner(page)
+    assert role == "alert" and "No usable rows in bad.xlsx" in said
+    assert "row 2 " in _shown(page) and "row 3 " in _shown(page) and _no_slide(page)
 
 
 def test_the_nav_carries_the_page_on_the_library_rail(client: TestClient) -> None:
@@ -198,11 +268,16 @@ def test_the_nav_carries_the_page_on_the_library_rail(client: TestClient) -> Non
 def test_the_page_kicker_resolves_and_the_upload_cap_is_enforced(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from schedule_forensics.web import routes_onepager
+    from schedule_forensics.web import lodestar_desk
 
-    monkeypatch.setattr(routes_onepager, "_MAX_UPLOAD_BYTES", 64)
+    assert "<div class=aismat-panel__eyebrow>ONE-PAGER TIMELINE</div>" in _upload(
+        client, twin_xlsx(TWIN_ROWS)
+    )
+    client.post("/onepager/clear")
+    monkeypatch.setattr(lodestar_desk, "MAX_UPLOAD_BYTES", 64)
     page = _upload(client, twin_xlsx(TWIN_ROWS))
-    assert "exceeds the 0 MB cap" in page and "opData" not in page
+    role, said = _banner(page)
+    assert role == "alert" and "exceeds the 0 MB cap" in said and _no_slide(page)
 
 
 def test_every_row_the_page_cites_is_the_row_excel_shows(client: TestClient) -> None:
@@ -211,10 +286,13 @@ def test_every_row_the_page_cites_is_the_row_excel_shows(client: TestClient) -> 
     row Excel shows — the typo on row 23, the inherited swimlane on row 25 — not to the 16th and
     18th row that happen to be present (the default twin writes every spacer and cannot see it)."""
     page = _upload(client, twin_xlsx(TWIN_ROWS, omit_blank=True))
-    assert "row 23 (GRC-MET Testing · Blue Origin On-Dock)" in page
-    assert "row 25: no swimlane name" in page
-    assert "row 16 " not in page and "row 18:" not in page
-    drawer = re.search(r"<div class=sf-drawer hidden>(.*?)</div>", page, re.S)
-    assert drawer and "<td>Boots 1</td>" in drawer.group(1)
-    boots = next(tr for tr in drawer.group(1).split("<tr>") if "<td>Boots 1</td>" in tr)
-    assert re.findall(r"<td[^>]*>([^<]*)</td>", boots)[-1] == "3", boots
+    shown = _shown(page)
+    assert "row 23 (GRC-MET Testing · Blue Origin On-Dock)" in shown
+    assert "row 25: no swimlane name" in shown
+    assert "row 16 " not in shown and "row 18:" not in shown
+    boots = next(tr for tr in _drawer(page).split("<tr>") if "<td>Boots 1</td>" in tr)
+    # the sheet row, then the file it came from (Marco's DATA table names the file too)
+    assert re.findall(r"<td[^>]*>([^<]*)</td>", boots)[-2:] == [
+        "3",
+        "Politte_PowerPoint_FINAL.xlsx",
+    ], boots

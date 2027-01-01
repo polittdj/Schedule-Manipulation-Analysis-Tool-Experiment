@@ -14,6 +14,9 @@
 ROUTES-1/2/4 and DOCS-1/3/4 were each seen RED on the ADR-0539 build before the fix; ROUTES-3 (a
 record of accepted behaviour) goes RED under 0b45eb28's every-column reader. Each load-bearing pin
 was also mutated back RED by name, in a sandbox copy of ``src/``.
+
+Since ADR-0612 both pages are Marco's, and their help stands where he shows it: what a list holds
+and how two lists are matched on a page with nothing loaded, the links' help in his links pane.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from schedule_forensics.reports.onepager import OnePagerDoc
 from schedule_forensics.reports.onepager_links import MAX_LINKS
 from schedule_forensics.web import onepager_actions
 from schedule_forensics.web.app import SessionState, create_app
+from web.marco_kit import marco_of
 from web.onepager_twin import twin_xlsx
 
 TODAY = dt.date(2027, 1, 10)
@@ -47,7 +51,7 @@ ROWS: tuple[tuple[object, ...], ...] = (
 @pytest.fixture
 def state() -> SessionState:
     st = SessionState()
-    st.onepager_today = TODAY
+    marco_of(st).onepager_today = TODAY
     return st
 
 
@@ -73,15 +77,31 @@ def _load_all(client: TestClient, names: tuple[str, str, str]) -> None:
     _put(client, "/onepager-compare/upload", names[2], twin_xlsx(ROWS), "current")
 
 
+def _shown(page: str) -> str:
+    """The page without its scripts and JSON: what is read on it, not what it is painted from."""
+    return re.sub(r"<script\b.*?</script>", "", page, flags=re.S)
+
+
 def _text(page: str) -> str:
     """The page as a reader sees it: tags gone, entities decoded, whitespace collapsed."""
-    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", _shown(page))).split())
 
 
-def _notices(page: str) -> list[str]:
-    """Every notice block's text, in page order."""
-    blocks = re.findall(r'<div class="notice[^"]*"[^>]*>(.*?)</div>', page, re.S)
-    return [_text(b) for b in blocks]
+def _banner(page: str) -> tuple[str, str]:
+    """``(role, sentence)`` of the page's one-shot banner."""
+    m = re.search(
+        r'id=lsBanner><div class="[^"]*" role=(\w+)>.*?__msg">(.*?)</div>', _shown(page), re.S
+    )
+    return (m.group(1), _text(m.group(2))) if m else ("", "")
+
+
+def _below(page: str) -> dict[str, list[str]]:
+    """Every notice under the banner, by its key: its lines, as shown there."""
+    shown = _shown(page)
+    at = shown.index("id=lsNotices>")
+    assert at > shown.find("id=lsBanner")  # BELOW the message that points at them
+    blocks = re.findall(r'data-notice="([\w-]+)">(.*?)</div></div></div>', shown[at:], re.S)
+    return {k: [_text(x) for x in re.findall(r"<li>(.*?)</li>", b, re.S)] for k, b in blocks}
 
 
 class _Pct(float):
@@ -300,12 +320,12 @@ def test_a_cover_sheet_right_of_column_e_is_passed_over(
     refused the file). On both pages — the one reader serves both."""
     data = _book(COVER_BOOK)
     _put(client, "/onepager/upload", "Book.xlsx", data)
-    doc = state.onepager
+    doc = marco_of(state).onepager
     assert doc is not None and doc.sheet == "List"
     assert [it.name for it in doc.items] == ["PDR", "CDR"] and doc.problems == ()
-    assert "Loaded 2 item(s) from Book.xlsx." in _notices(client.get("/onepager").text)
+    assert _banner(client.get("/onepager").text) == ("status", "Loaded 2 item(s) from Book.xlsx.")
     _put(client, "/onepager-compare/upload", "Book.xlsx", data, "prior")
-    prior = state.onepager_prior
+    prior = marco_of(state).onepager_prior
     assert prior is not None and prior.sheet == "List" and len(prior.items) == 2
 
 
@@ -336,8 +356,8 @@ def test_a_list_with_no_rows_says_so_and_points_at_no_list(
     else:
         _put(client, "/onepager-compare/upload", "H.xlsx", data, where)
         page, slot = client.get("/onepager-compare").text, f" ({where.upper()})"
-    assert f"No usable rows in H.xlsx{slot} — {NO_ROWS}" in _notices(page)
-    assert f"role=alert>No usable rows in H.xlsx{slot} — {NO_ROWS}</div>" in page
+    assert _banner(page) == ("alert", f"No usable rows in H.xlsx{slot} — {NO_ROWS}")
+    assert "skipped" not in _below(page)
     assert "see the list below" not in page and "0 row(s) skipped" not in page
 
 
@@ -354,11 +374,10 @@ def test_a_list_whose_rows_were_all_skipped_still_points_at_the_list(
     else:
         _put(client, "/onepager-compare/upload", "B.xlsx", data, where)
         page, slot = client.get("/onepager-compare").text, f" ({where.upper()})"
-    notices = _notices(page)
     msg = f"No usable rows in B.xlsx{slot} — 1 row(s) skipped; see the list below."
-    assert msg in notices
-    below = notices[notices.index(msg) + 1 :]
-    assert any("row 2 (Eng · PDR): unreadable start date “soon” — skipped" in n for n in below)
+    assert _banner(page) == ("alert", msg)
+    (line,) = _below(page)["skipped"]
+    assert "row 2 (Eng · PDR): unreadable start date “soon” — skipped" in line
 
 
 # ── DOCS-1 / DOCS-3 / DOCS-4: the page help ───────────────────────────────────────────────────
@@ -410,7 +429,8 @@ def test_the_help_says_a_typed_100_percent_is_a_number_the_page_names(
     rows |= {"A2": "Eng", "B2": "PDR", "C2": 46461, "D2": 46461, "E2": _Pct(1)}
     data = _book([("Sheet1", rows)])
     _put(client, "/onepager/upload", "Pct.xlsx", data)
-    assert state.onepager is not None and [it.complete for it in state.onepager.items] == [False]
+    doc = marco_of(state).onepager
+    assert doc is not None and [it.complete for it in doc.items] == [False]
     named = "column E “1” (row 2): not a status read as complete — drawn as not complete"
     assert named in _text(client.get("/onepager").text)
     _put(client, "/onepager-compare/upload", "Pct.xlsx", data, "prior")
@@ -432,7 +452,7 @@ def test_the_help_states_the_lone_month_exception_and_it_is_true(
     for head, pad in ((HEADER, ("", "")), (("Swimlane", "Task", "Date", "Status"), ("",))):
         rows = (head, ("L", "Day", "1/15/2027", *pad), ("L", "Month", "Jan 2027", *pad))
         _put(client, "/onepager/upload", "M.xlsx", twin_xlsx(rows))
-        doc = state.onepager
+        doc = marco_of(state).onepager
         assert doc is not None
         got = {i.name: (i.start.isoformat(), i.finish.isoformat(), i.milestone) for i in doc.items}
         assert got == want, head
@@ -444,9 +464,15 @@ def test_the_help_states_the_lone_month_exception_and_it_is_true(
 
 
 def test_the_links_help_states_the_cap(client: TestClient) -> None:
-    """DOCS-4: "as many pairs as you need" has a cap — the one ``check_link`` enforces."""
+    """DOCS-4: the number of links has a cap, the one ``check_link`` enforces, and the links pane
+    counts towards it."""
     _load_all(client, ("Plan.xlsx", "P.xlsx", "C.xlsx"))
-    for page in PAGES:
-        text = _text(client.get(f"/{page}").text)
-        assert f"Add as many pairs as you need (up to {MAX_LINKS})" in text, page
+    for page, studio in zip(PAGES, ("timeline", "compare"), strict=True):
+        for n in (0, 1):
+            shown = _shown(client.get(f"/{page}").text)
+            pane = shown.split("data-tour=links>", 1)[1].split("</section>", 1)[0]
+            assert f"Logic links {n} of {MAX_LINKS} " in _text(pane), page
+            ends = client.get(f"/onepager/api/state?page={studio}").json()["linkable"]
+            pair = {"pred": ends[0]["key"], "succ": ends[1]["key"], "kind": "FS"}
+            client.post(f"/{page}/links", data={"action": "add", **pair})
     assert MAX_LINKS == 200
