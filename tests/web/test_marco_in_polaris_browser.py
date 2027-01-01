@@ -109,11 +109,11 @@ def _example(live: Live, path: str = "/onepager") -> None:
 
 
 def _back(live: Live) -> list[Any]:
-    """Press Back as a person does; ``[address, the first bar, was the page kept alive]`` once the
-    page is there. Playwright's own ``go_back`` waits for a load that never comes."""
+    """Press Back as a person does; ``[address, the first bar, was the page kept alive, what the bar
+    said in that first moment]`` once the page is there. Playwright's own ``go_back`` waits for a load that never comes."""
     with contextlib.suppress(Exception):
         live.page.evaluate("setTimeout(() => history.back(), 20)")
-    ask = f"JSON.stringify([location.pathname, {BAR}, window.__left === 1])"
+    ask = f"JSON.stringify([location.pathname, {BAR}, window.__left === 1, window.__first])"
     got: list[Any] = []
 
     def there() -> bool:
@@ -138,12 +138,14 @@ def test_back_never_shows_an_old_marking(live: Live, where: str) -> None:
     live.mark(Classification.UNCLASSIFIED)
     live.open(where)
     assert live.page.evaluate(BAR) == UNCLASSIFIED_MARKING
-    live.page.evaluate("window.__left = 1")
+    # the bar as the page comes back, after the page's own listeners and before a beat can help
+    look = f"addEventListener('pageshow', () => {{ window.__first = {BAR} }})"
+    live.page.evaluate(f"window.__left = 1; {look}")
     live.open("/settings")
     live.mark(Classification.CLASSIFIED)
-    path, bar, kept_alive = _back(live)
+    path, bar, kept_alive, first = _back(live)
     assert (path, kept_alive) == (where, True), "the browser no longer keeps the page alive"
-    assert bar == CUI_MARKING
+    assert (first, bar) == (CUI_MARKING, CUI_MARKING)
 
 
 @pytest.mark.parametrize("where", ["/onepager", "/help"])
