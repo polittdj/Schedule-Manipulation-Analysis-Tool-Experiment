@@ -1,27 +1,28 @@
-# Handoff — 2026-12-31 (after the split) (two gaps in the LAW 1 tests are closed; Job 3 is next · ADR-0610 · v1.0.356)
+# Handoff — 2027-01-01 (Job 3, pull request 1) (what Marco does with a request is one file both programs can call; the swap is next · ADR-0611 · v1.0.357 · Marco 3.1.2)
 
-> **Next-session card:** Job 3, Marco in the One-Pager's place inside POLARIS while it stays a program of its own → model **Opus 5.6**, effort **extra high**, in **PLAN MODE** first: the operator asked for its own plan and approves it before anything changes.
-> Moving tasks by hand stays queued, as **Marco 3.2.0** (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`); do not run it beside Job 3: both change Marco.
+> **Next-session card:** Job 3 goes on: pull request 2, the swap, as `docs/STATE/job3/PLAN.md` says → model **Opus 5.6**, effort **high** or more. The operator approved that plan on 2027-01-01 with all five of its calls: build it as written. **The swap waits for the operator's PASS** on pictures and a test install before it is merged.
+> Moving tasks by hand stays queued, as **Marco 3.2.0** (`docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`), until Job 3 is done: both change Marco.
 
-> Written on `claude/youthful-planck-jyeddw`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file.
+> Written on `claude/gifted-meitner-jtpp1m`; the pull request is found by that branch. CI's result and the merge are read off the pull request, never off this file.
 
-STATUS (current) — Highest ADR on disk **ADR-0610**. Version **1.0.356** (this pull request ships nothing). The standalone program is **Marco 3.1.1**. It stands on `main` @ `93401345` (#798, merged 2026-12-31 21:13Z), whose own runs were in progress when this was written (CI #2455, java-lookup-windows #15, installer-smoke #1078). QC-1 / QC-2 / QC-3 bind every session.
+STATUS (current) — Highest ADR on disk **ADR-0611**. Version **1.0.357**. The standalone program is **Marco 3.1.2**. It stands on `main` @ `836cf021` (#799, merged 2027-01-01 00:20Z), whose CI run #2457 is green, all 25 jobs. QC-1 / QC-2 / QC-3 bind every session.
 
-## What this did (ADR-0610 is the record)
+## What this did (ADR-0611 is the record)
 
-- **`create_app()`'s two first checks are held more tightly** (the redacting log handler, the refusal to build with a library that can send data): their order, with a session given and without, and before anything is built. That they are there at all was tested already.
-- **What `src/` imports is tested:** `fastapi`, `jinja2`, `pydantic`, `uvicorn`, the optional `psutil`, and nothing else from outside. The egress guard reads only what is declared.
+- **`web/lodestar_desk.py`** decides what a request is answered with: pages, actions, exports, uploads, refusals. **`lodestar/server.py`** keeps the wire (socket, gates, size checks, headers, launch page, Quit). Nobody can see a difference.
+- **Proof:** the released Marco 3.1.1 against the new one, 1,840 requests, none answered differently. The script is in `docs/STATE/job3/proof/`; use it again after any change that should not alter Marco.
 
-## Where things are now (the split, ADR-0599 to ADR-0609)
+## What the swap starts from (all measured)
 
-- 154 routes in nine files, `web/routes_<family>.py`; what several families share in `web/routekit.py`; `tests/web/route_families.tsv` says which route is whose. `app.py` keeps the server and six routes (closing, heartbeat, whoami, system, shutdown, healthz).
-- A new route goes into its family's file and into that table; a test refuses one that is not there.
-- `python tools/route_move_proof.py --base origin/main --python <pinned> --python <floor>` compares every page of two trees: use it for any change that should not alter a page.
+- **The page needs `heartbeat.js`.** Without it a real POLARIS server stopped 6 s after Marco's page opened; with it, it stayed.
+- **Marco's page runs under POLARIS's security headers** in Chromium with nothing blocked.
+- **`no-store` does not stop an old marking.** With the browser's page cache on, as people have it, Back shows the page as it was left, Unclassified bar and all. A repaint when the page is shown again closes it (tried). Playwright switches that cache off: pass `ignore_default_args=["--disable-back-forward-cache"]` and go back with `history.back()`.
+- **Today's POLARIS has the same hole on its ordinary pages** (`/help`, `/onepager`): LAW 1, older than Job 3, not repaired. The operator is asked whether the swap's repaint shall cover every page.
 
-## What Job 3 starts from
+## Where things are now
 
-- `web/routes_onepager.py` is the one file to replace. Marco's own front end is `src/schedule_forensics/lodestar/` and `web/lodestar_shell.py`.
-- Both programs must then show one CUI marking (LAW 1).
+- 154 POLARIS routes in nine files, `web/routes_<family>.py`; what several families share in `web/routekit.py`; `tests/web/route_families.tsv` says which route is whose; a test refuses a route that is not there.
+- `python tools/route_move_proof.py --base origin/main --python <pinned> --python <floor>` compares every POLARIS page of two trees.
 
 ## NOT done — and where each is recorded
 

@@ -45,6 +45,7 @@ DAYS: dict[str, tuple[int, int, int]] = {
     "3.0.0": (2026, 12, 28),
     "3.1.0": (2026, 12, 28),
     "3.1.1": (2026, 12, 30),
+    "3.1.2": (2027, 1, 1),
 }
 #: What the zip's top folder holds beside the PDFs and ``mpxj/``, and whether it can be run.
 FILES: tuple[tuple[str, bool], ...] = (

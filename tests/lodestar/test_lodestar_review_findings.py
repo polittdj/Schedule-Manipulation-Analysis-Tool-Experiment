@@ -32,7 +32,9 @@ import pytest
 from lodestar_probe import raw_exchange
 
 from schedule_forensics.lodestar import server as server_mod
-from schedule_forensics.lodestar.server import MAX_PARTS, LodestarState, serve
+from schedule_forensics.lodestar.server import LodestarState, serve
+from schedule_forensics.web import lodestar_desk as desk_mod
+from schedule_forensics.web.lodestar_desk import MAX_PARTS
 
 PYZ = Path(__file__).resolve().parents[2] / "marco" / "Marco.pyz"
 
@@ -142,11 +144,11 @@ def test_mutation_ls04_a_prescan_after_the_parse_is_seen_by_the_spy(
 
     def parse_first(self: server_mod._Handler) -> tuple[dict[str, str], str | None, bytes]:
         ctype = self.headers.get("Content-Type", "")
-        body = self._body(server_mod.MAX_UPLOAD_BYTES)
+        body = self._body(desk_mod.MAX_UPLOAD_BYTES)
         email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
             b"Content-Type: " + ctype.encode("latin-1") + b"\r\n\r\n" + body
         )
-        server_mod._prescan(ctype, body)
+        desk_mod._prescan(ctype, body)
         raise AssertionError("unreachable: the prescan refuses this body")
 
     monkeypatch.setattr(server_mod._Handler, "_upload", parse_first)

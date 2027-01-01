@@ -35,10 +35,10 @@ import test_lodestar_studio_schedule_controls as cc
 from lodestar_probe import ROWS
 from test_lodestar_lane_s_restore import RISK_ROWS
 
-from schedule_forensics.lodestar import server as server_mod
 from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.web import lodestar_actions as la
+from schedule_forensics.web import lodestar_desk as desk_mod
 from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import lodestar_studio
 from schedule_forensics.web.onepager import linkable_items
@@ -442,11 +442,11 @@ LANDINGS = [
 def test_every_landing_fragment_lands_in_a_pane_or_the_side_panel(
     state: str, page: str, action: str, fragment: str
 ) -> None:
-    """A 303 with scripting off lands on ``fragment`` (``server._LANDING`` /
+    """A 303 with scripting off lands on ``fragment`` (``desk_mod._LANDING`` /
     ``_FIELDS_LANDING``): the element is on the page, and inside a pane — which ``:target``
     shows — or in the side panel, which is shown."""
     form = {"slot": "prior"} if page == "compare" and action == "mapping" else {}
-    assert server_mod._landing(action, page, form) == fragment
+    assert desk_mod._landing(action, page, form) == fragment
     tree = _Tree(served(session(state), page))
     ident = fragment[1:]
     assert ident in tree.ids, (fragment, "the landing is on no element of the page")

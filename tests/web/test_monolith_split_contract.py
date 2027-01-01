@@ -72,6 +72,9 @@ LAYER_ORDER = (
     "lodestar_shell.py",
     "lodestar_studio.py",
     "lodestar_launch.py",
+    # ADR-0611: what a request is answered with — it calls the studio, the one door and the frame,
+    # and both servers call it, so it sits over them and under `state`.
+    "lodestar_desk.py",
     "state.py",
     "chrome.py",
     "components.py",

@@ -80,6 +80,8 @@ MODULES: tuple[str, ...] = (
     "schedule_forensics/web/lodestar_shell.py",
     "schedule_forensics/web/lodestar_studio.py",
     "schedule_forensics/web/lodestar_launch.py",
+    # ADR-0611: what Marco does with a request once it is read — the server is the wire before it
+    "schedule_forensics/web/lodestar_desk.py",
     "schedule_forensics/desktop_icon.py",
     "schedule_forensics/lodestar/__init__.py",
     "schedule_forensics/lodestar/__main__.py",

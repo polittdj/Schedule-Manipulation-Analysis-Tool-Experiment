@@ -26,12 +26,12 @@ import zipfile
 
 import pytest
 
-from schedule_forensics.lodestar import server as server_mod
 from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import session_payload as sp
 from schedule_forensics.reports.onepager import Deck
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_actions as la
+from schedule_forensics.web import lodestar_desk as desk_mod
 from schedule_forensics.web import lodestar_studio
 from schedule_forensics.web import onepager_actions as oa
 from schedule_forensics.web.onepager import TEMPLATE_ROWS, onepager_deck
@@ -254,9 +254,9 @@ def test_the_rail_offers_one_list_per_swimlane_drawn_as_a_plain_form() -> None:
         assert f">Default ({place})</option>" in select.group(0)
     assert re.search(r'<option value="Rose" selected>', body)
     assert "name=action value=apply data-ls-nojs" in body and "name=action value=default" in body
-    assert server_mod._FORM_ROUTES["/onepager/colours"] == ("colours", "timeline")
-    assert server_mod._FORM_ROUTES["/onepager-compare/colours"] == ("colours", "compare")
-    assert server_mod._landing("colours", "timeline", {}) == "#lsColours"
+    assert desk_mod._FORM_ROUTES["/onepager/colours"] == ("colours", "timeline")
+    assert desk_mod._FORM_ROUTES["/onepager-compare/colours"] == ("colours", "compare")
+    assert desk_mod._landing("colours", "timeline", {}) == "#lsColours"
 
 
 # ── the record: format 6 only when a choice applies to the page ───────────────────────────────

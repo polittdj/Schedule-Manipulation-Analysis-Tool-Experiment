@@ -200,7 +200,7 @@ def test_what_a_restore_does_to_the_marking_and_the_data_date(page: str, fmt: st
     ):
         one, two = Server.start(), Server.start()
         try:
-            one.server.today, two.server.today = exported, restored
+            one.server.desk.today, two.server.desk.today = exported, restored
             one.state.unclassified, two.state.unclassified = saved_open, session_open
             assert upload(one.port, "/onepager/upload", ROWS, "l.xlsx").status == 303
             for slot, rows in (("prior", PRIOR_ROWS), ("current", ROWS)):

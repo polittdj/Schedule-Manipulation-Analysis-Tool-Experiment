@@ -46,6 +46,7 @@ from schedule_forensics.reports import session_payload as sp
 from schedule_forensics.reports.tableset import TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_actions as la
+from schedule_forensics.web import lodestar_desk as desk_mod
 from schedule_forensics.web import lodestar_studio
 from schedule_forensics.web import onepager as web_onepager
 from schedule_forensics.web import onepager_actions as oa
@@ -559,7 +560,7 @@ def server() -> Iterator[Server]:
 @pytest.mark.parametrize("page", PAGES)
 def test_the_form_door_and_the_studio_door_are_one_action(server: Server, page: str) -> None:
     route = "/onepager" if page == "timeline" else "/onepager-compare"
-    assert server_mod._FORM_ROUTES[f"{route}/timescale"] == ("timescale", page)
+    assert desk_mod._FORM_ROUTES[f"{route}/timescale"] == ("timescale", page)
     got = form(server.port, f"{route}/timescale", FYQM_FORM)
     assert (got.status, got.headers.get("location")) == (303, f"{route}#lsTimescale")
     assert held(server.state, page) == FYQM

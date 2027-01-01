@@ -1,5 +1,5 @@
-> **Next-session card (ADR-0564), written 2026-12-31 (ADR-0610):** the split is complete and two LAW 1 test gaps are closed; next is Job 3, Marco in the One-Pager's place inside POLARIS, in PLAN MODE first → model
-> **Opus 5.6** · effort **extra high**. The operator asked for Job 3 to have its own plan and approves it before anything changes. Moving tasks by hand stays queued, as Marco 3.2.0:
+> **Next-session card (ADR-0564), written 2027-01-01 (ADR-0611):** Job 3, Marco in the One-Pager's place inside POLARIS: pull request 1 is the shared file, next is pull request 2, the swap (`docs/STATE/job3/PLAN.md`, approved by the operator on 2027-01-01: build it as written) → model
+> **Opus 5.6** · effort **high** or more · two independent reviewers for the swap, and the operator's PASS before it is merged. Moving tasks by hand stays queued, as Marco 3.2.0:
 > `docs/STATE/lodestar-2.4-build/wip/notes/session28/NEXT-LEAD-PROMPT.md`. HANDOFF.md wins over this file.
 
 # Kickoff prompt — next session (handed over 2026-09-30, after AUDIT-2026-09-23 session 8 — WP-CPM round 4: the scheduling options a file declares are never read; 5 classes confirmed, WP-CPM CLOSED on the evidence, the next lane is MET, ADR-0542)
@@ -866,5 +866,5 @@ runs the charter §3 pre-push checks (the fast guard set and the allowlist gate)
 
 QC-1 / QC-2 (ADR-0393) and QC-3 (ADR-0509) bind every session; they are pinned by `tests/test_standing_rules.py`.
 Context (ADR-0564 decision 6): in a CLOUD session read `get_session` at the start and after long waits — used tokens against the smaller of `max_tokens` and the autocompact threshold; the token guardian's
-`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0610. Version
-1.0.356. Schema 2.17.0.
+`scripts/token_audit.py` runs every turn only in a LOCAL session. `git fetch origin` before you branch, number an ADR, or commit. Highest ADR 0611. Version
+1.0.357. Schema 2.17.0.

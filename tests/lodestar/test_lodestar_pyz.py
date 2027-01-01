@@ -549,6 +549,7 @@ MEMBERS = (
     "schedule_forensics/web/__init__.py",
     "schedule_forensics/web/htmlkit.py",
     "schedule_forensics/web/lodestar_actions.py",
+    "schedule_forensics/web/lodestar_desk.py",
     "schedule_forensics/web/lodestar_history.py",
     "schedule_forensics/web/lodestar_icons.py",
     "schedule_forensics/web/lodestar_launch.py",
@@ -608,7 +609,9 @@ def _member_list_problem(names: list[str]) -> str | None:
 #     test_the_archive_holds_exactly_62_members_adr_0539_0541_0543_0544_0545_lodestar_2_5_2_7_2_9
 # RENAMED (ADR-0597: 63 -> 64 members). Was:
 #     test_the_archive_holds_exactly_63_members_adr_0539_to_0545_lodestar_2_5_2_7_2_9_2_10
-def test_the_archive_holds_exactly_64_members_adr_0539_to_0545_lodestar_2_5_to_2_10_marco_3_0(
+# RENAMED (ADR-0611: 64 -> 65 members). Was:
+#     test_the_archive_holds_exactly_64_members_adr_0539_to_0545_lodestar_2_5_to_2_10_marco_3_0
+def test_the_archive_holds_exactly_65_members_adr_0539_to_0545_lodestar_2_5_to_marco_3_1_2(
     tool: ModuleType,
 ) -> None:
     # 53 -> 54, re-derived on purpose (ADR-0545, 2026-11-30): ``onepager_metrics`` joined;
@@ -630,7 +633,9 @@ def test_the_archive_holds_exactly_64_members_adr_0539_to_0545_lodestar_2_5_to_2
     # 63 -> 64 (ADR-0597): ``web/lodestar_marco``, the robot, joined — a TEXT member,
     # ``BINARY_MEMBERS`` unchanged. Was:
     #     assert len(MEMBERS) == 63
-    assert len(MEMBERS) == 64
+    # 64 -> 65 (ADR-0611): ``web/lodestar_desk`` joined: what the server's handler did once a
+    # request was read, now a file both programs can call. A TEXT member. lead note: was ``== 64``
+    assert len(MEMBERS) == 65
     static = [m for m in MEMBERS if m.startswith("schedule_forensics/web/static/")]
     shared = [m for m in static if not ("/lodestar" in m or "/fonts/" in m)]
     # MOVED BY NAME (lane P, R-169 Q-h, pin 8b): LODESTAR's own — but for exactly ONE file of

@@ -224,6 +224,11 @@ each one, showing the pane the form was in; a menu opens and closes by a click o
 pane by its menu entry (× hides it); the palette, the tour, the demonstrations, dragging and the
 slider need scripting.
 
+## What changed in 3.1.2
+
+Nothing you can see, and no slide changes. What the program does with a request moved into a file of
+its own, so that POLARIS² can serve the same pages (ADR-0611). You need not replace 3.1.1.
+
 ## What changed in 3.1.1
 
 **Marco starts other programs only from folders your computer names in full.** No slide, date or number changes.
@@ -918,4 +923,4 @@ Known, and left for a later version:
 
 Marco is built from the same modules as the One-Pager pages of POLARIS², so both draw the same
 slide from the same list. Its fonts (IBM Plex Sans and Mono, Space Grotesk) and icons (Lucide) are
-carried inside the program under their own open licences — nothing is fetched. Version 3.1.1.
+carried inside the program under their own open licences — nothing is fetched. Version 3.1.2.
