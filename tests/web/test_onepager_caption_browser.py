@@ -1,24 +1,28 @@
-"""The data-date caption's text box clears the last swimlane band, measured in Chromium on both
-One-Pager pages (ADR-0541, follow-up (1) of ADR-0540's review): at the old 4.5-pt offset the
-6-pt caption's box sat 0.66 pt INTO the last band on every render (its ink 0.09 pt clear); at
-5.5 pt the box clears the band and the ink stays above the legend rule. The measurement is the
-browser's own ``getBBox`` in slide points — the SVG's viewBox — not the layout's arithmetic."""
+"""The data-date caption clears the last swimlane band, measured in Chromium on both One-Pager
+pages (ADR-0541, follow-up (1) of ADR-0540's review): at the old 4.5-pt offset the 6-pt caption
+reached into the last band on every render; at 5.5 pt it clears the band and stays above the legend
+rule.
+
+What is measured is what the caption PAINTS: its ink and the halo round it, from the browser's own
+glyph bounds in the slide's face, in slide points. (Until ADR-0612 it was ``getBBox``, the line box
+of the page's Calibri. Marco sets the caption in IBM Plex Mono, whose line box is 8 pt high for a
+6-pt text: it starts 0.5 pt above the band's foot, 1.8 pt above the ink, and paints nothing there.)
+"""
 
 from __future__ import annotations
 
 import datetime as dt
 import random
-import socket
-import threading
-import time
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 
 from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem, keyed
-from schedule_forensics.web.app import SessionState, create_app
+from schedule_forensics.web.app import SessionState
+from web import test_onepager_deck_browser as pj
 from web.browser_chrome import chrome_kwargs
+from web.marco_kit import marco_of
 
 D = dt.date
 
@@ -34,7 +38,8 @@ def _items(n: int, lanes: int = 3) -> list[OnePagerItem]:
 
 
 def _state(n: int) -> SessionState:
-    st = SessionState()
+    session = SessionState()
+    st = marco_of(session)
     st.onepager_today = D(2026, 9, 1)
     st.onepager = OnePagerDoc("list.xlsx", "S", tuple(_items(n)), (), ())
     moved = [
@@ -45,33 +50,11 @@ def _state(n: int) -> SessionState:
     ]
     st.onepager_prior = OnePagerDoc("p.xlsx", "S", tuple(_items(n)), (), ())
     st.onepager_current = OnePagerDoc("c.xlsx", "S", tuple(keyed(moved)), (), ())
-    return st
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-def _serve(st: SessionState) -> tuple[str, Any]:
-    import uvicorn
-
-    app = create_app(st)
-    with TestClient(app):
-        pass
-    port = _free_port()
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
-    threading.Thread(target=server.run, daemon=True).start()
-    for _ in range(150):
-        if server.started:
-            break
-        time.sleep(0.1)
-    return f"http://127.0.0.1:{port}", server
+    return session
 
 
 @pytest.fixture(scope="module")
-def browser() -> Any:
+def browser() -> Iterator[Any]:
     pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
     from playwright.sync_api import sync_playwright
 
@@ -82,38 +65,33 @@ def browser() -> Any:
     pw.stop()
 
 
-_PROBE = """(sel) => {
-  const L = JSON.parse(document.getElementById(sel).textContent);
-  const t = document.querySelector('.op-today');
-  const b = t.getBBox();
-  const band = L.lanes[L.lanes.length - 1];
-  return {band_y1: band.y1, legend_y0: L.legend_y0, box_top: b.y, box_bottom: b.y + b.height,
-          baseline: L.today_label_y, font: getComputedStyle(t).fontSize};
+_PROBE = """() => {
+  const L = LSStudio.state().layout, t = document.querySelector('#lsSlide .lss-dd text');
+  const s = getComputedStyle(t), band = L.lanes[L.lanes.length - 1], y = +t.getAttribute('y');
+  const pen = document.createElement('canvas').getContext('2d');
+  pen.font = s.fontWeight + ' 100px ' + s.fontFamily;  // at 100 px: the bounds to 1/100 em
+  const m = pen.measureText(t.textContent), em = parseFloat(s.fontSize) / 100;
+  const halo = parseFloat(s.strokeWidth) / 2;
+  return {band_y1: band.y1, legend_y0: L.legend_y0, font: s.fontSize, halo: halo,
+          face: document.fonts.check(pen.font), baseline: y,
+          top: y - m.actualBoundingBoxAscent * em - halo,
+          foot: y + m.actualBoundingBoxDescent * em};
 }"""
 
 
 @pytest.mark.parametrize("n", [3, 40])
-def test_the_data_date_captions_box_clears_the_last_band_on_both_pages(
-    browser: Any, n: int
-) -> None:
-    base, server = _serve(_state(n))
-    try:
-        page = browser.new_page(viewport={"width": 1440, "height": 900})
-        for path, sel in (("/onepager", "opData"), ("/onepager-compare", "opcData")):
-            page.goto(base + path)
-            page.wait_for_selector("svg.op-svg")
-            got = page.evaluate(_PROBE, sel)
-            assert got["font"] == "6px", got
-            # the box's top is BELOW the last band's foot (it was 0.66 pt above it at 4.5 pt)
-            assert got["box_top"] > got["band_y1"], (n, path, got)
-            # and the caption's baseline — its ink's foot — stays above the legend rule
-            assert got["baseline"] < got["legend_y0"], (n, path, got)
-        page.close()
-    finally:
-        server.should_exit = True
+def test_the_data_date_caption_clears_the_last_band_on_both_pages(browser: Any, n: int) -> None:
+    for path in ("/onepager", "/onepager-compare"):
+        with pj.studio(browser, _state(n), path) as page:
+            got = page.evaluate(_PROBE)
+        assert got["font"] == "6px" and got["face"] and got["halo"] > 0, got
+        # the top of its halo is BELOW the last band's foot
+        assert got["top"] > got["band_y1"], (n, path, got)
+        # and its ink's foot stays above the legend rule
+        assert got["baseline"] < got["foot"] < got["legend_y0"], (n, path, got)
 
 
-def test_mutation_the_old_offset_puts_the_box_into_the_band(
+def test_mutation_the_old_offset_puts_the_caption_into_the_band(
     browser: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The check above has teeth: at ADR-0540's 4.5 pt the same measurement goes red."""
@@ -122,13 +100,6 @@ def test_mutation_the_old_offset_puts_the_box_into_the_band(
 
     monkeypatch.setattr(op, "TODAY_CAPTION_DY", 4.5)
     monkeypatch.setattr(oc, "TODAY_CAPTION_DY", 4.5)
-    base, server = _serve(_state(3))
-    try:
-        page = browser.new_page(viewport={"width": 1440, "height": 900})
-        page.goto(base + "/onepager")
-        page.wait_for_selector("svg.op-svg")
-        got = page.evaluate(_PROBE, "opData")
-        assert got["box_top"] < got["band_y1"], got
-        page.close()
-    finally:
-        server.should_exit = True
+    with pj.studio(browser, _state(3)) as page:
+        got = page.evaluate(_PROBE)
+    assert got["top"] < got["band_y1"], got

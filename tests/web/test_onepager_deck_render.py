@@ -1,65 +1,38 @@
-"""ONE deck as BOTH programs paint and print it, in Chromium (LODESTAR 2.5, stage Pe — PLAN-R G6).
+"""ONE deck as BOTH programs paint and print it, in Chromium (ADR-0612; LODESTAR 2.5, stage Pe).
 
-Each case's list is served to Polaris² (``create_app``, uvicorn) and to LODESTAR (a live
-``LodestarServer``, the list uploaded by its route) AT ONCE, on ONE clock (Polaris²'s by
-``web.routes_onepager._onepager_dates``; LODESTAR's by the server's third argument):
+Each case's list is served to POLARIS² (``create_app``, uvicorn) and to Marco as a program of his
+own (a live ``LodestarServer``, the list uploaded by its route) AT ONCE, on ONE clock. Since
+ADR-0612 the two One-Pager pages of POLARIS² are Marco's, so what this module holds is that the
+wire, the session and the marking of POLARIS² change nothing of the slide, its deck or its print:
 
 * **Both programs paint every page of one deck alike** (C1): the deck each serves is the same, equal
-  as values (a page's ``JSON.parse`` reads ``7.0`` as ``7``; A1 of ``tests/reports/
-  test_onepager_deck_render.py`` holds them as canonical JSON, types kept), and the same deck the
-  plain list makes (an UNSELECTED column holding a sentinel changes nothing); walked with each
-  program's own pager, page k paints page k's items on both; each program's PRINT gives sheet k page
-  k's items between the program's two marking strips with ONE source line — the program's, typed
-  here — and the sentinel on no sheet; each program's PowerPoint slide k and LODESTAR's PDF page k
-  hold page k's items; and the deck oracle finds no fault in the deck. C1's twin runs the same two
-  decks in an UNCLASSIFIED session on both programs: every printed sheet's two strips read the
-  UNCLASSIFIED sentence, never the CUI one. Both judge decks of two or more slides; at K = 1
-  LODESTAR prints by a code path of its own (the studio's slide box, ``.ls-print-zone``,
-  ``printPages``' ``if (!P)`` branch) and Polaris² builds its one sheet through the same
-  sheets() from its first page, so C1's K = 1 test runs a list of
-  ONE slide per page in a CUI session AND an UNCLASSIFIED one on both programs: the one sheet's two
-  strips visible under print media and each the session's marking (never the other), ONE source
-  line, the sentinel nowhere, one page object on Letter and A4 (A179 R-67; the verifier's mutant
-  K1Z).
-* **Every page reads in every view and theme** (C2): LODESTAR's four views and Polaris²'s four
-  themes, EVERY page through the pager — the painted texts are the layout's (no painter problem),
-  contrast reaches 4.5:1 where each program's own sweep (imported) reads it — LODESTAR's: every
-  text and run of the slide on its ground; POLARIS²'s: the texts set INSIDE a bar (the bar-label
-  and date runs, ``pps._INSIDE_INK``), NOT every slide text (an every-text POLARIS² sweep is
-  BACKLOG for stage E, ~1 h; the verifier's mutant V3 shows the gap) — and each
-  swimlane's band is painted in its legend chip's hue — the ``fill`` attribute AND the computed
-  colour (F-2: FIXED since stage G3, a REGRESSION guard here, A178 R-58 (7)). The decks are
-  witnesses that can fail: ``timeline-006`` / ``compare-068`` hold lanes of index >= 10;
-  ``timeline-005``'s page 2 paints lane colours page 1 does not (A178 ATK-Pe AMEND 9).
-* **LODESTAR paints every page of every deck of the population** (C4, AMEND 10): every list of
-  the seeded population (Timeline and Compare, risk registers INCLUDED — LODESTAR draws them)
-  that needs two or more slides, each page painted by the studio's own painter and judged by the
-  page-space oracle against that page's own expectation (the deck oracle's ``_page_expect``): no
-  painter problem, no fault, no text held by the backstop, no label under 5.0 pt; over each deck
-  the drawn rows are the case's rows, each once. Polaris² is held the same way by
-  ``test_onepager_page_space_browser.py`` (risk cases excluded there).
+  as values, and the same deck the plain list makes (an UNSELECTED column holding a sentinel changes
+  nothing); walked with the pager, page k paints page k's items on both; each program's PRINT gives
+  sheet k page k's items between the program's two marking strips with ONE source line — the
+  program's, typed here — and the sentinel on no sheet; each program's PowerPoint slide k and PDF
+  page k hold page k's items; and the deck oracle finds no fault in the deck. C1's twin runs the
+  same two decks in an UNCLASSIFIED session on both programs: every printed sheet's two strips read
+  the UNCLASSIFIED sentence, never the CUI one. Both judge decks of two or more slides; at K = 1 the
+  studio prints by a code path of its own (the slide box, ``.ls-print-zone``), so C1's K = 1 test
+  runs a list of ONE slide per page under both markings on both programs.
+* **Every page reads in every view** (C2): the four views on both programs, EVERY page through the
+  pager — the painted texts are the layout's (no painter problem), contrast reaches 4.5:1 on every
+  text and run of the slide on its ground (``sb._SVG_SWEEP``) and each swimlane's band is painted
+  in its legend chip's hue — the ``fill`` attribute AND the computed colour. The decks are witnesses
+  that can fail: ``timeline-006`` / ``compare-068`` hold lanes of index >= 10; ``timeline-005``'s
+  page 2 paints lane colours page 1 does not.
+* **Every page of every deck of the population is painted** (C4): every list of the seeded
+  population (Timeline and Compare, risk registers INCLUDED) that needs two or more slides, each
+  page painted by the studio's own painter and judged by the page-space oracle against that page's
+  own expectation: no painter problem, no fault, no text held by the backstop, no label under
+  5.0 pt; over each deck the drawn rows are the case's rows, each once.
 
-R-56 — a Polaris² page that draws NO slide (a window that holds nothing) prints the page itself;
-at H6 its sheets 2 .. n-1 carried no CUI marking ([1, 0, …, 0, 1]; the builder's probe ``b1``,
-pdftotext, LOCAL). FIXED on this branch since main 59ca3053 was merged in (PR #756, ADR-0565:
-the marking in the @page margin boxes of every sheet, held by
-``tests/web/test_cui_marking_every_sheet_browser.py``). The sheet census here covers the SLIDE
-sheets only (A178 R-58 (1), option B; A179 R-68); nothing here is an xfail.
-LODESTAR's studio with no slide prints ONE sheet that carries no
-data word (pinned below as exactly that — never as "no strip": a LAW 1 fix that adds strips to it
-must not go red).
+The studio with no slide prints ONE sheet that carries no data word (pinned below as exactly that —
+never as "no strip": a LAW 1 fix that adds strips to it must not go red).
 
 The sheets are read on the print-media DOM and counted by ``page.pdf()``'s page objects — never
 through poppler, which CI's browser job does not have. Counts that a font set moves are never
-typed (CI's fonts differ: ``FONTCONFIG_FILE=…/fonts-ci3.conf``, A179). The only skip is the
-module's browser fixture (no Python ``playwright``: the non-browser test matrix).
-
-NUMBERS — the lead's model checks this: K and the items per page (typed, the builder's probe
-``p1`` at H6; the K = 1 lists' items, probe ``probe1`` at H6), sheets == K on Letter and A4, C4's
-deck and slide counts. LAW 1 — the lead's model checks this: both strips and ONE source line on
-every slide sheet of both programs, in a CUI session AND an UNCLASSIFIED one (C1, its twin and
-C1's K = 1 test — the one sheet of a list of ONE slide, sheets == 1 on Letter and A4); the sentinel
-on no sheet; R-56 named above.
+typed. The only skip is the module's browser fixture (no Python ``playwright``).
 """
 
 from __future__ import annotations
@@ -96,11 +69,9 @@ from schedule_forensics.ai.backend import Classification
 from schedule_forensics.lodestar.server import LodestarServer, LodestarState
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import onepager_compare as oc
-from schedule_forensics.web import app as web_app
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as act
 from schedule_forensics.web import onepager_compare as page_compare
-from schedule_forensics.web import routes_onepager
 from schedule_forensics.web.chrome import _cui_marking
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
 from schedule_forensics.web.lodestar_shell import marking as ls_marking
@@ -108,6 +79,7 @@ from schedule_forensics.web.state import SessionState
 from web import test_onepager_deck_browser as pj
 from web import test_onepager_page_space_browser as pps
 from web.browser_chrome import chrome_kwargs
+from web.marco_kit import fix_clock, marco_of
 from web.onepager_twin import twin_xlsx
 
 #: The ONE clock both programs run on.
@@ -132,8 +104,8 @@ DECKS = {
 }
 #: C1's K = 1 cases (NUMBERS): a list that needs ONE slide, its item count and each program's
 #: source line (the probe ``probe1`` at H6: ``/api/state``'s ``source``, the deck seam's one page).
-#: At K = 1 neither program builds a deck: LODESTAR prints the studio's one slide box (the
-#: ``.ls-print-zone``, ``printPages``' ``if (!P)`` branch), Polaris² one sheet of its sheets().
+#: At K = 1 there is no deck to build: the studio's one slide box prints (the ``.ls-print-zone``,
+#: ``printPages``' ``if (!P)`` branch).
 ONE_SLIDE = {
     "timeline-253-typical+full-span+links": (
         7,
@@ -148,7 +120,6 @@ ONE_SLIDE = {
 #: C2's decks: lanes of index >= 10 (the first two), and a page 2 with lane colours page 1 lacks.
 SWEPT = (*DECKS, "timeline-005-dense+long-tasks")
 VIEWS = ("dark", "bright", "contrast", "console")
-THEMES = ("console", "daylight", "apollo", "jarvis")
 TEMPLATE = (*page_timeline.TEMPLATE_HEADER, "Owner")
 
 
@@ -162,14 +133,6 @@ def browser() -> Iterator[Any]:
     yield b
     b.close()
     pw.stop()
-
-
-@pytest.fixture
-def frozen(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Polaris²'s One-Pager routes on :data:`CLOCK` (the data date stays the session's)."""
-    monkeypatch.setattr(
-        routes_onepager, "_onepager_dates", lambda st: (st.onepager_today or CLOCK, CLOCK)
-    )
 
 
 # ── one session, both programs ───────────────────────────────────────────────────────────────
@@ -200,11 +163,15 @@ def _book(rows: Any, owner: str) -> bytes:
 def _polaris_state(
     case: pop.Case, owner: str = pop.SENTINEL, unclassified: bool = False
 ) -> SessionState:
-    """Polaris²'s session after the upload's own action took the case's list(s); ``unclassified``
-    sets the operator's UNCLASSIFIED classification (the default session is CUI)."""
-    st = SessionState()
+    """POLARIS²'s session on :data:`CLOCK` after the upload's own action took the case's list(s);
+    ``unclassified`` sets the operator's UNCLASSIFIED classification (the default is CUI)."""
+    session = SessionState()
     if unclassified:
-        st.ai_config = dataclasses.replace(st.ai_config, classification=Classification.UNCLASSIFIED)
+        session.ai_config = dataclasses.replace(
+            session.ai_config, classification=Classification.UNCLASSIFIED
+        )
+    fix_clock(session, CLOCK)
+    st = marco_of(session)
     st.onepager_today = case.today
     if case.kind == "timeline":
         act.load_list(st, case.files[0], _book(case.rows, owner), max_bytes=pop.MB)
@@ -213,6 +180,13 @@ def _polaris_state(
         act.load_compare(st, "prior", case.files[0], _book(case.prior, owner), max_bytes=pop.MB)
         act.load_compare(st, "current", case.files[1], _book(case.rows, owner), max_bytes=pop.MB)
         assert not st.onepager_compare_is_error, st.onepager_compare_msg
+    return session
+
+
+def _plain(case: pop.Case) -> LodestarState:
+    """The case's own session: its rows in the template's columns, its links, no Owner column."""
+    st = LodestarState()
+    pj.load(st, case)
     return st
 
 
@@ -267,81 +241,79 @@ def _lodestar(
         thread.join(timeout=10)
 
 
-def _studio(
-    browser: Any, srv: LodestarServer, case: pop.Case, view: str = "dark", deck: bool = True
-) -> tuple[Any, list[str]]:
-    """The studio on the case's page in ``view``, faces loaded: its pager standing (a deck), or —
-    ``deck=False``, a list of ONE slide, which has no pager — the slide painted."""
-    ctx = browser.new_context(viewport={"width": 1500, "height": 950}, reduced_motion="reduce")
-    ctx.add_init_script(
-        f"try {{ localStorage.setItem('lodestar-view', '{view}');"
-        " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
-    )
-    page = ctx.new_page()
-    errors: list[str] = []
-    page.on("pageerror", lambda e: errors.append(str(e)))
-    path = "/onepager" if case.kind == "timeline" else "/onepager-compare"
-    page.goto(f"http://127.0.0.1:{srv.server_port}{path}")
-    if deck:
-        page.wait_for_selector("#lsPager")
-    else:
-        page.wait_for_selector("#lsSlide svg")
-        assert page.evaluate(
-            "() => document.getElementById('lsPager') === null || "
-            "document.getElementById('lsPager').hidden"
+@contextlib.contextmanager
+def _on(
+    browser: Any,
+    program: str,
+    case: pop.Case,
+    *,
+    view: str = "dark",
+    unclassified: bool = False,
+) -> Iterator[Any]:
+    """The studio on the case's page in ``view``, its faces loaded and its deck in hand, served by
+    ``program`` ("lodestar": Marco alone; "polaris": his pages inside POLARIS²)."""
+    path = pj._where(case.kind)
+    if program == "polaris":
+        with pj.studio(
+            browser, _polaris_state(case, unclassified=unclassified), path, view=view
+        ) as page:
+            assert page.evaluate(lps._LOAD_FACES, list(lps._FACES)) == [], "a face did not load"
+            yield page
+        return
+    with _lodestar(case, unclassified=unclassified) as srv:
+        ctx = browser.new_context(viewport={"width": 1500, "height": 950}, reduced_motion="reduce")
+        ctx.add_init_script(
+            f"try {{ localStorage.setItem('lodestar-view', '{view}');"
+            " sessionStorage.setItem('lodestar-tour-seen', '1'); } catch (e) {}"
         )
-    assert page.evaluate(lps._LOAD_FACES, list(lps._FACES)) == [], "a slide face did not load"
-    return page, errors
+        page = ctx.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"http://127.0.0.1:{srv.server_port}{path}")
+        pj.settled(page)
+        assert page.evaluate(lps._LOAD_FACES, list(lps._FACES)) == [], "a face did not load"
+        yield page
+        ctx.close()
+        assert errors == [], errors
 
 
 def _keys(layout: dict[str, Any]) -> list[str]:
     return [str(it["key"]) for it in layout["items"] if it.get("key")]
 
 
-_LS_KEYS = "() => [...document.querySelectorAll('#lsSlide [data-key]')].map(g => g.dataset.key)"
-
-
-def _ls_next(page: Any, k: int, total: int) -> None:
-    """LODESTAR's pager to slide ``k + 1`` (0-based ``k``), by its own Next button."""
+def _next(page: Any, k: int, total: int) -> None:
+    """The pager to slide ``k + 1`` (0-based ``k``), by its own Next button."""
     page.click("#lsPageNext")
-    page.wait_for_function(
-        "(t) => document.getElementById('lsPageOf').textContent === t",
-        arg=f"Slide {k + 1} of {total}",
-    )
+    assert pj.label(page) == f"Slide {k + 1} of {total}"
     page.evaluate(
         "() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(r)))"
     )
 
 
-#: LODESTAR's sheets as the print shows them (read under print media).
-_LS_SHEETS = """() => {
-  const seen = (e) => getComputedStyle(e).visibility === 'visible'
-    && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
-  return [...document.querySelectorAll('#lsPrintPages .ls-print-page')].map(s => ({
-    kids: [...s.children].map(c => c.classList.contains('ls-print-mark') ? 'mark'
-      : c.classList.contains('ls-print-host') ? 'slide'
-      : c.classList.contains('ls-print-source') ? 'source' : c.tagName),
-    marks: [...s.querySelectorAll('.ls-print-mark')].map(m => [seen(m), m.textContent.trim()]),
-    sources: [...s.querySelectorAll('.ls-print-source')].map(m => [seen(m), m.textContent]),
-    keys: [...s.querySelectorAll('[data-key]')].map(g => g.dataset.key),
-    slide: !!s.querySelector('svg') && seen(s.querySelector('svg')),
-  }));
-}"""
-_LS_SHEET_TEXT = (
-    "() => { const a = document.getElementById('lsPrintPages');"
-    " return a ? [a.outerHTML, a.textContent] : null; }"
-)
-_OP_SHEET_TEXT = (
-    "() => { const a = document.querySelector('.op-print-pages');"
-    " return a ? [a.outerHTML, a.textContent] : null; }"
-)
+def _walked(page: Any) -> tuple[list[dict[str, Any]], list[list[str]]]:
+    """Every page the studio holds, and the keys painted on each as the pager shows it."""
+    pages = pj.deck(page)
+    painted = [page.evaluate(pj._KEYS)]
+    for n in range(1, len(pages)):
+        _next(page, n, len(pages))
+        painted.append(page.evaluate(pj._KEYS))
+    return pages, painted
+
+
+def _got(page: Any, path: str) -> bytes:
+    """A GET of the program that serves ``page``."""
+    answer = page.request.get(page.url.split("/onepager")[0] + path)
+    assert answer.status == 200, (path, answer.status)
+    return bytes(answer.body())
+
+
 #: Every spelling a sentinel could take in a page's markup or text.
 SPELLINGS = (pop.SENTINEL, pop.ESCAPED_SENTINEL, "S1&lt;b&gt;&amp;\"'", "S1&lt;b&gt;&amp;&quot;'")
 
 
-def _sentinel_in(found: list[str] | None) -> list[str]:
-    assert found is not None, "no sheets were built"
-    return [s for s in SPELLINGS for text in found if s in text]
+def _sentinel_in(sheets: list[dict[str, Any]]) -> list[str]:
+    assert sheets, "no sheets were built"
+    return [s for s in SPELLINGS for one in sheets for what in ("html", "text") if s in one[what]]
 
 
 def _pptx_keys(data: bytes) -> list[list[str]]:
@@ -366,278 +338,129 @@ def _names(layout: dict[str, Any]) -> Counter[str]:
 
 
 @pytest.mark.parametrize("ident", list(DECKS), ids=["timeline", "compare"])
-def test_both_programs_paint_every_page_of_one_deck_alike(
-    browser: Any, frozen: None, ident: str
-) -> None:
-    """ONE list (a sentinel in its UNSELECTED ``Owner`` column), both programs at once, one
-    clock. The deck: equal on both and to the plain list's; K and the items per page typed.
-    Screen: each program's pager paints page k's items, k = 1..K. Print: each program's K
-    sheets — sheet k page k's items, both strips the session's marking, ONE source line the
-    program's — and the sentinel on no sheet; K PDF pages on Letter and A4. Exports: each
-    program's PowerPoint slide k and LODESTAR's PDF page k draw page k's items. The deck oracle:
-    no fault."""
+def test_both_programs_paint_every_page_of_one_deck_alike(browser: Any, ident: str) -> None:
+    """ONE list (a sentinel in its UNSELECTED ``Owner`` column), both programs, one clock. The
+    deck: equal on both and to the plain list's; K and the items per page typed. Screen: each
+    program's pager paints page k's items, k = 1..K. Print: each program's K sheets — sheet k page
+    k's items, both strips the session's marking, ONE source line the program's — and the sentinel
+    on no sheet; K PDF pages on Letter and A4. Exports: each program's PowerPoint slide k and PDF
+    page k draw page k's items. The deck oracle: no fault."""
     case = _case(ident)
     k, per_page, line = DECKS[ident]
-    pol = _polaris_state(case)
-    seam = (
-        page_timeline.onepager_deck
-        if case.kind == "timeline"
-        else page_compare.onepager_compare_deck
-    )
-    plain = pop.session(case)
-    plain.onepager_today = case.today
+    plain = _plain(case)
+    compare = case.kind == "compare"
+    seam = page_compare.onepager_compare_deck if compare else page_timeline.onepager_deck
     plain_deck = seam(plain, case.today, CLOCK)
     assert plain_deck is not None
-    to_json = op.deck_json if case.kind == "timeline" else oc.compare_deck_json
+    to_json = oc.compare_deck_json if compare else op.deck_json
     want = json.loads(json.dumps(to_json(plain_deck)))
-    p, path = pj._where(case.kind)
-    stem = path.lstrip("/")
-    with pj._serve(web_app.create_app(pol)) as base, _lodestar(case) as srv:
-        port = srv.server_port
-        state = json.loads(
-            request(
-                port,
-                "GET",
-                f"/api/state?page={'timeline' if case.kind == 'timeline' else 'compare'}",
-            ).body
-        )
-        lod_pptx = request(port, "GET", f"/export/pptx/{stem}").body
-        lod_pdf = request(port, "GET", f"/export/pdf/{stem}").body
-        pol_pptx = request(int(base.rsplit(":", 1)[1]), "GET", f"/export/pptx/{stem}").body
-        # ── LODESTAR: the pager, then the print ──
-        page, ls_errors = _studio(browser, srv, case)
-        pages = list(page.evaluate("() => LSStudio.state().pages"))
-        ls_painted = [page.evaluate(_LS_KEYS)]
-        for n in range(1, len(pages)):
-            _ls_next(page, n, len(pages))
-            ls_painted.append(page.evaluate(_LS_KEYS))
-        page.evaluate(
-            "() => { dispatchEvent(new Event('beforeprint'));"
-            " dispatchEvent(new Event('beforeprint')); }"
-        )
-        page.emulate_media(media="print")
-        ls_sheets = page.evaluate(_LS_SHEETS)
-        ls_text = page.evaluate(_LS_SHEET_TEXT)
-        page.emulate_media(media="null")
-        ls_paper = {fmt: sb._pdf_pages(page, fmt) for fmt in ("Letter", "A4")}
-        page.evaluate("() => dispatchEvent(new Event('afterprint'))")
-        page.context.close()
-        # ── Polaris²: the pager, then the print ──
-        ppage, op_errors = pj._open(browser, base + path)
-        blob = ppage.evaluate(f"() => JSON.parse(document.getElementById('{p}Pages').textContent)")
-        op_painted = [ppage.evaluate(pj._KEYS, p)]
-        for n in range(1, len(blob["pages"])):
-            ppage.click(f"#{p}PageNext")
-            assert pj._label(ppage, p) == f"Slide {n + 1} of {len(blob['pages'])}"
-            op_painted.append(ppage.evaluate(pj._KEYS, p))
-        pj._print_starts(ppage)
-        op_sheets = pj._sheets(ppage)  # each judged as the paper shows it (Pj's ``_on_paper``)
-        op_text = ppage.evaluate(_OP_SHEET_TEXT)
-        pj._print_ends(ppage)
-        op_paper = {fmt: pj._pdf_sheets(ppage.pdf(format=fmt)) for fmt in ("Letter", "A4")}
-        pj._close(ppage)
-    assert ls_errors == [] and op_errors == []
-    # the deck: the same on both programs, and the plain list's (the Owner column moved nothing)
-    # (compared as values: a page's JSON.parse reads 7.0 as 7)
-    assert blob == want, ident
-    assert pages == want["pages"], ident
-    assert pages == state["pages"]
-    assert len(pages) == k and [len(one["items"]) for one in pages] == per_page, ident
-    keys = [_keys(one) for one in pages]
-    # the screens: page k painted on each program, k = 1..K
-    assert ls_painted == keys and op_painted == keys, ident
-    # the prints (LAW 1): K sheets, each page k's items, both strips, ONE source line
-    assert len(ls_sheets) == k and len(op_sheets) == k
-    for n in range(k):
-        one = ls_sheets[n]
-        assert one["kids"] == ["mark", "slide", "source", "mark"], (n, one["kids"])
-        assert one["marks"] == [[True, CUI_MARKING], [True, CUI_MARKING]], (n, one["marks"])
-        assert one["sources"] == [[True, line + "Marco"]], (n, one["sources"])
-        assert one["keys"] == keys[n] and one["slide"], n
-        sheet = op_sheets[n]
-        assert sheet["order"] == ["mark", "slide", "source", "mark"], (n, sheet["order"])
-        assert [s[1] for s in sheet["strips"]] == [CUI_MARKING, CUI_MARKING], n
-        assert sheet["source"] == [[line + "POLARIS²", True, 0]], (n, sheet["source"])
-        assert sheet["keys"] == keys[n], n
-    assert _sentinel_in(ls_text) == [] and _sentinel_in(op_text) == []
-    assert ls_paper == {"Letter": k, "A4": k}
-    assert {fmt: len(found) for fmt, found in op_paper.items()} == {"Letter": k, "A4": k}
-    # the exports: slide k / PDF page k draw page k's items
-    # (a Compare row may be written twice — its PRIOR ghost and its CURRENT shape — each
-    # carrying the row's key: the keys are compared as a set per slide)
-    assert [set(x) for x in _pptx_keys(lod_pptx)] == [set(x) for x in keys]
-    assert [set(x) for x in _pptx_keys(pol_pptx)] == [set(x) for x in keys]
-    pdf_pages = dx._pdf_pages(lod_pdf)
-    assert len(pdf_pages) == k
-    labelled = [
-        Counter(n[len("Label: ") :] for n, _t in blocks if n.startswith("Label: "))
-        for blocks in pdf_pages
-    ]
-    assert labelled == [_names(one) for one in pages]  # each drawn item's label, once
+    keys = [_keys(one) for one in want["pages"]]
+    assert len(keys) == k and [len(one["items"]) for one in want["pages"]] == per_page, ident
+    stem = pj._where(case.kind).lstrip("/")
+    for program, api, maker in (
+        ("lodestar", "/api/state", "Marco"),
+        ("polaris", "/onepager/api/state", "POLARIS²"),
+    ):
+        with _on(browser, program, case) as page:
+            pages, painted = _walked(page)
+            state = json.loads(_got(page, f"{api}?page={case.kind}"))
+            pptx, pdf = (_got(page, f"/export/{kind}/{stem}") for kind in ("pptx", "pdf"))
+            sheets = pj.sheets_of(page, line + maker, k)
+            paper = {fmt: sb._pdf_pages(page, fmt) for fmt in ("Letter", "A4")}
+        # the deck: the plain list's on each program (the Owner column moved nothing; compared as
+        # values: a page's JSON.parse reads 7.0 as 7)
+        assert pages == want["pages"] == state["pages"], program
+        assert (state["continued"], state["more"]) == (want["continued"], want["more"]), program
+        assert painted == keys, program  # the screen: page k painted, k = 1..K
+        # the print (LAW 1): K sheets, each page k's items, both strips, ONE source line
+        assert len(sheets) == k and paper == {"Letter": k, "A4": k}, program
+        for n, sheet in enumerate(sheets):
+            assert sheet["order"] == ["mark", "slide", "source", "mark"], (program, n)
+            assert sheet["marks"] == [CUI_MARKING] * 2, (program, n)
+            assert sheet["sources"] == [line + maker] and sheet["keys"] == keys[n], (program, n)
+        assert _sentinel_in(sheets) == [], program
+        # the exports: slide k / PDF page k draw page k's items (a Compare row may be written
+        # twice — its PRIOR ghost and its CURRENT shape — each carrying the row's key)
+        assert [set(x) for x in _pptx_keys(pptx)] == [set(x) for x in keys], program
+        labelled = [
+            Counter(n[len("Label: ") :] for n, _t in blocks if n.startswith("Label: "))
+            for blocks in dx._pdf_pages(pdf)
+        ]
+        assert labelled == [_names(one) for one in pages], program  # each item's label, once
     # the deck oracle
     dc = dp.DeckCase(case.ident, case.kind, "population", case=case)
-    expect = dp.deck_expect(dc, dp.session(dc), dp.old_layout(dc))
-    assert deck_oracle.judge(blob, expect) == [], ident
+    old = page_compare.onepager_compare_layout if compare else page_timeline.onepager_layout
+    expect = dp.deck_expect(dc, _plain(case), old(_plain(case), dp.today(dc)))
+    assert deck_oracle.judge(want, expect) == [], ident
 
 
 @pytest.mark.parametrize("ident", list(DECKS), ids=["timeline", "compare"])
 def test_both_programs_print_an_unclassified_deck_with_the_unclassified_marking(
-    browser: Any, frozen: None, ident: str
+    browser: Any, ident: str
 ) -> None:
     """C1's twin for the OTHER marking (LAW 1): the same deck in an UNCLASSIFIED session on BOTH
-    programs (LODESTAR's ``LodestarState.unclassified``; Polaris²'s ``ai_config.classification``).
-    Every printed sheet carries BOTH strips and each reads the program's own UNCLASSIFIED
-    marking — never the CUI sentence — with ONE source line, K sheets, the sentinel on none. C1
-    judges a CUI session only, so a studio that printed the CUI marking whatever the session
-    asserts would pass it (the verifier's mutant V1)."""
+    programs (Marco's ``LodestarState.unclassified``; POLARIS²'s ``ai_config.classification``).
+    Every printed sheet carries BOTH strips and each reads the UNCLASSIFIED marking — never the CUI
+    sentence — with ONE source line, K sheets, the sentinel on none. C1 judges a CUI session only,
+    so a studio that printed the CUI marking whatever the session asserts would pass it."""
     case = _case(ident)
     k, per_page, line = DECKS[ident]
-    pol = _polaris_state(case, unclassified=True)
-    want_pol = _cui_marking(pol)[1]
-    want_ls = ls_marking(True)[1]
     # the two programs' derivations agree with each other and are NOT the CUI sentence
-    assert want_pol == want_ls == UNCLASSIFIED_MARKING != CUI_MARKING
-    path = pj._where(case.kind)[1]
-    with pj._serve(web_app.create_app(pol)) as base, _lodestar(case, unclassified=True) as srv:
-        page, ls_errors = _studio(browser, srv, case)
-        pages = list(page.evaluate("() => LSStudio.state().pages"))
-        assert len(pages) == k and [len(one["items"]) for one in pages] == per_page, ident
-        page.evaluate(
-            "() => { dispatchEvent(new Event('beforeprint'));"
-            " dispatchEvent(new Event('beforeprint')); }"
-        )
-        page.emulate_media(media="print")
-        ls_sheets = page.evaluate(_LS_SHEETS)
-        ls_text = page.evaluate(_LS_SHEET_TEXT)
-        page.emulate_media(media="null")
-        page.evaluate("() => dispatchEvent(new Event('afterprint'))")
-        page.context.close()
-        ppage, op_errors = pj._open(browser, base + path)
-        pj._print_starts(ppage)
-        op_sheets = pj._sheets(ppage)
-        op_text = ppage.evaluate(_OP_SHEET_TEXT)
-        pj._print_ends(ppage)
-        pj._close(ppage)
-    assert ls_errors == [] and op_errors == []
-    assert len(ls_sheets) == k and len(op_sheets) == k, ident
-    keys = [_keys(one) for one in pages]
-    assert [x["keys"] for x in ls_sheets] == keys, ident
-    for n in range(k):
-        one = ls_sheets[n]
-        assert one["kids"] == ["mark", "slide", "source", "mark"], (n, one["kids"])
-        assert one["marks"] == [[True, want_ls], [True, want_ls]], (n, one["marks"])
-        assert one["sources"] == [[True, line + "Marco"]], (n, one["sources"])
-        sheet = op_sheets[n]
-        assert sheet["order"] == ["mark", "slide", "source", "mark"], (n, sheet["order"])
-        assert [s[1] for s in sheet["strips"]] == [want_pol, want_pol], (n, sheet["strips"])
-        assert sheet["keys"] == keys[n], n
-        assert sheet["source"] == [[line + "POLARIS²", True, 0]], (n, sheet["source"])
-    assert _sentinel_in(ls_text) == [] and _sentinel_in(op_text) == []
-
-
-#: LODESTAR's ONE printed sheet (K = 1): the studio's slide box as the print shows it, read under
-#: print media — each child of the zone with its kind and whether it is visible, both strips'
-#: text, the source line(s), the slide's keys, and how many deck sheets exist (none: K = 1 builds
-#: no ``#lsPrintPages``).
-_LS_ZONE = """() => {
-  const seen = (e) => getComputedStyle(e).visibility === 'visible'
-    && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
-  const zones = [...document.querySelectorAll('.ls-print-zone')];
-  const z = zones[0];
-  return {
-    zones: zones.length,
-    deck: document.querySelectorAll('#lsPrintPages .ls-print-page').length,
-    kids: [...z.children].map(c => [c.classList.contains('ls-print-mark') ? 'mark'
-      : c.id === 'lsSlide' ? 'slide' : c.classList.contains('ls-print-source') ? 'source'
-      : c.tagName, seen(c)]),
-    marks: [...z.querySelectorAll('.ls-print-mark')].map(m => [seen(m), m.textContent.trim()]),
-    sources: [...z.querySelectorAll('.ls-print-source')].map(m => [seen(m), m.textContent]),
-    keys: [...z.querySelectorAll('[data-key]')].map(g => g.dataset.key),
-    slide: !!z.querySelector('svg') && seen(z.querySelector('svg')),
-    all: z.textContent,
-  };
-}"""
+    mine = _cui_marking(_polaris_state(case, unclassified=True))[1]
+    assert mine == ls_marking(True)[1] == UNCLASSIFIED_MARKING != CUI_MARKING
+    for program, maker in (("lodestar", "Marco"), ("polaris", "POLARIS²")):
+        with _on(browser, program, case, unclassified=True) as page:
+            pages = pj.deck(page)
+            assert [len(one["items"]) for one in pages] == per_page, program
+            sheets = pj.sheets_of(page, line + maker, k)
+        assert [sheet["keys"] for sheet in sheets] == [_keys(one) for one in pages], program
+        for n, sheet in enumerate(sheets):
+            assert sheet["order"] == ["mark", "slide", "source", "mark"], (program, n)
+            assert sheet["marks"] == [UNCLASSIFIED_MARKING] * 2, (program, n)
+            assert CUI_MARKING not in sheet["text"], (program, n)
+            assert sheet["sources"] == [line + maker], (program, n)
+        assert _sentinel_in(sheets) == [], program
 
 
 @pytest.mark.parametrize("unclassified", [False, True], ids=["cui", "unclassified"])
 @pytest.mark.parametrize("ident", list(ONE_SLIDE), ids=["timeline", "compare"])
 def test_both_programs_print_a_one_slide_list_with_the_sessions_marking(
-    browser: Any, frozen: None, ident: str, unclassified: bool
+    browser: Any, ident: str, unclassified: bool
 ) -> None:
-    """C1 at K = 1 (LAW 1; A179 R-67): a list that needs ONE slide, in a CUI session AND an
-    UNCLASSIFIED one, on BOTH programs. At K = 1 LODESTAR prints by a code path of its own — the
-    studio's slide box (the ``.ls-print-zone``: ``printPages``' ``if (!P)`` branch, no deck
-    sheets); Polaris² builds its one sheet through the same sheets() from its first page — so C1
-    and its twin, which judge K >= 2 decks, do not hold
-    it (the verifier's mutant K1Z: the K = 1 branch writes the CUI sentence into the zone's two
-    strips). The one sheet: both strips visible under print media and each the session's marking
-    — never the OTHER one — ONE source line (the typed route line), the page's items between
-    them, the sentinel nowhere, and ONE page object on Letter and on A4; after the print the
-    zone's line is gone."""
+    """C1 at K = 1 (LAW 1): a list that needs ONE slide, in a CUI session AND an UNCLASSIFIED one,
+    on BOTH programs. At K = 1 the studio prints by a code path of its own — the slide box (the
+    ``.ls-print-zone``: ``printPages``' ``if (!P)`` branch, no deck sheets) — so C1 and its twin,
+    which judge K >= 2 decks, do not hold it. The one sheet: both strips visible under print media
+    and each the session's marking — never the OTHER one — ONE source line (typed), the page's
+    items between them, the sentinel nowhere, and ONE page object on Letter and on A4; after the
+    print the zone's line is gone."""
     case = _case(ident)
     n_items, line = ONE_SLIDE[ident]
-    pol = _polaris_state(case, unclassified=unclassified)
     typed = UNCLASSIFIED_MARKING if unclassified else CUI_MARKING
     other = CUI_MARKING if unclassified else UNCLASSIFIED_MARKING
-    assert typed != other  # the two markings are two sentences
-    assert _cui_marking(pol)[1] == ls_marking(unclassified)[1] == typed
-    plain = pop.session(case)
-    plain.onepager_today = case.today
-    seam = (
-        page_timeline.onepager_deck
-        if case.kind == "timeline"
-        else page_compare.onepager_compare_deck
-    )
-    plain_deck = seam(plain, case.today, CLOCK)
+    mine = _cui_marking(_polaris_state(case, unclassified=unclassified))[1]
+    assert mine == ls_marking(unclassified)[1] == typed != other
+    compare = case.kind == "compare"
+    seam = page_compare.onepager_compare_deck if compare else page_timeline.onepager_deck
+    plain_deck = seam(_plain(case), case.today, CLOCK)
     assert plain_deck is not None and len(plain_deck.pages) == 1  # K = 1, as typed
-    to_json = op.deck_json if case.kind == "timeline" else oc.compare_deck_json
+    to_json = oc.compare_deck_json if compare else op.deck_json
     keys = _keys(json.loads(json.dumps(to_json(plain_deck)))["pages"][0])
     assert keys and len(plain_deck.pages[0].items) == n_items, ident
-    path = pj._where(case.kind)[1]
-    with (
-        pj._serve(web_app.create_app(pol)) as base,
-        _lodestar(case, unclassified=unclassified) as srv,
-    ):
-        page, ls_errors = _studio(browser, srv, case, deck=False)
-        page.evaluate(
-            "() => { dispatchEvent(new Event('beforeprint'));"
-            " dispatchEvent(new Event('beforeprint')); }"
-        )
-        page.emulate_media(media="print")
-        zone = page.evaluate(_LS_ZONE)
-        page.emulate_media(media="null")
-        ls_paper = {fmt: sb._pdf_pages(page, fmt) for fmt in ("Letter", "A4")}
-        page.evaluate("() => dispatchEvent(new Event('afterprint'))")
-        ls_after = page.evaluate("() => document.querySelectorAll('.ls-print-source').length")
-        page.context.close()
-        ppage, op_errors = pj._open(browser, base + path)
-        pj._print_starts(ppage)
-        op_sheets = pj._sheets(ppage)
-        op_text = ppage.evaluate(_OP_SHEET_TEXT)
-        pj._print_ends(ppage)
-        op_paper = {fmt: pj._pdf_sheets(ppage.pdf(format=fmt)) for fmt in ("Letter", "A4")}
-        pj._close(ppage)
-    assert ls_errors == [] and op_errors == []
-    # LODESTAR's one sheet: the zone, no deck sheets
-    assert zone["zones"] == 1 and zone["deck"] == 0, (zone["zones"], zone["deck"])
-    shown = [kind for kind, seen in zone["kids"] if seen]
-    assert shown == ["mark", "slide", "source", "mark"], zone["kids"]
-    assert zone["marks"] == [[True, typed], [True, typed]], zone["marks"]
-    assert other not in zone["all"], "the other marking is on the sheet"
-    assert zone["sources"] == [[True, line + "Marco"]], zone["sources"]
-    assert zone["keys"] == keys and zone["slide"], ident
-    assert pop.SENTINEL not in zone["all"] and pop.ESCAPED_SENTINEL not in zone["all"]
-    assert ls_paper == {"Letter": 1, "A4": 1}, ls_paper
-    assert ls_after == 0, "the print's source line stayed after the print"
-    # Polaris²'s one sheet
-    assert len(op_sheets) == 1, ident
-    sheet = op_sheets[0]
-    assert sheet["order"] == ["mark", "slide", "source", "mark"], sheet["order"]
-    assert [s[1] for s in sheet["strips"]] == [typed, typed], sheet["strips"]
-    assert sheet["source"] == [[line + "POLARIS²", True, 0]], sheet["source"]
-    assert sheet["keys"] == keys, ident
-    assert _sentinel_in(op_text) == []
-    assert {fmt: len(found) for fmt, found in op_paper.items()} == {"Letter": 1, "A4": 1}
+    for program, maker in (("lodestar", "Marco"), ("polaris", "POLARIS²")):
+        with _on(browser, program, case, unclassified=unclassified) as page:
+            assert page.locator("#lsPager").count() == 0, program
+            page.evaluate("() => dispatchEvent(new Event('beforeprint'))")
+            built = page.locator("#lsPrintPages .ls-print-page").count()
+            page.evaluate("() => dispatchEvent(new Event('afterprint'))")
+            (sheet,) = pj.sheets_of(page, line + maker, 1)
+            paper = {fmt: sb._pdf_pages(page, fmt) for fmt in ("Letter", "A4")}
+        assert built == 0, (program, "deck sheets at one slide")
+        assert sheet["order"] == ["mark", "slide", "source", "mark"], (program, sheet["order"])
+        assert sheet["marks"] == [typed, typed], (program, sheet["marks"])
+        assert other not in sheet["text"], (program, "the other marking is on the sheet")
+        assert sheet["sources"] == [line + maker] and sheet["keys"] == keys, program
+        assert _sentinel_in([sheet]) == [] and paper == {"Letter": 1, "A4": 1}, program
 
 
 # ── C2: every page in every view and theme ───────────────────────────────────────────────────
@@ -649,15 +472,6 @@ _LS_BANDS = r"""() => {
     chips: [...svg.querySelectorAll('g.lss-legend[data-kind="lane"]')].map(g =>
       [g.querySelector('text').textContent, g.querySelector('rect').getAttribute('fill'),
        getComputedStyle(g.querySelector('rect')).fill])};
-}"""
-_OP_BANDS = r"""() => {
-  const svg = document.querySelector('svg.op-svg');
-  return {bands: [...svg.querySelectorAll('rect.op-lane-band')].map(r =>
-      [r.getAttribute('fill'), getComputedStyle(r).fill]),
-    chips: [...svg.querySelectorAll('g.op-legend-item')]
-      .filter(g => g.querySelector('rect.op-legend-lane'))
-      .map(g => [g.querySelector('text').textContent, g.querySelector('rect').getAttribute('fill'),
-                 getComputedStyle(g.querySelector('rect')).fill])};
 }"""
 
 
@@ -675,76 +489,38 @@ def _f2_problems(layout: dict[str, Any], got: dict[str, Any], at: str) -> list[s
     return out
 
 
-def _sweep_lodestar(browser: Any, ident: str, view: str) -> tuple[list[str], list[set[int]], int]:
-    """Every page of ``ident``'s deck in LODESTAR's ``view``: ``(problems, the lane colours each
+def _sweep(
+    browser: Any, program: str, ident: str, view: str
+) -> tuple[list[str], list[set[int]], int]:
+    """Every page of ``ident``'s deck in ``program``'s ``view``: ``(problems, the lane colours each
     page paints, the deck's highest lane index)``."""
-    case = _case(ident)
     problems: list[str] = []
-    with _lodestar(case) as srv:
-        page, errors = _studio(browser, srv, case, view)
-        pages = list(page.evaluate("() => LSStudio.state().pages"))
+    with _on(browser, program, _case(ident), view=view) as page:
+        pages = pj.deck(page)
         for n, layout in enumerate(pages):
             if n:
-                _ls_next(page, n, len(pages))
-            at = f"lodestar-{view} {ident} page {n + 1}"
+                _next(page, n, len(pages))
+            at = f"{program}-{view} {ident} page {n + 1}"
             texts = page.evaluate(painters.SVG_TEXTS, "#lsSlide svg")
             painted = painters.dom_scene(layout, texts, painters.LODESTAR_ROLES)
             problems += [f"{at}: {x}" for x in painted.problems]
             problems += [f"{at}: contrast {x}" for x in page.evaluate(sb._SVG_SWEEP)]
             problems += _f2_problems(layout, page.evaluate(_LS_BANDS), at)
-        page.context.close()
-    problems += [f"lodestar-{view} {ident}: page error {e}" for e in errors]
     colours = [{ln["color"] for ln in one["lanes"]} for one in pages]
     return problems, colours, max(ln["index"] for one in pages for ln in one["lanes"])
 
 
-def _sweep_polaris(browser: Any, ident: str, theme: str) -> tuple[list[str], list[set[int]], int]:
-    """Every page of ``ident``'s deck in Polaris²'s ``theme`` (as :func:`_sweep_lodestar`, but
-    its contrast sweep reads the texts INSIDE a bar only — ``pps._INSIDE_INK``)."""
-    case = _case(ident)
-    st = _polaris_state(case)
-    p, path = pj._where(case.kind)
-    problems: list[str] = []
-    with pj._serve(web_app.create_app(st)) as base:
-        page, errors = pj._open(browser, base + path, theme=theme)
-        blob = page.evaluate(f"() => JSON.parse(document.getElementById('{p}Pages').textContent)")
-        pages = blob["pages"]
-        for n, layout in enumerate(pages):
-            if n:
-                page.click(f"#{p}PageNext")
-                assert pj._label(page, p) == f"Slide {n + 1} of {len(pages)}"
-                page.evaluate("() => document.fonts.ready")
-            at = f"polaris-{theme} {ident} page {n + 1}"
-            texts = page.evaluate(painters.SVG_TEXTS, "svg.op-svg")
-            painted = painters.dom_scene(layout, texts, painters.POLARIS_ROLES)
-            problems += [f"{at}: {x}" for x in painted.problems]
-            problems += [
-                f"{at}: contrast {x}"
-                for x in pps._ink_problems(page.evaluate(pps._INSIDE_INK), theme)
-            ]
-            problems += _f2_problems(layout, page.evaluate(_OP_BANDS), at)
-        pj._close(page)
-    problems += [f"polaris-{theme} {ident}: page error {e}" for e in errors]
-    colours = [{ln["color"] for ln in one["lanes"]} for one in pages]
-    return problems, colours, max(ln["index"] for one in pages for ln in one["lanes"])
-
-
-@pytest.mark.parametrize(
-    "where", [f"lodestar-{v}" for v in VIEWS] + [f"polaris-{t}" for t in THEMES]
-)
-def test_every_page_reads_in_every_view_and_theme(browser: Any, frozen: None, where: str) -> None:
-    """Each of :data:`SWEPT`'s decks, EVERY page through the program's pager, in one LODESTAR
-    view or one Polaris² theme: no painter problem, contrast read by the program's own sweep —
-    LODESTAR's: every text and run of the slide against its ground; Polaris²'s: only the texts
-    set INSIDE a bar (``pps._INSIDE_INK``: the bar-label and date runs), not every slide text —
-    each band in its chip's hue (attribute and computed colour). The
-    witnesses asserted, not assumed: the first two decks hold lanes of index >= 10, and
-    ``timeline-005``'s page 2 paints a lane colour its page 1 does not."""
-    program, mode = where.split("-", 1)
-    sweep = _sweep_lodestar if program == "lodestar" else _sweep_polaris
+@pytest.mark.parametrize("view", VIEWS)
+@pytest.mark.parametrize("program", ["lodestar", "polaris"])
+def test_every_page_reads_in_every_view(browser: Any, program: str, view: str) -> None:
+    """Each of :data:`SWEPT`'s decks, EVERY page through the pager, in one view of one program: no
+    painter problem, every text and run of the slide at 4.5:1 against its ground (a text inside a
+    bar: that bar), each band in its chip's hue (attribute and computed colour). The witnesses
+    asserted, not assumed: the first two decks hold lanes of index >= 10, and ``timeline-005``'s
+    page 2 paints a lane colour its page 1 does not."""
     problems: list[str] = []
     for ident in SWEPT:
-        found, colours, top = sweep(browser, ident, mode)
+        found, colours, top = _sweep(browser, program, ident, view)
         problems += found
         if ident in DECKS:
             assert top >= 10, (ident, top)
@@ -831,7 +607,7 @@ def test_the_studio_with_no_slide_prints_no_data_word(browser: Any) -> None:
     assert len([w for w in words if w in drawn]) >= 10, "the twin: the slide's print shows the list"
 
 
-# ── C4: LODESTAR's painter on every page of every deck of the population ─────────────────────
+# ── C4: the studio's painter on every page of every deck of the population ─────────────────────
 
 
 def _population_decks() -> list[tuple[pop.Case, dict[str, Any], oracle.Expect]]:
@@ -839,8 +615,7 @@ def _population_decks() -> list[tuple[pop.Case, dict[str, Any], oracle.Expect]]:
     ``(case, the deck as JSON, the case's own Expect)``."""
     out = []
     for case in (*pop.timeline_cases(), *pop.compare_cases()):
-        st = pop.session(case)
-        st.onepager_today = case.today
+        st = _plain(case)
         if case.kind == "compare":
             deck = page_compare.onepager_compare_deck(st, case.today, CLOCK)
             blob = None if deck is None or len(deck.pages) < 2 else oc.compare_deck_json(deck)
