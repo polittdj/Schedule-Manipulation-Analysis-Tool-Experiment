@@ -214,3 +214,24 @@ def test_every_printed_sheet_carries_the_marking_of_now(live: Live, cls: Classif
         said = _norm("".join(text for _y, (text, _ink) in lines))
         assert said.count(_norm(want)) == 2, (number, said[:200])
         assert _norm(unwanted) not in said, number
+
+
+#: The first item picked as FROM in the links pane, and the height of its tag in screen pixels.
+_TAG_PX = """() => {
+  const from = document.getElementById('lsFrom');
+  from.value = Array.from(from.options).find(o => o.value).value;
+  from.dispatchEvent(new Event('change', { bubbles: true }));
+  const tag = document.querySelector('#lsMain .lss-ring-tag.is-from');
+  return tag && parseFloat(getComputedStyle(tag).fontSize) * tag.ownerSVGElement.getScreenCTM().a;
+}"""
+
+
+@pytest.mark.parametrize("path", ["/onepager", "/onepager-compare"])
+def test_the_tag_of_a_picked_item_is_at_least_8_px(live: Live, path: str) -> None:
+    """Review UILD-6: the FROM / TO tag is on the page alone, never on the slide or in an export,
+    so DESIGN-SYSTEM §1's floor binds it ("8px mono labels, never smaller") at 1440 px."""
+    _example(live, path)
+    live.page.wait_for_selector("#lsFrom", state="attached")
+    assert live.page.evaluate(_TAG_PX) >= 8.0
+    live.page.add_style_tag(content=".lss-ring-tag{font-size:5.5px!important}")
+    assert live.page.evaluate(_TAG_PX) < 8.0  # its size until Marco 3.1.3: the check can fail

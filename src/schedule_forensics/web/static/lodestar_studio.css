@@ -581,14 +581,14 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
 .lss-ring.is-to{stroke:var(--accent)}
 .lss-ring.is-hover{stroke:var(--accent-border)}
 .lss-ring.is-demo{stroke:var(--accent-gold);animation:ls-pulse 1s ease-in-out infinite}
-.lss-ring-tag{font-family:var(--font-mono);font-size:5.5px;font-weight:700;letter-spacing:.5px}
+.lss-ring-tag{font-family:var(--font-mono);font-size:6px;font-weight:700;letter-spacing:.5px}
 .lss-ring-tag.is-from{fill:var(--accent-gold)}
 .lss-ring-tag.is-to{fill:var(--accent)}
 .lss-ring-tag.is-demo{fill:var(--accent-gold)}
 .lss-drag{pointer-events:none}
 .lss-drag line{stroke:var(--accent);stroke-width:1;stroke-dasharray:3 2}
 .lss-drag circle{fill:var(--accent)}
-.lss-drag text{fill:var(--accent);font-family:var(--font-mono);font-size:5.5px;font-weight:600}
+.lss-drag text{fill:var(--accent);font-family:var(--font-mono);font-size:6px;font-weight:600}
 /* motion on the slide: first paint after a load only (the studio adds .is-reveal) */
 .lss.is-reveal .lss-lane{animation:ls-fade .5s ease both;animation-delay:var(--d,0ms)}
 .lss.is-reveal .lss-glyph{animation:ls-grow .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--d,0ms);transform-box:view-box}

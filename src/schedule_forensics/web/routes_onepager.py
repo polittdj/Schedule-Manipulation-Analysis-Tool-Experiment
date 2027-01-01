@@ -26,7 +26,7 @@ from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from schedule_forensics.reports.onepager_risks import risk_template
 from schedule_forensics.reports.tableset import TableSet
@@ -203,9 +203,11 @@ def register_onepager(app: FastAPI, kit: RouteKit) -> None:
         return take
 
     def _add(method: str, at: str, endpoint: Callable[[Request], Awaitable[Response]]) -> None:
-        """One address, its function named after it (``/onepager/title`` -> ``onepager_title``)."""
+        """One address, its function named after it (``/onepager/title`` -> ``onepager_title``). A
+        page is declared as one: the air-gap and the control census find the pages by that."""
         endpoint.__name__ = re.sub(r"[^a-z]+", "_", at.strip("/"))
-        app.add_api_route(at, endpoint, methods=[method])
+        kind = HTMLResponse if at in PAGE_PATHS else JSONResponse  # FastAPI's own default
+        app.add_api_route(at, endpoint, methods=[method], response_class=kind)
 
     for page in sorted(PAGE_PATHS):
         _add("GET", page, _asks(page))

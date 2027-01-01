@@ -47,7 +47,7 @@ from reports import page_space_population as pop
 from reports.page_space_oracle import _fold
 from schedule_forensics.reports.onepager import CONTINUED, deck_json, layout_json, slide_of
 from schedule_forensics.reports.onepager_compare import compare_deck_json, compare_layout_json
-from schedule_forensics.web import marco
+from schedule_forensics.web import lodestar_launch, marco
 from schedule_forensics.web import onepager as page_timeline
 from schedule_forensics.web import onepager_actions as actions
 from schedule_forensics.web import onepager_compare as page_compare
@@ -487,6 +487,16 @@ def test_no_sentence_of_the_page_says_every_link_is_drawn(ident: str) -> None:
     assert EVERY_LINK.fullmatch(H_LINKS_HELP)
     page = html.unescape(served.page)
     assert [m.group(0) for m in EVERY_LINK.finditer(page)] == []
+
+
+def test_marcos_launch_screen_does_not_say_it_either() -> None:
+    """The same sentence stood on his own program's first screen, which Polaris² does not serve."""
+    said = [line for hero in lodestar_launch.HEROES for line in hero if "the links you add" in line]
+    assert len(said) == 1 and not EVERY_LINK.search(said[0])
+    assert EVERY_LINK.search(
+        "Only the links you add are drawn, every one fitted on the slide, and "
+        "each carried into PowerPoint as an arrow."
+    )  # as it stood
 
 
 # ── LAW 1 ─────────────────────────────────────────────────────────────────────────────────────

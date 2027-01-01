@@ -4029,7 +4029,8 @@ TOUR: tuple[tuple[str, str, str], ...] = (
         "links",
         "Draw the logic you mean",
         "Click a predecessor, then a successor — or drag one item onto another on the slide. Only "
-        "the links you add are drawn, and every one is carried into PowerPoint as an arrow.",
+        "the links you add are drawn; one whose two items share a slide is an arrow in PowerPoint "
+        "too.",
     ),
     (
         "export",

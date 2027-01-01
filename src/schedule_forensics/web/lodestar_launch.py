@@ -70,8 +70,8 @@ HEROES: tuple[tuple[str, str, str], ...] = (
         "03 — YOUR LOGIC · YOUR ARROWS",
         "Draw only the logic you mean.",
         "Pick two items and add the link — Finish-to-Start, Start-to-Start, Finish-to-Finish or "
-        "Start-to-Finish. Only the links you add are drawn, every one fitted on the slide, and "
-        "each carried into PowerPoint as an arrow.",
+        "Start-to-Finish. Only the links you add are drawn, and one whose two items share a slide "
+        "is an arrow in PowerPoint too.",
     ),
 )
 

@@ -619,7 +619,7 @@ def test_mutation_the_stale_sentence_is_named_by_the_place_it_stands(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """MUTATION: the restore section's fine print as LODESTAR 2.1 had it."""
-    stale = lambda page: (  # noqa: E731
+    stale = lambda page, program: (  # noqa: E731
         "<section class=ls-sec><div class=ls-fine>LibreOffice's export drops the alt text; "
         "PowerPoint is unverified.</div></section>"
     )
