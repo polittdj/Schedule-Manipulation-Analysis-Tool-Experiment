@@ -526,7 +526,9 @@ class Desk:
             return self._studio(page, outcome=outcome)
         if name == "preview":
             return self._preview(page, raw)
-        if name not in studio_actions.ACTIONS or name == "upload":
+        # a part's marking is set by the program it is part of: no action of the studio's (ADR-0612)
+        foreign = name == "marking" and not st.program.stands_alone
+        if name not in studio_actions.ACTIONS or name == "upload" or foreign:
             return _json_error(f"no studio action named {name[:24]!r}", 404)
         # a timescale changes no date, so the slide its toast speaks of is the one drawn below
         dates = self.dates(page) if name == "timescale" else None

@@ -1193,7 +1193,8 @@ def caveat(n: Notice) -> str:
     lis = "".join(f"<li>{_e(x)}</li>" for x in n.items)
     body = (f"<div>{_e(n.text)}</div>" if n.text else "") + (f"<ul>{lis}</ul>" if lis else "")
     return (
-        f'<div class="aismat-caveat aismat-caveat--{n.status}" role=note data-notice="{n.key}">'
+        f'<div class="aismat-caveat aismat-caveat--{n.status}" '
+        f'role={"alert" if n.status == "warn" else "note"} data-notice="{n.key}">'
         f'<span class="aismat-caveat__icon">{icon(_CAVEAT_ICON.get(n.status, "info"), 17)}</span>'
         f'<div><div class="aismat-caveat__title">{_e(n.title.upper())}</div>'
         f'<div class="aismat-caveat__text">{body}</div></div></div>'

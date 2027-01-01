@@ -61,7 +61,7 @@ BODY_DEADLINE_S = 60.0
 PAGE_PATHS = frozenset({"/onepager", "/onepager-compare"})
 #: How often an answer is made again when the marking or the session changed under it.
 TRIES = 3
-_WIPED = "The session was wiped while this file was being read. Nothing was loaded."
+_WIPED = "The session was wiped while this was being done. Nothing was kept."
 
 
 def _response(reply: _Reply) -> Response:
@@ -166,18 +166,21 @@ def register_onepager(app: FastAPI, kit: RouteKit) -> None:
                 text = (await _body(request, MAX_FORM_BYTES)).decode("utf-8", "replace")
                 fields = {k: v[0] for k, v in parse_qs(text, keep_blank_values=True).items()}
                 desk = desk_of(session())
-                return _response(await run_in_threadpool(desk.form, path, fields))
+                reply = await run_in_threadpool(desk.form, path, fields)
+                return _response(_kept(desk, reply))
 
             return await _guarded(request, answer)
 
         return post
 
+    def _kept(desk: Desk, reply: _Reply) -> _Reply:
+        """``reply``, unless the session was wiped meanwhile: the change went into the object that
+        was thrown away, and its answer would show what the wipe has cleared."""
+        return reply if session().marco is desk else _json_error(_WIPED, 409)
+
     def _land(upload: Upload, ctype: str, body: bytes, wants_json: bool) -> _Reply:
         fields, name, data = parse_upload(ctype, body)
-        reply = upload.land(fields, name, data, wants_json=wants_json)
-        if session().marco is not upload.desk:  # it landed in a session that is gone
-            return _json_error(_WIPED, 409)
-        return reply
+        return _kept(upload.desk, upload.land(fields, name, data, wants_json=wants_json))
 
     async def _takes_a_file(request: Request) -> Response:
         """A list, a schedule, a risk register or an export to restore."""
@@ -218,7 +221,8 @@ def register_onepager(app: FastAPI, kit: RouteKit) -> None:
             raw = await _body(request, MAX_FORM_BYTES)
             fields: dict[str, Any] = json_fields(raw, preview=action == "preview")
             desk = desk_of(session())
-            return _response(await run_in_threadpool(desk.call, f"/api/{action}", fields))
+            reply = await run_in_threadpool(desk.call, f"/api/{action}", fields)
+            return _response(_kept(desk, reply))
 
         return await _guarded(request, answer)
 

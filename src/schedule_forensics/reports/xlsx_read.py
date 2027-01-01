@@ -348,7 +348,7 @@ def _row_number(ref: str | None, previous: int) -> int:
     if not ref:
         number = previous + 1
     else:
-        if not ref.isdigit():
+        if not ref.isdecimal():  # not ``isdigit``: it takes "²", which ``int`` does not
             raise XlsxError(f"{_which_row(previous)} has a row number that cannot be read")
         number = int(ref)
         if number < 1:
