@@ -170,6 +170,7 @@ def _launch_html(state: SessionState, *, cui_class: str, cui_text: str) -> str:
 <script src="/static/theme.js"></script>
 <script src="/static/launch_audio.js"></script>
 <script src="/static/launch.js"></script>
+<script src="/static/marking.js"></script>
 <link rel=stylesheet href="/static/base.css"><link rel=stylesheet href="/static/sf-themes.css">
 <link rel=stylesheet href="/static/launch.css">
 </head><body class=boot-body>

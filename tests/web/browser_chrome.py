@@ -61,6 +61,18 @@ def chrome_kwargs() -> dict[str, Any]:
     return {}
 
 
+def full_chrome_kwargs() -> dict[str, Any]:
+    """Launch kwargs for the WHOLE Chromium, headless: what a person's Edge or Chrome is made of.
+
+    :func:`chrome_kwargs` may hand back the headless shell, which keeps no page alive for the Back
+    button: a test of what Back brings up passes there whatever the page does (ADR-0612). A runner
+    asks Playwright for it by channel (1.49 and later); ``playwright install chromium`` has both."""
+    for candidate in sorted(VENDOR_ROOT.glob("chromium-*/chrome-linux*/chrome")):
+        if candidate.exists():
+            return {"executable_path": str(candidate)}
+    return {"channel": "chromium"}
+
+
 def load_by_path() -> Any:
     """Import this module from a test package that cannot spell ``web.browser_chrome``.
 

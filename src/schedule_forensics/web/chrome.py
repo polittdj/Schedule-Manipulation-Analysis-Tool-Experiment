@@ -134,6 +134,7 @@ title="POLARIS² — Program Oversight &amp; Logic Analysis for Risk &amp; Integ
 <span class="nasa-globe" data-no-i18n title="Local AI status: the globe spins up while the model is generating"><canvas width="96" height="96" aria-hidden="true"></canvas></span>
 </header>
 <main>{{ banner }}{{ body }}</main><script src="/static/heartbeat.js"></script>
+<script src="/static/marking.js"></script>
 <script src="/static/legend_toggle.js"></script>
 <script src="/static/target.js"></script>
 <script src="/static/globe.js"></script>
