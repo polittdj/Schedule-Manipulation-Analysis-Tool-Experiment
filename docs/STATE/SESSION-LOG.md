@@ -22055,3 +22055,10 @@ commit, not a rebase. The resolution:
 
 - **#798** was merged on 2026-12-31 21:13Z as `93401345`; `main`'s own runs: in progress when this was written (CI #2455, java-lookup-windows #15, installer-smoke #1078). The module split is complete.
 - `create_app()`'s redacting log handler and egress check are tested for their order, for both kinds of call and for coming first; the libraries `src/` imports are read from the source and must be the five named ones. Tests and documents only; no version, no installers.
+
+## 2027-01-01 (Job 3, pull request 1) — what Marco does with a request is one file both programs can call (ADR-0611) · v1.0.357 · Marco 3.1.2
+
+- **#799** was merged on 2027-01-01 00:20Z as `836cf021`; `main`'s CI #2457 is green (25 jobs, finished 01:35Z), and so are #798's three runs (CI #2455, java-lookup-windows #15, installer-smoke #1078).
+- The operator asked for Job 3's own plan, approved it the same day with all five calls (`docs/STATE/job3/PLAN.md`), and asked to wait for a PASS before the swap is merged.
+- Before the first edit, three points were tried on a real POLARIS server and a real Chromium: the heartbeat is needed (held), Marco's page is not blocked by POLARIS's headers (held), and `no-store` keeps an old marking from coming back with the Back button (**fell** with the browser's page cache on; the repaint closes it). The same hole is on POLARIS's ordinary pages today.
+- `lodestar/server.py` 1,248 → about 530 lines; `web/lodestar_desk.py` is new. 1,840 requests to the old and the new archive: none answered differently.

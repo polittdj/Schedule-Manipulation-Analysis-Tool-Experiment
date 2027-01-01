@@ -88,14 +88,15 @@ from schedule_forensics.lodestar import mpp_bridge
 from schedule_forensics.lodestar import server as server_mod
 from schedule_forensics.lodestar.server import (
     MAX_FORM_BYTES,
-    MAX_UPLOAD_BYTES,
     LodestarServer,
     LodestarState,
     serve,
 )
 from schedule_forensics.reports.schedule_read import FieldMapping
+from schedule_forensics.web import lodestar_desk as desk_mod
 from schedule_forensics.web import security
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
+from schedule_forensics.web.lodestar_desk import MAX_UPLOAD_BYTES
 from schedule_forensics.web.lodestar_schedule import digest
 from web.onepager_twin import twin_xlsx
 from web.test_airgap import _external_refs
@@ -517,14 +518,14 @@ def test_mutation_a_mistyped_font_and_a_polaris_script_are_named(
     assert problems == [
         f"/static/lodestar_tokens.css → /static/{font}: served as application/octet-stream"
     ], problems
-    real = server_mod.studio_page
+    real = desk_mod.studio_page
 
     def with_theme(*args: object, **kwargs: object) -> str:
         return real(*args, **kwargs).replace(  # type: ignore[arg-type]
             "</head>", '<script src="/static/theme.js"></script></head>'
         )
 
-    monkeypatch.setattr(server_mod, "studio_page", with_theme)
+    monkeypatch.setattr(desk_mod, "studio_page", with_theme)
     tags = _Tags(request(live.port, "GET", "/onepager").text).tags
     srcs = [str(a["src"]) for t, a in tags if t == "script" and a.get("src")]
     assert srcs != _STUDIO_SCRIPTS and "/static/theme.js" in srcs
@@ -561,7 +562,7 @@ def test_mutation_airgap_scanner_sees_a_remote_script_on_a_lodestar_page(
     """MUTATION: a CDN script injected into the LODESTAR frame is found by the same scanner —
     on the studio page (re-aimed: ``/onepager`` is built by ``studio_page`` since ADR-0543) and on
     the plain framed page the upload cap answers with (``lodestar_page``)."""
-    real_studio, real_page = server_mod.studio_page, server_mod.lodestar_page
+    real_studio, real_page = desk_mod.studio_page, desk_mod.lodestar_page
 
     def cdn(real: Callable[..., str]) -> Callable[..., str]:
         def with_cdn(*args: object, **kwargs: object) -> str:
@@ -572,8 +573,8 @@ def test_mutation_airgap_scanner_sees_a_remote_script_on_a_lodestar_page(
 
         return with_cdn
 
-    monkeypatch.setattr(server_mod, "studio_page", cdn(real_studio))
-    monkeypatch.setattr(server_mod, "lodestar_page", cdn(real_page))
+    monkeypatch.setattr(desk_mod, "studio_page", cdn(real_studio))
+    monkeypatch.setattr(desk_mod, "lodestar_page", cdn(real_page))
     assert _external_refs(request(live.port, "GET", "/onepager").text) != []
     _head, framed = _too_large_page(live, "/onepager/upload")
     assert _external_refs(framed) != []
@@ -1299,7 +1300,7 @@ def test_an_oversized_declared_body_is_refused_before_a_byte_is_read(
     never sent and the server does not wait for it (a 3 s socket timeout would catch a wait)."""
     assert MAX_UPLOAD_BYTES == 20 * 1024 * 1024
     assert server_mod.UPLOAD_BODY_CAP == _UPLOAD_BODY_CAP
-    assert server_mod.SCHEDULE_BODY_CAP == _SCHEDULE_BODY_CAP
+    assert desk_mod.SCHEDULE_BODY_CAP == _SCHEDULE_BODY_CAP
     got = _declare_too_big(live.port, path, cap + 1, timeout=3)
     assert got is not None, "the server waited for a body it should have refused unread"
     assert got.startswith(b"HTTP/1.0 413"), got[:60]
@@ -1589,7 +1590,7 @@ def test_mutation_http11_without_the_refusal_close_runs_the_smuggled_clear(
             self._gate(method)
             reply = self._route(method)
         except server_mod._Refused as refused:
-            reply = server_mod._json_error(refused.reason, refused.status)
+            reply = desk_mod._json_error(refused.reason, refused.status)
         self._send(reply, head_only=method == "HEAD")
 
     monkeypatch.setattr(_H, "protocol_version", "HTTP/1.1")
@@ -2104,7 +2105,7 @@ def test_an_upload_reaches_the_route_byte_exact(
     def capture(st: object, name: str | None, got: bytes, **kw: object) -> None:
         seen.append((name, got, str(kw.get("layout"))))
 
-    monkeypatch.setattr(server_mod.actions, "load_list", capture)
+    monkeypatch.setattr(desk_mod.actions, "load_list", capture)
     body, ctype = multipart({"layout": "start-finish"}, "Program list.xlsx", data)
     got = request(
         live.port, "POST", "/onepager/upload", body=body, headers=[("Content-Type", ctype)]
@@ -2127,9 +2128,7 @@ def test_mutation_a_naive_multipart_split_is_caught(
         return {"layout": "start-finish"}, name.decode(), data
 
     seen: list[bytes] = []
-    monkeypatch.setattr(
-        server_mod.actions, "load_list", lambda _st, _n, got, **_kw: seen.append(got)
-    )
+    monkeypatch.setattr(desk_mod.actions, "load_list", lambda _st, _n, got, **_kw: seen.append(got))
     monkeypatch.setattr(_H, "_upload", naive)
     body, ctype = multipart({"layout": "start-finish"}, "Program list.xlsx", _NASTY_ZIP)
     got = request(
@@ -2243,12 +2242,12 @@ def test_a_second_schedule_upload_is_refused_by_name_while_one_is_read(
         second = _send(
             live.port, "/onepager-compare/upload", "other.xml", _MSPDI.read_bytes(), slot="prior"
         )
-        assert second.status == 429 and json.loads(second.body) == {"error": server_mod._BUSY}
+        assert second.status == 429 and json.loads(second.body) == {"error": desk_mod._BUSY}
         framed = _send(
             live.port, "/onepager-compare/upload", "other.xml", _MSPDI.read_bytes(), json_=False
         )
         assert framed.status == 429 and "text/html" in framed.headers["content-type"]
-        assert server_mod._BUSY in html.unescape(framed.text) and AUTHOR in framed.text
+        assert desk_mod._BUSY in html.unescape(framed.text) and AUTHOR in framed.text
         assert live.state.onepager_prior is None and live.state.onepager_current is None
     finally:
         release.set()
@@ -2259,7 +2258,7 @@ def test_a_second_schedule_upload_is_refused_by_name_while_one_is_read(
         live.port, "/onepager-compare/upload", "other.xml", _MSPDI.read_bytes(), slot="prior"
     )
     assert third.status == 200 and live.state.onepager_prior is not None
-    assert not live.server.gate.locked()
+    assert not live.server.desk.gate.locked()
 
 
 def test_an_error_while_a_schedule_is_read_is_the_500_page_and_frees_the_gate(
@@ -2278,7 +2277,7 @@ def test_an_error_while_a_schedule_is_read_is_the_500_page_and_frees_the_gate(
     assert got.status == 500 and got.body == b"Marco hit an unexpected error."
     out, err = capfd.readouterr()
     assert (out, err) == ("", "")
-    assert live.state.onepager is None and not live.server.gate.locked()
+    assert live.state.onepager is None and not live.server.desk.gate.locked()
     assert _send(live.port, "/onepager/upload", "plan.xml", _MSPDI.read_bytes()).status == 200
     assert live.state.onepager is not None and live.state.onepager.derived == "schedule"
 
@@ -2290,7 +2289,7 @@ def test_a_schedule_its_reader_refuses_frees_the_gate_for_the_next(live: Live) -
     said = json.loads(got.body)
     assert got.status == 200 and said["label"] is None and said["toast"]["status"] == "warn"
     assert said["toast"]["text"].startswith("The file is not well-formed XML")
-    assert live.state.onepager is None and not live.server.gate.locked()
+    assert live.state.onepager is None and not live.server.desk.gate.locked()
     assert _send(live.port, "/onepager/upload", "plan.xml", _MSPDI.read_bytes()).status == 200
     assert live.state.onepager is not None and live.state.onepager.derived == "schedule"
 
@@ -2311,13 +2310,13 @@ def test_at_most_one_body_over_todays_cap_is_held_at_a_time(
     held = socket.create_connection(("127.0.0.1", live.port), timeout=10)
     try:
         held.sendall(head + b"--x\r\n")
-        assert _until(live.server.gate.locked), "the first big body never took the gate"
+        assert _until(live.server.desk.gate.locked), "the first big body never took the gate"
         got = _declare_too_big(
             live.port, "/onepager-compare/upload", size, timeout=3, accept="application/json"
         )
         assert got is not None, "the second big body was waited for, not refused unread"
         assert got.startswith(b"HTTP/1.0 429"), got[:40]
-        assert json.loads(got.partition(b"\r\n\r\n")[2]) == {"error": server_mod._BUSY}
+        assert json.loads(got.partition(b"\r\n\r\n")[2]) == {"error": desk_mod._BUSY}
         assert upload(live.port, "/onepager-compare/upload", ROWS, "April.xlsx").status == 303
         assert live.state.onepager_current is not None
         held.settimeout(0.25)
@@ -2332,7 +2331,7 @@ def test_at_most_one_body_over_todays_cap_is_held_at_a_time(
     finally:
         held.close()
     assert answer.startswith(b"HTTP/1.0 408"), answer[:40]
-    assert _until(lambda: not live.server.gate.locked()), "the gate stayed held"
+    assert _until(lambda: not live.server.desk.gate.locked()), "the gate stayed held"
 
 
 def test_an_xlsx_dropped_on_one_slot_loads_while_the_other_converts(
@@ -2440,7 +2439,7 @@ def test_a_result_whose_slot_changed_meanwhile_is_refused_never_committed(
         thread.join(30)
     assert first and first[0].status == 200
     said = json.loads(first[0].body)
-    moved = server_mod._SLOT_MOVED.format(shown="plan.mpp", where="the CURRENT slot")
+    moved = desk_mod._SLOT_MOVED.format(shown="plan.mpp", where="the CURRENT slot")
     assert said["toast"] == {"text": moved, "status": "warn"} and said["label"] is None
     assert live.state.onepager_current is after
     assert after is None or after.derived != "schedule" or action in _SCHEDULE_ACTIONS
@@ -2526,7 +2525,7 @@ def test_a_real_mpp_through_the_real_route_is_an_unmapped_schedule_of_2126_tasks
 
 # ── B8's gaps closed (stage B8fix, 2026-12-04: B8-verify's survivors; the lead's ruling) ──
 
-#: The slot-moved refusal, TYPED here — never read from ``server._SLOT_MOVED`` (a test that took
+#: The slot-moved refusal, TYPED here — never read from ``desk_mod._SLOT_MOVED`` (a test that took
 #: the sentence from the module it checks could never catch that module saying the wrong thing).
 _MOVED = (
     "{shown} was not loaded: {where} changed while it was read, so it was not put over that "
@@ -2673,13 +2672,13 @@ def test_the_risk_register_and_restore_routes_never_take_the_schedule_gate(
     )
     try:
         assert entered.wait(5), "the .mpp never reached the converter"
-        assert live.server.gate.locked()
+        assert live.server.desk.gate.locked()
         if "/risks/" in route:
             got = _send(live.port, route, "risks.xlsx", twin_xlsx(_RISK_ROWS))
         else:
             got = _send(live.port, route, "Compare.pptx", export)
         assert got.status == 200, got.body[:160]
-        assert live.server.gate.locked(), "the schedule's gate was let go meanwhile"
+        assert live.server.desk.gate.locked(), "the schedule's gate was let go meanwhile"
     finally:
         release.set()
         thread.join(30)
@@ -2734,7 +2733,7 @@ def test_a_body_of_exactly_todays_cap_is_read_and_one_byte_more_is_refused_unrea
         )
         assert over is not None, "one byte over today's cap was waited for, not refused unread"
         assert over.startswith(b"HTTP/1.0 429"), over[:40]
-        assert json.loads(over.partition(b"\r\n\r\n")[2]) == {"error": server_mod._BUSY}
+        assert json.loads(over.partition(b"\r\n\r\n")[2]) == {"error": desk_mod._BUSY}
         xlsx = twin_xlsx(ROWS, omit_blank=True)
         body, ctype = _body_of_exactly({"slot": "current"}, "April.xlsx", xlsx, _UPLOAD_BODY_CAP)
         head = (
@@ -2758,7 +2757,7 @@ def test_a_body_of_exactly_todays_cap_is_read_and_one_byte_more_is_refused_unrea
         assert answer.startswith(b"HTTP/1.0 200"), answer[:60]
         said = json.loads(answer.partition(b"\r\n\r\n")[2])
         assert said["label"] == "CURRENT list loaded" and live.state.onepager_current is not None
-        assert live.server.gate.locked(), "a workbook took the schedule's gate"
+        assert live.server.desk.gate.locked(), "a workbook took the schedule's gate"
     finally:
         release.set()
         thread.join(30)
@@ -2784,12 +2783,12 @@ def test_a_big_body_that_falls_silent_holds_the_gate_past_the_deadline_by_one_ti
     sock = socket.create_connection(("127.0.0.1", live.port), timeout=10)
     try:
         sock.sendall(head + b"--x\r\n")
-        assert _until(live.server.gate.locked, 3), "the big body never took the gate"
+        assert _until(live.server.desk.gate.locked, 3), "the big body never took the gate"
         took = time.monotonic()
         while time.monotonic() - took < 0.5:  # a trickle, then silence well before the deadline
             sock.sendall(b"a")
             time.sleep(0.1)
-        assert _until(lambda: not live.server.gate.locked(), 6), "the gate stayed held"
+        assert _until(lambda: not live.server.desk.gate.locked(), 6), "the gate stayed held"
         held = time.monotonic() - took
     finally:
         sock.close()

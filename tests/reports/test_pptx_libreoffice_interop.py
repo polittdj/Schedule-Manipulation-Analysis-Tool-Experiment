@@ -67,7 +67,7 @@ from pathlib import Path
 
 import pytest
 
-from schedule_forensics.lodestar.server import MAX_UPLOAD_BYTES, LodestarState
+from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import pptx as painter
 from schedule_forensics.reports import schedule_read as sr
 from schedule_forensics.reports.onepager import OnePagerDoc, OnePagerItem, build_layout
@@ -83,6 +83,7 @@ from schedule_forensics.reports.pptx_read import PptxRead, read_pptx
 from schedule_forensics.reports.session_payload import Restored, build_payload, payload_bytes
 from schedule_forensics.web import lodestar_schedule as ls
 from schedule_forensics.web import onepager_actions as actions
+from schedule_forensics.web.lodestar_desk import MAX_UPLOAD_BYTES
 from schedule_forensics.web.lodestar_shell import NAME, marking
 from schedule_forensics.web.onepager import linkable_items
 from schedule_forensics.web.onepager_compare import linkable_rows

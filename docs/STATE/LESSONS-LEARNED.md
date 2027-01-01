@@ -435,6 +435,13 @@ those fixed defects in earlier "closed" fixes:
 
 ## Part VIII — Daily update entries (newest first)
 
+### 2027-01-01 (Job 3, pull request 1) — Ask a proof what it has touched before you believe its "equal"
+
+* The comparison of the old and the new Marco said "none different" on its first run. It had loaded no schedule at all: the files it picked were of another kind, and a refusal is equal to a refusal. **Lesson:** print how many of each thing a proof really reached, next to its verdict.
+* Six faults were planted in copies of the new archive; two passed, one of them a lost marking on an Excel export (LAW 1), because no session of the script was Unclassified. **Lesson:** plant the faults before the proof is believed, and plant one per law.
+* The Back button kept an old marking on the screen although the page said `no-store`. The first test said it did not: the test tool switches off the very cache that people's browsers use. **Lesson:** before a browser test clears something, read which of the browser's habits the test tool has turned off.
+* A rule that felt safe, "the marking is not part of undo", brought a CUI list back under an Unclassified bar. **Lesson:** a marking belongs to the content it was set for; only ever let code raise it.
+
 ### 2026-12-31 (after the split, ADR-0610) — A survivor is "not caught by what I ran"
 
 * A gap in the LAW 1 tests was reported by one reader, repeated by the lead and told to the operator: nothing notices when the app loses its start-up checks. A file named `test_startup_guards.py` had noticed since the audit; neither had run it. **Lesson:** before calling a survivor a gap, search the tests for the function's name and run what turns up; and correct what the operator was told, in the same words' weight.

@@ -50,6 +50,7 @@ from lodestar_probe import PRIOR_ROWS, ROWS, Reply, multipart, request, upload
 from schedule_forensics.lodestar import server as server_mod
 from schedule_forensics.lodestar.server import MAX_FORM_BYTES, LodestarServer, LodestarState
 from schedule_forensics.web import lodestar_actions, lodestar_history, onepager_actions
+from schedule_forensics.web import lodestar_desk as desk_mod
 from web.onepager_twin import twin_xlsx
 
 TODAY = dt.date(2026, 9, 1)
@@ -695,7 +696,7 @@ def test_mutation_a_preview_on_the_session_itself_is_named(
     the session itself) — the same check names the content it committed."""
     base = _call(live, "example", page="timeline")
     a, b = _key(base, _ITEM_A), _key(base, _ITEM_C)
-    monkeypatch.setattr(server_mod, "replace", lambda st, **_kw: st)
+    monkeypatch.setattr(desk_mod, "replace", lambda st, **_kw: st)
 
     def propose() -> None:
         _preview(live, page="timeline", pred=a, succ=b, kind="FS")

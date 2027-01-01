@@ -38,7 +38,6 @@ import test_lodestar_pushed_by as pushed
 from test_lodestar_deck_studio import dx
 from test_lodestar_lane_colours import _exports, _restore, _without_record
 
-from schedule_forensics.lodestar import server as server_mod
 from schedule_forensics.lodestar.server import LodestarState
 from schedule_forensics.reports import onepager as op
 from schedule_forensics.reports import session_payload as sp
@@ -47,6 +46,7 @@ from schedule_forensics.reports.onepager_risks import OnePagerRisk
 from schedule_forensics.reports.tableset import Table, TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_actions as la
+from schedule_forensics.web import lodestar_desk as desk_mod
 from schedule_forensics.web import lodestar_studio
 from schedule_forensics.web import onepager_actions as oa
 from schedule_forensics.web.lodestar_history import capture
@@ -440,8 +440,8 @@ def test_each_pane_is_one_heading_row_and_one_named_list_per_swimlane(
     assert "name=action value=apply data-ls-nojs" in form and form.count("value=default") == 1
     assert form.count(f">{reset}<") == 1 and form.count("<button") == 2
     # the 303 lands on the form that was used
-    assert server_mod._FORM_ROUTES[f"{base}/{action}"] == (action, page)
-    assert server_mod._landing(action, page, {}) == f"#{ident}"
+    assert desk_mod._FORM_ROUTES[f"{base}/{action}"] == (action, page)
+    assert desk_mod._landing(action, page, {}) == f"#{ident}"
 
 
 def test_the_two_entries_stand_in_the_ruled_order_and_neither_shows_with_no_swimlane() -> None:

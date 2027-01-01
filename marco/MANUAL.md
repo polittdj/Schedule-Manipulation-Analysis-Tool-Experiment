@@ -1,4 +1,4 @@
-# Marco 3.1.1: User Manual
+# Marco 3.1.2: User Manual
 
 ## 1. What Marco is
 

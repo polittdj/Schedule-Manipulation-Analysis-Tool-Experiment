@@ -46,6 +46,7 @@ from schedule_forensics.reports import session_payload as sp
 from schedule_forensics.reports.tableset import TableSet
 from schedule_forensics.reports.xlsx import render_xlsx
 from schedule_forensics.web import lodestar_actions as la
+from schedule_forensics.web import lodestar_desk as desk_mod
 from schedule_forensics.web import lodestar_studio
 from schedule_forensics.web import onepager_actions as oa
 from schedule_forensics.web.lodestar_history import capture
@@ -168,7 +169,7 @@ def test_the_form_door_and_the_studio_door_are_one_action(page: str) -> None:
     route = "/onepager" if page == "timeline" else "/onepager-compare"
     s = Server.start()
     try:
-        assert server_mod._FORM_ROUTES[f"{route}/percent"] == ("percent", page)
+        assert desk_mod._FORM_ROUTES[f"{route}/percent"] == ("percent", page)
         got = form(s.port, f"{route}/percent", {"percent": "off"})
         assert (got.status, got.headers.get("location")) == (303, route)
         assert getattr(s.state, ATTR[page]) is False and sum(_shows(s.state)) == 1

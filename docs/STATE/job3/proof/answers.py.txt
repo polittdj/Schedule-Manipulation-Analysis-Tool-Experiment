@@ -1,0 +1,114 @@
+"""One scripted session against a Marco archive: every answer, byte for byte, as JSON on stdout.
+usage: python -I answers.py ARCHIVE REPO   (run once per archive, then compare.py)"""
+import sys, json, hashlib, http.client, datetime as dt, threading, io, re, zipfile, base64
+ARCH, REPO = sys.argv[1], sys.argv[2]
+sys.path.insert(0, ARCH)
+from schedule_forensics.lodestar.server import LodestarServer, LodestarState
+from schedule_forensics.web import lodestar_actions as la
+from schedule_forensics.web.lodestar_shell import VERSION
+assert ARCH in sys.modules["schedule_forensics"].__file__
+out = []
+srv = None
+def boot():
+    global srv
+    if srv: srv.shutdown(); srv.server_close()
+    srv = LodestarServer(0, LodestarState(), dt.date(2027, 1, 1)); threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": .02}, daemon=True).start()
+def norm(b):
+    b = b.replace(b"127.0.0.1:%d" % srv.server_port, b"HOSTPORT").replace(b"localhost:%d" % srv.server_port, b"HOSTPORT").replace(VERSION.encode(), b"VER")
+    return b
+def unzip(b):
+    try: z = zipfile.ZipFile(io.BytesIO(b)); return [(n, hashlib.sha256(norm(z.read(n))).hexdigest()) for n in z.namelist()]
+    except zipfile.BadZipFile: return None
+def ask(label, method, path, body=None, headers=None, keep=False):
+    c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=60)
+    h = dict(headers or {}); c.request(method, path, body=body, headers=h); r = c.getresponse(); data = r.read(); c.close()
+    hd = sorted((k.lower(), norm(v.encode("latin-1")).decode("latin-1")) for k, v in r.getheaders() if k.lower() not in ("date",))
+    z = unzip(data) if data[:2] == b"PK" else None
+    if z: hd = [x for x in hd if x[0] != "content-length"]
+    d = norm(data)
+    if data[:4] == b"%PDF": d = re.sub(rb"/(CreationDate|ModDate|ID)[^\n]*", b"", d)
+    out.append([label, method, path, r.status, hd, z or hashlib.sha256(d).hexdigest(), len(d) if not z else 0])
+    return data
+def multi(fields, name, data):
+    b = "xBOUNDx"; p = b""
+    for k, v in fields.items(): p += f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+    p += f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode() + data + f"\r\n--{b}--\r\n".encode()
+    return p, {"Content-Type": f"multipart/form-data; boundary={b}"}
+def up(label, path, name, data, /, js=False, **f):
+    b, h = multi(f, name, data); h |= {"Accept": "application/json"} if js else {}
+    return ask(label, "POST", path, b, h)
+def api(action_, label_="", /, **f): return ask("api " + action_ + label_, "POST", "/api/" + action_, json.dumps(f).encode(), {"Content-Type": "application/json"})
+def form(path, label="", /, **f):
+    from urllib.parse import urlencode
+    return ask("form" + label, "POST", path, urlencode(f).encode(), {"Content-Type": "application/x-www-form-urlencoded"})
+GETS = ["/", "", "/launch", "/launch?replay=1", "/onepager", "/onepager-compare", "/api/state", "/api/state?page=compare", "/api/state?page=zz", "/favicon.ico", "/static/lodestar_studio.js", "/static/../server.py", "/static/theme.js", "/nope",
+        "/export/pptx/onepager", "/export/pptx/onepager-compare", "/export/pdf/onepager", "/export/pdf/onepager-compare", "/export/xlsx/onepager", "/export/xlsx/onepager-compare", "/export/xlsx/onepager-template", "/export/xlsx/risks-template", "/export/docx/onepager"]
+def sweep(tag):
+    got = {}
+    for g in GETS: got[g] = ask(tag, "GET", g or "/?")
+    ask(tag, "HEAD", "/onepager"); return got
+EX, PR = la._workbook(la.TEMPLATE_ROWS), la._workbook(la.EXAMPLE_PRIOR_ROWS)
+boot(); sweep("empty")
+# every form route and every studio action, empty / with nonsense / with a real value, on the example
+TRY = {"title": [{}, {"title": "A & <b>"}], "window": [{}, {"start": "2027-01-01", "end": "2027-12-31", "action": "apply"}, {"start": "x", "end": "y", "action": "apply"}, {"action": "clear"}],
+ "today": [{"today": "2027-03-01", "action": "apply"}, {"today": "nonsense", "action": "apply"}, {"action": "clear"}], "links": [{}, {"action": "add", "pred": "zz", "succ": "yy", "kind": "FS"}, {"action": "clear"}],
+ "risks": [{}, {"action": "clear"}], "mapping": [{}, {"slot": "prior"}, {"slot": "current", "lane": "x"}], "parts": [{}, {"action": "remove", "part": "1"}], "target": [{}, {"target": "152"}, {"target": "abc"}], "slack": [{}, {"show": "on"}, {"show": "zz"}],
+ "colours": [{}, {"reset": "1"}], "grounds": [{}, {"reset": "1"}], "manual": [{}, {"action": "add", "name": "Hand", "lane": "Dallas", "start": "2027-05-01", "finish": "2027-06-01"}, {"action": "mark", "mark": "off"}],
+ "push": [{}, {"push": "on"}], "timescale": [{}, {"reset": "1"}, {"top": "years", "middle": "quarters", "bottom": "months", "year": "fiscal"}], "percent": [{}, {"percent": "off"}, {"show": "off"}], "swap": [{}], "example": [{}], "clear": [{}], "marking": [{}, {"marking": "unclassified"}, {"marking": "zz"}, {"marking": "cui"}], "nosuch": [{}]}
+for page, base in (("timeline", "/onepager"), ("compare", "/onepager-compare")):
+    for door in ("form", "api"):
+        for act, tries in TRY.items():
+            for k, f in enumerate(tries):
+                boot(); api("example", page=page)
+                if door == "form": form(f"{base}/{act}" if act != "marking" else "/marking", f" {act} {k}", **f, **({"next": base} if act == "marking" else {}))
+                else: api(act, f" {k}", page=page, **f)
+                ask("after", "GET", f"/api/state?page={page}"); ask("after page", "GET", base)
+                if k: form("/undo", next=base); ask("undone", "GET", base); form("/redo", next="/evil"); api("undo", page=page); api("redo", page=page)
+# uploads and what each export gives back
+boot()
+up("list", "/onepager/upload", "x.xlsx", EX); up("list json", "/onepager/upload", "x.xlsx", EX, js=True); up("prior", "/onepager-compare/upload", "p.xlsx", PR, slot="prior"); up("current", "/onepager-compare/upload", "c.xlsx", EX, slot="current", layout="auto")
+up("risks", "/onepager/risks/upload", "r.xlsx", ask("t", "GET", "/export/xlsx/risks-template")); files = sweep("loaded")
+xml = open(REPO + "/tests/fixtures/onepager/plan.xml", "rb").read() if False else None
+import glob
+import gzip
+def mspdi():
+    for f in sorted(glob.glob(REPO + "/tests/fixtures/**/*.xml*", recursive=True)):
+        d = gzip.open(f).read() if f.endswith(".gz") else open(f, "rb").read()
+        if b"schemas.microsoft.com/project" in d[:3000] and len(d) < 3_000_000: yield f.split("/")[-1], d
+    yield "Project2.mpp", open(REPO + "/00_REFERENCE_INTAKE/Project2.mpp", "rb").read()
+for n, d in [*list(mspdi())[:5], list(mspdi())[-1]]:
+    boot(); up("schedule " + n, "/onepager/upload", n, d, js=True); up("add " + n, "/onepager/upload", "two-" + n, d, add="1"); (print(n, [l for l in json.loads(ask("st", "GET", "/api/state"))["history"]][:2], file=sys.stderr), sweep("schedule " + n)); form("/onepager/parts", action="remove", part="1"); ask("parts", "GET", "/onepager")
+    up("prior " + n, "/onepager-compare/upload", n, d, slot="prior"); up("current " + n, "/onepager-compare/upload", n, d, slot="current", js=True); ask("pair", "GET", "/onepager-compare"); api("target", page="compare", target="2"); api("slack", page="compare", show="on"); ask("pair2", "GET", "/onepager-compare")
+for g, page in (("/export/pptx/onepager", "/onepager"), ("/export/pdf/onepager", "/onepager"), ("/export/xlsx/onepager", "/onepager"), ("/export/pptx/onepager-compare", "/onepager-compare"), ("/export/xlsx/onepager-compare", "/onepager-compare")):
+    boot(); up("restore " + g, page + "/restore/upload", "r", files[g]); up("restore json " + g, "/onepager/restore/upload", "r", files[g], js=True); sweep("restored")
+for n, d in (("junk.bin", b"junk"), ("empty.xlsx", b""), ("old.xls", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 600), ("a.pdf", b"%PDF-1.4"), ("u.xml", "<Project/>".encode("utf-16"))):
+    boot(); up("bad " + n, "/onepager/upload", n, d); ask("said", "GET", "/onepager"); up("bad json " + n, "/onepager-compare/upload", n, d, js=True, slot="prior")
+# every export and page of an Unclassified session, and a refusal's page there
+boot(); api("example", page="timeline"); api("example", page="compare"); form("/marking", marking="unclassified"); sweep("unclassified"); up("unclassified risks", "/onepager/risks/upload", "r.xlsx", b"junk")
+up("unclassified restore", "/onepager/restore/upload", "r", files["/export/pptx/onepager"]); sweep("raised")
+# previews
+boot(); api("example", page="timeline"); api("example", page="compare")
+for p in ({"today": "2027-02-02"}, {"today": "zz"}, {"window": ["2027-01-01", "2027-06-01"]}, {"window": None}, {"window": ["a"]}, {"example": True}, {"pred": "a", "succ": "b", "kind": "SS"}, {"x": True}):
+    for page in ("timeline", "compare"): api("preview", page=page, **p)
+# refusals
+H = {"Content-Type": "application/x-www-form-urlencoded"}
+for lab, m, p, b, h in (("host", "GET", "/onepager", None, {"Host": "evil"}), ("put", "PUT", "/onepager", b"", {}), ("options", "OPTIONS", "/onepager", None, {}), ("csrf", "POST", "/onepager/title", b"title=x", {**H, "Sec-Fetch-Site": "cross-site"}),
+    ("origin", "POST", "/onepager/title", b"title=x", {**H, "Origin": "http://127.0.0.1:1"}), ("xget", "GET", "/api/state", None, {"Sec-Fetch-Site": "cross-site"}), ("xnav", "GET", "/onepager", None, {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}),
+    ("xnav query", "GET", "/launch?replay=1", None, {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}), ("xnav state", "GET", "/api/state", None, {"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}), ("ws", "GET", "/onepager", None, {"Upgrade": "websocket", "Connection": "Upgrade"}), ("badurl", "GET", "//[x", None, {}), ("badurl x", "GET", "//[x", None, {"Sec-Fetch-Site": "cross-site"}), ("badurl ws", "GET", "//[x", None, {"Upgrade": "x"}), ("te", "GET", "/onepager", None, {"Transfer-Encoding": "chunked"}),
+    ("415", "POST", "/api/title", b"{}", {"Content-Type": "text/plain"}), ("dup", "POST", "/api/title", b'{"title":"a","title":"b"}', {"Content-Type": "application/json"}), ("deep", "POST", "/api/title", b"[" * 5000, {"Content-Type": "application/json"}), ("arr", "POST", "/api/title", b"[1]", {"Content-Type": "application/json"}),
+    ("long form", "POST", "/onepager/title", b"title=" + b"x" * 70000, H), ("not multipart", "POST", "/onepager/upload", b"x", H), ("no upload route", "POST", "/zz/upload", b"x", {"Content-Type": "multipart/form-data; boundary=x"}),
+    ("two boundaries", "POST", "/onepager/upload", b"--x--", {"Content-Type": "multipart/form-data; boundary=x; boundary=y"}), ("no boundary", "POST", "/onepager/upload", b"x", {"Content-Type": "multipart/form-data"}), ("no file", "POST", "/onepager/upload", b'--x\r\nContent-Disposition: form-data; name="a"\r\n\r\nb\r\n--x--\r\n', {"Content-Type": "multipart/form-data; boundary=x"}),
+    ("parts", "POST", "/onepager/upload", b"--x\r\nA: b\r\n\r\n\r\n" * 12 + b"--x--", {"Content-Type": "multipart/form-data; boundary=x"})):
+    ask("refuse " + lab, m, p, b, h)
+import socket
+for path in ("/onepager/upload", "/onepager-compare/restore/upload", "/onepager/risks/upload"):
+    for acc in ("", "Accept: application/json\r\n"):
+        s = socket.create_connection(("127.0.0.1", srv.server_port), 5); s.sendall(f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{srv.server_port}\r\nContent-Type: multipart/form-data; boundary=x\r\n{acc}Content-Length: {80 << 20}\r\n\r\n".encode()); s.settimeout(5); b = b""
+        try:
+            while (k := s.recv(65536)): b += k
+        except TimeoutError: b += b"TIMEOUT"
+        s.close(); d = re.sub(rb"Date: [^\r]*", b"", norm(b)); out.append(["too big " + path + acc.strip(), "POST", path, 0, [], hashlib.sha256(d).hexdigest(), len(d)])
+boot(); srv.desk if hasattr(srv, "desk") else None
+form("/quit")
+print("schedules that loaded:", sum(1 for x in out if x[0].startswith("schedule ") and x[1]=="POST" and x[3]==200 and x[6] > 20000), file=sys.stderr)
+json.dump({"version": VERSION, "answers": out}, sys.stdout)
