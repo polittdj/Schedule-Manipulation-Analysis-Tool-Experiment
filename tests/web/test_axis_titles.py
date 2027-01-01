@@ -56,6 +56,7 @@ EXEMPT = {
     "globe.js",
     "groups.js",
     "heartbeat.js",
+    "marking.js",  # the CUI bar of every page, repainted (ADR-0612)
     # ADR-0426: the boot screen's particle lightshow. A canvas of decorative motion, not a
     # data visual — it plots nothing, so it has no axis to caption.
     "launch.js",

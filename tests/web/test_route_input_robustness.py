@@ -18,6 +18,8 @@ The tool's own answer already existed at ``sra_grid_save``'s ``_uid`` helper, wh
 from __future__ import annotations
 
 import inspect
+from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.routing import APIRoute
@@ -26,6 +28,7 @@ from fastapi.testclient import TestClient
 from schedule_forensics.importers.json_schedule import parse_json_text
 from schedule_forensics.web.app import SessionState, create_app
 
+from . import oracle_sequences as sequences
 from .test_ask_driving_facts_scope import EXAMPLE
 
 #: Every value here MUST satisfy ``str.isdigit()`` AND make ``int()`` raise (both asserted below).
@@ -88,6 +91,37 @@ def test_no_route_raises_on_unicode_digit_input() -> None:
     assert not crashes, "routes raised on isdigit()-true, int()-invalid input:\n" + "\n".join(
         f"  {c}" for c in crashes
     )
+
+
+class _Fuzzed(sequences.Session):
+    """The click script, each POST first sent once per field and value with that field spoilt."""
+
+    def __init__(self) -> None:
+        super().__init__("fuzz", {}, Path(__file__).resolve().parents[1] / "fixtures")
+        self.tried, self.crashed = 0, list[str]()
+
+    def post(self, url: str, data: Any = None, **kw: Any) -> Any:
+        body = kw.get("json") or data or {}
+        for field in body:
+            for value in UNICODE_DIGITS[:3]:
+                spoilt = {**body, field: value}
+                sent = {"json": spoilt} if "json" in kw else {**kw, "data": spoilt}
+                got = self.client.post(url, follow_redirects=False, **sent)
+                self.tried += 1
+                if got.status_code >= 500:
+                    self.crashed.append(f"{url} [{field}={value!r}] -> {got.status_code}")
+        return super().post(url, data, **kw)
+
+
+@pytest.mark.parametrize("script", [sequences.onepager, sequences.onepager_compare])
+def test_no_field_of_marcos_forms_raises_on_unicode_digit_input(script: Any) -> None:
+    """Marco's actions read their forms themselves (ADR-0612), so the sweep above, which asks
+    FastAPI for the parameters, sees none of them. The click script sends every field they read
+    (``tests/guards/test_oracle_sequences.py`` holds that), each here with everything else right."""
+    s = _Fuzzed()
+    script(s)
+    assert s.tried >= 80, s.tried
+    assert not s.crashed, "\n".join(s.crashed)
 
 
 def test_the_fix_narrowed_nothing_that_int_accepts() -> None:

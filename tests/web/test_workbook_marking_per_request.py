@@ -143,16 +143,18 @@ def test_the_workbook_follows_post_settings_from_a_saved_unclassified_launch(
 #: The golden pair (two versions of one schedule): every analysis, trend, compare and what-if
 #: route has something to export once both are loaded.
 _GOLDEN = Path(__file__).resolve().parents[1] / "fixtures" / "golden" / "project2_5"
-#: How many workbook routes pass through ``_export_response`` at this head (lane X's builder and
-#: both verifiers counted 41: 43 ``/export/`` paths, two of them PowerPoint-only). A FLOOR, so the
-#: enumeration below can never quietly come back empty; a new route raises the count by itself.
-_ROUTES_AT_LEAST = 41
+#: How many workbook routes pass through ``_export_response`` at this head: 46 ``/export/`` paths,
+#: four of them a slide's (41 and two before ADR-0612). A FLOOR, so the enumeration below can never
+#: quietly come back empty; a new route raises the count by itself.
+_ROUTES_AT_LEAST = 42
+#: Slides, not workbooks: ``tests/web/test_marco_in_polaris.py`` holds the marking of each.
+_SLIDES = ("/export/pptx/", "/export/pdf/")
 
 
 def _workbook_routes(app: FastAPI) -> list[str]:
     """Every path of the app's own route table whose endpoint calls ``_export_response`` (it
     closes over it), checked against a second reading of the same table: every ``/export/``
-    path that is not PowerPoint-only. A route that writes a workbook some other way, or a
+    path that is not a slide's. A route that writes a workbook some other way, or a
     ``_export_response`` route outside ``/export/``, makes the two disagree."""
     via: set[str] = set()
     under_export: set[str] = set()
@@ -161,7 +163,7 @@ def _workbook_routes(app: FastAPI) -> list[str]:
         code = getattr(getattr(route, "endpoint", None), "__code__", None)
         if code is not None and "_export_response" in code.co_freevars:
             via.add(path)
-        if path.startswith("/export/") and "pptx" not in path:
+        if path.startswith("/export/") and not path.startswith(_SLIDES):
             under_export.add(path)
     assert via == under_export, (sorted(via - under_export), sorted(under_export - via))
     assert len(via) >= _ROUTES_AT_LEAST, sorted(via)

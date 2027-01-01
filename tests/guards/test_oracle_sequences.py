@@ -16,6 +16,7 @@ from collections import Counter
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs
 
 import pytest
@@ -26,11 +27,13 @@ sys.path.insert(0, str(ROOT / "tests" / "web"))
 import oracle_corpus  # noqa: E402
 import oracle_sequences as sequences  # noqa: E402
 
+from schedule_forensics.web import lodestar_desk as desk_mod  # noqa: E402
+
 FIXTURES = ROOT / "tests" / "fixtures"
 #: Steps per sequence. A step more is an edit here; a step less is a page nobody looks at any more.
 STEPS = {
-    "onepager": 42,
-    "onepager_compare": 23,
+    "onepager": 70,  # 42 before Marco (ADR-0612)
+    "onepager_compare": 40,  # 23 before him
     "drills": 92,
     "margin": 38,
     "sra": 64,
@@ -51,8 +54,45 @@ READS_ITS_OWN_FORM = {
     | {f"{bound}{i}" for bound in ("low", "high") for i in range(3)},
 }
 #: And one page its address: a filter has as many pairs as the operator adds.
-READS_ITS_OWN_ADDRESS = {"/groups": {"field", "value", "apply", "breakdown"}}
+READS_ITS_OWN_ADDRESS = {
+    "/groups": {"field", "value", "apply", "breakdown"},
+    "/onepager/api/state": {"page"},
+}
 SENT: list[tuple[str, set[str]]] = []
+
+
+#: Marco's forms are read by his actions (ADR-0612), so FastAPI knows none of their fields either.
+#: What each action ASKED its form for while the clicks were played: observed, not typed here.
+ASKED: dict[tuple[str, str], set[str]] = {}
+
+
+class _Watched(dict[str, str]):
+    """A form that writes down what it is asked for."""
+
+    def __init__(self, given: dict[str, str], asked: set[str]) -> None:
+        super().__init__(given)
+        self._asked = asked
+
+    def get(self, key: str, default: Any = None) -> Any:
+        self._asked.add(key)
+        return super().get(key, default)
+
+    def __contains__(self, key: object) -> bool:
+        self._asked.add(str(key))
+        return super().__contains__(key)
+
+    def __getitem__(self, key: str) -> str:
+        self._asked.add(key)
+        return super().__getitem__(key)
+
+
+def _marco_reads(path: str) -> set[str]:
+    if path in ("/onepager/undo", "/onepager/redo"):
+        return {"next"}
+    page = "compare" if path.startswith("/onepager-compare") else "timeline"
+    if path in desk_mod._UPLOAD_KINDS:
+        return {"file"} | ASKED.get(("upload", page), set())
+    return ASKED.get(desk_mod._FORM_ROUTES.get(path, ("", "")), set())
 
 
 #: Whether the package's log records reach the root logger: before the clicks, and after them.
@@ -69,7 +109,15 @@ def answers(
     SENT.clear()
     log = logging.getLogger("schedule_forensics")
     PROPAGATES[:] = [log.propagate]
-    with put_logging_back():
+    real = desk_mod.studio_actions.perform
+
+    def watched(st: Any, history: Any, action: str, params: Any, **kw: Any) -> Any:
+        page = desk_mod.studio_actions.page_of(params.get("page"))
+        asked = ASKED.setdefault((action, page), set())
+        return real(st, history, action, _Watched(dict(params), asked), **kw)
+
+    with put_logging_back(), pytest.MonkeyPatch.context() as patch:
+        patch.setattr(desk_mod.studio_actions, "perform", watched)
         played = sequences.play(FIXTURES, names, SENT)
     PROPAGATES.append(log.propagate)
     return played
@@ -110,7 +158,7 @@ def test_every_route_gives_a_real_answer_to_the_oracle(answers: dict[str, bytes]
         for method in (getattr(route, "methods", None) or ())
         if method in ("GET", "POST")
     }
-    assert len(declared) == 161
+    assert len(declared) == 191  # ADR-0612: +30, Marco's; was 161
     server = {("POST", f"/api/{x}") for x in ("heartbeat", "closing", "shutdown")}  # `lifecycle`'s
     left = {route for route in declared - real - server if route[0] == "GET"}
     assert declared - real - server == left, sorted(declared - real - server - left)
@@ -146,7 +194,7 @@ def test_every_field_a_click_sends_is_one_its_route_reads(answers: dict[str, byt
             continue
         asked |= {(route.path, f) for f in fields}
         reads = {p.alias for p in route.dependant.body_params}
-        reads |= READS_ITS_OWN_FORM.get(route.path, set())
+        reads |= READS_ITS_OWN_FORM.get(route.path, set()) | _marco_reads(route.path)
         unread += [f"{url} is sent {f!r}" for f in sorted(fields - reads)]
     assert not unread
     assert len(asked) >= 133, "the clicks fill in fewer fields than they did"  # as of ADR-0599
@@ -187,7 +235,9 @@ def test_the_headers_a_route_sets_are_kept(answers: dict[str, bytes]) -> None:
         *("content-type", "content-disposition", "cache-control", "location")
     }
     by_step = dict(zip((label.split(" ", 2)[2] for label in answers), kept, strict=True))
-    assert by_step["POST /onepager/title"] == {"location": "/onepager"}
+    # ADR-0612: nothing of the One-Pager's is stored by a browser. Was: the location alone
+    want = {"cache-control": "no-store", "location": "/onepager"}
+    assert by_step["POST /onepager/title"] == want
     assert by_step["GET /export/xlsx/trend"]["content-disposition"].startswith("attachment; ")
 
 

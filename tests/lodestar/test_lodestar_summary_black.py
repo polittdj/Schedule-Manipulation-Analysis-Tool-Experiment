@@ -459,7 +459,7 @@ def _notice(data: bytes, page: str = "timeline") -> tuple[str, list[str]]:
         s.press("/onepager/mapping", {"slot": "list", "lane": MAP.lane, "include": MAP.include})
         got = s.page(page).text
         found = re.search(
-            r'<div class="aismat-caveat[^"]*" role=note data-notice="unshaded">.*?</ul>', got, re.S
+            r'<div class="aismat-caveat[^"]*" role=alert data-notice="unshaded">.*?</ul>', got, re.S
         )
         text = html.unescape(found.group(0)) if found else ""
         return text, re.findall(r"<li>(.*?)</li>", text, re.S)

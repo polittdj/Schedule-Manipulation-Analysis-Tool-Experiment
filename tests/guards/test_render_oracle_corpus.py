@@ -72,7 +72,10 @@ LABELS = Path(__file__).parent / "render_oracle_labels.txt"
 #: take the `{fmt}` path the corpus already fills).
 #: 43 -> 44 and 3 -> 4 in ADR-0465: `/onepager-compare` renders its two empty slots on an empty
 #: session; `/export/pptx/onepager-compare` refuses (422) until both lists are loaded.
-EMPTY_STAGE_FINGERPRINT = {200: 44, 400: 17, 422: 4}
+#: 44 -> 46 and 4 -> 6 in ADR-0612 (Marco in the One-Pager's place): `/onepager/api/state` and the
+#: risk register's empty workbook answer on an empty session; the two PDF exports refuse, as their
+#: PowerPoint twins do.
+EMPTY_STAGE_FINGERPRINT = {200: 46, 400: 17, 422: 6}
 
 
 def _built() -> list[str]:

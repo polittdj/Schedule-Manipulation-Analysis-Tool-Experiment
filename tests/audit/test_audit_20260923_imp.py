@@ -479,13 +479,6 @@ def _onepager_workbook(row_number: str) -> bytes:
     return _xlsx("One Pager", f'<row r="1">{header}</row><row r="{row_number}">{data}</row>')
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=ValueError,
-    reason="A0923-IMP-005: xlsx_read._row_number gates int() with str.isdigit(); a row "
-    "numbered '\u00b2' or '\u2460' raises a bare ValueError the One-Pager routes (which catch "
-    "XlsxError) do not handle -> HTTP 500 with no message",
-)
 def test_a0923_imp_005_a_superscript_row_number_is_refused_by_name() -> None:
     """Claim: at 8c71c639 an .xlsx whose worksheet row carries r="²" (or r="①") uploaded to
     POST /onepager/upload or POST /onepager-compare/upload answers HTTP 500, because
@@ -502,6 +495,8 @@ def test_a0923_imp_005_a_superscript_row_number_is_refused_by_name() -> None:
 
     Tier: T4 (not LAW-1). The ADR-0423 route fuzz posts form fields only, so it cannot reach a
     file-borne value (T5 note).
+
+    REPAIRED in ADR-0612: ``_row_number`` asks ``str.isdecimal()``; this test was a strict xfail.
     """
     client = TestClient(create_app(SessionState()))
     problems = []

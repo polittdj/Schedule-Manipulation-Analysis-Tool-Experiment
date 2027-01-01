@@ -1,6 +1,6 @@
 """Every route POLARIS serves belongs to one family, and lives in that family's file (ADR-0599).
 
-``route_families.tsv`` is the cut: 160 routes, ten families (nine product modules, and the six
+``route_families.tsv`` is the cut: 190 routes, ten families (nine product modules, and the six
 routes that belong to the server itself). The live app must serve exactly those, and a family is
 either wholly in ``web/routes_<family>.py`` or still wholly in ``web/app.py`` — a route left behind,
 or one that wandered into another file, is named here.
@@ -50,7 +50,7 @@ def test_the_app_serves_exactly_the_routes_of_the_table(app: FastAPI) -> None:
     listed = Counter(row[1:] for row in _rows())
     assert max(listed.values()) == 1, [r for r, n in listed.items() if n > 1]
     served = set(_served(app))
-    assert len(listed) == 160
+    assert len(listed) == 190  # 160 before Marco took the One-Pager's place (ADR-0612)
     assert served == set(listed), (
         f"not in the table: {sorted(served - set(listed))}; "
         f"not served: {sorted(set(listed) - served)}. A new route gets a row, and a family."
@@ -71,12 +71,14 @@ def test_a_family_lives_in_its_own_file_or_not_yet(app: FastAPI) -> None:
     assert not wrong, "\n".join(wrong)
 
 
-def test_the_two_powerpoint_routes_are_asked_before_their_any_format_twins(app: FastAPI) -> None:
-    """``/export/{fmt}/onepager`` would answer ``/export/pptx/onepager`` with a refusal, were it
-    asked first: the only two pairs of the 160 whose order means anything."""
+def test_the_slide_routes_are_asked_before_their_any_format_twins(app: FastAPI) -> None:
+    """``/export/{fmt}/onepager`` would answer ``/export/pptx/onepager`` (and, since ADR-0612,
+    ``/export/pdf/onepager``) with a refusal, were it asked first: the only pairs of the 190 whose
+    order means anything."""
     paths = [getattr(r, "path", "") for r in app.routes]
     for page in ("onepager", "onepager-compare"):
-        assert paths.index(f"/export/pptx/{page}") < paths.index(f"/export/{{fmt}}/{page}")
+        for kind in ("pptx", "pdf"):
+            assert paths.index(f"/export/{kind}/{page}") < paths.index(f"/export/{{fmt}}/{page}")
 
 
 def test_a_routes_file_holds_one_family_and_reaches_no_other() -> None:

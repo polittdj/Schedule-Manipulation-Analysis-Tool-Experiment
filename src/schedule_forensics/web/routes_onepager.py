@@ -19,7 +19,7 @@ file Marco runs on as a program of his own; what differs here is in
 from __future__ import annotations
 
 import asyncio
-import logging
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import parse_qs
@@ -48,10 +48,8 @@ from schedule_forensics.web.lodestar_desk import (
 )
 from schedule_forensics.web.marco import MAKER, desk_of
 from schedule_forensics.web.onepager import onepager_template
-from schedule_forensics.web.routekit import RouteKit
+from schedule_forensics.web.routekit import RouteKit, logger
 from schedule_forensics.web.state import SessionState
-
-logger = logging.getLogger("schedule_forensics.web")
 
 #: A form or a studio call is small (a title, two dates, a link's two keys).
 MAX_FORM_BYTES = 64 * 1024
@@ -182,35 +180,44 @@ def register_onepager(app: FastAPI, kit: RouteKit) -> None:
         fields, name, data = parse_upload(ctype, body)
         return _kept(upload.desk, upload.land(fields, name, data, wants_json=wants_json))
 
-    async def _takes_a_file(request: Request) -> Response:
+    def _takes_a_file(path: str) -> Callable[[Request], Awaitable[Response]]:
         """A list, a schedule, a risk register or an export to restore."""
 
-        async def answer() -> Response:
-            path, ctype = request.url.path, request.headers.get("content-type", "")
-            raw = request.headers.get("content-length", "")
-            declared = int(raw) if raw.strip().isdecimal() else 0
-            desk = desk_of(session())
-            upload = await run_in_threadpool(desk.begin_upload, path, ctype, declared)
-            try:
-                body = await _body(request, upload.cap)
-                landed = await run_in_threadpool(_land, upload, ctype, body, _wants_json(request))
-                return _response(landed)
-            finally:
-                upload.close()
+        async def take(request: Request) -> Response:
+            async def answer() -> Response:
+                ctype = request.headers.get("content-type", "")
+                raw = request.headers.get("content-length", "")
+                declared = int(raw) if raw.strip().isdecimal() else 0
+                desk, wants_json = desk_of(session()), _wants_json(request)
+                upload = await run_in_threadpool(desk.begin_upload, path, ctype, declared)
+                try:
+                    body = await _body(request, upload.cap)
+                    return _response(
+                        await run_in_threadpool(_land, upload, ctype, body, wants_json)
+                    )
+                finally:
+                    upload.close()
 
-        return await _guarded(request, answer)
+            return await _guarded(request, answer)
+
+        return take
+
+    def _add(method: str, at: str, endpoint: Callable[[Request], Awaitable[Response]]) -> None:
+        """One address, its function named after it (``/onepager/title`` -> ``onepager_title``)."""
+        endpoint.__name__ = re.sub(r"[^a-z]+", "_", at.strip("/"))
+        app.add_api_route(at, endpoint, methods=[method])
 
     for page in sorted(PAGE_PATHS):
-        app.get(page, name=f"marco{page}")(_asks(page))
-        app.get(f"/export/pptx{page}", name=f"marco pptx{page}")(_asks(f"/export/pptx{page}"))
-        app.get(f"/export/pdf{page}", name=f"marco pdf{page}")(_asks(f"/export/pdf{page}"))
+        _add("GET", page, _asks(page))
+        for kind in ("pptx", "pdf"):  # before the any-format twins below, which would refuse them
+            _add("GET", f"/export/{kind}{page}", _asks(f"/export/{kind}{page}"))
+    _add("GET", "/onepager/api/state", _asks("/api/state"))
     for path in _FORM_ROUTES:
-        app.post(path, name=f"marco form{path}")(_posts(path))
+        _add("POST", path, _posts(path))
     for path in ("/undo", "/redo"):
-        app.post(f"/onepager{path}", name=f"marco{path}")(_posts(path))
+        _add("POST", f"/onepager{path}", _posts(path))
     for path in _UPLOAD_KINDS:
-        app.post(path, name=f"marco file{path}")(_takes_a_file)
-    app.get("/onepager/api/state", name="marco state")(_asks("/api/state"))
+        _add("POST", path, _takes_a_file(path))
 
     @app.post("/onepager/api/{action}")
     async def onepager_api(request: Request, action: str) -> Response:
@@ -229,52 +236,64 @@ def register_onepager(app: FastAPI, kit: RouteKit) -> None:
     # ── the workbooks and their Word twins: Polaris²'s own writer, which marks each as the session
     # is marked (ADR-0113), from Marco's tables ──
 
-    def _tables(request: Request, fmt: str, stem: str, make: Callable[[Desk], Any]) -> Response:
-        if (bad := _bad_format(fmt)) is not None:
-            return bad
+    async def _tables(
+        request: Request,
+        make: Callable[[Desk], TableSet | str],
+        write: Callable[[TableSet], Response],
+    ) -> Response:
+        """``make``'s tables under Marco's lock, as ``write`` writes them; or his refusal."""
 
-        def answer(_st: SessionState, desk: Desk) -> Response:
+        def book(_st: SessionState, desk: Desk) -> Response:
             with desk.state.lock:
-                got: TableSet | str = make(desk)
-            if isinstance(got, str):
-                return JSONResponse({"error": got}, status_code=422)
-            return _export_response(fmt, got, stem)
+                got = make(desk)
+            return JSONResponse({"error": got}, 422) if isinstance(got, str) else write(got)
 
-        try:
-            _door(request)
-            made = _fresh(answer)
-        except _Refused as refused:
-            return _refusal(request, refused)
+        async def answer() -> Response:
+            return await run_in_threadpool(_fresh, book)
+
+        made = await _guarded(request, answer)
         made.headers["Cache-Control"] = "no-store"
         return made
 
     @app.get("/export/xlsx/risks-template")
-    def export_onepager_risks_template(request: Request) -> Response:
+    async def export_onepager_risks_template(request: Request) -> Response:
         """The risk register's fill-in workbook (ADR-0544) — not the SRA's, which has other
-        columns."""
-        return _tables(request, "xlsx", "one-pager-risks-template", lambda _desk: risk_template())
+        columns and another name."""
+        return await _tables(
+            request,
+            lambda _desk: risk_template(),
+            lambda tables: _export_response("xlsx", tables, "one-pager-risks-template"),
+        )
 
     @app.get("/export/{fmt}/onepager-template")
-    def export_onepager_template(request: Request, fmt: str) -> Response:
+    async def export_onepager_template(request: Request, fmt: str) -> Response:
         """A fill-in workbook in the intake's shape (swimlane, Unique ID, task, dates, status)."""
-        return _tables(request, fmt, "one-pager-template", lambda _desk: onepager_template())
+        if (bad := _bad_format(fmt)) is not None:
+            return bad
+        return await _tables(
+            request,
+            lambda _desk: onepager_template(),
+            lambda tables: _export_response(fmt, tables, "one-pager-template"),
+        )
 
     @app.get("/export/{fmt}/onepager")
-    def export_onepager(request: Request, fmt: str) -> Response:
+    async def export_onepager(request: Request, fmt: str) -> Response:
         """The Timeline's list, every row it skipped and why, and the operator's logic links."""
-        return _tables(
+        if (bad := _bad_format(fmt)) is not None:
+            return bad
+        return await _tables(
             request,
-            fmt,
-            "one-pager-list",
             lambda desk: op_actions.onepager_workbook(desk.state, *desk.dates("timeline"), MAKER),
+            lambda tables: _export_response(fmt, tables, "one-pager-list"),
         )
 
     @app.get("/export/{fmt}/onepager-compare")
-    def export_onepager_compare(request: Request, fmt: str) -> Response:
+    async def export_onepager_compare(request: Request, fmt: str) -> Response:
         """The compared rows, the per-swimlane summary, the change log and the notes."""
-        return _tables(
+        if (bad := _bad_format(fmt)) is not None:
+            return bad
+        return await _tables(
             request,
-            fmt,
-            "one-pager-compare",
             lambda desk: op_actions.compare_workbook(desk.state, *desk.dates("compare"), MAKER),
+            lambda tables: _export_response(fmt, tables, "one-pager-compare"),
         )

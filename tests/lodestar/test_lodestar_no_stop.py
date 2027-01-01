@@ -94,7 +94,7 @@ def test_a_stop_not_after_its_start_has_a_reason_of_its_own() -> None:
 
 def _notice(markup: str) -> str:
     found = re.search(
-        r'<div class="aismat-caveat[^"]*" role=note data-notice="unshaded">.*?</ul>', markup, re.S
+        r'<div class="aismat-caveat[^"]*" role=alert data-notice="unshaded">.*?</ul>', markup, re.S
     )
     return found.group(0) if found else ""
 

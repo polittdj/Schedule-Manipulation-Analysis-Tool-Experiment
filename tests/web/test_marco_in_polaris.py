@@ -15,6 +15,7 @@ import io
 import json
 import re
 import zipfile
+import zlib
 from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any
@@ -185,6 +186,17 @@ def _cui_slide(client: TestClient) -> bytes:
     return client.get("/export/pptx/onepager").content
 
 
+def _pdf_strings(data: bytes) -> bytes:
+    """Every string the PDF draws, its streams inflated."""
+    out = b""
+    for found in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
+        try:
+            out += zlib.decompress(found[1])
+        except zlib.error:
+            out += found[1]
+    return b"\n".join(re.findall(rb"\(((?:\\.|[^\\)])*)\) Tj", out))
+
+
 def _restore(client: TestClient, data: bytes) -> dict[str, Any]:
     body, ctype = _multipart({}, "old.pptx", data)
     head = {"Content-Type": ctype, "Accept": "application/json"}
@@ -205,6 +217,8 @@ def test_pages_and_exports_carry_the_marking_of_ai_settings(cls: Classification)
     slide = zipfile.ZipFile(io.BytesIO(client.get("/export/pptx/onepager").content))
     drawn = slide.read("ppt/slides/slide1.xml").decode()
     assert html.escape(want) in drawn and html.escape(other) not in drawn
+    shown = _pdf_strings(client.get("/export/pdf/onepager").content).replace(b"\\225", "•".encode())
+    assert want.encode() in shown and other.encode() not in shown
     book = zipfile.ZipFile(io.BytesIO(client.get("/export/xlsx/onepager").content))
     header = re.search(
         "<oddHeader>(.*?)</oddHeader>", book.read("xl/worksheets/sheet1.xml").decode()

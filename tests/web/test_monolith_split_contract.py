@@ -112,6 +112,8 @@ LAYER_ORDER = (
     # ADR-0599: the routes, one module per family, over the kit they share. They register on the
     # app that `create_app()` hands them, so `app.py` stays the top.
     "routekit.py",
+    # ADR-0612: what Marco is told about POLARIS², for the one family that serves him.
+    "marco.py",
     "routes_trends.py",
     "routes_onepager.py",
     "routes_quality.py",
@@ -302,7 +304,7 @@ def _bound_at_module_level(tree: ast.Module) -> set[str]:
     "user,leaf,names",
     [
         ("app", "security", "_SECURITY_HEADERS _UNSAFE_METHODS _csrf_safe _host_allowed"),
-        ("app", "chrome", "_ASSET_VERSION"),
+        ("app", "chrome", "_ASSET_VERSION _cui_marking"),
         ("chrome", "htmlkit",
          "CUI_MARKING UNCLASSIFIED_MARKING _DRAWER_HTML _e _utility_takeaway"),
         ("components", "htmlkit", "_e _panel_head _shell_tools"),

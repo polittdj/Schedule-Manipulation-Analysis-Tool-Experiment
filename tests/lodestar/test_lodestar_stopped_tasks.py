@@ -624,7 +624,7 @@ def test_the_least_done_part_comes_back_from_every_export(fmt: str) -> None:
 def _notice(markup: str, which: str = "unshaded") -> str:
     """The page's notice of unshaded bars — or another — ("" when it has none)."""
     found = re.search(
-        rf'<div class="aismat-caveat[^"]*" role=note data-notice="{which}">.*?</ul>', markup, re.S
+        rf'<div class="aismat-caveat[^"]*" role=alert data-notice="{which}">.*?</ul>', markup, re.S
     )
     return found.group(0) if found else ""
 

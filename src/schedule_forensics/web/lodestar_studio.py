@@ -1189,12 +1189,12 @@ _TOAST_ICON = {
 
 def caveat(n: Notice) -> str:
     """An A1 CaveatBanner for one :class:`Notice` (its heading in capitals, as the design sets
-    every caveat's)."""
+    every caveat's). A warning or a failure is an alert, as a toast's is; the rest is a note."""
     lis = "".join(f"<li>{_e(x)}</li>" for x in n.items)
     body = (f"<div>{_e(n.text)}</div>" if n.text else "") + (f"<ul>{lis}</ul>" if lis else "")
     return (
         f'<div class="aismat-caveat aismat-caveat--{n.status}" '
-        f'role={"alert" if n.status == "warn" else "note"} data-notice="{n.key}">'
+        f'role={"alert" if n.status in ("warn", "fail") else "note"} data-notice="{n.key}">'
         f'<span class="aismat-caveat__icon">{icon(_CAVEAT_ICON.get(n.status, "info"), 17)}</span>'
         f'<div><div class="aismat-caveat__title">{_e(n.title.upper())}</div>'
         f'<div class="aismat-caveat__text">{body}</div></div></div>'
@@ -2748,7 +2748,10 @@ def _links_section(st: OnePagerSession, model: PageModel) -> str:
     msg = ""
     if model.links_msg is not None:
         text, error = model.links_msg
-        msg = f'<div class="ls-msg{" is-error" if error else ""}" role=status id=lsLinksMsg>{_e(text)}</div>'
+        msg = (
+            f'<div class="ls-msg{" is-error" if error else ""}" '
+            f"role={'alert' if error else 'status'} id=lsLinksMsg>{_e(text)}</div>"
+        )
     form = (
         f'<form action="{base}/links" method=post class=ls-form id=lsLinkForm>'
         "<input type=hidden name=action value=add>"

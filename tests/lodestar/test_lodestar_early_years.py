@@ -43,7 +43,7 @@ LATE = [
 
 def _notice(markup: str) -> str:
     found = re.search(
-        r'<div class="aismat-caveat[^"]*" role=note data-notice="early-year">.*?</ul>',
+        r'<div class="aismat-caveat[^"]*" role=alert data-notice="early-year">.*?</ul>',
         markup,
         re.S,
     )

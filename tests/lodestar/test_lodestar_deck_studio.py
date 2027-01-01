@@ -589,7 +589,7 @@ NO_STOP_REASON = "in progress, the file records no Stop date"
 #: adds to a ONE-FILE Timeline's studio (every other byte of it is held to 2.6's here).
 ITEM9_ADD = re.compile(r"<form class=ls-drop id=lsDropAdd .*?</form>", re.S)
 _UNSHADED_HTML = re.compile(
-    r'<div class="aismat-caveat aismat-caveat--warn" role=note data-notice="unshaded">.*?'
+    r'<div class="aismat-caveat aismat-caveat--warn" role=alert data-notice="unshaded">.*?'
     r"</ul></div></div></div>",
     re.S,
 )

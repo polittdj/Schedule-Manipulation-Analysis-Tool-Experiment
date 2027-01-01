@@ -193,8 +193,9 @@ def _list(shift: int = 0) -> bytes:
 
 def _tasks_on(s: Session, page: str) -> list[str]:
     """The keys the page's own link form offers, in its order."""
-    offered = re.findall(r'<option value="([0-9a-f]+)" title=', s.client.get(page).text)
-    return list(dict.fromkeys(offered))
+    which = "compare" if page == "/onepager-compare" else "timeline"
+    state = s.client.get(f"/onepager/api/state?page={which}").json()
+    return [row["key"] for row in state["linkable"]]
 
 
 def _link(keys: list[str], pred: int, succ: int, kind: str) -> dict[str, str]:
@@ -235,6 +236,45 @@ def onepager(s: Session) -> None:
     s.post("/onepager/today", data={"action": "clear"})
     s.post("/onepager/clear")
     s.get(*page, "/export/pptx/onepager", "/export/xlsx/onepager")
+    _marco(s)
+
+
+def _marco(s: Session) -> None:
+    """What Marco brought (ADR-0612): steps back and forward, a slide opened again, risks, a
+    schedule with its fields, several schedules, items by hand, the looks, the studio's calls."""
+    page = ("/onepager",)
+    s.post("/onepager/undo", data={"next": "/onepager"})
+    s.post("/onepager/redo", data={"next": "/onepager-compare"})
+    s.post("/onepager/example")
+    s.get(*page, "/export/pdf/onepager", "/onepager/api/state", "/export/xlsx/risks-template")
+    slide = s.client.get("/export/pptx/onepager").content
+    risks = s.client.get("/export/xlsx/risks-template").content
+    s.post("/onepager/risks/upload", files={"file": ("risks.xlsx", risks)})
+    s.get(*page)
+    s.post("/onepager/risks", data={"action": "clear"})
+    hand = {"action": "add", "kind": "task", "name": "By hand", "lane": "Dallas"}
+    s.post("/onepager/manual", data={**hand, "start": "2027-05-01", "finish": "2027-06-01"})
+    s.post("/onepager/timescale", data={"row1": "years", "row2": "quarters", "row3": "months"})
+    s.post("/onepager/colours", data={"action": "default"})
+    s.post("/onepager/grounds", data={"action": "default"})
+    s.get(*page)
+    s.post("/onepager/restore/upload", files={"file": ("slide.pptx", slide)})
+    s.get(*page)
+    name, plan = s.fixture("golden/project2_5/Project2.mspdi.xml")
+    s.post("/onepager/upload", files={"file": (name, plan)})
+    s.post("/onepager/upload", data={"add": "1"}, files={"file": (f"2-{name}", plan)})
+    s.get(*page)
+    s.post("/onepager/parts", data={"action": "remove", "part": "2"})
+    s.post("/onepager/mapping", data={"lane": "Text1", "include": "Flag1"})
+    s.post("/onepager/percent", data={"percent": "off"})
+    s.get(*page)
+    for action, sent in (
+        ("title", {"page": "timeline", "title": "By a call"}),
+        ("preview", {"page": "timeline", "today": "2027-03-01"}),
+        ("undo", {"page": "timeline"}),
+        ("nothing", {}),
+    ):
+        s.post(f"/onepager/api/{action}", json=sent)
 
 
 def onepager_compare(s: Session) -> None:
@@ -256,6 +296,26 @@ def onepager_compare(s: Session) -> None:
     s.post(f"{page}/window", data={"action": "clear"})
     s.post(f"{page}/today", data={"action": "clear"})
     s.post(f"{page}/clear")
+    s.get(page)
+    # what Marco brought (ADR-0612)
+    s.post(f"{page}/example")
+    s.get("/export/pdf/onepager-compare", "/onepager/api/state?page=compare")
+    slide = s.client.get("/export/pptx/onepager-compare").content
+    risks = s.client.get("/export/xlsx/risks-template").content
+    s.post(f"{page}/risks/upload", files={"file": ("risks.xlsx", risks)})
+    s.post(f"{page}/risks", data={"action": "clear"})
+    s.post(f"{page}/timescale", data={"row1": "years", "row2": "quarters", "row3": "months"})
+    s.post(f"{page}/colours", data={"action": "default"})
+    s.post(f"{page}/grounds", data={"action": "default"})
+    s.post(f"{page}/restore/upload", files={"file": ("slide.pptx", slide)})
+    for slot, which in (("prior", "Project2"), ("current", "Project5")):
+        name, plan = s.fixture(f"golden/project2_5/{which}.mspdi.xml")
+        s.post(f"{page}/upload", data={"slot": slot}, files={"file": (name, plan)})
+    s.post(f"{page}/mapping", data={"slot": "current", "lane": "Text1", "include": "Flag1"})
+    s.post(f"{page}/target", data={"target": "143"})
+    s.post(f"{page}/slack", data={"show": "on"})
+    s.post(f"{page}/push", data={"push": "on"})
+    s.post(f"{page}/percent", data={"percent": "off"})
     s.get(page)
 
 

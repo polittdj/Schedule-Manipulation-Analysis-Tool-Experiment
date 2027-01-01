@@ -33,9 +33,12 @@
 [empty] GET /driving-path
 [empty] GET /evm
 [empty] GET /evolution
+[empty] GET /export/pdf/onepager
+[empty] GET /export/pdf/onepager-compare
 [empty] GET /export/pptx/onepager
 [empty] GET /export/pptx/onepager-compare
 [empty] GET /export/xlsx/risk-register-template
+[empty] GET /export/xlsx/risks-template
 [empty] GET /export/xlsx/task-risk-template
 [empty] GET /forecast
 [empty] GET /groups
@@ -47,6 +50,7 @@
 [empty] GET /mission
 [empty] GET /onepager
 [empty] GET /onepager-compare
+[empty] GET /onepager/api/state
 [empty] GET /openapi.json
 [empty] GET /path
 [empty] GET /performance
@@ -143,6 +147,8 @@
 [loaded] GET /export/docx/whatif-added
 [loaded] GET /export/docx/workbench
 [loaded] GET /export/docx/workbench-drill/TP4_DataCenter_v5
+[loaded] GET /export/pdf/onepager
+[loaded] GET /export/pdf/onepager-compare
 [loaded] GET /export/pptx/onepager
 [loaded] GET /export/pptx/onepager-compare
 [loaded] GET /export/xlsx/activities-drill
@@ -174,6 +180,7 @@
 [loaded] GET /export/xlsx/ribbon-drill/TP4_DataCenter_v5
 [loaded] GET /export/xlsx/risk-register-template
 [loaded] GET /export/xlsx/risks
+[loaded] GET /export/xlsx/risks-template
 [loaded] GET /export/xlsx/scorecards
 [loaded] GET /export/xlsx/scurve
 [loaded] GET /export/xlsx/sra
@@ -196,6 +203,7 @@
 [loaded] GET /mission
 [loaded] GET /onepager
 [loaded] GET /onepager-compare
+[loaded] GET /onepager/api/state
 [loaded] GET /openapi.json
 [loaded] GET /path
 [loaded] GET /performance
@@ -305,6 +313,8 @@
 [target] GET /export/docx/whatif-added
 [target] GET /export/docx/workbench
 [target] GET /export/docx/workbench-drill/TP4_DataCenter_v5
+[target] GET /export/pdf/onepager
+[target] GET /export/pdf/onepager-compare
 [target] GET /export/pptx/onepager
 [target] GET /export/pptx/onepager-compare
 [target] GET /export/xlsx/activities-drill
@@ -336,6 +346,7 @@
 [target] GET /export/xlsx/ribbon-drill/TP4_DataCenter_v5
 [target] GET /export/xlsx/risk-register-template
 [target] GET /export/xlsx/risks
+[target] GET /export/xlsx/risks-template
 [target] GET /export/xlsx/scorecards
 [target] GET /export/xlsx/scurve
 [target] GET /export/xlsx/sra
@@ -358,6 +369,7 @@
 [target] GET /mission
 [target] GET /onepager
 [target] GET /onepager-compare
+[target] GET /onepager/api/state
 [target] GET /openapi.json
 [target] GET /path
 [target] GET /performance
@@ -467,6 +479,8 @@
 [cleared] GET /export/docx/whatif-added
 [cleared] GET /export/docx/workbench
 [cleared] GET /export/docx/workbench-drill/TP4_DataCenter_v5
+[cleared] GET /export/pdf/onepager
+[cleared] GET /export/pdf/onepager-compare
 [cleared] GET /export/pptx/onepager
 [cleared] GET /export/pptx/onepager-compare
 [cleared] GET /export/xlsx/activities-drill
@@ -498,6 +512,7 @@
 [cleared] GET /export/xlsx/ribbon-drill/TP4_DataCenter_v5
 [cleared] GET /export/xlsx/risk-register-template
 [cleared] GET /export/xlsx/risks
+[cleared] GET /export/xlsx/risks-template
 [cleared] GET /export/xlsx/scorecards
 [cleared] GET /export/xlsx/scurve
 [cleared] GET /export/xlsx/sra
@@ -520,6 +535,7 @@
 [cleared] GET /mission
 [cleared] GET /onepager
 [cleared] GET /onepager-compare
+[cleared] GET /onepager/api/state
 [cleared] GET /openapi.json
 [cleared] GET /path
 [cleared] GET /performance
@@ -629,6 +645,8 @@
 [resloaded] GET /export/docx/whatif-added
 [resloaded] GET /export/docx/workbench
 [resloaded] GET /export/docx/workbench-drill/TP4_DataCenter_v5
+[resloaded] GET /export/pdf/onepager
+[resloaded] GET /export/pdf/onepager-compare
 [resloaded] GET /export/pptx/onepager
 [resloaded] GET /export/pptx/onepager-compare
 [resloaded] GET /export/xlsx/activities-drill
@@ -660,6 +678,7 @@
 [resloaded] GET /export/xlsx/ribbon-drill/TP4_DataCenter_v5
 [resloaded] GET /export/xlsx/risk-register-template
 [resloaded] GET /export/xlsx/risks
+[resloaded] GET /export/xlsx/risks-template
 [resloaded] GET /export/xlsx/scorecards
 [resloaded] GET /export/xlsx/scurve
 [resloaded] GET /export/xlsx/sra
@@ -682,6 +701,7 @@
 [resloaded] GET /mission
 [resloaded] GET /onepager
 [resloaded] GET /onepager-compare
+[resloaded] GET /onepager/api/state
 [resloaded] GET /openapi.json
 [resloaded] GET /path
 [resloaded] GET /performance
@@ -791,6 +811,8 @@
 [ceidark] GET /export/docx/whatif-added
 [ceidark] GET /export/docx/workbench
 [ceidark] GET /export/docx/workbench-drill/TP4_DataCenter_v5
+[ceidark] GET /export/pdf/onepager
+[ceidark] GET /export/pdf/onepager-compare
 [ceidark] GET /export/pptx/onepager
 [ceidark] GET /export/pptx/onepager-compare
 [ceidark] GET /export/xlsx/activities-drill
@@ -822,6 +844,7 @@
 [ceidark] GET /export/xlsx/ribbon-drill/TP4_DataCenter_v5
 [ceidark] GET /export/xlsx/risk-register-template
 [ceidark] GET /export/xlsx/risks
+[ceidark] GET /export/xlsx/risks-template
 [ceidark] GET /export/xlsx/scorecards
 [ceidark] GET /export/xlsx/scurve
 [ceidark] GET /export/xlsx/sra
@@ -844,6 +867,7 @@
 [ceidark] GET /mission
 [ceidark] GET /onepager
 [ceidark] GET /onepager-compare
+[ceidark] GET /onepager/api/state
 [ceidark] GET /openapi.json
 [ceidark] GET /path
 [ceidark] GET /performance
@@ -953,6 +977,8 @@
 [allcomplete] GET /export/docx/whatif-added
 [allcomplete] GET /export/docx/workbench
 [allcomplete] GET /export/docx/workbench-drill/TP4_DataCenter_v5
+[allcomplete] GET /export/pdf/onepager
+[allcomplete] GET /export/pdf/onepager-compare
 [allcomplete] GET /export/pptx/onepager
 [allcomplete] GET /export/pptx/onepager-compare
 [allcomplete] GET /export/xlsx/activities-drill
@@ -984,6 +1010,7 @@
 [allcomplete] GET /export/xlsx/ribbon-drill/TP4_DataCenter_v5
 [allcomplete] GET /export/xlsx/risk-register-template
 [allcomplete] GET /export/xlsx/risks
+[allcomplete] GET /export/xlsx/risks-template
 [allcomplete] GET /export/xlsx/scorecards
 [allcomplete] GET /export/xlsx/scurve
 [allcomplete] GET /export/xlsx/sra
@@ -1006,6 +1033,7 @@
 [allcomplete] GET /mission
 [allcomplete] GET /onepager
 [allcomplete] GET /onepager-compare
+[allcomplete] GET /onepager/api/state
 [allcomplete] GET /openapi.json
 [allcomplete] GET /path
 [allcomplete] GET /performance
@@ -1115,6 +1143,8 @@
 [aiconfig] GET /export/docx/whatif-added
 [aiconfig] GET /export/docx/workbench
 [aiconfig] GET /export/docx/workbench-drill/TP4_DataCenter_v5
+[aiconfig] GET /export/pdf/onepager
+[aiconfig] GET /export/pdf/onepager-compare
 [aiconfig] GET /export/pptx/onepager
 [aiconfig] GET /export/pptx/onepager-compare
 [aiconfig] GET /export/xlsx/activities-drill
@@ -1146,6 +1176,7 @@
 [aiconfig] GET /export/xlsx/ribbon-drill/TP4_DataCenter_v5
 [aiconfig] GET /export/xlsx/risk-register-template
 [aiconfig] GET /export/xlsx/risks
+[aiconfig] GET /export/xlsx/risks-template
 [aiconfig] GET /export/xlsx/scorecards
 [aiconfig] GET /export/xlsx/scurve
 [aiconfig] GET /export/xlsx/sra
@@ -1168,6 +1199,7 @@
 [aiconfig] GET /mission
 [aiconfig] GET /onepager
 [aiconfig] GET /onepager-compare
+[aiconfig] GET /onepager/api/state
 [aiconfig] GET /openapi.json
 [aiconfig] GET /path
 [aiconfig] GET /performance

@@ -110,7 +110,8 @@ def _example(live: Live, path: str = "/onepager") -> None:
 
 def _back(live: Live) -> list[Any]:
     """Press Back as a person does; ``[address, the first bar, was the page kept alive, what the bar
-    said in that first moment]`` once the page is there. Playwright's own ``go_back`` waits for a load that never comes."""
+    said in that first moment]`` once the page is there. Playwright's own ``go_back`` waits for a
+    load that never comes."""
     with contextlib.suppress(Exception):
         live.page.evaluate("setTimeout(() => history.back(), 20)")
     ask = f"JSON.stringify([location.pathname, {BAR}, window.__left === 1, window.__first])"
