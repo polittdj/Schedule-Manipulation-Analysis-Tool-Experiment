@@ -70,12 +70,15 @@ JOB = "print-marking"
 #: ``MIN_PASSED = 485``; the job now also runs tests/reports/test_onepager_marking_strips.py (11
 #: tests: the PDF / PPTX strips at 9 pt, on the page, and SEEN — the verifier's F2), with
 #: poppler-utils installed so its render tests cannot skip: 485 + 11 = 496.
-MIN_PASSED = 496
+#: RE-PINNED by name a fourth time (ADR-0612): it was ``MIN_PASSED = 496``; the job now also reads
+#: the sheets of Marco's pages inside POLARIS², 10 tests; the other five hold what they held.
+MIN_PASSED = 506
 MODULES = (
     "tests/web/test_cui_marking_every_sheet_browser.py",
     "tests/web/test_print_guard_non_chromium_browser.py",
     "tests/lodestar/test_lodestar_print_sheets_browser.py",
     "tests/lodestar/test_lodestar_print_guard_browser.py",
+    "tests/lodestar/test_lodestar_in_polaris_print_browser.py",
     "tests/reports/test_onepager_marking_strips.py",
 )
 
@@ -145,9 +148,9 @@ def test_the_print_job_is_in_checks_needs() -> None:
     assert JOB in [n.strip() for n in listed.group(1).split(",")], needs[0]
 
 
-def test_the_print_job_runs_the_five_print_modules_and_only_them() -> None:
-    """The job's pytest runs exactly the five print modules (POLARIS's two, LODESTAR's two and the
-    exported PDF's marking strips, ADR-0577), with
+def test_the_print_job_runs_the_six_print_modules_and_only_them() -> None:
+    """The job's pytest runs exactly the six print modules (POLARIS's two, LODESTAR's two, its
+    pages inside POLARIS and the exported PDF's marking strips, ADR-0577), with
     nothing deselected and no node id narrowing a module (``module.py::test_x``: the module is
     still NAMED, so the module list alone cannot see it — WP-3's P-3). Red on HOT-V1's
     ``ciOneModule`` (the guard module alone), on lane P's ``ciNoLodestar`` (the job as it stood
@@ -159,7 +162,7 @@ def test_the_print_job_runs_the_five_print_modules_and_only_them() -> None:
     says "four" since lane P's R-187 made it four; nothing but session notes names it.
     RENAMED again (lead A187, ADR-0577, the re-verify's TEXT-2): it was
     ``test_the_print_job_runs_the_four_print_modules_and_only_them``; the marking-strips module made
-    it five."""
+    it five. And again (ADR-0612): Marco inside POLARIS² made it six."""
     for module in MODULES:
         assert (ROOT / module).is_file(), module
     runs = _runs(_job(JOB))

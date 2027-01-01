@@ -20,8 +20,10 @@ at the declared 8 pt (less 0.5 pt: a 1 pt marking is a dotted line) and in an in
 whatever ground lies under it — the ink AS PRINTED, composited over that ground at its fill alpha
 (the PDF's ``/ca``, set by ``gs``): a marking at 6% prints as nothing, however black it is. Nothing
 else shares those bands, so the marking covers nothing. Pages: ``/help`` (21 or 22 Letter sheets, by
-the fonts) and the no-slide One-Pager; a CUI session, an UNCLASSIFIED session (whose sheets carry no
-CUI text at all), and a Spanish one; all four themes with background graphics on and off. The
+the fonts) and a schedule's WBS (task names on every sheet; the no-slide One-Pager until ADR-0612,
+whose two pages are Marco's now and are read by
+``tests/lodestar/test_lodestar_in_polaris_print_browser.py``); a CUI session, an UNCLASSIFIED
+session (whose sheets carry no CUI text at all), and a Spanish one; all four themes with background graphics on and off. The
 in-flow bars themselves print legibly in all four themes (their ground printed, above jarvis's
 fixed scanline). The screen is untouched: the rules are removed and restored inside ONE page and
 every element's box and style compared.
@@ -53,8 +55,8 @@ from typing import Any
 
 import pytest
 
-from reports import page_space_population as pop
 from schedule_forensics.ai.backend import AIConfig, Classification
+from schedule_forensics.importers.mspdi import parse_mspdi
 from schedule_forensics.web.app import SessionState, create_app
 from schedule_forensics.web.chrome import _cui_marking
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
@@ -70,8 +72,9 @@ MARKING_PT = 8.0
 MARKING_PT_TOLERANCE = 0.5
 FORMATS = ("Letter", "A4")
 THEMES = ("console", "daylight", "apollo", "jarvis")
-#: A One-Pager date window that holds nothing — the page draws no slide and prints its list.
-EMPTY_WINDOW = ("1990-01-01", "1990-01-02")
+#: The schedule both print modules load, and the page that prints it over several sheets.
+PLAN = Path(__file__).resolve().parents[1] / "fixtures/golden/project2_5/Project5.mspdi.xml"
+WBS = "/wbs/Project5"
 
 
 # ── the paper: a std-lib reader of what each sheet of a Chromium PDF shows ──────────────────────
@@ -563,9 +566,8 @@ def served() -> Iterator[tuple[str, SessionState]]:
     pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
     import uvicorn
 
-    case = next(c for c in pop.timeline_cases() if c.ident == "timeline-005-dense+long-tasks")
-    st = pop.session(case)
-    st.onepager_today = case.today
+    st = SessionState()
+    st.schedules["Project5"] = parse_mspdi(PLAN)
     app = create_app(st)
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
@@ -614,17 +616,7 @@ def _open(
             route.fulfill(response=response, body=rewrite(response.text()))
 
         page.route(re.compile(r".*/static/base\.css(\?.*)?$"), serve)
-    if path == "/onepager?empty-window":
-        page.goto(base + "/onepager")
-        page.wait_for_load_state("networkidle")
-        form = 'form[action="/onepager/window"]'
-        page.fill(f"{form} input[name=start]", EMPTY_WINDOW[0])
-        page.fill(f"{form} input[name=end]", EMPTY_WINDOW[1])
-        with page.expect_navigation():
-            page.click(f"{form} button[value=apply]")
-        assert page.evaluate("() => !document.getElementById('opHost')"), "the window drew a slide"
-    else:
-        page.goto(base + path)
+    page.goto(base + path)
     page.wait_for_load_state("networkidle")
     assert page.evaluate("document.documentElement.dataset.theme") == theme
     return page
@@ -639,7 +631,7 @@ def _banner_text(page: Any) -> str:
 
 
 #: (path, the fewest sheets it prints — the defect needs more than one)
-PAGES = {"/help": 10, "/onepager?empty-window": 3}
+PAGES = {"/help": 10, WBS: 3}
 
 
 # ── the contract ──────────────────────────────────────────────────────────────────────────────
@@ -683,7 +675,7 @@ def test_a_spanish_session_marks_every_sheet_with_its_banner_text(
     before = st.language
     st.language = "es"
     try:
-        page = _open(browser, base, "/onepager?empty-window")
+        page = _open(browser, base, WBS)
         assert page.evaluate("document.documentElement.lang") == "es"
         marking = _banner_text(page)
         _judge(page.pdf(format="A4"), marking, at="es", at_least=3)
@@ -761,7 +753,7 @@ def test_the_bar_check_hands_the_page_back_on_screen_media(
 
 
 #: The share of a sheet's content-area glyph runs that must SHOW (not be painted over). Measured
-#: on /help and the no-slide One-Pager, Letter, backgrounds off and on: every sheet in every theme
+#: on /help and the WBS, Letter, backgrounds off and on: every sheet in every theme
 #: shows 64% or more (a rotated chart shape's bounding box over-counts what it covers); jarvis's
 #: scanline, printed without background graphics, left 1.1% or less showing on every sheet.
 SHOWN_AT_LEAST = 0.5
@@ -1184,7 +1176,7 @@ INSET_SHARE = 0.02
 LEAST_PT = MARKING_PT - MARKING_PT_TOLERANCE
 #: (path, the fewest sheets it prints at every dialog margin and paper — several, or the defect
 #: cannot show)
-EDGE_PAGES = {"/help": 10, "/onepager?empty-window": 2}
+EDGE_PAGES = {"/help": 10, WBS: 2}
 
 
 def _at_margin(margin: str, mutation: Callable[[str], str] | None = None) -> Callable[[str], str]:
@@ -1481,7 +1473,7 @@ def test_a_spanish_session_at_margin_none_marks_every_sheet(
     before = st.language
     st.language = "es"
     try:
-        page = _open(browser, base, "/onepager?empty-window", css=_at_margin("0"))
+        page = _open(browser, base, WBS, css=_at_margin("0"))
         assert page.evaluate("document.documentElement.lang") == "es"
         _edge_judge(_dialog_pdf(page, "A4"), _banner_text(page), at="es", at_least=2)
         page.context.close()

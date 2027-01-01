@@ -379,7 +379,7 @@ jobs:
       - name: Every sheet carries the marking, and a skip is a FAILURE
         run: |
           set -o pipefail
-          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py tests/lodestar/test_lodestar_print_sheets_browser.py tests/lodestar/test_lodestar_print_guard_browser.py tests/reports/test_onepager_marking_strips.py -p no:cacheprovider -rs 2>&1 | tee print.txt
+          pytest -q tests/web/test_cui_marking_every_sheet_browser.py tests/web/test_print_guard_non_chromium_browser.py tests/lodestar/test_lodestar_print_sheets_browser.py tests/lodestar/test_lodestar_print_guard_browser.py tests/lodestar/test_lodestar_in_polaris_print_browser.py tests/reports/test_onepager_marking_strips.py -p no:cacheprovider -rs 2>&1 | tee print.txt
           if grep -qE "^SKIPPED|[0-9]+ skipped" print.txt; then
             echo "::error::the print-marking witness SKIPPED — no sheet was read"
             grep -E "^SKIPPED" print.txt || true
@@ -388,12 +388,13 @@ jobs:
           # A run that PASSED too few tests read too few sheets, and exits 0 all the same: `--co`
           # (on this line or through PYTEST_ADDOPTS) only collects ("N tests collected", no
           # "skipped"), a deselection passes fewer. So pytest's own summary line must count at
-          # least the tests the five modules hold (496 = POLARIS's 98 + 152, LODESTAR's 45 + 190 and
+          # least the tests the six modules hold (506 = POLARIS's 98 + 152, LODESTAR's 45 + 190, its
+          # pages inside POLARIS 10 (ADR-0612; it was 496 without them), and
           # the PDF marking strips' 11, ADR-0577 — it was 485 with four modules, WP-3; 456, R-199;
           # 411, R-187). Raise the floor with the modules.
           passed=$(tail -n 1 print.txt | grep -oE "[0-9]+ passed" | grep -oE "^[0-9]+" || true)
-          if [ "${passed:-0}" -lt 496 ]; then
-            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 496"
+          if [ "${passed:-0}" -lt 506 ]; then
+            echo "::error::the print-marking witness PASSED ${passed:-0} tests, fewer than its 506"
             exit 1
           fi
 

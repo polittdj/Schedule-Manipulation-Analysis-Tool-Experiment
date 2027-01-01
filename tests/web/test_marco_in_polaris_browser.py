@@ -1,8 +1,8 @@
 """Marco inside Polaris² in a real browser (ADR-0612): what only a browser can break.
 
 A page the browser kept alive and brings back with its Back button; a tab left open while the
-marking changes elsewhere; the heartbeat without which Polaris² stops; the script's own words; the
-printed sheets.
+marking changes elsewhere; the heartbeat without which Polaris² stops; the script's own words. The
+printed sheets are in ``tests/lodestar/test_lodestar_in_polaris_print_browser.py``.
 """
 
 from __future__ import annotations
@@ -22,14 +22,11 @@ pytest.importorskip("playwright", reason="playwright not installed (runtime stay
 
 from schedule_forensics.ai import Classification
 from schedule_forensics.web import app as app_mod
-from schedule_forensics.web import lodestar_actions as acts
-from schedule_forensics.web import marco
 from schedule_forensics.web.app import create_app
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
 from schedule_forensics.web.state import SessionState
 
 from .browser_chrome import full_chrome_kwargs
-from .test_cui_marking_every_sheet_browser import _norm, _Paper
 
 BAR = "document.querySelector('.cui-banner').textContent"
 BARS = "[...document.querySelectorAll('.cui-banner,[data-ls-mark]')].map(e => e.textContent)"
@@ -186,34 +183,6 @@ def test_his_page_runs_clean_and_offers_nothing_that_is_not_his_to_do(live: Live
     live.page.keyboard.press("Enter")
     assert live.until(lambda: live.page.url == live.at + "/")
     assert live.wrong == []
-
-
-@pytest.mark.parametrize("cls", list(Classification))
-def test_every_printed_sheet_carries_the_marking_of_now(live: Live, cls: Classification) -> None:
-    """LAW 1 on paper: a list of several slides, its marking changed after the page was opened."""
-    other = next(c for c in Classification if c is not cls)
-    live.mark(other)
-    rows = [
-        (f"Lane {n // 6}", n, f"Task number {n} of many", "1/5/2027", "9/25/2027", "")
-        for n in range(1, 200)
-    ]
-    state = marco.desk_of(live.st)
-    upload = state.begin_upload("/onepager/upload", "multipart/form-data", 1)
-    upload.land({}, "long.xlsx", acts._workbook(tuple(rows)), wants_json=False)
-    live.open("/onepager")
-    assert live.until(lambda: bool(live.page.evaluate("!!LSStudio.state().pages")))
-    slides = live.page.evaluate("LSStudio.state().pages.length")
-    live.mark(cls)
-    want = UNCLASSIFIED_MARKING if cls is Classification.UNCLASSIFIED else CUI_MARKING
-    unwanted = CUI_MARKING if cls is Classification.UNCLASSIFIED else UNCLASSIFIED_MARKING
-    assert live.until(lambda: live.page.evaluate("LSStudio.state().marking.text") == want)
-    sheets = _Paper(live.page.pdf(prefer_css_page_size=True)).sheets
-    assert len(sheets) == slides >= 2
-    for number, sheet in enumerate(sheets, 1):
-        lines = sorted(sheet.lines.items())
-        said = _norm("".join(text for _y, (text, _ink) in lines))
-        assert said.count(_norm(want)) == 2, (number, said[:200])
-        assert _norm(unwanted) not in said, number
 
 
 #: The first item picked as FROM in the links pane, and the height of its tag in screen pixels.

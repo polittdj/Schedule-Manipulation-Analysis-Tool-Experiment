@@ -19,7 +19,7 @@ margin bands hold nothing but the marking.
 
 THE PAPER IS READ with ADR-0565's std-lib reader (``_Paper`` in
 ``test_cui_marking_every_sheet_browser``), never poppler. The pages: ``/help`` (21 or 22 Letter
-sheets, by the fonts) and the One-Pager with a date window that holds nothing (several sheets);
+sheets, by the fonts) and a schedule's WBS (several; until ADR-0612 a One-Pager with no slide);
 Letter and A4; CUI, UNCLASSIFIED and Spanish sessions; four themes, background graphics off and
 on; the boot screen and the home page; scripting off.
 
@@ -45,25 +45,24 @@ import re
 import socket
 import threading
 import time
-import urllib.parse
-import urllib.request
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any
 
 import pytest
 
-from reports import page_space_population as pop
 from schedule_forensics.ai.backend import AIConfig, Classification
+from schedule_forensics.importers.mspdi import parse_mspdi
 from schedule_forensics.web import i18n
 from schedule_forensics.web.app import SessionState, create_app
 from schedule_forensics.web.htmlkit import CUI_MARKING, UNCLASSIFIED_MARKING
 from web.browser_chrome import chrome_kwargs
 from web.test_cui_marking_every_sheet_browser import (
-    EMPTY_WINDOW,
     FORMATS,
     MARGIN_PT,
+    PLAN,
     THEMES,
+    WBS,
     _at_margin,
     _composite,
     _contrast,
@@ -92,7 +91,7 @@ NOTICE = {
 #: A browser with no ``navigator.userAgentData`` (Firefox, Safari), simulated in Chromium.
 NOT_CHROMIUM = "delete Navigator.prototype.userAgentData;"
 #: (path, the fewest sheets it prints with the guard lifted — the defect needs several)
-PAGES = {"/help": 10, "/onepager?empty-window": 3}
+PAGES = {"/help": 10, WBS: 3}
 #: the class printguard.js sets where the guard is lifted
 LIFTED = "sf-print-marks"
 
@@ -111,9 +110,8 @@ def served() -> Iterator[tuple[str, SessionState]]:
     pytest.importorskip("playwright", reason="playwright not installed (runtime stays stdlib-only)")
     import uvicorn
 
-    case = next(c for c in pop.timeline_cases() if c.ident == "timeline-005-dense+long-tasks")
-    st = pop.session(case)
-    st.onepager_today = case.today
+    st = SessionState()
+    st.schedules["Project5"] = parse_mspdi(PLAN)
     app = create_app(st)
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
@@ -215,35 +213,10 @@ def _open(
 
 def _navigate(page: Any, base: str, path: str, script: bool, theme: str) -> None:
     """Open ``path`` on ``page`` (the part of :func:`_open` that a failed rewrite can break)."""
-    if path == "/onepager?empty-window":
-        page.goto(base + "/onepager")
-        page.wait_for_load_state("networkidle")
-        form = 'form[action="/onepager/window"]'
-        page.fill(f"{form} input[name=start]", EMPTY_WINDOW[0])
-        page.fill(f"{form} input[name=end]", EMPTY_WINDOW[1])
-        with page.expect_navigation():
-            page.click(f"{form} button[value=apply]")
-        assert page.evaluate("() => !document.getElementById('opHost')"), "the window drew a slide"
-    else:
-        if path == "/onepager":
-            # 2026-12-09 (R-72): the module's session is shared, and the "?empty-window" cases set
-            # its date window (the session keeps it). "/onepager" names the DEFAULT One-Pager: clear
-            # the window through the route they set it by, whatever ran before, and check it drew
-            # a slide (the empty window draws none).
-            _clear_window(base)
-        page.goto(base + path)
-        if path == "/onepager":
-            assert page.evaluate("() => !!document.getElementById('opHost')"), "no slide drawn"
+    page.goto(base + path)
     page.wait_for_load_state("networkidle")
     if script:
         assert page.evaluate("document.documentElement.dataset.theme") == theme
-
-
-def _clear_window(base: str) -> None:
-    """``POST /onepager/window`` with ``action=clear``: the One-Pager shows all dates again."""
-    body = urllib.parse.urlencode({"action": "clear"}).encode()
-    with urllib.request.urlopen(base + "/onepager/window", body, timeout=30) as reply:
-        assert reply.status == 200, reply.status
 
 
 def _lifted(page: Any) -> bool:
@@ -379,7 +352,7 @@ def test_a_spanish_session_prints_the_notice_in_spanish(
     before = st.language
     st.language = "es"
     try:
-        page = _open(browser, base, "/onepager?empty-window", chromium=False)
+        page = _open(browser, base, WBS, chromium=False)
         assert page.evaluate("document.documentElement.lang") == "es"
         assert _banner_text(page) == CUI_MARKING
         _judge(page, "A4", NOTICE["es"], at="es")
@@ -678,11 +651,12 @@ _ADD_HOSTILE = """(rule) => {
   document.body.classList.add('sf-hostile');
   return getComputedStyle(document.body).display;
 }"""
-#: the pages of R-70: a content page, the boot screen (its own document) and the One-Pager
+#: the pages of R-70: a content page, the boot screen (its own document) and two pages of a loaded
+#: schedule, one of tables and one of drawings. (Until ADR-0612 those two were the One-Pager's.
 #: The empty-window One-Pager (a date window that leaves every bar off: no slide, the page's other
 #: chrome only) joins the hostile-rule classes again (WL-2, STAGE-E-WORKLIST BACKLOG: the class
-#: tests had stopped covering it once R-72 split "/onepager" off from it).
-HOSTILE_PAGES = ("/help", "/launch", "/onepager", "/onepager?empty-window")
+#: tests had stopped covering it once R-72 split "/onepager" off from it).)
+HOSTILE_PAGES = ("/help", "/launch", "/path", WBS)
 
 
 def _hostile(page: Any, shape: str) -> None:
