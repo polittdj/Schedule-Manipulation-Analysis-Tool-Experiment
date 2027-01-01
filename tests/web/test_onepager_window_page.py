@@ -12,6 +12,9 @@ carried a date input — every test here failed.
 2026-12-27 (LODESTAR 2.10.1, ADR-0584): the note under the slide said that the items outside the
 window are left off "the PowerPoint" and "the Excel list" too. Every file the page exports holds
 them. The last test was red on that sentence alone; what the files hold did not change.
+
+Since ADR-0612 both pages are Marco's: the same claims, read off his page. The two dates are a pane
+of his Format menu, the slide's layout is in his ``lsState`` block, and the PDF is one file more.
 """
 
 from __future__ import annotations
@@ -22,12 +25,14 @@ import io
 import json
 import re
 import zipfile
+import zlib
 
 import pytest
 from fastapi.testclient import TestClient
 
 from schedule_forensics.reports.xlsx_read import read_xlsx
 from schedule_forensics.web.app import SessionState, create_app
+from web.marco_kit import marco_of
 from web.onepager_twin import TWIN_ROWS, twin_xlsx
 
 TODAY = dt.date(2027, 3, 1)
@@ -47,7 +52,7 @@ OUTSIDE = (
 @pytest.fixture
 def state() -> SessionState:
     st = SessionState()
-    st.onepager_today = TODAY
+    marco_of(st).onepager_today = TODAY
     return st
 
 
@@ -72,20 +77,53 @@ def _window(client: TestClient, route: str, **form: str) -> str:
     return client.get(r.headers["location"]).text
 
 
-def _layout(page: str, block: str = "opData") -> dict:
-    m = re.search(rf'<script id={block} type="application/json">(.*?)</script>', page, re.S)
+def _state_block(page: str) -> dict:
+    m = re.search(r'<script type="application/json" id=lsState>(.*?)</script>', page, re.S)
     assert m is not None
     return json.loads(m.group(1))
+
+
+def _layout(page: str) -> dict:
+    lay = _state_block(page)["layout"]
+    assert lay is not None, "the page has no slide"
+    return lay
+
+
+def _shown(page: str) -> str:
+    """The page without its scripts and JSON: what is read on it, not what it is painted from."""
+    return re.sub(r"<script\b.*?</script>", "", page, flags=re.S)
+
+
+def _banner(page: str) -> tuple[str, str]:
+    """``(role, sentence)`` of the page's one-shot banner."""
+    m = re.search(
+        r'id=lsBanner><div class="[^"]*" role=(\w+)>.*?__msg">(.*?)</div>', _shown(page), re.S
+    )
+    return (m.group(1), html.unescape(m.group(2))) if m else ("", "")
+
+
+def _dates(page: str, route: str) -> tuple[str, str, bool]:
+    """The window's form as the page shows it: its two dates, and whether it offers the way back
+    to all dates."""
+    m = re.search(rf'<form action="{route}" method=post.*?</form>', _shown(page), re.S)
+    assert m, "no date window form"
+    boxes = dict(re.findall(r'<input type=date name="(\w+)"[^>]*? value="([^"]*)"', m.group(0)))
+    assert set(boxes) == {"start", "end"}, boxes
+    return boxes["start"], boxes["end"], "Show all dates" in m.group(0)
+
+
+def _drawer(page: str) -> str:
+    """The first table of the DATA drawer: the list's rows, or the compared rows."""
+    return page.split("<div class=ls-data id=lsData hidden>", 1)[1].split("</table>", 1)[0]
 
 
 def test_the_page_offers_the_two_dates_and_no_window_means_the_whole_list(
     client: TestClient, state: SessionState
 ) -> None:
     page = _load(client)
-    assert '<form action="/onepager/window" method=post' in page
-    assert 'type=date name=start value=""' in page and 'type=date name=end value=""' in page
-    assert "Show all dates" not in page and "Date window" not in page
-    assert state.onepager_window is None
+    assert _dates(page, "/onepager/window") == ("", "", False)
+    assert "Date window 2" not in _shown(page) and "WINDOW 2" not in _shown(page)
+    assert marco_of(state).onepager_window is None
     assert len(_layout(page)["items"]) == 16
 
 
@@ -94,22 +132,24 @@ def test_a_window_scopes_the_slide_and_names_every_item_it_leaves_off(
 ) -> None:
     _load(client)
     page = _window(client, "/onepager/window", **WINDOW)
-    assert state.onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
-    assert "Date window set: 2027-01-01 to 2027-06-30." in page
-    assert 'type=date name=start value="2027-01-01"' in page
-    assert 'type=date name=end value="2027-06-30"' in page and "Show all dates" in page
+    assert marco_of(state).onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
+    assert _banner(page) == ("status", "Date window set: 2027-01-01 to 2027-06-30.")
+    assert _dates(page, "/onepager/window") == ("2027-01-01", "2027-06-30", True)
+    shown = _shown(page)
     lay = _layout(page)
     assert (lay["t0"], lay["t1"]) == ("2027-01-01", "2027-07-01")
     assert len(lay["items"]) == 9
     assert all(lay["x0"] <= p["x0"] <= p["x1"] <= lay["x1"] for p in lay["items"])
-    assert "Date window 2027-01-01 to 2027-06-30: showing 9 of 16 item(s); 7 wholly outside" in page
-    notice = page.split("wholly outside it are left off", 1)[1].split("</ul>", 1)[0]
+    assert (
+        "Date window 2027-01-01 to 2027-06-30: showing 9 of 16 item(s); 7 wholly outside" in shown
+    )
+    notice = shown.split("wholly outside it are left off", 1)[1].split("</ul>", 1)[0]
     for name in OUTSIDE:
         assert name in notice
-    assert "slide — the date window 1/1/27 \u2013 6/30/27." in page
-    assert "3 milestones" not in page  # the takeaway counts the window, not the list
-    assert "WINDOW 2027-01-01 to 2027-06-30" in page
-    drawer = page.split("<div class=sf-drawer hidden>", 1)[1].split("</table>", 1)[0]
+    assert "slide — the date window 1/1/27 \u2013 6/30/27." in shown
+    assert "3 milestones" not in shown  # the takeaway counts the window, not the list
+    assert "WINDOW 2027-01-01 to 2027-06-30" in shown
+    drawer = _drawer(page)
     assert drawer.count("<tr><td>") == 9 and "Boots 2" not in drawer
 
 
@@ -134,14 +174,15 @@ def test_the_headline_counts_the_milestones_and_activities_the_window_keeps(
     slide that draws 2 and 7 — and every test of the page, the export and the browser passed it
     (the E-12 verifier's M13w)."""
     page = _load(client)
-    assert "7 swimlanes, 6 milestones and 10 activities on one slide \u2014 2025 to 2028." in page
+    whole = "7 swimlanes, 6 milestones and 10 activities on one slide \u2014 2025 to 2028."
+    assert whole in _shown(page)
     page = _window(client, "/onepager/window", **WINDOW)
-    assert state.onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
+    assert marco_of(state).onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
     lay = _layout(page)
     assert len(lay["items"]) == 9  # the slide draws the nine
     assert (
         "7 swimlanes, 2 milestones and 7 activities on one slide "
-        "\u2014 the date window 1/1/27 \u2013 6/30/27." in page
+        "\u2014 the date window 1/1/27 \u2013 6/30/27." in _shown(page)
     )
     assert "6 milestones" not in page and "10 activities" not in page
 
@@ -169,13 +210,17 @@ def test_an_empty_window_keeps_its_controls_and_refuses_the_slide(
 ) -> None:
     _load(client)
     page = _window(client, "/onepager/window", start="2031-01-01", end="2031-02-01")
-    assert "No item of 16 falls inside the date window 1/1/31 \u2013 2/1/31." in page
-    assert '<form action="/onepager/window"' in page and "Show all dates" in page
-    assert "id=opData" not in page
-    r = client.get("/export/pptx/onepager")
-    assert r.status_code == 422 and "date window" in r.json()["error"]
+    assert "No item of 16 falls inside the date window 1/1/31 \u2013 2/1/31." in _shown(page)
+    assert _dates(page, "/onepager/window") == ("2031-01-01", "2031-02-01", True)
+    assert _state_block(page)["layout"] is None
+    for fmt in ("pptx", "pdf"):
+        r = client.get(f"/export/{fmt}/onepager")
+        assert r.status_code == 422 and "date window" in r.json()["error"], fmt
     page = _window(client, "/onepager/window", action="clear")
-    assert state.onepager_window is None and "Showing all dates." in page
+    assert marco_of(state).onepager_window is None and _banner(page) == (
+        "status",
+        "Showing all dates.",
+    )
     assert len(_layout(page)["items"]) == 16
 
 
@@ -193,22 +238,22 @@ def test_a_bad_window_is_refused_by_name_and_the_current_one_kept(
     _load(client)
     _window(client, "/onepager/window", **WINDOW)
     page = _window(client, "/onepager/window", start=start, end=end, action="apply")
-    assert f"Date window not applied — {said}" in page
-    assert 'class="notice warn" role=alert' in page
-    assert state.onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
+    role, sentence = _banner(page)
+    assert role == "alert" and f"Date window not applied — {said}" in sentence
+    assert marco_of(state).onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
 
 
 def test_a_typed_month_window_spans_whole_months(client: TestClient, state: SessionState) -> None:
     _load(client)
     _window(client, "/onepager/window", start="01/2027", end="6/2027", action="apply")
-    assert state.onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
+    assert marco_of(state).onepager_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
 
 
 def test_clearing_the_list_clears_its_window(client: TestClient, state: SessionState) -> None:
     _load(client)
     _window(client, "/onepager/window", **WINDOW)
     client.post("/onepager/clear")
-    assert state.onepager_window is None
+    assert marco_of(state).onepager_window is None
 
 
 # ── /onepager-compare ─────────────────────────────────────────────────────────────────────────
@@ -244,11 +289,11 @@ def test_the_compare_window_keeps_a_slip_out_of_the_window_on_the_slide(
     client: TestClient, state: SessionState
 ) -> None:
     page = _both(client)
-    assert '<form action="/onepager-compare/window" method=post' in page
-    assert len(_layout(page, "opcData")["items"]) == 16
+    assert _dates(page, "/onepager-compare/window") == ("", "", False)
+    assert len(_layout(page)["items"]) == 16
     page = _window(client, "/onepager-compare/window", **WINDOW)
-    assert state.onepager_compare_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
-    lay = _layout(page, "opcData")
+    assert marco_of(state).onepager_compare_window == (dt.date(2027, 1, 1), dt.date(2027, 6, 30))
+    lay = _layout(page)
     by = {p["name"]: p for p in lay["items"]}
     assert len(by) == 10  # the nine inside, plus MET On-Dock slipping INTO the window
     boots = by["Boots 1"]  # slipped OUT: its ghost stays, its arrow runs to the right edge
@@ -260,10 +305,13 @@ def test_the_compare_window_keeps_a_slip_out_of_the_window_on_the_slide(
     assert "Boots 1: moved +66 cal d" in strip
     dock = by["MET On-Dock"]  # slipped IN: no ghost, the arrow starts at the left edge
     assert dock["ghost_x0"] is None and dock["arrow_x0"] == pytest.approx(lay["x0"])
-    assert "Date window 2027-01-01 to 2027-06-30: showing 10 of 16 item(s); 6 wholly" in page
-    assert "2 slipped, 0 pulled in, 8 unchanged, 0 new, 0 removed" in page
-    summary = page.split("opc-summary-table", 1)[1].split("</table>", 1)[0]
-    assert "<th>Total</th><td data-no-i18n>2</td>" in summary
+    shown = _shown(page)
+    assert "Date window 2027-01-01 to 2027-06-30: showing 10 of 16 item(s); 6 wholly" in shown
+    assert "2 slipped, 0 pulled in, 8 unchanged, 0 new, 0 removed" in shown
+    assert _drawer(page).count("<tr><td>") == 10
+    summary = shown.split("Per-swimlane summary", 1)[1].split("</table>", 1)[0]
+    total = re.findall(r"<td[^>]*>([^<]*)</td>", summary.split("<td>Total</td>", 1)[1])
+    assert total[:4] == ["2", "0", "0", "8"]  # slipped, pulled in, start moved, unchanged
     x = client.get("/export/xlsx/onepager-compare")
     compared = next(iter(read_xlsx(x.content).values()))
     assert len([r for r in compared[1:] if any(r)]) == 10
@@ -275,14 +323,15 @@ def test_an_empty_compare_window_keeps_its_controls(
 ) -> None:
     _both(client)
     page = _window(client, "/onepager-compare/window", start="2031-01-01", end="2031-02-01")
-    assert "No compared item of 16 falls inside the date window" in page
-    assert "Show all dates" in page and "id=opcData" not in page
+    assert "No compared item of 16 falls inside the date window" in _shown(page)
+    assert _dates(page, "/onepager-compare/window") == ("2031-01-01", "2031-02-01", True)
+    assert _state_block(page)["layout"] is None
     assert client.get("/export/pptx/onepager-compare").status_code == 422
     page = _window(client, "/onepager-compare/window", action="clear")
-    assert state.onepager_compare_window is None
+    assert marco_of(state).onepager_compare_window is None
     client.post("/onepager-compare/window", data=WINDOW)
     client.post("/onepager-compare/clear")
-    assert state.onepager_compare_window is None
+    assert marco_of(state).onepager_compare_window is None
 
 
 # ── what the note says of a FILE is what the file does (LAW 1; ADR-0584) ──────────────────────
@@ -306,6 +355,17 @@ TOLD = {
 
 
 def _held(data: bytes) -> str:
+    """Every word a file holds: each part of a zip, each unpacked stream of a PDF."""
+    if data.startswith(b"%PDF"):
+        out = []
+        for m in re.finditer(rb"stream\r?\n", data):
+            try:
+                out.append(
+                    zlib.decompressobj().decompress(data[m.end() :]).decode("utf-8", "replace")
+                )
+            except zlib.error:
+                continue
+        return "\n".join(out)
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         parts = [zf.read(n).decode("utf-8", "replace") for n in zf.namelist()]
     return "\n".join(html.unescape(html.unescape(p)) for p in parts)
@@ -325,25 +385,29 @@ def test_every_file_the_page_exports_holds_the_items_outside_the_window(
     windowed: TestClient, route: str
 ) -> None:
     """The fact the note is about: CONTROL (green before and after) — the PowerPoint, the
-    workbook and the Word document, every format the page's export routes write."""
-    for fmt in ("pptx", "xlsx", "docx"):
+    workbook, the Word document and (since ADR-0612) the PDF: every format the page's export
+    routes write."""
+    for fmt in ("pptx", "xlsx", "docx", "pdf"):
         got = windowed.get(f"/export/{fmt}{route}")
         assert got.status_code == 200, (fmt, got.text[:200])
         held = _held(got.content)
         for name, date in FAR.items():
             assert re.search(rf"\b{name}\b", held) and date in held, (fmt, name, date)
-    assert windowed.get(f"/export/pdf{route}").status_code == 404  # LODESTAR's alone
 
 
 @pytest.mark.parametrize("route", list(TOLD))
 def test_the_window_note_says_that_an_exported_file_still_holds_them(
     windowed: TestClient, route: str
 ) -> None:
-    said = re.findall(r"<b>(Date window \d{4}[^<]*)</b>", windowed.get(route).text)
-    assert [html.unescape(s) for s in said] == [TOLD[route]]
+    assert _note(windowed.get(route).text) == TOLD[route]
     # ... and so it does when no item is left to draw
-    page = _window(windowed, f"{route}/window", start="2031-01-01", end="2031-02-01")
-    said = re.findall(r"<b>(Date window \d{4}[^<]*)</b>", page)
-    assert len(said) == 1
-    assert "showing 0 of 16 item(s); 16 wholly outside" in said[0]
-    assert html.unescape(said[0]).endswith(TOLD[route].partition("wholly outside it")[2])
+    said = _note(_window(windowed, f"{route}/window", start="2031-01-01", end="2031-02-01"))
+    assert "showing 0 of 16 item(s); 16 wholly outside" in said
+    assert said.endswith(TOLD[route].partition("wholly outside it")[2])
+
+
+def _note(page: str) -> str:
+    """The date window's note, whole, as the page shows it: one, and no other."""
+    said = re.findall(r">(Date window \d{4}-\d\d-\d\d to [^<]*)<", _shown(page))
+    assert len(said) == 1, said
+    return html.unescape(said[0])
