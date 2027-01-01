@@ -395,11 +395,12 @@
   }
   function goPage(to) {
     var P = pages();
-    if (!P) return;
+    if (!P) return false;
     var n = Math.max(0, Math.min(P.length - 1, to));
-    if (n === view.at) return;
+    if (n === view.at) return false;
     view.at = n;
     paintSlide(false);
+    return true;
   }
   function paintSlide(reveal, layout) {
     pager();
@@ -792,7 +793,8 @@
         var on = ev.target && ev.target.closest ? ev.target.closest("#lsSlideBox, #lsPager") : null;
         if (on || !$("lsFull").hidden) step = ev.key === "PageDown" ? 1 : -1;
       }
-      if (step) { ev.preventDefault(); goPage(view.at + step); return; }
+      // past the last slide there is nothing to do: the key is the browser's, and scrolls
+      if (step) { if (goPage(view.at + step)) ev.preventDefault(); return; }
     }
     if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); act(ev.shiftKey ? "redo" : "undo", {}); return; }
     if (mod && ev.key.toLowerCase() === "y") { ev.preventDefault(); act("redo", {}); }

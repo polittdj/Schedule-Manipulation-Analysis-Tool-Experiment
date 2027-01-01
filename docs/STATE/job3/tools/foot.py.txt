@@ -1,0 +1,17 @@
+import sys
+sys.path[:0]=["tests","tests/lodestar","."]
+from playwright.sync_api import sync_playwright
+import test_lodestar_print_sheets_browser as ps
+import test_lodestar_in_polaris_print_browser as ip
+from schedule_forensics.web.lodestar_desk import LodestarState
+from web.browser_chrome import chrome_kwargs
+ASK="()=>{const f=document.querySelector('.ls-status');return [f.scrollWidth-f.clientWidth, f.getBoundingClientRect().height, [...f.querySelectorAll('a')].map(a=>Math.round(a.getBoundingClientRect().right-innerWidth))[0]]}"
+with sync_playwright() as pw:
+    b=pw.chromium.launch(**chrome_kwargs())
+    with ps.serving(LodestarState()) as own, ip.polaris(LodestarState(), False) as (host,_):
+        for base in (own,host):
+            p=ps.open_page(b, base+"/onepager")
+            out=[]
+            for w in (1440,1280,1200,1100,1024,900,700):
+                p.set_viewport_size({"width":w,"height":720}); out.append((w,p.evaluate(ASK)))
+            print(out)

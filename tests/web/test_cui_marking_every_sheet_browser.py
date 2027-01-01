@@ -23,8 +23,8 @@ else shares those bands, so the marking covers nothing. Pages: ``/help`` (21 or 
 the fonts) and a schedule's WBS (task names on every sheet; the no-slide One-Pager until ADR-0612,
 whose two pages are Marco's now and are read by
 ``tests/lodestar/test_lodestar_in_polaris_print_browser.py``); a CUI session, an UNCLASSIFIED
-session (whose sheets carry no CUI text at all), and a Spanish one; all four themes with background graphics on and off. The
-in-flow bars themselves print legibly in all four themes (their ground printed, above jarvis's
+session (whose sheets carry no CUI text at all), and a Spanish one; all four themes with
+background graphics on and off. The in-flow bars themselves print legibly in all four themes (their ground printed, above jarvis's
 fixed scanline). The screen is untouched: the rules are removed and restored inside ONE page and
 every element's box and style compared.
 

@@ -1,0 +1,25 @@
+"""every attribute the tests read on the server module, by whatever name they import it: does it exist?"""
+import ast,pathlib
+from schedule_forensics.lodestar import server
+bad=[]; n=0
+for p in pathlib.Path('tests').rglob('*.py'):
+    t=ast.parse(p.read_text()); al=set()
+    for x in ast.walk(t):
+        if isinstance(x,ast.ImportFrom) and x.module=='schedule_forensics.lodestar': al|={a.asname or a.name for a in x.names if a.name=='server'}
+        if isinstance(x,ast.ImportFrom) and x.module=='schedule_forensics.lodestar.server':
+            for a in x.names:
+                n+=1
+                if not hasattr(server,a.name): bad.append((str(p),x.lineno,a.name))
+        if isinstance(x,ast.Import): al|={a.asname for a in x.names if a.name=='schedule_forensics.lodestar.server' and a.asname}
+    for x in ast.walk(t):
+        if isinstance(x,ast.Attribute) and isinstance(x.value,ast.Name) and x.value.id in al:
+            n+=1
+            if not hasattr(server,x.attr): bad.append((str(p),x.lineno,x.attr))
+    # code handed to a child process as text
+    for x in ast.walk(t):
+        if isinstance(x,ast.Constant) and isinstance(x.value,str) and 'lodestar' in x.value and 'server.' in x.value:
+            import re
+            for m in re.findall(r'\bserver\.([A-Za-z_]+)',x.value):
+                if m in ('py','tests') or hasattr(server,m): continue
+                if re.search(r'import (schedule_forensics\.lodestar\.)?server|lodestar\.server as server|lodestar import server',x.value): bad.append((str(p),x.lineno,'in text: '+m))
+print(n,'names read; missing:',bad)

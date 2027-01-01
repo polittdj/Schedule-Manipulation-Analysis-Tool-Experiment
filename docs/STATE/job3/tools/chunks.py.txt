@@ -1,0 +1,8 @@
+"""N chunks of the named test modules, balanced by CI's weights."""
+import sys,pathlib
+n=int(sys.argv[1]); mods=sorted({str(p) for a in sys.argv[2:] for p in pathlib.Path('.').glob(a)})
+w={l.split('\t')[1]:float(l.split('\t')[0]) for l in open('tools/ci_shard_weights.tsv') if '\t' in l and l[0].isdigit()}
+c=[[0,[]] for _ in range(n)]
+for m in sorted(mods,key=lambda m:-w.get(m,5)):
+    k=min(c,key=lambda x:x[0]); k[0]+=w.get(m,5); k[1].append(m)
+for k in c: print(' '.join(k[1]))

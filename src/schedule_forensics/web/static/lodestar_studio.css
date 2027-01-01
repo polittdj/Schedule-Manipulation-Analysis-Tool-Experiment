@@ -186,7 +186,12 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
    shorter: neither runs under the marking bar at the foot. The credit strip gives way too: its
    keys go (Help lists them) and the handling notice's line wraps before it leaves the window;
    opened, the notice too is so much shorter. Held in Chromium, in 20-px steps, by
-   tests/lodestar/test_lodestar_header_browser.py */
+   tests/lodestar/test_lodestar_header_browser.py.
+   Inside POLARIS² the way back stands in the header too, and is some 50 px more than Quit: there the
+   tagline gives way sooner and the gaps narrow (tests/web/test_onepager_browser.py) */
+@media (max-width:1360px){
+  .ls-header:has(.ls-back) .ls-brand-tag{display:none}
+}
 @media (max-width:1300px){
   .ls-cmd{flex:0 1 240px;min-width:40px;overflow:hidden}
   .ls-cmd>*{flex:none}
@@ -196,6 +201,7 @@ body.ls-app{background:var(--bg-app);color:var(--text-primary);font-family:var(-
   .ls-brand-tag,.ls-cmd .ls-kbd{display:none}
 }
 @media (max-width:1080px){
+  .ls-header:has(.ls-back){gap:10px}
   .ls-cmd{flex:none;width:40px;justify-content:center}
   .ls-cmd>.ls-cmd-text{position:absolute;flex:none;width:1px;height:1px;clip:rect(0 0 0 0)}
 }

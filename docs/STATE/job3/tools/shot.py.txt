@@ -1,0 +1,33 @@
+"""Marco inside a real POLARIS in Chromium: console, marking, back link, keyboard of a user; pictures."""
+import sys, threading, time, socket, os, dataclasses
+from playwright.sync_api import sync_playwright
+from schedule_forensics.web import app as A
+from schedule_forensics.web.state import SessionState
+from schedule_forensics.ai import Classification
+OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True)
+def port():
+    with socket.socket() as s: s.bind(("127.0.0.1",0)); return s.getsockname()[1]
+st=SessionState(); app=A.create_app(st,auto_shutdown=True); p=port()
+th=threading.Thread(target=lambda:A.serve(app,host="127.0.0.1",port=p),daemon=True); th.start(); time.sleep(1)
+U=f"http://127.0.0.1:{p}"
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path="/opt/pw-browsers/chromium"); c=b.new_context(viewport={"width":1440,"height":900},device_scale_factor=2); g=c.new_page(); g.set_default_timeout(6000)
+    bad=[]; g.on("console",lambda m: bad.append(m.text[:160]) if m.type in("error","warning") else None); g.on("pageerror",lambda e: bad.append("PAGEERROR "+str(e)[:200])); g.on("response",lambda r: bad.append(f"{r.status} {r.url}") if r.status>=400 else None)
+    g.goto(U+"/help"); g.click('nav a[href="/onepager"]'); g.wait_for_selector("#lsMain"); g.wait_for_timeout(500)
+    print("title:",g.title()); print("tour shown:",g.locator("#lsTour").is_visible())
+    if g.locator("#lsTour").is_visible(): g.locator(".ls-tour-card [data-ls-tour-end]").first.click()
+    g.screenshot(path=OUT+"/1-empty.png")
+    g.locator('#lsMain [data-ls-example]').first.click(); g.wait_for_selector("#lsMain svg[viewBox]",timeout=8000); g.wait_for_timeout(900)
+    g.screenshot(path=OUT+"/2-slide.png")
+    print("header:",[x.strip() for x in g.locator("header.ls-header").inner_text().split("\n") if x.strip()])
+    print("status:",g.locator("footer.ls-status").inner_text().replace("\n"," | "))
+    g.keyboard.press("Control+k"); g.wait_for_timeout(300); g.fill("#lsPaletteQ","mark"); print("palette 'mark':",g.locator("#lsPaletteList").inner_text().split("\n")[:4]); g.fill("#lsPaletteQ","back to"); print("palette 'back':",g.locator("#lsPaletteList").inner_text().split("\n")[:3]); g.keyboard.press("Escape")
+    # the marking changes in another tab
+    st.ai_config=dataclasses.replace(st.ai_config,classification=Classification.UNCLASSIFIED); t=time.time()
+    while "no CUI" not in g.locator(".cui-banner").first.text_content() and time.time()-t<9: g.wait_for_timeout(50)
+    print("repainted after %.1f s"%(time.time()-t), g.evaluate("LSStudio.state().marking.cls"))
+    g.goto(U+"/onepager-compare"); g.wait_for_selector("#lsMain"); g.locator('#lsMain [data-ls-example]').first.click(); g.wait_for_timeout(1500); g.screenshot(path=OUT+"/3-compare.png")
+    time.sleep(7); print("POLARIS alive:",th.is_alive())
+    g.click("#lsBack"); g.wait_for_load_state(); print("back at:",g.url.replace(U,""),g.title()); g.screenshot(path=OUT+"/4-home.png")
+    print("console / bad answers:",bad); b.close()
+os._exit(0)

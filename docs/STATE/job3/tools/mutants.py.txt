@@ -1,0 +1,28 @@
+"""Plant one fault at a time in a copy of the swap and name the tests that go red."""
+import subprocess,sys,shutil,os,re
+S='/tmp/claude-0/s/902294470253/scratchpad'; W='src/schedule_forensics/web/'
+M={
+'no-heartbeat':(W+'marco.py','scripts=("heartbeat.js", "marking.js")','scripts=("marking.js",)'),
+'undo-lowers':(W+'marco.py','        if marks is not None and not value:\n            marks.raise_to_cui()','        if marks is not None:\n            from dataclasses import replace as r\n            marks._session.ai_config = r(marks._session.ai_config, classification=Classification.UNCLASSIFIED if value else Classification.CLASSIFIED)'),
+'restore-never-raises':(W+'marco.py','            marks.raise_to_cui()','            pass'),
+'old-settings-tab':(W+'routes_ai.py','            cls = st.ai_config.classification\n','            pass\n'),
+'lands-after-wipe':(W+'routes_onepager.py','return reply if session().marco is desk else _json_error(_WIPED, 409)','return reply'),
+'stale-export':(W+'routes_onepager.py','if _cui_marking(st) == before and st.marco is desk:','if True:'),
+'false-sentence':(W+'marco.py','        chip="LOCAL · 127.0.0.1 · NO AI ON THIS PAGE",\n',''),
+'forged-marking':(W+'lodestar_desk.py','name == "marking" and not st.program.stands_alone','False'),
+'no-store':(W+'routes_onepager.py','headers = {"Cache-Control": "no-store", **dict(reply.headers)}','headers = {**dict(reply.headers)}'),
+'marcos-own-converter':(W+'marco.py','    if sniffed.kind != intake.MPP:\n','    if True:\n'),
+'wipe-keeps-marco':(W+'state.py','WIPE_PRESERVED: frozenset[str] = frozenset(\n    {\n','WIPE_PRESERVED: frozenset[str] = frozenset(\n    {\n        "marco",\n'),
+'no-door':(W+'routes_onepager.py','            _door(request)\n            return await answer()','            return await answer()'),
+'back-not-repainted':(W+'static/marking.js','    if (!ev.persisted) return;\n    paint(CUI);\n    ask();','    return;'),
+'beat-not-heard':(W+'static/marking.js','window.addEventListener("sf-marking", function (ev) { paint(ev.detail); });',''),
+'older-pages-left-out':(W+'chrome.py','<script src="/static/marking.js"></script>\n',''),
+'print-keeps-old':(W+'static/lodestar_studio.js','function mark(m) { S.marking = Object.assign({}, S.marking, m); paintMarks(); }','function mark(m) { }'),
+}
+names=sys.argv[2:] or list(M); tests=sys.argv[1].split(',')
+for k in names:
+    d=f'{S}/mut/{k}'; shutil.rmtree(d,ignore_errors=True); shutil.copytree(f'{S}/swap',d,ignore=shutil.ignore_patterns('.git','installer','00_REFERENCE_INTAKE','docs','marco.pyz','__pycache__'),symlinks=True)
+    f,a,b=M[k]; p=f'{d}/{f}'; t=open(p).read(); assert t.count(a)==1,(k,t.count(a)); open(p,'w').write(t.replace(a,b))
+    r=subprocess.run([f'{S}/venv/bin/python','-m','pytest','-q','-p','no:cacheprovider','--tb=no',*tests],cwd=d,env={**os.environ,'PYTHONPATH':d+'/src','HOME':S+'/home'},capture_output=True,text=True)
+    red=[x.split('::')[1].split(' ')[0] for x in re.findall(r'^FAILED (\S+)',r.stdout,re.M)]
+    print(f'{k}: {"SURVIVED" if not red else str(len(red))+" red"} {red[:4]} {"" if r.returncode in (0,1) else r.stdout[-300:]}',flush=True); shutil.rmtree(d)

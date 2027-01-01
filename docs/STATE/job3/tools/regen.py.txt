@@ -1,0 +1,6 @@
+import pathlib,re
+from schedule_forensics.web.app import create_app,SessionState
+app=create_app(SessionState())
+rows=sorted({(m,r.path,r.endpoint.__name__) for r in app.routes if hasattr(r,'dependant') and r.endpoint.__module__.endswith('routes_onepager') for m in r.methods-{'HEAD'}},key=lambda x:(x[1],x[0]))
+p=pathlib.Path('tests/web/route_families.tsv'); L=p.read_text().split('\n'); i=next(k for k,l in enumerate(L) if l.startswith('onepager\t')); L=[l for l in L if not l.startswith('onepager\t')]
+L[i:i]=['\t'.join(('onepager',*r)) for r in rows]; p.write_text('\n'.join(L)); print(len(rows),'onepager rows;',len([l for l in L if l and l[0]!='#']),'in all')
